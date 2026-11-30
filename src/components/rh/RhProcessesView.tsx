@@ -568,10 +568,11 @@ export const RhProcessesView: React.FC = () => {
 
             <div className="space-y-3">
             <h4 className="secao-titulo">Dados do admitido</h4>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="md:col-span-2">
+            {/* Em pares: nome + e-mail, cargo + setor, gestor + início */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
                 <label htmlFor="rh-campo-6" className="rotulo">
-                  Nome Completo do Novo Colaborador
+                  Nome completo
                 </label>
                 <input id="rh-campo-6"
                   type="text"
@@ -585,7 +586,7 @@ export const RhProcessesView: React.FC = () => {
 
               <div>
                 <label htmlFor="rh-campo-7" className="rotulo">
-                  E-mail Corporativo Sugerido
+                  E-mail corporativo sugerido
                 </label>
                 <input id="rh-campo-7"
                   type="email"
@@ -599,7 +600,7 @@ export const RhProcessesView: React.FC = () => {
 
               <div>
                 <label htmlFor="rh-campo-8" className="rotulo">
-                  Cargo / Função
+                  Cargo / função
                 </label>
                 <input id="rh-campo-8"
                   type="text"
@@ -613,7 +614,7 @@ export const RhProcessesView: React.FC = () => {
 
               <div>
                 <label htmlFor="rh-campo-9" className="rotulo">
-                  Setor / Departamento
+                  Setor
                 </label>
                 <select id="rh-campo-9"
                   value={onbSetorId}
@@ -632,7 +633,7 @@ export const RhProcessesView: React.FC = () => {
 
               <div>
                 <label htmlFor="rh-campo-10" className="rotulo">
-                  Líder Imediato / Gestor
+                  Gestor imediato
                 </label>
                 <select id="rh-campo-10"
                   value={onbGestorId}
@@ -650,7 +651,7 @@ export const RhProcessesView: React.FC = () => {
 
               <div>
                 <label htmlFor="rh-campo-11" className="rotulo">
-                  Data de Início Prevista
+                  Data de início prevista
                 </label>
                 <input id="rh-campo-11"
                   type="date"

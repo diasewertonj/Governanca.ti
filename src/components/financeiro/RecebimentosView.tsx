@@ -357,7 +357,7 @@ const FormRecebimento: React.FC<{ departamentos: { id: string; nome: string }[];
           <div>
             <label htmlFor={`${id}-colab`} className={CLASSE_ROTULO}>Colaborador</label>
             <select id={`${id}-colab`} value={colaboradorId} onChange={(e) => setColaboradorId(e.target.value)} className={CLASSE_CAMPO}>
-              <option value="">—</option>
+              <option value="">Nenhum</option>
               {employees.map((p) => (
                 <option key={p.id} value={p.id}>{p.nome}</option>
               ))}
@@ -368,7 +368,7 @@ const FormRecebimento: React.FC<{ departamentos: { id: string; nome: string }[];
           <div>
             <label htmlFor={`${id}-forn`} className={CLASSE_ROTULO}>Fornecedor</label>
             <select id={`${id}-forn`} value={fornecedorId} onChange={(e) => setFornecedorId(e.target.value)} className={CLASSE_CAMPO}>
-              <option value="">—</option>
+              <option value="">Nenhum</option>
               {fornecedores.map((f) => (
                 <option key={f.id} value={f.id}>{f.nome}</option>
               ))}
@@ -378,7 +378,7 @@ const FormRecebimento: React.FC<{ departamentos: { id: string; nome: string }[];
         <div>
           <label htmlFor={`${id}-dep`} className={CLASSE_ROTULO}>Área (departamento)</label>
           <select id={`${id}-dep`} value={departamentoId} onChange={(e) => setDepartamentoId(e.target.value)} className={CLASSE_CAMPO}>
-            <option value="">—</option>
+            <option value="">Nenhuma</option>
             {departamentos.map((d) => (
               <option key={d.id} value={d.id}>{d.nome}</option>
             ))}

@@ -335,7 +335,7 @@ const FormItem: React.FC<{
         <div>
           <label htmlFor="est-forn" className={CLASSE_ROTULO}>Fornecedor</label>
           <select id="est-forn" value={d.fornecedorId} onChange={(e) => set('fornecedorId', e.target.value)} className={CLASSE_CAMPO}>
-            <option value="">—</option>
+            <option value="">Sem fornecedor</option>
             {fornecedores.map((f) => (
               <option key={f.id} value={f.id}>{f.nome}</option>
             ))}
@@ -459,7 +459,7 @@ const FormMovimento: React.FC<{
           <div>
             <label htmlFor="mov-pessoa" className={CLASSE_ROTULO}>{tipo === 'saida' ? 'Entregue para' : 'Devolvido por'}</label>
             <select id="mov-pessoa" value={pessoa} onChange={(e) => setPessoa(e.target.value)} className={CLASSE_CAMPO}>
-              <option value="">—</option>
+              <option value="">Ninguém (só estoque)</option>
               {pessoas.map((p) => (
                 <option key={p.id} value={p.id}>{p.nome}</option>
               ))}

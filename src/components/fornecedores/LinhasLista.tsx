@@ -392,14 +392,6 @@ export const FormLinha: React.FC<{
             <option value="fixa">Fixa</option>
           </select>
         </div>
-        <div>
-          <label htmlFor="ln-status" className={CLASSE_ROTULO}>Situação</label>
-          <select id="ln-status" value={d.status} onChange={(e) => set('status', e.target.value)} className={CLASSE_CAMPO}>
-            {Object.entries(ROTULO_STATUS).map(([k, v]) => (
-              <option key={k} value={k}>{v}</option>
-            ))}
-          </select>
-        </div>
         {!contratoFixo && (
           <div className="sm:col-span-2">
             <div className="flex items-baseline justify-between gap-2">
@@ -430,13 +422,22 @@ export const FormLinha: React.FC<{
             <CampoMoeda id="ln-valor" valor={d.valorMensal} onMudar={(v) => setD((p) => ({ ...p, valorMensal: v }))} className={CLASSE_CAMPO} />
           </div>
         )}
-        {!d.contratoId && (
+        {/* Dia do vencimento só com valor mensal (sem valor não há fatura) */}
+        {!d.contratoId && !!d.valorMensal && (
           <div>
             <label htmlFor="ln-dia-venc" className={CLASSE_ROTULO}>Dia do vencimento</label>
             <input id="ln-dia-venc" type="number" min={1} max={31} value={d.diaVencimento} onChange={(e) => set('diaVencimento', e.target.value)} className={CLASSE_CAMPO} />
-            <p className="ajuda">Com valor mensal, a fatura é gerada sozinha 30 dias antes.</p>
+            <p className="ajuda">A fatura é gerada sozinha 30 dias antes.</p>
           </div>
         )}
+        <div>
+          <label htmlFor="ln-status" className={CLASSE_ROTULO}>Situação</label>
+          <select id="ln-status" value={d.status} onChange={(e) => set('status', e.target.value)} className={CLASSE_CAMPO}>
+            {Object.entries(ROTULO_STATUS).map(([k, v]) => (
+              <option key={k} value={k}>{v}</option>
+            ))}
+          </select>
+        </div>
         <div>
           <label htmlFor="ln-plano" className={CLASSE_ROTULO}>Plano</label>
           <input id="ln-plano" value={d.plano} onChange={(e) => set('plano', e.target.value)} className={CLASSE_CAMPO} />
@@ -452,7 +453,7 @@ export const FormLinha: React.FC<{
         <div>
           <label htmlFor="ln-aparelho" className={CLASSE_ROTULO}>Aparelho</label>
           <select id="ln-aparelho" value={d.ativoId} onChange={(e) => escolherAparelho(e.target.value)} className={CLASSE_CAMPO}>
-            <option value="">—</option>
+            <option value="">Sem aparelho</option>
             {celulares.map((a) => (
               <option key={a.id} value={a.id}>{a.tag} · {a.nome}</option>
             ))}
