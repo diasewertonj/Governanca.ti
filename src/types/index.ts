@@ -706,6 +706,8 @@ export interface ProcessoItem {
   catalogoId?: string;
   recursoId?: string;
   ativoId?: string;
+  /** Kit (teclado + mouse): demais ativos entregues no mesmo passo */
+  ativosExtras?: string[];
   licencaId?: string;
   linhaId?: string; // Seção 6: entregar/liberar linha
   identificador?: string;

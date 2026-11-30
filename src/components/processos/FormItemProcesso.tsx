@@ -10,11 +10,12 @@ import { termoCancelado } from '../../utils/termos.ts';
 import { ConferenciaTermo } from '../terms/ConferenciaTermo.tsx';
 import { usePassoProcesso, type ResultadoLogin } from './usePassoProcesso.ts';
 import { licencaAtiva } from '../../utils/licencas.ts';
+import { ehKit, pecasDoPasso } from '../../utils/perifericos.ts';
+import { EscolhaEquipamento } from './EscolhaEquipamento.tsx';
 import {
   DOC_DEVOLUCAO_PADRAO,
   DOC_ENTREGA_PADRAO,
   itensDoTermo,
-  normalizar,
 } from '../../utils/processos.ts';
 
 const ROTULO_DESTINO: Record<DestinoRecurso, string> = {
@@ -96,7 +97,7 @@ export const FormItemProcesso: React.FC<Props> = ({ item, ticket, onFechar, onLo
   const [colaboradorId, setColaboradorId] = useState(
     colabId || (colabPorEmail?.status === 'ativo' ? colabPorEmail.id : '') || ''
   );
-  const [ativoId, setAtivoId] = useState('');
+  const [ativoIds, setAtivoIds] = useState<string[]>([]);
   const [licencaId, setLicencaId] = useState(item.licencaId || '');
   const [destino, setDestino] = useState<DestinoRecurso | ''>(sugestaoDestino ? 'transferir' : '');
   const [destinoColab, setDestinoColab] = useState(sugestaoDestino || '');
@@ -108,13 +109,7 @@ export const FormItemProcesso: React.FC<Props> = ({ item, ticket, onFechar, onLo
   const [senha, setSenha] = useState<{ email: string; senha: string } | null>(null);
   const [podeRedefinir, setPodeRedefinir] = useState(false);
 
-  const ativosLivres = assets
-    .filter((a) => a.status === 'disponivel' && !a.custodianteId)
-    .sort((a, b) => {
-      const alvo = normalizar(item.titulo);
-      const casa = (x: typeof a) => (normalizar(`${x.nome} ${x.categoria}`).includes(alvo) ? 0 : 1);
-      return casa(a) - casa(b) || a.tag.localeCompare(b.tag);
-    });
+  const ativosLivres = assets.filter((a) => a.status === 'disponivel' && !a.custodianteId);
   // Lote 1 (L3): licença inativa sai das listas de atribuição
   const licencasLivres = licenses.filter(
     (l) => (licencaAtiva(l) && l.assentosAlocados < l.assentosTotais) || l.id === item.licencaId
@@ -182,8 +177,13 @@ export const FormItemProcesso: React.FC<Props> = ({ item, ticket, onFechar, onLo
         return setErro('Informe o login, e-mail ou nome do grupo criado.');
       if (ident.trim()) dados.identificador = ident.trim();
       if (item.tipo === 'equipamento') {
-        if (!ativoId) return setErro('Escolha o equipamento entregue.');
-        dados.ativo_id = ativoId;
+        const pecas = pecasDoPasso(item.titulo);
+        const faltando = pecas.find((_, i) => !ativoIds[i]);
+        if (faltando) return setErro(pecas.length > 1 ? `Escolha o ${faltando.rotulo.toLowerCase()} entregue.` : 'Escolha o equipamento entregue.');
+        const escolhidos = pecas.map((_, i) => assets.find((a) => a.id === ativoIds[i])).filter((a): a is NonNullable<typeof a> => !!a);
+        dados.ativo_id = escolhidos[0].id;
+        if (escolhidos.length > 1) dados.ativos_extras = escolhidos.slice(1).map((a) => a.id);
+        dados.identificador = escolhidos.map((a) => a.tag).join(' + ');
       }
       if (item.tipo === 'licenca') {
         if (!licencaId) return setErro('Escolha a licença.');
@@ -488,15 +488,10 @@ export const FormItemProcesso: React.FC<Props> = ({ item, ticket, onFechar, onLo
 
       {item.tipo === 'equipamento' && (
         <div>
-          <label className={rotulo}>Equipamento entregue (estoque disponível)</label>
-          <select className={campo} value={ativoId} onChange={(e) => setAtivoId(e.target.value)}>
-            <option value="">Escolha...</option>
-            {ativosLivres.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.tag} · {a.nome} {a.marca} {a.modelo}
-              </option>
-            ))}
-          </select>
+          <label className={rotulo}>{ehKit(item.titulo) ? 'Peças entregues (estoque disponível)' : 'Equipamento entregue (estoque disponível)'}</label>
+          <div className="space-y-2">
+            <EscolhaEquipamento titulo={item.titulo} assets={assets} valor={ativoIds} onChange={setAtivoIds} className={campo} />
+          </div>
           {ativosLivres.length === 0 && (
             <p className="ajuda">Nenhum ativo disponível no estoque. Cadastre ou libere um em Ativos.</p>
           )}

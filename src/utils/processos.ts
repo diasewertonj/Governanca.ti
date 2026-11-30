@@ -29,11 +29,14 @@ export const CATALOGO_PADRAO: CatalogoItem[] = [
   { id: 'cat-slack', tipo: 'conta', nome: 'Slack', sugeridoOnboarding: true, ativo: true, ordem: 3 },
   { id: 'cat-notebook', tipo: 'equipamento', nome: 'Notebook', sugeridoOnboarding: true, ativo: true, ordem: 1 },
   { id: 'cat-monitor', tipo: 'equipamento', nome: 'Monitor extra', sugeridoOnboarding: false, ativo: true, ordem: 2 },
-  { id: 'cat-fonte', tipo: 'acessorio', nome: 'Fonte do notebook', sugeridoOnboarding: true, ativo: true, ordem: 1 },
+  // Fone, teclado e mouse têm patrimônio (escolhidos pela tag); kit = duas peças num passo
+  { id: 'cat-fone', tipo: 'equipamento', nome: 'Fone de ouvido', sugeridoOnboarding: true, ativo: true, ordem: 3 },
+  { id: 'cat-teclado', tipo: 'equipamento', nome: 'Teclado', sugeridoOnboarding: false, ativo: true, ordem: 4 },
+  { id: 'cat-mouse', tipo: 'equipamento', nome: 'Mouse', sugeridoOnboarding: false, ativo: true, ordem: 5 },
+  { id: 'cat-kit', tipo: 'equipamento', nome: 'Kit teclado e mouse', descricao: 'Teclado e mouse com números de patrimônio próprios', sugeridoOnboarding: false, ativo: true, ordem: 6 },
+  // Fonte do notebook vai junto com o notebook (sem número próprio): desativada
+  { id: 'cat-fonte', tipo: 'acessorio', nome: 'Fonte do notebook', sugeridoOnboarding: true, ativo: false, ordem: 1 },
   { id: 'cat-suporte', tipo: 'acessorio', nome: 'Suporte para notebook', sugeridoOnboarding: true, ativo: true, ordem: 2 },
-  { id: 'cat-fone', tipo: 'acessorio', nome: 'Fone de ouvido', sugeridoOnboarding: true, ativo: true, ordem: 3 },
-  { id: 'cat-teclado', tipo: 'acessorio', nome: 'Teclado', sugeridoOnboarding: false, ativo: true, ordem: 4 },
-  { id: 'cat-mouse', tipo: 'acessorio', nome: 'Mouse', sugeridoOnboarding: false, ativo: true, ordem: 5 },
 ];
 
 /** Verbo de cada tipo de passo (o título traz o nome do recurso) */
@@ -322,7 +325,9 @@ export function detalheDoPasso(
   const licenca = i.licencaId ? ctx.licenses?.find((l) => l.id === i.licencaId) : undefined;
   const partes: (string | undefined)[] = [];
   if (i.status === 'feito') {
-    if (ativo && (i.tipo === 'equipamento' || i.tipo === 'devolver_equipamento')) partes.push(`${ativo.tag} · ${ativo.nome}`);
+    const extras = (i.ativosExtras || []).map((id) => ctx.assets?.find((a) => a.id === id)).filter((a): a is NonNullable<typeof a> => !!a);
+    if (ativo && (i.tipo === 'equipamento' || i.tipo === 'devolver_equipamento'))
+      partes.push([ativo, ...extras].map((a) => `${a.tag} · ${a.nome}`).join(' + '));
     else if (i.tipo === 'entregar_linha' && i.identificador) partes.push(`Linha ${i.identificador}`);
     else partes.push(i.identificador);
     if (licenca && (i.tipo === 'licenca' || i.tipo === 'liberar_licenca' || i.tipo === 'conta')) partes.push(`Licença ${licenca.nome}`);
@@ -373,19 +378,23 @@ export function itensDoTermo(
   if (tipo === 'entrega') {
     return itens
       .filter((i) => (i.tipo === 'equipamento' || i.tipo === 'acessorio') && i.status === 'feito')
-      .map((i) => {
-        const a = ativo(i.ativoId);
-        return {
-          descricao: a?.nome || i.titulo,
-          patrimonio: i.tipo === 'equipamento' ? patrimonio(a) : SEM_TOMBO,
-          // Seção 9.2: acessório por quantidade mostra o item do estoque ("Mouse USB × 2")
-          marcaModelo: i.tipo === 'acessorio' ? i.identificador || undefined : marcaModelo(a),
-          // Lote 1: a condição é conferida item a item antes de gerar (nada marcado de antemão)
-          condicao: undefined,
-          situacao: 'entregue',
-          observacao: i.observacao,
-          ativoId: a?.id,
-        } satisfies ItemTermo;
+      .flatMap((i) => {
+        // Kit (teclado + mouse): uma linha por peça, cada uma com seu patrimônio
+        const ids = i.tipo === 'equipamento' ? [i.ativoId, ...(i.ativosExtras || [])] : [i.ativoId];
+        return ids.map((id, n) => {
+          const a = ativo(id);
+          return {
+            descricao: a?.nome || i.titulo,
+            patrimonio: i.tipo === 'equipamento' ? patrimonio(a) : SEM_TOMBO,
+            // Seção 9.2: acessório por quantidade mostra o item do estoque ("Mouse USB × 2")
+            marcaModelo: i.tipo === 'acessorio' ? i.identificador || undefined : marcaModelo(a),
+            // Lote 1: a condição é conferida item a item antes de gerar (nada marcado de antemão)
+            condicao: undefined,
+            situacao: 'entregue',
+            observacao: n === 0 ? i.observacao : undefined,
+            ativoId: a?.id,
+          } satisfies ItemTermo;
+        });
       });
   }
 

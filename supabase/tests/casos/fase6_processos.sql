@@ -6,7 +6,9 @@
 
 -- Dados fixos da Fase 6 (como postgres)
 insert into public.ativos (id, tag, nome, categoria, marca, modelo, serial_number, status, localizacao_fisica) values
-  ('ast-9', '#P9', 'Notebook estoque', 'hardware', 'M', 'X', 'SN9', 'disponivel', 'estoque');
+  ('ast-9', '#P9', 'Notebook estoque', 'hardware', 'M', 'X', 'SN9', 'disponivel', 'estoque'),
+  ('ast-t1', '#0101', 'Teclado USB', 'periferico', 'L', 'K120', 'SNT1', 'disponivel', 'estoque'),
+  ('ast-m1', '#0102', 'Mouse USB', 'periferico', 'L', 'M90', 'SNM1', 'disponivel', 'estoque');
 insert into public.estoque_itens (id, nome, tipo, quantidade) values ('est-mouse', 'Mouse USB', 'mouse', 5);
 insert into public.chamados (id, codigo, titulo, descricao, tipo, categoria, prioridade, status, solicitante_id,
   solicitante_nome, solicitante_email, solicitante_cargo, solicitante_setor_nome) values
@@ -32,10 +34,10 @@ insert into public.processo_itens (id, chamado_id, tipo, titulo, recurso_id, ati
 
 -- Catálogo e leitura
 select harness.rodar('fase6', 'K1 catálogo inicial com sugestões (M365, Google, Slack, kit)', 'ok', null, null,
-  $q$do $x$ begin perform harness.espera($s$select 1 from public.catalogo_itens where sugerido_onboarding$s$, 7);
+  $q$do $x$ begin perform harness.espera($s$select 1 from public.catalogo_itens where sugerido_onboarding and ativo$s$, 6);
     perform harness.espera($s$select 1 from public.catalogo_itens where nome in ('Microsoft 365','Google Workspace','Slack')$s$, 3); end $x$$q$);
 select harness.rodar('fase6', 'K2 colaborador lê catálogo mas não altera', 'ok', :'colab', 'authenticated',
-  $q$do $x$ begin perform harness.espera($s$select 1 from public.catalogo_itens$s$, 10);
+  $q$do $x$ begin perform harness.espera($s$select 1 from public.catalogo_itens where ativo$s$, 10);
     perform harness.afeta($s$update public.catalogo_itens set nome = 'x'$s$, 0); end $x$$q$);
 select harness.rodar('fase6', 'K3 RH acompanha o checklist, colaborador não vê', 'ok', :'rh', 'authenticated',
   $q$do $x$ begin perform harness.espera($s$select 1 from public.processo_itens$s$, 9);
@@ -174,6 +176,35 @@ select harness.rodar('fase6', 'C2 login só se corrige em conta ou grupo', 'erro
     perform public.corrigir_item_processo('i-tarefa', 'x@x.test'); end $x$$q$);
 select harness.rodar('fase6', 'C3 RH não corrige', 'bloqueado', :'rh', 'authenticated',
   $q$select public.corrigir_item_processo('i-conta', 'x@x.test')$q$);
+
+-- Kit teclado + mouse (um passo, dois ativos)
+select harness.rodar('fase6', 'E1 kit entrega teclado e mouse com tags próprias; desfazer devolve os dois', 'ok', :'sup', 'authenticated',
+  $q$do $x$ begin
+    perform public.registrar_item_processo('i-cad', 'feito', null, '{"colaborador_id":"emp-outro"}');
+    insert into public.processo_itens (id, chamado_id, tipo, titulo, ordem) values ('i-kit', 'tkt-onb', 'equipamento', 'Kit teclado e mouse', 9);
+    perform public.registrar_item_processo('i-kit', 'feito', null, '{"ativo_id":"ast-t1","ativos_extras":["ast-m1"]}');
+    perform harness.espera($s$select 1 from public.ativos where id in ('ast-t1', 'ast-m1') and custodiante_id = 'emp-outro' and status = 'em_uso'$s$, 2);
+    perform harness.espera($s$select 1 from public.historico_custodia where ativo_id in ('ast-t1', 'ast-m1') and data_devolucao is null$s$, 2);
+    perform harness.espera($s$select 1 from public.processo_itens where id = 'i-kit' and ativo_id = 'ast-t1'
+      and ativos_extras = '["ast-m1"]'::jsonb and identificador = '#0101 + #0102'$s$, 1);
+    perform public.desfazer_item_processo('i-kit', 'Kit trocado por um sem fio');
+    perform harness.espera($s$select 1 from public.ativos where id in ('ast-t1', 'ast-m1') and custodiante_id is null and status = 'disponivel'$s$, 2);
+    perform harness.espera($s$select 1 from public.processo_itens where id = 'i-kit' and status = 'pendente' and ativo_id is null and ativos_extras = '[]'::jsonb$s$, 1);
+  end $x$$q$);
+select harness.rodar('fase6', 'E2 a mesma peça duas vezes no kit é recusada', 'erro: O mesmo equipamento foi escolhido duas vezes', :'sup', 'authenticated',
+  $q$do $x$ begin
+    perform public.registrar_item_processo('i-cad', 'feito', null, '{"colaborador_id":"emp-outro"}');
+    perform public.registrar_item_processo('i-equip', 'feito', null, '{"ativo_id":"ast-t1","ativos_extras":["ast-t1"]}'); end $x$$q$);
+select harness.rodar('fase6', 'E3 peça do kit indisponível recusa o passo inteiro', 'erro: O ativo #P1 não está disponível no estoque', :'sup', 'authenticated',
+  $q$do $x$ begin
+    perform public.registrar_item_processo('i-cad', 'feito', null, '{"colaborador_id":"emp-outro"}');
+    perform public.registrar_item_processo('i-equip', 'feito', null, '{"ativo_id":"ast-t1","ativos_extras":["ast-1"]}'); end $x$$q$);
+select harness.rodar('fase6', 'E4 catálogo: fone, teclado e mouse com patrimônio; kit; fonte do notebook desativada', 'ok', null, null,
+  $q$do $x$ begin
+    perform harness.espera($s$select 1 from public.catalogo_itens where tipo = 'equipamento' and nome in ('Fone de ouvido', 'Teclado', 'Mouse', 'Kit teclado e mouse')$s$, 4);
+    perform harness.espera($s$select 1 from public.catalogo_itens where tipo = 'acessorio' and ativo and nome in ('Fone de ouvido', 'Teclado', 'Mouse')$s$, 0);
+    perform harness.espera($s$select 1 from public.catalogo_itens where nome = 'Fonte do notebook' and not ativo$s$, 1);
+  end $x$$q$);
 
 -- Offboarding
 select harness.rodar('fase6', 'F1 conta sem destino é recusada', 'erro: Escolha o destino da conta (suspender, excluir, manter, transferir ou outro)', :'sup', 'authenticated',

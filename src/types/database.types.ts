@@ -1878,6 +1878,7 @@ export type Database = {
       }
       processo_itens: {
         Row: {
+          ativos_extras: Json
           linha_id: string | null
           estoque_item_id: string | null
           ativo_id: string | null

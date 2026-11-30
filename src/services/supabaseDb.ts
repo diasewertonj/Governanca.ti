@@ -2124,7 +2124,7 @@ export async function salvarCatalogoItemDb(item: CatalogoItem, novo: boolean) {
 const mapearItem = (i: {
   id: string; chamado_id: string; tipo: string; titulo: string; detalhe: string | null; sugerido_por: string;
   status: string; observacao: string | null; catalogo_id: string | null; recurso_id: string | null;
-  ativo_id: string | null; licenca_id: string | null; linha_id?: string | null; identificador: string | null; destino: string | null;
+  ativo_id: string | null; ativos_extras?: Json; licenca_id: string | null; linha_id?: string | null; identificador: string | null; destino: string | null;
   destino_colaborador_id: string | null; condicao: string | null; lembrete_em: string | null; ordem: number;
   criado_por: string | null; criado_em: string; concluido_por: string | null; concluido_em: string | null;
 }): ProcessoItem => ({
@@ -2139,6 +2139,7 @@ const mapearItem = (i: {
   catalogoId: i.catalogo_id || undefined,
   recursoId: i.recurso_id || undefined,
   ativoId: i.ativo_id || undefined,
+  ativosExtras: Array.isArray(i.ativos_extras) && i.ativos_extras.length ? (i.ativos_extras as string[]) : undefined,
   licencaId: i.licenca_id || undefined,
   linhaId: i.linha_id || undefined,
   identificador: i.identificador || undefined,
@@ -2192,6 +2193,8 @@ export interface DadosRegistroItem {
   colaborador_id?: string;
   identificador?: string;
   ativo_id?: string;
+  /** Kit (teclado + mouse): demais peças entregues no mesmo passo */
+  ativos_extras?: string[];
   licenca_id?: string;
   destino?: DestinoRecurso;
   destino_colaborador_id?: string;

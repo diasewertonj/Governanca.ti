@@ -29,6 +29,8 @@ import { NewEmployeeModal } from '../collaborators/NewEmployeeModal.tsx';
 import { NewAssetModal } from '../assets/NewAssetModal.tsx';
 import { FormItemProcesso } from './FormItemProcesso.tsx';
 import { usePassoProcesso, type ResultadoLogin } from './usePassoProcesso.ts';
+import { EscolhaEquipamento } from './EscolhaEquipamento.tsx';
+import { ehKit, pecasDoPasso } from '../../utils/perifericos.ts';
 
 export const ROTULO_DESTINO: Record<DestinoRecurso, string> = {
   suspender: 'Suspender',
@@ -66,7 +68,7 @@ export function tipoAcessorioDoNome(nome: string): TipoAcessorio {
 
 /** Categoria do equipamento pelo nome do passo ("Monitor extra" → periférico) */
 const categoriaDoNome = (nome: string): AssetCategory =>
-  /monitor|dock|impressora|webcam|headset|projetor/i.test(nome) ? 'periferico' : /celular|smartphone|iphone|telefone/i.test(nome) ? 'telefonia' : 'hardware';
+  /monitor|dock|impressora|webcam|headset|fone|teclado|mouse|projetor/i.test(nome) ? 'periferico' : /celular|smartphone|iphone|telefone/i.test(nome) ? 'telefonia' : 'hardware';
 
 const dataCurta = (iso: string) => iso.split('-').reverse().slice(0, 2).join('/');
 
@@ -120,7 +122,8 @@ export const PassoProcesso: React.FC<Props> = ({ item, ticket, podeEditar, abert
   const [erro, setErro] = useState<string | null>(null);
   const [gravando, setGravando] = useState(false);
   const [ident, setIdent] = useState(item.identificador || (item.tipo === 'grupo_email' ? item.titulo : ''));
-  const [ativoId, setAtivoId] = useState('');
+  // Um id por peça (kit teclado + mouse = duas)
+  const [ativoIds, setAtivoIds] = useState<string[]>([]);
   const [licencaId, setLicencaId] = useState(item.licencaId || '');
   const [estoqueId, setEstoqueId] = useState(() => (acessoriosEmEstoque.find(casaEstoque)?.id ?? ''));
   const [qtd, setQtd] = useState('1');
@@ -216,8 +219,12 @@ export const PassoProcesso: React.FC<Props> = ({ item, ticket, podeEditar, abert
   };
 
   const entregarEquipamento = async () => {
-    const a = assets.find((x) => x.id === ativoId);
-    if (!a) return 'Escolha o equipamento entregue.';
+    const pecas = pecasDoPasso(item.titulo);
+    const escolhidos = pecas.map((_, i) => assets.find((x) => x.id === ativoIds[i]));
+    const faltando = pecas.find((_, i) => !escolhidos[i]);
+    if (faltando) return pecas.length > 1 ? `Escolha o ${faltando.rotulo.toLowerCase()} entregue.` : 'Escolha o equipamento entregue.';
+    const a = escolhidos[0]!;
+    const extras = escolhidos.slice(1) as Asset[];
     let observacao: string | undefined;
     const aviso = colabId ? avisoSegundoAtivo(a, colabId, assets) : null;
     if (aviso) {
@@ -233,7 +240,14 @@ export const PassoProcesso: React.FC<Props> = ({ item, ticket, podeEditar, abert
       if (!r) return null;
       observacao = `Justificativa do 2º item: ${r.justificativa}`;
     }
-    return registrar(item, 'feito', { dados: { ativo_id: a.id, identificador: a.tag }, observacao });
+    return registrar(item, 'feito', {
+      dados: {
+        ativo_id: a.id,
+        ativos_extras: extras.length ? extras.map((x) => x.id) : undefined,
+        identificador: [a, ...extras].map((x) => x.tag).join(' + '),
+      },
+      observacao,
+    });
   };
 
   const entregarAcessorio = async () => {
@@ -363,6 +377,10 @@ export const PassoProcesso: React.FC<Props> = ({ item, ticket, podeEditar, abert
   // Desfazer e corrigir um passo já registrado (o banco reverte o efeito no inventário)
   // ---------------------------------------------------------------------------
   const ativoDoItem = item.ativoId ? assets.find((a) => a.id === item.ativoId) : undefined;
+  // Kit: o ativo principal e as demais peças
+  const idsDoItem = [item.ativoId, ...(item.ativosExtras || [])].filter((x): x is string => !!x);
+  const pecasEntregues = idsDoItem.map((id) => assets.find((a) => a.id === id)).filter((a): a is Asset => !!a);
+  const termoTemPeca = !!termo && idsDoItem.some((id) => termo.ativoIds.includes(id));
   const licencaDoItem = item.licencaId ? licenses.find((l) => l.id === item.licencaId) : undefined;
   const termoAssinado = !!termo && (termo.statusAssinatura === 'assinado' || !!termo.aceiteColaboradorEm);
   const termoNaoAssinado = !!termo && !termoAssinado;
@@ -377,7 +395,7 @@ export const PassoProcesso: React.FC<Props> = ({ item, ticket, podeEditar, abert
       case 'acessorio':
         return `${item.titulo} volta ao estoque e sai da ficha de ${primeiroNome}.${termoNaoAssinado ? ` O termo ${termo?.codigo} (ainda não assinado) é cancelado: gere outro no passo do termo.` : ''}`;
       case 'equipamento':
-        return `${ativoDoItem ? `${ativoDoItem.tag} · ${ativoDoItem.nome}` : 'O equipamento'} volta ao estoque como disponível e a custódia de ${primeiroNome} é encerrada com o motivo.${termo?.ativoIds.includes(item.ativoId || '') && termoNaoAssinado ? ` O termo ${termo?.codigo} (ainda não assinado) é cancelado: gere outro no passo do termo.` : ''}`;
+        return `${pecasEntregues.length ? pecasEntregues.map((a) => `${a.tag} · ${a.nome}`).join(' e ') : 'O equipamento'} ${pecasEntregues.length > 1 ? 'voltam' : 'volta'} ao estoque como disponível e a custódia de ${primeiroNome} é encerrada com o motivo.${termoTemPeca && termoNaoAssinado ? ` O termo ${termo?.codigo} (ainda não assinado) é cancelado: gere outro no passo do termo.` : ''}`;
       case 'licenca':
         return `O assento de ${licencaDoItem?.nome || item.titulo} volta ao saldo livre.`;
       case 'entregar_linha':
@@ -400,7 +418,7 @@ export const PassoProcesso: React.FC<Props> = ({ item, ticket, podeEditar, abert
   };
   const desfazer = () =>
     executar(async () => {
-      if (item.status === 'feito' && termoAssinado && (item.tipo === 'acessorio' || (item.tipo === 'equipamento' && termo?.ativoIds.includes(item.ativoId || '')))) {
+      if (item.status === 'feito' && termoAssinado && (item.tipo === 'acessorio' || (item.tipo === 'equipamento' && termoTemPeca))) {
         await avisar({ titulo: 'Termo já assinado', mensagem: `O termo ${termo?.codigo} já foi assinado com este item. Faça a devolução pela ficha ${item.tipo === 'equipamento' ? 'do equipamento' : 'da pessoa'}.` });
         return null;
       }
@@ -541,17 +559,14 @@ export const PassoProcesso: React.FC<Props> = ({ item, ticket, podeEditar, abert
       case 'equipamento':
         return (
           <>
-            <select aria-label="Equipamento entregue" value={ativoId} onChange={(e) => setAtivoId(e.target.value)} className={`${campoSm} w-full sm:w-80`}>
-              <option value="">{ativosLivres.length ? 'Escolha no estoque…' : 'Nada disponível no estoque'}</option>
-              {[...ativosLivres]
-                .sort((a, b) => (chegouDoPedido(a) ? 0 : 1) - (chegouDoPedido(b) ? 0 : 1))
-                .map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.tag} · {a.nome}
-                    {chegouDoPedido(a) ? ' · chegou do pedido' : ''}
-                  </option>
-                ))}
-            </select>
+            <EscolhaEquipamento
+              titulo={item.titulo}
+              assets={assets}
+              valor={ativoIds}
+              onChange={setAtivoIds}
+              className={`${campoSm} w-full ${ehKit(item.titulo) ? 'sm:w-60' : 'sm:w-80'}`}
+              destaque={(a) => (chegouDoPedido(a) ? 'chegou do pedido' : undefined)}
+            />
             <button type="button" onClick={() => setNovoAtivo(true)} title="Cadastrar um equipamento novo aqui" aria-label="Cadastrar equipamento" className="btn-icone">
               <Plus />
             </button>
@@ -767,9 +782,29 @@ export const PassoProcesso: React.FC<Props> = ({ item, ticket, podeEditar, abert
       )}
       {novoAtivo && (
         <NewAssetModal
-          inicial={{ nome: item.titulo, categoria: categoriaDoNome(item.titulo) }}
+          inicial={(() => {
+            // Kit: cadastra a peça que ainda falta (teclado ou mouse) ou o kit inteiro
+            const pecas = pecasDoPasso(item.titulo);
+            const nome = pecas.length > 1 ? (pecas.find((_, i) => !ativoIds[i]) || pecas[0]).rotulo : item.titulo;
+            return { nome, categoria: categoriaDoNome(nome) };
+          })()}
+          loteInicial={ehKit(item.titulo) && !ativoIds.some(Boolean) ? 'kit' : undefined}
+          onCriadosVarios={(lista: Asset[]) => {
+            // Cada peça criada vai para a lista do seu tipo (teclado, mouse)
+            const pecas = pecasDoPasso(item.titulo);
+            setAtivoIds((atual) =>
+              pecas.map((p, i) => lista.find((a) => p.padrao?.test(normalizar(`${a.nome} ${a.modelo || ''}`)))?.id || atual[i] || lista[i]?.id || '')
+            );
+            setNovoAtivo(false);
+          }}
           onCriado={(a: Asset) => {
-            setAtivoId(a.id);
+            // Entra na primeira peça ainda vazia (no kit, a que faltar)
+            setAtivoIds((atual) => {
+              const n = pecasDoPasso(item.titulo).map((_, i) => atual[i] || '');
+              const vazio = n.findIndex((x) => !x);
+              n[vazio >= 0 ? vazio : 0] = a.id;
+              return n;
+            });
             setNovoAtivo(false);
           }}
           onClose={() => setNovoAtivo(false)}

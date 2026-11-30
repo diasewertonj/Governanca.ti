@@ -31,6 +31,7 @@ import {
   type Especificacoes,
 } from '../../utils/especificacoes.ts';
 import { avisoSegundoAtivo, classeDoAtivo, exigeTermo } from '../../utils/inventario.ts';
+import { tagsEmSequencia } from '../../utils/perifericos.ts';
 import { FornecedorFormModal } from '../fornecedores/FornecedorFormModal.tsx';
 
 interface NewAssetModalProps {
@@ -43,7 +44,16 @@ interface NewAssetModalProps {
   duplicarDe?: Asset;
   /** Se vier, é chamado com o ativo criado no lugar de abrir a ficha */
   onCriado?: (a: Asset) => void;
+  /** Cadastro em sequência ou kit: recebe todos os ativos criados (na ordem das tags) */
+  onCriadosVarios?: (lista: Asset[]) => void;
+  /** Abre já no modo "Kit teclado + mouse" (passo de kit no checklist) */
+  loteInicial?: ModoLote;
 }
+
+/** Um ativo, vários iguais com tags em sequência, ou kit teclado + mouse (duas peças, tags seguidas) */
+type ModoLote = 'um' | 'varios' | 'kit';
+const PECAS_KIT = ['Teclado', 'Mouse'];
+const MAX_LOTE = 50;
 
 const CATEGORIA_LABEL: Record<string, string> = {
   hardware: 'Hardware',
@@ -86,7 +96,7 @@ function copiaDoLote(a: Asset): Partial<Asset> {
 /** Opções do select com o valor atual (lido de dado antigo) quando ele não está na lista */
 const comAtual = (lista: string[], atual?: string) => (atual && !lista.includes(atual) ? [atual, ...lista] : lista);
 
-export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, inicial, duplicarDe, onCriado }) => {
+export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, inicial, duplicarDe, onCriado, onCriadosVarios, loteInicial }) => {
   const {
     assets,
     departments,
@@ -122,6 +132,14 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
   const [localizacaoFisica, setLocalizacaoFisica] = useState(origem.localizacaoFisica ?? LOCAL_PADRAO);
   const [setorId, setSetorId] = useState(origem.setorId ?? 'dep-1');
   const [custodianteId, setCustodianteId] = useState(origem.custodianteId ?? '');
+
+  // Cadastro em sequência / kit (só cadastro novo; em lote tudo entra no estoque)
+  const [modoLote, setModoLote] = useState<ModoLote>(!ativo && loteInicial ? loteInicial : 'um');
+  const [qtdLote, setQtdLote] = useState('2');
+  const [seriesLote, setSeriesLote] = useState<string[]>([]);
+  const emLote = !ativo && modoLote !== 'um';
+  const nLote = modoLote === 'kit' ? 2 : modoLote === 'varios' ? Math.min(MAX_LOTE, Math.max(2, Math.round(Number(qtdLote) || 2))) : 1;
+  const tagsLote = emLote ? tagsEmSequencia(tag.trim(), nLote) : null;
 
   // Especificações estruturadas (as partes ficam em customFields)
   const [especInicial] = useState<Especificacoes>(() => lerEspecificacoes(cfOrigem));
@@ -232,12 +250,39 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
     if (salvando) return;
     // Campos obrigatórios por etapa (etapas ocultas não bloqueiam o envio do navegador)
     const faltas: AbaAtivo[] = [];
-    if (!nome.trim() || !tag.trim() || !marca.trim() || !serialNumber.trim()) faltas.push('ident');
+    // Em lote, o número de série vem de cada linha e o kit dá nome às peças
+    if ((modoLote !== 'kit' && !nome.trim()) || !tag.trim() || !marca.trim() || (!emLote && !serialNumber.trim())) faltas.push('ident');
     if (!custodianteId && !localizacaoFisica.trim()) faltas.push('custodia');
     if (faltas.length) {
       setAbasComErro(faltas);
       setAba(faltas[0]);
       return setErroSalvar('Preencha os campos obrigatórios (*) das etapas marcadas.');
+    }
+    if (emLote) {
+      if (custodianteId) {
+        setAba('custodia');
+        return setErroSalvar('No cadastro em sequência ou de kit, tudo entra no estoque: deixe o responsável em branco e entregue depois.');
+      }
+      if (!tagsLote) {
+        setAba('ident');
+        return setErroSalvar('Para cadastrar em sequência, a tag inicial precisa terminar em número (ex.: #0101).');
+      }
+      const series = tagsLote.map((_, i) => (seriesLote[i] || '').trim());
+      if (series.some((s) => !s)) {
+        setAba('ident');
+        return setErroSalvar('Informe o número de série de cada unidade.');
+      }
+      if (new Set(series.map((s) => s.toUpperCase())).size !== series.length) {
+        setAba('ident');
+        return setErroSalvar('Há números de série repetidos na lista.');
+      }
+      for (let i = 0; i < tagsLote.length; i++) {
+        const dup = erroDuplicadoAtivo(assets, tagsLote[i], series[i]);
+        if (dup) {
+          setAba('ident');
+          return setErroSalvar(`${tagsLote[i]}: ${dup}`);
+        }
+      }
     }
     const duplicado = erroDuplicadoAtivo(
       assets,
@@ -293,6 +338,46 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
     }
 
     const today = isoLocal(new Date());
+
+    // Cadastro em sequência ou kit: tudo no estoque, mesmo modelo, nota e valor; tag e série por unidade
+    if (emLote && tagsLote) {
+      setSalvando(true);
+      const criados: Asset[] = [];
+      for (let i = 0; i < tagsLote.length; i++) {
+        const nomeUnidade = modoLote === 'kit' ? [PECAS_KIT[i], marca.trim(), modelo.trim()].filter(Boolean).join(' ') : nome.trim();
+        const { item: criado, erro } = await cadastrarAtivo({
+          tag: tagsLote[i],
+          nome: nomeUnidade,
+          categoria,
+          marca: marca.trim(),
+          modelo: modelo.trim(),
+          serialNumber: (seriesLote[i] || '').trim(),
+          localizacaoFisica: localizacaoFisica.trim(),
+          setorId,
+          status: 'disponivel',
+          fiscal,
+          customFields: cfFinal,
+          observacoes: [observacoes.trim(), modoLote === 'kit' ? `Kit com ${tagsLote.join(' e ')}` : ''].filter(Boolean).join(' — ') || undefined,
+          fornecedorId: fornecedorId || undefined,
+          historicoCustodia: [],
+          historicoManutencao: [],
+        });
+        if (!criado) {
+          setSalvando(false);
+          return setErroSalvar(
+            `${criados.length ? `Cadastrados ${criados.map((a) => a.tag).join(', ')}; ` : ''}não foi possível cadastrar ${tagsLote[i]}: ${erro || 'erro desconhecido'}`
+          );
+        }
+        if (notaFiscal) void anexarArquivoAtivo(criado.id, notaFiscal, 'nota_fiscal');
+        criados.push(criado);
+      }
+      setSalvando(false);
+      onClose();
+      if (onCriadosVarios) onCriadosVarios(criados);
+      else if (onCriado) onCriado(criados[0]);
+      return;
+    }
+
     const custodian = employees.find((emp) => emp.id === custodianteId);
     const isEmUso = Boolean(custodian);
 
@@ -349,7 +434,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
       historicoCustodia: custodian
         ? [
             {
-              id: `cust-${Date.now()}`,
+              id: `cust-${tag.trim()}-${today}`,
               colaboradorId: custodian.id,
               colaboradorNome: custodian.nome,
               dataEntrega: today,
@@ -473,13 +558,77 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
                   )}
                 </div>
                 <div>
-                  <label htmlFor="ativo-tag" className="rotulo">Patrimônio (tag) *</label>
+                  <label htmlFor="ativo-tag" className="rotulo">{emLote ? 'Tag inicial *' : 'Patrimônio (tag) *'}</label>
                   <input id="ativo-tag" type="text" value={tag} onChange={(e) => setTag(e.target.value)} className="campo font-mono font-semibold" />
                 </div>
-                <div>
-                  <label htmlFor="ativo-serie" className="rotulo">Número de série *</label>
-                  <input id="ativo-serie" type="text" value={serialNumber} onChange={(e) => setSerialNumber(e.target.value)} placeholder="Ex.: CN084920M12" className="campo font-mono" />
-                </div>
+                {!emLote && (
+                  <div>
+                    <label htmlFor="ativo-serie" className="rotulo">Número de série *</label>
+                    <input id="ativo-serie" type="text" value={serialNumber} onChange={(e) => setSerialNumber(e.target.value)} placeholder="Ex.: CN084920M12" className="campo font-mono" />
+                  </div>
+                )}
+                {!ativo && (
+                  <div className="col-span-full rounded-lg border border-slate-200 p-3">
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                      <span className="rotulo mb-0">Quantos cadastrar</span>
+                      {(
+                        [
+                          ['um', 'Um ativo'],
+                          ['varios', 'Vários iguais (tags em sequência)'],
+                          ['kit', 'Kit teclado + mouse'],
+                        ] as [ModoLote, string][]
+                      ).map(([m, r]) => (
+                        <label key={m} className="flex items-center gap-1.5 text-sm">
+                          <input type="radio" name="modo-lote" checked={modoLote === m} onChange={() => setModoLote(m)} />
+                          {r}
+                        </label>
+                      ))}
+                      {modoLote === 'varios' && (
+                        <label className="flex items-center gap-2 text-sm">
+                          Quantidade
+                          <input type="number" min={2} max={MAX_LOTE} value={qtdLote} onChange={(e) => setQtdLote(e.target.value)} className="campo campo-sm w-20" />
+                        </label>
+                      )}
+                    </div>
+                    {emLote && (
+                      <>
+                        <p className="ajuda mt-2">
+                          {modoLote === 'kit'
+                            ? 'Duas peças com tags seguidas, mesma marca, modelo, nota e valor. Cada uma vira um ativo com seu número.'
+                            : 'Mesmo nome, marca, modelo, nota e valor; a tag segue em sequência a partir da tag inicial.'}{' '}
+                          Tudo entra no estoque (disponível).
+                        </p>
+                        {tagsLote ? (
+                          <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                            {tagsLote.map((t, i) => (
+                              <div key={i} className="flex items-center gap-2">
+                                <span className="w-36 shrink-0 truncate text-sm">
+                                  <strong className="font-mono">{t}</strong>
+                                  {modoLote === 'kit' ? ` · ${PECAS_KIT[i]}` : ''}
+                                </span>
+                                <input
+                                  aria-label={`Número de série de ${t}`}
+                                  value={seriesLote[i] || ''}
+                                  onChange={(e) =>
+                                    setSeriesLote((s) => {
+                                      const n = [...s];
+                                      n[i] = e.target.value;
+                                      return n;
+                                    })
+                                  }
+                                  placeholder="Número de série *"
+                                  className="campo campo-sm font-mono"
+                                />
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="erro mt-2">A tag inicial precisa terminar em número (ex.: #0101) para gerar a sequência.</p>
+                        )}
+                      </>
+                    )}
+                  </div>
+                )}
                 <div>
                   <label htmlFor="ativo-service-tag" className="rotulo">Service Tag / código expresso (opcional)</label>
                   <input id="ativo-service-tag" type="text" value={serviceTag} onChange={(e) => setServiceTag(e.target.value.toUpperCase())} placeholder="Ex.: 7HQK2M3" className="campo font-mono" />
