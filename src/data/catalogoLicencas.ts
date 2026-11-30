@@ -1,5 +1,5 @@
 // =============================================================================
-// Seção 28 · Catálogo de modelos de licença (Microsoft e Google). Só sugestão para
+// Seção 28 · Catálogo de modelos de licença (Microsoft, Google e outros comuns). Só sugestão para
 // preencher o cadastro — sem preço (muda e varia por revenda) e sem assentos (são de
 // cada empresa). Tudo continua editável. Na Fase 13 (multiempresa) vira um catálogo
 // mantido pela plataforma para todos os clientes.
@@ -8,7 +8,7 @@ import type { CategoriaDespesa } from '../types/index.ts';
 
 export interface ModeloLicenca {
   id: string;
-  fabricante: 'Microsoft' | 'Google';
+  fabricante: string;
   grupo: string;
   nome: string;
   categoria: CategoriaDespesa;
@@ -35,6 +35,15 @@ const gw = (id: string, nome: string, descricao: string): ModeloLicenca => ({
   cobranca: 'mensal',
   descricao,
 });
+
+const outro = (
+  fabricante: string,
+  id: string,
+  nome: string,
+  descricao: string,
+  cobranca: 'mensal' | 'anual' = 'mensal',
+  categoria: CategoriaDespesa = 'software'
+): ModeloLicenca => ({ id, fabricante, grupo: fabricante, nome, categoria, cobranca, descricao });
 
 export const CATALOGO_LICENCAS: ModeloLicenca[] = [
   // Microsoft 365 para empresas (até 300 usuários)
@@ -66,4 +75,27 @@ export const CATALOGO_LICENCAS: ModeloLicenca[] = [
   gw('essentials-starter', 'Google Workspace Essentials Starter', 'Drive, Meet e Docs sem Gmail (gratuito)'),
   gw('cloud-identity-free', 'Cloud Identity Free', 'Contas e login gerenciados, sem Gmail nem Drive (gratuito)'),
   gw('chrome-enterprise-core', 'Chrome Enterprise Core', 'Gestão central do navegador Chrome (gratuito)'),
+  // Outros fabricantes comuns (sem preço; periodicidade mais usada, ajustável)
+  outro('Adobe', 'adobe-cc', 'Adobe Creative Cloud (todos os apps)', 'Photoshop, Illustrator, InDesign, Premiere e demais', 'anual'),
+  outro('Adobe', 'adobe-acrobat', 'Adobe Acrobat Pro', 'Criar, editar e assinar PDFs', 'anual'),
+  outro('Zoom', 'zoom-pro', 'Zoom Workplace Pro', 'Reuniões de até 30 horas e gravação na nuvem'),
+  outro('Zoom', 'zoom-business', 'Zoom Workplace Business', 'Pro + domínio gerenciado e login único (SSO)'),
+  outro('Slack', 'slack-pro', 'Slack Pro', 'Histórico ilimitado e canais com outras empresas'),
+  outro('Slack', 'slack-business', 'Slack Business+', 'Pro + login único (SSO) e exportação de dados'),
+  outro('Atlassian', 'jira', 'Jira (Standard)', 'Gestão de tarefas e projetos'),
+  outro('Atlassian', 'confluence', 'Confluence (Standard)', 'Base de conhecimento e documentação'),
+  outro('Atlassian', 'jsm', 'Jira Service Management', 'Central de chamados e atendimento'),
+  outro('Figma', 'figma-pro', 'Figma Professional', 'Design de interfaces e protótipos', 'anual'),
+  outro('Figma', 'figma-org', 'Figma Organization', 'Professional + bibliotecas e administração central', 'anual'),
+  outro('Canva', 'canva-teams', 'Canva para Equipes', 'Criação de peças visuais em equipe', 'anual'),
+  outro('Notion', 'notion-plus', 'Notion Plus', 'Wiki, documentos e projetos em equipe'),
+  outro('OpenAI', 'chatgpt-team', 'ChatGPT Team', 'Assistente de IA para equipes', 'mensal', 'ia'),
+  outro('Anthropic', 'claude-team', 'Claude Team', 'Assistente de IA para equipes', 'mensal', 'ia'),
+  outro('GitHub', 'github-team', 'GitHub Team', 'Repositórios de código e automação'),
+  outro('AnyDesk', 'anydesk', 'AnyDesk (Standard)', 'Acesso remoto para suporte', 'anual'),
+  outro('TeamViewer', 'teamviewer', 'TeamViewer Business', 'Acesso remoto para suporte', 'anual'),
+  outro('Kaspersky', 'kaspersky', 'Kaspersky Endpoint Security', 'Antivírus e proteção dos computadores', 'anual'),
+  outro('ESET', 'eset', 'ESET PROTECT', 'Antivírus e proteção dos computadores', 'anual'),
+  outro('Bitdefender', 'bitdefender', 'Bitdefender GravityZone', 'Antivírus e proteção dos computadores', 'anual'),
+  outro('Sophos', 'sophos', 'Sophos Intercept X', 'Antivírus e proteção contra ransomware', 'anual'),
 ];

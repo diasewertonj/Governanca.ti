@@ -81,10 +81,12 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
   // Vazio (undefined) = ainda não informado; no cadastro novo começa vazio
   const [valorMensal, setValorMensal] = useState<number | undefined>(softwareToEdit ? (softwareToEdit.valorMensal ?? 0) : undefined);
   // Seção 26: dia do vencimento das faturas automáticas
-  const [diaVencimento, setDiaVencimento] = useState(String(softwareToEdit?.diaVencimento ?? 10));
   const [tipoCobranca, setTipoCobranca] = useState<'mensal' | 'anual'>(softwareToEdit?.tipoCobranca || 'mensal');
   const renovacaoInicial = softwareToEdit?.dataRenovacao || '';
-  const [dataRenovacao, setDataRenovacao] = useState(renovacaoInicial);
+  // Cadastro novo: renovação sugerida (hoje + 1 mês ou + 1 ano, pela periodicidade) e o dia do
+  // vencimento acompanha o dia da renovação; ambos seguem a sugestão até a pessoa editar
+  const [renovacaoManual, setDataRenovacao] = useState<string | null>(softwareToEdit ? renovacaoInicial : null);
+  const [diaManual, setDiaVencimento] = useState<string | null>(softwareToEdit ? String(softwareToEdit.diaVencimento ?? 10) : null);
   const pg = softwareToEdit?.pagamento;
   const [moeda, setMoeda] = useState<Moeda>(pg?.moeda || 'BRL');
   const [valorMoeda, setValorMoeda] = useState<number | undefined>(pg?.valorMoeda ?? undefined);
@@ -92,7 +94,11 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
   const [cartaoFinal, setCartaoFinal] = useState(pg?.cartaoFinal || '');
   const [titular, setTitular] = useState(pg?.titular || '');
   const [renovacaoAutomatica, setRenovacaoAutomatica] = useState(pg?.renovacaoAutomatica ?? true);
-  const [avisoDias, setAvisoDias] = useState(pg?.avisoCancelamentoDias != null ? String(pg.avisoCancelamentoDias) : '');
+  // Aviso de cancelamento: com renovação automática, sugere 30 dias (cadastro novo)
+  const [avisoManual, setAvisoDias] = useState<string | null>(
+    softwareToEdit ? (pg?.avisoCancelamentoDias != null ? String(pg.avisoCancelamentoDias) : '') : null
+  );
+  const avisoDias = avisoManual ?? (renovacaoAutomatica ? '30' : '');
   const [centroCusto, setCentroCusto] = useState(softwareToEdit?.centroCusto || '');
   const [responsavelId, setResponsavelId] = useState(softwareToEdit?.responsavelId || '');
   const [urlPainel, setUrlPainel] = useState(softwareToEdit?.urlPainel || '');
@@ -112,6 +118,13 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
     const forn = fornecedores.find((f) => f.ativo && f.nome.toLowerCase().includes(m.fabricante.toLowerCase()));
     if (forn && !fornecedorId) setFornecedorId(forn.id);
   };
+  // Hoje + 1 mês (mensal) ou + 1 ano (anual)
+  function renovacaoSugerida(ciclo: 'mensal' | 'anual'): string {
+    const d = new Date();
+    if (ciclo === 'anual') d.setFullYear(d.getFullYear() + 1);
+    else d.setMonth(d.getMonth() + 1);
+    return isoLocal(d);
+  }
   // "Criar contrato agora": depois de gravar a licença, abre o contrato já preenchido
   const [contratoRascunho, setContratoRascunho] = useState<Partial<Contrato> | null>(null);
   const [licencaCriadaId, setLicencaCriadaId] = useState<string | null>(null);
@@ -122,6 +135,10 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
   );
   const semCusto = escolha === 'sem_custo';
   const propria = escolha === 'propria';
+  const dataRenovacao = renovacaoManual ?? (propria ? renovacaoSugerida(tipoCobranca) : '');
+  const diaVencimento = diaManual ?? (dataRenovacao ? String(Math.min(28, Number(dataRenovacao.slice(8, 10)) || 10)) : '10');
+  // Fornecedor pelo fabricante: liga ao cadastro parecido ou oferece cadastrar
+  const fornecedorDoFabricante = !fornecedorId && fabricante.trim() ? nomesParecidos(fabricante, fornecedores.filter((f) => f.ativo))[0] : undefined;
 
   // "Comprado direto do fabricante": o fabricante é quem cobra
   const marcarDireto = (marcado: boolean) => {
@@ -415,7 +432,22 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
                     <Plus /> Novo
                   </button>
                 </div>
-                <p className="ajuda">Quem emite a cobrança: a revenda ou o próprio fabricante.</p>
+                {!fornecedorId && fabricante.trim() ? (
+                  <p className="ajuda">
+                    {fornecedorDoFabricante ? (
+                      <button type="button" className="link" onClick={() => setFornecedorId(fornecedorDoFabricante.id)}>
+                        Usar {fornecedorDoFabricante.nome} (mesmo nome do fabricante)
+                      </button>
+                    ) : (
+                      <button type="button" className="link" onClick={() => setNovoFornecedor(fabricante.trim())}>
+                        Cadastrar {fabricante.trim()} como fornecedor
+                      </button>
+                    )}{' '}
+                    ou escolha a revenda que cobra.
+                  </p>
+                ) : (
+                  <p className="ajuda">Quem emite a cobrança: a revenda ou o próprio fabricante.</p>
+                )}
                 {fornecedorLegado && !fornecedorId && (
                   <p className="mt-1 text-amber-800">Registro antigo: "{fornecedorLegado}" (texto). Escolha o fornecedor do cadastro.</p>
                 )}
@@ -477,6 +509,7 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
                   <div>
                     <label htmlFor="licenca-renovacao" className={ROTULO}>{escolha === 'novo_contrato' ? 'Fim do contrato' : 'Próxima renovação *'}</label>
                     <input id="licenca-renovacao" type="date" required={propria} value={dataRenovacao} onChange={(e) => setDataRenovacao(e.target.value)} className={CAMPO} />
+                    {renovacaoManual === null && propria && <p className="ajuda">Sugerida pela periodicidade; ajuste se for outra data.</p>}
                   </div>
                   {propria && (
                     <div>
