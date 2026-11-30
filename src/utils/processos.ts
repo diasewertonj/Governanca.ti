@@ -301,6 +301,38 @@ export function progresso(itens: Pick<ProcessoItem, 'tipo' | 'status'>[]): Progr
 }
 
 /** Passos que não mexem no inventário e podem voltar para "pendente" */
+const DESTINO_TEXTO: Record<string, string> = {
+  suspender: 'suspensa',
+  excluir: 'excluída',
+  manter: 'mantida ativa',
+  transferir: 'transferida',
+  outro: 'outro destino',
+};
+
+/**
+ * O que foi registrado no passo, em texto curto (tela do checklist e relatório):
+ * equipamento com tag e nome, licença pelo nome, linha pelo número, destino e condição.
+ */
+export function detalheDoPasso(
+  i: ProcessoItem,
+  ctx: { assets?: Pick<Asset, 'id' | 'tag' | 'nome'>[]; licenses?: Pick<SoftwareLicense, 'id' | 'nome'>[]; nomeDe?: (id?: string) => string }
+): string[] {
+  if (i.status === 'pendente') return [];
+  const ativo = i.ativoId ? ctx.assets?.find((a) => a.id === i.ativoId) : undefined;
+  const licenca = i.licencaId ? ctx.licenses?.find((l) => l.id === i.licencaId) : undefined;
+  const partes: (string | undefined)[] = [];
+  if (i.status === 'feito') {
+    if (ativo && (i.tipo === 'equipamento' || i.tipo === 'devolver_equipamento')) partes.push(`${ativo.tag} · ${ativo.nome}`);
+    else if (i.tipo === 'entregar_linha' && i.identificador) partes.push(`Linha ${i.identificador}`);
+    else partes.push(i.identificador);
+    if (licenca && (i.tipo === 'licenca' || i.tipo === 'liberar_licenca' || i.tipo === 'conta')) partes.push(`Licença ${licenca.nome}`);
+    if (i.destino) partes.push(`Destino: ${DESTINO_TEXTO[i.destino] || i.destino}`);
+    if (i.destinoColaboradorId && ctx.nomeDe) partes.push(`para ${ctx.nomeDe(i.destinoColaboradorId)}`);
+    if (i.condicao) partes.push(`Condição: ${i.condicao === 'bom' ? 'bom estado' : 'com avaria'}`);
+  }
+  return partes.filter((p): p is string => !!p && p !== '—');
+}
+
 export function podeReabrir(item: Pick<ProcessoItem, 'tipo' | 'status'>): boolean {
   if (item.status === 'pendente') return false;
   if (item.status === 'nao_se_aplica') return true;

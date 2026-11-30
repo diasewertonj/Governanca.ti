@@ -53,6 +53,10 @@ export const TelaProcesso: React.FC<{ chamadoId: string; onVoltar: () => void; e
     prazosSla,
     podeDescartarPendencias,
     setSelectedEmployeeIdFor360,
+    assets,
+    licenses,
+    terms,
+    settings,
   } = useApp();
   const ticket = tickets.find((t) => t.id === chamadoId);
   const isTI = currentRole === 'ti_admin' || currentRole === 'ti_suporte';
@@ -139,7 +143,7 @@ export const TelaProcesso: React.FC<{ chamadoId: string; onVoltar: () => void; e
           <span className={SELO_STATUS_CHAMADO[ticket.status]}>{ticket.status === 'resolvido' ? 'Concluído' : ticket.status === 'aberto' ? 'Aguardando a T.I.' : rotuloSituacao(ticket)}</span>
           <button
             type="button"
-            onClick={() => imprimirRelatorio(ticket, employees, isTI, situacaoSla(ticket, eventosSla[ticket.id] || [], prazosSla), { itens, setores: departments })}
+            onClick={() => imprimirRelatorio(ticket, employees, isTI, situacaoSla(ticket, eventosSla[ticket.id] || [], prazosSla), { itens, setores: departments, assets, licenses, termos: terms, empresa: { nome: settings.nomeFantasia || settings.razaoSocial, logoUrl: settings.logoUrl } })}
             title="Relatório do processo (imprimir ou salvar em PDF)"
             aria-label="Relatório do processo"
             className="btn btn-sm btn-secundario"

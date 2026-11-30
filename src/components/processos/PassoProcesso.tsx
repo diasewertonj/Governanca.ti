@@ -6,7 +6,7 @@
  * (observação, lembrete, termo, outra pessoa) abre em "Mais opções".
  */
 import React, { useState } from 'react';
-import { Ban, CalendarClock, Check, CheckCircle2, Circle, KeyRound, MinusCircle, Package, Plus, RotateCcw, ShoppingCart, SlidersHorizontal, Trash2, UserPlus } from 'lucide-react';
+import { Ban, CalendarClock, Check, CheckCircle2, Circle, KeyRound, MinusCircle, Package, Pencil, Plus, RotateCcw, ShoppingCart, SlidersHorizontal, Trash2, UserPlus } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import { useRecursos } from '../../context/RecursosContext.tsx';
 import { useCompras } from '../../context/ComprasContext.tsx';
@@ -14,7 +14,7 @@ import { FormPedido, pedidoVazio } from '../compras/FormPedido.tsx';
 import { FichaPedido } from '../compras/FichaPedido.tsx';
 import { ROTULO_STATUS_PEDIDO } from '../../utils/compras.ts';
 import type { Asset, AssetCategory, DestinoRecurso, ItemEstoque, PedidoCompra, ProcessoItem, Ticket, TipoAcessorio } from '../../types/index.ts';
-import { ACAO_DO_TIPO, normalizar, podeReabrir } from '../../utils/processos.ts';
+import { ACAO_DO_TIPO, detalheDoPasso, normalizar } from '../../utils/processos.ts';
 import { assentosLivres, licencaDaConta } from '../../utils/admissao.ts';
 import { licencaAtiva } from '../../utils/licencas.ts';
 import { termoCancelado } from '../../utils/termos.ts';
@@ -82,8 +82,8 @@ interface Props {
 }
 
 export const PassoProcesso: React.FC<Props> = ({ item, ticket, podeEditar, aberto, onAbrir, onFechar, onLogin }) => {
-  const { employees, assets, licenses, recursos, terms, currentRole, removerItemProcesso, setSelectedTermForPrint, desfazerEquipamentoProcesso } = useApp();
-  const { estoque, linhas, movimentos } = useRecursos();
+  const { employees, assets, licenses, recursos, terms, currentRole, removerItemProcesso, setSelectedTermForPrint, desfazerItemProcesso, corrigirItemProcesso } = useApp();
+  const { estoque, linhas, movimentos, recarregarRecursos } = useRecursos();
   const { registrar, criarLogin } = usePassoProcesso(ticket);
 
   const ob = ticket.onboarding;
@@ -359,26 +359,78 @@ export const PassoProcesso: React.FC<Props> = ({ item, ticket, podeEditar, abert
       return registrar(item, 'nao_se_aplica', { observacao: motivo });
     });
 
-  // Equipamento escolhido errado (ou trocado): volta ao estoque e o passo fica pendente para escolher outro
-  const ativoEntregue = item.tipo === 'equipamento' && item.status === 'feito' && item.ativoId ? assets.find((a) => a.id === item.ativoId) : undefined;
-  const termoComAtivo = ativoEntregue && termo?.ativoIds.includes(ativoEntregue.id) ? termo : undefined;
-  const termoAssinado = !!termoComAtivo && (termoComAtivo.statusAssinatura === 'assinado' || !!termoComAtivo.aceiteColaboradorEm);
-  const desfazerEntrega = () =>
+  // ---------------------------------------------------------------------------
+  // Desfazer e corrigir um passo já registrado (o banco reverte o efeito no inventário)
+  // ---------------------------------------------------------------------------
+  const ativoDoItem = item.ativoId ? assets.find((a) => a.id === item.ativoId) : undefined;
+  const licencaDoItem = item.licencaId ? licenses.find((l) => l.id === item.licencaId) : undefined;
+  const termoAssinado = !!termo && (termo.statusAssinatura === 'assinado' || !!termo.aceiteColaboradorEm);
+  const termoNaoAssinado = !!termo && !termoAssinado;
+  const efeitoDesfazer = (): string => {
+    if (item.status === 'nao_se_aplica') return 'O passo volta a pendente.';
+    switch (item.tipo) {
+      case 'cadastro':
+        return `${colab?.nome || 'A pessoa'} deixa de estar ligada a este processo. O cadastro continua em Pessoas. Só funciona se nenhum passo de conta, equipamento, acessório, licença, linha ou acesso estiver feito.`;
+      case 'conta':
+      case 'grupo_email':
+        return `${item.identificador || item.titulo} sai da ficha de ${primeiroNome} e o passo volta a pendente. Se já foi criado no ${item.titulo}, apague lá também.`;
+      case 'acessorio':
+        return `${item.titulo} volta ao estoque e sai da ficha de ${primeiroNome}.${termoNaoAssinado ? ` O termo ${termo?.codigo} (ainda não assinado) é cancelado: gere outro no passo do termo.` : ''}`;
+      case 'equipamento':
+        return `${ativoDoItem ? `${ativoDoItem.tag} · ${ativoDoItem.nome}` : 'O equipamento'} volta ao estoque como disponível e a custódia de ${primeiroNome} é encerrada com o motivo.${termo?.ativoIds.includes(item.ativoId || '') && termoNaoAssinado ? ` O termo ${termo?.codigo} (ainda não assinado) é cancelado: gere outro no passo do termo.` : ''}`;
+      case 'licenca':
+        return `O assento de ${licencaDoItem?.nome || item.titulo} volta ao saldo livre.`;
+      case 'entregar_linha':
+        return `A linha ${item.identificador || ''} fica livre, sem pessoa.`;
+      case 'acesso_nexus':
+        return 'O passo volta a pendente. O login já criado continua valendo (para bloquear, use Configurações › Usuários).';
+      case 'termo':
+        return 'O passo volta a pendente. O termo gerado continua como está.';
+      case 'encerrar_recurso':
+        return `${item.titulo} volta a ficar ativo com ${primeiroNome}. Se já foi suspenso ou excluído no sistema de origem, reative lá.`;
+      case 'devolver_equipamento':
+        return `${ativoDoItem ? ativoDoItem.tag : 'O equipamento'} volta para ${primeiroNome}, em uso (só se ainda estiver livre no estoque).`;
+      case 'liberar_licenca':
+        return `O assento de ${licencaDoItem?.nome || item.titulo} volta para ${primeiroNome} (se houver vaga).`;
+      case 'liberar_linha':
+        return `A linha volta para ${primeiroNome} (se não foi cancelada nem passada a outra pessoa).`;
+      default:
+        return 'O passo volta a pendente.';
+    }
+  };
+  const desfazer = () =>
     executar(async () => {
-      if (!ativoEntregue) return null;
-      if (termoAssinado) {
-        await avisar({ titulo: 'Termo já assinado', mensagem: `O termo ${termoComAtivo?.codigo} já foi assinado com ${ativoEntregue.tag}. Faça a devolução pela ficha do equipamento.` });
+      if (item.status === 'feito' && termoAssinado && (item.tipo === 'acessorio' || (item.tipo === 'equipamento' && termo?.ativoIds.includes(item.ativoId || '')))) {
+        await avisar({ titulo: 'Termo já assinado', mensagem: `O termo ${termo?.codigo} já foi assinado com este item. Faça a devolução pela ficha ${item.tipo === 'equipamento' ? 'do equipamento' : 'da pessoa'}.` });
         return null;
       }
-      const motivo = await pedirTexto({
-        titulo: `Desfazer a entrega de ${ativoEntregue.tag}?`,
-        mensagem: `${ativoEntregue.nome} volta ao estoque como disponível, a custódia de ${primeiroNome} é encerrada com o motivo e o passo fica pendente para você escolher outro equipamento.${termoComAtivo ? ` O termo ${termoComAtivo.codigo} (ainda não assinado) é cancelado: gere outro no passo do termo.` : ''}`,
-        rotulo: 'Motivo',
-        minimo: 5,
-        confirmar: 'Desfazer entrega',
-      });
+      const motivo = await pedirTexto({ titulo: `Desfazer "${item.titulo}"?`, mensagem: efeitoDesfazer(), rotulo: 'Motivo', minimo: 5, confirmar: 'Desfazer' });
       if (!motivo) return null;
-      return desfazerEquipamentoProcesso(item.id, motivo);
+      let liberar: string | undefined;
+      if (item.status === 'feito' && item.tipo === 'conta' && licencaConta && colabId && licencaConta.colaboradoresIds.includes(colabId)) {
+        const sim = await confirmar({
+          titulo: `Liberar também o assento de ${licencaConta.nome}?`,
+          mensagem: `${primeiroNome} ocupa um assento de ${licencaConta.nome}. Libere se ele foi ocupado por engano junto com a conta.`,
+          confirmar: 'Liberar assento',
+          cancelar: 'Manter assento',
+        });
+        if (sim) liberar = licencaConta.id;
+      }
+      const falha = await desfazerItemProcesso(item.id, motivo, liberar ? { liberar_licenca_id: liberar } : {});
+      if (!falha && ['acessorio', 'entregar_linha', 'liberar_linha'].includes(item.tipo)) await recarregarRecursos();
+      return falha;
+    });
+  const corrigirLogin = () =>
+    executar(async () => {
+      const novo = await pedirTexto({ titulo: `Corrigir o login de ${item.titulo}`, mensagem: `Acerta o passo e a ficha de ${primeiroNome}, sem desfazer nada.`, rotulo: 'Login ou e-mail correto', inicial: item.identificador || '', minimo: 3, confirmar: 'Corrigir' });
+      if (!novo || novo.trim() === item.identificador) return null;
+      return corrigirItemProcesso(item.id, novo.trim());
+    });
+  const corrigirObservacao = () =>
+    executar(async () => {
+      const nova = await pedirTexto({ titulo: `Corrigir a observação de "${item.titulo}"`, rotulo: 'Observação', inicial: item.observacao || '', minimo: 3, confirmar: 'Corrigir' });
+      if (!nova || nova.trim() === item.observacao) return null;
+      return corrigirItemProcesso(item.id, undefined, nova.trim());
     });
 
   const remover = () =>
@@ -399,12 +451,7 @@ export const PassoProcesso: React.FC<Props> = ({ item, ticket, podeEditar, abert
       <Circle className="ico mt-0.5 text-slate-400" aria-label="Pendente" />
     );
   const cadastrada = item.tipo === 'cadastro' ? employees.find((e) => e.id === ticket.colaboradorId) : undefined;
-  const registro = [
-    item.identificador,
-    item.destino ? `destino: ${ROTULO_DESTINO[item.destino]?.toLowerCase() || item.destino}` : undefined,
-    item.destinoColaboradorId ? `para ${nomeDe(item.destinoColaboradorId)}` : undefined,
-    item.condicao ? `condição: ${item.condicao === 'bom' ? 'bom' : 'com avaria'}` : undefined,
-  ].filter(Boolean);
+  const registro = detalheDoPasso(item, { assets, licenses, nomeDe });
   const dias = item.lembreteEm ? diasAte(item.lembreteEm) : undefined;
   const seloAgenda =
     pendente && item.lembreteEm ? (
@@ -662,22 +709,29 @@ export const PassoProcesso: React.FC<Props> = ({ item, ticket, podeEditar, abert
             />
           </div>
         )}
-        {podeEditar && ativoEntregue && (
-          <button type="button" disabled={gravando} onClick={desfazerEntrega} className="btn btn-sm btn-secundario sm:self-center">
-            <RotateCcw />
-            Desfazer entrega
-          </button>
-        )}
-        {podeEditar && !pendente && podeReabrir(item) && (
-          <button
-            type="button"
-            onClick={() => executar(() => registrar(item, 'pendente'))}
-            title="Voltar para pendente"
-            aria-label={`Voltar o passo ${item.titulo} para pendente`}
-            className="btn-icone sm:self-center"
-          >
-            <RotateCcw />
-          </button>
+        {podeEditar && !pendente && (
+          <div className="flex items-center gap-1 sm:self-center">
+            <button
+              type="button"
+              disabled={gravando}
+              onClick={desfazer}
+              title="Desfazer o passo (volta a pendente e reverte o que ele mudou)"
+              aria-label={`Desfazer o passo ${item.titulo}`}
+              className="btn btn-sm btn-secundario"
+            >
+              <RotateCcw />
+              Desfazer
+            </button>
+            <MenuAcoes
+              rotulo={`Corrigir o passo ${item.titulo}`}
+              acoes={[
+                ...(item.status === 'feito' && (item.tipo === 'conta' || item.tipo === 'grupo_email')
+                  ? [{ rotulo: 'Corrigir login/e-mail…', icone: <Pencil />, onClick: corrigirLogin }]
+                  : []),
+                { rotulo: item.observacao ? 'Corrigir observação…' : 'Incluir observação…', icone: <Pencil />, onClick: corrigirObservacao },
+              ]}
+            />
+          </div>
         )}
       </div>
       {erro && (

@@ -2216,10 +2216,18 @@ export async function registrarItemProcessoDb(
   );
 }
 
-/** Desfaz a entrega do equipamento no checklist: ativo volta ao estoque e o passo fica pendente */
-export async function desfazerEquipamentoProcessoDb(itemId: string, motivo: string) {
+/** Desfaz um passo do checklist: o efeito no inventário é revertido e o passo fica pendente */
+export async function desfazerItemProcessoDb(itemId: string, motivo: string, dados: { liberar_licenca_id?: string } = {}) {
   if (!supabase) return null;
-  return checar(supabase.rpc('desfazer_equipamento_processo', { p_item: itemId, p_motivo: motivo }));
+  return checar(supabase.rpc('desfazer_item_processo', { p_item: itemId, p_motivo: motivo, p_dados: json(dados) }));
+}
+
+/** Corrige um passo já registrado sem desfazer: login/e-mail (conta, grupo) e observação */
+export async function corrigirItemProcessoDb(itemId: string, identificador?: string, observacao?: string) {
+  if (!supabase) return null;
+  return checar(
+    supabase.rpc('corrigir_item_processo', { p_item: itemId, p_identificador: identificador || undefined, p_observacao: observacao || undefined })
+  );
 }
 
 /** Seção 9.2: tira a data agendada de um passo pendente (o registro do passo não apaga datas) */

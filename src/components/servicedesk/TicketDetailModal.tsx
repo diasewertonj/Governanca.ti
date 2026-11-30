@@ -54,6 +54,8 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
     licenses,
     eventosSla,
     prazosSla,
+    terms,
+    settings,
   } = useApp();
 
   const [newMessageText, setNewMessageText] = useState('');
@@ -333,6 +335,10 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
                 imprimirRelatorio(ticket, employees, isTI, situacaoSla(ticket, eventosSla[ticket.id] || [], prazosSla), {
                   itens: processoItens.filter((i) => i.chamadoId === ticket.id),
                   setores: departments,
+                  assets,
+                  licenses,
+                  termos: terms,
+                  empresa: { nome: settings.nomeFantasia || settings.razaoSocial, logoUrl: settings.logoUrl },
                 })
               }
               title="Relatório do chamado (imprimir ou salvar em PDF)"
