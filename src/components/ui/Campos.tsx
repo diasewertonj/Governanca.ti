@@ -180,23 +180,102 @@ export const CampoMoeda: React.FC<
   );
 };
 
-/** Texto livre com sugestões (datalist): fabricantes, tipos, capacidades... */
+const semAcento = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+/**
+ * Texto livre com sugestões: fabricantes, tipos, modelos, capacidades...
+ * Lista própria no tema do sistema (a lista nativa do navegador fica preta no tema escuro);
+ * aceita qualquer valor digitado. Setas, Enter e Esc funcionam.
+ */
 export const CampoSugestoes: React.FC<PropsInput & { value: string; onChange: (v: string) => void; sugestoes: string[] }> = ({
   value,
   onChange,
   sugestoes,
   className = 'campo',
+  onFocus,
+  onBlur,
+  onKeyDown,
   ...resto
 }) => {
   const idLista = useId();
+  const [aberto, setAberto] = useState(false);
+  const [ativo, setAtivo] = useState(-1);
+  const termo = semAcento(value.trim());
+  // Valor igual a uma sugestão (ou vazio): mostra todas; senão, só as que contêm o texto
+  const exato = sugestoes.some((s) => semAcento(s) === termo);
+  const lista = [...new Set(sugestoes)].filter((s) => !termo || exato || semAcento(s).includes(termo)).slice(0, 60);
+  const escolher = (s: string) => {
+    onChange(s);
+    setAberto(false);
+    setAtivo(-1);
+  };
   return (
-    <>
-      <input {...resto} type="text" list={idLista} autoComplete="off" value={value} onChange={(e) => onChange(e.target.value)} className={className} />
-      <datalist id={idLista}>
-        {sugestoes.map((s) => (
-          <option key={s} value={s} />
-        ))}
-      </datalist>
-    </>
+    <div className="relative">
+      <input
+        {...resto}
+        type="text"
+        role="combobox"
+        aria-expanded={aberto && lista.length > 0}
+        aria-controls={idLista}
+        aria-autocomplete="list"
+        autoComplete="off"
+        value={value}
+        onChange={(e) => {
+          onChange(e.target.value);
+          setAberto(true);
+          setAtivo(-1);
+        }}
+        onFocus={(e) => {
+          setAberto(true);
+          onFocus?.(e);
+        }}
+        onBlur={(e) => {
+          setAberto(false);
+          onBlur?.(e);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowDown' && lista.length) {
+            e.preventDefault();
+            setAberto(true);
+            setAtivo((a) => Math.min(lista.length - 1, a + 1));
+          } else if (e.key === 'ArrowUp' && lista.length) {
+            e.preventDefault();
+            setAtivo((a) => Math.max(0, a - 1));
+          } else if (e.key === 'Enter' && aberto && ativo >= 0 && lista[ativo]) {
+            e.preventDefault();
+            escolher(lista[ativo]);
+          } else if (e.key === 'Escape' && aberto) {
+            e.stopPropagation();
+            setAberto(false);
+          }
+          onKeyDown?.(e);
+        }}
+        className={className}
+      />
+      {aberto && lista.length > 0 && (
+        <ul
+          id={idLista}
+          role="listbox"
+          className="absolute left-0 right-0 top-full z-50 mt-1 max-h-60 overflow-auto rounded-lg border border-slate-200 bg-white py-1 text-left shadow-lg"
+        >
+          {lista.map((s, n) => (
+            <li
+              key={s}
+              role="option"
+              aria-selected={n === ativo}
+              // mousedown: escolhe antes de o campo perder o foco
+              onMouseDown={(e) => {
+                e.preventDefault();
+                escolher(s);
+              }}
+              onMouseEnter={() => setAtivo(n)}
+              className={`cursor-pointer px-3 py-1.5 text-slate-700 ${n === ativo ? 'bg-slate-100' : ''} ${semAcento(s) === termo ? 'font-semibold' : ''}`}
+            >
+              {s}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 };

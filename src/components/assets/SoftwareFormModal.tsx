@@ -118,6 +118,17 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
     const forn = fornecedores.find((f) => f.ativo && f.nome.toLowerCase().includes(m.fabricante.toLowerCase()));
     if (forn && !fornecedorId) setFornecedorId(forn.id);
   };
+  // Fabricante primeiro: os planos do catálogo dele aparecem na licença (texto livre continua valendo)
+  const igualTxt = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+  const sugestoesFabricante = [...new Set([...CATALOGO_LICENCAS.map((m) => m.fabricante), ...FABRICANTES.software])];
+  const planosDoFabricante = CATALOGO_LICENCAS.filter((m) => !fabricante.trim() || igualTxt(m.fabricante, fabricante));
+  const modeloDoNome = CATALOGO_LICENCAS.find((m) => igualTxt(m.nome, nome));
+  const mudarNome = (v: string) => {
+    setNome(v);
+    // Escolheu um plano do catálogo: preenche fabricante, categoria, cobrança e fornecedor (cadastro novo)
+    const m = CATALOGO_LICENCAS.find((x) => igualTxt(x.nome, v));
+    if (m && !isEditing) usarModelo(m.id);
+  };
   // Hoje + 1 mês (mensal) ou + 1 ano (anual)
   function renovacaoSugerida(ciclo: 'mensal' | 'anual'): string {
     const d = new Date();
@@ -342,29 +353,30 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
           <div className={painel('ident')}>
             <div className="cartao space-y-2 p-4">
               <h3 className={TITULO}>Identificação</h3>
-              {/* Seção 28: começar de um modelo (Microsoft e Google) — preenche, tudo editável */}
-              {!isEditing && (
-                <div>
-                  <label htmlFor="licenca-modelo" className={ROTULO}>Começar de um modelo</label>
-                  <select id="licenca-modelo" value="" onChange={(e) => usarModelo(e.target.value)} className={CAMPO}>
-                    <option value="">Escolha (opcional): Microsoft 365, Google Workspace…</option>
-                    {[...new Set(CATALOGO_LICENCAS.map((m) => m.grupo))].map((g) => (
-                      <optgroup key={g} label={g}>
-                        {CATALOGO_LICENCAS.filter((m) => m.grupo === g).map((m) => (
-                          <option key={m.id} value={m.id}>
-                            {m.nome} — {m.descricao}
-                          </option>
-                        ))}
-                      </optgroup>
-                    ))}
-                  </select>
-                  <p className="ajuda">Preenche nome, fabricante, categoria e cobrança. Assentos, valor e renovação são seus.</p>
-                </div>
-              )}
               <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                {/* Fabricante primeiro; a licença sugere os planos dele (ou aceita digitar) */}
+                <div>
+                  <label htmlFor="licenca-fabricante" className={ROTULO}>Fabricante</label>
+                  <CampoSugestoes id="licenca-fabricante" value={fabricante} onChange={setFabricante} sugestoes={sugestoesFabricante} placeholder="Ex.: Microsoft, Google, Adobe" className={CAMPO} />
+                </div>
                 <div className="md:col-span-2 xl:col-span-2">
-                  <label htmlFor="licenca-nome" className={ROTULO}>Nome do software *</label>
-                  <input id="licenca-nome" type="text" required value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Microsoft 365 Business Standard, Figma, ChatGPT Team" className={CAMPO} />
+                  <label htmlFor="licenca-nome" className={ROTULO}>Licença / plano *</label>
+                  <CampoSugestoes
+                    id="licenca-nome"
+                    required
+                    value={nome}
+                    onChange={mudarNome}
+                    sugestoes={planosDoFabricante.map((m) => m.nome)}
+                    placeholder={planosDoFabricante[0] ? `Ex.: ${planosDoFabricante[0].nome}` : 'Ex.: Figma Professional, ChatGPT Team'}
+                    className={CAMPO}
+                  />
+                  {modeloDoNome ? (
+                    <p className="ajuda">
+                      {modeloDoNome.descricao}. Categoria e cobrança preenchidas; assentos, valor e renovação são seus.
+                    </p>
+                  ) : (
+                    !isEditing && <p className="ajuda">Escolha um plano da lista ou digite o nome, se não estiver nela.</p>
+                  )}
                   {parecidos.length > 0 && (
                     <div className="mt-1 space-y-1 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-800">
                       <p>Já existe parecido:</p>
@@ -395,10 +407,6 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
                       <option key={c} value={c}>{ROTULO_CATEGORIA[c]}</option>
                     ))}
                   </select>
-                </div>
-                <div>
-                  <label htmlFor="licenca-fabricante" className={ROTULO}>Fabricante</label>
-                  <CampoSugestoes id="licenca-fabricante" value={fabricante} onChange={setFabricante} sugestoes={FABRICANTES.software} placeholder="Ex.: Microsoft, Google" className={CAMPO} />
                 </div>
                 <div className="md:col-span-2 xl:col-span-2">
                   <label htmlFor="licenca-chave" className={ROTULO}>Chave / ID da assinatura</label>
