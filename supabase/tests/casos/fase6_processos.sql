@@ -7,6 +7,7 @@
 -- Dados fixos da Fase 6 (como postgres)
 insert into public.ativos (id, tag, nome, categoria, marca, modelo, serial_number, status, localizacao_fisica) values
   ('ast-9', '#P9', 'Notebook estoque', 'hardware', 'M', 'X', 'SN9', 'disponivel', 'estoque');
+insert into public.estoque_itens (id, nome, tipo, quantidade) values ('est-mouse', 'Mouse USB', 'mouse', 5);
 insert into public.chamados (id, codigo, titulo, descricao, tipo, categoria, prioridade, status, solicitante_id,
   solicitante_nome, solicitante_email, solicitante_cargo, solicitante_setor_nome) values
   ('tkt-onb', 'x', 'Admissão Nova', 'd', 'onboarding', 'Onboarding', 'alta', 'aberto', 'emp-rh', 'RH', 'rh@x.test', 'RH', 'RH');
@@ -99,7 +100,7 @@ select harness.rodar('fase6', 'D1 desfazer entrega: ativo volta ao estoque, cust
       and motivo_devolucao like '%Escolhi o notebook errado'$s$, 1);
     perform harness.espera($s$select 1 from public.termos_responsabilidade where id = 'tr-2' and cancelado_em is not null$s$, 1);
     perform harness.espera($s$select 1 from public.processo_itens where id = 'i-equip' and status = 'pendente' and ativo_id is null
-      and observacao like 'Entrega de #P9 desfeita%'$s$, 1);
+      and observacao = 'Desfeito: Escolhi o notebook errado'$s$, 1);
     perform public.registrar_item_processo('i-equip', 'feito', null, '{"ativo_id":"ast-9"}');
     perform harness.espera($s$select 1 from public.ativos where id = 'ast-9' and custodiante_id = 'emp-outro'$s$, 1);
   end $x$$q$);
@@ -109,12 +110,70 @@ select harness.rodar('fase6', 'D2 termo já assinado com o equipamento bloqueia'
     perform public.registrar_item_processo('i-equip', 'feito', null, '{"ativo_id":"ast-9"}');
     update public.termos_responsabilidade set chamado_id = 'tkt-onb', ativo_ids = '["ast-9"]', status_assinatura = 'assinado' where id = 'tr-2';
     perform public.desfazer_equipamento_processo('i-equip', 'Escolhi o notebook errado'); end $x$$q$);
-select harness.rodar('fase6', 'D3 desfazer exige motivo', 'erro: Explique o motivo para desfazer a entrega.', :'sup', 'authenticated',
-  $q$select public.desfazer_equipamento_processo('i-equip', ' ')$q$);
-select harness.rodar('fase6', 'D4 passo ainda pendente não se desfaz', 'erro: Só dá para desfazer um passo de equipamento já entregue.', :'sup', 'authenticated',
-  $q$select public.desfazer_equipamento_processo('i-equip', 'Escolhi errado')$q$);
+select harness.rodar('fase6', 'D3 desfazer exige motivo', 'erro: Explique o motivo para desfazer o passo.', :'sup', 'authenticated',
+  $q$select public.desfazer_item_processo('i-equip', ' ')$q$);
+select harness.rodar('fase6', 'D4 passo ainda pendente não se desfaz', 'erro: Este passo ainda está pendente.', :'sup', 'authenticated',
+  $q$select public.desfazer_item_processo('i-equip', 'Escolhi errado')$q$);
 select harness.rodar('fase6', 'D5 RH não desfaz', 'bloqueado', :'rh', 'authenticated',
-  $q$select public.desfazer_equipamento_processo('i-equip', 'Escolhi errado')$q$);
+  $q$select public.desfazer_item_processo('i-equip', 'Escolhi errado')$q$);
+select harness.rodar('fase6', 'D6 desfazer conta: sai da ficha, assento liberado, passo pendente sem login', 'ok', :'sup', 'authenticated',
+  $q$do $x$ declare v_rec text; begin
+    perform public.registrar_item_processo('i-cad', 'feito', null, '{"colaborador_id":"emp-outro"}');
+    perform public.registrar_item_processo('i-conta', 'feito', null, '{"identificador":"errado@x.test"}');
+    select recurso_id into v_rec from public.processo_itens where id = 'i-conta';
+    perform harness.assentos('lic-1', 5);
+    perform public.alocar_licenca('lic-1', 'emp-outro');
+    perform public.desfazer_item_processo('i-conta', 'Login digitado errado', '{"liberar_licenca_id":"lic-1"}');
+    perform harness.espera(format($s$select 1 from public.colaborador_recursos where id = %L$s$, v_rec), 0);
+    perform harness.espera($s$select 1 from public.licencas_software where id = 'lic-1' and colaboradores_ids ? 'emp-outro'$s$, 0);
+    perform harness.espera($s$select 1 from public.processo_itens where id = 'i-conta' and status = 'pendente'
+      and identificador is null and recurso_id is null and observacao = 'Desfeito: Login digitado errado'$s$, 1);
+  end $x$$q$);
+select harness.rodar('fase6', 'D7 cadastro com passos feitos não se desfaz', 'erro: Desfaça antes os passos que já usam esta pessoa (contas, equipamentos, acessórios, licenças, linhas e acesso).', :'sup', 'authenticated',
+  $q$do $x$ begin
+    perform public.registrar_item_processo('i-cad', 'feito', null, '{"colaborador_id":"emp-outro"}');
+    perform public.registrar_item_processo('i-conta', 'feito', null, '{"identificador":"outro@x.test"}');
+    perform public.desfazer_item_processo('i-cad', 'Pessoa errada ligada'); end $x$$q$);
+select harness.rodar('fase6', 'D8 desfazer cadastro solta a pessoa do processo; tarefa e "não se aplica" voltam a pendente', 'ok', :'sup', 'authenticated',
+  $q$do $x$ begin
+    perform public.registrar_item_processo('i-cad', 'feito', null, '{"colaborador_id":"emp-outro"}');
+    perform public.registrar_item_processo('i-tarefa', 'feito', 'ok');
+    perform public.desfazer_item_processo('i-tarefa', 'Ainda não foi feito');
+    perform public.registrar_item_processo('i-equip', 'nao_se_aplica', 'traz o próprio');
+    perform public.desfazer_item_processo('i-equip', 'Vai precisar sim');
+    perform harness.espera($s$select 1 from public.processo_itens where id in ('i-tarefa', 'i-equip') and status = 'pendente'$s$, 2);
+    perform public.desfazer_item_processo('i-cad', 'Pessoa errada ligada');
+    perform harness.espera($s$select 1 from public.chamados where id = 'tkt-onb' and colaborador_id is null$s$, 1);
+    perform harness.espera($s$select 1 from public.colaboradores where id = 'emp-outro'$s$, 1);
+  end $x$$q$);
+select harness.rodar('fase6', 'D9 desfazer acessório devolve ao estoque e tira da ficha', 'ok', :'sup', 'authenticated',
+  $q$do $x$ begin
+    perform public.registrar_item_processo('i-cad', 'feito', null, '{"colaborador_id":"emp-outro"}');
+    insert into public.processo_itens (id, chamado_id, tipo, titulo, ordem) values ('i-mouse', 'tkt-onb', 'acessorio', 'Mouse', 9);
+    insert into public.estoque_movimentos (item_id, tipo, quantidade, colaborador_id, chamado_id, motivo)
+      values ('est-mouse', 'saida', 2, 'emp-outro', 'tkt-onb', 'Mouse');
+    perform public.registrar_item_processo('i-mouse', 'feito', null, '{"identificador":"Mouse × 2"}');
+    perform harness.espera($s$select 1 from public.estoque_itens where id = 'est-mouse' and quantidade = 3$s$, 1);
+    perform public.desfazer_item_processo('i-mouse', 'Era teclado, não mouse');
+    perform harness.espera($s$select 1 from public.estoque_itens where id = 'est-mouse' and quantidade = 5$s$, 1);
+    perform harness.espera($s$select 1 from public.colaborador_recursos where colaborador_id = 'emp-outro' and tipo = 'acessorio' and nome = 'Mouse'$s$, 0);
+  end $x$$q$);
+select harness.rodar('fase6', 'C1 corrigir login: passo e ficha da pessoa', 'ok', :'sup', 'authenticated',
+  $q$do $x$ begin
+    perform public.registrar_item_processo('i-cad', 'feito', null, '{"colaborador_id":"emp-outro"}');
+    perform public.registrar_item_processo('i-conta', 'feito', null, '{"identificador":"outr@x.test"}');
+    perform public.corrigir_item_processo('i-conta', 'outro@x.test', 'login corrigido');
+    perform harness.espera($s$select 1 from public.processo_itens i join public.colaborador_recursos r on r.id = i.recurso_id
+      where i.id = 'i-conta' and i.identificador = 'outro@x.test' and r.identificador = 'outro@x.test' and i.status = 'feito'$s$, 1);
+    perform harness.espera($s$select 1 from public.processo_eventos where item_id = 'i-conta' and acao = 'item_alterado'
+      and detalhe->>'observacao' = 'login corrigido'$s$, 1);
+  end $x$$q$);
+select harness.rodar('fase6', 'C2 login só se corrige em conta ou grupo', 'erro: Só dá para corrigir o login ou e-mail de contas e grupos.', :'sup', 'authenticated',
+  $q$do $x$ begin perform public.registrar_item_processo('i-cad', 'feito', null, '{"colaborador_id":"emp-outro"}');
+    perform public.registrar_item_processo('i-tarefa', 'feito', 'ok');
+    perform public.corrigir_item_processo('i-tarefa', 'x@x.test'); end $x$$q$);
+select harness.rodar('fase6', 'C3 RH não corrige', 'bloqueado', :'rh', 'authenticated',
+  $q$select public.corrigir_item_processo('i-conta', 'x@x.test')$q$);
 
 -- Offboarding
 select harness.rodar('fase6', 'F1 conta sem destino é recusada', 'erro: Escolha o destino da conta (suspender, excluir, manter, transferir ou outro)', :'sup', 'authenticated',
@@ -140,6 +199,19 @@ select harness.rodar('fase6', 'F3 offboarding completo: conta suspensa, fone dev
     perform public.concluir_processo('tkt-off6');
     perform harness.espera($s$select 1 from public.colaboradores where id = 'emp-outro' and status = 'desligado'$s$, 1);
     perform harness.espera($s$select 1 from public.chamados where id = 'tkt-off6' and status = 'resolvido'$s$, 1);
+  end $x$$q$);
+select harness.rodar('fase6', 'F5 desfazer no desligamento: conta volta ativa e notebook volta para a pessoa', 'ok', :'sup', 'authenticated',
+  $q$do $x$ begin
+    perform public.registrar_item_processo('o-conta', 'feito', null, '{"destino":"suspender"}');
+    perform public.registrar_item_processo('o-equip', 'feito', null, '{"condicao":"bom"}');
+    perform public.desfazer_item_processo('o-conta', 'Conta ainda em uso pelo líder');
+    perform public.desfazer_item_processo('o-equip', 'Notebook não foi devolvido ainda');
+    perform harness.espera($s$select 1 from public.colaborador_recursos where id = 'rec-1' and status = 'ativo' and encerrado_em is null$s$, 1);
+    perform harness.espera($s$select 1 from public.ativos where id = 'ast-2' and custodiante_id = 'emp-outro' and status = 'em_uso'$s$, 1);
+    perform harness.espera($s$select 1 from public.historico_custodia where id = 'h-2' and data_devolucao is null$s$, 1);
+    perform harness.espera($s$select 1 from public.processo_itens where id in ('o-conta', 'o-equip') and status = 'pendente'
+      and destino is null and condicao is null$s$, 2);
+    perform harness.espera($s$select 1 from public.processo_itens where id = 'o-equip' and ativo_id = 'ast-2'$s$, 1);
   end $x$$q$);
 select harness.rodar('fase6', 'F4 item de chamado encerrado não muda mais', 'erro: encerrado', :'sup', 'authenticated',
   $q$do $x$ begin perform public.cancelar_chamado('tkt-off6', 'engano', 'Aberto por engano');

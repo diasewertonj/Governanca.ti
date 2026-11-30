@@ -2,7 +2,7 @@
 // Seção 21: admissão e desligamento saem como processo (pedido do RH, checklist com
 // quem fez cada passo, anotações), não como chamado de suporte; e a folha não leva
 // o cabeçalho/rodapé do navegador (data, "about:blank", página).
-import type { Employee, ProcessoItem, Ticket } from '../../types/index.ts';
+import type { Asset, Employee, ProcessoItem, SoftwareLicense, Ticket } from '../../types/index.ts';
 import { formatDate, formatDateTime, rotuloPrioridade } from '../../utils/formatters.ts';
 import { ROTULO_TIPO_CHAMADO, mensagensDaConversa, ROTULO_PAPEL } from '../../utils/conversa.ts';
 import {
@@ -13,7 +13,7 @@ import {
   ROTULO_TIPO_SOLUCAO,
 } from '../../utils/atendimento.ts';
 import { ROTULO_ESTADO_SLA, type SituacaoSla } from '../../utils/sla.ts';
-import { ACAO_DO_TIPO } from '../../utils/processos.ts';
+import { ACAO_DO_TIPO, detalheDoPasso } from '../../utils/processos.ts';
 
 const esc = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -23,6 +23,9 @@ const texto = (s?: string) => (s ? esc(s).replace(/\n/g, '<br>') : '');
 export interface DadosProcessoRelatorio {
   itens: ProcessoItem[];
   setores: { id: string; nome: string }[];
+  /** Para mostrar o que foi feito em cada passo (tag e nome do equipamento, nome da licença) */
+  assets?: Pick<Asset, 'id' | 'tag' | 'nome'>[];
+  licenses?: Pick<SoftwareLicense, 'id' | 'nome'>[];
 }
 
 const SITUACAO_PASSO: Record<ProcessoItem['status'], string> = {
@@ -30,6 +33,17 @@ const SITUACAO_PASSO: Record<ProcessoItem['status'], string> = {
   nao_se_aplica: 'Não se aplica',
   pendente: 'Pendente',
 };
+
+/** "6 passos: 3 feitos, 1 não se aplica, 2 pendentes" */
+function resumoChecklist(itens: ProcessoItem[]): string {
+  const n = (s: ProcessoItem['status']) => itens.filter((i) => i.status === s).length;
+  const partes = [
+    n('feito') ? `${n('feito')} feito${n('feito') > 1 ? 's' : ''}` : '',
+    n('nao_se_aplica') ? `${n('nao_se_aplica')} não se aplica${n('nao_se_aplica') > 1 ? 'm' : ''}` : '',
+    n('pendente') ? `${n('pendente')} pendente${n('pendente') > 1 ? 's' : ''}` : '',
+  ].filter(Boolean);
+  return `${itens.length} passo${itens.length > 1 ? 's' : ''}: ${partes.join(', ')}`;
+}
 
 /** Monta o HTML do relatório (notas internas só entram para a T.I.) */
 export function htmlRelatorio(
@@ -96,15 +110,20 @@ ${
 <h2>Checklist</h2>
 ${
   processo && processo.itens.length
-    ? `<table class="grade"><thead><tr><th>Passo</th><th>Situação</th><th>Quem e quando</th><th>Registro</th></tr></thead><tbody>
+    ? `<p class="meta">${resumoChecklist(processo.itens)}</p>
+<table class="grade checklist"><colgroup><col style="width:30%"><col style="width:13%"><col style="width:19%"><col style="width:38%"></colgroup>
+<thead><tr><th>Passo</th><th>Situação</th><th>Quem e quando</th><th>O que foi feito</th></tr></thead><tbody>
 ${[...processo.itens]
   .sort((a, b) => a.ordem - b.ordem)
-  .map(
-    (i) => `<tr><td><strong>${esc(i.titulo)}</strong><br><span class="meta">${esc(ACAO_DO_TIPO[i.tipo] || '')}</span></td>
-<td>${esc(SITUACAO_PASSO[i.status])}</td>
+  .map((i) => {
+    const feito = [...detalheDoPasso(i, { assets: processo.assets, licenses: processo.licenses, nomeDe: nome }).map(esc), i.observacao ? `<em>${esc(i.observacao)}</em>` : '']
+      .filter(Boolean)
+      .join('<br>');
+    return `<tr><td><strong>${esc(i.titulo)}</strong><br><span class="meta">${esc(ACAO_DO_TIPO[i.tipo] || '')}</span></td>
+<td><span class="situacao s-${i.status}">${esc(SITUACAO_PASSO[i.status])}</span></td>
 <td>${i.status !== 'pendente' ? `${esc(nome(i.concluidoPor) || 'T.I.')}${i.concluidoEm ? `<br><span class="meta">${esc(formatDateTime(i.concluidoEm))}</span>` : ''}` : '—'}</td>
-<td>${[i.identificador, i.observacao].filter(Boolean).map((x) => esc(x as string)).join(' · ') || ''}</td></tr>`
-  )
+<td>${feito || '—'}</td></tr>`;
+  })
   .join('')}
 </tbody></table>`
     : off?.checklist.length
@@ -123,13 +142,16 @@ ${t.anotacoesProcesso?.trim() ? `<h2>Anotações do processo</h2><div class="cai
   h1{font-size:20px;margin:4px 0 2px} h2{font-size:14px;margin:22px 0 6px;border-bottom:1px solid #cbd5e1;padding-bottom:4px}
   .meta{color:#475569;font-size:12px} table{border-collapse:collapse;width:100%} th{text-align:left;color:#475569;font-weight:600;width:170px;vertical-align:top;padding:3px 8px 3px 0} td{padding:3px 0;vertical-align:top}
   table.grade th{width:auto;border-bottom:1px solid #cbd5e1;padding:4px 8px 4px 0} table.grade td{border-bottom:1px solid #e2e8f0;padding:5px 8px 5px 0}
+  table.checklist{table-layout:fixed} table.checklist td{overflow-wrap:anywhere}
+  .situacao{display:inline-block;white-space:nowrap;font-size:11px;font-weight:600;padding:1px 6px;border-radius:9px;border:1px solid #cbd5e1}
+  .s-feito{color:#047857;border-color:#6ee7b7;background:#ecfdf5} .s-pendente{color:#b45309;border-color:#fcd34d;background:#fffbeb} .s-nao_se_aplica{color:#475569}
   .caixa{border:1px solid #cbd5e1;border-radius:6px;padding:10px 12px} .ok{border-color:#6ee7b7;background:#ecfdf5}
   .msg{margin:8px 0;padding:8px 10px;border-left:3px solid #cbd5e1} .nota{border-color:#f59e0b;background:#fffbeb}
   table.folha,table.folha>tbody>tr>td{border:0;padding:0}
   .respiro{height:14mm}
   @page{size:A4;margin:0}
   @media screen{.respiro{display:none}}
-  @media print{body{margin:0;max-width:none;padding:0 16mm} h2{break-after:avoid} .caixa,.msg,tr{break-inside:avoid}}
+  @media print{body{margin:0;max-width:none;padding:0 16mm;-webkit-print-color-adjust:exact;print-color-adjust:exact} h2{break-after:avoid} .caixa,.msg,tr{break-inside:avoid}}
 </style></head><body>
 <table class="folha"><thead><tr><td><div class="respiro"></div></td></tr></thead><tfoot><tr><td><div class="respiro"></div></td></tr></tfoot><tbody><tr><td>
 <div class="meta">${esc(t.codigo)} · ${esc(ROTULO_TIPO_CHAMADO[t.tipo])} · ${esc(t.categoria)}</div>
@@ -200,7 +222,15 @@ export function imprimirRelatorio(
   janela.opener = null;
   janela.document.write(htmlRelatorio(t, employees, incluirNotas, sla, processo));
   janela.document.close();
-  // A política de segurança do site não permite script dentro do relatório: imprime daqui
+  // A política de segurança do site não permite script dentro do relatório: imprime daqui,
+  // depois que a página monta (imprimir na hora às vezes sai em branco ou sem formatação)
   janela.focus();
-  janela.print();
+  const imprimir = () => {
+    try {
+      janela.print();
+    } catch {
+      /* janela fechada antes de imprimir */
+    }
+  };
+  window.setTimeout(imprimir, 300);
 }

@@ -110,7 +110,8 @@ import {
   inserirProcessoItensDb,
   excluirProcessoItemDb,
   registrarItemProcessoDb,
-  desfazerEquipamentoProcessoDb,
+  desfazerItemProcessoDb,
+  corrigirItemProcessoDb,
   DadosRegistroItem,
   concluirProcessoDb,
   reabrirProcessoDb,
@@ -339,8 +340,10 @@ interface AppContextType {
     observacao: string | undefined,
     dados: DadosRegistroItem
   ) => Promise<string | null>;
-  /** Desfaz a entrega do equipamento num passo já feito (ativo volta ao estoque, passo pendente) */
-  desfazerEquipamentoProcesso: (itemId: string, motivo: string) => Promise<string | null>;
+  /** Desfaz um passo já registrado: reverte o efeito no inventário e o passo volta a pendente */
+  desfazerItemProcesso: (itemId: string, motivo: string, dados?: { liberar_licenca_id?: string }) => Promise<string | null>;
+  /** Corrige sem desfazer: login/e-mail (conta, grupo) e observação do passo */
+  corrigirItemProcesso: (itemId: string, identificador?: string, observacao?: string) => Promise<string | null>;
   concluirProcesso: (chamadoId: string) => Promise<string | null>;
   reabrirProcesso: (chamadoId: string, motivo: string) => Promise<string | null>;
   /** Seção 9.2: marca (ou tira, com null) a data de um passo pendente; gera o lembrete */
@@ -2552,10 +2555,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return true;
   };
 
-  const desfazerEquipamentoProcesso = async (itemId: string, motivo: string): Promise<string | null> => {
+  const desfazerItemProcesso = async (itemId: string, motivo: string, dados: { liberar_licenca_id?: string } = {}): Promise<string | null> => {
     if (!isProduction) return 'Disponível só com o banco conectado.';
     try {
-      await desfazerEquipamentoProcessoDb(itemId, motivo);
+      await desfazerItemProcessoDb(itemId, motivo, dados);
+      await recarregarProcesso();
+      return null;
+    } catch (err) {
+      return mensagemDeErro(err);
+    }
+  };
+
+  const corrigirItemProcesso = async (itemId: string, identificador?: string, observacao?: string): Promise<string | null> => {
+    if (!isProduction) return 'Disponível só com o banco conectado.';
+    try {
+      await corrigirItemProcessoDb(itemId, identificador, observacao);
       await recarregarProcesso();
       return null;
     } catch (err) {
@@ -3021,7 +3035,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         salvarChecklist,
         removerItemProcesso,
         registrarItemProcesso,
-        desfazerEquipamentoProcesso,
+        desfazerItemProcesso,
+        corrigirItemProcesso,
         concluirProcesso,
         reabrirProcesso,
         agendarPasso,

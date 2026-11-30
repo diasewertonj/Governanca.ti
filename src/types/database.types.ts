@@ -1997,6 +1997,14 @@ export type Database = {
         Args: { p_item: string; p_motivo: string }
         Returns: undefined
       }
+      desfazer_item_processo: {
+        Args: { p_item: string; p_motivo: string; p_dados?: Json }
+        Returns: undefined
+      }
+      corrigir_item_processo: {
+        Args: { p_item: string; p_identificador?: string; p_observacao?: string }
+        Returns: undefined
+      }
       alocar_licenca: {
         Args: { p_colaborador: string; p_licenca: string }
         Returns: Json
