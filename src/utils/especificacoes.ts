@@ -15,14 +15,37 @@ export const FABRICANTES: Record<'equipamento' | 'telefonia' | 'acessorio' | 'so
   software: ['Microsoft', 'Google', 'Adobe', 'Autodesk', 'Atlassian', 'Salesforce', 'Oracle', 'SAP', 'TOTVS', 'Slack', 'Zoom', 'OpenAI', 'Anthropic', 'Figma', 'Notion', 'GitHub', 'AWS', 'Kaspersky', 'ESET', 'Sophos', 'Fortinet', 'Bitdefender', 'TeamViewer', 'AnyDesk'],
 };
 
-/** Lista de sugestões de fabricante por categoria do ativo */
-export const fabricantesDaCategoria = (c: AssetCategory) =>
-  c === 'telefonia' ? FABRICANTES.telefonia : c === 'software' ? FABRICANTES.software : FABRICANTES.equipamento;
+/** Marcas mais comuns de cada tipo de periférico (aparecem primeiro nas sugestões) */
+const FABRICANTES_DO_TIPO: [RegExp, string[]][] = [
+  [/mouse|teclado|kit/i, ['Logitech', 'Microsoft', 'Dell', 'HP', 'Lenovo', 'Multilaser', 'C3Tech', 'Redragon']],
+  [/fone|headset/i, ['JBL', 'Jabra', 'Logitech', 'Plantronics (Poly)', 'HyperX', 'Multilaser', 'Sony']],
+  [/monitor/i, ['Dell', 'LG', 'Samsung', 'AOC', 'Philips', 'HP', 'Lenovo', 'BenQ']],
+  [/webcam|camera/i, ['Logitech', 'Microsoft', 'Razer', 'Intelbras']],
+  [/dock|hub/i, ['Dell', 'Lenovo', 'HP', 'Anker', 'Ugreen', 'Baseus']],
+  [/impressora|scanner/i, ['HP', 'Epson', 'Brother', 'Canon', 'Ricoh', 'Samsung']],
+  [/nobreak/i, ['SMS', 'APC', 'Intelbras', 'Ragtech']],
+  [/projetor/i, ['Epson', 'BenQ', 'Optoma', 'LG']],
+];
+
+/** Lista de sugestões de fabricante por categoria do ativo (e pelo tipo, quando é periférico) */
+export const fabricantesDaCategoria = (c: AssetCategory, tipo = '') => {
+  const base = c === 'telefonia' ? FABRICANTES.telefonia : c === 'software' ? FABRICANTES.software : FABRICANTES.equipamento;
+  if (c !== 'periferico') return base;
+  const doTipo = FABRICANTES_DO_TIPO.find(([re]) => re.test(tipo))?.[1] || [];
+  return [...new Set([...doTipo, ...FABRICANTES.acessorio, ...base])];
+};
+
+/** Periféricos simples: a tag de patrimônio identifica; número de série é opcional */
+export const serieOpcional = (c: AssetCategory, tipo = '') => c === 'periferico' && /mouse|teclado|kit|fone|headset|webcam/i.test(tipo);
+
+/** Tipo de periférico que é o kit teclado + mouse */
+export const ehTipoKit = (tipo = '') => /\bkit\b/i.test(tipo) && /teclado/i.test(tipo) && /mouse/i.test(tipo);
 
 /** Tipo do equipamento (primeira palavra do nome sugerido) */
 export const TIPOS_EQUIPAMENTO: Record<AssetCategory, string[]> = {
   hardware: ['Notebook', 'Desktop', 'All-in-one', 'Mini PC', 'Workstation', 'Servidor', 'Tablet'],
-  periferico: ['Monitor', 'Dock station', 'Impressora', 'Scanner', 'Projetor', 'Nobreak', 'Webcam', 'Headset'],
+  // Do mais comum para o menos comum (fone, teclado e mouse têm patrimônio)
+  periferico: ['Mouse', 'Teclado', 'Kit teclado + mouse', 'Fone de ouvido', 'Monitor', 'Webcam', 'Dock station', 'Impressora', 'Scanner', 'Projetor', 'Nobreak', 'Outro'],
   telefonia: ['Smartphone', 'Telefone IP', 'Roteador', 'Switch', 'Access point', 'Modem', 'Firewall'],
   software: [],
 };

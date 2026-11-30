@@ -24,7 +24,9 @@ import {
   MEMORIA_TIPOS,
   SISTEMAS_OPERACIONAIS,
   TIPOS_EQUIPAMENTO,
+  ehTipoKit,
   fabricantesDaCategoria,
+  serieOpcional,
   gravarEspecificacoes,
   lerEspecificacoes,
   nomeSugerido,
@@ -203,6 +205,32 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
   const temImei = categoria === 'telefonia';
   const temMac = categoria === 'hardware' || categoria === 'telefonia';
   const tipos = TIPOS_EQUIPAMENTO[categoria] || [];
+  // Periférico simples (mouse, teclado, kit, fone, webcam): a tag identifica; série opcional
+  const tipoAtual = espec.tipo || '';
+  const semSerieObrig = serieOpcional(categoria, tipoAtual);
+  // Sugestões que aprendem com o inventário: marcas e modelos já cadastrados do mesmo tipo
+  const mesmoTipo = (a: Asset) =>
+    a.categoria === categoria && (!tipoAtual || (a.customFields?.[CHAVE.tipo] || a.nome).toLowerCase().includes(tipoAtual.toLowerCase().split(' ')[0]));
+  const marcasUsadas = assets.filter(mesmoTipo).map((a) => a.marca.trim()).filter(Boolean);
+  const sugestoesMarca = [...new Set([...marcasUsadas, ...fabricantesDaCategoria(categoria, tipoAtual)])];
+  const modelosUsados = [
+    ...new Set(
+      assets
+        .filter((a) => mesmoTipo(a) && marca.trim() && a.marca.trim().toLowerCase() === marca.trim().toLowerCase())
+        .map((a) => a.modelo.trim())
+        .filter(Boolean)
+    ),
+  ];
+  const mudarTipo = (v: string) => {
+    mudarEspec('tipo', v);
+    // "Kit teclado + mouse" liga o cadastro das duas peças; sair do kit volta para um ativo
+    if (!ativo) {
+      if (ehTipoKit(v)) setModoLote('kit');
+      else if (modoLote === 'kit') setModoLote('um');
+    }
+  };
+  // Técnico só aparece quando há o que preencher (hardware ou campos personalizados)
+  const temTecnico = categoria === 'hardware' || availableCustomFields.length > 0;
   const linhasCpu = CPU_LINHAS[espec.cpuFabricante || ''] || Object.values(CPU_LINHAS).flat();
 
   // Aviso ao fechar com alterações não salvas
@@ -247,6 +275,10 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
     return Object.fromEntries(Object.entries(cf).filter(([, v]) => v && v.trim()));
   };
 
+  // Série gravada: a digitada; em periférico simples sem série, um identificador pela tag
+  // (o banco exige série única e preenchida)
+  const serieDe = (t: string, s: string) => s.trim() || (semSerieObrig ? `S/N-${t.trim()}` : '');
+
   // Lote 1: só fecha depois do banco confirmar; se recusar, o erro aparece aqui e nada se perde
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -254,7 +286,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
     // Campos obrigatórios por etapa (etapas ocultas não bloqueiam o envio do navegador)
     const faltas: AbaAtivo[] = [];
     // Em lote, o número de série vem de cada linha e o kit dá nome às peças
-    if ((modoLote !== 'kit' && !nome.trim()) || !tag.trim() || !marca.trim() || (!emLote && !serialNumber.trim())) faltas.push('ident');
+    if ((modoLote !== 'kit' && !nome.trim()) || !tag.trim() || !marca.trim() || (!emLote && !semSerieObrig && !serialNumber.trim())) faltas.push('ident');
     if (faltas.length) {
       setAbasComErro(faltas);
       setAba(faltas[0]);
@@ -269,7 +301,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
         setAba('ident');
         return setErroSalvar('Para cadastrar em sequência, a tag inicial precisa terminar em número (ex.: #0101).');
       }
-      const series = tagsLote.map((_, i) => (seriesLote[i] || '').trim());
+      const series = tagsLote.map((t, i) => serieDe(t, seriesLote[i] || ''));
       if (series.some((s) => !s)) {
         setAba('ident');
         return setErroSalvar('Informe o número de série de cada unidade.');
@@ -322,7 +354,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
         categoria,
         marca: marca.trim(),
         modelo: modelo.trim(),
-        serialNumber: serialNumber.trim(),
+        serialNumber: serieDe(tag, serialNumber),
         localizacaoFisica: ativo.custodianteId ? ativo.localizacaoFisica : localizacaoFisica.trim() || LOCAL_PADRAO,
         setorId,
         sistemaOperacional: categoria === 'hardware' ? sistemaOperacional.trim() || undefined : undefined,
@@ -353,7 +385,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
           categoria,
           marca: marca.trim(),
           modelo: modelo.trim(),
-          serialNumber: (seriesLote[i] || '').trim(),
+          serialNumber: serieDe(tagsLote[i], seriesLote[i] || ''),
           localizacaoFisica: localizacaoFisica.trim() || LOCAL_PADRAO,
           setorId,
           status: 'disponivel',
@@ -421,7 +453,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
       categoria,
       marca: marca.trim(),
       modelo: modelo.trim(),
-      serialNumber: serialNumber.trim(),
+      serialNumber: serieDe(tag, serialNumber),
       localizacaoFisica: custodian ? `Home Office / Em posse de ${custodian.nome}` : localizacaoFisica.trim() || LOCAL_PADRAO,
       setorId,
       custodianteId: custodian?.id,
@@ -479,7 +511,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
             rotulo="Etapas do cadastro"
             ativa={aba}
             onMudar={setAba}
-            itens={ABAS_ATIVO.map(([id, rotulo]) => ({
+            itens={ABAS_ATIVO.filter(([id]) => id !== 'tecnico' || temTecnico).map(([id, rotulo]) => ({
               id,
               rotulo,
               icone: abasComErro.includes(id) ? <span role="img" aria-label="com erro" className="h-2 w-2 rounded-full bg-red-600" /> : undefined,
@@ -519,7 +551,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
                   <label htmlFor="ativo-categoria" className="rotulo">Categoria</label>
                   <select id="ativo-categoria" value={categoria} onChange={(e) => setCategoria(e.target.value as AssetCategory)} className="campo">
                     <option value="hardware">Hardware (notebooks, desktops, servidores)</option>
-                    <option value="periferico">Periféricos (monitores, docks, impressoras)</option>
+                    <option value="periferico">Periféricos (mouse, teclado, fone, monitor, dock, impressora)</option>
                     <option value="telefonia">Telefonia e redes (celulares, roteadores)</option>
                     <option value="software">Software / licença contratada</option>
                   </select>
@@ -527,16 +559,29 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
                 {tipos.length > 0 && (
                   <div>
                     <label htmlFor="ativo-tipo" className="rotulo">Tipo</label>
-                    <CampoSugestoes id="ativo-tipo" value={espec.tipo || ''} onChange={(v) => mudarEspec('tipo', v)} sugestoes={tipos} placeholder={`Ex.: ${tipos[0]}`} />
+                    <CampoSugestoes id="ativo-tipo" value={espec.tipo || ''} onChange={mudarTipo} sugestoes={tipos} placeholder={`Ex.: ${tipos[0]}`} />
                   </div>
                 )}
                 <div>
                   <label htmlFor="ativo-marca" className="rotulo">Marca / fabricante *</label>
-                  <CampoSugestoes id="ativo-marca" value={marca} onChange={setMarca} sugestoes={fabricantesDaCategoria(categoria)} placeholder="Ex.: Dell, Lenovo, Apple" />
+                  <CampoSugestoes
+                    id="ativo-marca"
+                    value={marca}
+                    onChange={setMarca}
+                    sugestoes={sugestoesMarca}
+                    placeholder={categoria === 'periferico' ? `Ex.: ${sugestoesMarca.slice(0, 3).join(', ')}` : 'Ex.: Dell, Lenovo, Apple'}
+                  />
                 </div>
                 <div>
                   <label htmlFor="ativo-modelo" className="rotulo">Modelo</label>
-                  <input id="ativo-modelo" type="text" value={modelo} onChange={(e) => setModelo(e.target.value)} placeholder="Ex.: Latitude 5430" className="campo" />
+                  <CampoSugestoes
+                    id="ativo-modelo"
+                    value={modelo}
+                    onChange={setModelo}
+                    sugestoes={modelosUsados}
+                    placeholder={modelosUsados[0] ? `Ex.: ${modelosUsados[0]}` : categoria === 'periferico' ? 'Ex.: MK120, M90' : 'Ex.: Latitude 5430'}
+                  />
+                  {modelosUsados.length > 0 && <p className="ajuda">Modelos já cadastrados desta marca aparecem ao digitar.</p>}
                 </div>
                 <div className="sm:col-span-2 xl:col-span-3">
                   <label htmlFor="ativo-nome" className="rotulo">Nome / descrição *</label>
@@ -565,8 +610,8 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
                 </div>
                 {!emLote && (
                   <div>
-                    <label htmlFor="ativo-serie" className="rotulo">Número de série *</label>
-                    <input id="ativo-serie" type="text" value={serialNumber} onChange={(e) => setSerialNumber(e.target.value)} placeholder="Ex.: CN084920M12" className="campo font-mono" />
+                    <label htmlFor="ativo-serie" className="rotulo">Número de série{semSerieObrig ? ' (opcional)' : ' *'}</label>
+                    <input id="ativo-serie" type="text" value={serialNumber} onChange={(e) => setSerialNumber(e.target.value)} placeholder={semSerieObrig ? 'A tag de patrimônio já identifica' : 'Ex.: CN084920M12'} className="campo font-mono" />
                   </div>
                 )}
                 {!ativo && (
@@ -581,7 +626,19 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
                         ] as [ModoLote, string][]
                       ).map(([m, r]) => (
                         <label key={m} className="flex items-center gap-1.5 text-sm">
-                          <input type="radio" name="modo-lote" checked={modoLote === m} onChange={() => setModoLote(m)} />
+                          <input
+                            type="radio"
+                            name="modo-lote"
+                            checked={modoLote === m}
+                            onChange={() => {
+                              setModoLote(m);
+                              // Kit é periférico do tipo "Kit teclado + mouse"
+                              if (m === 'kit') {
+                                setCategoria('periferico');
+                                mudarEspec('tipo', 'Kit teclado + mouse');
+                              } else if (ehTipoKit(tipoAtual)) mudarEspec('tipo', '');
+                            }}
+                          />
                           {r}
                         </label>
                       ))}
@@ -618,7 +675,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
                                       return n;
                                     })
                                   }
-                                  placeholder="Número de série *"
+                                  placeholder={semSerieObrig ? 'Série (opcional)' : 'Número de série *'}
                                   className="campo campo-sm font-mono"
                                 />
                               </div>
@@ -631,10 +688,12 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
                     )}
                   </div>
                 )}
-                <div>
-                  <label htmlFor="ativo-service-tag" className="rotulo">Service Tag / código expresso (opcional)</label>
-                  <input id="ativo-service-tag" type="text" value={serviceTag} onChange={(e) => setServiceTag(e.target.value.toUpperCase())} placeholder="Ex.: 7HQK2M3" className="campo font-mono" />
-                </div>
+                {(!semSerieObrig || serviceTag) && (
+                  <div>
+                    <label htmlFor="ativo-service-tag" className="rotulo">Service Tag / código expresso (opcional)</label>
+                    <input id="ativo-service-tag" type="text" value={serviceTag} onChange={(e) => setServiceTag(e.target.value.toUpperCase())} placeholder="Ex.: 7HQK2M3" className="campo font-mono" />
+                  </div>
+                )}
                 {temImei && (
                   <div>
                     <label htmlFor="ativo-imei" className="rotulo">IMEI</label>
