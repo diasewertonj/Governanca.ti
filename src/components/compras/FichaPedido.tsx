@@ -25,6 +25,7 @@ import {
   valorDoPedido,
 } from '../../utils/compras.ts';
 import { proximasTags } from '../../utils/patrimonio.ts';
+import { patrimoniosDoItem, pecasDoItemPedido, tipoEquipDoItem } from '../../utils/itemPedido.ts';
 import { formatDate } from '../../utils/formatters.ts';
 import { Dado, DadoLinha, Janela } from '../ui/Janela.tsx';
 import { CampoMoeda } from '../ui/Campos.tsx';
@@ -663,11 +664,28 @@ const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: () => void }> =
   const { assets, licenses } = useApp();
   const { receberPedido } = useCompras();
   const equipamentos = p.itens.filter((i) => i.tipo === 'equipamento');
-  const totalUnidades = equipamentos.reduce((s, i) => s + i.quantidade, 0);
+  // Kit teclado + mouse: cada unidade vira duas peças, cada uma com seu patrimônio (tags seguidas)
+  const totalUnidades = equipamentos.reduce((s, i) => s + patrimoniosDoItem(i), 0);
   const [linhas, setLinhas] = useState(() => {
     const tags = proximasTags(assets, totalUnidades);
     let n = 0;
-    return equipamentos.flatMap((i) => Array.from({ length: i.quantidade }, (_, k) => ({ chave: `${i.id}-${k}`, itemId: i.id, descricao: i.descricao, tag: tags[n++], serial: '', marca: i.marca || '', modelo: i.modelo || '' })));
+    return equipamentos.flatMap((i) => {
+      const pecas = pecasDoItemPedido(i);
+      const tipoEquip = tipoEquipDoItem(i);
+      return Array.from({ length: i.quantidade }, (_, k) =>
+        pecas.map((peca, j) => ({
+          chave: `${i.id}-${k}-${j}`,
+          itemId: i.id,
+          descricao: peca || i.descricao,
+          nome: peca || undefined,
+          tipoEquipamento: peca ? peca.split(' ')[0] : tipoEquip,
+          tag: tags[n++],
+          serial: '',
+          marca: i.marca || '',
+          modelo: i.modelo || '',
+        }))
+      ).flat();
+    });
   });
   const [localizacao, setLocalizacao] = useState('Almoxarifado T.I.');
   const [erro, setErro] = useState('');
@@ -702,7 +720,7 @@ const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: () => void }> =
     });
     if (!ok) return;
     setSalvando(true);
-    const r = await receberPedido(p.id, { localizacao: localizacao.trim(), ativos: linhas.map((l) => ({ itemId: l.itemId, tag: l.tag, serial: l.serial, marca: l.marca, modelo: l.modelo })), criarEstoque });
+    const r = await receberPedido(p.id, { localizacao: localizacao.trim(), ativos: linhas.map((l) => ({ itemId: l.itemId, tag: l.tag, serial: l.serial, marca: l.marca, modelo: l.modelo, nome: l.nome, tipoEquipamento: l.tipoEquipamento })), criarEstoque });
     setSalvando(false);
     if (r) setErro(r);
     else onClose();

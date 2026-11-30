@@ -15,10 +15,13 @@ update public.colaboradores set gestor_id = 'emp-colab' where id = 'emp-outro';
 insert into public.fornecedores (id, nome) values ('for-cd1', 'Fornecedor CD1'), ('for-cd2', 'Fornecedor CD2');
 select set_config('app.operacao_pedido', 'sim', false);
 insert into public.pedidos_compra (id, titulo, justificativa, categoria, area, status, tipo_pedido, solicitante_id)
-  values ('pcd-1', 'Monitor', 'Trabalho remoto', 'hardware', 'TI', 'em_cotacao', 'ti', 'emp-outro');
+  values ('pcd-1', 'Monitor', 'Trabalho remoto', 'hardware', 'TI', 'em_cotacao', 'ti', 'emp-outro'),
+         ('pcd-kit', 'Kits', 'Admissões', 'hardware', 'TI', 'comprado', 'ti', 'emp-outro');
+insert into public.pedido_itens (id, pedido_id, tipo, descricao, categoria_ativo, marca, modelo, quantidade, valor_unitario, ordem)
+  values ('pdi-1', 'pcd-1', 'equipamento', 'Monitor 24', 'periferico', null, null, 1, 900, 1),
+         ('pdi-kit', 'pcd-kit', 'equipamento', 'Kit teclado + mouse Logitech MK120', 'periferico', 'Logitech', 'MK120', 1, 120, 1),
+         ('pdi-nb', 'pcd-kit', 'equipamento', 'Notebook Dell Latitude', 'hardware', 'Dell', 'Latitude', 1, 5000, 2);
 select set_config('app.operacao_pedido', '', false);
-insert into public.pedido_itens (id, pedido_id, tipo, descricao, categoria_ativo, quantidade, valor_unitario, ordem)
-  values ('pdi-1', 'pcd-1', 'equipamento', 'Monitor 24', 'periferico', 1, 900, 1);
 insert into public.pedido_cotacoes (id, pedido_id, fornecedor_id, valor, vencedora) values ('pdc-1', 'pcd-1', 'for-cd1', 900, true);
 insert into public.faturas (id, licenca_id, competencia, valor, vencimento) values ('fat-cd-lic', 'lic-1', '2026-10-01', 50, '2026-10-10');
 
@@ -117,6 +120,19 @@ select harness.rodar('compras', 'C6 Compras não recebe pedido de T.I. (a T.I. r
     perform set_config('app.operacao_pedido', '', true);
     perform public.receber_pedido('pcd-1', '{"ativos":[{"item_id":"pdi-1","tag":"#PAT-7001"}]}');
   end $x$$q$);
+select harness.rodar('compras', 'K1 kit teclado + mouse: duas peças por unidade, tipo gravado, série S/N só no periférico simples', 'ok', :'sup', 'authenticated',
+  $q$do $x$ begin
+    perform public.receber_pedido('pcd-kit', '{"ativos":[
+      {"item_id":"pdi-kit","tag":"#K-0101","nome":"Teclado Logitech MK120","tipo_equipamento":"Teclado"},
+      {"item_id":"pdi-kit","tag":"#K-0102","nome":"Mouse Logitech MK120","tipo_equipamento":"Mouse"},
+      {"item_id":"pdi-nb","tag":"#K-0200","tipo_equipamento":"Notebook"}]}');
+    perform harness.espera($s$select 1 from public.ativos where tag = '#K-0101' and nome = 'Teclado Logitech MK120'
+      and serial_number = 'S/N-#K-0101' and custom_fields ->> 'tipoEquipamento' = 'Teclado' and marca = 'Logitech'$s$, 1);
+    perform harness.espera($s$select 1 from public.ativos where tag = '#K-0102' and custom_fields ->> 'tipoEquipamento' = 'Mouse'$s$, 1);
+    perform harness.espera($s$select 1 from public.ativos where tag = '#K-0200' and serial_number like 'A-PREENCHER-%'$s$, 1);
+  end $x$$q$);
+select harness.rodar('compras', 'K2 kit com uma peça só é recusado', 'erro: Informe o patrimônio de cada unidade de "Kit teclado + mouse Logitech MK120" (2 patrimônio(s))', :'sup', 'authenticated',
+  $q$select public.receber_pedido('pcd-kit', '{"ativos":[{"item_id":"pdi-kit","tag":"#K-0101"},{"item_id":"pdi-nb","tag":"#K-0200"}]}')$q$);
 select harness.rodar('compras', 'C7 T.I. recebe e o equipamento entra com a chave da NF', 'ok', :'sup', 'authenticated',
   $q$do $x$ begin
     perform set_config('app.operacao_pedido', 'sim', true);

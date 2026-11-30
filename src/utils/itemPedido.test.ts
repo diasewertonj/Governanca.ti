@@ -1,0 +1,25 @@
+import { describe, expect, it } from 'vitest';
+import { descricaoSugerida, opcoesTipoItem, patrimoniosDoItem, pecasDoItemPedido, tipoEquipDoItem, valorTipoItem } from './itemPedido.ts';
+
+describe('item do pedido de compra', () => {
+  it('um campo Tipo com equipamentos por tipo e os outros tipos', () => {
+    const t = opcoesTipoItem(false);
+    expect(t.find((o) => o.rotulo === 'Mouse')).toMatchObject({ tipo: 'equipamento', categoria: 'periferico', tipoEquip: 'Mouse' });
+    expect(t.some((o) => o.tipo === 'licenca')).toBe(true);
+    // RH/gestor: sem acessório do estoque nem licença
+    expect(opcoesTipoItem(true).some((o) => o.tipo === 'licenca' || o.tipo === 'acessorio')).toBe(false);
+  });
+  it('lê o tipo da descrição e monta a descrição', () => {
+    const i = { tipo: 'equipamento' as const, descricao: 'Kit teclado + mouse Logitech MK120', categoriaAtivo: 'periferico' as const };
+    expect(tipoEquipDoItem(i)).toBe('Kit teclado + mouse');
+    expect(valorTipoItem(i)).toBe('eq:periferico:Kit teclado + mouse');
+    expect(descricaoSugerida('Mouse', 'Logitech', 'M90')).toBe('Mouse Logitech M90');
+    expect(tipoEquipDoItem({ tipo: 'equipamento', descricao: 'Algo diferente', categoriaAtivo: 'hardware' })).toBe('');
+  });
+  it('kit gera duas peças por unidade', () => {
+    const kit = { descricao: 'Kit teclado + mouse Logitech MK120', marca: 'Logitech', modelo: 'MK120', quantidade: 3 };
+    expect(pecasDoItemPedido(kit)).toEqual(['Teclado Logitech MK120', 'Mouse Logitech MK120']);
+    expect(patrimoniosDoItem(kit)).toBe(6);
+    expect(patrimoniosDoItem({ descricao: 'Notebook Dell', quantidade: 2 })).toBe(2);
+  });
+});

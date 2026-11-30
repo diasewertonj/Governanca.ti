@@ -40,6 +40,7 @@ import {
 } from '../services/comprasDb.ts';
 import type { Employee, EventoPedido, FormaAprovacao, InventarioFisico, ItemInventario, MensagemPedido, Orcamento, PedidoCompra, StatusPedido } from '../types/index.ts';
 import { distribuirMensal, opcaoEscolhida } from '../utils/compras.ts';
+import { patrimoniosDoItem } from '../utils/itemPedido.ts';
 import { DEMO_PEDIDOS_EXTRA } from '../data/demoExtra.ts';
 
 export type AcaoPedido = 'enviar' | 'devolver' | 'aprovar' | 'recusar' | 'cancelar';
@@ -640,8 +641,8 @@ export const ComprasProvider: React.FC<{ children: React.ReactNode }> = ({ child
     if (!(isTI || (isCompras && p.tipoPedido === 'outros'))) return 'Só a T.I. registra o recebimento.';
     for (const i of p.itens.filter((x) => x.tipo === 'equipamento')) {
       const doItem = d.ativos.filter((a) => a.itemId === i.id);
-      if (doItem.length !== i.quantidade || doItem.some((a) => !a.tag.trim()))
-        return `Informe o patrimônio de cada unidade de "${i.descricao}" (${i.quantidade} unidade(s)).`;
+      if (doItem.length !== patrimoniosDoItem(i) || doItem.some((a) => !a.tag.trim()))
+        return `Informe o patrimônio de cada unidade de "${i.descricao}" (${patrimoniosDoItem(i)} patrimônio(s)).`;
     }
     const tags = d.ativos.map((a) => a.tag.trim().toLowerCase());
     if (new Set(tags).size !== tags.length) return 'Há patrimônios repetidos no recebimento.';
@@ -658,7 +659,8 @@ export const ComprasProvider: React.FC<{ children: React.ReactNode }> = ({ child
             .forEach((a, n) =>
               app.addAsset({
                 tag: a.tag.trim(),
-                nome: i.descricao,
+                nome: a.nome || i.descricao,
+                customFields: a.tipoEquipamento ? { tipoEquipamento: a.tipoEquipamento } : undefined,
                 categoria: i.categoriaAtivo || 'hardware',
                 marca: a.marca?.trim() || i.marca || 'A definir',
                 modelo: a.modelo?.trim() || i.modelo || 'A definir',
