@@ -45,7 +45,7 @@ export const TITULO_VISTA: Record<Vista, string> = {
   contratos: 'Contratos',
   despesas: 'Custos do período',
   // Seção 27: Contas a pagar e Recebimentos num item só, com duas abas
-  financeiro: 'Contas',
+  financeiro: 'Contas a pagar e receber',
   collaborators: 'Colaboradores',
   servicedesk: 'Chamados',
   rh_processes: 'Admissões e desligamentos',
@@ -56,7 +56,7 @@ export const TITULO_VISTA: Record<Vista, string> = {
   my_tickets: 'Meus chamados',
   pedidos_compra: 'Pedidos de compra',
   conferencia: 'Inventário físico',
-  recebimentos: 'Contas',
+  recebimentos: 'Contas a pagar e receber',
   painel_executivo: 'Painel executivo',
   orcamento: 'Orçamento e projeção',
   projecao: 'Orçamento e projeção',
@@ -177,22 +177,24 @@ export function menuDoPapel(papel: UserRole, opcoes: OpcoesMenu = {}): GrupoMenu
     },
     // Seção 15: pedidos de compra com item próprio (não é mais aba do Financeiro)
     { titulo: 'Compras', itens: [item('pedidos_compra', 'compras', 'pedidos')] },
-    // Seção 17: Financeiro (executar e pagar) separado da Gestão de T.I. (planejar e prestar contas)
-    { titulo: 'Financeiro', itens: [item('financeiro', 'contas_pagar'), item('despesas', 'despesas')] },
-    {
-      titulo: 'Gestão de T.I.',
-      itens: [
-        // Painel executivo e exportações contábeis: só o admin (decisão 2)
-        ...(papel === 'ti_admin' ? [item('painel_executivo', 'painel')] : []),
-        // Seção 23: Orçamento e Projeção num item só (a projeção é uma aba)
-        item('orcamento', 'orcamento'),
-        item('patrimonio', 'patrimonio'),
-        // Seção 23: para o admin, Relatórios traz as análises cruzadas
-        ...(papel === 'ti_admin' ? [item('relatorios', 'relatorios', undefined, 'Análises e relatórios')] : []),
-      ],
-    },
     // T.I./admin: sem Minha área — Meus equipamentos fica no menu da conta; os próprios chamados, em Chamados
   ];
+  // Pente fino (30/11): Financeiro e Gestão de T.I. só para o admin; o suporte fica com o operacional
+  if (papel === 'ti_admin')
+    grupos.push(
+      // Seção 17: Financeiro (executar e pagar) separado da Gestão de T.I. (planejar e prestar contas)
+      { titulo: 'Financeiro', itens: [item('financeiro', 'contas_pagar'), item('despesas', 'despesas')] },
+      {
+        titulo: 'Gestão de T.I.',
+        itens: [
+          item('painel_executivo', 'painel'),
+          // Seção 23: Orçamento e Projeção num item só (a projeção é uma aba)
+          item('orcamento', 'orcamento'),
+          item('patrimonio', 'patrimonio'),
+          item('relatorios', 'relatorios'),
+        ],
+      }
+    );
   if (papel === 'ti_admin')
     grupos.push({
       titulo: 'Administração',

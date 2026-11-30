@@ -50,7 +50,7 @@ export const NewEmployeeModal: React.FC<NewEmployeeModalProps> = ({ onClose, ini
   const [email, setEmail] = useState(colaborador?.email ?? inicial?.email ?? '');
   const [matricula, setMatricula] = useState(colaborador?.matricula ?? nextMatricula);
   const [cargo, setCargo] = useState(colaborador?.cargo ?? inicial?.cargo ?? '');
-  const [setorId, setSetorId] = useState(colaborador?.setorId || inicial?.setorId || departments[0]?.id || 'dep-1');
+  const [setorId, setSetorId] = useState(colaborador?.setorId || inicial?.setorId || departments[0]?.id || '');
   const [gestorId, setGestorId] = useState(colaborador?.gestorId ?? inicial?.gestorId ?? '');
   const [status, setStatus] = useState<EmployeeStatus>(colaborador?.status ?? 'ativo');
   const [dataAdmissao, setDataAdmissao] = useState(
@@ -132,8 +132,9 @@ export const NewEmployeeModal: React.FC<NewEmployeeModalProps> = ({ onClose, ini
     const { colaborador, erro: falha } = await cadastrarColaborador({
       nome: nome.trim(),
       email: email.trim().toLowerCase(),
-      // Externo: matrícula, cargo e setor são opcionais (o banco exige matrícula e cargo: vão valores padrão)
-      matricula: matricula.trim() || `EXT-${Date.now().toString().slice(-6)}`,
+      // Matrícula opcional (empresa que não usa fica com a sugerida); externo: cargo e setor também
+      // são opcionais (o banco exige matrícula e cargo: vão valores padrão)
+      matricula: matricula.trim() || (ehExterno ? `EXT-${Date.now().toString().slice(-6)}` : nextMatricula),
       cargo: cargo.trim() || (ehExterno ? 'Usuário externo' : ''),
       setorId: ehExterno && !setorId ? '' : setorId,
       gestorId: gestorId || undefined,
@@ -208,8 +209,9 @@ export const NewEmployeeModal: React.FC<NewEmployeeModalProps> = ({ onClose, ini
               <input id="colab-nome" type="text" required value={nome} onChange={(e) => mudarNome(e.target.value)} placeholder="Ex: Amanda Silva Castro" className="campo" />
             </div>
             <div>
-              <label htmlFor="colab-matricula" className="rotulo">Matrícula funcional{externo ? '' : ' *'}</label>
-              <input id="colab-matricula" type="text" required={!externo} value={matricula} disabled={editando} onChange={(e) => setMatricula(e.target.value)} className="campo font-mono" />
+              <label htmlFor="colab-matricula" className="rotulo">Matrícula funcional (opcional)</label>
+              <input id="colab-matricula" type="text" value={matricula} disabled={editando} onChange={(e) => setMatricula(e.target.value)} placeholder={nextMatricula} className="campo font-mono" />
+              {!editando && <p className="ajuda">Se a empresa não usa matrícula, fica a sugerida.</p>}
             </div>
             <div className="md:col-span-2">
               <label htmlFor="colab-email" className="rotulo">{externo ? 'E-mail *' : 'E-mail corporativo *'}</label>

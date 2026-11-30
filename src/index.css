@@ -198,15 +198,6 @@
   }
 }
 
-/* Galeria (Configurações › Galeria visual): quadro "Antes" com as medidas antigas */
-.estilo-antigo {
-  --fs-corpo: 12px;
-  --fs-titulo-tela: 16px;
-  --cor-texto-aux: #64748b;
-  --tabela-py: 0.5rem;
-  font-size: 12px;
-}
-
 @layer base {
   /* Campos numéricos sem as setinhas de subir/descer (padrão do sistema; o teclado numérico continua) */
   input[type='number']::-webkit-inner-spin-button,

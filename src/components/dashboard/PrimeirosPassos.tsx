@@ -26,7 +26,13 @@ export const PrimeirosPassos: React.FC<{ onNavigate: (v: string) => void; naTela
   const temPapel = (p: string) => ativos.some((e) => e.role === p);
   const premissas = settings.premissasFinanceiras || {};
   const passos: { titulo: string; detalhe: string; feito: boolean; ir: string }[] = [
-    { titulo: 'Dados da empresa e logo', detalhe: 'Configurações › Empresa', feito: !!(settings.razaoSocial || settings.nomeFantasia) && !!settings.logoUrl, ir: 'settings' },
+    // Pente fino (30/11): o logo é opcional; o passo conclui com o nome da empresa
+    {
+      titulo: 'Dados da empresa',
+      detalhe: settings.logoUrl ? 'Configurações › Empresa' : 'Configurações › Empresa (logo opcional, aparece no login e nos termos)',
+      feito: !!(settings.razaoSocial || settings.nomeFantasia),
+      ir: 'settings',
+    },
     // A unidade é opcional (só para quem tem mais de um endereço): o passo depende dos departamentos
     {
       titulo: 'Departamentos',

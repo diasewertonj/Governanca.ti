@@ -43,9 +43,11 @@ describe('menu da seção 17 (Financeiro × Gestão de T.I.)', () => {
     expect(vistas('ti_admin')).toEqual(expect.arrayContaining(['financeiro', 'recebimentos', 'despesas', 'painel_executivo', 'orcamento', 'projecao', 'patrimonio', 'relatorios']));
     // Seção 27: Recebimentos é aba de Contas (não é item próprio do menu)
     expect(menuDoPapel('ti_admin').flatMap((g) => g.itens.map((i) => i.vista))).not.toContain('recebimentos');
-    expect(vistas('ti_suporte')).toEqual(expect.arrayContaining(['financeiro', 'recebimentos', 'despesas', 'orcamento', 'projecao', 'patrimonio']));
-    expect(vistas('ti_suporte')).not.toContain('painel_executivo');
-    expect(vistas('ti_suporte')).not.toContain('relatorios');
+    // Pente fino (30/11): o suporte fica com o operacional (sem Financeiro e Gestão de T.I.)
+    for (const v of ['financeiro', 'recebimentos', 'despesas', 'orcamento', 'projecao', 'patrimonio', 'painel_executivo', 'relatorios']) {
+      expect(vistas('ti_suporte')).not.toContain(v);
+    }
+    expect(vistas('ti_suporte')).toEqual(expect.arrayContaining(['servicedesk', 'assets', 'pedidos_compra', 'contratos']));
   });
   it('Compras: contas, recebimentos, orçamento, projeção e relatórios; sem custos recorrentes nem patrimônio', () => {
     const v = vistas('compras');
@@ -54,7 +56,7 @@ describe('menu da seção 17 (Financeiro × Gestão de T.I.)', () => {
     expect(v).not.toContain('patrimonio');
   });
   it('seção 23: Orçamento e Projeção são um item só no menu; a projeção continua abrindo (aba)', () => {
-    for (const papel of ['ti_admin', 'ti_suporte', 'compras'] as const) {
+    for (const papel of ['ti_admin', 'compras'] as const) {
       const itens = menuDoPapel(papel).flatMap((g) => g.itens.map((i) => i.vista));
       expect(itens).toContain('orcamento');
       expect(itens).not.toContain('projecao');

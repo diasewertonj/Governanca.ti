@@ -58,13 +58,9 @@ describe('montarOnboarding', () => {
     expect(titulos(itens, 'conta')).toEqual(['Microsoft 365', 'Google Workspace', 'Slack']);
     expect(titulos(itens, 'licenca')).toEqual(['Figma']);
     expect(itens.find((i) => i.tipo === 'licenca')?.licencaId).toBe('lic-f');
-    expect(titulos(itens, 'equipamento')).toEqual(['Notebook']);
-    expect(titulos(itens, 'acessorio')).toEqual([
-      'Fonte do notebook',
-      'Suporte para notebook',
-      'Fone de ouvido',
-      'Monitor 27"',
-    ]);
+    // Fone tem patrimônio (equipamento); fonte do notebook está desativada (vai com o notebook)
+    expect(titulos(itens, 'equipamento')).toEqual(['Notebook', 'Fone de ouvido']);
+    expect(titulos(itens, 'acessorio')).toEqual(['Suporte para notebook', 'Monitor 27"']);
     expect(itens.at(-1)?.tipo).toBe('termo');
     expect(itens.some((i) => i.tipo === 'acesso_nexus')).toBe(true);
   });
@@ -75,8 +71,8 @@ describe('montarOnboarding', () => {
       CATALOGO_PADRAO
     );
     expect(titulos(itens, 'conta')).toEqual(['Microsoft 365', 'Slack']);
-    expect(titulos(itens, 'equipamento')).toEqual(['Notebook', 'Monitor extra']);
-    expect(titulos(itens, 'acessorio')).toEqual(['Fone de ouvido']);
+    expect(titulos(itens, 'equipamento')).toEqual(['Notebook', 'Monitor extra', 'Fone de ouvido']);
+    expect(titulos(itens, 'acessorio')).toEqual([]);
     expect(itens.filter((i) => i.tipo !== 'cadastro' && i.sugeridoPor === 'rh').length).toBeGreaterThan(0);
     const grupo = itens.find((i) => i.tipo === 'grupo_email');
     expect(grupo).toMatchObject({ titulo: 'comercial@empresa.test', identificador: 'comercial@empresa.test' });
@@ -192,13 +188,20 @@ describe('itensDoTermo', () => {
       'entrega',
       [
         base({ tipo: 'equipamento', titulo: 'Notebook', status: 'feito', ativoId: 'a1' }),
+        base({ tipo: 'equipamento', titulo: 'Kit teclado e mouse', status: 'feito', ativoId: 't1', ativosExtras: ['m1'] }),
         base({ tipo: 'acessorio', titulo: 'Fone de ouvido', status: 'feito' }),
         base({ tipo: 'acessorio', titulo: 'Mouse', status: 'pendente' }),
       ],
-      ativos
+      [
+        ...ativos,
+        { id: 't1', nome: 'Teclado USB', tag: '#0101', serialNumber: 'SNT', marca: '', modelo: '' },
+        { id: 'm1', nome: 'Mouse USB', tag: '#0102', serialNumber: 'SNM', marca: '', modelo: '' },
+      ]
     );
     expect(linhas).toEqual([
       expect.objectContaining({ descricao: 'Notebook Dell', patrimonio: '#PAT-1 / SN1', marcaModelo: 'Dell Latitude', situacao: 'entregue' }),
+      expect.objectContaining({ descricao: 'Teclado USB', patrimonio: '#0101 / SNT', situacao: 'entregue' }),
+      expect.objectContaining({ descricao: 'Mouse USB', patrimonio: '#0102 / SNM', situacao: 'entregue' }),
       expect.objectContaining({ descricao: 'Fone de ouvido', patrimonio: SEM_TOMBO, situacao: 'entregue' }),
     ]);
   });
