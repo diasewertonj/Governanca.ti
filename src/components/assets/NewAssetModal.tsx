@@ -24,9 +24,13 @@ import {
   MEMORIA_TIPOS,
   SISTEMAS_OPERACIONAIS,
   TIPOS_EQUIPAMENTO,
+  ehSmartphone,
   ehTipoKit,
+  fabricanteDaLinha,
   fabricantesDaCategoria,
+  garantiaSugerida,
   serieOpcional,
+  soSugerido,
   gravarEspecificacoes,
   lerEspecificacoes,
   nomeSugerido,
@@ -65,7 +69,6 @@ const CATEGORIA_LABEL: Record<string, string> = {
 };
 
 const LOCAL_PADRAO = 'Estoque de T.I.';
-const SO_PADRAO = 'Windows 11 Pro 64-bit';
 
 type AbaAtivo = 'ident' | 'tecnico' | 'custodia' | 'fiscal';
 const ABAS_ATIVO: [AbaAtivo, string][] = [
@@ -150,6 +153,9 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
   const [especInicial] = useState<Especificacoes>(() => lerEspecificacoes(cfOrigem));
   const [espec, setEspec] = useState<Especificacoes>(especInicial);
   const mudarEspec = (k: keyof Especificacoes, v: string) => setEspec((e) => ({ ...e, [k]: v || undefined }));
+  // Linha digitada sem fabricante ("Core i7", "M3"): o fabricante vem junto
+  const mudarLinhaCpu = (v: string) =>
+    setEspec((e) => ({ ...e, cpuLinha: v || undefined, cpuFabricante: e.cpuFabricante || fabricanteDaLinha(v) || undefined }));
   const mudarCpuFabricante = (v: string) =>
     setEspec((e) => {
       const linhas = CPU_LINHAS[v];
@@ -182,13 +188,17 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
   const [novoFornecedor, setNovoFornecedor] = useState(false);
   const opcoesFornecedor = fornecedores.filter((f) => f.ativo || f.id === fornecedorId);
   const [dataAquisicao, setDataAquisicao] = useState(() => fiscalAtual?.dataAquisicao ?? isoLocal(new Date()));
-  const [dataGarantia, setDataGarantia] = useState(fiscalAtual?.dataGarantia ?? '');
+  // Garantia: num cadastro novo, sugere aquisição + 12 meses (acompanha a data de compra até ser editada)
+  const [garantiaManual, setDataGarantia] = useState<string | null>(fiscalAtual?.dataGarantia ?? (ativo ? '' : null));
+  const dataGarantia = garantiaManual ?? garantiaSugerida(dataAquisicao);
   const [suporteContato, setSuporteContato] = useState(fiscalAtual?.suporteContato ?? '');
 
-  // Segurança e SO (Hardware)
-  const [sistemaOperacional, setSistemaOperacional] = useState(
-    ativo ? ativo.sistemaOperacional ?? '' : origem.sistemaOperacional ?? SO_PADRAO
+  // Segurança e SO: sugerido pela categoria, tipo e marca (Apple → macOS, servidor → Windows Server,
+  // celular → Android/iOS) enquanto a pessoa não escolher outro
+  const [soManual, setSistemaOperacional] = useState<string | null>(
+    ativo ? ativo.sistemaOperacional ?? '' : origem.sistemaOperacional ?? null
   );
+  const sistemaOperacional = soManual ?? soSugerido(categoria, espec.tipo, marca);
   const [bitlockerKey, setBitlockerKey] = useState(origem.bitlockerKey ?? '');
 
   // Campos personalizados (os estruturados acima não aparecem de novo aqui)
@@ -202,11 +212,14 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
   const availableCustomFields = settings.camposPersonalizados.filter(
     (cf) => cf.categoria === categoria && !CHAVES_ESTRUTURADAS.has(cf.key)
   );
-  const temImei = categoria === 'telefonia';
-  const temMac = categoria === 'hardware' || categoria === 'telefonia';
   const tipos = TIPOS_EQUIPAMENTO[categoria] || [];
   // Periférico simples (mouse, teclado, kit, fone, webcam): a tag identifica; série opcional
   const tipoAtual = espec.tipo || '';
+  // Celular: IMEI, memória, armazenamento e sistema; roteador/switch/telefone IP não têm IMEI
+  const smartphone = ehSmartphone(categoria, tipoAtual);
+  const temImei = smartphone || (categoria === 'telefonia' && !!imei);
+  const temMac = categoria === 'hardware' || categoria === 'telefonia';
+  const temSo = categoria === 'hardware' || smartphone;
   const semSerieObrig = serieOpcional(categoria, tipoAtual);
   // Sugestões que aprendem com o inventário: marcas e modelos já cadastrados do mesmo tipo
   const mesmoTipo = (a: Asset) =>
@@ -229,8 +242,31 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
       else if (modoLote === 'kit') setModoLote('um');
     }
   };
-  // Técnico só aparece quando há o que preencher (hardware ou campos personalizados)
-  const temTecnico = categoria === 'hardware' || availableCustomFields.length > 0;
+  // Mesmo marca e modelo de um ativo anterior: oferece fornecedor, valor e prazo de garantia dele
+  const ultimoIgual = (() => {
+    if (ativo || !marca.trim() || !modelo.trim()) return undefined;
+    const igual = (x: string, y: string) => x.trim().toLowerCase() === y.trim().toLowerCase();
+    const a = assets
+      .filter((x) => igual(x.marca, marca) && igual(x.modelo, modelo) && (x.fornecedorId || x.fiscal?.valorCompra))
+      .sort((x, y) => (y.fiscal?.dataAquisicao || '').localeCompare(x.fiscal?.dataAquisicao || ''))[0];
+    if (!a) return undefined;
+    const ini = a.fiscal?.dataAquisicao;
+    const fim = a.fiscal?.dataGarantia;
+    const meses =
+      ini && fim ? Math.round((new Date(`${fim}T00:00:00`).getTime() - new Date(`${ini}T00:00:00`).getTime()) / (1000 * 60 * 60 * 24 * 30.44)) : 0;
+    const jaIgual = fornecedorId === (a.fornecedorId || '') && valorCompra === (a.fiscal?.valorCompra || undefined);
+    if (jaIgual) return undefined;
+    return { a, meses: meses > 0 ? meses : 0, valor: a.fiscal?.valorCompra || 0, fornecedorNome: fornecedores.find((f) => f.id === a.fornecedorId)?.nome };
+  })();
+  const usarUltimoIgual = () => {
+    if (!ultimoIgual) return;
+    if (ultimoIgual.a.fornecedorId) setFornecedorId(ultimoIgual.a.fornecedorId);
+    if (ultimoIgual.valor) setValorCompra(ultimoIgual.valor);
+    if (ultimoIgual.meses) setDataGarantia(garantiaSugerida(dataAquisicao, ultimoIgual.meses));
+  };
+  const brlCurto = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  // Técnico só aparece quando há o que preencher (hardware, celular ou campos personalizados)
+  const temTecnico = categoria === 'hardware' || smartphone || availableCustomFields.length > 0;
   const linhasCpu = CPU_LINHAS[espec.cpuFabricante || ''] || Object.values(CPU_LINHAS).flat();
 
   // Aviso ao fechar com alterações não salvas
@@ -266,7 +302,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
     // IMEI: só os dígitos quando a máscara entendeu; texto diferente fica como foi digitado
     if (temImei) por(CHAVE.imei, MASCARAS.imei.aceita.test(imei) ? soDigitos(imei) : imei);
     if (temMac) por(CHAVE.mac, mac);
-    if (categoria === 'hardware') {
+    if (categoria === 'hardware' || smartphone) {
       // Sem mexer nas especificações, o texto antigo (ex.: "Intel Core i7 (10 cores…)") fica como estava
       if (JSON.stringify(espec) !== JSON.stringify(especInicial)) cf = gravarEspecificacoes(cf, espec);
     } else {
@@ -357,7 +393,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
         serialNumber: serieDe(tag, serialNumber),
         localizacaoFisica: ativo.custodianteId ? ativo.localizacaoFisica : localizacaoFisica.trim() || LOCAL_PADRAO,
         setorId,
-        sistemaOperacional: categoria === 'hardware' ? sistemaOperacional.trim() || undefined : undefined,
+        sistemaOperacional: temSo ? sistemaOperacional.trim() || undefined : undefined,
         bitlockerKey: categoria === 'hardware' && bitlockerKey.trim() ? bitlockerKey.trim() : undefined,
         fiscal,
         customFields: cfFinal,
@@ -459,7 +495,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
       custodianteId: custodian?.id,
       status: isEmUso ? 'em_uso' : 'disponivel',
       dataEntregaAtual: isEmUso ? today : undefined,
-      sistemaOperacional: categoria === 'hardware' ? sistemaOperacional.trim() || undefined : undefined,
+      sistemaOperacional: temSo ? sistemaOperacional.trim() || undefined : undefined,
       bitlockerKey: categoria === 'hardware' && bitlockerKey.trim() ? bitlockerKey.trim() : undefined,
       fiscal,
       customFields: cfFinal,
@@ -769,7 +805,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
                     </div>
                     <div>
                       <label htmlFor="ativo-cpu-linha" className="rotulo">Linha</label>
-                      <CampoSugestoes id="ativo-cpu-linha" value={espec.cpuLinha || ''} onChange={(v) => mudarEspec('cpuLinha', v)} sugestoes={linhasCpu} placeholder={`Ex.: ${linhasCpu[0] || 'Core i7'}`} />
+                      <CampoSugestoes id="ativo-cpu-linha" value={espec.cpuLinha || ''} onChange={mudarLinhaCpu} sugestoes={linhasCpu} placeholder={`Ex.: ${linhasCpu[0] || 'Core i7'}`} />
                     </div>
                     <div className="col-span-2 md:col-span-1">
                       <label htmlFor="ativo-cpu-modelo" className="rotulo">Modelo / geração</label>
@@ -795,7 +831,36 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
                   <p className="ajuda">Sugestões ao digitar; qualquer outro valor é aceito. O nome do equipamento acompanha estes dados enquanto não for editado.</p>
                 </>
               )}
-              {availableCustomFields.length === 0 && categoria !== 'hardware' && (
+              {smartphone && (
+                <div className={gradeTecnica}>
+                  <div>
+                    <label htmlFor="ativo-cel-mem" className="rotulo">Memória (GB)</label>
+                    <CampoSugestoes
+                      id="ativo-cel-mem"
+                      inputMode="numeric"
+                      value={espec.memoriaGb || ''}
+                      onChange={(v) => mudarEspec('memoriaGb', v.replace(/[^\d.,]/g, ''))}
+                      sugestoes={['4', '6', '8', '12', '16']}
+                      placeholder="Ex.: 8"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="ativo-cel-disco" className="rotulo">Armazenamento</label>
+                    <CampoSugestoes
+                      id="ativo-cel-disco"
+                      value={espec.discoCapacidade || ''}
+                      onChange={(v) => mudarEspec('discoCapacidade', v)}
+                      sugestoes={['64 GB', '128 GB', '256 GB', '512 GB', '1 TB']}
+                      placeholder="Ex.: 128 GB"
+                    />
+                  </div>
+                  <div className="col-span-2">
+                    <label htmlFor="ativo-cel-so" className="rotulo">Sistema</label>
+                    <CampoSugestoes id="ativo-cel-so" value={sistemaOperacional} onChange={setSistemaOperacional} sugestoes={['Android', 'iOS']} placeholder="Android ou iOS" />
+                  </div>
+                </div>
+              )}
+              {availableCustomFields.length === 0 && categoria !== 'hardware' && !smartphone && (
                 <p className="texto-aux">Esta categoria não tem especificações técnicas para preencher.</p>
               )}
               {availableCustomFields.length > 0 && (
@@ -868,6 +933,19 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
           <div className={painel('fiscal')}>
             <div className="cartao space-y-3 p-4">
               <h3 className="secao-titulo">Dados fiscais e garantia</h3>
+              {ultimoIgual && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-900">
+                  <span>
+                    Último {ultimoIgual.a.marca} {ultimoIgual.a.modelo} ({ultimoIgual.a.tag}):{' '}
+                    {[ultimoIgual.fornecedorNome, ultimoIgual.valor ? brlCurto(ultimoIgual.valor) : '', ultimoIgual.meses ? `garantia de ${ultimoIgual.meses} meses` : '']
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </span>
+                  <button type="button" onClick={usarUltimoIgual} className="btn btn-sm btn-secundario">
+                    Usar estes dados
+                  </button>
+                </div>
+              )}
               <div className={grade}>
                 <div>
                   <label htmlFor="ativo-nf" className="rotulo">Número da nota fiscal (NF-e)</label>
@@ -907,6 +985,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
                 <div>
                   <label htmlFor="ativo-garantia" className="rotulo">Fim da garantia</label>
                   <input id="ativo-garantia" type="date" value={dataGarantia} onChange={(e) => setDataGarantia(e.target.value)} className="campo" />
+                  {garantiaManual === null && dataGarantia && <p className="ajuda">Sugerida: aquisição + 12 meses. Ajuste se for diferente.</p>}
                 </div>
                 <div className="sm:col-span-2">
                   <label htmlFor="ativo-suporte" className="rotulo">Contato de suporte / contrato do fabricante</label>

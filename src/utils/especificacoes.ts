@@ -25,15 +25,50 @@ const FABRICANTES_DO_TIPO: [RegExp, string[]][] = [
   [/impressora|scanner/i, ['HP', 'Epson', 'Brother', 'Canon', 'Ricoh', 'Samsung']],
   [/nobreak/i, ['SMS', 'APC', 'Intelbras', 'Ragtech']],
   [/projetor/i, ['Epson', 'BenQ', 'Optoma', 'LG']],
+  // Hardware e telefonia
+  [/smartphone|celular|iphone/i, ['Apple', 'Samsung', 'Motorola', 'Xiaomi', 'Realme', 'Asus']],
+  [/roteador|switch|access point|firewall|modem/i, ['TP-Link', 'Cisco', 'Ubiquiti', 'Mikrotik', 'Intelbras', 'Fortinet', 'Huawei']],
+  [/telefone ip/i, ['Grandstream', 'Yealink', 'Intelbras', 'Cisco']],
+  [/servidor/i, ['Dell', 'HP', 'Lenovo', 'Supermicro']],
+  [/tablet/i, ['Apple', 'Samsung', 'Lenovo', 'Multilaser']],
+  [/notebook|desktop|all-in-one|mini pc|workstation/i, ['Dell', 'Lenovo', 'HP', 'Apple', 'Acer', 'Asus', 'Positivo', 'Samsung']],
 ];
 
-/** Lista de sugestões de fabricante por categoria do ativo (e pelo tipo, quando é periférico) */
+/** Lista de sugestões de fabricante por categoria do ativo e pelo tipo (as marcas do tipo vêm primeiro) */
 export const fabricantesDaCategoria = (c: AssetCategory, tipo = '') => {
   const base = c === 'telefonia' ? FABRICANTES.telefonia : c === 'software' ? FABRICANTES.software : FABRICANTES.equipamento;
-  if (c !== 'periferico') return base;
-  const doTipo = FABRICANTES_DO_TIPO.find(([re]) => re.test(tipo))?.[1] || [];
-  return [...new Set([...doTipo, ...FABRICANTES.acessorio, ...base])];
+  const doTipo = tipo ? FABRICANTES_DO_TIPO.find(([re]) => re.test(tipo))?.[1] || [] : [];
+  return [...new Set([...doTipo, ...(c === 'periferico' ? FABRICANTES.acessorio : []), ...base])];
 };
+
+/** Celular/smartphone: tem IMEI, memória, armazenamento e sistema (Android/iOS) */
+export const ehSmartphone = (c: AssetCategory, tipo = '') => c === 'telefonia' && (!tipo || /smartphone|celular|iphone/i.test(tipo));
+
+/** Sistema operacional sugerido pela categoria, tipo e marca (só sugestão: aceita qualquer valor) */
+export function soSugerido(c: AssetCategory, tipo = '', marca = ''): string {
+  const apple = /apple/i.test(marca);
+  if (c === 'telefonia') return ehSmartphone(c, tipo) ? (apple ? 'iOS' : 'Android') : '';
+  if (c !== 'hardware') return '';
+  if (apple) return 'macOS Sequoia 15.x';
+  if (/servidor/i.test(tipo)) return 'Windows Server 2022';
+  if (/tablet/i.test(tipo)) return 'Android';
+  return 'Windows 11 Pro 64-bit';
+}
+
+/** Fabricante do processador pela linha digitada ("Core i7" → Intel; "M3" → Apple) */
+export function fabricanteDaLinha(linha: string): string | undefined {
+  const l = linha.trim().toLowerCase();
+  if (!l) return undefined;
+  return Object.entries(CPU_LINHAS).find(([, linhas]) => linhas.some((x) => x.toLowerCase() === l))?.[0];
+}
+
+/** Fim de garantia sugerido: aquisição + meses (padrão de fábrica: 12) */
+export function garantiaSugerida(aquisicao: string, meses = 12): string {
+  const m = aquisicao.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return '';
+  const d = new Date(Number(m[1]), Number(m[2]) - 1 + meses, Number(m[3]));
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
 
 /** Periféricos simples: a tag de patrimônio identifica; número de série é opcional */
 export const serieOpcional = (c: AssetCategory, tipo = '') => c === 'periferico' && /mouse|teclado|kit|fone|headset|webcam/i.test(tipo);
@@ -77,6 +112,8 @@ export const SISTEMAS_OPERACIONAIS = [
   'macOS Sequoia 15.x',
   'macOS Sonoma 14.x',
   'Ubuntu Linux 24.04 LTS',
+  'Windows Server 2022',
+  'Windows Server 2025',
   'ChromeOS',
   'Android',
   'iOS',
