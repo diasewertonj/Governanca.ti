@@ -126,7 +126,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
 
   // Lote 1: próxima tag = maior número já usado + 1 (não repete tag existente)
   const [tag, setTag] = useState(() => origem.tag ?? proximaTag(assets));
-  const [categoria, setCategoria] = useState<AssetCategory>(origem.categoria ?? 'hardware');
+  const [categoria, setCategoria] = useState<AssetCategory>(origem.categoria ?? (loteInicial === 'kit' ? 'periferico' : 'hardware'));
   const [marca, setMarca] = useState(origem.marca ?? '');
   const [modelo, setModelo] = useState(origem.modelo ?? '');
   const [serialNumber, setSerialNumber] = useState(origem.serialNumber ?? '');
@@ -141,17 +141,22 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
   );
   const [custodianteId, setCustodianteId] = useState(origem.custodianteId ?? '');
 
-  // Cadastro em sequência / kit (só cadastro novo; em lote tudo entra no estoque)
-  const [modoLote, setModoLote] = useState<ModoLote>(!ativo && loteInicial ? loteInicial : 'um');
-  const [qtdLote, setQtdLote] = useState('2');
-  const [seriesLote, setSeriesLote] = useState<string[]>([]);
-  const emLote = !ativo && modoLote !== 'um';
-  const nLote = modoLote === 'kit' ? 2 : modoLote === 'varios' ? Math.min(MAX_LOTE, Math.max(2, Math.round(Number(qtdLote) || 2))) : 1;
-  const tagsLote = emLote ? tagsEmSequencia(tag.trim(), nLote) : null;
-
   // Especificações estruturadas (as partes ficam em customFields)
   const [especInicial] = useState<Especificacoes>(() => lerEspecificacoes(cfOrigem));
-  const [espec, setEspec] = useState<Especificacoes>(especInicial);
+  // Vindo do passo de kit do checklist: já abre como periférico "Kit teclado + mouse"
+  const [espec, setEspec] = useState<Especificacoes>(() =>
+    !ativo && loteInicial === 'kit' && !especInicial.tipo ? { ...especInicial, tipo: 'Kit teclado + mouse' } : especInicial
+  );
+
+  // Quantidade (só cadastro novo): mais de uma = tags em sequência; o kit (pelo Tipo) gera
+  // teclado + mouse por unidade. Em lote tudo entra no estoque.
+  const [qtdLote, setQtdLote] = useState('1');
+  const [seriesLote, setSeriesLote] = useState<string[]>([]);
+  const qtd = Math.min(MAX_LOTE, Math.max(1, Math.round(Number(qtdLote) || 1)));
+  const modoLote: ModoLote = ativo ? 'um' : ehTipoKit(espec.tipo || '') ? 'kit' : qtd > 1 ? 'varios' : 'um';
+  const emLote = modoLote !== 'um';
+  const nLote = modoLote === 'kit' ? 2 * qtd : qtd;
+  const tagsLote = emLote ? tagsEmSequencia(tag.trim(), nLote) : null;
   const mudarEspec = (k: keyof Especificacoes, v: string) => setEspec((e) => ({ ...e, [k]: v || undefined }));
   // Linha digitada sem fabricante ("Core i7", "M3"): o fabricante vem junto
   const mudarLinhaCpu = (v: string) =>
@@ -234,13 +239,15 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
         .filter(Boolean)
     ),
   ];
+  // Tipo em lista; "Outro" abre um campo para digitar (o kit sai do próprio tipo)
+  const [tipoOutro, setTipoOutro] = useState(() => !!espec.tipo && !(TIPOS_EQUIPAMENTO[categoria] || []).includes(espec.tipo));
   const mudarTipo = (v: string) => {
-    mudarEspec('tipo', v);
-    // "Kit teclado + mouse" liga o cadastro das duas peças; sair do kit volta para um ativo
-    if (!ativo) {
-      if (ehTipoKit(v)) setModoLote('kit');
-      else if (modoLote === 'kit') setModoLote('um');
+    if (v === '__outro') {
+      setTipoOutro(true);
+      return mudarEspec('tipo', '');
     }
+    setTipoOutro(false);
+    mudarEspec('tipo', v === 'Outro' ? '' : v);
   };
   // Mesmo marca e modelo de um ativo anterior: oferece fornecedor, valor e prazo de garantia dele
   const ultimoIgual = (() => {
@@ -414,7 +421,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
       setSalvando(true);
       const criados: Asset[] = [];
       for (let i = 0; i < tagsLote.length; i++) {
-        const nomeUnidade = modoLote === 'kit' ? [PECAS_KIT[i], marca.trim(), modelo.trim()].filter(Boolean).join(' ') : nome.trim();
+        const nomeUnidade = modoLote === 'kit' ? [PECAS_KIT[i % 2], marca.trim(), modelo.trim()].filter(Boolean).join(' ') : nome.trim();
         const { item: criado, erro } = await cadastrarAtivo({
           tag: tagsLote[i],
           nome: nomeUnidade,
@@ -427,7 +434,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
           status: 'disponivel',
           fiscal,
           customFields: cfFinal,
-          observacoes: [observacoes.trim(), modoLote === 'kit' ? `Kit com ${tagsLote.join(' e ')}` : ''].filter(Boolean).join(' — ') || undefined,
+          observacoes: [observacoes.trim(), modoLote === 'kit' ? `Kit com ${tagsLote[i - (i % 2)]} e ${tagsLote[i - (i % 2) + 1]}` : ''].filter(Boolean).join(' — ') || undefined,
           fornecedorId: fornecedorId || undefined,
           historicoCustodia: [],
           historicoManutencao: [],
@@ -595,7 +602,30 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
                 {tipos.length > 0 && (
                   <div>
                     <label htmlFor="ativo-tipo" className="rotulo">Tipo</label>
-                    <CampoSugestoes id="ativo-tipo" value={espec.tipo || ''} onChange={mudarTipo} sugestoes={tipos} placeholder={`Ex.: ${tipos[0]}`} />
+                    <select
+                      id="ativo-tipo"
+                      value={tipoOutro ? '__outro' : tipos.includes(espec.tipo || '') ? espec.tipo : ''}
+                      onChange={(e) => mudarTipo(e.target.value)}
+                      className="campo"
+                    >
+                      <option value="">Escolha…</option>
+                      {tipos.filter((t) => t !== 'Outro').map((t) => (
+                        <option key={t} value={t}>
+                          {t}
+                        </option>
+                      ))}
+                      <option value="__outro">Outro (digitar)</option>
+                    </select>
+                    {tipoOutro && (
+                      <input
+                        aria-label="Qual tipo"
+                        value={espec.tipo || ''}
+                        onChange={(e) => mudarEspec('tipo', e.target.value)}
+                        placeholder="Ex.: Leitor de código de barras"
+                        className="campo mt-1"
+                        autoFocus
+                      />
+                    )}
                   </div>
                 )}
                 <div>
@@ -651,40 +681,13 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
                   </div>
                 )}
                 {!ativo && (
+                  <div>
+                    <label htmlFor="ativo-qtd" className="rotulo">{modoLote === 'kit' ? 'Quantidade de kits' : 'Quantidade'}</label>
+                    <input id="ativo-qtd" type="number" min={1} max={MAX_LOTE} value={qtdLote} onChange={(e) => setQtdLote(e.target.value)} className="campo" />
+                  </div>
+                )}
+                {emLote && (
                   <div className="col-span-full rounded-lg border border-slate-200 p-3">
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                      <span className="rotulo mb-0">Quantos cadastrar</span>
-                      {(
-                        [
-                          ['um', 'Um ativo'],
-                          ['varios', 'Vários iguais (tags em sequência)'],
-                          ['kit', 'Kit teclado + mouse'],
-                        ] as [ModoLote, string][]
-                      ).map(([m, r]) => (
-                        <label key={m} className="flex items-center gap-1.5 text-sm">
-                          <input
-                            type="radio"
-                            name="modo-lote"
-                            checked={modoLote === m}
-                            onChange={() => {
-                              setModoLote(m);
-                              // Kit é periférico do tipo "Kit teclado + mouse"
-                              if (m === 'kit') {
-                                setCategoria('periferico');
-                                mudarEspec('tipo', 'Kit teclado + mouse');
-                              } else if (ehTipoKit(tipoAtual)) mudarEspec('tipo', '');
-                            }}
-                          />
-                          {r}
-                        </label>
-                      ))}
-                      {modoLote === 'varios' && (
-                        <label className="flex items-center gap-2 text-sm">
-                          Quantidade
-                          <input type="number" min={2} max={MAX_LOTE} value={qtdLote} onChange={(e) => setQtdLote(e.target.value)} className="campo campo-sm w-20" />
-                        </label>
-                      )}
-                    </div>
                     {emLote && (
                       <>
                         <p className="ajuda mt-2">
@@ -699,7 +702,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
                               <div key={i} className="flex items-center gap-2">
                                 <span className="w-36 shrink-0 truncate text-sm">
                                   <strong className="font-mono">{t}</strong>
-                                  {modoLote === 'kit' ? ` · ${PECAS_KIT[i]}` : ''}
+                                  {modoLote === 'kit' ? ` · ${PECAS_KIT[i % 2]}` : ''}
                                 </span>
                                 <input
                                   aria-label={`Número de série de ${t}`}

@@ -439,7 +439,8 @@ export async function registrarCompraDb(id: string, d: DadosCompra): Promise<str
 
 export interface DadosRecebimento {
   localizacao: string;
-  ativos: { itemId: string; tag: string; serial?: string; marca?: string; modelo?: string }[];
+  /** Kit teclado + mouse: duas linhas por unidade (nome de cada peça) */
+  ativos: { itemId: string; tag: string; serial?: string; marca?: string; modelo?: string; nome?: string; tipoEquipamento?: string }[];
   /** Seção 14: acessórios sem item de estoque que viram item novo */
   criarEstoque?: string[];
 }
@@ -452,7 +453,15 @@ export async function receberPedidoDb(id: string, d: DadosRecebimento) {
       p_dados: {
         localizacao: d.localizacao,
         criar_estoque: d.criarEstoque || [],
-        ativos: d.ativos.map((a) => ({ item_id: a.itemId, tag: a.tag, serial_number: a.serial || '', marca: a.marca || '', modelo: a.modelo || '' })),
+        ativos: d.ativos.map((a) => ({
+          item_id: a.itemId,
+          tag: a.tag,
+          serial_number: a.serial || '',
+          marca: a.marca || '',
+          modelo: a.modelo || '',
+          nome: a.nome || '',
+          tipo_equipamento: a.tipoEquipamento || '',
+        })),
       },
     })
   );

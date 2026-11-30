@@ -90,7 +90,7 @@ select harness.rodar('fase11', 'C1 comprado gera a fatura do pedido em Contas a 
   end $x$$q$);
 select harness.rodar('fase11', 'C2 compra só de pedido aprovado', 'erro: Só um pedido aprovado pode ser registrado como comprado', :'admin', 'authenticated',
   $q$select public.registrar_compra_pedido('pc-1', '{"fornecedor_id":"for-f11","data_compra":"2026-11-10","vencimento":"2026-12-10"}')$q$);
-select harness.rodar('fase11', 'C3 receber exige o patrimônio de cada unidade', 'erro: Informe o patrimônio de cada unidade de "Notebook Dell 5440" (2 unidade(s))', :'admin', 'authenticated',
+select harness.rodar('fase11', 'C3 receber exige o patrimônio de cada unidade', 'erro: Informe o patrimônio de cada unidade de "Notebook Dell 5440" (2 patrimônio(s))', :'admin', 'authenticated',
   $q$do $x$ begin
     perform public.aprovar_pedido('pc-1', 'emp-admin', 'pessoalmente');
     perform public.registrar_compra_pedido('pc-1', '{"fornecedor_id":"for-f11","data_compra":"2026-11-10","vencimento":"2026-12-10"}');
