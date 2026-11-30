@@ -625,7 +625,7 @@ const FormCompra: React.FC<{ pedido: PedidoCompra; onClose: () => void }> = ({ p
           <div>
             <label htmlFor="compra-forma" className="rotulo">Forma de pagamento</label>
             <select id="compra-forma" value={formaPagamento} onChange={(e) => setFormaPagamento(e.target.value as FormaPagamento | '')} className="campo">
-              <option value="">—</option>
+              <option value="">Não informada</option>
               {Object.entries(ROTULO_FORMA_PAGAMENTO).map(([k, r]) => (
                 <option key={k} value={k}>
                   {r}

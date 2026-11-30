@@ -471,12 +471,12 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
                   </label>
                   {statusExibido === 'aguardando_terceiro' && (
                     <select
-                      aria-label="Aguardando o quê"
+                      aria-label="Motivo da espera"
                       value={rascAguardando ?? (ticket.aguardandoMotivo || '')}
                       onChange={(e) => setRascAguardando(e.target.value as AguardandoMotivo | '')}
                       className="campo campo-sm w-auto"
                     >
-                      <option value="">Aguardando o quê?</option>
+                      <option value="">Motivo da espera…</option>
                       <option value="peca">Peça</option>
                       <option value="fornecedor">Fornecedor</option>
                       <option value="solicitante">Resposta do solicitante</option>

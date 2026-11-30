@@ -227,6 +227,9 @@ export interface DadosPagamento {
   titular?: string;
   renovacaoAutomatica?: boolean;
   avisoCancelamentoDias?: number;
+  /** Software: preço por assento (o total acompanha os assentos) ou valor fechado (padrão) */
+  precoPorAssento?: boolean;
+  valorAssento?: number;
 }
 
 /** Lote 1 (L4): quem ocupou um assento da licença, de quando a quando */

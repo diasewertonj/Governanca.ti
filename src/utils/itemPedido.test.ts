@@ -23,3 +23,12 @@ describe('item do pedido de compra', () => {
     expect(patrimoniosDoItem({ descricao: 'Notebook Dell', quantidade: 2 })).toBe(2);
   });
 });
+
+describe('especificação estruturada', () => {
+  it('lê e monta o texto com rótulos', async () => {
+    const { lerEspecItem, montarEspecItem } = await import('./itemPedido.ts');
+    const e = lerEspecItem('Processador: Core i5 · Memória: 16 GB · tela grande');
+    expect(e).toEqual({ Processador: 'Core i5', 'Memória': '16 GB', Outros: 'tela grande' });
+    expect(montarEspecItem({ ...e, Armazenamento: 'SSD 512 GB' })).toBe('Processador: Core i5 · Memória: 16 GB · tela grande · Armazenamento: SSD 512 GB');
+  });
+});

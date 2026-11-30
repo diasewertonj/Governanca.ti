@@ -1304,7 +1304,7 @@ export const FormFatura: React.FC<{
               Forma de pagamento
             </label>
             <select id={id('pgto')} value={formaPagamento} onChange={(e) => setFormaPagamento(e.target.value)} className={CLASSE_CAMPO}>
-              <option value="">—</option>
+              <option value="">Não informada</option>
               {Object.entries(ROTULO_FORMA_PAGAMENTO).map(([k, v]) => (
                 <option key={k} value={k}>
                   {v}
@@ -1340,7 +1340,8 @@ export const FormFatura: React.FC<{
             </div>
           )}
           {!editando && (
-            <div className="sm:col-span-2">
+            // Em real, o arquivo fica ao lado da moeda (sem campo sozinho na linha)
+            <div className={moeda !== 'BRL' ? 'sm:col-span-2' : ''}>
               <label htmlFor={id('arq')} className={CLASSE_ROTULO}>
                 Arquivo (PDF ou imagem)
               </label>
@@ -1361,16 +1362,10 @@ export const FormFatura: React.FC<{
                   {rotuloCompetencia(competencia)} já tem a fatura do mês (o sistema gera sozinho). Esta entra como <strong>adicional</strong>.
                 </p>
               ) : (
-                <div className="flex flex-wrap gap-4">
-                  <label className="inline-flex items-center gap-2 text-slate-700">
-                    <input type="radio" name={id('tipo')} checked={tipoLancamento === 'mes'} onChange={() => setTipoLancamento('mes')} />
-                    Fatura do mês
-                  </label>
-                  <label className="inline-flex items-center gap-2 text-slate-700">
-                    <input type="radio" name={id('tipo')} checked={tipoLancamento === 'adicional'} onChange={() => setTipoLancamento('adicional')} />
-                    Adicional (multa, ajuste, cobrança extra)
-                  </label>
-                </div>
+                <label className="inline-flex items-center gap-2 text-slate-700">
+                  <input type="checkbox" checked={tipoLancamento === 'adicional'} onChange={(e) => setTipoLancamento(e.target.checked ? 'adicional' : 'mes')} />
+                  É adicional (multa, ajuste, cobrança extra) — sem marcar, é a fatura do mês
+                </label>
               )}
               {adicional && (
                 <div>

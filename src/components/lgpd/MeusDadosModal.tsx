@@ -166,7 +166,7 @@ export const MeusDadosModal: React.FC<Props> = ({ onClose }) => {
                   value={detalhe}
                   onChange={(e) => setDetalhe(e.target.value)}
                   rows={3}
-                  placeholder={pedido === 'correcao' ? 'O que está errado e qual o valor correto?' : 'Algum detalhe para a T.I.? (opcional)'}
+                  placeholder={pedido === 'correcao' ? 'O que está errado e qual o valor correto?' : 'Detalhes para a T.I. (opcional)'}
                   className="campo"
                 />
                 <button

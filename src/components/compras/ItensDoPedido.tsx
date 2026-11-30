@@ -1,8 +1,8 @@
 /**
  * Itens do pedido de compra em lista compacta (modelo B): cada item é uma linha de
- * resumo; só o item em edição fica aberto, em três blocos — "O que é" (tipo, marca,
- * modelo, quantidade, valor), "Produto de referência" (link e imagem) e "Onde comprar"
- * (opções). O preenchimento segue a lógica do cadastro de ativos: um campo "Tipo",
+ * resumo; só o item em edição fica aberto, em dois blocos — "O que é" (tipo, marca,
+ * modelo, quantidade, valor e configuração) e "Links e cotações" (cada link é uma
+ * opção de compra). O preenchimento segue a lógica do cadastro de ativos: um campo "Tipo",
  * marcas do tipo, modelos já cadastrados e descrição montada (tudo editável).
  */
 import React, { useState } from 'react';
@@ -14,7 +14,7 @@ import type { CotacaoPedido, ItemPedido, PedidoCompra } from '../../types/index.
 import { brl } from '../../utils/financeiro.ts';
 import { opcoesDoItem } from '../../utils/compras.ts';
 import { fabricantesDaCategoria } from '../../utils/especificacoes.ts';
-import { descricaoSugerida, opcoesTipoItem, tipoEquipDoItem, valorTipoItem } from '../../utils/itemPedido.ts';
+import { camposEspec, descricaoSugerida, lerEspecItem, montarEspecItem, opcoesTipoItem, tipoEquipDoItem, valorTipoItem } from '../../utils/itemPedido.ts';
 import { CampoMoeda, CampoSugestoes } from '../ui/Campos.tsx';
 import { AbrirArquivo } from '../comum/AbrirArquivo.tsx';
 
@@ -155,6 +155,8 @@ const CamposDoItem: React.FC<{
         .sort((a, b) => (b.fiscal?.dataAquisicao || '').localeCompare(a.fiscal?.dataAquisicao || ''))[0]
     : undefined;
   const pedeEspec = equipamento && (categoria === 'hardware' || /smartphone|celular/i.test(tipoEquip));
+  const espec = lerEspecItem(i.especificacao);
+  const mudarEspec = (chave: string, v: string) => mudarItem(i.id, { especificacao: montarEspecItem({ ...espec, [chave]: v }) || undefined });
 
   return (
     <fieldset className="space-y-2 rounded-md border border-slate-200 bg-white p-3">
@@ -240,15 +242,31 @@ const CamposDoItem: React.FC<{
         </div>
       )}
       {pedeEspec && (
-        <div>
-          <label htmlFor={id(`espec-${n}`)} className="texto-aux">Especificação</label>
-          <input
-            id={id(`espec-${n}`)}
-            value={i.especificacao || ''}
-            onChange={(e) => mudarItem(i.id, { especificacao: e.target.value })}
-            placeholder={categoria === 'hardware' ? 'Ex.: Core i5, 16 GB, SSD 512 GB, tela 14"' : 'Ex.: 8 GB, 128 GB'}
-            className="campo campo-sm"
-          />
+        // Configuração como no cadastro de ativo: cada característica no seu campo (com sugestões)
+        <div className="grid grid-cols-2 gap-2 lg:grid-cols-5">
+          {camposEspec(categoria !== 'hardware').map((c) => (
+            <div key={c.chave}>
+              <label htmlFor={id(`espec-${n}-${c.chave}`)} className="texto-aux">{c.chave}</label>
+              <CampoSugestoes
+                id={id(`espec-${n}-${c.chave}`)}
+                value={espec[c.chave] || ''}
+                onChange={(v) => mudarEspec(c.chave, v)}
+                sugestoes={c.sugestoes}
+                placeholder={`Ex.: ${c.exemplo}`}
+                className="campo campo-sm"
+              />
+            </div>
+          ))}
+          <div className="col-span-2 lg:col-span-1">
+            <label htmlFor={id(`espec-${n}-outros`)} className="texto-aux">Outros detalhes</label>
+            <input
+              id={id(`espec-${n}-outros`)}
+              value={espec.Outros || ''}
+              onChange={(e) => mudarEspec('Outros', e.target.value)}
+              placeholder="Opcional"
+              className="campo campo-sm"
+            />
+          </div>
         </div>
       )}
       {ultimo && !simples && (
@@ -308,7 +326,7 @@ const CamposDoItem: React.FC<{
 };
 
 // -----------------------------------------------------------------------------
-// Blocos 2 e 3 · Produto de referência e onde comprar
+// Bloco 2 · Links e cotações (um lugar só: cada link é uma opção de compra)
 // -----------------------------------------------------------------------------
 export type PropsProduto = {
   pedido: PedidoCompra;
@@ -327,16 +345,15 @@ export const ProdutoDoItem: React.FC<PropsProduto> = ({ pedido: p, item: i, n, s
   const { lerDadosDoLink } = useCompras();
   const [buscando, setBuscando] = useState<string | null>(null);
   const [aviso, setAviso] = useState('');
-  // Opções com marca/modelo diferentes do produto de referência mostram esses campos
-  const [outroModelo, setOutroModelo] = useState<string[]>([]);
+  const [novoLink, setNovoLink] = useState('');
   const opcoes = opcoesDoItem(p, i.id);
   const mudarOp = (oid: string, mud: Partial<CotacaoPedido>) => setP((x) => ({ ...x, cotacoes: x.cotacoes.map((c) => (c.id === oid ? { ...c, ...mud } : c)) }));
-  const novaOpcao = () =>
-    setP((x) => ({
-      ...x,
-      cotacoes: [...x.cotacoes, { id: `cot-${crypto.randomUUID()}`, itemId: i.id, fornecedorId: '', valor: 0, vencedora: false }],
-    }));
-  // Busca e preenche só o que está vazio (tudo continua editável)
+  const criarOpcao = (link = '') => {
+    const nova: CotacaoPedido = { id: `cot-${crypto.randomUUID()}`, itemId: i.id, fornecedorId: '', valor: 0, vencedora: false, link: link || undefined };
+    setP((x) => ({ ...x, cotacoes: [...x.cotacoes, nova] }));
+    return nova;
+  };
+  // Busca na página da loja: preenche a opção e, no item, o que ainda está vazio (tudo editável)
   const buscar = async (alvo: 'item' | string, url?: string) => {
     if (!url || !/^https:\/\//i.test(url.trim())) return setAviso('Cole um link que começa com https://');
     setBuscando(alvo);
@@ -344,128 +361,154 @@ export const ProdutoDoItem: React.FC<PropsProduto> = ({ pedido: p, item: i, n, s
     setBuscando(null);
     if (r.erro || !r.dados) return setAviso(r.erro || 'Nada encontrado no link.');
     const d = r.dados;
-    if (alvo === 'item') {
-      mudarItem(i.id, {
-        descricao: i.descricao || d.nome || '',
-        marca: i.marca || d.marca,
-        modelo: i.modelo || d.modelo,
-        imagemUrl: i.imagemUrl || d.imagem,
-        ...(simples ? { valorReferencia: i.valorReferencia ?? d.preco } : { valorUnitario: i.valorUnitario ?? d.preco }),
-      });
-    } else {
+    mudarItem(i.id, {
+      descricao: i.descricao || d.nome || '',
+      marca: i.marca || d.marca,
+      modelo: i.modelo || d.modelo,
+      imagemUrl: i.imagemUrl || d.imagem,
+      ...(alvo === 'item'
+        ? simples
+          ? { valorReferencia: i.valorReferencia ?? d.preco }
+          : { valorUnitario: i.valorUnitario ?? d.preco }
+        : !simples && i.valorUnitario == null && d.preco
+          ? { valorUnitario: d.preco }
+          : {}),
+    });
+    if (alvo !== 'item') {
+      // Opção recém-criada (ao colar o link) ainda não está na lista desta renderização
       const o = opcoes.find((x) => x.id === alvo);
-      if (o) mudarOp(o.id, { descricao: o.descricao || d.nome, marca: o.marca || d.marca, modelo: o.modelo || d.modelo, loja: o.loja || d.loja, imagemUrl: o.imagemUrl || d.imagem, valor: o.valor || d.preco || 0 });
+      mudarOp(alvo, {
+        descricao: o?.descricao || d.nome,
+        marca: o?.marca || d.marca,
+        modelo: o?.modelo || d.modelo,
+        loja: o?.loja || d.loja,
+        imagemUrl: o?.imagemUrl || d.imagem,
+        valor: o?.valor || d.preco || 0,
+      });
     }
     setAviso('Dados preenchidos a partir do link. Confira.');
   };
-  const iguais = (a?: string, b?: string) => (a || '').trim().toLowerCase() === (b || '').trim().toLowerCase();
-  const mostraModelo = (c: CotacaoPedido) =>
-    outroModelo.includes(c.id) || ((!!c.marca?.trim() || !!c.modelo?.trim()) && !(iguais(c.marca, i.marca) && iguais(c.modelo, i.modelo)));
+  const botaoBuscar = (alvo: string, url?: string) => (
+    <button type="button" disabled={buscando === alvo || !url} onClick={() => buscar(alvo, url)} aria-label="Buscar dados do link" title="Buscar nome, marca, modelo, imagem e preço na página da loja" className="btn-icone shrink-0">
+      <Search />
+    </button>
+  );
+  const linha = 'grid grid-cols-1 items-center gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(9rem,1fr)_8rem_auto]';
 
   return (
-    <>
-      <fieldset className="space-y-2 rounded-md border border-slate-200 bg-white p-3">
-        <legend className="px-1 text-xs font-semibold uppercase tracking-wide text-slate-500">2 · Produto de referência (opcional)</legend>
-        <div className="flex flex-wrap items-end gap-3">
-          {i.imagemUrl && <img src={i.imagemUrl} alt={`Imagem de ${i.descricao || 'produto'}`} referrerPolicy="no-referrer" className="h-14 w-14 shrink-0 rounded border border-slate-200 bg-white object-contain" />}
-          <div className="min-w-[14rem] flex-1">
-            <label htmlFor={id(`link-${n}`)} className="texto-aux">Link do produto</label>
-            <div className="flex gap-2">
-              <input id={id(`link-${n}`)} type="url" inputMode="url" value={i.link || ''} onChange={(e) => mudarItem(i.id, { link: e.target.value })} placeholder="https://loja.com.br/produto" className="campo campo-sm min-w-0" />
-              <button type="button" disabled={buscando === 'item' || !i.link} onClick={() => buscar('item', i.link)} title="Buscar nome, marca, modelo, imagem e preço na página da loja" className="btn btn-sm btn-secundario shrink-0">
-                <Search /> {buscando === 'item' ? 'Buscando…' : 'Buscar'}
-              </button>
-              {i.link && /^https?:\/\//i.test(i.link) && (
-                <a href={i.link} target="_blank" rel="noopener noreferrer" title="Abrir o link" aria-label="Abrir o link do produto" className="btn-icone shrink-0">
-                  <ExternalLink />
-                </a>
-              )}
-            </div>
-          </div>
-          {simples ? (
-            <div className="w-40">
-              <label htmlFor={id(`ref-${n}`)} className="texto-aux">Valor que você viu</label>
-              <CampoMoeda id={id(`ref-${n}`)} className="campo campo-sm" valor={i.valorReferencia} onMudar={(v) => mudarItem(i.id, { valorReferencia: v })} />
-            </div>
-          ) : (
-            i.valorReferencia != null && <span className="texto-aux pb-2">Quem pediu viu: {brl(i.valorReferencia)}</span>
-          )}
-        </div>
-        {aviso && <p className="ajuda">{aviso}</p>}
-      </fieldset>
+    <fieldset className="space-y-2 rounded-md border border-slate-200 bg-white p-3">
+      <legend className="px-1 text-xs font-semibold uppercase tracking-wide text-slate-500">2 · Links e cotações</legend>
+      {/* Cabeçalho das colunas (telas largas) */}
+      <div className={`${linha} hidden px-2 sm:grid`}>
+        <span className="texto-aux">Link do produto</span>
+        <span className="texto-aux">{simples ? 'Loja' : 'Loja / fornecedor'}</span>
+        <span className="texto-aux">Preço unitário</span>
+        <span />
+      </div>
 
-      <fieldset className="space-y-2 rounded-md border border-slate-200 bg-white p-3">
-        <legend className="px-1 text-xs font-semibold uppercase tracking-wide text-slate-500">
-          3 · Onde comprar ({opcoes.length}){!simples && opcoes.length > 0 ? ' · recomendar uma é opcional' : ''}
-        </legend>
-        {opcoes.length === 0 && <p className="texto-aux">Nenhuma opção ainda. Inclua lojas ou fornecedores para comparar.</p>}
-        {opcoes.map((c, k) => (
-          <div key={c.id} className={`space-y-2 rounded-md border p-2 ${c.vencedora ? 'border-emerald-300 bg-emerald-50/40' : 'border-slate-200'}`}>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-[minmax(12rem,1.2fr)_minmax(0,2fr)_9rem_auto]">
-              {simples ? (
-                <input aria-label={`Loja da opção ${k + 1}`} value={c.loja || ''} onChange={(e) => mudarOp(c.id, { loja: e.target.value })} placeholder="Loja" className="campo campo-sm" />
-              ) : (
-                <select
-                  aria-label={`Fornecedor da opção ${k + 1}`}
-                  title={fornecedores.find((f) => f.id === c.fornecedorId)?.nome || c.loja || undefined}
-                  value={c.fornecedorId}
-                  onChange={(e) => mudarOp(c.id, { fornecedorId: e.target.value })}
-                  className="campo campo-sm"
-                >
-                  <option value="">{c.loja ? `Loja: ${c.loja}` : 'Loja / fornecedor…'}</option>
-                  {fornecedores.filter((f) => f.ativo || f.id === c.fornecedorId).map((f) => (
-                    <option key={f.id} value={f.id}>
-                      {f.nome}
-                    </option>
-                  ))}
-                </select>
-              )}
-              <div className="flex gap-2">
-                <input aria-label={`Link da opção ${k + 1}`} type="url" value={c.link || ''} onChange={(e) => mudarOp(c.id, { link: e.target.value })} placeholder="https://…" className="campo campo-sm min-w-0" />
-                <button type="button" disabled={buscando === c.id || !c.link} onClick={() => buscar(c.id, c.link)} aria-label={`Buscar dados do link da opção ${k + 1}`} title="Buscar dados do link" className="btn-icone shrink-0">
-                  <Search />
-                </button>
-              </div>
-              <CampoMoeda aria-label={`Valor unitário da opção ${k + 1}`} className="campo campo-sm" valor={c.valor || undefined} onMudar={(v) => mudarOp(c.id, { valor: v || 0 })} />
-              <div className="flex items-center gap-1">
-                {!simples && (
-                  <label className="inline-flex items-center gap-1 font-semibold text-slate-700" title="Opção recomendada para Compras (opcional)">
-                    <input type="radio" name={id(`escolhida-${n}`)} checked={c.vencedora} onChange={() => setP((x) => ({ ...x, cotacoes: x.cotacoes.map((o) => (o.itemId === i.id ? { ...o, vencedora: o.id === c.id } : o)) }))} />
-                    Recomendada
-                  </label>
-                )}
-                {!simples &&
-                  (c.arquivoCaminho ? (
-                    <AbrirArquivo caminho={c.arquivoCaminho} rotulo="Proposta" />
-                  ) : (
-                    <label className="btn-icone cursor-pointer" title="Anexar proposta" aria-label={`Anexar proposta da opção ${k + 1}`}>
-                      {enviandoArquivo === c.id ? '…' : <Paperclip />}
-                      <input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.txt" className="sr-only" onChange={(e) => anexar(c, e.target.files?.[0])} />
-                    </label>
-                  ))}
-                <button type="button" onClick={() => setP((x) => ({ ...x, cotacoes: x.cotacoes.filter((o) => o.id !== c.id) }))} aria-label={`Remover a opção ${k + 1}`} title="Remover opção" className="btn-icone btn-icone-perigo">
-                  <Trash2 />
-                </button>
-              </div>
-            </div>
-            {mostraModelo(c) ? (
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                <input aria-label={`Marca da opção ${k + 1}`} value={c.marca || ''} onChange={(e) => mudarOp(c.id, { marca: e.target.value })} placeholder="Marca desta opção" className="campo campo-sm" />
-                <input aria-label={`Modelo da opção ${k + 1}`} value={c.modelo || ''} onChange={(e) => mudarOp(c.id, { modelo: e.target.value })} placeholder="Modelo desta opção" className="campo campo-sm" />
-              </div>
-            ) : (
-              <button type="button" className="link text-left" onClick={() => setOutroModelo((x) => [...x, c.id])}>
-                É outra marca ou modelo?
-              </button>
+      {/* Link antigo do item (pedidos feitos antes): continua aqui como a primeira linha */}
+      {i.link && (
+        <div className={`${linha} rounded-md border border-slate-200 p-2`}>
+          <div className="flex min-w-0 items-center gap-2">
+            {i.imagemUrl && <img src={i.imagemUrl} alt="" referrerPolicy="no-referrer" className="h-8 w-8 shrink-0 rounded border border-slate-200 bg-white object-contain" />}
+            <input aria-label="Link do produto" type="url" value={i.link} onChange={(e) => mudarItem(i.id, { link: e.target.value })} className="campo campo-sm min-w-0" />
+            {botaoBuscar('item', i.link)}
+            {/^https?:\/\//i.test(i.link) && (
+              <a href={i.link} target="_blank" rel="noopener noreferrer" aria-label="Abrir o link" className="btn-icone shrink-0">
+                <ExternalLink />
+              </a>
             )}
           </div>
-        ))}
-        {opcoes.length < 10 && (
-          <button type="button" onClick={novaOpcao} className="btn btn-sm btn-secundario">
-            <Plus /> Opção de compra
+          <span className="texto-aux">Referência de quem pediu</span>
+          {simples ? (
+            <CampoMoeda aria-label="Preço que você viu" className="campo campo-sm" valor={i.valorReferencia} onMudar={(v) => mudarItem(i.id, { valorReferencia: v })} />
+          ) : (
+            <span className="texto-aux">{i.valorReferencia != null ? brl(i.valorReferencia) : '—'}</span>
+          )}
+          <button type="button" onClick={() => mudarItem(i.id, { link: undefined, valorReferencia: undefined })} aria-label="Remover o link de referência" title="Remover" className="btn-icone btn-icone-perigo">
+            <Trash2 />
           </button>
-        )}
-      </fieldset>
-    </>
+        </div>
+      )}
+
+      {opcoes.map((c, k) => (
+        <div key={c.id} className={`${linha} rounded-md border p-2 ${c.vencedora ? 'border-emerald-300 bg-emerald-50/40' : 'border-slate-200'}`}>
+          <div className="flex min-w-0 items-center gap-2">
+            {c.imagemUrl && <img src={c.imagemUrl} alt="" referrerPolicy="no-referrer" className="h-8 w-8 shrink-0 rounded border border-slate-200 bg-white object-contain" />}
+            <input aria-label={`Link ${k + 1}`} type="url" value={c.link || ''} onChange={(e) => mudarOp(c.id, { link: e.target.value })} placeholder="https://loja.com.br/produto" className="campo campo-sm min-w-0" />
+            {botaoBuscar(c.id, c.link)}
+          </div>
+          {simples ? (
+            <input aria-label={`Loja do link ${k + 1}`} value={c.loja || ''} onChange={(e) => mudarOp(c.id, { loja: e.target.value })} placeholder="Loja (opcional)" className="campo campo-sm" />
+          ) : (
+            <select
+              aria-label={`Fornecedor do link ${k + 1}`}
+              title={fornecedores.find((f) => f.id === c.fornecedorId)?.nome || c.loja || undefined}
+              value={c.fornecedorId}
+              onChange={(e) => mudarOp(c.id, { fornecedorId: e.target.value })}
+              className="campo campo-sm"
+            >
+              <option value="">{c.loja ? `Loja: ${c.loja}` : 'Loja (do link)'}</option>
+              {fornecedores.filter((f) => f.ativo || f.id === c.fornecedorId).map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.nome}
+                </option>
+              ))}
+            </select>
+          )}
+          <CampoMoeda aria-label={`Preço do link ${k + 1}`} className="campo campo-sm" valor={c.valor || undefined} onMudar={(v) => mudarOp(c.id, { valor: v || 0 })} />
+          <div className="flex items-center gap-1">
+            {!simples && (
+              <label className="inline-flex items-center gap-1 text-slate-700" title="Opção recomendada para Compras (opcional)">
+                <input type="radio" name={id(`escolhida-${n}`)} checked={c.vencedora} onChange={() => setP((x) => ({ ...x, cotacoes: x.cotacoes.map((o) => (o.itemId === i.id ? { ...o, vencedora: o.id === c.id } : o)) }))} />
+                <span className="hidden lg:inline">Recomendada</span>
+              </label>
+            )}
+            {!simples &&
+              (c.arquivoCaminho ? (
+                <AbrirArquivo caminho={c.arquivoCaminho} rotulo="Proposta" />
+              ) : (
+                <label className="btn-icone cursor-pointer" title="Anexar proposta" aria-label={`Anexar proposta do link ${k + 1}`}>
+                  {enviandoArquivo === c.id ? '…' : <Paperclip />}
+                  <input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.txt" className="sr-only" onChange={(e) => anexar(c, e.target.files?.[0])} />
+                </label>
+              ))}
+            <button type="button" onClick={() => setP((x) => ({ ...x, cotacoes: x.cotacoes.filter((o) => o.id !== c.id) }))} aria-label={`Remover o link ${k + 1}`} title="Remover" className="btn-icone btn-icone-perigo">
+              <Trash2 />
+            </button>
+          </div>
+        </div>
+      ))}
+
+      {/* Linha para colar um link novo: vira uma opção ao colar ou digitar */}
+      {opcoes.length < 10 && (
+        <div className={`${linha} px-2`}>
+          <input
+            aria-label="Colar link de produto"
+            type="url"
+            value={novoLink}
+            onChange={(e) => setNovoLink(e.target.value)}
+            onBlur={() => {
+              if (!novoLink.trim()) return;
+              const nova = criarOpcao(novoLink.trim());
+              setNovoLink('');
+              if (/^https:\/\//i.test(nova.link || '')) void buscar(nova.id, nova.link);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                (e.target as HTMLInputElement).blur();
+              }
+            }}
+            placeholder="+ Colar link de um produto (ou cotação)"
+            className="campo campo-sm min-w-0"
+          />
+          <button type="button" onClick={() => criarOpcao()} className="btn btn-sm btn-secundario justify-self-start">
+            <Plus /> Sem link
+          </button>
+        </div>
+      )}
+      {aviso && <p className="ajuda">{aviso}</p>}
+    </fieldset>
   );
 };

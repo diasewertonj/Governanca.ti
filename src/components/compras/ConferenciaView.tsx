@@ -177,7 +177,7 @@ const NovaConferencia: React.FC<{ onClose: () => void; onCriada: (id: string) =>
           <div>
             <label htmlFor="conf-unidade" className="rotulo">Unidade (opcional)</label>
             <select id="conf-unidade" value={unidadeId} onChange={(e) => setUnidadeId(e.target.value)} className="campo">
-              <option value="">—</option>
+              <option value="">Todas as unidades</option>
               {unidades.filter((u) => u.ativo).map((u) => (
                 <option key={u.id} value={u.id}>
                   {u.nome}

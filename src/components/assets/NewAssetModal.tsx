@@ -4,6 +4,7 @@ import type { Asset, AssetCategory } from '../../types/index.ts';
 import { Copy, Package, Plus } from 'lucide-react';
 import { Janela } from '../ui/Janela.tsx';
 import { Abas } from '../ui/Abas.tsx';
+import { RodapeEtapas } from '../ui/RodapeEtapas.tsx';
 import { CampoMascara, CampoMoeda, CampoSugestoes } from '../ui/Campos.tsx';
 import { confirmarMovimento } from '../ui/dialogo.tsx';
 import { confirmarDescarte } from '../comum/BarraAlteracoes.tsx';
@@ -562,14 +563,16 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
           />
         }
         rodape={
-          <>
-            <button type="button" onClick={fechar} className="btn btn-secundario">
-              Cancelar
-            </button>
-            <button type="submit" form="form-ativo" disabled={salvando} className="btn btn-primario">
-              {salvando ? 'Salvando…' : ativo ? 'Salvar alterações' : 'Cadastrar ativo'}
-            </button>
-          </>
+          <RodapeEtapas
+            etapas={ABAS_ATIVO.map(([id]) => id).filter((id) => id !== 'tecnico' || temTecnico)}
+            atual={aba}
+            onMudar={setAba}
+            editando={!!ativo}
+            salvando={salvando}
+            formId="form-ativo"
+            rotuloFinal={ativo ? 'Salvar alterações' : emLote ? `Cadastrar ${tagsLote?.length || ''} ativos` : 'Cadastrar ativo'}
+            onCancelar={fechar}
+          />
         }
       >
         <form id="form-ativo" noValidate onSubmit={handleSubmit} className="space-y-4">

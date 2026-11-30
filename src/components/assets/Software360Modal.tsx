@@ -10,7 +10,7 @@ import { ROTULO_FORMA_COBRANCA, ROTULO_FORMA_PAGAMENTO, dataLimiteCancelamento, 
 import { HistoricoAlteracoes } from '../comum/HistoricoAlteracoes.tsx';
 import { LembreteLicenca } from './LembreteLicenca.tsx';
 import { ContratoPorId } from '../financeiro/FinanceiroViews.tsx';
-import { PODE_AJUSTAR_ASSENTOS, historicoAssentos, licencaAtiva, quantidadeContratadaDaLicenca, valorProporcional } from '../../utils/licencas.ts';
+import { PODE_AJUSTAR_ASSENTOS, historicoAssentos, licencaAtiva, quantidadeContratadaDaLicenca } from '../../utils/licencas.ts';
 import { avisar, confirmar, confirmarMovimento, pedirTexto } from '../ui/dialogo.tsx';
 import { chamadoEncerrado } from '../../utils/atendimento.ts';
 import { Janela, Dado } from '../ui/Janela.tsx';
@@ -313,12 +313,14 @@ export const Software360Modal: React.FC<Software360ModalProps> = ({ softwareId, 
     setIsEditingSeats(true);
   };
 
-  // Cobrança própria: ao mudar o total, sugere o valor proporcional (editável)
+  // Preço por assento: o total acompanha os assentos. Valor fechado: o total não muda sozinho
+  const porAssentoLic = !!license.pagamento?.precoPorAssento;
+  const valorDoAssento =
+    license.pagamento?.valorAssento ?? (license.assentosTotais > 0 ? (license.valorMensal || 0) / license.assentosTotais : 0);
+  const totalPorAssento = (n: number) => Math.round(valorDoAssento * n * 100) / 100;
   const mudarTotalAjuste = (v: number) => {
     setNewTotalSeats(v);
-    if (formaCobranca === 'propria' && Number.isFinite(v) && v >= 0) {
-      setNovoValor(String(valorProporcional(license.valorMensal || 0, license.assentosTotais, v)));
-    }
+    if (formaCobranca === 'propria' && porAssentoLic && Number.isFinite(v) && v >= 0) setNovoValor(String(totalPorAssento(v)));
   };
 
   const handleSaveTotalSeats = async () => {
@@ -568,22 +570,24 @@ export const Software360Modal: React.FC<Software360ModalProps> = ({ softwareId, 
                   {formaCobranca === 'propria' && (
                     <div>
                       <label htmlFor={`valor-assentos-${license.id}`} className="rotulo">
-                        Novo valor mensal (R$)
+                        {porAssentoLic ? 'Novo total (R$)' : 'Valor total (R$)'}
                       </label>
                       <input
                         id={`valor-assentos-${license.id}`}
                         inputMode="decimal"
                         value={novoValor}
+                        readOnly={porAssentoLic}
                         onChange={(e) => setNovoValor(e.target.value)}
-                        className="campo campo-sm w-32 font-mono"
+                        className={`campo campo-sm w-32 font-mono ${porAssentoLic ? 'bg-slate-50' : ''}`}
                       />
                     </div>
                   )}
                 </div>
                 {formaCobranca === 'propria' && (
                   <p className="ajuda">
-                    Sugestão proporcional: {formatCurrency(valorProporcional(license.valorMensal || 0, license.assentosTotais, newTotalSeats))} (hoje{' '}
-                    {formatCurrency(license.valorMensal || 0)} para {license.assentosTotais}). Ajuste se o fornecedor cobrar diferente.
+                    {porAssentoLic
+                      ? `Preço por assento: ${newTotalSeats} × ${formatCurrency(valorDoAssento)} = ${formatCurrency(totalPorAssento(newTotalSeats))}. Para mudar o valor do assento, edite o software.`
+                      : `Valor fechado (hoje ${formatCurrency(license.valorMensal || 0)}): não muda com os assentos. Altere só se o plano mudou de preço.`}
                   </p>
                 )}
                 {formaCobranca === 'contrato' && contratada != null && (

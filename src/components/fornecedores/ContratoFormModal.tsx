@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { FileSignature, Plus, Save, Trash2 } from 'lucide-react';
+import { FileSignature, Plus, Trash2 } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import type { CategoriaDespesa, Contrato, FormaPagamento, Fornecedor, ItemContrato, Moeda, PeriodicidadeContrato, TipoContrato } from '../../types/index.ts';
 import { useRecursos } from '../../context/RecursosContext.tsx';
@@ -25,6 +25,7 @@ import { confirmar } from '../ui/dialogo.tsx';
 import { CampoMoeda } from '../ui/Campos.tsx';
 import { Janela } from '../ui/Janela.tsx';
 import { Abas, type ItemAba } from '../ui/Abas.tsx';
+import { RodapeEtapas } from '../ui/RodapeEtapas.tsx';
 
 interface ContratoFormModalProps {
   /** Quando informado, edita este contrato */
@@ -83,7 +84,16 @@ export const ContratoFormModal: React.FC<ContratoFormModalProps> = ({ contrato: 
   const [reajusteIndice, setReajusteIndice] = useState(base.reajusteIndice ?? '');
   const [reajusteMes, setReajusteMes] = useState(base.reajusteMes != null ? String(base.reajusteMes) : '');
   // Seção 26: dia do vencimento das faturas automáticas
-  const [diaVencimento, setDiaVencimento] = useState(String(base.diaVencimento ?? 10));
+  // Contrato novo: o dia do vencimento segue o dia do início (até ser editado)
+  const [diaManual, setDiaVencimento] = useState<string | null>(base.diaVencimento != null ? String(base.diaVencimento) : contrato ? '10' : null);
+  const diaVencimento = diaManual ?? String(Number(inicio.slice(8, 10)) || 10);
+  // Prazo em meses: preenche o fim a partir do início (o fim continua editável)
+  const aplicarPrazo = (meses: number) => {
+    const m = inicio.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!m || !meses) return;
+    const d = new Date(Number(m[1]), Number(m[2]) - 1 + meses, Number(m[3]) - 1);
+    setFim(isoLocal(d));
+  };
   const [multa, setMulta] = useState(base.multaCancelamento ?? '');
   const [responsavelId, setResponsavelId] = useState(base.responsavelId ?? '');
   const [centroCusto, setCentroCusto] = useState(base.centroCusto ?? '');
@@ -318,13 +328,17 @@ export const ContratoFormModal: React.FC<ContratoFormModalProps> = ({ contrato: 
               <span />
             )}
             <div className="ml-auto flex items-center gap-2">
-              <button type="button" onClick={fechar} className="btn btn-secundario">
-                Cancelar
-              </button>
-              <button type="submit" form="form-contrato" disabled={salvando} className="btn btn-primario">
-                <Save aria-hidden="true" />
-                {salvando ? 'Salvando…' : 'Salvar'}
-              </button>
+              {/* Contrato novo: Continuar até a última etapa; edição: salvar em qualquer etapa */}
+              <RodapeEtapas
+                etapas={ETAPAS.map((e) => e.id)}
+                atual={etapa}
+                onMudar={setEtapa}
+                editando={!!contrato}
+                salvando={salvando}
+                formId="form-contrato"
+                rotuloFinal={contrato ? 'Salvar' : 'Cadastrar contrato'}
+                onCancelar={fechar}
+              />
             </div>
           </>
         }
@@ -420,7 +434,23 @@ export const ContratoFormModal: React.FC<ContratoFormModalProps> = ({ contrato: 
                     <label htmlFor="ctr-fim" className={CLASSE_ROTULO}>
                       Fim{exigeFim ? ' *' : ''}
                     </label>
-                    <input id="ctr-fim" type="date" min={inicio || undefined} value={fim} onChange={(e) => setFim(e.target.value)} className={CLASSE_CAMPO} />
+                    <div className="flex gap-2">
+                      <select
+                        aria-label="Prazo do contrato"
+                        value=""
+                        onChange={(e) => aplicarPrazo(Number(e.target.value))}
+                        className={`${CLASSE_CAMPO} w-28 shrink-0`}
+                        title="Preenche o fim a partir do início"
+                      >
+                        <option value="">Prazo…</option>
+                        {[6, 12, 24, 36, 48, 60].map((n) => (
+                          <option key={n} value={n}>
+                            {n} meses
+                          </option>
+                        ))}
+                      </select>
+                      <input id="ctr-fim" type="date" min={inicio || undefined} value={fim} onChange={(e) => setFim(e.target.value)} className={CLASSE_CAMPO} />
+                    </div>
                   </div>
                   <div>
                     <label htmlFor="ctr-valor" className={CLASSE_ROTULO}>
@@ -460,7 +490,7 @@ export const ContratoFormModal: React.FC<ContratoFormModalProps> = ({ contrato: 
                           Unidade / endereço
                         </label>
                         <select id="ctr-unidade" value={unidadeId} onChange={(e) => setUnidadeId(e.target.value)} className={CLASSE_CAMPO}>
-                          <option value="">—</option>
+                          <option value="">Sem unidade</option>
                           {unidades
                             .filter((u) => u.ativo || u.id === unidadeId)
                             .map((u) => (
@@ -529,7 +559,7 @@ export const ContratoFormModal: React.FC<ContratoFormModalProps> = ({ contrato: 
                       Forma de pagamento
                     </label>
                     <select id="ctr-pgto" value={formaPagamento} onChange={(e) => setFormaPagamento(e.target.value as FormaPagamento | '')} className={CLASSE_CAMPO}>
-                      <option value="">—</option>
+                      <option value="">Não informada</option>
                       {Object.entries(ROTULO_FORMA_PAGAMENTO).map(([k, v]) => (
                         <option key={k} value={k}>
                           {v}
@@ -567,20 +597,40 @@ export const ContratoFormModal: React.FC<ContratoFormModalProps> = ({ contrato: 
                 <h3 className="secao-titulo">Renovação e reajuste</h3>
                 <div className={GRADE}>
                   <div>
-                    <label htmlFor="ctr-aviso" className={CLASSE_ROTULO}>
-                      Aviso prévio para cancelar (dias)
+                    <label htmlFor="ctr-renova" className={CLASSE_ROTULO}>
+                      Renovação
                     </label>
-                    <input
-                      id="ctr-aviso"
-                      type="number"
-                      min={0}
-                      value={avisoDias}
-                      onChange={(e) => setAvisoDias(e.target.value)}
-                      placeholder="Ex.: 30"
+                    <select
+                      id="ctr-renova"
+                      value={renovacaoAutomatica ? 'auto' : 'encerra'}
+                      onChange={(e) => {
+                        const auto = e.target.value === 'auto';
+                        setRenovacaoAutomatica(auto);
+                        if (auto && !avisoDias) setAvisoDias('30');
+                      }}
                       className={CLASSE_CAMPO}
-                    />
-                    {fim && avisoDias && <p className="ajuda">Cancelar até {formatDate(dataLimiteCancelamento(fim, Number(avisoDias)))}</p>}
+                    >
+                      <option value="encerra">Encerra no fim</option>
+                      <option value="auto">Automática (renova se ninguém cancelar)</option>
+                    </select>
                   </div>
+                  {renovacaoAutomatica && (
+                    <div>
+                      <label htmlFor="ctr-aviso" className={CLASSE_ROTULO}>
+                        Aviso prévio para cancelar (dias)
+                      </label>
+                      <input
+                        id="ctr-aviso"
+                        type="number"
+                        min={0}
+                        value={avisoDias}
+                        onChange={(e) => setAvisoDias(e.target.value)}
+                        placeholder="Ex.: 30"
+                        className={CLASSE_CAMPO}
+                      />
+                      {fim && avisoDias && <p className="ajuda">Cancelar até {formatDate(dataLimiteCancelamento(fim, Number(avisoDias)))}</p>}
+                    </div>
+                  )}
                   <div>
                     <label htmlFor="ctr-reajuste" className={CLASSE_ROTULO}>
                       Reajuste (índice)
@@ -592,7 +642,7 @@ export const ContratoFormModal: React.FC<ContratoFormModalProps> = ({ contrato: 
                       Mês do reajuste
                     </label>
                     <select id="ctr-reajuste-mes" value={reajusteMes} onChange={(e) => setReajusteMes(e.target.value)} className={CLASSE_CAMPO}>
-                      <option value="">—</option>
+                      <option value="">Sem reajuste</option>
                       {MESES.map((m, i) => (
                         <option key={m} value={i + 1}>
                           {m}
@@ -613,10 +663,6 @@ export const ContratoFormModal: React.FC<ContratoFormModalProps> = ({ contrato: 
                     </label>
                     <input id="ctr-multa" value={multa} onChange={(e) => setMulta(e.target.value)} placeholder="Ex.: 20% do restante" className={CLASSE_CAMPO} />
                   </div>
-                  <label className="inline-flex items-center gap-2 text-slate-700 md:col-span-2 xl:col-span-4">
-                    <input type="checkbox" checked={renovacaoAutomatica} onChange={(e) => setRenovacaoAutomatica(e.target.checked)} /> Renova
-                    automaticamente se ninguém cancelar
-                  </label>
                 </div>
               </div>
 
@@ -628,7 +674,7 @@ export const ContratoFormModal: React.FC<ContratoFormModalProps> = ({ contrato: 
                       Responsável interno
                     </label>
                     <select id="ctr-resp" value={responsavelId} onChange={(e) => setResponsavelId(e.target.value)} className={CLASSE_CAMPO}>
-                      <option value="">—</option>
+                      <option value="">Ninguém definido</option>
                       {employees
                         .filter((p) => p.status !== 'desligado' || p.id === responsavelId)
                         .map((p) => (

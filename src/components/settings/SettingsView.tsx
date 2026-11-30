@@ -548,7 +548,7 @@ export const SettingsView: React.FC = () => {
                         <p className="ajuda">Separe por vírgula. O primeiro é o usado na sugestão de e-mail.</p>
                       </div>
                       <div>
-                        <label htmlFor="emp-padrao-email" className="rotulo">A empresa usa e-mail próprio?</label>
+                        <label htmlFor="emp-padrao-email" className="rotulo">Padrão do e-mail da empresa</label>
                         <select id="emp-padrao-email" value={padraoEmail} onChange={(e) => setPadraoEmail(e.target.value as PadraoEmail)} className="campo">
                           <option value="nome.sobrenome">Sim: nome.sobrenome</option>
                           <option value="nome.inicial">Sim: nome + inicial do sobrenome</option>

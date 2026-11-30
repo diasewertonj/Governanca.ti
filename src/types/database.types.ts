@@ -1299,6 +1299,8 @@ export type Database = {
           cartao_final: string | null
           pagamento_titular: string | null
           renovacao_automatica: boolean
+          preco_por_assento: boolean
+          valor_assento: number | null
           aviso_cancelamento_dias: number | null
           centro_custo: string | null
           categoria_despesa: string
@@ -1330,6 +1332,8 @@ export type Database = {
           cartao_final?: string | null
           pagamento_titular?: string | null
           renovacao_automatica?: boolean
+          preco_por_assento?: boolean
+          valor_assento?: number | null
           aviso_cancelamento_dias?: number | null
           centro_custo?: string | null
           categoria_despesa?: string
@@ -1361,6 +1365,8 @@ export type Database = {
           cartao_final?: string | null
           pagamento_titular?: string | null
           renovacao_automatica?: boolean
+          preco_por_assento?: boolean
+          valor_assento?: number | null
           aviso_cancelamento_dias?: number | null
           centro_custo?: string | null
           categoria_despesa?: string

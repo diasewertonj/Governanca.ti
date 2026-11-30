@@ -194,12 +194,12 @@ export const TelaProcesso: React.FC<{ chamadoId: string; onVoltar: () => void; e
             </label>
             {ticket.status === 'aguardando_terceiro' && (
               <select
-                aria-label="Aguardando o quê"
+                aria-label="Motivo da espera"
                 value={ticket.aguardandoMotivo || ''}
                 onChange={(e) => mudarSituacao('aguardando_terceiro', e.target.value as AguardandoMotivo | '')}
                 className="campo campo-sm w-auto"
               >
-                <option value="">Aguardando o quê?</option>
+                <option value="">Motivo da espera…</option>
                 <option value="peca">Equipamento / peça</option>
                 <option value="fornecedor">Fornecedor</option>
                 <option value="solicitante">Resposta do RH</option>
