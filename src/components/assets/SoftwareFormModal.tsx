@@ -316,7 +316,7 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
         tamanho="g"
         icone={<Key className="ico" />}
         titulo={isEditing ? `Editar ${softwareToEdit?.nome}` : 'Novo software / assinatura'}
-        subtitulo="Identificação, quem cobra, como é pago e assentos"
+        subtitulo="Identificação, fornecedor e cobrança, assentos"
         onFechar={onClose}
         faixa={
           <Abas
@@ -325,7 +325,7 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
             onMudar={setAba}
             itens={ABAS_SOFT.map((id) => ({
               id,
-              rotulo: id === 'ident' ? 'Identificação' : id === 'pagto' ? 'Quem cobra e como é pago' : 'Assentos e responsável',
+              rotulo: id === 'ident' ? 'Identificação' : id === 'pagto' ? 'Fornecedor e cobrança' : 'Assentos e responsável',
               icone: abasComErro.includes(id) ? <span role="img" aria-label="com erro" className="h-2 w-2 rounded-full bg-red-600" /> : undefined,
             }))}
           />
@@ -419,7 +419,7 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
           {/* Etapa 2 · Quem cobra e como é pago */}
           <div className={painel('pagto')}>
             <div className="cartao space-y-2 p-4">
-              <h3 className={TITULO}>Quem cobra (fornecedor)</h3>
+              <h3 className={TITULO}>Fornecedor</h3>
               <label className="inline-flex items-center gap-2 text-slate-700">
                 <input type="checkbox" checked={compradoDireto} onChange={(e) => marcarDireto(e.target.checked)} disabled={!fabricante.trim()} />
                 Comprado direto do fabricante {fabricante.trim() ? `(${fabricante.trim()})` : '(preencha o fabricante)'}
@@ -463,24 +463,23 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
             </div>
 
             <div className="cartao space-y-3 p-4">
-              <h3 className={TITULO}>Como é pago? *</h3>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {(['sem_custo', 'propria', 'contrato', 'novo_contrato'] as Escolha[]).map((op) => (
-                  <label key={op} className={`flex cursor-pointer items-start gap-2 rounded-lg border p-3 ${escolha === op ? 'border-blue-400 bg-blue-50' : 'border-slate-200'}`}>
-                    <input type="radio" name="como-pago" checked={escolha === op} onChange={() => setEscolha(op)} className="mt-0.5" />
-                    <span>
-                      <span className="block font-semibold text-slate-900">
-                        {op === 'novo_contrato' ? 'Criar contrato agora' : op === 'contrato' ? 'Por um contrato existente' : ROTULO_FORMA_COBRANCA[op]}
-                      </span>
-                      <span className="text-slate-500">
-                        {op === 'sem_custo' && 'Gratuito: sem valor nem faturas.'}
-                        {op === 'propria' && 'Valor, renovação e faturas ficam no próprio software.'}
-                        {op === 'contrato' && 'Valor, renovação e faturas vêm do contrato.'}
-                        {op === 'novo_contrato' && 'Abre o contrato já preenchido com este software.'}
-                      </span>
-                    </span>
-                  </label>
-                ))}
+              <h3 className={TITULO}>Cobrança</h3>
+              {/* Um campo só; abaixo aparece apenas o que a forma escolhida pede */}
+              <div className="sm:w-96">
+                <label htmlFor="licenca-forma" className={ROTULO}>Forma de cobrança *</label>
+                <select id="licenca-forma" value={escolha} onChange={(e) => setEscolha(e.target.value as Escolha)} className={CAMPO}>
+                  {(['propria', 'contrato', 'novo_contrato', 'sem_custo'] as Escolha[]).map((op) => (
+                    <option key={op} value={op}>
+                      {op === 'novo_contrato' ? 'Criar contrato agora' : op === 'contrato' ? 'Por um contrato existente' : ROTULO_FORMA_COBRANCA[op]}
+                    </option>
+                  ))}
+                </select>
+                <p className="ajuda">
+                  {escolha === 'sem_custo' && 'Gratuito: sem valor nem faturas.'}
+                  {escolha === 'propria' && 'Valor, renovação e faturas ficam no próprio software.'}
+                  {escolha === 'contrato' && 'Valor, renovação e faturas vêm do contrato escolhido.'}
+                  {escolha === 'novo_contrato' && 'Ao salvar, abre o contrato já preenchido com este software.'}
+                </p>
               </div>
 
               {escolha === 'contrato' && (

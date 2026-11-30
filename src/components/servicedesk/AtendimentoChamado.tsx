@@ -449,7 +449,7 @@ const FormReabrir: React.FC<{ ticket: Ticket; onClose: () => void }> = ({ ticket
     >
       <form id={`${id}-form`} onSubmit={enviar} className="space-y-4">
         <div>
-          <label htmlFor={`${id}-motivo`} className={CLASSE_ROTULO}>O que continua acontecendo? *</label>
+          <label htmlFor={`${id}-motivo`} className={CLASSE_ROTULO}>O que continua acontecendo *</label>
           <textarea id={`${id}-motivo`} rows={4} value={motivo} onChange={(e) => setMotivo(e.target.value)} className={CLASSE_CAMPO} required />
         </div>
         {erro && <p role="alert" className="erro">{erro}</p>}
