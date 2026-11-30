@@ -1993,6 +1993,10 @@ export type Database = {
         Args: { p_dados?: Json; p_item: string; p_observacao?: string; p_status: string }
         Returns: Json
       }
+      desfazer_equipamento_processo: {
+        Args: { p_item: string; p_motivo: string }
+        Returns: undefined
+      }
       alocar_licenca: {
         Args: { p_colaborador: string; p_licenca: string }
         Returns: Json

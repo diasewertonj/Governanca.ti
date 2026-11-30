@@ -2216,6 +2216,12 @@ export async function registrarItemProcessoDb(
   );
 }
 
+/** Desfaz a entrega do equipamento no checklist: ativo volta ao estoque e o passo fica pendente */
+export async function desfazerEquipamentoProcessoDb(itemId: string, motivo: string) {
+  if (!supabase) return null;
+  return checar(supabase.rpc('desfazer_equipamento_processo', { p_item: itemId, p_motivo: motivo }));
+}
+
 /** Seção 9.2: tira a data agendada de um passo pendente (o registro do passo não apaga datas) */
 export async function limparAgendaItemDb(itemId: string) {
   await atualizar('processo_itens', itemId, { lembrete_em: null });
