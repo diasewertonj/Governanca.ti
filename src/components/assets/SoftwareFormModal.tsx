@@ -129,6 +129,12 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
     const m = CATALOGO_LICENCAS.find((x) => igualTxt(x.nome, v));
     if (m && !isEditing) usarModelo(m.id);
   };
+  // Trocar a periodicidade refaz as datas (próxima renovação e dia do vencimento); dá para ajustar depois
+  const mudarPeriodicidade = (v: 'mensal' | 'anual') => {
+    setTipoCobranca(v);
+    setDataRenovacao(isEditing ? renovacaoSugerida(v) : null);
+    setDiaVencimento(isEditing ? String(Number(renovacaoSugerida(v).slice(8, 10))) : null);
+  };
   // Hoje + 1 mês (mensal) ou + 1 ano (anual)
   function renovacaoSugerida(ciclo: 'mensal' | 'anual'): string {
     const d = new Date();
@@ -147,7 +153,8 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
   const semCusto = escolha === 'sem_custo';
   const propria = escolha === 'propria';
   const dataRenovacao = renovacaoManual ?? (propria ? renovacaoSugerida(tipoCobranca) : '');
-  const diaVencimento = diaManual ?? (dataRenovacao ? String(Math.min(28, Number(dataRenovacao.slice(8, 10)) || 10)) : '10');
+  // Dia do vencimento = dia da renovação (em mês mais curto, o banco usa o último dia)
+  const diaVencimento = diaManual ?? (dataRenovacao ? String(Number(dataRenovacao.slice(8, 10)) || 10) : '10');
   // Fornecedor pelo fabricante: liga ao cadastro parecido ou oferece cadastrar
   const fornecedorDoFabricante = !fornecedorId && fabricante.trim() ? nomesParecidos(fabricante, fornecedores.filter((f) => f.ativo))[0] : undefined;
 
@@ -501,37 +508,41 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
               )}
 
               {(propria || escolha === 'novo_contrato') && (
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-                  <div>
-                    <label htmlFor="licenca-valor" className={ROTULO}>Valor (R$) *</label>
-                    <CampoMoeda id="licenca-valor" required valor={valorMensal} onMudar={setValorMensal} className={CAMPO} />
-                  </div>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                  {/* A periodicidade vem primeiro: ela preenche a próxima renovação e o dia do vencimento */}
                   <div>
                     <label htmlFor="licenca-cobranca" className={ROTULO}>Periodicidade</label>
-                    <select id="licenca-cobranca" value={tipoCobranca} onChange={(e) => setTipoCobranca(e.target.value as 'mensal' | 'anual')} className={CAMPO}>
+                    <select id="licenca-cobranca" value={tipoCobranca} onChange={(e) => mudarPeriodicidade(e.target.value as 'mensal' | 'anual')} className={CAMPO}>
                       <option value="mensal">Mensal</option>
                       <option value="anual">Anual</option>
                     </select>
                   </div>
                   <div>
+                    <label htmlFor="licenca-valor" className={ROTULO}>{tipoCobranca === 'anual' ? 'Valor por ano (R$) *' : 'Valor por mês (R$) *'}</label>
+                    <CampoMoeda id="licenca-valor" required valor={valorMensal} onMudar={setValorMensal} className={CAMPO} />
+                  </div>
+                  <div>
                     <label htmlFor="licenca-renovacao" className={ROTULO}>{escolha === 'novo_contrato' ? 'Fim do contrato' : 'Próxima renovação *'}</label>
                     <input id="licenca-renovacao" type="date" required={propria} value={dataRenovacao} onChange={(e) => setDataRenovacao(e.target.value)} className={CAMPO} />
-                    {renovacaoManual === null && propria && <p className="ajuda">Sugerida pela periodicidade; ajuste se for outra data.</p>}
                   </div>
                   {propria && (
                     <div>
                       <label htmlFor="licenca-dia-venc" className={ROTULO}>Dia do vencimento</label>
                       <input id="licenca-dia-venc" type="number" min={1} max={31} value={diaVencimento} onChange={(e) => setDiaVencimento(e.target.value)} className={CAMPO} />
-                      <p className="ajuda">A fatura é gerada sozinha 30 dias antes.</p>
                     </div>
+                  )}
+                  {propria && (
+                    <p className="ajuda sm:col-span-2 lg:col-span-4">
+                      {renovacaoManual === null ? 'Datas preenchidas pela periodicidade (ajuste se precisar). ' : ''}A fatura é gerada sozinha 30 dias antes de cada vencimento.
+                    </p>
                   )}
                 </div>
               )}
 
               {propria && (
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                   <div>
-                    <label htmlFor="licenca-moeda" className={ROTULO}>Moeda da cobrança</label>
+                    <label htmlFor="licenca-moeda" className={ROTULO}>Moeda</label>
                     <select id="licenca-moeda" value={moeda} onChange={(e) => setMoeda(e.target.value as Moeda)} className={CAMPO}>
                       <option value="BRL">Real (R$)</option>
                       <option value="USD">Dólar (US$)</option>
@@ -547,7 +558,7 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
                   <div>
                     <label htmlFor="licenca-pgto" className={ROTULO}>Forma de pagamento</label>
                     <select id="licenca-pgto" value={formaPagamento} onChange={(e) => setFormaPagamento(e.target.value as FormaPagamento | '')} className={CAMPO}>
-                      <option value="">—</option>
+                      <option value="">Não informada</option>
                       {Object.entries(ROTULO_FORMA_PAGAMENTO).map(([k, v]) => (
                         <option key={k} value={k}>{v}</option>
                       ))}
@@ -560,19 +571,35 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
                       <input id="licenca-cartao" inputMode="numeric" maxLength={4} value={cartaoFinal} onChange={(e) => setCartaoFinal(e.target.value.replace(/\D/g, ''))} className={`${CAMPO} font-mono`} />
                     </div>
                   )}
-                  {currentRole !== 'ti_suporte' && (
+                  {formaPagamento && currentRole !== 'ti_suporte' && (
                     <div>
-                      <label htmlFor="licenca-titular" className={ROTULO}>Titular / responsável pelo pagamento</label>
-                      <input id="licenca-titular" value={titular} onChange={(e) => setTitular(e.target.value)} className={CAMPO} />
+                      <label htmlFor="licenca-titular" className={ROTULO}>Titular do pagamento</label>
+                      <input id="licenca-titular" value={titular} onChange={(e) => setTitular(e.target.value)} placeholder="Opcional" className={CAMPO} />
                     </div>
                   )}
+                </div>
+              )}
+
+              {propria && (
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                   <div>
-                    <label htmlFor="licenca-aviso" className={ROTULO}>Avisar para cancelar com (dias)</label>
-                    <input id="licenca-aviso" type="number" min={0} value={avisoDias} onChange={(e) => setAvisoDias(e.target.value)} placeholder="Ex.: 30" className={CAMPO} />
+                    <label htmlFor="licenca-renova" className={ROTULO}>Renovação</label>
+                    <select
+                      id="licenca-renova"
+                      value={renovacaoAutomatica ? 'auto' : 'manual'}
+                      onChange={(e) => setRenovacaoAutomatica(e.target.value === 'auto')}
+                      className={CAMPO}
+                    >
+                      <option value="auto">Automática (renova sozinha)</option>
+                      <option value="manual">Manual (precisa renovar)</option>
+                    </select>
                   </div>
-                  <label className="inline-flex items-center gap-2 text-slate-700 md:col-span-3 xl:col-span-4">
-                    <input type="checkbox" checked={renovacaoAutomatica} onChange={(e) => setRenovacaoAutomatica(e.target.checked)} /> Renova sozinho (cobrança automática)
-                  </label>
+                  {renovacaoAutomatica && (
+                    <div>
+                      <label htmlFor="licenca-aviso" className={ROTULO}>Avisar para cancelar (dias antes)</label>
+                      <input id="licenca-aviso" type="number" min={0} value={avisoDias} onChange={(e) => setAvisoDias(e.target.value)} placeholder="Ex.: 30" className={CAMPO} />
+                    </div>
+                  )}
                 </div>
               )}
             </div>
