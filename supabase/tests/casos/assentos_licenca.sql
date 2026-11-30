@@ -113,3 +113,10 @@ delete from public.fornecedores where id = 'asl-forn';
 delete from public.colaboradores where id = 'emp-compras';
 delete from auth.users where id = '00000000-0000-0000-0000-000000000008';
 
+select harness.rodar('assentos', 'P1 preço por assento: grava e recusa valor negativo', 'erro: check', null, null,
+  $q$do $x$ begin
+    update public.licencas_software set preco_por_assento = true, valor_assento = 50 where id = 'lic-1';
+    perform harness.espera($s$select 1 from public.licencas_software where id = 'lic-1' and preco_por_assento and valor_assento = 50$s$, 1);
+    update public.licencas_software set valor_assento = -1 where id = 'lic-1';
+    exception when check_violation then raise exception 'check';
+  end $x$$q$);

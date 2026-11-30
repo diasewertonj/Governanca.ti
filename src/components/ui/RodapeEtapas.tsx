@@ -1,0 +1,49 @@
+/**
+ * Rodapé de cadastro em etapas: no cadastro novo, "Continuar" até a última etapa e só ali o
+ * botão de gravar ("Cadastrar"); "Voltar" para a anterior. Na edição, gravar fica disponível
+ * em qualquer etapa. As abas continuam clicáveis; a validação final leva à etapa com problema.
+ */
+import React from 'react';
+import { ArrowLeft, ArrowRight } from 'lucide-react';
+
+interface Props<T extends string> {
+  etapas: T[];
+  atual: T;
+  onMudar: (e: T) => void;
+  /** Edição: gravar em qualquer etapa */
+  editando: boolean;
+  salvando: boolean;
+  /** Id do <form> que o botão final envia */
+  formId: string;
+  rotuloFinal: string;
+  onCancelar: () => void;
+  /** Botões extras à esquerda (ex.: Excluir) */
+  extra?: React.ReactNode;
+}
+
+export function RodapeEtapas<T extends string>({ etapas, atual, onMudar, editando, salvando, formId, rotuloFinal, onCancelar, extra }: Props<T>) {
+  const i = etapas.indexOf(atual);
+  const ultima = i === etapas.length - 1;
+  return (
+    <>
+      {extra}
+      <button type="button" onClick={onCancelar} className="btn btn-secundario">
+        Cancelar
+      </button>
+      {i > 0 && !editando && (
+        <button type="button" onClick={() => onMudar(etapas[i - 1])} className="btn btn-secundario">
+          <ArrowLeft aria-hidden="true" /> Voltar
+        </button>
+      )}
+      {editando || ultima ? (
+        <button type="submit" form={formId} disabled={salvando} className="btn btn-primario">
+          {salvando ? 'Salvando…' : rotuloFinal}
+        </button>
+      ) : (
+        <button type="button" onClick={() => onMudar(etapas[i + 1])} className="btn btn-primario">
+          Continuar <ArrowRight aria-hidden="true" />
+        </button>
+      )}
+    </>
+  );
+}

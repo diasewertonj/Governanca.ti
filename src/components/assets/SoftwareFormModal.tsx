@@ -5,6 +5,7 @@ import type { CategoriaDespesa, Contrato, FormaCobranca, FormaPagamento, Moeda, 
 import { Key, AlertCircle, Plus } from 'lucide-react';
 import { Janela } from '../ui/Janela.tsx';
 import { Abas } from '../ui/Abas.tsx';
+import { RodapeEtapas } from '../ui/RodapeEtapas.tsx';
 import { FornecedorFormModal } from '../fornecedores/FornecedorFormModal.tsx';
 import { ContratoFormModal } from '../fornecedores/ContratoFormModal.tsx';
 import { contratoVigente, nomeContrato } from '../../utils/contratos.ts';
@@ -88,6 +89,15 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
   const [renovacaoManual, setDataRenovacao] = useState<string | null>(softwareToEdit ? renovacaoInicial : null);
   const [diaManual, setDiaVencimento] = useState<string | null>(softwareToEdit ? String(softwareToEdit.diaVencimento ?? 10) : null);
   const pg = softwareToEdit?.pagamento;
+  const brlFmt = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  // Preço: por assento (total = assentos × valor do assento) ou valor fechado do plano
+  const [porAssento, setPorAssento] = useState(!!pg?.precoPorAssento);
+  const [valorAssento, setValorAssento] = useState<number | undefined>(pg?.valorAssento ?? undefined);
+  const valorTotal = porAssento
+    ? valorAssento === undefined
+      ? undefined
+      : Math.round(valorAssento * (Number(assentosTotais) || 0) * 100) / 100
+    : valorMensal;
   const [moeda, setMoeda] = useState<Moeda>(pg?.moeda || 'BRL');
   const [valorMoeda, setValorMoeda] = useState<number | undefined>(pg?.valorMoeda ?? undefined);
   const [formaPagamento, setFormaPagamento] = useState<FormaPagamento | ''>(pg?.formaPagamento || '');
@@ -189,11 +199,11 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
       },
       isoLocal(new Date())
     );
-    if (problema) return falha(problema, /nome/.test(problema) ? 'ident' : /assentos/.test(problema) ? 'assentos' : 'pagto');
+    if (problema) return falha(problema, /nome/.test(problema) ? 'ident' : 'pagto');
     if (escolha === 'contrato' && !contratoId) return falha('Escolha o contrato que paga este software (ou "Criar contrato agora").', 'pagto');
     if (formaPagamento === 'cartao' && cartaoFinal && !/^\d{4}$/.test(cartaoFinal)) return falha('Do cartão, informe só os 4 últimos dígitos.', 'pagto');
     if (urlPainel.trim() && !/^https?:\/\/\S+$/i.test(urlPainel.trim())) return falha('O endereço do painel deve começar com http:// ou https://.', 'assentos');
-    if ((propria || escolha === 'novo_contrato') && (valorMensal === undefined || valorMensal < 0)) return falha('Informe o valor (R$).', 'pagto');
+    if ((propria || escolha === 'novo_contrato') && (valorTotal === undefined || valorTotal < 0)) return falha(porAssento ? 'Informe o valor por assento (R$).' : 'Informe o valor (R$).', 'pagto');
     // Fornecedor da licença diferente do fornecedor do contrato escolhido
     const contratoEscolhido = contratos.find((c) => c.id === contratoId);
     if (escolha === 'contrato' && contratoEscolhido && fornecedorId && contratoEscolhido.fornecedorId !== fornecedorId) {
@@ -231,7 +241,7 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
       assentosTotais: Number(assentosTotais),
       formaCobranca: (escolha === 'novo_contrato' ? 'contrato' : escolha) as FormaCobranca,
       // Fora da cobrança própria, custo e renovação vêm do contrato (ou não existem): guarda zerado
-      valorMensal: propria ? Number(valorMensal) || 0 : 0,
+      valorMensal: propria ? Number(valorTotal) || 0 : 0,
       tipoCobranca: propria ? tipoCobranca : ('mensal' as const),
       diaVencimento: Math.min(31, Math.max(1, Number(diaVencimento) || 10)),
       dataRenovacao: propria ? dataRenovacao : semCusto ? dataRenovacao : '',
@@ -244,6 +254,9 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
             titular: titular.trim() || undefined,
             renovacaoAutomatica,
             avisoCancelamentoDias: avisoDias === '' ? undefined : Number(avisoDias),
+            // Preço por assento: o total segue o número de assentos (ajuste na ficha recalcula)
+            precoPorAssento: porAssento || undefined,
+            valorAssento: porAssento ? valorAssento : undefined,
           }
         : undefined,
       categoriaDespesa: categoria,
@@ -290,7 +303,7 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
         tipo: 'licenciamento',
         descricao: nome.trim(),
         itens: [{ licencaId }],
-        valor: Number(valorMensal) || 0,
+        valor: Number(valorTotal) || 0,
         periodicidade: tipoCobranca,
         inicio: isoLocal(new Date()),
         fim: dataRenovacao || undefined,
@@ -323,7 +336,7 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
         tamanho="g"
         icone={<Key className="ico" />}
         titulo={isEditing ? `Editar ${softwareToEdit?.nome}` : 'Novo software / assinatura'}
-        subtitulo="Identificação, fornecedor e cobrança, assentos"
+        subtitulo="Identificação, cobrança e assentos, responsável"
         onFechar={onClose}
         faixa={
           <Abas
@@ -332,20 +345,22 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
             onMudar={setAba}
             itens={ABAS_SOFT.map((id) => ({
               id,
-              rotulo: id === 'ident' ? 'Identificação' : id === 'pagto' ? 'Fornecedor e cobrança' : 'Assentos e responsável',
+              rotulo: id === 'ident' ? 'Identificação' : id === 'pagto' ? 'Cobrança e assentos' : 'Responsável e acesso',
               icone: abasComErro.includes(id) ? <span role="img" aria-label="com erro" className="h-2 w-2 rounded-full bg-red-600" /> : undefined,
             }))}
           />
         }
         rodape={
-          <>
-            <button type="button" onClick={onClose} className="btn btn-secundario">
-              Cancelar
-            </button>
-            <button type="submit" form="form-software" disabled={salvando} className="btn btn-primario">
-              {salvando ? 'Salvando…' : escolha === 'novo_contrato' ? 'Salvar e criar contrato' : isEditing ? 'Salvar alterações' : 'Cadastrar'}
-            </button>
-          </>
+          <RodapeEtapas
+            etapas={ABAS_SOFT}
+            atual={aba}
+            onMudar={setAba}
+            editando={isEditing}
+            salvando={salvando}
+            formId="form-software"
+            rotuloFinal={escolha === 'novo_contrato' ? 'Cadastrar e criar contrato' : isEditing ? 'Salvar alterações' : 'Cadastrar'}
+            onCancelar={onClose}
+          />
         }
       >
         <form id="form-software" noValidate onSubmit={handleSubmit} className="space-y-4">
@@ -472,7 +487,8 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
             <div className="cartao space-y-3 p-4">
               <h3 className={TITULO}>Cobrança</h3>
               {/* Um campo só; abaixo aparece apenas o que a forma escolhida pede */}
-              <div className="sm:w-96">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="sm:col-span-2">
                 <label htmlFor="licenca-forma" className={ROTULO}>Forma de cobrança *</label>
                 <select id="licenca-forma" value={escolha} onChange={(e) => setEscolha(e.target.value as Escolha)} className={CAMPO}>
                   {(['propria', 'contrato', 'novo_contrato', 'sem_custo'] as Escolha[]).map((op) => (
@@ -487,6 +503,42 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
                   {escolha === 'contrato' && 'Valor, renovação e faturas vêm do contrato escolhido.'}
                   {escolha === 'novo_contrato' && 'Ao salvar, abre o contrato já preenchido com este software.'}
                 </p>
+              </div>
+              {/* Assentos ficam junto da cobrança: no preço por assento, o total depende deles */}
+              <div>
+                <label htmlFor="licenca-assentos" className={ROTULO}>Total de assentos *</label>
+                {isEditing ? (
+                  <>
+                    <input id="licenca-assentos" type="number" value={assentosTotais} readOnly aria-readonly="true" className={`${CAMPO} bg-slate-50 font-mono font-semibold`} />
+                    <p className="ajuda">{emUso} em uso. Para mudar, use "Ajustar total de assentos" na ficha do software.</p>
+                  </>
+                ) : (
+                  <>
+                    <input id="licenca-assentos" type="number" min={Math.max(1, emUso)} required value={assentosTotais} onChange={(e) => setAssentosTotais(Number(e.target.value))} className={`${CAMPO} font-mono font-semibold`} />
+                    <p className="ajuda">Quantas pessoas podem usar.</p>
+                  </>
+                )}
+              </div>
+              {(propria || escolha === 'novo_contrato') && (
+                <div>
+                  <label htmlFor="licenca-preco" className={ROTULO}>Preço</label>
+                  <select
+                    id="licenca-preco"
+                    value={porAssento ? 'assento' : 'fechado'}
+                    onChange={(e) => {
+                      const novo = e.target.value === 'assento';
+                      // Troca preservando o total: fechado → por assento divide; por assento → fechado mantém o total
+                      if (novo && valorMensal !== undefined && Number(assentosTotais) > 0) setValorAssento(Math.round((valorMensal / Number(assentosTotais)) * 100) / 100);
+                      if (!novo && valorTotal !== undefined) setValorMensal(valorTotal);
+                      setPorAssento(novo);
+                    }}
+                    className={CAMPO}
+                  >
+                    <option value="fechado">Valor fechado (total do plano)</option>
+                    <option value="assento">Por assento</option>
+                  </select>
+                </div>
+              )}
               </div>
 
               {escolha === 'contrato' && (
@@ -518,8 +570,22 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
                     </select>
                   </div>
                   <div>
-                    <label htmlFor="licenca-valor" className={ROTULO}>{tipoCobranca === 'anual' ? 'Valor por ano (R$) *' : 'Valor por mês (R$) *'}</label>
-                    <CampoMoeda id="licenca-valor" required valor={valorMensal} onMudar={setValorMensal} className={CAMPO} />
+                    {porAssento ? (
+                      <>
+                        <label htmlFor="licenca-valor" className={ROTULO}>{tipoCobranca === 'anual' ? 'Valor por assento/ano (R$) *' : 'Valor por assento/mês (R$) *'}</label>
+                        <CampoMoeda id="licenca-valor" required valor={valorAssento} onMudar={setValorAssento} className={CAMPO} />
+                        {valorTotal !== undefined && (
+                          <p className="ajuda">
+                            Total: {Number(assentosTotais) || 0} × {brlFmt(valorAssento || 0)} = <strong>{brlFmt(valorTotal)}</strong> por {tipoCobranca === 'anual' ? 'ano' : 'mês'}
+                          </p>
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        <label htmlFor="licenca-valor" className={ROTULO}>{tipoCobranca === 'anual' ? 'Valor total por ano (R$) *' : 'Valor total por mês (R$) *'}</label>
+                        <CampoMoeda id="licenca-valor" required valor={valorMensal} onMudar={setValorMensal} className={CAMPO} />
+                      </>
+                    )}
                   </div>
                   <div>
                     <label htmlFor="licenca-renovacao" className={ROTULO}>{escolha === 'novo_contrato' ? 'Fim do contrato' : 'Próxima renovação *'}</label>
@@ -605,27 +671,11 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
             </div>
           </div>
 
-          {/* Etapa 3 · Assentos e responsável */}
+          {/* Etapa 3 · Responsável e acesso */}
           <div className={painel('assentos')}>
             <div className="cartao space-y-3 p-4">
-              <h3 className={TITULO}>Assentos e responsável</h3>
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-                <div>
-                  <label htmlFor="licenca-assentos" className={ROTULO}>Total de assentos *</label>
-                  {isEditing ? (
-                    <>
-                      <input id="licenca-assentos" type="number" value={assentosTotais} readOnly aria-readonly="true" className={`${CAMPO} bg-slate-50 font-mono font-semibold`} />
-                      <p className="ajuda">
-                        {emUso} em uso. Para mudar o total, use "Ajustar total de assentos" na ficha do software (pede motivo e fica no histórico; só o administrador da T.I.).
-                      </p>
-                    </>
-                  ) : (
-                    <>
-                      <input id="licenca-assentos" type="number" min={Math.max(1, emUso)} required value={assentosTotais} onChange={(e) => setAssentosTotais(Number(e.target.value))} className={`${CAMPO} font-mono font-semibold`} />
-                      <p className="ajuda">Quantas pessoas podem usar</p>
-                    </>
-                  )}
-                </div>
+              <h3 className={TITULO}>Responsável e acesso</h3>
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div>
                   <label htmlFor="licenca-cc" className={ROTULO}>Área / centro de custo</label>
                   <input id="licenca-cc" value={centroCusto} onChange={(e) => setCentroCusto(e.target.value)} className={CAMPO} />
@@ -633,17 +683,17 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
                 <div>
                   <label htmlFor="licenca-resp" className={ROTULO}>Responsável interno</label>
                   <select id="licenca-resp" value={responsavelId} onChange={(e) => setResponsavelId(e.target.value)} className={CAMPO}>
-                    <option value="">—</option>
+                    <option value="">Ninguém definido</option>
                     {employees.filter((e) => e.status !== 'desligado').map((e) => (
                       <option key={e.id} value={e.id}>{e.nome}</option>
                     ))}
                   </select>
                 </div>
-                <div className="md:col-span-3 xl:col-span-4">
+                <div className="md:col-span-2">
                   <label htmlFor="licenca-painel" className={ROTULO}>Painel de administração (URL)</label>
                   <input id="licenca-painel" type="url" value={urlPainel} onChange={(e) => setUrlPainel(e.target.value)} placeholder="https://admin.microsoft.com" className={CAMPO} />
                 </div>
-                <div className="md:col-span-3 xl:col-span-4">
+                <div className="md:col-span-2">
                   <label htmlFor="licenca-obs" className={ROTULO}>Observações</label>
                   <textarea id="licenca-obs" rows={2} value={observacoes} onChange={(e) => setObservacoes(e.target.value)} className={`${CAMPO} p-3`} />
                 </div>

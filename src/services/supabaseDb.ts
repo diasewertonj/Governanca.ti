@@ -310,6 +310,9 @@ const linhaLicenca = (l: SoftwareLicense): TablesInsert<'licencas_software'> => 
   comprado_direto: !!l.compradoDireto,
   ...colunasPagamento(l.pagamento),
   renovacao_automatica: l.pagamento?.renovacaoAutomatica ?? true,
+  // Preço por assento (o total acompanha os assentos) ou valor fechado
+  preco_por_assento: !!l.pagamento?.precoPorAssento,
+  valor_assento: l.pagamento?.precoPorAssento && l.pagamento.valorAssento != null ? l.pagamento.valorAssento : null,
   centro_custo: l.centroCusto?.trim() || null,
   categoria_despesa: l.categoriaDespesa || 'software',
   responsavel_id: l.responsavelId || null,
@@ -352,6 +355,8 @@ type LinhaPagamento = {
   pagamento_titular?: string | null;
   renovacao_automatica?: boolean | null;
   aviso_cancelamento_dias?: number | null;
+  preco_por_assento?: boolean | null;
+  valor_assento?: number | null;
 };
 function pagamentoDeLinha(l: LinhaPagamento): DadosPagamento {
   return {
@@ -362,6 +367,8 @@ function pagamentoDeLinha(l: LinhaPagamento): DadosPagamento {
     titular: l.pagamento_titular || undefined,
     renovacaoAutomatica: l.renovacao_automatica ?? undefined,
     avisoCancelamentoDias: l.aviso_cancelamento_dias ?? undefined,
+    precoPorAssento: l.preco_por_assento || undefined,
+    valorAssento: l.valor_assento != null ? Number(l.valor_assento) : undefined,
   };
 }
 

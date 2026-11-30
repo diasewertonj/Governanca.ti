@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { FileSignature, Plus, Save, Trash2 } from 'lucide-react';
+import { FileSignature, Plus, Trash2 } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import type { CategoriaDespesa, Contrato, FormaPagamento, Fornecedor, ItemContrato, Moeda, PeriodicidadeContrato, TipoContrato } from '../../types/index.ts';
 import { useRecursos } from '../../context/RecursosContext.tsx';
@@ -25,6 +25,7 @@ import { confirmar } from '../ui/dialogo.tsx';
 import { CampoMoeda } from '../ui/Campos.tsx';
 import { Janela } from '../ui/Janela.tsx';
 import { Abas, type ItemAba } from '../ui/Abas.tsx';
+import { RodapeEtapas } from '../ui/RodapeEtapas.tsx';
 
 interface ContratoFormModalProps {
   /** Quando informado, edita este contrato */
@@ -318,13 +319,17 @@ export const ContratoFormModal: React.FC<ContratoFormModalProps> = ({ contrato: 
               <span />
             )}
             <div className="ml-auto flex items-center gap-2">
-              <button type="button" onClick={fechar} className="btn btn-secundario">
-                Cancelar
-              </button>
-              <button type="submit" form="form-contrato" disabled={salvando} className="btn btn-primario">
-                <Save aria-hidden="true" />
-                {salvando ? 'Salvando…' : 'Salvar'}
-              </button>
+              {/* Contrato novo: Continuar até a última etapa; edição: salvar em qualquer etapa */}
+              <RodapeEtapas
+                etapas={ETAPAS.map((e) => e.id)}
+                atual={etapa}
+                onMudar={setEtapa}
+                editando={!!contrato}
+                salvando={salvando}
+                formId="form-contrato"
+                rotuloFinal={contrato ? 'Salvar' : 'Cadastrar contrato'}
+                onCancelar={fechar}
+              />
             </div>
           </>
         }
