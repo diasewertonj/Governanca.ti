@@ -63,7 +63,7 @@ export const RhProcessesView: React.FC = () => {
   const [onbNome, setOnbNome] = useState('');
   const [onbEmail, setOnbEmail] = useState('');
   const [onbCargo, setOnbCargo] = useState('');
-  const [onbSetorId, setOnbSetorId] = useState(departments[0]?.id || 'dep-1');
+  const [onbSetorId, setOnbSetorId] = useState(departments[0]?.id || '');
   const [onbGestorId, setOnbGestorId] = useState('');
   const [onbPapelAcesso, setOnbPapelAcesso] = useState<'colaborador' | 'rh' | 'ti_suporte' | 'ti_admin'>('colaborador');
   const [onbDataInicio, setOnbDataInicio] = useState(() =>

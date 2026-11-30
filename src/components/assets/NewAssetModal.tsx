@@ -62,7 +62,7 @@ const CATEGORIA_LABEL: Record<string, string> = {
   telefonia: 'Telefonia',
 };
 
-const LOCAL_PADRAO = 'Almoxarifado T.I. - Armário B3';
+const LOCAL_PADRAO = 'Estoque de T.I.';
 const SO_PADRAO = 'Windows 11 Pro 64-bit';
 
 type AbaAtivo = 'ident' | 'tecnico' | 'custodia' | 'fiscal';
@@ -130,7 +130,10 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
   const [imei, setImei] = useState(() => aplicarMascara('imei', cfOrigem[CHAVE.imei] ?? ''));
   const [mac, setMac] = useState(() => aplicarMascara('mac', cfOrigem[CHAVE.mac] ?? ''));
   const [localizacaoFisica, setLocalizacaoFisica] = useState(origem.localizacaoFisica ?? LOCAL_PADRAO);
-  const [setorId, setSetorId] = useState(origem.setorId ?? 'dep-1');
+  // Setor padrão: o da T.I. (pelo nome) ou o primeiro cadastrado
+  const [setorId, setSetorId] = useState(
+    () => origem.setorId ?? (departments.find((d) => /^(t\.?\s?i\.?|tecnologia)/i.test(d.nome.trim()))?.id || departments[0]?.id || '')
+  );
   const [custodianteId, setCustodianteId] = useState(origem.custodianteId ?? '');
 
   // Cadastro em sequência / kit (só cadastro novo; em lote tudo entra no estoque)
@@ -252,7 +255,6 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
     const faltas: AbaAtivo[] = [];
     // Em lote, o número de série vem de cada linha e o kit dá nome às peças
     if ((modoLote !== 'kit' && !nome.trim()) || !tag.trim() || !marca.trim() || (!emLote && !serialNumber.trim())) faltas.push('ident');
-    if (!custodianteId && !localizacaoFisica.trim()) faltas.push('custodia');
     if (faltas.length) {
       setAbasComErro(faltas);
       setAba(faltas[0]);
@@ -321,7 +323,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
         marca: marca.trim(),
         modelo: modelo.trim(),
         serialNumber: serialNumber.trim(),
-        localizacaoFisica: ativo.custodianteId ? ativo.localizacaoFisica : localizacaoFisica.trim(),
+        localizacaoFisica: ativo.custodianteId ? ativo.localizacaoFisica : localizacaoFisica.trim() || LOCAL_PADRAO,
         setorId,
         sistemaOperacional: categoria === 'hardware' ? sistemaOperacional.trim() || undefined : undefined,
         bitlockerKey: categoria === 'hardware' && bitlockerKey.trim() ? bitlockerKey.trim() : undefined,
@@ -352,7 +354,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
           marca: marca.trim(),
           modelo: modelo.trim(),
           serialNumber: (seriesLote[i] || '').trim(),
-          localizacaoFisica: localizacaoFisica.trim(),
+          localizacaoFisica: localizacaoFisica.trim() || LOCAL_PADRAO,
           setorId,
           status: 'disponivel',
           fiscal,
@@ -420,7 +422,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
       marca: marca.trim(),
       modelo: modelo.trim(),
       serialNumber: serialNumber.trim(),
-      localizacaoFisica: custodian ? `Home Office / Em posse de ${custodian.nome}` : localizacaoFisica.trim(),
+      localizacaoFisica: custodian ? `Home Office / Em posse de ${custodian.nome}` : localizacaoFisica.trim() || LOCAL_PADRAO,
       setorId,
       custodianteId: custodian?.id,
       status: isEmUso ? 'em_uso' : 'disponivel',
@@ -795,8 +797,8 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
                 {/* Fase 4: o campo existia no estado, mas não havia como preenchê-lo */}
                 {!custodianteId && (
                   <div className="sm:col-span-2">
-                    <label htmlFor="ativo-localizacao" className="rotulo">Localização física no estoque *</label>
-                    <input id="ativo-localizacao" type="text" value={localizacaoFisica} onChange={(e) => setLocalizacaoFisica(e.target.value)} placeholder="Ex.: Almoxarifado T.I. - Armário B3" className="campo" />
+                    <label htmlFor="ativo-localizacao" className="rotulo">Localização física no estoque</label>
+                    <input id="ativo-localizacao" type="text" value={localizacaoFisica} onChange={(e) => setLocalizacaoFisica(e.target.value)} placeholder={LOCAL_PADRAO} className="campo" />
                   </div>
                 )}
               </div>

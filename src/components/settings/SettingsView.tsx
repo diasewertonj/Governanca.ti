@@ -11,7 +11,6 @@ import { PrazosSettings } from './PrazosSettings.tsx';
 import { FinanceiroSettings } from './FinanceiroSettings.tsx';
 import { IniciarUsoReal } from './IniciarUsoReal.tsx';
 import { ContatosSite } from './ContatosSite.tsx';
-import { GaleriaVisual } from './GaleriaVisual.tsx';
 import { UnidadesLista } from '../fornecedores/UnidadesLista.tsx';
 import { Janela } from '../ui/Janela.tsx';
 import { NavLateral, type GrupoNav } from '../ui/Abas.tsx';
@@ -65,7 +64,7 @@ const ROTULO_CAMPO_EMPRESA = {
 } as const;
 
 // Fase 7: abas com nomes do glossário (a chave interna não muda)
-type Aba = 'empresa' | 'documentos' | 'unidades' | 'setores' | 'equipe' | 'catalogo' | 'prazos' | 'campos' | 'vida_util' | 'financeiro' | 'banco' | 'galeria' | 'contatos';
+type Aba = 'empresa' | 'documentos' | 'unidades' | 'setores' | 'equipe' | 'catalogo' | 'prazos' | 'campos' | 'vida_util' | 'financeiro' | 'banco' | 'contatos';
 const GRUPOS: GrupoNav<Aba>[] = [
   {
     titulo: 'Empresa',
@@ -100,10 +99,6 @@ const GRUPOS: GrupoNav<Aba>[] = [
   { titulo: 'Financeiro', itens: [{ id: 'financeiro', rotulo: 'Premissas e áreas' }] },
   { titulo: 'Sistema', itens: [{ id: 'banco', rotulo: 'Conexão' }, { id: 'contatos', rotulo: 'Contatos do site' }] },
 ];
-// Seção 19: galeria de componentes (só admin)
-const GRUPOS_ADMIN: GrupoNav<Aba>[] = GRUPOS.map((g) =>
-  g.titulo === 'Sistema' ? { ...g, itens: [...g.itens, { id: 'galeria', rotulo: 'Galeria visual' }] } : g
-);
 
 export const SettingsView: React.FC = () => {
   const {
@@ -120,7 +115,6 @@ export const SettingsView: React.FC = () => {
     isSupabaseConnected,
     supabaseHealth,
     refreshSupabaseData,
-    currentRole,
   } = useApp();
 
   const [activeTab, setActiveTab] = useState<Aba>('empresa');
@@ -473,7 +467,7 @@ export const SettingsView: React.FC = () => {
       )}
 
       <div className="grid gap-4 md:grid-cols-[14rem_minmax(0,1fr)]">
-        <NavLateral rotulo="Seções das configurações" grupos={currentRole === 'ti_admin' ? GRUPOS_ADMIN : GRUPOS} ativa={activeTab} onMudar={setActiveTab} />
+        <NavLateral rotulo="Seções das configurações" grupos={GRUPOS} ativa={activeTab} onMudar={setActiveTab} />
 
         <div className="min-w-0 space-y-4">
           {/* DADOS DA EMPRESA E DOCUMENTOS E TERMOS */}
@@ -908,7 +902,6 @@ export const SettingsView: React.FC = () => {
           {activeTab === 'catalogo' && <CatalogoSettings />}
           {activeTab === 'prazos' && <PrazosSettings />}
           {activeTab === 'financeiro' && <FinanceiroSettings />}
-          {activeTab === 'galeria' && currentRole === 'ti_admin' && <GaleriaVisual />}
 
           {/* USUÁRIOS E PERMISSÕES: quem opera o sistema */}
           {activeTab === 'equipe' && (
@@ -935,7 +928,7 @@ export const SettingsView: React.FC = () => {
                       className="campo campo-sm"
                     >
                       <option value="todos">Todos os colaboradores</option>
-                      <option value="operadores">Apenas operadores (TI & RH)</option>
+                      <option value="operadores">Com acesso especial (T.I., RH e Compras)</option>
                     </select>
                   </div>
                 </div>
@@ -976,11 +969,13 @@ export const SettingsView: React.FC = () => {
                     <tbody>
                       {employees
                         .filter((emp) => {
-                          const role = emp.role || (emp.email.includes('admin.ti') ? 'ti_admin' : emp.email.includes('rh@') ? 'rh' : emp.email.includes('.ti@') ? 'ti_suporte' : 'colaborador');
+                          // Sem papel gravado = colaborador (não se adivinha pelo e-mail)
+                          const role = papelAtual(emp);
+                          const busca = equipeSearch.toLowerCase();
                           const matchesSearch =
-                            emp.nome.toLowerCase().includes(equipeSearch.toLowerCase()) ||
-                            emp.email.toLowerCase().includes(equipeSearch.toLowerCase()) ||
-                            emp.matricula.toLowerCase().includes(equipeSearch.toLowerCase());
+                            emp.nome.toLowerCase().includes(busca) ||
+                            emp.email.toLowerCase().includes(busca) ||
+                            (emp.matricula || '').toLowerCase().includes(busca);
                           const matchesOperator = equipeFilter === 'todos' || role !== 'colaborador';
                           return matchesSearch && matchesOperator;
                         })

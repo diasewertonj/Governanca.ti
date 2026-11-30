@@ -69,7 +69,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onAbri
   const vencidasEmUso = garantias.filter((g) => g.w.status === 'expirada' && g.asset.status === 'em_uso');
 
   const contratosVencendo = contratos.filter((c) => situacaoContrato(c).situacao === 'vencendo');
-  const faturasAPagar = resumoFaturasAPagar(faturas);
+  // Faturas só para quem tem a tela de contas (admin e Compras); o suporte não vê o financeiro
+  const veContas = currentRole === 'ti_admin' || currentRole === 'compras';
+  const faturasAPagar = veContas ? resumoFaturasAPagar(faturas) : { vencidas: 0, vencemEmBreve: 0 };
   // Seção 6: renovações/prazos de cancelamento em 30 dias (detalhe em Vencimentos e prazos, abaixo)
   const renovacoes30 = listarVencimentos(
     { ativos: assets, contratos, licencas: licenses, faturas, estoque, linhas, pessoas: employees },
