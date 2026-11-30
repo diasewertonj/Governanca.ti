@@ -82,7 +82,7 @@ interface Props {
 }
 
 export const PassoProcesso: React.FC<Props> = ({ item, ticket, podeEditar, aberto, onAbrir, onFechar, onLogin }) => {
-  const { employees, assets, licenses, recursos, terms, currentRole, removerItemProcesso, setSelectedTermForPrint } = useApp();
+  const { employees, assets, licenses, recursos, terms, currentRole, removerItemProcesso, setSelectedTermForPrint, desfazerEquipamentoProcesso } = useApp();
   const { estoque, linhas, movimentos } = useRecursos();
   const { registrar, criarLogin } = usePassoProcesso(ticket);
 
@@ -357,6 +357,28 @@ export const PassoProcesso: React.FC<Props> = ({ item, ticket, podeEditar, abert
       const motivo = await pedirTexto({ titulo: `"${item.titulo}" não se aplica?`, mensagem: 'O passo fica riscado no checklist, com o motivo. Dá para voltar para pendente depois.', rotulo: 'Motivo', minimo: 3, confirmar: 'Marcar' });
       if (!motivo) return null;
       return registrar(item, 'nao_se_aplica', { observacao: motivo });
+    });
+
+  // Equipamento escolhido errado (ou trocado): volta ao estoque e o passo fica pendente para escolher outro
+  const ativoEntregue = item.tipo === 'equipamento' && item.status === 'feito' && item.ativoId ? assets.find((a) => a.id === item.ativoId) : undefined;
+  const termoComAtivo = ativoEntregue && termo?.ativoIds.includes(ativoEntregue.id) ? termo : undefined;
+  const termoAssinado = !!termoComAtivo && (termoComAtivo.statusAssinatura === 'assinado' || !!termoComAtivo.aceiteColaboradorEm);
+  const desfazerEntrega = () =>
+    executar(async () => {
+      if (!ativoEntregue) return null;
+      if (termoAssinado) {
+        await avisar({ titulo: 'Termo já assinado', mensagem: `O termo ${termoComAtivo?.codigo} já foi assinado com ${ativoEntregue.tag}. Faça a devolução pela ficha do equipamento.` });
+        return null;
+      }
+      const motivo = await pedirTexto({
+        titulo: `Desfazer a entrega de ${ativoEntregue.tag}?`,
+        mensagem: `${ativoEntregue.nome} volta ao estoque como disponível, a custódia de ${primeiroNome} é encerrada com o motivo e o passo fica pendente para você escolher outro equipamento.${termoComAtivo ? ` O termo ${termoComAtivo.codigo} (ainda não assinado) é cancelado: gere outro no passo do termo.` : ''}`,
+        rotulo: 'Motivo',
+        minimo: 5,
+        confirmar: 'Desfazer entrega',
+      });
+      if (!motivo) return null;
+      return desfazerEquipamentoProcesso(item.id, motivo);
     });
 
   const remover = () =>
@@ -639,6 +661,12 @@ export const PassoProcesso: React.FC<Props> = ({ item, ticket, podeEditar, abert
               ]}
             />
           </div>
+        )}
+        {podeEditar && ativoEntregue && (
+          <button type="button" disabled={gravando} onClick={desfazerEntrega} className="btn btn-sm btn-secundario sm:self-center">
+            <RotateCcw />
+            Desfazer entrega
+          </button>
         )}
         {podeEditar && !pendente && podeReabrir(item) && (
           <button

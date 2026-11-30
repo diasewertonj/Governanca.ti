@@ -87,6 +87,35 @@ select harness.rodar('fase6', 'N8 concluir onboarding com termo pendente gera le
     perform harness.espera($s$select 1 from public.lembretes where chamado_id = 'tkt-onb' and titulo like 'Coletar assinatura do termo%'$s$, 1);
   end $x$$q$);
 
+-- Desfazer a entrega do equipamento no checklist
+select harness.rodar('fase6', 'D1 desfazer entrega: ativo volta ao estoque, custódia encerrada, termo não assinado cancelado, passo pendente', 'ok', :'sup', 'authenticated',
+  $q$do $x$ begin
+    perform public.registrar_item_processo('i-cad', 'feito', null, '{"colaborador_id":"emp-outro"}');
+    perform public.registrar_item_processo('i-equip', 'feito', null, '{"ativo_id":"ast-9"}');
+    update public.termos_responsabilidade set chamado_id = 'tkt-onb', ativo_ids = '["ast-9"]' where id = 'tr-2';
+    perform public.desfazer_equipamento_processo('i-equip', 'Escolhi o notebook errado');
+    perform harness.espera($s$select 1 from public.ativos where id = 'ast-9' and custodiante_id is null and status = 'disponivel'$s$, 1);
+    perform harness.espera($s$select 1 from public.historico_custodia where ativo_id = 'ast-9' and data_devolucao = current_date
+      and motivo_devolucao like '%Escolhi o notebook errado'$s$, 1);
+    perform harness.espera($s$select 1 from public.termos_responsabilidade where id = 'tr-2' and cancelado_em is not null$s$, 1);
+    perform harness.espera($s$select 1 from public.processo_itens where id = 'i-equip' and status = 'pendente' and ativo_id is null
+      and observacao like 'Entrega de #P9 desfeita%'$s$, 1);
+    perform public.registrar_item_processo('i-equip', 'feito', null, '{"ativo_id":"ast-9"}');
+    perform harness.espera($s$select 1 from public.ativos where id = 'ast-9' and custodiante_id = 'emp-outro'$s$, 1);
+  end $x$$q$);
+select harness.rodar('fase6', 'D2 termo já assinado com o equipamento bloqueia', 'erro: O termo #TR-2 já foi assinado com este equipamento: faça a devolução pela ficha do ativo.', :'sup', 'authenticated',
+  $q$do $x$ begin
+    perform public.registrar_item_processo('i-cad', 'feito', null, '{"colaborador_id":"emp-outro"}');
+    perform public.registrar_item_processo('i-equip', 'feito', null, '{"ativo_id":"ast-9"}');
+    update public.termos_responsabilidade set chamado_id = 'tkt-onb', ativo_ids = '["ast-9"]', status_assinatura = 'assinado' where id = 'tr-2';
+    perform public.desfazer_equipamento_processo('i-equip', 'Escolhi o notebook errado'); end $x$$q$);
+select harness.rodar('fase6', 'D3 desfazer exige motivo', 'erro: Explique o motivo para desfazer a entrega.', :'sup', 'authenticated',
+  $q$select public.desfazer_equipamento_processo('i-equip', ' ')$q$);
+select harness.rodar('fase6', 'D4 passo ainda pendente não se desfaz', 'erro: Só dá para desfazer um passo de equipamento já entregue.', :'sup', 'authenticated',
+  $q$select public.desfazer_equipamento_processo('i-equip', 'Escolhi errado')$q$);
+select harness.rodar('fase6', 'D5 RH não desfaz', 'bloqueado', :'rh', 'authenticated',
+  $q$select public.desfazer_equipamento_processo('i-equip', 'Escolhi errado')$q$);
+
 -- Offboarding
 select harness.rodar('fase6', 'F1 conta sem destino é recusada', 'erro: Escolha o destino da conta (suspender, excluir, manter, transferir ou outro)', :'sup', 'authenticated',
   $q$select public.registrar_item_processo('o-conta', 'feito', null, '{}')$q$);
