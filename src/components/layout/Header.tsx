@@ -5,6 +5,7 @@ import { Shield, LogOut, ChevronDown, Menu, Briefcase } from 'lucide-react';
 import { termoAberto, termoContestadoAberto } from '../../utils/termos.ts';
 import { TITULO_VISTA, type Vista } from '../../utils/navegacao.ts';
 import { SeletorDensidade, SeletorTema } from '../ui/Tela.tsx';
+import { SinoNotificacoes } from './Notificacoes.tsx';
 
 interface HeaderProps {
   currentView: string;
@@ -98,6 +99,8 @@ export const Header: React.FC<HeaderProps> = ({ currentView, onAbrirMenu, menuAb
         <h1 className="truncate font-semibold text-slate-900">{titulo}</h1>
       </div>
 
+      <div className="flex shrink-0 items-center gap-1">
+      <SinoNotificacoes onNavigate={onNavigate} />
       <div className="relative shrink-0">
         <button
           type="button"
@@ -183,6 +186,7 @@ export const Header: React.FC<HeaderProps> = ({ currentView, onAbrirMenu, menuAb
             </div>
           </div>
         )}
+      </div>
       </div>
       {showMeusDados && <MeusDadosModal onClose={() => setShowMeusDados(false)} />}
     </header>

@@ -10,6 +10,8 @@ import { NavegacaoProvider } from './components/ui/navegacao.tsx';
 import { AppProvider, useApp } from './context/AppContext.tsx';
 import { RecursosProvider } from './context/RecursosContext.tsx';
 import { ComprasProvider, useCompras } from './context/ComprasContext.tsx';
+import { NotificacoesProvider } from './context/NotificacoesContext.tsx';
+import { PopupsNotificacoes } from './components/layout/Notificacoes.tsx';
 import { vistaPermitida } from './utils/permissoes.ts';
 import { avisarAlteracaoProcesso, ouvirAlteracoesProcesso, processoDestaJanela } from './utils/janelaProcesso.ts';
 
@@ -328,6 +330,7 @@ function MainApp() {
       )}
       </Suspense>
       <DialogoHost />
+      <PopupsNotificacoes onNavigate={navegar} />
     </div>
   );
 }
@@ -337,9 +340,11 @@ export default function App() {
     <AppProvider>
       <RecursosProvider>
         <ComprasProvider>
-          <NavegacaoProvider>
-            <MainApp />
-          </NavegacaoProvider>
+          <NotificacoesProvider>
+            <NavegacaoProvider>
+              <MainApp />
+            </NavegacaoProvider>
+          </NotificacoesProvider>
         </ComprasProvider>
       </RecursosProvider>
     </AppProvider>
