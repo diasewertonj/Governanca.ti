@@ -114,26 +114,41 @@ export const NotificacoesProvider: React.FC<{ children: React.ReactNode }> = ({ 
   useEffect(() => {
     refreshRef.current = { refreshSupabaseData, recarregarCompras };
   }, [refreshSupabaseData, recarregarCompras]);
+  // Depende só do id: o objeto da pessoa muda a cada releitura e refazia a inscrição sem parar
+  const meuId = currentUser?.id;
   useEffect(() => {
-    if (!supabase || !currentUser) return;
+    if (!supabase || !meuId) return;
     let timer: number | undefined;
-    const aoMudar = () => {
-      // Guarda o "antes" uma vez por rajada e relê depois de 1,5 s
+    let ultimaLeitura = Date.now();
+    const reler = (atraso: number) => {
+      // Guarda o "antes" uma vez por rajada e relê depois do atraso
       if (!antesRef.current) antesRef.current = { foto: fotoRef.current, ate: Date.now() + 20000 };
       window.clearTimeout(timer);
       timer = window.setTimeout(() => {
+        ultimaLeitura = Date.now();
         void Promise.all([refreshRef.current.refreshSupabaseData(), refreshRef.current.recarregarCompras()]);
-      }, 1500);
+      }, atraso);
     };
-    const canal = supabase.channel(`nexus-notificacoes-${currentUser.id}`);
+    // Nome único por montagem: reaproveitar o mesmo nome pegava o canal que estava sendo fechado
+    const canal = supabase.channel(`nexus-notificacoes-${meuId}-${Math.random().toString(36).slice(2, 8)}`);
     for (const tabela of ['chamados', 'chamado_mensagens', 'termos_responsabilidade', 'pedidos_compra'])
-      canal.on('postgres_changes' as never, { event: '*', schema: 'public', table: tabela } as never, aoMudar);
-    canal.subscribe();
+      canal.on('postgres_changes' as never, { event: '*', schema: 'public', table: tabela } as never, () => reler(1500));
+    canal.subscribe((status: string) => {
+      if (status !== 'SUBSCRIBED') console.warn('[Nexus] notificações em tempo real:', status);
+    });
+    // Segurança extra: ao voltar para a aba depois de 1 min, confere se há novidades
+    const aoVoltar = () => {
+      if (document.visibilityState === 'visible' && Date.now() - ultimaLeitura > 60000) reler(0);
+    };
+    document.addEventListener('visibilitychange', aoVoltar);
+    window.addEventListener('focus', aoVoltar);
     return () => {
       window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', aoVoltar);
+      window.removeEventListener('focus', aoVoltar);
       void supabase!.removeChannel(canal);
     };
-  }, [currentUser]);
+  }, [meuId]);
 
   const atualizar = useCallback(
     (f: (l: Notificacao[]) => Notificacao[]) =>
