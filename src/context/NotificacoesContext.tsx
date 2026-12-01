@@ -42,7 +42,7 @@ const gravarLista = (chave: string, l: Notificacao[]) => {
 
 export const NotificacoesProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { tickets, terms, currentUser, currentRole, refreshSupabaseData } = useApp();
-  const { pedidos, recarregarCompras } = useCompras();
+  const { pedidos, recarregarCompras, carregarMensagens } = useCompras();
   const chave = `nexus_notificacoes_${currentUser?.id || 'anon'}`;
   const [lista, setLista] = useState<Notificacao[]>(() => lerLista(chave));
   const [chaveAtual, setChaveAtual] = useState(chave);
@@ -109,11 +109,22 @@ export const NotificacoesProvider: React.FC<{ children: React.ReactNode }> = ({ 
     return () => window.clearTimeout(t);
   }, [foto, currentUser?.id, currentRole, chave]);
 
+  // Aviso direto (eventos que já trazem o que aconteceu, como a mensagem do pedido)
+  const avisarAgora = (n: Notificacao) => {
+    if (listaRef.current.some((x) => x.id === n.id)) return;
+    const nova = [n, ...listaRef.current].slice(0, MAX_LISTA);
+    listaRef.current = nova;
+    gravarLista(chave, nova);
+    setLista(nova);
+    setPopups((p) => [n, ...p].slice(0, 4));
+    window.setTimeout(() => setPopups((p) => p.filter((x) => x.id !== n.id)), TEMPO_POPUP_MS);
+  };
+
   // Realtime: qualquer mudança nas tabelas relê os dados (agrupando rajadas)
-  const refreshRef = useRef({ refreshSupabaseData, recarregarCompras });
+  const refreshRef = useRef({ refreshSupabaseData, recarregarCompras, carregarMensagens, pedidos, avisarAgora });
   useEffect(() => {
-    refreshRef.current = { refreshSupabaseData, recarregarCompras };
-  }, [refreshSupabaseData, recarregarCompras]);
+    refreshRef.current = { refreshSupabaseData, recarregarCompras, carregarMensagens, pedidos, avisarAgora };
+  });
   // Depende só do id: o objeto da pessoa muda a cada releitura e refazia a inscrição sem parar
   const meuId = currentUser?.id;
   useEffect(() => {
@@ -133,6 +144,22 @@ export const NotificacoesProvider: React.FC<{ children: React.ReactNode }> = ({ 
     const canal = supabase.channel(`nexus-notificacoes-${meuId}-${Math.random().toString(36).slice(2, 8)}`);
     for (const tabela of ['chamados', 'chamado_mensagens', 'termos_responsabilidade', 'pedidos_compra'])
       canal.on('postgres_changes' as never, { event: '*', schema: 'public', table: tabela } as never, () => reler(1500));
+    // Conversa do pedido de compra: atualiza a conversa aberta e avisa (a RLS só entrega o que a pessoa pode ler)
+    canal.on('postgres_changes' as never, { event: 'INSERT', schema: 'public', table: 'pedido_mensagens' } as never, (payload: unknown) => {
+      const m = (payload as { new?: { id: string; pedido_id: string; autor_id?: string; texto?: string } }).new;
+      if (!m?.pedido_id) return;
+      const r = refreshRef.current;
+      void r.carregarMensagens(m.pedido_id);
+      if (m.autor_id && m.autor_id === meuId) return;
+      const ped = r.pedidos.find((p) => p.id === m.pedido_id);
+      r.avisarAgora({
+        id: `pmsg:${m.id}`,
+        titulo: `Nova mensagem no pedido ${ped?.codigo || ''}`.trim(),
+        texto: (m.texto || ped?.titulo || '').slice(0, 120),
+        criadaEm: new Date().toISOString(),
+        acao: { tipo: 'vista', vista: 'pedidos_compra' },
+      });
+    });
     canal.subscribe((status: string) => {
       if (status !== 'SUBSCRIBED') console.warn('[Nexus] notificações em tempo real:', status);
     });
