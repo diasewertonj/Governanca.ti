@@ -660,14 +660,22 @@ export const ComprasProvider: React.FC<{ children: React.ReactNode }> = ({ child
               app.addAsset({
                 tag: a.tag.trim(),
                 nome: a.nome || i.descricao,
-                customFields: a.tipoEquipamento ? { tipoEquipamento: a.tipoEquipamento } : undefined,
+                customFields: { ...(a.customFields || {}), ...(a.tipoEquipamento ? { tipoEquipamento: a.tipoEquipamento } : {}) },
+                sistemaOperacional: a.sistemaOperacional || undefined,
                 categoria: i.categoriaAtivo || 'hardware',
                 marca: a.marca?.trim() || i.marca || 'A definir',
                 modelo: a.modelo?.trim() || i.modelo || 'A definir',
                 serialNumber: a.serial?.trim() || `A-PREENCHER-${p.codigo}-${i.ordem}-${n + 1}`,
-                localizacaoFisica: d.localizacao || 'Almoxarifado T.I.',
+                localizacaoFisica: d.localizacao || 'Estoque de T.I.',
                 status: 'disponivel',
-                fiscal: { numeroNF: p.numeroNf || '', chaveAcesso44: p.nfChave || '', valorCompra: i.valorUnitario || 0, fornecedor: forn, dataAquisicao: p.dataCompra || hoje(), dataGarantia: '' },
+                fiscal: {
+                  numeroNF: d.numeroNf || p.numeroNf || '',
+                  chaveAcesso44: d.nfChave || p.nfChave || '',
+                  valorCompra: a.valorCompra ?? i.valorUnitario ?? 0,
+                  fornecedor: d.fornecedor || forn,
+                  dataAquisicao: d.dataCompra || p.dataCompra || hoje(),
+                  dataGarantia: a.dataGarantia || '',
+                },
                 fornecedorId: p.fornecedorId,
                 pedidoId: p.id,
                 observacoes: [i.especificacao && `Especificação do pedido: ${i.especificacao}`, i.link && `Produto: ${i.link}`].filter(Boolean).join('\n') || undefined,
@@ -685,7 +693,13 @@ export const ComprasProvider: React.FC<{ children: React.ReactNode }> = ({ child
           if (l) app.updateLicense(l.id, { assentosTotais: l.assentosTotais + i.quantidade });
         }
       }
-      mudarLocal(id, 'recebido', { recebidoPor: eu, recebidoEm: agoraIso() });
+      mudarLocal(id, 'recebido', {
+        recebidoPor: eu,
+        recebidoEm: agoraIso(),
+        ...(d.numeroNf ? { numeroNf: d.numeroNf } : {}),
+        ...(d.nfChave ? { nfChave: d.nfChave } : {}),
+        ...(d.dataCompra ? { dataCompra: d.dataCompra } : {}),
+      });
     } else {
       await Promise.all([recarregarCompras(), app.refreshSupabaseData(), recarregarRecursos()]);
     }

@@ -159,6 +159,7 @@ export const ROTULO_CHAVE: Record<string, string> = {
   serviceTag: 'Service Tag / código expresso',
   imei: 'IMEI',
   macAddress: 'Endereço MAC',
+  tela: 'Tela',
 };
 
 /** Rótulo para exibir uma chave de customFields */
