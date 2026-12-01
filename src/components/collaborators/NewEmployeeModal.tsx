@@ -31,7 +31,7 @@ interface NewEmployeeModalProps {
 }
 
 export const NewEmployeeModal: React.FC<NewEmployeeModalProps> = ({ onClose, inicial, onCriado, colaborador }) => {
-  const { employees, departments, cadastrarColaborador, salvarColaborador, setSelectedEmployeeIdFor360, currentRole, settings } = useApp();
+  const { employees, departments, cadastrarColaborador, salvarColaborador, setSelectedEmployeeIdFor360, currentRole, settings, empresas } = useApp();
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
   const editando = !!colaborador;
@@ -50,7 +50,8 @@ export const NewEmployeeModal: React.FC<NewEmployeeModalProps> = ({ onClose, ini
   const [email, setEmail] = useState(colaborador?.email ?? inicial?.email ?? '');
   const [matricula, setMatricula] = useState(colaborador?.matricula ?? nextMatricula);
   const [cargo, setCargo] = useState(colaborador?.cargo ?? inicial?.cargo ?? '');
-  const [setorId, setSetorId] = useState(colaborador?.setorId || inicial?.setorId || departments[0]?.id || '');
+  // Sem setor pré-escolhido: quem cadastra escolhe (o primeiro da lista induzia a erro)
+  const [setorId, setSetorId] = useState(colaborador?.setorId || inicial?.setorId || '');
   const [gestorId, setGestorId] = useState(colaborador?.gestorId ?? inicial?.gestorId ?? '');
   const [status, setStatus] = useState<EmployeeStatus>(colaborador?.status ?? 'ativo');
   const [dataAdmissao, setDataAdmissao] = useState(
@@ -81,8 +82,9 @@ export const NewEmployeeModal: React.FC<NewEmployeeModalProps> = ({ onClose, ini
       email: email.trim().toLowerCase(),
       tipoVinculo: tipoFinal,
       cargo: cargo.trim() || (tipoFinal === 'externo' ? 'Usuário externo' : ''),
-      setorId,
-      gestorId: gestorId || undefined,
+      // Externo não tem setor nem líder (os campos ficam escondidos)
+      setorId: tipoFinal === 'externo' ? '' : setorId,
+      gestorId: tipoFinal === 'externo' ? undefined : gestorId || undefined,
       status,
       dataAdmissao,
       telefone: telefone.trim() || undefined,
@@ -132,14 +134,15 @@ export const NewEmployeeModal: React.FC<NewEmployeeModalProps> = ({ onClose, ini
     const { colaborador, erro: falha } = await cadastrarColaborador({
       nome: nome.trim(),
       email: email.trim().toLowerCase(),
-      // Matrícula opcional (empresa que não usa fica com a sugerida); externo: cargo e setor também
-      // são opcionais (o banco exige matrícula e cargo: vão valores padrão)
-      matricula: matricula.trim() || (ehExterno ? `EXT-${Date.now().toString().slice(-6)}` : nextMatricula),
+      // Matrícula opcional (empresa que não usa fica com a sugerida). Externo não mostra matrícula,
+      // setor, líder nem admissão; o banco exige matrícula e cargo: vão valores padrão
+      matricula: ehExterno ? `EXT-${Date.now().toString().slice(-6)}` : matricula.trim() || nextMatricula,
       cargo: cargo.trim() || (ehExterno ? 'Usuário externo' : ''),
-      setorId: ehExterno && !setorId ? '' : setorId,
-      gestorId: gestorId || undefined,
-      status,
-      dataAdmissao,
+      setorId: ehExterno ? '' : setorId,
+      gestorId: ehExterno ? undefined : gestorId || undefined,
+      // Toda pessoa nova entra ativa
+      status: 'ativo',
+      dataAdmissao: ehExterno ? isoLocal(new Date()) : dataAdmissao,
       telefone: telefone.trim(),
       tipoVinculo: tipoFinal,
       ...(inicial?.papel ? { role: inicial.papel } : {}),
@@ -151,6 +154,20 @@ export const NewEmployeeModal: React.FC<NewEmployeeModalProps> = ({ onClose, ini
     if (onCriado) await onCriado(colaborador.id);
     else setSelectedEmployeeIdFor360(colaborador.id);
   };
+
+  // Status só na edição: toda pessoa nova entra ativa
+  const campoStatus = (
+    <>
+      <label htmlFor="colab-status" className="rotulo">Status</label>
+      <select id="colab-status" value={status} disabled={!podeReativar} onChange={(e) => setStatus(e.target.value as EmployeeStatus)} className="campo">
+        <option value="ativo">{desligado ? 'Ativo (reativar)' : 'Ativo'}</option>
+        <option value="ferias">Férias</option>
+        {/* Na edição, desligar é pelo processo de desligamento (recolhe equipamentos e acessos) */}
+        {desligado && <option value="desligado">Desligado</option>}
+      </select>
+      {!podeReativar && <p className="ajuda">Só o administrador de T.I. reativa uma pessoa desligada.</p>}
+    </>
+  );
 
   // Em portal e acima das outras janelas: abre por cima do chamado sem ficar presa nele
   return createPortal(
@@ -195,8 +212,13 @@ export const NewEmployeeModal: React.FC<NewEmployeeModalProps> = ({ onClose, ini
             </div>
             {externo && (
               <p className="ajuda">
-                Administrador de fora, consultor, técnico da prestadora, contador. Não entra na contagem de colaboradores, nas listas de entrega nem na admissão;
-                matrícula, cargo e setor são opcionais.
+                Administrador de fora, consultor, técnico da prestadora, contador. Não entra na contagem de colaboradores, nas listas de entrega nem na admissão.
+              </p>
+            )}
+            {/* 13.2: quem trabalha em outra empresa da conta já tem cadastro lá */}
+            {externo && !editando && empresas.length > 1 && (
+              <p className="ajuda">
+                Técnico de outra empresa da conta não se cadastra aqui: use "Acesso a outras empresas" na ficha da pessoa.
               </p>
             )}
           </fieldset>
@@ -208,11 +230,18 @@ export const NewEmployeeModal: React.FC<NewEmployeeModalProps> = ({ onClose, ini
               <label htmlFor="colab-nome" className="rotulo">Nome completo *</label>
               <input id="colab-nome" type="text" required value={nome} onChange={(e) => mudarNome(e.target.value)} placeholder="Ex: Amanda Silva Castro" className="campo" />
             </div>
-            <div>
-              <label htmlFor="colab-matricula" className="rotulo">Matrícula funcional (opcional)</label>
-              <input id="colab-matricula" type="text" value={matricula} disabled={editando} onChange={(e) => setMatricula(e.target.value)} placeholder={nextMatricula} className="campo font-mono" />
-              {!editando && <p className="ajuda">Se a empresa não usa matrícula, fica a sugerida.</p>}
-            </div>
+            {externo ? (
+              <div>
+                <label htmlFor="colab-cargo" className="rotulo">Empresa / função</label>
+                <input id="colab-cargo" type="text" value={cargo} onChange={(e) => setCargo(e.target.value)} placeholder="Ex: Contador — Escritório X" className="campo" />
+              </div>
+            ) : (
+              <div>
+                <label htmlFor="colab-matricula" className="rotulo">Matrícula (opcional)</label>
+                <input id="colab-matricula" type="text" value={matricula} disabled={editando} onChange={(e) => setMatricula(e.target.value)} placeholder={nextMatricula} className="campo font-mono" />
+                {!editando && <p className="ajuda">Sem matrícula na empresa, fica a sugerida.</p>}
+              </div>
+            )}
             <div className="md:col-span-2">
               <label htmlFor="colab-email" className="rotulo">{externo ? 'E-mail *' : 'E-mail corporativo *'}</label>
               <input
@@ -241,59 +270,57 @@ export const NewEmployeeModal: React.FC<NewEmployeeModalProps> = ({ onClose, ini
             </div>
             <div>
               <label htmlFor="colab-telefone" className="rotulo">Telefone / ramal</label>
-              <CampoMascara id="colab-telefone" tipo="telefone" value={telefone} onChange={setTelefone} placeholder="(11) 98765-0000 ou ramal 2345" />
+              <CampoMascara id="colab-telefone" tipo="telefone" value={telefone} onChange={setTelefone} placeholder="(11) 98765-0000" />
             </div>
+            {/* Externo na edição: só a situação (setor, líder e admissão não se aplicam) */}
+            {externo && editando && <div className="md:col-span-3">{campoStatus}</div>}
           </div>
         </div>
 
-        {/* Entradas dinâmicas estritas (setor e gestor) */}
-        <div className="cartao space-y-2 p-4">
-          <h3 className="secao-titulo">Vínculo e situação</h3>
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-            <div className="md:col-span-2">
-              <label htmlFor="colab-cargo" className="rotulo">Cargo / função{externo ? '' : ' *'}</label>
-              <input id="colab-cargo" type="text" required={!externo} value={cargo} onChange={(e) => setCargo(e.target.value)} placeholder="Ex: Engenheiro(a) de Software" className="campo" />
-            </div>
-            <div>
-              <label htmlFor="colab-setor" className="rotulo">Setor / departamento{externo ? '' : ' *'}</label>
-              <select id="colab-setor" value={setorId} onChange={(e) => setSetorId(e.target.value)} required={!externo} className="campo">
-                {externo && <option value="">Sem setor</option>}
-                {departments
-                  .filter((d) => d.ativo)
-                  .map((dep) => (
-                    <option key={dep.id} value={dep.id}>
-                      {dep.nome} ({dep.codigo})
+        {/* Entradas dinâmicas estritas (setor e gestor); usuário externo não tem vínculo */}
+        {!externo && (
+          <div className="cartao space-y-2 p-4">
+            <h3 className="secao-titulo">Vínculo e situação</h3>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+              <div className="md:col-span-2">
+                <label htmlFor="colab-cargo" className="rotulo">Cargo / função *</label>
+                <input id="colab-cargo" type="text" required value={cargo} onChange={(e) => setCargo(e.target.value)} placeholder="Ex: Engenheiro(a) de Software" className="campo" />
+              </div>
+              <div>
+                <label htmlFor="colab-setor" className="rotulo">Setor *</label>
+                <select id="colab-setor" value={setorId} onChange={(e) => setSetorId(e.target.value)} required className="campo">
+                  <option value="" disabled>
+                    Escolha o setor
+                  </option>
+                  {departments
+                    .filter((d) => d.ativo || d.id === setorId)
+                    .map((dep) => (
+                      <option key={dep.id} value={dep.id}>
+                        {dep.nome} ({dep.codigo})
+                      </option>
+                    ))}
+                </select>
+              </div>
+              {/* Cadastro novo sem o status (entra ativo): o líder ocupa a linha com a admissão */}
+              <div className={editando ? '' : 'md:col-span-2'}>
+                <label htmlFor="colab-gestor" className="rotulo">Líder imediato</label>
+                <select id="colab-gestor" value={gestorId} onChange={(e) => setGestorId(e.target.value)} className="campo">
+                  <option value="">Sem gestor (diretoria)</option>
+                  {activeEmployees.map((emp) => (
+                    <option key={emp.id} value={emp.id}>
+                      {emp.nome} ({emp.cargo})
                     </option>
                   ))}
-              </select>
-            </div>
-            <div>
-              <label htmlFor="colab-gestor" className="rotulo">Líder imediato / gestor (ativo)</label>
-              <select id="colab-gestor" value={gestorId} onChange={(e) => setGestorId(e.target.value)} className="campo">
-                <option value="">Nenhum (Diretoria / Gestão Superior)</option>
-                {activeEmployees.map((emp) => (
-                  <option key={emp.id} value={emp.id}>
-                    {emp.nome} ({emp.cargo})
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label htmlFor="colab-status" className="rotulo">Status</label>
-              <select id="colab-status" value={status} disabled={!podeReativar} onChange={(e) => setStatus(e.target.value as EmployeeStatus)} className="campo">
-                <option value="ativo">{desligado ? 'Ativo (reativar)' : 'Ativo'}</option>
-                <option value="ferias">Férias</option>
-                {/* Na edição, desligar é pelo processo de desligamento (recolhe equipamentos e acessos) */}
-                {(!editando || desligado) && <option value="desligado">Desligado</option>}
-              </select>
-              {!podeReativar && <p className="ajuda">Só o administrador de T.I. reativa uma pessoa desligada.</p>}
-            </div>
-            <div>
-              <label htmlFor="colab-admissao" className="rotulo">Data de admissão</label>
-              <input id="colab-admissao" type="date" value={dataAdmissao} onChange={(e) => setDataAdmissao(e.target.value)} className="campo" />
+                </select>
+              </div>
+              {editando && <div>{campoStatus}</div>}
+              <div>
+                <label htmlFor="colab-admissao" className="rotulo">Data de admissão</label>
+                <input id="colab-admissao" type="date" value={dataAdmissao} onChange={(e) => setDataAdmissao(e.target.value)} className="campo" />
+              </div>
             </div>
           </div>
-        </div>
+        )}
 
         {erro && (
           <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-red-800">
