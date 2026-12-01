@@ -33,7 +33,9 @@ export type Vista =
   | 'relatorios'
   | 'custos_area'
   // Seção 31: implantação (primeiros passos e cadastros a completar), fora do Início
-  | 'implantacao';
+  | 'implantacao'
+  // 13.2: empresas da conta
+  | 'empresas';
 
 /** Título da tela (cabeçalho e aba do navegador) */
 export const TITULO_VISTA: Record<Vista, string> = {
@@ -64,6 +66,7 @@ export const TITULO_VISTA: Record<Vista, string> = {
   relatorios: 'Relatórios',
   custos_area: 'Custos da minha área',
   implantacao: 'Implantação',
+  empresas: 'Empresas',
 };
 
 export type Contador = 'chamados' | 'lembretes' | 'meus_chamados' | 'termos_para_assinar' | 'vencimentos' | 'processos' | 'pedidos';
@@ -95,7 +98,8 @@ export type Icone =
   | 'projecao'
   | 'patrimonio'
   | 'relatorios'
-  | 'implantacao';
+  | 'implantacao'
+  | 'empresas';
 
 export interface ItemMenu {
   vista: Vista;
@@ -129,6 +133,8 @@ export interface OpcoesMenu {
   pedeCompra?: boolean;
   /** Seção 17 (decisão 10): colaborador com equipe vê os custos da área dele */
   gestor?: boolean;
+  /** 13.2: administrador da conta vê Administração › Empresas */
+  adminConta?: boolean;
 }
 
 /** Menu de cada perfil (a proteção real continua no banco, por RLS) */
@@ -200,6 +206,12 @@ export function menuDoPapel(papel: UserRole, opcoes: OpcoesMenu = {}): GrupoMenu
       titulo: 'Administração',
       itens: [item('implantacao', 'implantacao'), item('settings', 'configuracoes')],
     });
+  // 13.2: empresas da conta (só o administrador da conta)
+  if (opcoes.adminConta) {
+    const admin = grupos.find((g) => g.titulo === 'Administração');
+    if (admin) admin.itens.push(item('empresas', 'empresas'));
+    else grupos.push({ titulo: 'Administração', itens: [item('empresas', 'empresas')] });
+  }
   return grupos;
 }
 

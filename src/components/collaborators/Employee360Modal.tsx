@@ -1,4 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { supabase } from '../../services/supabase.ts';
+import { AcessoOutrasEmpresas } from '../settings/AcessoOutrasEmpresas.tsx';
 import { useApp } from '../../context/AppContext.tsx';
 import { useRecursos } from '../../context/RecursosContext.tsx';
 import { AtalhosPessoa } from './AtalhosPessoa.tsx';
@@ -90,6 +92,7 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
     atribuicoesLicenca,
     fornecedores,
     contratos,
+    souAdminDaConta,
   } = useApp();
   const { linhas, atribuicoesLinha, movimentos, estoque } = useRecursos();
 
@@ -101,6 +104,24 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
   const [anonimizando, setAnonimizando] = useState(false);
   // Fase 7: senha provisória fora do onboarding (esqueceu a senha; não depende de e-mail)
   const [gerandoSenha, setGerandoSenha] = useState(false);
+  // 13.2: cadastro criado pelo acesso da conta (sem login próprio): a pessoa entra com o login da empresa de origem
+  const [vinculoConta, setVinculoConta] = useState<{ id: string; tem: boolean } | null>(null);
+  useEffect(() => {
+    if (!supabase || (currentRole !== 'ti_admin' && currentRole !== 'ti_suporte')) return;
+    let vivo = true;
+    void supabase
+      .from('vinculos')
+      .select('auth_user_id')
+      .eq('colaborador_id', employeeId)
+      .limit(1)
+      .then(({ data }) => {
+        if (vivo) setVinculoConta({ id: employeeId, tem: !!data?.length });
+      });
+    return () => {
+      vivo = false;
+    };
+  }, [employeeId, currentRole]);
+  const perfilDaConta = vinculoConta?.id === employeeId && vinculoConta.tem;
   const [editandoDados, setEditandoDados] = useState(false);
   const [senhaGerada, setSenhaGerada] = useState<{ email: string; senha: string } | null>(null);
   const [erroSenha, setErroSenha] = useState<string | null>(null);
@@ -704,13 +725,15 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="secao-titulo flex items-center gap-2">
                   Acesso ao Nexus
-                  {employee.temLogin !== undefined && (
+                  {perfilDaConta && !employee.temLogin ? (
+                    <span className="selo selo-info normal-case tracking-normal">Acesso pela conta</span>
+                  ) : employee.temLogin !== undefined && (
                     <span className={`selo normal-case tracking-normal ${employee.temLogin ? 'selo-ok' : 'selo-neutro'}`}>
                       {employee.temLogin ? 'Tem login' : 'Ainda sem login'}
                     </span>
                   )}
                 </h3>
-                {employee.status !== 'desligado' && (
+                {employee.status !== 'desligado' && !(perfilDaConta && !employee.temLogin) && (
                   <button type="button" onClick={handleSenhaProvisoria} disabled={gerandoSenha} className="btn btn-sm btn-secundario">
                     <KeyRound />
                     {gerandoSenha ? 'Gerando...' : 'Gerar senha provisória'}
@@ -719,6 +742,7 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
               </div>
               <p className="texto-aux">
                 Login: <span className="break-all text-slate-900">{employee.email}</span>
+                {perfilDaConta && !employee.temLogin && ' (o mesmo da empresa de origem; a senha se troca por lá)'}
               </p>
 
               {(senhaGerada || erroSenha) && (
@@ -757,6 +781,13 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
                   </button>
                 </div>
               )}
+            </section>
+          )}
+
+          {/* 13.2: acesso a outras empresas da conta (só o administrador da conta) */}
+          {souAdminDaConta && (employee.temLogin || perfilDaConta) && employee.status !== 'desligado' && (
+            <section className="cartao p-4">
+              <AcessoOutrasEmpresas colaboradorId={employee.id} nome={employee.nome} />
             </section>
           )}
           </div>

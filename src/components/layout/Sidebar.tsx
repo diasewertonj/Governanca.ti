@@ -20,6 +20,7 @@ import {
   Phone,
   Wallet,
   Briefcase,
+  Building2,
   ClipboardCheck,
   ShoppingCart,
   FileText,
@@ -71,6 +72,7 @@ const ICONES: Record<Icone, LucideIcon> = {
   projecao: ChartLine,
   patrimonio: Landmark,
   relatorios: FileBarChart,
+  empresas: Building2,
 };
 
 interface SidebarProps {
@@ -87,7 +89,7 @@ interface SidebarProps {
  * à esquerda; abaixo de 1024px vira gaveta aberta pelo botão do cabeçalho.
  */
 export const Sidebar: React.FC<SidebarProps> = ({ currentView, onNavigate, onOpenNewTicketModal, aberto, onFechar }) => {
-  const { currentRole, tickets, currentUser, lembretes, terms, assets, contratos, licenses, faturas, employees, processoItens, settings } = useApp();
+  const { currentRole, tickets, currentUser, lembretes, terms, assets, contratos, licenses, faturas, employees, processoItens, settings, souAdminDaConta } = useApp();
   const { estoque, linhas } = useRecursos();
   const { podePedirCompra, ehGestor, pedidos } = useCompras();
   const { alertas: alertasOrcamento } = useOrcamentoAtual();
@@ -203,7 +205,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentView, onNavigate, onOpe
           </button>
 
           <nav className="space-y-3">
-            {menuDoPapel(currentRole, { pedeCompra: podePedirCompra, gestor: ehGestor }).map((grupo, gi) => {
+            {menuDoPapel(currentRole, { pedeCompra: podePedirCompra, gestor: ehGestor, adminConta: souAdminDaConta }).map((grupo, gi) => {
               // Grupos recolhíveis: o do item atual fica sempre aberto; recolhido mostra a soma dos contadores
               const temAtual = grupo.itens.some((it) => it.vista === itemDoMenu(currentView));
               const recolhido = !!grupo.titulo && !temAtual && recolhidos.includes(grupo.titulo);
