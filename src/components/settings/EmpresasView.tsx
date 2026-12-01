@@ -8,6 +8,8 @@ import React, { useEffect, useState } from 'react';
 import { Building2, LogIn, Pencil, Plus, Power, UserPlus } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import { CabecalhoTela, Carregando, Vazio } from '../ui/Tela.tsx';
+import { Abas } from '../ui/Abas.tsx';
+import { EquipeAcessos } from './EquipeAcessos.tsx';
 import { Janela } from '../ui/Janela.tsx';
 import { CampoCnpj } from '../ui/Campos.tsx';
 import { confirmar } from '../ui/dialogo.tsx';
@@ -181,6 +183,8 @@ export const EmpresasView: React.FC = () => {
   const [aviso, setAviso] = useState<{ texto: string; entrarEm?: EmpresaDaConta } | null>(null);
   const [editando, setEditando] = useState<EmpresaDaConta | 'nova' | null>(null);
   const [ocupado, setOcupado] = useState<string | null>(null);
+  // 13.3: Equipe e acessos fica como aba desta tela
+  const [aba, setAba] = useState<'empresas' | 'equipe'>('empresas');
 
   const carregar = async () => {
     try {
@@ -265,19 +269,35 @@ export const EmpresasView: React.FC = () => {
       <CabecalhoTela
         titulo="Empresas"
         subtitulo={
-          lista
-            ? `${ativas} ${ativas === 1 ? 'empresa ativa' : 'empresas ativas'} na conta. Cada uma tem os próprios dados, pessoas e configurações.`
-            : 'Empresas atendidas pela conta'
+          aba === 'equipe'
+            ? 'A equipe técnica e as empresas em que cada um atua. Clique na pessoa para abrir a ficha: dados, login e acessos.'
+            : lista
+              ? `${ativas} ${ativas === 1 ? 'empresa ativa' : 'empresas ativas'} na conta. Cada uma tem os próprios dados, pessoas e configurações.`
+              : 'Empresas atendidas pela conta'
         }
         acoes={
-          <button type="button" onClick={() => setEditando('nova')} className="btn btn-primario">
-            <Plus />
-            Nova empresa
-          </button>
+          aba === 'empresas' && (
+            <button type="button" onClick={() => setEditando('nova')} className="btn btn-primario">
+              <Plus />
+              Nova empresa
+            </button>
+          )
         }
       />
 
-      {aviso && (
+      <Abas
+        rotulo="Empresas da conta"
+        ativa={aba}
+        onMudar={setAba}
+        itens={[
+          { id: 'empresas', rotulo: 'Empresas', contador: ativas },
+          { id: 'equipe', rotulo: 'Equipe e acessos' },
+        ]}
+      />
+
+      {aba === 'equipe' && <EquipeAcessos />}
+
+      {aba === 'empresas' && aviso && (
         <div role="status" className="flex flex-wrap items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-emerald-900">
           <span className="flex-1">{aviso.texto}</span>
           {aviso.entrarEm && (
@@ -291,9 +311,9 @@ export const EmpresasView: React.FC = () => {
           </button>
         </div>
       )}
-      {erro && <p className="erro">{erro}</p>}
+      {aba === 'empresas' && erro && <p className="erro">{erro}</p>}
 
-      {!lista ? (
+      {aba === 'equipe' ? null : !lista ? (
         <Carregando linhas={3} />
       ) : lista.length === 0 ? (
         <Vazio titulo="Nenhuma empresa" icone={<Building2 className="ico-lg" />}>

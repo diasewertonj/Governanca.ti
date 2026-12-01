@@ -6,6 +6,7 @@
 import { supabase } from './supabase.ts';
 import { DbError } from './supabaseDb.ts';
 import type { UserRole } from '../types/index.ts';
+import { agruparEquipe, type AcessosDaPessoaNaConta, type LinhaEquipe } from '../utils/equipe.ts';
 
 export interface EmpresaDoLogin {
   id: string;
@@ -138,3 +139,11 @@ export const concederAcessoDb = (colaboradorId: string, empresaId: string, papel
 
 export const removerAcessoDb = (colaboradorId: string, empresaId: string) =>
   chamar<void>('remover_acesso', { p_colaborador: colaboradorId, p_empresa: empresaId });
+
+/** 13.3 · Acessos de cada pessoa da empresa atual às empresas da conta, agrupados por pessoa */
+export async function equipeDaConta(): Promise<Map<string, AcessosDaPessoaNaConta>> {
+  return agruparEquipe((await chamar<LinhaEquipe[]>('equipe_da_conta')) || []);
+}
+
+export const definirAdminContaDb = (colaboradorId: string, admin: boolean) =>
+  chamar<void>('definir_admin_conta', { p_colaborador: colaboradorId, p_admin: admin });
