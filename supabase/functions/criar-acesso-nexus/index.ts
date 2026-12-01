@@ -13,7 +13,8 @@
 // - a chave service_role só existe aqui no servidor do Supabase;
 // - o papel de acesso continua sendo o do cadastro (protegido pelo trigger de
 //   guarda: só ti_admin define papéis de gestão);
-// - registra o evento na trilha de auditoria do processo.
+// - registra o evento na trilha de auditoria do processo;
+// - Fase 13.1: cria o vínculo (login × empresa do cadastro × papel).
 //
 // Corpo: { "colaborador_id": "emp-...", "acao": "criar" | "redefinir", "chamado_id"?: "tkt-..." }
 // =============================================================================
@@ -87,7 +88,7 @@ Deno.serve(async (req) => {
 
   const { data: colab, error: erroColab } = await comoUsuario
     .from('colaboradores')
-    .select('id, nome, email, status, auth_user_id')
+    .select('id, nome, email, status, auth_user_id, role, empresa_id')
     .eq('id', corpo.colaborador_id)
     .maybeSingle();
   if (erroColab || !colab) return responder(404, { erro: 'Colaborador não encontrado' });
@@ -96,12 +97,13 @@ Deno.serve(async (req) => {
   const admin = createClient(url, servico, { auth: { persistSession: false, autoRefreshToken: false } });
   const senha = gerarSenha();
   const metadados = { full_name: colab.nome, precisa_trocar_senha: true };
+  let loginId: string | null = colab.auth_user_id ?? null;
 
   if (acao === 'criar') {
     if (colab.auth_user_id) {
       return responder(409, { erro: 'Este colaborador já tem acesso. Use "Gerar nova senha provisória".' });
     }
-    const { error } = await admin.auth.admin.createUser({
+    const { data: criado, error } = await admin.auth.admin.createUser({
       email: colab.email,
       password: senha,
       email_confirm: true,
@@ -115,6 +117,7 @@ Deno.serve(async (req) => {
           : `Não foi possível criar o acesso: ${error.message}`,
       });
     }
+    loginId = criado.user?.id ?? null;
   } else {
     if (!colab.auth_user_id) return responder(409, { erro: 'Este colaborador ainda não tem acesso. Use "Criar acesso".' });
     const { error } = await admin.auth.admin.updateUserById(colab.auth_user_id, {
@@ -124,8 +127,21 @@ Deno.serve(async (req) => {
     if (error) return responder(500, { erro: `Não foi possível gerar nova senha: ${error.message}` });
   }
 
+  // Fase 13.1: vínculo do login com a empresa do cadastro (o banco também o cria ao ligar o
+  // login ao colaborador; aqui garante, e com a empresa certa)
+  if (loginId) {
+    const { error: erroVinculo } = await admin
+      .from('vinculos')
+      .upsert(
+        { auth_user_id: loginId, empresa_id: colab.empresa_id, papel: colab.role, colaborador_id: colab.id },
+        { onConflict: 'auth_user_id,empresa_id' }
+      );
+    if (erroVinculo) return responder(500, { erro: `Acesso criado, mas sem vínculo com a empresa: ${erroVinculo.message}` });
+  }
+
   if (corpo.chamado_id) {
     await admin.from('processo_eventos').insert({
+      empresa_id: colab.empresa_id,
       chamado_id: corpo.chamado_id,
       acao: acao === 'criar' ? 'acesso_nexus_criado' : 'acesso_nexus_senha_redefinida',
       detalhe: { colaborador_id: colab.id, email: colab.email },

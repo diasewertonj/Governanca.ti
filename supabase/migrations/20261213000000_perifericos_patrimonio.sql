@@ -412,6 +412,6 @@ update public.catalogo_itens c
 -- Kit teclado e mouse: um passo, duas peças com tags próprias (em geral seguidas)
 insert into public.catalogo_itens (tipo, nome, descricao, sugerido_onboarding, ordem)
 values ('equipamento', 'Kit teclado e mouse', 'Teclado e mouse com números de patrimônio próprios', false, 60)
-on conflict (tipo, nome) do nothing;
+on conflict do nothing;  -- 13.1: o único virou (empresa_id, tipo, nome)
 -- Fonte do notebook vai junto com o notebook (sem número próprio): não vira passo
 update public.catalogo_itens set ativo = false where tipo = 'acessorio' and nome = 'Fonte do notebook';

@@ -43,7 +43,7 @@ insert into public.catalogo_itens (tipo, nome, sugerido_onboarding, ordem) value
   ('acessorio', 'Fone de ouvido', true, 30),
   ('acessorio', 'Teclado', false, 40),
   ('acessorio', 'Mouse', false, 50)
-on conflict (tipo, nome) do nothing;
+on conflict do nothing;  -- 13.1: o único virou (empresa_id, tipo, nome)
 
 -- 2. Pessoa do processo -----------------------------------------------------------
 alter table public.chamados

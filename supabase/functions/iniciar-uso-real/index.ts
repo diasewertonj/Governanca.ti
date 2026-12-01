@@ -6,7 +6,10 @@
 //   2. roda public.iniciar_uso_real COMO QUEM CHAMOU (a função do banco confere o papel
 //      e a confirmação pelo nome da empresa; se recusar, nada mais acontece);
 //   3. remove os logins das pessoas que saíram (o do admin fica);
-//   4. esvazia o bucket "documentos" (anexos, PDFs de termos, fotos de teste).
+//   4. esvazia os arquivos da empresa no bucket "documentos" (anexos, PDFs de termos, fotos de teste).
+// Fase 13.1: tudo só da EMPRESA ATUAL — o banco limpa só ela, devolve só os logins sem
+// vínculo com outra empresa e o id da empresa; aqui saem só a pasta dela (e, na empresa
+// nº 1, os arquivos antigos, que ficavam sem pasta de empresa).
 // A chave service_role só existe aqui no servidor do Supabase.
 //
 // Corpo: { "confirmacao": "Nome da empresa", "apagar_estrutura"?: boolean }
@@ -29,6 +32,9 @@ function cabecalhos(origem: string | null) {
 }
 
 const BUCKET = 'documentos';
+// Pastas de antes da 13.1 (sem a pasta da empresa): são da empresa nº 1
+const EMPRESA_ANTIGA = 'emp-0001';
+const PASTAS_ANTIGAS = ['usuarios', 'termos', 'ativos', 'contratos', 'faturas', 'pedidos'];
 
 /** Todos os arquivos do bucket (as pastas são percorridas; teto de segurança de 20 mil) */
 async function listarTudo(admin: SupabaseClient, pasta = '', acumulado: string[] = []): Promise<string[]> {
@@ -91,7 +97,15 @@ Deno.serve(async (req) => {
   // 3) Arquivos de teste
   let arquivos = 0;
   let falhaArquivos = false;
-  const caminhos = await listarTudo(admin);
+  const empresa = String((resultado as { empresa?: unknown })?.empresa || '');
+  const caminhos: string[] = [];
+  if (empresa) {
+    for (const pasta of [empresa, ...(empresa === EMPRESA_ANTIGA ? PASTAS_ANTIGAS : [])]) {
+      await listarTudo(admin, pasta, caminhos);
+    }
+  } else {
+    falhaArquivos = true; // sem a empresa, nenhum arquivo é apagado
+  }
   for (let i = 0; i < caminhos.length; i += 100) {
     const lote = caminhos.slice(i, i + 100);
     const { error } = await admin.storage.from(BUCKET).remove(lote);
