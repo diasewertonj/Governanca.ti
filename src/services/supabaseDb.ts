@@ -2010,6 +2010,10 @@ export const formatarTamanho = (bytes: number) =>
 // Fase 13.1: cada empresa tem a sua pasta no Storage (<empresa>/ativos/..., <empresa>/termos/...).
 // Os arquivos antigos (sem a pasta) continuam valendo para a empresa nº 1.
 let pastaEmpresa: Promise<string> | null = null;
+/** 13.2: ao trocar de empresa, a próxima gravação de arquivo relê a pasta */
+export function esquecerEmpresaAtual() {
+  pastaEmpresa = null;
+}
 async function pastaDaEmpresa(): Promise<string> {
   if (!supabase) return '';
   if (!pastaEmpresa) {

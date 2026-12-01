@@ -42,6 +42,7 @@ const RhProcessesView = lazy(() => import('./components/rh/RhProcessesView.tsx')
 const TermsView = lazy(() => import('./components/terms/TermsView.tsx').then((m) => ({ default: m.TermsView })));
 const RhInicioView = lazy(() => import('./components/rh/RhInicioView.tsx').then((m) => ({ default: m.RhInicioView })));
 const LembretesView = lazy(() => import('./components/lembretes/LembretesView.tsx').then((m) => ({ default: m.LembretesView })));
+const EmpresasView = lazy(() => import('./components/settings/EmpresasView.tsx').then((m) => ({ default: m.EmpresasView })));
 const SettingsView = lazy(() => import('./components/settings/SettingsView.tsx').then((m) => ({ default: m.SettingsView })));
 const MyAssetsView = lazy(() => import('./components/collaborators/MyAssetsView.tsx').then((m) => ({ default: m.MyAssetsView })));
 const MyTicketsView = lazy(() => import('./components/servicedesk/MyTicketsView.tsx').then((m) => ({ default: m.MyTicketsView })));
@@ -71,6 +72,10 @@ const Carregando = () => (
   </div>
 );
 
+// 13.2: a tela aberta continua a mesma depois de trocar de empresa (se o papel lá permitir)
+let vistaAberta = 'dashboard';
+let vistaAposTroca: string | null = null;
+
 function MainApp() {
   const {
     currentUser,
@@ -95,10 +100,11 @@ function MainApp() {
     processoItens,
     tickets,
     refreshSupabaseData,
+    souAdminDaConta,
   } = useApp();
   const { podePedirCompra, ehGestor } = useCompras();
 
-  const [viewSolicitada, setCurrentView] = useState<string>('dashboard');
+  const [viewSolicitada, setCurrentView] = useState<string>(() => vistaAposTroca || 'dashboard');
   const [showNewTicketModal, setShowNewTicketModal] = useState(false);
   // Fase 10: chamado aberto pelo painel do equipamento já vem com ele escolhido
   const [ativoNovoChamado, setAtivoNovoChamado] = useState<string | undefined>();
@@ -142,7 +148,10 @@ function MainApp() {
 
   // RBAC de interface: a tela exibida é calculada a partir do papel (sem efeito
   // e sem renderização extra). A proteção real está no banco (RLS das Fases 0-1).
-  const currentView = vistaPermitida(currentRole, viewSolicitada, { pedeCompra: podePedirCompra, gestor: ehGestor });
+  const currentView = vistaPermitida(currentRole, viewSolicitada, { pedeCompra: podePedirCompra, gestor: ehGestor, adminConta: souAdminDaConta });
+  useEffect(() => {
+    vistaAberta = currentView;
+  }, [currentView]);
 
   // Fase 5: trocar de tela com alterações não salvas pede confirmação
   // Seção 9.2: com a tela de um processo aberta, o menu volta para a tela escolhida
@@ -252,6 +261,7 @@ function MainApp() {
           {currentView === 'terms' && <TermsView />}
           {currentView === 'lembretes' && <LembretesView />}
           {currentView === 'settings' && <SettingsView />}
+          {currentView === 'empresas' && <EmpresasView />}
           {currentView === 'pedidos_compra' && <PedidosCompraView />}
           {currentView === 'conferencia' && <ConferenciaView />}
           {currentView === 'my_assets' && (
@@ -336,8 +346,14 @@ function MainApp() {
 }
 
 export default function App() {
+  // Trocar de empresa monta de novo todos os contextos: dados, recursos, compras e notificações
+  const [empresaVersao, setEmpresaVersao] = useState(0);
+  const aoTrocarEmpresa = useCallback(() => {
+    vistaAposTroca = vistaAberta;
+    setEmpresaVersao((v) => v + 1);
+  }, []);
   return (
-    <AppProvider>
+    <AppProvider key={empresaVersao} aoTrocarEmpresa={aoTrocarEmpresa}>
       <RecursosProvider>
         <ComprasProvider>
           <NotificacoesProvider>

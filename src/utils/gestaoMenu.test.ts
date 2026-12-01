@@ -74,3 +74,15 @@ describe('menu da seção 17 (Financeiro × Gestão de T.I.)', () => {
     }
   });
 });
+
+describe('13.2: Administração › Empresas', () => {
+  it('só o administrador da conta vê Empresas, dentro de Administração', () => {
+    const admin = menuDoPapel('ti_admin', { adminConta: true }).find((g) => g.titulo === 'Administração');
+    expect(admin?.itens.map((i) => i.vista)).toEqual(['implantacao', 'settings', 'empresas']);
+    expect(vistasDoPapel('ti_admin')).not.toContain('empresas');
+  });
+  it('administrador da conta com outro papel na empresa atual ainda vê Empresas', () => {
+    expect(vistasDoPapel('ti_suporte', { adminConta: true })).toContain('empresas');
+    expect(vistasDoPapel('ti_suporte')).not.toContain('empresas');
+  });
+});

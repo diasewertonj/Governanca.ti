@@ -33,7 +33,9 @@ import {
   RefreshCw,
   ChevronUp,
   Pencil,
+  Building2,
 } from 'lucide-react';
+import { AcessoOutrasEmpresas } from './AcessoOutrasEmpresas.tsx';
 
 const ROTULO_PAPEL: Record<UserRole, string> = {
   ti_admin: 'Administrador de T.I.',
@@ -115,9 +117,12 @@ export const SettingsView: React.FC = () => {
     isSupabaseConnected,
     supabaseHealth,
     refreshSupabaseData,
+    souAdminDaConta,
   } = useApp();
 
   const [activeTab, setActiveTab] = useState<Aba>('empresa');
+  // 13.2: acesso de uma pessoa a outras empresas da conta
+  const [acessoDe, setAcessoDe] = useState<Employee | null>(null);
   const [resetConfirmText, setResetConfirmText] = useState('');
   const [showResetModal, setShowResetModal] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
@@ -964,6 +969,7 @@ export const SettingsView: React.FC = () => {
                         <th>Setor / cargo</th>
                         <th>Papel atual</th>
                         <th className="num">Alterar nível de acesso</th>
+                        {souAdminDaConta && <th className="num">Outras empresas</th>}
                       </tr>
                     </thead>
                     <tbody>
@@ -1017,6 +1023,18 @@ export const SettingsView: React.FC = () => {
                                   <option value="colaborador">Colaborador Padrão (Sem Acesso de Gestão)</option>
                                 </select>
                               </td>
+                              {souAdminDaConta && (
+                                <td data-label="Outras empresas" className="num whitespace-nowrap">
+                                  {emp.temLogin && emp.status !== 'desligado' ? (
+                                    <button type="button" onClick={() => setAcessoDe(emp)} className="btn btn-sm btn-secundario">
+                                      <Building2 />
+                                      Acesso a empresas
+                                    </button>
+                                  ) : (
+                                    <span className="texto-aux">{emp.status === 'desligado' ? 'Desligado' : 'Sem login'}</span>
+                                  )}
+                                </td>
+                              )}
                             </tr>
                           );
                         })}
@@ -1024,6 +1042,12 @@ export const SettingsView: React.FC = () => {
                   </table>
               </div>
             </>
+          )}
+
+          {acessoDe && (
+            <Janela titulo={`Acesso a empresas · ${acessoDe.nome}`} subtitulo="Empresas da conta em que a pessoa entra com o mesmo login" icone={<Building2 />} onFechar={() => setAcessoDe(null)}>
+              <AcessoOutrasEmpresas colaboradorId={acessoDe.id} nome={acessoDe.nome} semTitulo />
+            </Janela>
           )}
 
           {/* Seção 30: pedidos do formulário da landing page */}

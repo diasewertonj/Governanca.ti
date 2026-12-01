@@ -147,7 +147,9 @@ import {
   encerrarManutencaoDb,
   baixarAtivoDb,
   estornarBaixaDb,
+  esquecerEmpresaAtual,
 } from '../services/supabaseDb.ts';
+import { minhasEmpresas, souAdminConta, trocarEmpresaDb, type EmpresaDoLogin } from '../services/empresasDb.ts';
 import { CATALOGO_PADRAO } from '../utils/processos.ts';
 import { abrirProcessoEmJanela, processoDestaJanela } from '../utils/janelaProcesso.ts';
 import { erroCancelarTermo } from '../utils/termos.ts';
@@ -312,6 +314,16 @@ interface AppContextType {
   // Fase 5: alterações não salvas
   registrarPendencias: (origem: string, itens: string[]) => void;
   podeDescartarPendencias: () => Promise<boolean>;
+
+  // Fase 13.2: várias empresas
+  /** Empresas ativas do login (o seletor aparece com 2 ou mais) */
+  empresas: EmpresaDoLogin[];
+  /** Administrador da conta: Administração › Empresas e acesso a outras empresas */
+  souAdminDaConta: boolean;
+  /** Troca a empresa ativa (pede confirmação se houver alteração não salva) e relê tudo */
+  trocarEmpresa: (empresaId: string) => Promise<boolean>;
+  /** Relê a lista do seletor (depois de criar empresa ou conceder acesso) */
+  recarregarEmpresas: () => Promise<void>;
 
   // Ações de Termos
   // Assíncrono: o código (#TR-AAAA-NNNN) vem do banco. Devolve null se falhar.
@@ -482,7 +494,7 @@ function parseStoredOrNull<T>(key: string, isDemoDetector?: (data: T) => boolean
   }
 }
 
-export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?: () => void }> = ({ children, aoTrocarEmpresa }) => {
   // Quando conectado ao Supabase, a base de produção inicia ZERADA (limpa)!
   // Apenas em modo offline/sem chaves o sistema carrega os dados de teste (INITIAL_*).
   const isProduction = isSupabaseConfigured;
@@ -547,6 +559,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Usuário Supabase real e Usuário corporativo
   const [supabaseUser, setSupabaseUser] = useState<SupabaseAuthUser | null>(null);
   const [supabaseHealth, setSupabaseHealth] = useState<SupabaseHealthStatus | null>(null);
+  // Fase 13.2: empresas do login e troca de empresa
+  const [empresas, setEmpresas] = useState<EmpresaDoLogin[]>([]);
+  const [souAdminDaConta, setSouAdminDaConta] = useState(false);
+  const recarregarEmpresas = async () => {
+    if (!isSupabaseConfigured) return;
+    const [lista, admin] = await Promise.all([minhasEmpresas(), souAdminConta()]);
+    setEmpresas(lista);
+    setSouAdminDaConta(admin);
+  };
   // Em produção, a tela fica em "carregando" até o Supabase dizer se há sessão
   const [authLoading, setAuthLoading] = useState<boolean>(isSupabaseConfigured);
   const [authError, setAuthError] = useState<string | null>(null);
@@ -775,6 +796,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const lista = await loadDataFromSupabase();
         if (!ativo) return;
         const perfil = vincularUsuarioComColaborador(authUser, lista || []);
+        if (perfil) void recarregarEmpresas();
         if (!perfil) {
           // Login válido, mas sem perfil liberado: encerra a sessão e mostra o motivo
           await signOutSupabase();
@@ -989,6 +1011,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const itensPendentes = Object.values(pendencias).flat();
   const podeDescartarPendencias = () => confirmarDescarte(itensPendentes);
+
+  const trocarEmpresa = async (empresaId: string) => {
+    if (empresas.find((e) => e.atual)?.id === empresaId) return true;
+    if (!(await podeDescartarPendencias())) return false;
+    try {
+      await trocarEmpresaDb(empresaId);
+    } catch (err) {
+      setDbErro(`Não foi possível trocar de empresa: ${mensagemDeErro(err)}`);
+      return false;
+    }
+    esquecerEmpresaAtual();
+    // Relê tudo do zero (as alterações não salvas, já descartadas, somem junto): o App monta de novo os contextos (dados, recursos, compras e notificações)
+    if (aoTrocarEmpresa) aoTrocarEmpresa();
+    else window.location.reload();
+    return true;
+  };
 
   useEffect(() => {
     if (itensPendentes.length === 0) return;
@@ -3136,6 +3174,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         eventosSla,
         registrarPendencias,
         podeDescartarPendencias,
+        empresas,
+        souAdminDaConta,
+        trocarEmpresa,
+        recarregarEmpresas,
         createTerm,
         markTermSigned,
         updateSettings,
