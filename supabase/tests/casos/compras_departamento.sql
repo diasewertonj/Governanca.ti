@@ -133,6 +133,32 @@ select harness.rodar('compras', 'K1 kit teclado + mouse: duas peças por unidade
   end $x$$q$);
 select harness.rodar('compras', 'K2 kit com uma peça só é recusado', 'erro: Informe o patrimônio de cada unidade de "Kit teclado + mouse Logitech MK120" (2 patrimônio(s))', :'sup', 'authenticated',
   $q$select public.receber_pedido('pcd-kit', '{"ativos":[{"item_id":"pdi-kit","tag":"#K-0101"},{"item_id":"pdi-nb","tag":"#K-0200"}]}')$q$);
+select harness.rodar('compras', 'K3 conferência: configuração, garantia, sistema e dados fiscais corrigidos gravados no ativo e no pedido', 'ok', :'sup', 'authenticated',
+  $q$do $x$ begin
+    perform public.receber_pedido('pcd-kit', '{"numero_nf":"4567","nf_chave":"3526 1112 3456 7800 0199 5500 1000 0001 2310 0000 1234",
+      "data_compra":"2026-11-20","fornecedor":"Loja Conferida","localizacao":"Estoque de T.I.","ativos":[
+      {"item_id":"pdi-kit","tag":"#K-0101","nome":"Teclado Logitech MK120","tipo_equipamento":"Teclado"},
+      {"item_id":"pdi-kit","tag":"#K-0102","nome":"Mouse Logitech MK120","tipo_equipamento":"Mouse"},
+      {"item_id":"pdi-nb","tag":"#K-0200","serial_number":"SN-NB-1","nome":"Notebook Dell Vostro 2501","marca":"Dell","modelo":"Vostro 2501",
+       "tipo_equipamento":"Notebook","data_garantia":"2027-11-20","sistema_operacional":"Windows 11 Pro 64-bit","valor_compra":"4800.50",
+       "custom_fields":{"processador":"Intel Core i5-1135G7","processadorFabricante":"Intel","memoriaRam":"16","armazenamento":"SSD 512 GB","tela":"15,6\"","vazio":" "}}]}');
+    perform harness.espera($s$select 1 from public.ativos where tag = '#K-0200' and nome = 'Notebook Dell Vostro 2501' and modelo = 'Vostro 2501'
+      and serial_number = 'SN-NB-1' and sistema_operacional = 'Windows 11 Pro 64-bit' and localizacao_fisica = 'Estoque de T.I.'
+      and fiscal ->> 'dataGarantia' = '2027-11-20' and fiscal ->> 'dataAquisicao' = '2026-11-20' and fiscal ->> 'numeroNF' = '4567'
+      and fiscal ->> 'chaveAcesso44' = '35261112345678000199550010000001231000001234' and (fiscal ->> 'valorCompra')::numeric = 4800.50
+      and fiscal ->> 'fornecedor' = 'Loja Conferida'
+      and custom_fields ->> 'processador' = 'Intel Core i5-1135G7' and custom_fields ->> 'memoriaRam' = '16'
+      and custom_fields ->> 'tela' = '15,6"' and custom_fields ->> 'tipoEquipamento' = 'Notebook' and not custom_fields ? 'vazio'$s$, 1);
+    perform harness.espera($s$select 1 from public.ativos where tag = '#K-0101' and (fiscal ->> 'valorCompra')::numeric = 120 and fiscal ->> 'dataGarantia' = ''
+      and sistema_operacional is null$s$, 1);
+    perform harness.espera($s$select 1 from public.pedidos_compra where id = 'pcd-kit' and status = 'recebido' and numero_nf = '4567'
+      and nf_chave like '3526%' and data_compra = '2026-11-20'$s$, 1);
+  end $x$$q$);
+select harness.rodar('compras', 'K4 chave da NF-e corrigida no recebimento precisa de 44 dígitos', 'erro: A chave da NF-e tem 44 dígitos', :'sup', 'authenticated',
+  $q$select public.receber_pedido('pcd-kit', '{"nf_chave":"123","ativos":[{"item_id":"pdi-kit","tag":"#K-0101"},{"item_id":"pdi-kit","tag":"#K-0102"},{"item_id":"pdi-nb","tag":"#K-0200"}]}')$q$);
+select harness.rodar('compras', 'K5 garantia que termina antes da compra é recusada', 'erro: A garantia de "Notebook Dell Latitude" termina antes da data da compra', :'sup', 'authenticated',
+  $q$select public.receber_pedido('pcd-kit', '{"data_compra":"2026-11-20","ativos":[{"item_id":"pdi-kit","tag":"#K-0101"},{"item_id":"pdi-kit","tag":"#K-0102"},
+    {"item_id":"pdi-nb","tag":"#K-0200","data_garantia":"2026-01-01"}]}')$q$);
 select harness.rodar('compras', 'C7 T.I. recebe e o equipamento entra com a chave da NF', 'ok', :'sup', 'authenticated',
   $q$do $x$ begin
     perform set_config('app.operacao_pedido', 'sim', true);

@@ -1,8 +1,18 @@
 // Item do pedido de compra com a mesma lógica do cadastro de ativos: um campo "Tipo" só
 // (equipamento por tipo, acessório do estoque, licença ou serviço), descrição montada com
 // tipo + marca + modelo e kit teclado + mouse recebido como duas peças.
-import type { AssetCategory, ItemPedido, TipoItemPedido } from '../types/index.ts';
-import { CPU_LINHAS, MEMORIA_TAMANHOS, TIPOS_EQUIPAMENTO, ehTipoKit } from './especificacoes.ts';
+import type { Asset, AssetCategory, ItemPedido, TipoItemPedido } from '../types/index.ts';
+import {
+  CHAVE,
+  CPU_FABRICANTES,
+  CPU_LINHAS,
+  MEMORIA_TAMANHOS,
+  MEMORIA_TIPOS,
+  TIPOS_EQUIPAMENTO,
+  ehTipoKit,
+  gravarEspecificacoes,
+  lerEspecificacoes,
+} from './especificacoes.ts';
 import { normalizar } from './processos.ts';
 
 export interface OpcaoTipoItem {
@@ -106,3 +116,66 @@ export function montarEspecItem(campos: Record<string, string>): string {
 
 /** Total de patrimônios que um item de equipamento gera ao ser recebido */
 export const patrimoniosDoItem = (i: Pick<ItemPedido, 'descricao' | 'marca' | 'modelo' | 'quantidade'>) => i.quantidade * pecasDoItemPedido(i).length;
+
+// -----------------------------------------------------------------------------
+// Seção 36 · Recebimento com conferência
+// -----------------------------------------------------------------------------
+
+/**
+ * Configuração conferida no recebimento ("Processador", "Memória", "Armazenamento", "Tela")
+ * nas mesmas chaves do cadastro de ativo (customFields). O texto digitado é mantido;
+ * as partes (fabricante, linha, GB) entram quando dá para reconhecer.
+ */
+export function customFieldsDaConfig(config: Record<string, string>, tipo = ''): Record<string, string> {
+  const proc = (config.Processador || '').trim();
+  const mem = (config['Memória'] || '').trim();
+  const disco = (config.Armazenamento || '').trim();
+  const tela = (config.Tela || '').trim();
+  let procCompleto = proc;
+  if (proc && !CPU_FABRICANTES.some((f) => new RegExp(`\\b${f}\\b`, 'i').test(proc))) {
+    const p = normalizar(proc);
+    const fab = Object.entries(CPU_LINHAS).find(([, linhas]) => linhas.some((l) => p.startsWith(normalizar(l))))?.[0];
+    if (fab) procCompleto = `${fab} ${proc}`;
+  }
+  const e = lerEspecificacoes({ [CHAVE.processador]: procCompleto, [CHAVE.armazenamento]: disco });
+  e.tipo = tipo.trim() || undefined;
+  const m = /^(\d+)\s*GB\s*(.*)$/i.exec(mem);
+  if (m) {
+    e.memoriaGb = m[1];
+    e.memoriaTipo = MEMORIA_TIPOS.find((t) => t.toLowerCase() === m[2].trim().toLowerCase());
+  }
+  // "SSD" sem NVMe ou SATA: não inventa o tipo
+  if (/ssd/i.test(disco) && !/nvme|sata/i.test(disco)) e.discoTipo = undefined;
+  const out = gravarEspecificacoes({}, e);
+  if (disco) out[CHAVE.armazenamento] = disco;
+  if (mem && !m) out[CHAVE.memoriaGb] = mem;
+  if (tela) out.tela = tela;
+  return out;
+}
+
+/** O nome não traz a marca e o modelo informados ("Notebook Gamer Alienware 15" com Dell Vostro 2501) */
+export function nomeDivergente(nome: string, marca: string, modelo: string): boolean {
+  const n = normalizar(nome);
+  const ma = normalizar(marca.trim());
+  const mo = normalizar(modelo.trim());
+  if (!n.trim() || !ma || !mo) return false;
+  return !n.includes(ma) || !n.includes(mo);
+}
+
+/** Tipo do equipamento pelo começo do nome ("Notebook Gamer…" → "Notebook") */
+export function tipoDoNome(nome: string, categoria: AssetCategory = 'hardware'): string {
+  const n = normalizar(nome);
+  return [...(TIPOS_EQUIPAMENTO[categoria] || [])].sort((a, b) => b.length - a.length).find((t) => t !== 'Outro' && n.startsWith(normalizar(t))) || '';
+}
+
+/** Garantia de um ativo igual (mesma marca e modelo) já no inventário, em meses */
+export function garantiaDeAtivoIgual(ativos: Asset[], marca: string, modelo: string): { meses: number; tag: string } | undefined {
+  const igual = (x: string, y: string) => x.trim().toLowerCase() === y.trim().toLowerCase();
+  if (!marca.trim() || !modelo.trim()) return undefined;
+  const a = ativos
+    .filter((x) => igual(x.marca || '', marca) && igual(x.modelo || '', modelo) && x.fiscal?.dataAquisicao && x.fiscal?.dataGarantia)
+    .sort((x, y) => (y.fiscal?.dataAquisicao || '').localeCompare(x.fiscal?.dataAquisicao || ''))[0];
+  if (!a?.fiscal) return undefined;
+  const meses = Math.round((new Date(`${a.fiscal.dataGarantia}T00:00:00`).getTime() - new Date(`${a.fiscal.dataAquisicao}T00:00:00`).getTime()) / (1000 * 60 * 60 * 24 * 30.44));
+  return meses > 0 ? { meses, tag: a.tag } : undefined;
+}

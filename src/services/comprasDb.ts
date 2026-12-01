@@ -440,9 +440,27 @@ export async function registrarCompraDb(id: string, d: DadosCompra): Promise<str
 export interface DadosRecebimento {
   localizacao: string;
   /** Kit teclado + mouse: duas linhas por unidade (nome de cada peça) */
-  ativos: { itemId: string; tag: string; serial?: string; marca?: string; modelo?: string; nome?: string; tipoEquipamento?: string }[];
+  ativos: {
+    itemId: string;
+    tag: string;
+    serial?: string;
+    marca?: string;
+    modelo?: string;
+    nome?: string;
+    tipoEquipamento?: string;
+    /** Seção 36: configuração conferida (chaves do cadastro de ativo), garantia, sistema e valor pago */
+    customFields?: Record<string, string>;
+    dataGarantia?: string;
+    sistemaOperacional?: string;
+    valorCompra?: number;
+  }[];
   /** Seção 14: acessórios sem item de estoque que viram item novo */
   criarEstoque?: string[];
+  /** Seção 36: dados fiscais conferidos no recebimento (vazio = como no registro da compra) */
+  numeroNf?: string;
+  nfChave?: string;
+  dataCompra?: string;
+  fornecedor?: string;
 }
 
 export async function receberPedidoDb(id: string, d: DadosRecebimento) {
@@ -453,7 +471,15 @@ export async function receberPedidoDb(id: string, d: DadosRecebimento) {
       p_dados: {
         localizacao: d.localizacao,
         criar_estoque: d.criarEstoque || [],
+        numero_nf: d.numeroNf || '',
+        nf_chave: d.nfChave || '',
+        data_compra: d.dataCompra || '',
+        fornecedor: d.fornecedor || '',
         ativos: d.ativos.map((a) => ({
+          custom_fields: a.customFields || {},
+          data_garantia: a.dataGarantia || '',
+          sistema_operacional: a.sistemaOperacional || '',
+          valor_compra: a.valorCompra ?? '',
           item_id: a.itemId,
           tag: a.tag,
           serial_number: a.serial || '',

@@ -9,7 +9,7 @@ import { Ban, Check, ExternalLink, PackageCheck, Pencil, Send, ShoppingCart, X }
 import { useApp } from '../../context/AppContext.tsx';
 import { useCompras } from '../../context/ComprasContext.tsx';
 import { useOrcamentoAtual } from '../gestao/useGestao.ts';
-import type { FormaAprovacao, FormaPagamento, PedidoCompra } from '../../types/index.ts';
+import type { AssetCategory, FormaAprovacao, FormaPagamento, PedidoCompra } from '../../types/index.ts';
 import { ROTULO_CATEGORIA, ROTULO_FORMA_PAGAMENTO, brl } from '../../utils/financeiro.ts';
 import {
   ROTULO_FORMA_APROVACAO,
@@ -25,7 +25,19 @@ import {
   valorDoPedido,
 } from '../../utils/compras.ts';
 import { proximasTags } from '../../utils/patrimonio.ts';
-import { patrimoniosDoItem, pecasDoItemPedido, tipoEquipDoItem } from '../../utils/itemPedido.ts';
+import {
+  camposEspec,
+  customFieldsDaConfig,
+  descricaoSugerida,
+  garantiaDeAtivoIgual,
+  lerEspecItem,
+  nomeDivergente,
+  patrimoniosDoItem,
+  pecasDoItemPedido,
+  tipoDoNome,
+  tipoEquipDoItem,
+} from '../../utils/itemPedido.ts';
+import { SISTEMAS_OPERACIONAIS, ehSmartphone, fabricantesDaCategoria, garantiaSugerida, serieOpcional, soSugerido } from '../../utils/especificacoes.ts';
 import { formatDate } from '../../utils/formatters.ts';
 import { Dado, DadoLinha, Janela } from '../ui/Janela.tsx';
 import { CampoMoeda } from '../ui/Campos.tsx';
@@ -659,14 +671,34 @@ const FormCompra: React.FC<{ pedido: PedidoCompra; onClose: () => void }> = ({ p
   );
 };
 
-/** Recebido: patrimônio de cada equipamento (sugerido), local; estoque e assentos automáticos */
+interface LinhaRecebimento {
+  chave: string;
+  itemId: string;
+  categoria: AssetCategory;
+  tipoEquipamento: string;
+  tag: string;
+  serial: string;
+  marca: string;
+  modelo: string;
+  nome: string;
+}
+
+/** Campos de configuração conferidos por item: computador e celular completos; monitor só a tela */
+const camposConfigDoItem = (categoria: AssetCategory, tipo: string) =>
+  categoria === 'hardware' ? camposEspec(false) : ehSmartphone(categoria, tipo) ? camposEspec(true) : /monitor/i.test(tipo) ? camposEspec(false).filter((c) => c.chave === 'Tela') : [];
+
+/**
+ * Seção 36 · Recebido com conferência: cada unidade (patrimônio, série, marca, modelo e nome),
+ * cada item (configuração, garantia, sistema e valor pago) e o pedido (NF, chave, data,
+ * fornecedor e local), com alerta de nome divergente e resumo do que será gravado.
+ */
 const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: () => void }> = ({ pedido: p, onClose }) => {
-  const { assets, licenses } = useApp();
+  const { assets, licenses, fornecedores } = useApp();
   const { receberPedido } = useCompras();
   const equipamentos = p.itens.filter((i) => i.tipo === 'equipamento');
   // Kit teclado + mouse: cada unidade vira duas peças, cada uma com seu patrimônio (tags seguidas)
   const totalUnidades = equipamentos.reduce((s, i) => s + patrimoniosDoItem(i), 0);
-  const [linhas, setLinhas] = useState(() => {
+  const [linhas, setLinhas] = useState<LinhaRecebimento[]>(() => {
     const tags = proximasTags(assets, totalUnidades);
     let n = 0;
     return equipamentos.flatMap((i) => {
@@ -676,26 +708,81 @@ const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: () => void }> =
         pecas.map((peca, j) => ({
           chave: `${i.id}-${k}-${j}`,
           itemId: i.id,
-          descricao: peca || i.descricao,
-          nome: peca || undefined,
+          categoria: i.categoriaAtivo || 'hardware',
           tipoEquipamento: peca ? peca.split(' ')[0] : tipoEquip,
           tag: tags[n++],
           serial: '',
           marca: i.marca || '',
           modelo: i.modelo || '',
+          nome: peca || i.descricao,
         }))
       ).flat();
     });
   });
-  const [localizacao, setLocalizacao] = useState('Almoxarifado T.I.');
+  const mudarLinha = (chave: string, campo: keyof LinhaRecebimento, valor: string) => setLinhas((ls) => ls.map((x) => (x.chave === chave ? { ...x, [campo]: valor } : x)));
+
+  // Dados do pedido (uma vez só), vindos do registro da compra
+  const [numeroNf, setNumeroNf] = useState(p.numeroNf || '');
+  const [nfChave, setNfChave] = useState(p.nfChave || '');
+  const [dataCompra, setDataCompra] = useState(p.dataCompra || hoje());
+  const [fornecedor, setFornecedor] = useState(fornecedores.find((f) => f.id === p.fornecedorId)?.nome || p.lojaCompra || '');
+  const [localizacao, setLocalizacao] = useState('Estoque de T.I.');
+
+  // Por item: configuração, garantia (null = sugerida), sistema (null = sugerido) e valor pago por unidade
+  const [config, setConfig] = useState<Record<string, Record<string, string>>>(() =>
+    Object.fromEntries(
+      equipamentos.map((i) => {
+        const lido = lerEspecItem(i.especificacao);
+        const campos = camposConfigDoItem(i.categoriaAtivo || 'hardware', tipoEquipDoItem(i) || i.descricao);
+        return [i.id, Object.fromEntries(campos.map((c) => [c.chave, lido[c.chave] || '']))];
+      })
+    )
+  );
+  const [garantiaManual, setGarantiaManual] = useState<Record<string, string>>({});
+  const [soManual, setSoManual] = useState<Record<string, string>>({});
+  const [valores, setValores] = useState<Record<string, number | undefined>>(() => Object.fromEntries(equipamentos.map((i) => [i.id, i.valorUnitario])));
+
   const [erro, setErro] = useState('');
+  const [tentou, setTentou] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const outros = p.itens.filter((i) => i.tipo !== 'equipamento');
   // Seção 14: acessório sem item de estoque vira item novo (marcado por padrão)
   const [criarEstoque, setCriarEstoque] = useState<string[]>(() => outros.filter((i) => i.tipo === 'acessorio' && !i.estoqueItemId).map((i) => i.id));
 
+  // Sugestões por item: garantia (ativo igual ou 12 meses) e sistema operacional (pela marca)
+  const doItem = equipamentos.map((i) => {
+    const ls = linhas.filter((l) => l.itemId === i.id);
+    const primeira = ls[0];
+    const categoria: AssetCategory = i.categoriaAtivo || 'hardware';
+    const tipo = tipoEquipDoItem(i) || primeira?.tipoEquipamento || '';
+    const igual = garantiaDeAtivoIgual(assets, primeira?.marca || '', primeira?.modelo || '');
+    const garantiaSug = garantiaSugerida(dataCompra, igual?.meses ?? 12);
+    const temSo = categoria === 'hardware' || ehSmartphone(categoria, tipo);
+    const soSug = temSo ? soSugerido(categoria, tipo, primeira?.marca || '') : '';
+    return {
+      item: i,
+      linhas: ls,
+      categoria,
+      tipo,
+      igual,
+      garantia: garantiaManual[i.id] ?? garantiaSug,
+      garantiaEhSugerida: garantiaManual[i.id] === undefined,
+      temSo,
+      so: soManual[i.id] ?? soSug,
+      campos: camposConfigDoItem(categoria, tipo || i.descricao),
+      marcas: fabricantesDaCategoria(categoria, tipo || i.descricao),
+    };
+  });
+
+  const serieObrigatoria = (l: LinhaRecebimento) => !serieOpcional(l.categoria, l.tipoEquipamento || p.itens.find((i) => i.id === l.itemId)?.descricao || '');
+  const sugestaoNome = (l: LinhaRecebimento) => descricaoSugerida(l.tipoEquipamento || tipoDoNome(l.nome, l.categoria), l.marca, l.modelo);
+  const divergentes = linhas.filter((l) => nomeDivergente(l.nome, l.marca, l.modelo));
+  const faltando = (l: LinhaRecebimento, campo: 'tag' | 'serial' | 'marca' | 'modelo' | 'nome') =>
+    tentou && !l[campo].trim() && (campo !== 'serial' || serieObrigatoria(l));
+  const classeCampo = (falta: boolean) => `campo campo-sm${falta ? ' border-red-400' : ''}`;
+
   const efeitos = [
-    ...(totalUnidades ? [`Cria ${totalUnidades} equipamento(s) disponível(is) em "${localizacao}", com NF, fornecedor e valor da compra`] : []),
+    ...(totalUnidades ? [`Cria ${totalUnidades} equipamento(s) disponível(is) em "${localizacao}", com NF, fornecedor, valor, garantia e configuração conferidos`] : []),
     ...outros.map((i) =>
       i.tipo === 'acessorio'
         ? i.estoqueItemId
@@ -712,15 +799,48 @@ const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: () => void }> =
   ];
 
   const salvar = async () => {
+    setTentou(true);
     if (linhas.some((l) => !l.tag.trim())) return setErro('Informe o patrimônio de cada equipamento.');
+    if (linhas.some((l) => !l.marca.trim() || !l.modelo.trim() || !l.nome.trim())) return setErro('Informe marca, modelo e nome de cada equipamento.');
+    const semSerie = linhas.find((l) => serieObrigatoria(l) && !l.serial.trim());
+    if (semSerie) return setErro(`Informe o número de série de "${semSerie.nome}" (${semSerie.tag}). Só mouse, teclado, fone e webcam podem ficar sem série.`);
+    const chave = nfChave.replace(/\D/g, '');
+    if (chave && chave.length !== 44) return setErro('A chave da NF-e tem 44 dígitos.');
+    if (totalUnidades && !dataCompra) return setErro('Informe a data da compra.');
+    const garantiaAntes = doItem.find((d) => d.garantia && d.garantia < dataCompra);
+    if (garantiaAntes) return setErro(`A garantia de "${garantiaAntes.item.descricao}" termina antes da data da compra.`);
     const ok = await confirmar({
       titulo: `Registrar o recebimento de ${p.codigo}?`,
-      mensagem: `${efeitos.join('.\n')}.\n\nNão dá para desfazer pela tela: ajuste o cadastro, o estoque ou a licença se algo vier errado.`,
+      mensagem: `${efeitos.join('.\n')}.${divergentes.length ? `\n\n${divergentes.length} equipamento(s) com nome diferente da marca e do modelo.` : ''}${totalUnidades && !numeroNf.trim() ? '\n\nSem número da NF: os equipamentos entram sem nota.' : ''}\n\nNão dá para desfazer pela tela: ajuste o cadastro, o estoque ou a licença se algo vier errado.`,
       confirmar: 'Registrar recebimento',
     });
     if (!ok) return;
     setSalvando(true);
-    const r = await receberPedido(p.id, { localizacao: localizacao.trim(), ativos: linhas.map((l) => ({ itemId: l.itemId, tag: l.tag, serial: l.serial, marca: l.marca, modelo: l.modelo, nome: l.nome, tipoEquipamento: l.tipoEquipamento })), criarEstoque });
+    const porItem = Object.fromEntries(doItem.map((d) => [d.item.id, d]));
+    const r = await receberPedido(p.id, {
+      localizacao: localizacao.trim(),
+      numeroNf: numeroNf.trim() || undefined,
+      nfChave: chave || undefined,
+      dataCompra: dataCompra || undefined,
+      fornecedor: fornecedor.trim() || undefined,
+      ativos: linhas.map((l) => {
+        const d = porItem[l.itemId];
+        return {
+          itemId: l.itemId,
+          tag: l.tag.trim(),
+          serial: l.serial.trim(),
+          marca: l.marca.trim(),
+          modelo: l.modelo.trim(),
+          nome: l.nome.trim(),
+          tipoEquipamento: l.tipoEquipamento,
+          customFields: customFieldsDaConfig(config[l.itemId] || {}),
+          dataGarantia: d?.garantia || undefined,
+          sistemaOperacional: d?.temSo ? d.so.trim() || undefined : undefined,
+          valorCompra: valores[l.itemId],
+        };
+      }),
+      criarEstoque,
+    });
     setSalvando(false);
     if (r) setErro(r);
     else onClose();
@@ -730,7 +850,7 @@ const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: () => void }> =
     <Janela
       titulo="Registrar recebimento"
       subtitulo={`${p.codigo} · ${p.titulo}`}
-      tamanho="m"
+      tamanho={totalUnidades ? 'g' : 'm'}
       onFechar={onClose}
       rodape={
         <>
@@ -746,35 +866,157 @@ const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: () => void }> =
       <div className="space-y-4">
         {totalUnidades > 0 && (
           <>
-            <div>
-              <label htmlFor="rec-local" className="rotulo">Onde ficam</label>
-              <input id="rec-local" value={localizacao} onChange={(e) => setLocalizacao(e.target.value)} className="campo" />
-            </div>
-            <fieldset className="space-y-2">
-              <legend className="rotulo">Patrimônio de cada unidade</legend>
-              <p className="ajuda">Patrimônio sugerido em sequência. O número de série pode ficar para depois (fica marcado "a preencher").</p>
-              {linhas.map((l, n) => (
-                <div key={l.chave} className="grid grid-cols-1 gap-2 rounded-lg border border-slate-200 p-2 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_9rem_8rem_8rem_10rem] lg:items-end">
-                  <span className="text-slate-700">{l.descricao}</span>
-                  <div>
-                    <label htmlFor={`rec-tag-${n}`} className="texto-aux">Patrimônio</label>
-                    <input id={`rec-tag-${n}`} value={l.tag} onChange={(e) => setLinhas(linhas.map((x) => (x.chave === l.chave ? { ...x, tag: e.target.value } : x)))} className="campo campo-sm font-mono" />
-                  </div>
-                  <div>
-                    <label htmlFor={`rec-marca-${n}`} className="texto-aux">Marca</label>
-                    <input id={`rec-marca-${n}`} value={l.marca} onChange={(e) => setLinhas(linhas.map((x) => (x.chave === l.chave ? { ...x, marca: e.target.value } : x)))} className="campo campo-sm" />
-                  </div>
-                  <div>
-                    <label htmlFor={`rec-modelo-${n}`} className="texto-aux">Modelo</label>
-                    <input id={`rec-modelo-${n}`} value={l.modelo} onChange={(e) => setLinhas(linhas.map((x) => (x.chave === l.chave ? { ...x, modelo: e.target.value } : x)))} className="campo campo-sm" />
-                  </div>
-                  <div>
-                    <label htmlFor={`rec-serie-${n}`} className="texto-aux">Número de série (opcional)</label>
-                    <input id={`rec-serie-${n}`} value={l.serial} onChange={(e) => setLinhas(linhas.map((x) => (x.chave === l.chave ? { ...x, serial: e.target.value } : x)))} className="campo campo-sm font-mono" />
-                  </div>
+            <section className="cartao space-y-3 p-4">
+              <h3 className="secao-titulo">Dados da compra</h3>
+              <p className="ajuda">Vindos do registro da compra. Corrija aqui o que estiver diferente da nota: vale para todos os equipamentos do pedido.</p>
+              {!numeroNf.trim() && (
+                <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-2 text-amber-900">
+                  Falta o número da NF. Confira a nota que veio com a entrega e informe aqui; sem ela os equipamentos entram sem nota fiscal.
+                </p>
+              )}
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div>
+                  <label htmlFor="rec-nf" className="rotulo">Número da NF</label>
+                  <input id="rec-nf" value={numeroNf} onChange={(e) => setNumeroNf(e.target.value)} className={`campo${!numeroNf.trim() ? ' border-amber-400' : ''}`} />
                 </div>
+                <div className="sm:col-span-2">
+                  <label htmlFor="rec-chave" className="rotulo">Chave de acesso da NF-e (44 dígitos)</label>
+                  <CampoMascara id="rec-chave" tipo="chave_nfe" value={nfChave} onChange={setNfChave} />
+                </div>
+                <div>
+                  <label htmlFor="rec-data" className="rotulo">Data da compra</label>
+                  <input id="rec-data" type="date" value={dataCompra} max={hoje()} onChange={(e) => setDataCompra(e.target.value)} className="campo" />
+                </div>
+                <div className="sm:col-span-2">
+                  <label htmlFor="rec-forn" className="rotulo">Fornecedor</label>
+                  <input id="rec-forn" list="rec-forn-lista" value={fornecedor} onChange={(e) => setFornecedor(e.target.value)} className="campo" />
+                  <datalist id="rec-forn-lista">
+                    {fornecedores.filter((f) => f.ativo).map((f) => (
+                      <option key={f.id} value={f.nome} />
+                    ))}
+                  </datalist>
+                </div>
+                <div className="sm:col-span-2">
+                  <label htmlFor="rec-local" className="rotulo">Onde ficam</label>
+                  <input id="rec-local" value={localizacao} onChange={(e) => setLocalizacao(e.target.value)} className="campo" />
+                </div>
+              </div>
+            </section>
+
+            {doItem.map((d) => (
+              <section key={d.item.id} className="cartao space-y-3 p-4">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <h3 className="secao-titulo">
+                    {d.item.descricao} <span className="font-normal text-slate-500">× {d.item.quantidade}</span>
+                  </h3>
+                  {d.item.especificacao && <span className="texto-aux">Pedido: {d.item.especificacao}</span>}
+                </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  {d.campos.map((c) => (
+                    <div key={c.chave}>
+                      <label htmlFor={`rec-cfg-${d.item.id}-${c.chave}`} className="rotulo">{c.chave}</label>
+                      <input
+                        id={`rec-cfg-${d.item.id}-${c.chave}`}
+                        list={`rec-cfg-lista-${c.chave}`}
+                        value={config[d.item.id]?.[c.chave] || ''}
+                        placeholder={`Ex.: ${c.exemplo}`}
+                        onChange={(e) => setConfig({ ...config, [d.item.id]: { ...config[d.item.id], [c.chave]: e.target.value } })}
+                        className="campo"
+                      />
+                    </div>
+                  ))}
+                  <div>
+                    <label htmlFor={`rec-gar-${d.item.id}`} className="rotulo">Garantia até</label>
+                    <input
+                      id={`rec-gar-${d.item.id}`}
+                      type="date"
+                      value={d.garantia}
+                      min={dataCompra}
+                      onChange={(e) => setGarantiaManual({ ...garantiaManual, [d.item.id]: e.target.value })}
+                      className="campo"
+                    />
+                    {d.garantiaEhSugerida && d.garantia && (
+                      <p className="ajuda">{d.igual ? `Igual ao ${d.igual.tag}: compra + ${d.igual.meses} meses.` : 'Sugerida: compra + 12 meses.'}</p>
+                    )}
+                  </div>
+                  {d.temSo && (
+                    <div>
+                      <label htmlFor={`rec-so-${d.item.id}`} className="rotulo">Sistema operacional</label>
+                      <input id={`rec-so-${d.item.id}`} list="rec-so-lista" value={d.so} onChange={(e) => setSoManual({ ...soManual, [d.item.id]: e.target.value })} className="campo" />
+                    </div>
+                  )}
+                </div>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_10rem] sm:items-center">
+                  <label htmlFor={`rec-val-${d.item.id}`} className="text-slate-700">
+                    Valor pago por unidade
+                  </label>
+                  <CampoMoeda id={`rec-val-${d.item.id}`} className="campo campo-sm" valor={valores[d.item.id]} onMudar={(v) => setValores({ ...valores, [d.item.id]: v })} />
+                </div>
+                <datalist id={`rec-marcas-${d.item.id}`}>
+                  {d.marcas.map((m) => (
+                    <option key={m} value={m} />
+                  ))}
+                </datalist>
+                <fieldset className="space-y-2">
+                  <legend className="rotulo">Cada unidade</legend>
+                  {d.linhas.map((l) => {
+                    const divergente = nomeDivergente(l.nome, l.marca, l.modelo);
+                    const sugestao = sugestaoNome(l);
+                    const obrigatoria = serieObrigatoria(l);
+                    return (
+                      <div key={l.chave} className={`space-y-2 rounded-lg border p-2 ${divergente ? 'border-amber-300 bg-amber-50' : 'border-slate-200'}`}>
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-[8rem_10rem_8rem_9rem_minmax(0,1fr)] lg:items-end">
+                          <div>
+                            <label htmlFor={`rec-tag-${l.chave}`} className="texto-aux">Patrimônio</label>
+                            <input id={`rec-tag-${l.chave}`} value={l.tag} aria-invalid={faltando(l, 'tag')} onChange={(e) => mudarLinha(l.chave, 'tag', e.target.value)} className={`${classeCampo(faltando(l, 'tag'))} font-mono`} />
+                          </div>
+                          <div>
+                            <label htmlFor={`rec-serie-${l.chave}`} className="texto-aux">
+                              {obrigatoria ? 'Número de série' : 'Número de série (opcional)'}
+                            </label>
+                            <input id={`rec-serie-${l.chave}`} value={l.serial} aria-invalid={faltando(l, 'serial')} onChange={(e) => mudarLinha(l.chave, 'serial', e.target.value)} className={`${classeCampo(faltando(l, 'serial'))} font-mono`} />
+                          </div>
+                          <div>
+                            <label htmlFor={`rec-marca-${l.chave}`} className="texto-aux">Marca</label>
+                            <input id={`rec-marca-${l.chave}`} list={`rec-marcas-${d.item.id}`} value={l.marca} aria-invalid={faltando(l, 'marca')} onChange={(e) => mudarLinha(l.chave, 'marca', e.target.value)} className={classeCampo(faltando(l, 'marca'))} />
+                          </div>
+                          <div>
+                            <label htmlFor={`rec-modelo-${l.chave}`} className="texto-aux">Modelo</label>
+                            <input id={`rec-modelo-${l.chave}`} value={l.modelo} aria-invalid={faltando(l, 'modelo')} onChange={(e) => mudarLinha(l.chave, 'modelo', e.target.value)} className={classeCampo(faltando(l, 'modelo'))} />
+                          </div>
+                          <div>
+                            <label htmlFor={`rec-nome-${l.chave}`} className="texto-aux">Nome</label>
+                            <input id={`rec-nome-${l.chave}`} value={l.nome} aria-invalid={faltando(l, 'nome') || divergente} onChange={(e) => mudarLinha(l.chave, 'nome', e.target.value)} className={classeCampo(faltando(l, 'nome'))} />
+                          </div>
+                        </div>
+                        {divergente && (
+                          <p role="status" className="flex flex-wrap items-center gap-2 text-amber-900">
+                            <span>
+                              O nome não bate com {l.marca} {l.modelo}. Sugestão: <span className="font-semibold">{sugestao}</span>.
+                            </span>
+                            <button type="button" onClick={() => mudarLinha(l.chave, 'nome', sugestao)} className="btn btn-sm btn-secundario">
+                              Usar a sugestão
+                            </button>
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })}
+                </fieldset>
+              </section>
+            ))}
+            {[...new Set(doItem.flatMap((d) => d.campos.map((c) => c.chave)))].map((chave) => (
+              <datalist key={chave} id={`rec-cfg-lista-${chave}`}>
+                {[...new Set(doItem.flatMap((d) => d.campos.filter((c) => c.chave === chave).flatMap((c) => c.sugestoes)))].map((s) => (
+                  <option key={s} value={s} />
+                ))}
+              </datalist>
+            ))}
+            <datalist id="rec-so-lista">
+              {SISTEMAS_OPERACIONAIS.map((s) => (
+                <option key={s} value={s} />
               ))}
-            </fieldset>
+            </datalist>
           </>
         )}
         {outros.some((i) => i.tipo === 'acessorio' && !i.estoqueItemId) && (
@@ -790,13 +1032,48 @@ const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: () => void }> =
               ))}
           </fieldset>
         )}
-        <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-slate-700">
-          <p className="font-semibold text-slate-900">O que acontece ao confirmar</p>
-          <ul className="mt-1 list-disc space-y-0.5 pl-4">
-            {efeitos.map((e) => (
-              <li key={e}>{e}</li>
-            ))}
-          </ul>
+        <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-slate-700">
+          {totalUnidades > 0 && (
+            <div className="space-y-2">
+              <p className="font-semibold text-slate-900">O que será gravado</p>
+              <p>
+                NF <span className="font-semibold">{numeroNf.trim() || 'sem número'}</span>
+                {nfChave.replace(/\D/g, '') && ' · com chave da NF-e'} · compra em {formatDate(dataCompra)} · {fornecedor.trim() || 'fornecedor não informado'} · em
+                &quot;{localizacao.trim() || 'Estoque de T.I.'}&quot;
+              </p>
+              <ul className="space-y-1.5">
+                {doItem.flatMap((d) =>
+                  [...new Set(d.linhas.map((l) => l.nome.trim()))].map((nome) => {
+                    const ls = d.linhas.filter((l) => l.nome.trim() === nome);
+                    const cfg = Object.values(config[d.item.id] || {}).filter((v) => v.trim()).join(' · ');
+                    return (
+                      <li key={`${d.item.id}-${nome}`} className={ls.some((l) => nomeDivergente(l.nome, l.marca, l.modelo)) ? 'text-amber-900' : ''}>
+                        <span className="font-semibold text-slate-900">{nome || 'Sem nome'}</span> · {ls.length} un. ·{' '}
+                        <span className="font-mono">{ls.map((l) => l.tag.trim() || 'sem patrimônio').join(', ')}</span> · garantia até{' '}
+                        {d.garantia ? formatDate(d.garantia) : 'não informada'}
+                        {valores[d.item.id] ? ` · ${brl(valores[d.item.id] || 0)} cada` : ''}
+                        {cfg && <span className="block text-slate-600">{cfg}{d.temSo && d.so.trim() ? ` · ${d.so.trim()}` : ''}</span>}
+                        {!cfg && d.temSo && d.so.trim() && <span className="block text-slate-600">{d.so.trim()}</span>}
+                      </li>
+                    );
+                  })
+                )}
+              </ul>
+              {divergentes.length > 0 && (
+                <p className="text-amber-900">
+                  {divergentes.length} equipamento(s) com nome diferente da marca e do modelo (destacados acima).
+                </p>
+              )}
+            </div>
+          )}
+          <div>
+            <p className="font-semibold text-slate-900">O que acontece ao confirmar</p>
+            <ul className="mt-1 list-disc space-y-0.5 pl-4">
+              {efeitos.map((e) => (
+                <li key={e}>{e}</li>
+              ))}
+            </ul>
+          </div>
         </div>
         {erro && (
           <p role="alert" className="erro">
