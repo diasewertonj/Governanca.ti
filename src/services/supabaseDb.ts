@@ -756,12 +756,12 @@ export async function enviarAnexoAtivoDb(
 ): Promise<AnexoAtivo> {
   const erro = validarArquivo(arquivo);
   if (erro) throw new DbError(erro, 'validacao');
-  const caminho = `ativos/${ativoId}/${crypto.randomUUID()}-${nomeSeguro(arquivo.name)}`;
+  const relativo = `ativos/${ativoId}/${crypto.randomUUID()}-${nomeSeguro(arquivo.name)}`;
   const linha: TablesInsert<'ativo_anexos'> = {
     ativo_id: ativoId,
     categoria,
     nome: arquivo.name,
-    caminho,
+    caminho: relativo,
     tipo: arquivo.type,
     tamanho: arquivo.size,
     manutencao_id: vinculo.manutencaoId || null,
@@ -776,7 +776,8 @@ export async function enviarAnexoAtivoDb(
       criado_em: new Date().toISOString(),
     } as LinhaAnexoAtivo);
   }
-  await enviar(caminho, arquivo);
+  const caminho = await enviar(relativo, arquivo);
+  linha.caminho = caminho;
   try {
     const data = await checar(supabase.from('ativo_anexos').insert(linha).select().single());
     return anexoAtivoDeLinha(data as LinhaAnexoAtivo);
@@ -1356,9 +1357,7 @@ export async function enviarAnexoContratoDb(
   if (!supabase) return null;
   const erro = validarArquivo(arquivo);
   if (erro) throw new Error(erro);
-  const caminho = `contratos/${contratoId}/${Date.now()}-${arquivo.name.replace(/[^\w.-]+/g, '_')}`;
-  const { error: errUp } = await supabase.storage.from('documentos').upload(caminho, arquivo);
-  if (errUp) throw errUp;
+  const caminho = await enviar(`contratos/${contratoId}/${Date.now()}-${arquivo.name.replace(/[^\w.-]+/g, '_')}`, arquivo);
   const linha = { contrato_id: contratoId, tipo, descricao: descricao?.trim() || null, arquivo_caminho: caminho };
   const { data, error } = await supabase.from('contrato_anexos').insert(linha).select('*').single();
   if (error) {
@@ -1568,8 +1567,7 @@ export async function gravarArquivoDb(
   if (erro) throw new DbError(erro, 'validacao');
   // Modo demonstração: arquivo só no navegador
   if (!supabase) return URL.createObjectURL(arquivo);
-  const caminho = `${tabela}/${id}/${crypto.randomUUID()}-${nomeSeguro(arquivo.name)}`;
-  await enviar(caminho, arquivo);
+  const caminho = await enviar(`${tabela}/${id}/${crypto.randomUUID()}-${nomeSeguro(arquivo.name)}`, arquivo);
   try {
     await atualizar(tabela, id, { arquivo_caminho: caminho });
   } catch (err) {
@@ -1945,7 +1943,6 @@ export async function saveSettingsDb(st: CompanySettings) {
     supabase
       .from('configuracoes_empresa')
       .upsert({
-        id: 'config_principal',
         razao_social: st.razaoSocial,
         nome_fantasia: st.nomeFantasia,
         cnpj: st.cnpj,
@@ -1966,7 +1963,8 @@ export async function saveSettingsDb(st: CompanySettings) {
         updated_at: new Date().toISOString(),
         // Seção 29: só vão quando preenchidos (funciona antes da migration)
         ...((st.padraoEmail ? { site: st.site?.trim() || null, dominios_email: st.dominiosEmail || [], padrao_email: st.padraoEmail } : {}) as Record<string, unknown>),
-      })
+        // Fase 13.1: uma linha por empresa (empresa_id vem do banco)
+      } as TablesInsert<'configuracoes_empresa'>, { onConflict: 'empresa_id' })
       .select('id')
   );
   if (!data || (data as unknown[]).length === 0) throw new DbError(SEM_PERMISSAO, '42501');
@@ -2009,11 +2007,33 @@ export const nomeDoArquivo = (caminho: string) =>
 export const formatarTamanho = (bytes: number) =>
   bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 
-async function enviar(caminho: string, arquivo: File) {
-  if (!supabase) return;
+// Fase 13.1: cada empresa tem a sua pasta no Storage (<empresa>/ativos/..., <empresa>/termos/...).
+// Os arquivos antigos (sem a pasta) continuam valendo para a empresa nº 1.
+let pastaEmpresa: Promise<string> | null = null;
+async function pastaDaEmpresa(): Promise<string> {
+  if (!supabase) return '';
+  if (!pastaEmpresa) {
+    const cliente = supabase;
+    pastaEmpresa = (async () => {
+      const { data, error } = await cliente.rpc('empresa_atual');
+      if (error || !data) throw new DbError('Não foi possível identificar a empresa para enviar o arquivo.', 'validacao');
+      return String(data);
+    })();
+    pastaEmpresa.catch(() => {
+      pastaEmpresa = null;
+    });
+  }
+  return pastaEmpresa;
+}
+
+/** Sobe o arquivo na pasta da empresa e devolve o caminho gravado (é ele que vai para o banco) */
+async function enviar(caminho: string, arquivo: File): Promise<string> {
+  if (!supabase) return caminho;
+  const final = `${await pastaDaEmpresa()}/${caminho}`;
   await checar(
-    supabase.storage.from(BUCKET).upload(caminho, arquivo, { contentType: arquivo.type, upsert: false })
+    supabase.storage.from(BUCKET).upload(final, arquivo, { contentType: arquivo.type, upsert: false })
   );
+  return final;
 }
 
 /** Anexo de chamado: vai para a pasta da própria pessoa (usuarios/<uid>/...) */
@@ -2032,8 +2052,7 @@ export async function enviarAnexoDb(arquivo: File, authUserId: string | undefine
     // Modo demonstração: arquivo só no navegador
     return { ...base, url: URL.createObjectURL(arquivo) };
   }
-  const caminho = `usuarios/${authUserId}/${crypto.randomUUID()}-${nomeSeguro(arquivo.name)}`;
-  await enviar(caminho, arquivo);
+  const caminho = await enviar(`usuarios/${authUserId}/${crypto.randomUUID()}-${nomeSeguro(arquivo.name)}`, arquivo);
   return { ...base, url: '', caminho };
 }
 
@@ -2048,9 +2067,7 @@ export async function enviarTermoAssinadoDb(termoId: string, arquivo: File): Pro
   const erro = validarArquivo(arquivo);
   if (erro) throw new DbError(erro, 'validacao');
   if (!supabase) return URL.createObjectURL(arquivo);
-  const caminho = `termos/${termoId}/${crypto.randomUUID()}-${nomeSeguro(arquivo.name)}`;
-  await enviar(caminho, arquivo);
-  return caminho;
+  return enviar(`termos/${termoId}/${crypto.randomUUID()}-${nomeSeguro(arquivo.name)}`, arquivo);
 }
 
 /** Fase 11: anexo da cotação (pedidos/<pedido_id>/...; só a T.I. envia); devolve o caminho */
@@ -2058,9 +2075,7 @@ export async function enviarAnexoPedidoDb(pedidoId: string, arquivo: File): Prom
   const erro = validarArquivo(arquivo);
   if (erro) throw new DbError(erro, 'validacao');
   if (!supabase) return URL.createObjectURL(arquivo);
-  const caminho = `pedidos/${pedidoId}/${crypto.randomUUID()}-${nomeSeguro(arquivo.name)}`;
-  await enviar(caminho, arquivo);
-  return caminho;
+  return enviar(`pedidos/${pedidoId}/${crypto.randomUUID()}-${nomeSeguro(arquivo.name)}`, arquivo);
 }
 
 /** Gera um link temporário (5 min) para um arquivo do Storage, respeitando a RLS */

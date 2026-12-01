@@ -14,8 +14,132 @@ export type Database = {
   }
   public: {
     Tables: {
+      contas: {
+        Row: {
+          criada_em: string
+          id: string
+          nome: string
+          plano: string
+          situacao: string
+        }
+        Insert: {
+          criada_em?: string
+          id: string
+          nome: string
+          plano?: string
+          situacao?: string
+        }
+        Update: {
+          criada_em?: string
+          id?: string
+          nome?: string
+          plano?: string
+          situacao?: string
+        }
+        Relationships: []
+      }
+      empresas: {
+        Row: {
+          conta_id: string
+          criada_em: string
+          id: string
+          nome: string
+          situacao: string
+        }
+        Insert: {
+          conta_id: string
+          criada_em?: string
+          id: string
+          nome: string
+          situacao?: string
+        }
+        Update: {
+          conta_id?: string
+          criada_em?: string
+          id?: string
+          nome?: string
+          situacao?: string
+        }
+        Relationships: []
+      }
+      vinculos: {
+        Row: {
+          auth_user_id: string
+          colaborador_id: string | null
+          criado_em: string
+          empresa_id: string
+          papel: string
+        }
+        Insert: {
+          auth_user_id: string
+          colaborador_id?: string | null
+          criado_em?: string
+          empresa_id: string
+          papel: string
+        }
+        Update: {
+          auth_user_id?: string
+          colaborador_id?: string | null
+          criado_em?: string
+          empresa_id?: string
+          papel?: string
+        }
+        Relationships: []
+      }
+      sessao_empresa: {
+        Row: {
+          atualizada_em: string
+          auth_user_id: string
+          empresa_id: string
+        }
+        Insert: {
+          atualizada_em?: string
+          auth_user_id: string
+          empresa_id: string
+        }
+        Update: {
+          atualizada_em?: string
+          auth_user_id?: string
+          empresa_id?: string
+        }
+        Relationships: []
+      }
+      plataforma_admins: {
+        Row: {
+          auth_user_id: string
+          criado_em: string
+        }
+        Insert: {
+          auth_user_id: string
+          criado_em?: string
+        }
+        Update: {
+          auth_user_id?: string
+          criado_em?: string
+        }
+        Relationships: []
+      }
+      contadores: {
+        Row: {
+          empresa_id: string
+          tipo: string
+          valor: number
+        }
+        Insert: {
+          empresa_id: string
+          tipo: string
+          valor?: number
+        }
+        Update: {
+          empresa_id?: string
+          tipo?: string
+          valor?: number
+        }
+        Relationships: []
+      }
       unidades: {
         Row: {
+          empresa_id: string
           id: string
           nome: string
           endereco: string | null
@@ -28,6 +152,7 @@ export type Database = {
           criado_em: string
         }
         Insert: {
+          empresa_id?: string
           id?: string
           nome: string
           endereco?: string | null
@@ -40,6 +165,7 @@ export type Database = {
           criado_em?: string
         }
         Update: {
+          empresa_id?: string
           id?: string
           nome?: string
           endereco?: string | null
@@ -55,6 +181,7 @@ export type Database = {
       }
       contrato_anexos: {
         Row: {
+          empresa_id: string
           id: string
           contrato_id: string
           tipo: string
@@ -64,6 +191,7 @@ export type Database = {
           criado_em: string
         }
         Insert: {
+          empresa_id?: string
           id?: string
           contrato_id: string
           tipo?: string
@@ -73,6 +201,7 @@ export type Database = {
           criado_em?: string
         }
         Update: {
+          empresa_id?: string
           id?: string
           contrato_id?: string
           tipo?: string
@@ -85,6 +214,7 @@ export type Database = {
       }
       linhas_telefonicas: {
         Row: {
+          empresa_id: string
           id: string
           numero: string
           tipo: string
@@ -102,6 +232,7 @@ export type Database = {
           criado_em: string
         }
         Insert: {
+          empresa_id?: string
           id?: string
           numero: string
           tipo?: string
@@ -119,6 +250,7 @@ export type Database = {
           criado_em?: string
         }
         Update: {
+          empresa_id?: string
           id?: string
           numero?: string
           tipo?: string
@@ -139,6 +271,7 @@ export type Database = {
       }
       linha_atribuicoes: {
         Row: {
+          empresa_id: string
           id: string
           linha_id: string
           colaborador_id: string
@@ -148,6 +281,7 @@ export type Database = {
           removido_por: string | null
         }
         Insert: {
+          empresa_id?: string
           id?: string
           linha_id: string
           colaborador_id: string
@@ -157,6 +291,7 @@ export type Database = {
           removido_por?: string | null
         }
         Update: {
+          empresa_id?: string
           id?: string
           linha_id?: string
           colaborador_id?: string
@@ -169,6 +304,7 @@ export type Database = {
       }
       estoque_itens: {
         Row: {
+          empresa_id: string
           id: string
           nome: string
           tipo: string
@@ -185,6 +321,7 @@ export type Database = {
           criado_em: string
         }
         Insert: {
+          empresa_id?: string
           id?: string
           nome: string
           tipo?: string
@@ -201,6 +338,7 @@ export type Database = {
           criado_em?: string
         }
         Update: {
+          empresa_id?: string
           id?: string
           nome?: string
           tipo?: string
@@ -220,6 +358,7 @@ export type Database = {
       }
       estoque_movimentos: {
         Row: {
+          empresa_id: string
           id: string
           item_id: string
           tipo: string
@@ -231,6 +370,7 @@ export type Database = {
           criado_em: string
         }
         Insert: {
+          empresa_id?: string
           id?: string
           item_id: string
           tipo: string
@@ -242,6 +382,7 @@ export type Database = {
           criado_em?: string
         }
         Update: {
+          empresa_id?: string
           id?: string
           item_id?: string
           tipo?: string
@@ -256,6 +397,7 @@ export type Database = {
       }
       cadastro_eventos: {
         Row: {
+          empresa_id: string
           id: number
           entidade: string
           registro: string
@@ -266,6 +408,7 @@ export type Database = {
           em: string
         }
         Insert: {
+          empresa_id?: string
           id?: number
           entidade: string
           registro: string
@@ -276,6 +419,7 @@ export type Database = {
           em?: string
         }
         Update: {
+          empresa_id?: string
           id?: number
           entidade?: string
           registro?: string
@@ -289,6 +433,7 @@ export type Database = {
       }
       ativo_anexos: {
         Row: {
+          empresa_id: string
           ativo_id: string
           baixa_id: string | null
           caminho: string
@@ -302,6 +447,7 @@ export type Database = {
           tipo: string | null
         }
         Insert: {
+          empresa_id?: string
           ativo_id: string
           baixa_id?: string | null
           caminho: string
@@ -315,6 +461,7 @@ export type Database = {
           tipo?: string | null
         }
         Update: {
+          empresa_id?: string
           ativo_id?: string
           baixa_id?: string | null
           caminho?: string
@@ -331,6 +478,7 @@ export type Database = {
       }
       ativo_baixas: {
         Row: {
+          empresa_id: string
           ativo_id: string
           criado_em: string
           criado_por: string | null
@@ -347,6 +495,7 @@ export type Database = {
           valor_venda: number | null
         }
         Insert: {
+          empresa_id?: string
           ativo_id: string
           criado_em?: string
           criado_por?: string | null
@@ -363,6 +512,7 @@ export type Database = {
           valor_venda?: number | null
         }
         Update: {
+          empresa_id?: string
           ativo_id?: string
           criado_em?: string
           criado_por?: string | null
@@ -404,6 +554,7 @@ export type Database = {
       }
       ativos: {
         Row: {
+          empresa_id: string
           categoria: string
           created_at: string
           custodiante_id: string | null
@@ -426,6 +577,7 @@ export type Database = {
           tag: string
         }
         Insert: {
+          empresa_id?: string
           categoria: string
           created_at?: string
           custodiante_id?: string | null
@@ -448,6 +600,7 @@ export type Database = {
           tag: string
         }
         Update: {
+          empresa_id?: string
           categoria?: string
           created_at?: string
           custodiante_id?: string | null
@@ -488,16 +641,19 @@ export type Database = {
       }
       ativos_segredos: {
         Row: {
+          empresa_id: string
           ativo_id: string
           bitlocker_key: string | null
           updated_at: string
         }
         Insert: {
+          empresa_id?: string
           ativo_id: string
           bitlocker_key?: string | null
           updated_at?: string
         }
         Update: {
+          empresa_id?: string
           ativo_id?: string
           bitlocker_key?: string | null
           updated_at?: string
@@ -514,6 +670,7 @@ export type Database = {
       }
       chamado_mensagens: {
         Row: {
+          empresa_id: string
           anexos: Json | null
           autor_id: string
           autor_nome: string
@@ -525,6 +682,7 @@ export type Database = {
           texto: string
         }
         Insert: {
+          empresa_id?: string
           anexos?: Json | null
           autor_id: string
           autor_nome: string
@@ -536,6 +694,7 @@ export type Database = {
           texto: string
         }
         Update: {
+          empresa_id?: string
           anexos?: Json | null
           autor_id?: string
           autor_nome?: string
@@ -571,6 +730,7 @@ export type Database = {
       }
       chamados: {
         Row: {
+          empresa_id: string
           colaborador_id: string | null
           resolucao_causa: string | null
           resolucao_solucao: string | null
@@ -614,6 +774,7 @@ export type Database = {
           titulo: string
         }
         Insert: {
+          empresa_id?: string
           colaborador_id?: string | null
           resolucao_causa?: string | null
           resolucao_solucao?: string | null
@@ -657,6 +818,7 @@ export type Database = {
           titulo: string
         }
         Update: {
+          empresa_id?: string
           colaborador_id?: string | null
           resolucao_causa?: string | null
           resolucao_solucao?: string | null
@@ -732,6 +894,7 @@ export type Database = {
       }
       colaboradores: {
         Row: {
+          empresa_id: string
           auth_user_id: string | null
           avatar_url: string | null
           cargo: string
@@ -748,6 +911,7 @@ export type Database = {
           telefone: string | null
         }
         Insert: {
+          empresa_id?: string
           auth_user_id?: string | null
           avatar_url?: string | null
           cargo: string
@@ -764,6 +928,7 @@ export type Database = {
           telefone?: string | null
         }
         Update: {
+          empresa_id?: string
           auth_user_id?: string | null
           avatar_url?: string | null
           cargo?: string
@@ -798,6 +963,7 @@ export type Database = {
       }
       configuracoes_empresa: {
         Row: {
+          empresa_id: string
           logo_url: string | null
           sla: Json | null
           doc_devolucao: Json
@@ -820,6 +986,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          empresa_id?: string
           logo_url?: string | null
           sla?: Json | null
           doc_devolucao?: Json
@@ -842,6 +1009,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          empresa_id?: string
           logo_url?: string | null
           sla?: Json | null
           doc_devolucao?: Json
@@ -867,6 +1035,7 @@ export type Database = {
       }
       contrato_itens: {
         Row: {
+          empresa_id: string
           ativo_id: string | null
           contrato_id: string
           id: string
@@ -874,6 +1043,7 @@ export type Database = {
           quantidade_contratada: number | null
         }
         Insert: {
+          empresa_id?: string
           ativo_id?: string | null
           contrato_id: string
           id?: string
@@ -881,6 +1051,7 @@ export type Database = {
           quantidade_contratada?: number | null
         }
         Update: {
+          empresa_id?: string
           ativo_id?: string | null
           contrato_id?: string
           id?: string
@@ -913,6 +1084,7 @@ export type Database = {
       }
       contratos: {
         Row: {
+          empresa_id: string
           status: string
           encerrado_em: string | null
           encerrado_por: string | null
@@ -950,6 +1122,7 @@ export type Database = {
           valor: number
         }
         Insert: {
+          empresa_id?: string
           status?: string
           encerrado_em?: string | null
           encerrado_por?: string | null
@@ -987,6 +1160,7 @@ export type Database = {
           valor?: number
         }
         Update: {
+          empresa_id?: string
           status?: string
           encerrado_em?: string | null
           encerrado_por?: string | null
@@ -1042,6 +1216,7 @@ export type Database = {
       }
       departamentos: {
         Row: {
+          empresa_id: string
           ativo: boolean
           codigo: string
           created_at: string
@@ -1051,6 +1226,7 @@ export type Database = {
           responsavel_id: string | null
         }
         Insert: {
+          empresa_id?: string
           ativo?: boolean
           codigo: string
           created_at?: string
@@ -1060,6 +1236,7 @@ export type Database = {
           responsavel_id?: string | null
         }
         Update: {
+          empresa_id?: string
           ativo?: boolean
           codigo?: string
           created_at?: string
@@ -1072,6 +1249,7 @@ export type Database = {
       }
       faturas: {
         Row: {
+          empresa_id: string
           moeda: string
           valor_moeda: number | null
           forma_pagamento: string | null
@@ -1093,6 +1271,7 @@ export type Database = {
           vencimento: string
         }
         Insert: {
+          empresa_id?: string
           moeda?: string
           valor_moeda?: number | null
           forma_pagamento?: string | null
@@ -1114,6 +1293,7 @@ export type Database = {
           vencimento: string
         }
         Update: {
+          empresa_id?: string
           moeda?: string
           valor_moeda?: number | null
           forma_pagamento?: string | null
@@ -1160,6 +1340,7 @@ export type Database = {
       }
       fornecedores: {
         Row: {
+          empresa_id: string
           ativo: boolean
           cnpj: string | null
           contato: string | null
@@ -1173,6 +1354,7 @@ export type Database = {
           telefone: string | null
         }
         Insert: {
+          empresa_id?: string
           ativo?: boolean
           cnpj?: string | null
           contato?: string | null
@@ -1186,6 +1368,7 @@ export type Database = {
           telefone?: string | null
         }
         Update: {
+          empresa_id?: string
           ativo?: boolean
           cnpj?: string | null
           contato?: string | null
@@ -1210,6 +1393,7 @@ export type Database = {
       }
       historico_custodia: {
         Row: {
+          empresa_id: string
           ativo_id: string
           colaborador_id: string
           colaborador_nome: string
@@ -1222,6 +1406,7 @@ export type Database = {
           termo_id: string | null
         }
         Insert: {
+          empresa_id?: string
           ativo_id: string
           colaborador_id: string
           colaborador_nome: string
@@ -1234,6 +1419,7 @@ export type Database = {
           termo_id?: string | null
         }
         Update: {
+          empresa_id?: string
           ativo_id?: string
           colaborador_id?: string
           colaborador_nome?: string
@@ -1264,16 +1450,19 @@ export type Database = {
       }
       licencas_segredos: {
         Row: {
+          empresa_id: string
           chave_contrato: string | null
           licenca_id: string
           updated_at: string
         }
         Insert: {
+          empresa_id?: string
           chave_contrato?: string | null
           licenca_id: string
           updated_at?: string
         }
         Update: {
+          empresa_id?: string
           chave_contrato?: string | null
           licenca_id?: string
           updated_at?: string
@@ -1290,6 +1479,7 @@ export type Database = {
       }
       licencas_software: {
         Row: {
+          empresa_id: string
           forma_cobranca: string
           fabricante: string | null
           comprado_direto: boolean
@@ -1323,6 +1513,7 @@ export type Database = {
           inativacao_motivo: string | null
         }
         Insert: {
+          empresa_id?: string
           forma_cobranca?: string
           fabricante?: string | null
           comprado_direto?: boolean
@@ -1356,6 +1547,7 @@ export type Database = {
           inativacao_motivo?: string | null
         }
         Update: {
+          empresa_id?: string
           forma_cobranca?: string
           fabricante?: string | null
           comprado_direto?: boolean
@@ -1400,6 +1592,7 @@ export type Database = {
       }
       manutencoes: {
         Row: {
+          empresa_id: string
           aberta_em: string
           ativo_id: string
           chamado_id: string | null
@@ -1421,6 +1614,7 @@ export type Database = {
           tipo: string
         }
         Insert: {
+          empresa_id?: string
           aberta_em?: string
           ativo_id: string
           chamado_id?: string | null
@@ -1442,6 +1636,7 @@ export type Database = {
           tipo: string
         }
         Update: {
+          empresa_id?: string
           aberta_em?: string
           ativo_id?: string
           chamado_id?: string | null
@@ -1509,6 +1704,7 @@ export type Database = {
       }
       termos_responsabilidade: {
         Row: {
+          empresa_id: string
           aceite_colaborador_em: string | null
           aceite_colaborador_uid: string | null
           aceite_ti_em: string | null
@@ -1551,6 +1747,7 @@ export type Database = {
           substituido_por: string | null
         }
         Insert: {
+          empresa_id?: string
           aceite_colaborador_em?: string | null
           aceite_colaborador_uid?: string | null
           aceite_ti_em?: string | null
@@ -1589,6 +1786,7 @@ export type Database = {
           tipo: string
         }
         Update: {
+          empresa_id?: string
           aceite_colaborador_em?: string | null
           aceite_colaborador_uid?: string | null
           aceite_ti_em?: string | null
@@ -1638,6 +1836,7 @@ export type Database = {
       }
       catalogo_itens: {
         Row: {
+          empresa_id: string
           ativo: boolean
           created_at: string
           descricao: string | null
@@ -1648,6 +1847,7 @@ export type Database = {
           tipo: string
         }
         Insert: {
+          empresa_id?: string
           ativo?: boolean
           created_at?: string
           descricao?: string | null
@@ -1658,6 +1858,7 @@ export type Database = {
           tipo: string
         }
         Update: {
+          empresa_id?: string
           ativo?: boolean
           created_at?: string
           descricao?: string | null
@@ -1671,6 +1872,7 @@ export type Database = {
       }
       colaborador_recursos: {
         Row: {
+          empresa_id: string
           catalogo_id: string | null
           chamado_concessao: string | null
           chamado_encerramento: string | null
@@ -1687,6 +1889,7 @@ export type Database = {
           tipo: string
         }
         Insert: {
+          empresa_id?: string
           catalogo_id?: string | null
           chamado_concessao?: string | null
           chamado_encerramento?: string | null
@@ -1703,6 +1906,7 @@ export type Database = {
           tipo: string
         }
         Update: {
+          empresa_id?: string
           catalogo_id?: string | null
           chamado_concessao?: string | null
           chamado_encerramento?: string | null
@@ -1722,6 +1926,7 @@ export type Database = {
       }
       licenca_atribuicoes: {
         Row: {
+          empresa_id: string
           id: string
           licenca_id: string
           colaborador_id: string
@@ -1732,6 +1937,7 @@ export type Database = {
           motivo_remocao?: string | null
         }
         Insert: {
+          empresa_id?: string
           id?: string
           licenca_id: string
           colaborador_id: string
@@ -1742,6 +1948,7 @@ export type Database = {
           motivo_remocao?: string | null
         }
         Update: {
+          empresa_id?: string
           id?: string
           licenca_id?: string
           colaborador_id?: string
@@ -1755,6 +1962,7 @@ export type Database = {
       }
       licenca_eventos: {
         Row: {
+          empresa_id: string
           id: string
           licenca_id: string
           tipo: string
@@ -1767,6 +1975,7 @@ export type Database = {
           em: string
         }
         Insert: {
+          empresa_id?: string
           id?: string
           licenca_id: string
           tipo: string
@@ -1779,6 +1988,7 @@ export type Database = {
           em?: string
         }
         Update: {
+          empresa_id?: string
           id?: string
           licenca_id?: string
           tipo?: string
@@ -1794,6 +2004,7 @@ export type Database = {
       }
       lembretes: {
         Row: {
+          empresa_id: string
           licenca_id: string | null
           linha_id: string | null
           ativo_id: string | null
@@ -1813,6 +2024,7 @@ export type Database = {
           vence_em: string
         }
         Insert: {
+          empresa_id?: string
           licenca_id?: string | null
           linha_id?: string | null
           ativo_id?: string | null
@@ -1832,6 +2044,7 @@ export type Database = {
           vence_em: string
         }
         Update: {
+          empresa_id?: string
           licenca_id?: string | null
           linha_id?: string | null
           ativo_id?: string | null
@@ -1854,6 +2067,7 @@ export type Database = {
       }
       processo_eventos: {
         Row: {
+          empresa_id: string
           acao: string
           chamado_id: string
           detalhe: Json | null
@@ -1863,6 +2077,7 @@ export type Database = {
           por: string | null
         }
         Insert: {
+          empresa_id?: string
           acao: string
           chamado_id: string
           detalhe?: Json | null
@@ -1872,6 +2087,7 @@ export type Database = {
           por?: string | null
         }
         Update: {
+          empresa_id?: string
           acao?: string
           chamado_id?: string
           detalhe?: Json | null
@@ -1884,6 +2100,7 @@ export type Database = {
       }
       processo_itens: {
         Row: {
+          empresa_id: string
           ativos_extras: Json
           linha_id: string | null
           estoque_item_id: string | null
@@ -1911,6 +2128,7 @@ export type Database = {
           titulo: string
         }
         Insert: {
+          empresa_id?: string
           linha_id?: string | null
           estoque_item_id?: string | null
           ativo_id?: string | null
@@ -1937,6 +2155,7 @@ export type Database = {
           titulo: string
         }
         Update: {
+          empresa_id?: string
           linha_id?: string | null
           estoque_item_id?: string | null
           ativo_id?: string | null
@@ -2026,7 +2245,9 @@ export type Database = {
       }
       concluir_offboarding: { Args: { p_chamado: string }; Returns: Json }
       meu_colaborador_id: { Args: never; Returns: string }
+      empresa_atual: { Args: never; Returns: string }
       meu_papel: { Args: never; Returns: string }
+      sou_plataforma: { Args: never; Returns: boolean }
       liberar_assento: {
         Args: { p_colaborador: string; p_licenca: string; p_motivo: string }
         Returns: Json
