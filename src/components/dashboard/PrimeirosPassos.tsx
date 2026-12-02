@@ -7,6 +7,7 @@ import React, { useState } from 'react';
 import { CheckCircle2, Circle, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import { useRecursos } from '../../context/RecursosContext.tsx';
+import { comAba } from '../../utils/navegacao.ts';
 
 const CHAVE = 'nexus_primeiros_passos_oculto';
 
@@ -29,23 +30,23 @@ export const PrimeirosPassos: React.FC<{ onNavigate: (v: string) => void; naTela
     // Pente fino (30/11): o logo é opcional; o passo conclui com o nome da empresa
     {
       titulo: 'Dados da empresa',
-      detalhe: settings.logoUrl ? 'Configurações › Empresa' : 'Configurações › Empresa (logo opcional, aparece no login e nos termos)',
+      detalhe: settings.logoUrl ? 'Empresa e configurações › Dados e logo' : 'Empresa e configurações › Dados e logo (logo opcional, aparece no login e nos termos)',
       feito: !!(settings.razaoSocial || settings.nomeFantasia),
-      ir: 'settings',
+      ir: comAba('settings', 'empresa'),
     },
     // A unidade é opcional (só para quem tem mais de um endereço): o passo depende dos departamentos
     {
-      titulo: 'Departamentos',
-      detalhe: unidades.length ? 'O cadastro de pessoas exige o setor' : 'O cadastro de pessoas exige o setor · unidades só se houver mais de um endereço',
+      titulo: 'Setores',
+      detalhe: unidades.length ? 'Pessoas e acessos › Setores: o cadastro de pessoas exige o setor' : 'Pessoas e acessos › Setores: o cadastro de pessoas exige o setor · unidades só se houver mais de um endereço',
       feito: departments.length > 0,
-      ir: 'settings',
+      ir: comAba('pessoas_acessos', 'setores'),
     },
-    { titulo: 'Premissas financeiras', detalhe: 'Limite de CAPEX, câmbio e contas contábeis', feito: Object.keys(premissas).length > 0, ir: 'settings' },
+    { titulo: 'Premissas financeiras', detalhe: 'Limite de CAPEX, câmbio e contas contábeis', feito: Object.keys(premissas).length > 0, ir: comAba('settings', 'financeiro') },
     {
       titulo: 'Usuários de T.I., RH e Compras',
-      detalhe: 'Cadastre a pessoa e use "Criar acesso" (senha provisória na tela)',
+      detalhe: 'Pessoas e acessos › Usuários do sistema: escolha o papel e use "Criar acesso" (senha provisória na tela)',
       feito: temPapel('ti_suporte') && temPapel('rh') && temPapel('compras'),
-      ir: 'collaborators',
+      ir: comAba('pessoas_acessos', 'usuarios'),
     },
     // Ordem guiada (seção 28): quem cobra → softwares (importar) → contratos → linhas → pessoas e itens
     { titulo: 'Fornecedores principais', detalhe: 'Quem cobra: revenda, operadora, provedor de internet, suporte', feito: fornecedores.length > 0, ir: 'fornecedores' },

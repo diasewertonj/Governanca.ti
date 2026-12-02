@@ -504,7 +504,7 @@ const FichaDaConta: React.FC<{ contaId: string; planos: Plano[]; onFechar: () =>
                     </span>
                     {!interna && (
                       <button type="button" disabled={ocupado} onClick={() => gerarLogin(a.colaborador_id)} className="btn btn-sm btn-secundario">
-                        <KeyRound /> {a.tem_login ? 'Nova senha provisória' : 'Criar login'}
+                        <KeyRound /> {a.tem_login ? 'Nova senha provisória' : 'Criar acesso'}
                       </button>
                     )}
                   </li>

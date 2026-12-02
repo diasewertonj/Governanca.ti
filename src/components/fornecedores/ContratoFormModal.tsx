@@ -500,7 +500,7 @@ export const ContratoFormModal: React.FC<ContratoFormModalProps> = ({ contrato: 
                               </option>
                             ))}
                         </select>
-                        <p className="ajuda">As unidades são cadastradas em Configurações.</p>
+                        <p className="ajuda">As unidades são cadastradas em Empresa e configurações › Unidades.</p>
                       </div>
                     )}
                     {(CAMPOS_DETALHES[tipo] || []).map((c) => (

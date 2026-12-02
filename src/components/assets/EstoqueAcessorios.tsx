@@ -4,6 +4,7 @@ import { useApp } from '../../context/AppContext.tsx';
 import { useRecursos } from '../../context/RecursosContext.tsx';
 import { MenuAcoes } from '../ui/MenuAcoes.tsx';
 import type { ItemEstoque, TipoAcessorio, TipoMovimentoEstoque } from '../../types/index.ts';
+import { ehColaboradorDaEmpresa } from '../../types/index.ts';
 import { CLASSE_CAMPO, CLASSE_ROTULO } from '../comum/campos.ts';
 import { formatDate } from '../../utils/formatters.ts';
 import { confirmar, confirmarMovimento } from '../ui/dialogo.tsx';
@@ -101,7 +102,7 @@ export const EstoqueAcessorios: React.FC<{
         <FormMovimento
           item={movendo.item}
           tipo={movendo.tipo}
-          pessoas={employees.filter((e) => e.status !== 'desligado' && e.tipoVinculo !== 'externo')}
+          pessoas={employees.filter((e) => e.status !== 'desligado' && ehColaboradorDaEmpresa(e))}
           onSalvar={async (m) => {
             const falha = await movimentarEstoque({ itemId: movendo.item.id, tipo: movendo.tipo, ...m });
             if (falha) return falha;

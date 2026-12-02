@@ -9,6 +9,7 @@ import { useRecursos } from '../../context/RecursosContext.tsx';
 import { useCompras } from '../../context/ComprasContext.tsx';
 import { recorrenteResumo, type RecorrenteResumo } from '../../services/financeiroDb.ts';
 import type { CategoriaDespesa, Orcamento, PedidoCompra } from '../../types/index.ts';
+import { ehColaboradorDaEmpresa } from '../../types/index.ts';
 import { CATEGORIA_DO_TIPO, despesasRecorrentes, type LinhaDespesa } from '../../utils/financeiro.ts';
 import { alertasOrcamento, comprometidoNoOrcamento, valorDoPedido, type AlertaOrcamento, type LinhaOrcamento } from '../../utils/compras.ts';
 import {
@@ -186,7 +187,7 @@ export function useGestao(ano: number, regime: Regime = 'competencia', agora: Da
   );
 
   // Seção 29: usuário externo (só acessa o sistema) não conta como colaborador
-  const colaboradoresAtivos = useMemo(() => employees.filter((e) => e.status !== 'desligado' && e.tipoVinculo !== 'externo').length, [employees]);
+  const colaboradoresAtivos = useMemo(() => employees.filter((e) => e.status !== 'desligado' && ehColaboradorDaEmpresa(e)).length, [employees]);
 
   return { premissas, limite, vida, recorrentes, projecao, lancamentos, linhasGestao, orcamentoDoAno, colaboradoresAtivos, pedidosEmAberto };
 }

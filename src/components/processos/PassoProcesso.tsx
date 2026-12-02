@@ -401,7 +401,7 @@ export const PassoProcesso: React.FC<Props> = ({ item, ticket, podeEditar, abert
       case 'entregar_linha':
         return `A linha ${item.identificador || ''} fica livre, sem pessoa.`;
       case 'acesso_nexus':
-        return 'O passo volta a pendente. O login já criado continua valendo (para bloquear, use Configurações › Usuários).';
+        return 'O passo volta a pendente. O login já criado continua valendo (para bloquear, use Pessoas e acessos › Usuários do sistema).';
       case 'termo':
         return 'O passo volta a pendente. O termo gerado continua como está.';
       case 'encerrar_recurso':
@@ -653,7 +653,7 @@ export const PassoProcesso: React.FC<Props> = ({ item, ticket, podeEditar, abert
           </>
         );
       case 'acesso_nexus':
-        return botao(colab ? 'Criar login e mostrar a senha' : 'Criar login', <KeyRound />);
+        return botao('Criar acesso', <KeyRound />);
       case 'termo':
         return (
           <>

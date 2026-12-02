@@ -34,8 +34,10 @@ export type Vista =
   | 'custos_area'
   // Seção 31: implantação (primeiros passos e cadastros a completar), fora do Início
   | 'implantacao'
-  // 13.2: empresas da conta
+  // 13.2: empresas da conta (hoje é aba de Pessoas e acessos; o nome antigo continua abrindo)
   | 'empresas'
+  // Administração enxuta: papéis, setores, empresas da conta e equipe numa tela só
+  | 'pessoas_acessos'
   // 13.4: painel da plataforma (só o dono)
   | 'plataforma';
 
@@ -55,7 +57,7 @@ export const TITULO_VISTA: Record<Vista, string> = {
   rh_processes: 'Admissões e desligamentos',
   terms: 'Termos',
   lembretes: 'Lembretes',
-  settings: 'Configurações',
+  settings: 'Empresa e configurações',
   my_assets: 'Meus equipamentos',
   my_tickets: 'Meus chamados',
   pedidos_compra: 'Pedidos de compra',
@@ -68,7 +70,8 @@ export const TITULO_VISTA: Record<Vista, string> = {
   relatorios: 'Relatórios',
   custos_area: 'Custos da minha área',
   implantacao: 'Implantação',
-  empresas: 'Empresas',
+  empresas: 'Pessoas e acessos',
+  pessoas_acessos: 'Pessoas e acessos',
   plataforma: 'Plataforma',
 };
 
@@ -103,6 +106,7 @@ export type Icone =
   | 'relatorios'
   | 'implantacao'
   | 'empresas'
+  | 'acessos'
   | 'plataforma';
 
 export interface ItemMenu {
@@ -137,7 +141,7 @@ export interface OpcoesMenu {
   pedeCompra?: boolean;
   /** Seção 17 (decisão 10): colaborador com equipe vê os custos da área dele */
   gestor?: boolean;
-  /** 13.2: administrador da conta vê Administração › Empresas */
+  /** 13.2: o responsável pela conta vê Administração › Pessoas e acessos (empresas da conta e equipe) */
   adminConta?: boolean;
   /** 13.4: dono da plataforma vê o item Plataforma (contas, planos e contatos do site) */
   plataforma?: boolean;
@@ -215,22 +219,29 @@ function menuDoPerfil(papel: UserRole, opcoes: OpcoesMenu): GrupoMenu[] {
         ],
       }
     );
+  // Administração enxuta: cada função num lugar só. O papel só muda em Pessoas e acessos;
+  // o responsável pela conta com outro papel nesta empresa vê só Pessoas e acessos (empresas e equipe)
   if (papel === 'ti_admin')
     grupos.push({
       titulo: 'Administração',
-      itens: [item('implantacao', 'implantacao'), item('settings', 'configuracoes')],
+      itens: [item('settings', 'configuracoes'), item('pessoas_acessos', 'acessos'), item('implantacao', 'implantacao')],
     });
-  // 13.2: empresas da conta (só o administrador da conta)
-  if (opcoes.adminConta) {
-    const admin = grupos.find((g) => g.titulo === 'Administração');
-    if (admin) admin.itens.push(item('empresas', 'empresas'));
-    else grupos.push({ titulo: 'Administração', itens: [item('empresas', 'empresas')] });
-  }
+  else if (opcoes.adminConta) grupos.push({ titulo: 'Administração', itens: [item('pessoas_acessos', 'acessos')] });
   return grupos;
 }
 
 /** Telas que abrem como aba de outro item do menu (seção 23): a tela → o item que fica marcado */
-export const VISTA_NO_MENU: Partial<Record<Vista, Vista>> = { projecao: 'orcamento', recebimentos: 'financeiro' };
+export const VISTA_NO_MENU: Partial<Record<Vista, Vista>> = { projecao: 'orcamento', recebimentos: 'financeiro', empresas: 'pessoas_acessos' };
+
+/** Abre uma tela já numa aba: "settings#financeiro" (a aba é da própria tela) */
+export const comAba = (vista: Vista, aba: string) => `${vista}#${aba}`;
+/** Fichas e janelas (fora do menu) pedem para abrir uma tela; o App fecha as fichas e navega */
+export const EVENTO_NAVEGAR = 'nexus:navegar';
+export const pedirNavegacao = (pedido: string) => window.dispatchEvent(new CustomEvent<string>(EVENTO_NAVEGAR, { detail: pedido }));
+export const separarAba =(pedido: string): { vista: string; aba?: string } => {
+  const [vista, aba] = pedido.split('#');
+  return { vista, aba: aba || undefined };
+};
 
 /** Item do menu que fica marcado para a tela atual */
 export const itemDoMenu = (vista: string): string => VISTA_NO_MENU[vista as Vista] || vista;

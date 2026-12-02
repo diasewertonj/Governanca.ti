@@ -3,26 +3,28 @@ import { useApp } from '../../context/AppContext.tsx';
 import { UserPlus, Laptop, User } from 'lucide-react';
 import { NewEmployeeModal } from './NewEmployeeModal.tsx';
 import { Busca, CabecalhoTela, Vazio } from '../ui/Tela.tsx';
-import { Abas } from '../ui/Abas.tsx';
 import { ehColaboradorDaEmpresa } from '../../types/index.ts';
-import { ROTULO_PAPEL } from '../../utils/conversa.ts';
+import { ROTULO_PAPEL } from '../../utils/papeis.ts';
 
 const SELO_STATUS: Record<string, string> = { ativo: 'selo-ok', ferias: 'selo-atencao', desligado: 'selo-neutro' };
 const ROTULO_STATUS: Record<string, string> = { ativo: 'Ativo', ferias: 'Férias', desligado: 'Desligado' };
 
-export const CollaboratorsView: React.FC = () => {
-  const { employees, departments, assets, licenses, setSelectedEmployeeIdFor360, currentRole } = useApp();
-  // Seção 29: Colaboradores (só funcionários) e Usuários do sistema (quem tem acesso, de qualquer tipo)
-  const [aba, setAba] = useState<'colaboradores' | 'usuarios'>('colaboradores');
-  const isTI = currentRole === 'ti_admin' || currentRole === 'ti_suporte';
+// Administração enxuta: uma lista só; o papel muda em Administração › Pessoas e acessos
+type Tipo = 'todos' | 'colaborador' | 'externo' | 'com_login';
 
+export const CollaboratorsView: React.FC = () => {
+  const { employees, departments, assets, licenses, setSelectedEmployeeIdFor360 } = useApp();
+
+  const [tipo, setTipo] = useState<Tipo>('colaborador');
   const [searchTerm, setSearchTerm] = useState('');
   const [departmentFilter, setDepartmentFilter] = useState('todos');
   const [statusFilter, setStatusFilter] = useState('todos');
   const [showNewEmployeeModal, setShowNewEmployeeModal] = useState(false);
 
   const filteredEmployees = employees.filter((emp) => {
-    if (aba === 'colaboradores' ? !ehColaboradorDaEmpresa(emp) : !(emp.temLogin || !ehColaboradorDaEmpresa(emp))) return false;
+    if (tipo === 'colaborador' && !ehColaboradorDaEmpresa(emp)) return false;
+    if (tipo === 'externo' && ehColaboradorDaEmpresa(emp)) return false;
+    if (tipo === 'com_login' && !emp.temLogin) return false;
     const matchesDept = departmentFilter === 'todos' || emp.setorId === departmentFilter;
     const matchesStatus = statusFilter === 'todos' || emp.status === statusFilter;
     const matchesSearch =
@@ -43,20 +45,7 @@ export const CollaboratorsView: React.FC = () => {
     <div className="space-y-4">
       <CabecalhoTela
         titulo="Colaboradores"
-        subtitulo={aba === 'usuarios' ? 'Quem acessa o sistema: colaboradores com login e usuários externos, com o perfil de cada um' : 'Pessoas, setores, equipamentos e licenças em uso'}
-        abas={
-          isTI ? (
-            <Abas
-              rotulo="Pessoas"
-              ativa={aba}
-              onMudar={setAba}
-              itens={[
-                { id: 'colaboradores' as const, rotulo: 'Colaboradores' },
-                { id: 'usuarios' as const, rotulo: 'Usuários do sistema' },
-              ]}
-            />
-          ) : undefined
-        }
+        subtitulo="Pessoas, setores, equipamentos e licenças em uso. Clique na pessoa para abrir a ficha."
         acoes={
           <button type="button" onClick={() => setShowNewEmployeeModal(true)} className="btn btn-primario">
             <UserPlus /> Novo colaborador
@@ -65,6 +54,12 @@ export const CollaboratorsView: React.FC = () => {
         filtros={
           <>
             <Busca id="colaboradores-busca" valor={searchTerm} onMudar={setSearchTerm} placeholder="Buscar por nome, matrícula, cargo ou e-mail..." />
+            <select value={tipo} onChange={(e) => setTipo(e.target.value as Tipo)} aria-label="Filtrar por tipo" className="campo campo-sm">
+              <option value="colaborador">Colaboradores da empresa</option>
+              <option value="externo">Usuários externos</option>
+              <option value="com_login">Com login</option>
+              <option value="todos">Todas as pessoas</option>
+            </select>
             <select value={departmentFilter} onChange={(e) => setDepartmentFilter(e.target.value)} aria-label="Filtrar por setor" className="campo campo-sm">
               <option value="todos">Todos os setores</option>
               {departments.map((d) => (
@@ -113,14 +108,14 @@ export const CollaboratorsView: React.FC = () => {
                         </div>
                         <div>
                           <span className="font-semibold text-slate-900 block">{emp.nome}</span>
-                          <span className="text-slate-500">{aba === 'usuarios' ? emp.email : emp.cargo}</span>
-                          {aba === 'usuarios' && (
+                          <span className="text-slate-500">{tipo === 'com_login' || tipo === 'externo' ? emp.email : emp.cargo}</span>
+                          {(emp.role && emp.role !== 'colaborador') || !ehColaboradorDaEmpresa(emp) || tipo === 'com_login' ? (
                             <span className="mt-1 flex flex-wrap gap-1">
-                              <span className="selo selo-info">{ROTULO_PAPEL[emp.role || 'colaborador']}</span>
+                              {emp.role && emp.role !== 'colaborador' && <span className="selo selo-info">{ROTULO_PAPEL[emp.role]}</span>}
                               {!ehColaboradorDaEmpresa(emp) && <span className="selo selo-neutro">Usuário externo</span>}
-                              {!emp.temLogin && <span className="selo selo-atencao">Sem acesso criado</span>}
+                              {tipo === 'com_login' && <span className="selo selo-ok">Tem login</span>}
                             </span>
-                          )}
+                          ) : null}
                         </div>
                       </div>
                     </td>
@@ -130,7 +125,7 @@ export const CollaboratorsView: React.FC = () => {
                     </td>
 
                     <td data-label="Setor / departamento" className="text-slate-800">
-                      {dept?.nome || '-'}
+                      {dept?.nome || (ehColaboradorDaEmpresa(emp) ? 'Sem setor' : 'Externo')}
                     </td>
 
                     <td data-label="Líder imediato" className="hidden 2xl:table-cell">
@@ -180,7 +175,7 @@ export const CollaboratorsView: React.FC = () => {
                   <Vazio
                     titulo="Nenhum colaborador encontrado"
                     acao={
-                      <button type="button" onClick={() => { setSearchTerm(''); setDepartmentFilter('todos'); setStatusFilter('todos'); }} className="btn btn-sm btn-secundario">
+                      <button type="button" onClick={() => { setSearchTerm(''); setTipo('todos'); setDepartmentFilter('todos'); setStatusFilter('todos'); }} className="btn btn-sm btn-secundario">
                         Limpar filtros
                       </button>
                     }

@@ -20,13 +20,9 @@ import { SELO_STATUS_CHAMADO } from '../servicedesk/SeloSla.tsx';
 import { imprimirRelatorio } from '../servicedesk/relatorioChamado.ts';
 import { Vazio } from '../ui/Tela.tsx';
 import { confirmar } from '../ui/dialogo.tsx';
+import { ROTULO_PAPEL } from '../../utils/papeis.ts';
 
-const PAPEL: Record<string, string> = {
-  ti_admin: 'Admin de T.I.',
-  ti_suporte: 'Suporte de T.I.',
-  rh: 'Recursos Humanos (RH)',
-  colaborador: 'Colaborador Padrão',
-};
+const PAPEL: Record<string, string> = ROTULO_PAPEL;
 
 /** Linha "rótulo à esquerda, valor à direita" */
 const Linha: React.FC<{ rotulo: string; children: React.ReactNode }> = ({ rotulo, children }) => (

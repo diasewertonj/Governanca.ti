@@ -1,5 +1,5 @@
 /**
- * 13.2 · Administração › Empresas (só o administrador da conta): as empresas atendidas pela conta.
+ * 13.2 · Administração › Pessoas e acessos › Empresas da conta (só o responsável pela conta): as empresas atendidas pela conta.
  * Nova empresa (nome, CNPJ com busca, logo), editar, desativar ou reativar, e entrar nela.
  * A nova nasce com setores padrão e com catálogo, prazos e textos dos termos da empresa atual;
  * quem criou entra como administrador.
@@ -7,9 +7,7 @@
 import React, { useEffect, useState } from 'react';
 import { Building2, LogIn, Pencil, Plus, Power, UserPlus } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
-import { CabecalhoTela, Carregando, Vazio } from '../ui/Tela.tsx';
-import { Abas } from '../ui/Abas.tsx';
-import { EquipeAcessos } from './EquipeAcessos.tsx';
+import { Carregando, Vazio } from '../ui/Tela.tsx';
 import { Janela } from '../ui/Janela.tsx';
 import { CampoCnpj } from '../ui/Campos.tsx';
 import { confirmar } from '../ui/dialogo.tsx';
@@ -101,7 +99,7 @@ const FormEmpresa: React.FC<{ empresa: EmpresaDaConta | null; onFechar: () => vo
   return (
     <Janela
       titulo={empresa ? `Editar ${empresa.nome}` : 'Nova empresa'}
-      subtitulo={empresa ? 'Os demais dados ficam em Configurações, dentro da empresa' : 'Nasce com setores padrão e com o catálogo, os prazos e os termos da empresa atual'}
+      subtitulo={empresa ? 'Os demais dados ficam em Empresa e configurações, dentro da empresa' : 'Nasce com setores padrão e com o catálogo, os prazos e os termos da empresa atual'}
       icone={<Building2 />}
       onFechar={onFechar}
       rodape={
@@ -176,15 +174,14 @@ const FormEmpresa: React.FC<{ empresa: EmpresaDaConta | null; onFechar: () => vo
   );
 };
 
-export const EmpresasView: React.FC = () => {
+/** Administração enxuta: aba Empresas da conta de Pessoas e acessos (só o responsável pela conta) */
+export const EmpresasDaConta: React.FC = () => {
   const { trocarEmpresa, recarregarEmpresas, currentUser } = useApp();
   const [lista, setLista] = useState<EmpresaDaConta[] | null>(null);
   const [erro, setErro] = useState('');
   const [aviso, setAviso] = useState<{ texto: string; entrarEm?: EmpresaDaConta } | null>(null);
   const [editando, setEditando] = useState<EmpresaDaConta | 'nova' | null>(null);
   const [ocupado, setOcupado] = useState<string | null>(null);
-  // 13.3: Equipe e acessos fica como aba desta tela
-  const [aba, setAba] = useState<'empresas' | 'equipe'>('empresas');
 
   const carregar = async () => {
     try {
@@ -223,7 +220,7 @@ export const EmpresasView: React.FC = () => {
     setEditando(null);
     const l = await depoisDeMudar();
     const e = l.find((x) => x.id === id);
-    setAviso({ texto: nova ? `${e?.nome || 'Empresa'} criada. Você já é administrador dela.` : 'Empresa salva.', entrarEm: nova ? e : undefined });
+    setAviso({ texto: nova ? `${e?.nome || 'Empresa'} criada. Você já é Administrador da T.I. nela.` : 'Empresa salva.', entrarEm: nova ? e : undefined });
   };
 
   const acao = async (id: string, fn: () => Promise<unknown>, texto: string) => {
@@ -255,7 +252,7 @@ export const EmpresasView: React.FC = () => {
   };
 
   const darAcessoAMim = (e: EmpresaDaConta) =>
-    currentUser && void acao(e.id, () => concederAcessoDb(currentUser.id, e.id, 'ti_admin'), `Você agora acessa ${e.nome} como administrador.`);
+    currentUser && void acao(e.id, () => concederAcessoDb(currentUser.id, e.id, 'ti_admin'), `Você agora acessa ${e.nome} como Administrador da T.I.`);
 
   const entrar = (e: EmpresaDaConta) => {
     setOcupado(e.id);
@@ -266,38 +263,18 @@ export const EmpresasView: React.FC = () => {
 
   return (
     <div className="space-y-4">
-      <CabecalhoTela
-        titulo="Empresas"
-        subtitulo={
-          aba === 'equipe'
-            ? 'A equipe técnica e as empresas em que cada um atua. Clique na pessoa para abrir a ficha: dados, login e acessos.'
-            : lista
-              ? `${ativas} ${ativas === 1 ? 'empresa ativa' : 'empresas ativas'} na conta. Cada uma tem os próprios dados, pessoas e configurações.`
-              : 'Empresas atendidas pela conta'
-        }
-        acoes={
-          aba === 'empresas' && (
-            <button type="button" onClick={() => setEditando('nova')} className="btn btn-primario">
-              <Plus />
-              Nova empresa
-            </button>
-          )
-        }
-      />
-
-      <Abas
-        rotulo="Empresas da conta"
-        ativa={aba}
-        onMudar={setAba}
-        itens={[
-          { id: 'empresas', rotulo: 'Empresas', contador: ativas },
-          { id: 'equipe', rotulo: 'Equipe e acessos' },
-        ]}
-      />
-
-      {aba === 'equipe' && <EquipeAcessos />}
-
-      {aba === 'empresas' && aviso && (
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="texto-aux">
+          {lista
+            ? `${ativas} ${ativas === 1 ? 'empresa ativa' : 'empresas ativas'} na conta. Cada uma tem os próprios dados, pessoas e configurações.`
+            : 'Empresas atendidas pela conta'}
+        </p>
+        <button type="button" onClick={() => setEditando('nova')} className="btn btn-primario">
+          <Plus />
+          Nova empresa
+        </button>
+      </div>
+      {aviso && (
         <div role="status" className="flex flex-wrap items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-emerald-900">
           <span className="flex-1">{aviso.texto}</span>
           {aviso.entrarEm && (
@@ -311,9 +288,9 @@ export const EmpresasView: React.FC = () => {
           </button>
         </div>
       )}
-      {aba === 'empresas' && erro && <p className="erro">{erro}</p>}
+      {erro && <p className="erro">{erro}</p>}
 
-      {aba === 'equipe' ? null : !lista ? (
+      {!lista ? (
         <Carregando linhas={3} />
       ) : lista.length === 0 ? (
         <Vazio titulo="Nenhuma empresa" icone={<Building2 className="ico-lg" />}>

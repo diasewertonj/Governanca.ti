@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useApp } from '../../context/AppContext.tsx';
 import type { Employee, EmployeeStatus, TipoVinculo, UserRole } from '../../types/index.ts';
+import { ehColaboradorDaEmpresa } from '../../types/index.ts';
 import { emailDaEmpresa, sugerirEmail } from '../../utils/emailEmpresa.ts';
 import { UserPlus } from 'lucide-react';
 import { Janela } from '../ui/Janela.tsx';
@@ -72,7 +73,7 @@ export const NewEmployeeModal: React.FC<NewEmployeeModalProps> = ({ onClose, ini
   const emailSugeridoRepetido = !emailTocado && !!email && usados.some((u) => u.toLowerCase() === email.replace(/\d+@/, '@').toLowerCase());
   const emailMudou = editando && email.trim().toLowerCase() !== colaborador.email;
 
-  const activeEmployees = employees.filter((e) => e.status === 'ativo' && e.id !== colaborador?.id && e.tipoVinculo !== 'externo');
+  const activeEmployees = employees.filter((e) => e.status === 'ativo' && e.id !== colaborador?.id && ehColaboradorDaEmpresa(e));
 
   // Edição: grava só o que mudou e só fecha depois do banco confirmar
   const salvarEdicao = async (tipoFinal: TipoVinculo = tipo) => {

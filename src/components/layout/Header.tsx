@@ -1,9 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useApp } from '../../context/AppContext.tsx';
 import { MeusDadosModal } from '../lgpd/MeusDadosModal.tsx';
-import { Shield, LogOut, ChevronDown, Menu, Briefcase, Check, Building2 } from 'lucide-react';
+import { Shield, LogOut, ChevronDown, Menu, Briefcase, Check, Building2, KeyRound } from 'lucide-react';
+import { TrocarSenhaModal } from '../auth/TrocarSenhaModal.tsx';
+import { RESPONSAVEL_CONTA, ROTULO_PAPEL } from '../../utils/papeis.ts';
 import { termoAberto, termoContestadoAberto } from '../../utils/termos.ts';
-import { TITULO_VISTA, type Vista } from '../../utils/navegacao.ts';
+import { comAba, TITULO_VISTA, type Vista } from '../../utils/navegacao.ts';
 import { SeletorDensidade, SeletorTema } from '../ui/Tela.tsx';
 import { SinoNotificacoes } from './Notificacoes.tsx';
 
@@ -16,13 +18,8 @@ interface HeaderProps {
   onNavigate?: (view: string) => void;
 }
 
-const ROTULO_PAPEL: Record<string, { label: string; badgeClass: string }> = {
-  ti_admin: { label: 'Admin T.I.', badgeClass: 'selo-info' },
-  ti_suporte: { label: 'Suporte T.I.', badgeClass: 'selo-info' },
-  rh: { label: 'Recursos Humanos', badgeClass: 'selo-neutro' },
-  colaborador: { label: 'Colaborador', badgeClass: 'selo-neutro' },
-  compras: { label: 'Compras', badgeClass: 'selo-neutro' },
-};
+/** Nome padronizado do papel (utils/papeis.ts) */
+const nomePapel = (papel: string) => ROTULO_PAPEL[papel as keyof typeof ROTULO_PAPEL] || ROTULO_PAPEL.colaborador;
 
 /** Logo da empresa (Configurações › Empresa) ou as iniciais do nome fantasia */
 export const LogoEmpresa: React.FC<{ tamanho?: string }> = ({ tamanho = 'w-8 h-8' }) => {
@@ -125,7 +122,7 @@ const SeletorEmpresa: React.FC<{ onNavigate?: (view: string) => void }> = ({ onN
                 <Building2 aria-hidden="true" />
                 <span className="min-w-0 flex-1 text-left">
                   <span className="block truncate">{e.nome}</span>
-                  <span className="texto-aux block">{(ROTULO_PAPEL[e.papel] || ROTULO_PAPEL.colaborador).label}</span>
+                  <span className="texto-aux block">{nomePapel(e.papel)}</span>
                 </span>
                 {e.atual && <Check className="text-blue-600" aria-hidden="true" />}
               </button>
@@ -138,7 +135,7 @@ const SeletorEmpresa: React.FC<{ onNavigate?: (view: string) => void }> = ({ onN
                 role="menuitem"
                 onClick={() => {
                   setAberto(false);
-                  onNavigate('empresas');
+                  onNavigate(comAba('pessoas_acessos', 'empresas'));
                 }}
                 className="nav-item px-3 py-2"
               >
@@ -158,12 +155,13 @@ const SeletorEmpresa: React.FC<{ onNavigate?: (view: string) => void }> = ({ onN
  * gruda logo abaixo), ícones de 16px, avatar e contadores por classe.
  */
 export const Header: React.FC<HeaderProps> = ({ currentView, onAbrirMenu, menuAberto, onNavigate }) => {
-  const { currentUser, currentRole, supabaseUser, logout, podeDescartarPendencias, settings, terms, empresas } = useApp();
+  const { currentUser, currentRole, supabaseUser, logout, podeDescartarPendencias, settings, terms, empresas, souAdminDaConta, isSupabaseConnected } = useApp();
   // T.I./admin não têm Minha área no menu: Meus equipamentos fica aqui, com o aviso de termo a assinar
   const isTI = currentRole === 'ti_admin' || currentRole === 'ti_suporte';
   const termosParaAssinar = terms.filter((t) => t.colaboradorId === currentUser?.id && termoAberto(t) && !t.aceiteColaboradorEm && !termoContestadoAberto(t)).length;
   const [showSwitchMenu, setShowSwitchMenu] = useState(false);
   const [showMeusDados, setShowMeusDados] = useState(false);
+  const [trocarSenha, setTrocarSenha] = useState(false);
 
   const titulo = TITULO_VISTA[currentView as Vista] || 'Início';
   // 13.2: a aba do navegador mostra a empresa ativa
@@ -173,7 +171,7 @@ export const Header: React.FC<HeaderProps> = ({ currentView, onAbrirMenu, menuAb
   }, [titulo, nomeEmpresa]);
 
   const userAvatar = currentUser?.avatarUrl || supabaseUser?.avatarUrl;
-  const papel = ROTULO_PAPEL[currentRole] || ROTULO_PAPEL.colaborador;
+  const papel = nomePapel(currentRole);
 
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-slate-200 bg-white px-3 sm:px-6">
@@ -223,7 +221,7 @@ export const Header: React.FC<HeaderProps> = ({ currentView, onAbrirMenu, menuAb
             <span className="block max-w-[160px] truncate leading-tight font-semibold text-slate-900">
               {currentUser?.nome || supabaseUser?.nome || 'Usuário'}
             </span>
-            <span className="texto-aux block leading-tight">{papel.label}</span>
+            <span className="texto-aux block leading-tight">{papel}</span>
           </span>
           {isTI && termosParaAssinar > 0 && (
             <span className="contador contador-atencao" title={`${termosParaAssinar} termo(s) para você assinar`}>
@@ -239,17 +237,40 @@ export const Header: React.FC<HeaderProps> = ({ currentView, onAbrirMenu, menuAb
             <div className="border-b border-slate-100 px-4 py-2">
               <p className="truncate font-semibold text-slate-900">{currentUser?.nome || supabaseUser?.nome}</p>
               <p className="texto-aux truncate">{currentUser?.email || supabaseUser?.email}</p>
-              <span className={`selo mt-2 ${papel.badgeClass}`}>{papel.label}</span>
+              <p className="texto-aux mt-1 flex min-w-0 items-center gap-1">
+                <Building2 className="ico-sm shrink-0" aria-hidden="true" />
+                <span className="truncate">{nomeEmpresa || 'Empresa'}</span>
+              </p>
+              <span className="mt-2 flex flex-wrap gap-1">
+                <span className={`selo ${isTI ? 'selo-info' : 'selo-neutro'}`}>{papel}</span>
+                {souAdminDaConta && <span className="selo selo-ok">{RESPONSAVEL_CONTA}</span>}
+              </span>
             </div>
             {/* Seção 19: densidade das tabelas, escolha de cada pessoa (fica neste navegador) */}
             <div className="space-y-1 border-b border-slate-100 px-4 py-2">
+              <p className="rotulo">Preferências</p>
               <p className="texto-aux">Tabelas</p>
               <SeletorDensidade cheio />
               <p className="texto-aux pt-1">Aparência</p>
               <SeletorTema cheio />
             </div>
-            <div className="space-y-1 px-1 pt-1">
-              {isTI && onNavigate && (
+            <div className="space-y-1 border-b border-slate-100 px-1 py-1">
+              <p className="rotulo px-3 pt-1">Minha conta</p>
+              {isSupabaseConnected && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setShowSwitchMenu(false);
+                    setTrocarSenha(true);
+                  }}
+                  className="nav-item px-3 py-2"
+                >
+                  <KeyRound aria-hidden="true" />
+                  <span>Trocar minha senha</span>
+                </button>
+              )}
+              {onNavigate && (
                 <button
                   type="button"
                   role="menuitem"
@@ -276,6 +297,8 @@ export const Header: React.FC<HeaderProps> = ({ currentView, onAbrirMenu, menuAb
                 <Shield aria-hidden="true" />
                 <span>Meus dados (LGPD)</span>
               </button>
+            </div>
+            <div className="px-1 pt-1">
               <button
                 type="button"
                 role="menuitem"
@@ -294,6 +317,7 @@ export const Header: React.FC<HeaderProps> = ({ currentView, onAbrirMenu, menuAb
       </div>
       </div>
       {showMeusDados && <MeusDadosModal onClose={() => setShowMeusDados(false)} />}
+      {trocarSenha && <TrocarSenhaModal onClose={() => setTrocarSenha(false)} />}
     </header>
   );
 };

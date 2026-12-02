@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { supabase } from '../../services/supabase.ts';
-import { AcessoOutrasEmpresas } from '../settings/AcessoOutrasEmpresas.tsx';
+import { comAba, pedirNavegacao } from '../../utils/navegacao.ts';
 import { useApp } from '../../context/AppContext.tsx';
 import { useRecursos } from '../../context/RecursosContext.tsx';
 import { AtalhosPessoa } from './AtalhosPessoa.tsx';
@@ -364,7 +364,7 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
         ['Departamento', department ? `${department.nome}${responsavelDep ? ` · responsável ${responsavelDep.nome}` : ''}` : '—'],
         ['Gestor imediato', manager?.nome || 'Diretoria / sem gestor'],
         ['Equipe que lidera', equipe.length ? equipe.map((e) => e.nome).join(', ') : '—'],
-        ['Perfil de acesso', employee.role ? ROTULO_PAPEL[employee.role] : '—'],
+        ['Perfil de acesso', ROTULO_PAPEL[employee.role || 'colaborador']],
         ...(custo
           ? ([
               ['Equipamentos (valor de compra)', brl(custo.valorEquipamentos)],
@@ -736,7 +736,7 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
                 {employee.status !== 'desligado' && !(perfilDaConta && !employee.temLogin) && (
                   <button type="button" onClick={handleSenhaProvisoria} disabled={gerandoSenha} className="btn btn-sm btn-secundario">
                     <KeyRound />
-                    {gerandoSenha ? 'Gerando...' : 'Gerar senha provisória'}
+                    {gerandoSenha ? 'Gerando...' : employee.temLogin === false ? 'Criar acesso' : 'Nova senha provisória'}
                   </button>
                 )}
               </div>
@@ -784,11 +784,14 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
             </section>
           )}
 
-          {/* 13.2: acesso a outras empresas da conta (só o administrador da conta) */}
-          {souAdminDaConta && (employee.temLogin || perfilDaConta) && employee.status !== 'desligado' && (
-            <section className="cartao p-4">
-              <AcessoOutrasEmpresas colaboradorId={employee.id} nome={employee.nome} />
-            </section>
+          {/* Administração enxuta: papel e acesso a outras empresas mudam só em Pessoas e acessos */}
+          {(currentRole === 'ti_admin' || souAdminDaConta) && employee.status !== 'desligado' && (
+            <p className="texto-aux">
+              Papel e acesso a outras empresas:{' '}
+              <button type="button" onClick={() => pedirNavegacao(comAba('pessoas_acessos', 'usuarios'))} className="link">
+                Pessoas e acessos
+              </button>
+            </p>
           )}
           </div>
         </div>

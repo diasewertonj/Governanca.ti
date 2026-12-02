@@ -33,6 +33,7 @@ import {
   Settings,
   Ticket,
   Users,
+  UserCog,
   X,
   type LucideIcon,
 } from 'lucide-react';
@@ -74,6 +75,7 @@ const ICONES: Record<Icone, LucideIcon> = {
   patrimonio: Landmark,
   relatorios: FileBarChart,
   empresas: Building2,
+  acessos: UserCog,
   plataforma: Globe,
 };
 
