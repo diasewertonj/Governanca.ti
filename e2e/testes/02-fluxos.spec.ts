@@ -142,6 +142,8 @@ test('cadastro pelo site: convite na caixa falsa, definição de senha e conta n
   await expect(page.getByText('Conta criada. Confira seu e-mail.')).toBeVisible({ timeout: 20_000 });
 
   const msg = await ultimoEmail(email);
+  expect(msg.assunto, 'o convite chega em português').toBe('Seu acesso ao Nexus está pronto');
+  expect(msg.html).toContain('Criar minha senha');
   const link = /href="([^"]*verify[^"]*)"/.exec(msg.html)?.[1]?.replace(/&amp;/g, '&');
   expect(link, 'o convite traz o link de definir senha').toBeTruthy();
   await page.goto(link!);

@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="pt-BR">
+<body style="margin:0;padding:24px;background:#f1f5f9;font-family:Arial,Helvetica,sans-serif;color:#0f172a">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:12px;border:1px solid #e2e8f0">
+    <tr><td style="padding:28px 28px 8px;font-size:18px;font-weight:bold;color:#1d4ed8">Nexus</td></tr>
+    <tr><td style="padding:8px 28px;font-size:20px;font-weight:bold">Confirme o seu novo e-mail</td></tr>
+    <tr><td style="padding:8px 28px 20px;font-size:15px;line-height:1.5;color:#334155">Pediram para trocar o e-mail do seu acesso ao Nexus de {{ .Email }} para {{ .NewEmail }}. Clique no botão abaixo para confirmar.</td></tr>
+    <tr><td style="padding:0 28px 24px">
+      <a href="{{ .ConfirmationURL }}" style="display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 22px;border-radius:8px">Confirmar novo e-mail</a>
+    </td></tr>
+    <tr><td style="padding:0 28px 28px;font-size:13px;line-height:1.5;color:#64748b">Se não foi você que pediu, ignore este e-mail e avise a T.I. da sua empresa.<br><br>Se o botão não funcionar, copie e cole este endereço no navegador:<br><span style="word-break:break-all">{{ .ConfirmationURL }}</span></td></tr>
+  </table>
+</body>
+</html>

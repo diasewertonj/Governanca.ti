@@ -5,7 +5,7 @@
  * rascunho ou já envia para aprovação. RH e gestor: só o que precisa e para quê
  * (sem valores, fornecedor nem cotações) — o pedido vai direto para aprovação.
  */
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Paperclip, ShoppingCart, Trash2 } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import { useCompras } from '../../context/ComprasContext.tsx';
@@ -53,6 +53,11 @@ export const FormPedido: React.FC<{
   const { salvarPedido, solicitarCompra, anexarCotacao } = useCompras();
   const [p, setP] = useState<PedidoCompra>(inicial);
   const [erro, setErro] = useState('');
+  // O aviso fica no fim da janela: rola até ele, senão parece que "Enviar" não fez nada
+  const avisoErro = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (erro) avisoErro.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [erro]);
   const [salvando, setSalvando] = useState(false);
   const [enviandoArquivo, setEnviandoArquivo] = useState<string | null>(null);
   const novo = !inicial.codigo;
@@ -279,7 +284,7 @@ export const FormPedido: React.FC<{
           </section>
         )}
         {erro && (
-          <p role="alert" className="erro">
+          <p ref={avisoErro} role="alert" className="erro">
             {erro}
           </p>
         )}

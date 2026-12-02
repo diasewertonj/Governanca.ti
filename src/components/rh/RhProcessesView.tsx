@@ -66,7 +66,8 @@ export const RhProcessesView: React.FC = () => {
   const [onbNome, setOnbNome] = useState('');
   const [onbEmail, setOnbEmail] = useState('');
   const [onbCargo, setOnbCargo] = useState('');
-  const [onbSetorId, setOnbSetorId] = useState(departments[0]?.id || '');
+  // Sem setor pré-escolhido: antes vinha o primeiro da lista e a pessoa entrava no setor errado sem perceber
+  const [onbSetorId, setOnbSetorId] = useState('');
   const [onbGestorId, setOnbGestorId] = useState('');
   const [onbPapelAcesso, setOnbPapelAcesso] = useState<'colaborador' | 'rh' | 'ti_suporte' | 'ti_admin'>('colaborador');
   const [onbDataInicio, setOnbDataInicio] = useState(() =>
@@ -617,13 +618,15 @@ export const RhProcessesView: React.FC = () => {
 
               <div>
                 <label htmlFor="rh-campo-9" className="rotulo">
-                  Setor
+                  Setor *
                 </label>
                 <select id="rh-campo-9"
                   value={onbSetorId}
                   onChange={(e) => setOnbSetorId(e.target.value)}
+                  required
                   className="campo w-full"
                 >
+                  <option value="">Escolha o setor…</option>
                   {departments
                     .filter((d) => d.ativo)
                     .map((d) => (
