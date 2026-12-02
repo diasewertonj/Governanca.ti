@@ -778,25 +778,23 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
 
         {/* ---------------- Atendimento: chamados e manutenções, cada um no seu bloco ---------------- */}
         <div role="tabpanel" aria-label="Atendimento" className={painel('atendimento')}>
-          <section className="space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="secao-titulo">
-                Chamados <span className="font-normal text-slate-500">({chamados.length})</span>
-              </h3>
-              {!descartado && (
+          {/* Fase 9: chamados ligados a este equipamento (cada perfil vê os que o banco libera) */}
+          <ChamadosVinculados
+            chamados={chamados}
+            vazio="Nenhum chamado ligado a este equipamento."
+            acao={
+              !descartado && (
                 <button type="button" onClick={novoChamado} className="btn btn-sm btn-secundario">
                   <Plus aria-hidden="true" />
                   Novo chamado
                 </button>
-              )}
-            </div>
-            {/* Fase 9: chamados ligados a este equipamento (cada perfil vê os que o banco libera) */}
-            <ChamadosVinculados chamados={chamados} vazio="Nenhum chamado ligado a este equipamento." />
-          </section>
+              )
+            }
+          />
 
           {/* Manutenções: só a T.I. (o colaborador vê só o status) */}
           {isTI && (
-            <section className="space-y-2 border-t border-slate-200 pt-4">
+            <section className="space-y-2 border-t border-slate-200 pt-4 mt-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="secao-titulo">
                   Manutenções <span className="font-normal text-slate-500">({(asset.historicoManutencao || []).length})</span>
