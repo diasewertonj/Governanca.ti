@@ -1,6 +1,6 @@
 /**
- * 13.2 · Acesso a outras empresas da conta (ficha da pessoa e Configurações › Usuários).
- * Só o administrador da conta vê. Dar acesso cria, na outra empresa, um cadastro da pessoa
+ * 13.2 · Acesso a outras empresas da conta (só em Pessoas e acessos › Usuários do sistema).
+ * Só o responsável pela conta vê. Dar acesso cria, na outra empresa, um cadastro da pessoa
  * com o papel escolhido (o login continua o mesmo); remover tira o vínculo e guarda o histórico.
  */
 import React, { useCallback, useEffect, useState } from 'react';
@@ -18,14 +18,7 @@ import {
 } from '../../services/empresasDb.ts';
 import type { UserRole } from '../../types/index.ts';
 
-export const ROTULO_PAPEL_EMPRESA: Record<UserRole, string> = {
-  ti_admin: 'Administrador de T.I.',
-  ti_suporte: 'Suporte de T.I.',
-  rh: 'Recursos Humanos (RH)',
-  compras: 'Compras',
-  colaborador: 'Colaborador',
-};
-const PAPEIS = Object.keys(ROTULO_PAPEL_EMPRESA) as UserRole[];
+import { PAPEIS, ROTULO_PAPEL as ROTULO_PAPEL_EMPRESA } from '../../utils/papeis.ts';
 
 export const AcessoOutrasEmpresas: React.FC<{ colaboradorId: string; nome: string; semTitulo?: boolean }> = ({ colaboradorId, nome, semTitulo }) => {
   const { recarregarEmpresas } = useApp();
@@ -177,7 +170,7 @@ export const AcessoOutrasEmpresas: React.FC<{ colaboradorId: string; nome: strin
             <p className="ajuda">
               {empresasConta.length > 1
                 ? 'A pessoa já tem acesso a todas as empresas ativas da conta.'
-                : 'A conta tem uma empresa só. Cadastre outras em Administração › Empresas.'}
+                : 'A conta tem uma empresa só. Cadastre outras em Pessoas e acessos › Empresas da conta.'}
             </p>
           )}
         </>

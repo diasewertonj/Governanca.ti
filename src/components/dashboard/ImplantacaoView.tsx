@@ -1,5 +1,5 @@
 /**
- * Seção 31 · Implantação (Administração › Implantação, só o admin): os primeiros passos e os
+ * Seção 31 · Implantação (Administração › Implantação, só o Administrador da T.I.): os primeiros passos e os
  * cadastros a completar numa tela própria — saíram do Início.
  */
 import React from 'react';

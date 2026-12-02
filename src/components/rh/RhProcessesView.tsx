@@ -6,6 +6,8 @@ import { formatDate, isoLocal } from '../../utils/formatters.ts';
 import { descricaoAdmissao } from '../../utils/admissao.ts';
 import { chamadoEncerrado } from '../../utils/atendimento.ts';
 import type { CatalogoItem } from '../../types/index.ts';
+import { ROTULO_PAPEL } from '../../utils/papeis.ts';
+import { ehColaboradorDaEmpresa } from '../../types/index.ts';
 import {
   UserPlus,
   UserMinus,
@@ -34,6 +36,7 @@ export const RhProcessesView: React.FC = () => {
   } = useApp();
   // Perfis de T.I. só a própria T.I. sugere (o RH escolhe entre colaborador e RH)
   const sugereTI = currentRole === 'ti_admin' || currentRole === 'ti_suporte';
+  const sugereAdmin = currentRole === 'ti_admin';
 
   // Abre no histórico; os formulários só aparecem em Nova admissão / Novo desligamento
   const [activeTab, setActiveTab] = useState<'lista' | 'offboarding' | 'onboarding'>('lista');
@@ -91,7 +94,7 @@ export const RhProcessesView: React.FC = () => {
   const onbPerifericos = itensKit.filter(marcado).map((c) => c.nome);
   const onbAcessos = [...itensAcesso.filter(marcado).map((c) => c.nome), ...separarLista(onbOutrosAcessos)];
 
-  const activeEmployees = employees.filter((e) => e.status === 'ativo' && e.tipoVinculo !== 'externo');
+  const activeEmployees = employees.filter((e) => e.status === 'ativo' && ehColaboradorDaEmpresa(e));
   const selectedColaborador = employees.find((e) => e.id === selectedColabId);
   // Lote 1: um desligamento aberto por pessoa (o banco também recusa)
   const desligamentoAberto = (colabId: string) =>
@@ -724,10 +727,10 @@ export const RhProcessesView: React.FC = () => {
                   onChange={(e) => setOnbPapelAcesso(e.target.value as 'colaborador' | 'rh' | 'ti_suporte' | 'ti_admin')}
                   className="campo w-full"
                 >
-                  <option value="colaborador">Colaborador Padrão (Solicitante)</option>
-                  <option value="rh">Recursos Humanos (admissões e desligamentos)</option>
-                  {sugereTI && <option value="ti_suporte">Técnico de Suporte T.I.</option>}
-                  {sugereTI && <option value="ti_admin">Administrador de T.I. (Acesso Total)</option>}
+                  <option value="colaborador">{ROTULO_PAPEL.colaborador}</option>
+                  <option value="rh">{ROTULO_PAPEL.rh}</option>
+                  {sugereTI && <option value="ti_suporte">{ROTULO_PAPEL.ti_suporte}</option>}
+                  {sugereAdmin && <option value="ti_admin">{ROTULO_PAPEL.ti_admin}</option>}
                 </select>
                 <span className="texto-aux mt-0.5 block">
                   Pré-define as permissões do novo usuário pós-login

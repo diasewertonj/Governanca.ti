@@ -13,6 +13,7 @@ import { ComprasProvider, useCompras } from './context/ComprasContext.tsx';
 import { NotificacoesProvider } from './context/NotificacoesContext.tsx';
 import { PopupsNotificacoes } from './components/layout/Notificacoes.tsx';
 import { vistaPermitida } from './utils/permissoes.ts';
+import { EVENTO_NAVEGAR, separarAba } from './utils/navegacao.ts';
 import { avisoDaConta } from './services/plataformaDb.ts';
 import { avisarAlteracaoProcesso, ouvirAlteracoesProcesso, processoDestaJanela } from './utils/janelaProcesso.ts';
 
@@ -43,7 +44,7 @@ const RhProcessesView = lazy(() => import('./components/rh/RhProcessesView.tsx')
 const TermsView = lazy(() => import('./components/terms/TermsView.tsx').then((m) => ({ default: m.TermsView })));
 const RhInicioView = lazy(() => import('./components/rh/RhInicioView.tsx').then((m) => ({ default: m.RhInicioView })));
 const LembretesView = lazy(() => import('./components/lembretes/LembretesView.tsx').then((m) => ({ default: m.LembretesView })));
-const EmpresasView = lazy(() => import('./components/settings/EmpresasView.tsx').then((m) => ({ default: m.EmpresasView })));
+const PessoasAcessosView = lazy(() => import('./components/settings/PessoasAcessosView.tsx').then((m) => ({ default: m.PessoasAcessosView })));
 const PlataformaView = lazy(() => import('./components/plataforma/PlataformaView.tsx').then((m) => ({ default: m.PlataformaView })));
 const SettingsView = lazy(() => import('./components/settings/SettingsView.tsx').then((m) => ({ default: m.SettingsView })));
 const MyAssetsView = lazy(() => import('./components/collaborators/MyAssetsView.tsx').then((m) => ({ default: m.MyAssetsView })));
@@ -152,7 +153,10 @@ function MainApp() {
 
   // RBAC de interface: a tela exibida é calculada a partir do papel (sem efeito
   // e sem renderização extra). A proteção real está no banco (RLS das Fases 0-1).
-  const currentView = vistaPermitida(currentRole, viewSolicitada, { pedeCompra: podePedirCompra, gestor: ehGestor, adminConta: souAdminDaConta, plataforma: souPlataforma });
+  // "vista#aba" abre a tela já na aba pedida (atalhos da Implantação, da ficha e do Início)
+  const pedido = separarAba(viewSolicitada);
+  const currentView = vistaPermitida(currentRole, pedido.vista, { pedeCompra: podePedirCompra, gestor: ehGestor, adminConta: souAdminDaConta, plataforma: souPlataforma });
+  const abaPedida = currentView === pedido.vista ? pedido.aba : undefined;
   const avisoConta = avisoDaConta(contaAtual);
   useEffect(() => {
     vistaAberta = currentView;
@@ -161,13 +165,29 @@ function MainApp() {
   // Fase 5: trocar de tela com alterações não salvas pede confirmação
   // Seção 9.2: com a tela de um processo aberta, o menu volta para a tela escolhida
   const navegar = (view: string) => {
-    if (view === currentView && !processoAberto) return setCurrentView(view);
+    if (view === viewSolicitada && !processoAberto) return setCurrentView(view);
     void podeDescartarPendencias().then((ok) => {
       if (!ok) return;
       fecharProcesso();
       setCurrentView(view);
     });
   };
+  // Link de uma ficha para uma tela (ex.: ficha da pessoa → Pessoas e acessos): fecha as fichas e navega
+  const navegarRef = useRef(navegar);
+  useEffect(() => {
+    navegarRef.current = navegar;
+  });
+  useEffect(() => {
+    const ouvir = (e: Event) => {
+      const pedido = (e as CustomEvent<string>).detail;
+      if (!pedido) return;
+      fecharFicha(0);
+      navegarRef.current(pedido);
+    };
+    window.addEventListener(EVENTO_NAVEGAR, ouvir);
+    return () => window.removeEventListener(EVENTO_NAVEGAR, ouvir);
+  }, [fecharFicha]);
+
   // Processo só para quem vê processos (T.I. e RH); o colaborador nunca chega aqui
   const mostrarProcesso = processoAberto && currentRole !== 'colaborador';
 
@@ -281,8 +301,11 @@ function MainApp() {
           {currentView === 'rh_processes' && <RhProcessesView />}
           {currentView === 'terms' && <TermsView />}
           {currentView === 'lembretes' && <LembretesView />}
-          {currentView === 'settings' && <SettingsView />}
-          {currentView === 'empresas' && <EmpresasView />}
+          {currentView === 'settings' && <SettingsView key={abaPedida} abaInicial={abaPedida} />}
+          {/* Administração enxuta: "empresas" (nome antigo) abre Pessoas e acessos na aba Empresas da conta */}
+          {(currentView === 'pessoas_acessos' || currentView === 'empresas') && (
+            <PessoasAcessosView key={abaPedida || currentView} abaInicial={abaPedida || (currentView === 'empresas' ? 'empresas' : undefined)} />
+          )}
           {currentView === 'plataforma' && <PlataformaView />}
           {currentView === 'pedidos_compra' && <PedidosCompraView />}
           {currentView === 'conferencia' && <ConferenciaView />}

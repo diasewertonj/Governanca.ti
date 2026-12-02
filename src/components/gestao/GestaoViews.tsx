@@ -805,7 +805,7 @@ export const ProjecaoView: React.FC<{ abas?: React.ReactNode }> = ({ abas }) => 
           </table>
         </div>
         <p className="ajuda">
-          Premissas: reajuste padrão de {g.premissas.reajustePadraoPct ?? 5}% ao ano (contratos com mês de reajuste usam o mês deles) · limite de capitalização {brl(g.limite)}. Altere em Configurações.
+          Premissas: reajuste padrão de {g.premissas.reajustePadraoPct ?? 5}% ao ano (contratos com mês de reajuste usam o mês deles) · limite de capitalização {brl(g.limite)}. Altere em Empresa e configurações › Premissas e áreas.
         </p>
       </div>
       {mesAberto && <JanelaMesProjecao mes={mesAberto} itens={itens.filter((i) => i.mes === mesAberto)} detalhe={detalhe} onFechar={() => setMesAberto(null)} />}

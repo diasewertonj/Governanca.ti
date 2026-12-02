@@ -2,7 +2,7 @@ import { ROTULO_GRUPO_DEPRECIACAO, VIDA_UTIL_PADRAO } from '../../utils/patrimon
 import { confirmar } from '../ui/dialogo.tsx';
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext.tsx';
-import { AssetCategory, Employee, ModeloDocumento, PadraoEmail, UserRole, VidaUtil } from '../../types/index.ts';
+import { AssetCategory, ModeloDocumento, PadraoEmail, VidaUtil } from '../../types/index.ts';
 import { dominioDe } from '../../utils/emailEmpresa.ts';
 import { logoParaDataUrl } from '../../utils/logoArquivo.ts';
 import { BarraAlteracoes } from '../comum/BarraAlteracoes.tsx';
@@ -27,22 +27,12 @@ import {
   Trash2,
   Database,
   RotateCcw,
-  Shield,
-  Search,
   RefreshCw,
   ChevronUp,
   Pencil,
-  Building2,
 } from 'lucide-react';
-import { AcessoOutrasEmpresas } from './AcessoOutrasEmpresas.tsx';
 
-const ROTULO_PAPEL: Record<UserRole, string> = {
-  ti_admin: 'Administrador de T.I.',
-  ti_suporte: 'Suporte de T.I.',
-  rh: 'Recursos Humanos',
-  colaborador: 'Colaborador',
-  compras: 'Compras',
-};
+
 
 const ROTULO_CATEGORIA: Record<AssetCategory, string> = {
   hardware: 'Hardware',
@@ -65,21 +55,16 @@ const ROTULO_CAMPO_EMPRESA = {
 } as const;
 
 // Fase 7: abas com nomes do glossário (a chave interna não muda)
-type Aba = 'empresa' | 'documentos' | 'unidades' | 'setores' | 'equipe' | 'catalogo' | 'prazos' | 'campos' | 'vida_util' | 'financeiro' | 'banco';
+// Administração enxuta: setores e usuários foram para Pessoas e acessos
+type Aba = 'empresa' | 'documentos' | 'unidades' | 'catalogo' | 'prazos' | 'campos' | 'vida_util' | 'financeiro' | 'banco';
+const ABAS: Aba[] = ['empresa', 'documentos', 'unidades', 'catalogo', 'prazos', 'campos', 'vida_util', 'financeiro', 'banco'];
 const GRUPOS: GrupoNav<Aba>[] = [
   {
     titulo: 'Empresa',
     itens: [
-      { id: 'empresa', rotulo: 'Dados da empresa' },
+      { id: 'empresa', rotulo: 'Dados e logo' },
       { id: 'documentos', rotulo: 'Documentos e termos' },
       { id: 'unidades', rotulo: 'Unidades' },
-    ],
-  },
-  {
-    titulo: 'Pessoas e acesso',
-    itens: [
-      { id: 'setores', rotulo: 'Setores' },
-      { id: 'equipe', rotulo: 'Usuários e permissões' },
     ],
   },
   {
@@ -102,37 +87,24 @@ const GRUPOS: GrupoNav<Aba>[] = [
   { titulo: 'Sistema', itens: [{ id: 'banco', rotulo: 'Conexão' }] },
 ];
 
-export const SettingsView: React.FC = () => {
+export const SettingsView: React.FC<{ abaInicial?: string }> = ({ abaInicial }) => {
   const {
     settings,
     updateSettings,
-    departments,
-    addDepartment,
-    updateDepartment,
-    deleteDepartment,
-    employees,
-    updateEmployeeRole,
     resetToInitialData,
     clearAllDataToProduction,
     isSupabaseConnected,
     supabaseHealth,
     refreshSupabaseData,
-    souAdminDaConta,
   } = useApp();
 
-  const [activeTab, setActiveTab] = useState<Aba>('empresa');
-  // 13.2: acesso de uma pessoa a outras empresas da conta
-  const [acessoDe, setAcessoDe] = useState<Employee | null>(null);
+  const [activeTab, setActiveTab] = useState<Aba>(() => (ABAS.includes(abaInicial as Aba) ? (abaInicial as Aba) : 'empresa'));
   const [resetConfirmText, setResetConfirmText] = useState('');
   const [showResetModal, setShowResetModal] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-
-  // Estados da Gestão de Acessos / Equipe
-  const [equipeSearch, setEquipeSearch] = useState('');
-  const [equipeFilter, setEquipeFilter] = useState<'todos' | 'operadores'>('todos');
 
   // Estados dos Dados Institucionais
   const [razaoSocial, setRazaoSocial] = useState(settings.razaoSocial);
@@ -206,25 +178,15 @@ export const SettingsView: React.FC = () => {
     setCidadeUF((v) => (v.trim() ? v : cidadeUfDe(d.cidade, d.uf)));
   };
 
-  // Estados para Novo Setor
-  const [novoSetorNome, setNovoSetorNome] = useState('');
-  const [novoSetorCodigo, setNovoSetorCodigo] = useState('');
-  const [novoSetorDesc, setNovoSetorDesc] = useState('');
-
   // Estados para Novo Campo Customizado
   const [novoCampoCategoria, setNovoCampoCategoria] = useState<AssetCategory>('hardware');
   const [novoCampoLabel, setNovoCampoLabel] = useState('');
   const [novoCampoTipo, setNovoCampoTipo] = useState<'text' | 'number' | 'date'>('text');
 
   // ---------------------------------------------------------------------------
-  // Fase 5: papéis, situação dos setores e dados da empresa ficam em rascunho.
+  // Fase 5: dados da empresa ficam em rascunho (papéis e setores: Pessoas e acessos).
   // Nada é gravado até "Salvar alterações"; "Cancelar" volta tudo ao original.
   // ---------------------------------------------------------------------------
-  const [papeisPendentes, setPapeisPendentes] = useState<Record<string, UserRole>>({});
-  const [setoresPendentes, setSetoresPendentes] = useState<Record<string, boolean>>({});
-
-  const papelAtual = (emp: Employee): UserRole => emp.role || 'colaborador';
-
   const empresaRascunho = {
     razaoSocial,
     nomeFantasia,
@@ -242,14 +204,6 @@ export const SettingsView: React.FC = () => {
   );
 
   const itensPendentes: string[] = [
-    ...Object.entries(papeisPendentes).flatMap(([id, papel]) => {
-      const emp = employees.find((e) => e.id === id);
-      return emp ? [`Papel de ${emp.nome}: ${ROTULO_PAPEL[papelAtual(emp)]} → ${ROTULO_PAPEL[papel]}`] : [];
-    }),
-    ...Object.entries(setoresPendentes).flatMap(([id, ativo]) => {
-      const dep = departments.find((d) => d.id === id);
-      return dep ? [`Setor ${dep.nome}: ${ativo ? 'reativar' : 'inativar'}`] : [];
-    }),
     ...(camposEmpresaAlterados.length > 0
       ? [`Dados da empresa: ${camposEmpresaAlterados.map((k) => ROTULO_CAMPO_EMPRESA[k]).join(', ')}`]
       : []),
@@ -262,8 +216,6 @@ export const SettingsView: React.FC = () => {
   useRegistrarPendencias('configuracoes', itensPendentes);
 
   const descartarTudo = () => {
-    setPapeisPendentes({});
-    setSetoresPendentes({});
     setRazaoSocial(settings.razaoSocial);
     setNomeFantasia(settings.nomeFantasia);
     setCnpj(settings.cnpj);
@@ -296,23 +248,6 @@ export const SettingsView: React.FC = () => {
       setErrorMsg('Vida útil entre 1 e 50 anos em cada grupo; valor residual entre 0% e 99%.');
       return;
     }
-    const viramAdmin = Object.entries(papeisPendentes)
-      .filter(([id, papel]) => {
-        const emp = employees.find((e) => e.id === id);
-        return papel === 'ti_admin' && emp && papelAtual(emp) !== 'ti_admin';
-      })
-      .map(([id]) => employees.find((e) => e.id === id)?.nome);
-    if (
-      viramAdmin.length > 0 &&
-      !(await confirmar(
-        `Dar acesso TOTAL (Administrador de T.I.) a: ${viramAdmin.join(', ')}?\n\n` +
-          'Administradores trocam papéis, alteram setores e configurações e anonimizam dados pessoais.'
-      ))
-    ) {
-      return;
-    }
-    Object.entries(papeisPendentes).forEach(([id, papel]) => updateEmployeeRole(id, papel));
-    Object.entries(setoresPendentes).forEach(([id, ativo]) => updateDepartment(id, { ativo }));
     if (camposEmpresaAlterados.length > 0 || docsAlterados || logoAlterado || termoExigeAlterado || vidaUtilAlterada || emailEmpresaAlterado) {
       updateSettings({
         ...empresaRascunho,
@@ -326,8 +261,6 @@ export const SettingsView: React.FC = () => {
         ...(vidaUtilAlterada ? { vidaUtil } : {}),
       });
     }
-    setPapeisPendentes({});
-    setSetoresPendentes({});
     setSuccessMsg('Alterações salvas.');
     setTimeout(() => setSuccessMsg(null), 3000);
   };
@@ -335,64 +268,6 @@ export const SettingsView: React.FC = () => {
   const handleSaveCompanySettings = (e: React.FormEvent) => {
     e.preventDefault();
     salvarTudo();
-  };
-
-  const alterarPapel = (emp: Employee, novo: UserRole) => {
-    setPapeisPendentes((p) => {
-      const resto = { ...p };
-      if (novo === papelAtual(emp)) delete resto[emp.id];
-      else resto[emp.id] = novo;
-      return resto;
-    });
-  };
-
-  const handleAddDepartment = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!novoSetorNome.trim() || !novoSetorCodigo.trim()) return;
-
-    addDepartment({
-      nome: novoSetorNome.trim(),
-      codigo: novoSetorCodigo.trim().toUpperCase(),
-      descricao: novoSetorDesc.trim(),
-      ativo: true,
-    });
-
-    setNovoSetorNome('');
-    setNovoSetorCodigo('');
-    setNovoSetorDesc('');
-    setSuccessMsg('Novo setor cadastrado com sucesso!');
-    setTimeout(() => setSuccessMsg(null), 3000);
-  };
-
-  const handleDeleteDepartment = async (depId: string) => {
-    setErrorMsg(null);
-    const dep = departments.find((d) => d.id === depId);
-    const vinculados = employees.filter((e) => e.setorId === depId).length;
-    // Fase 5: exclusão sempre pede confirmação (antes: um clique apagava)
-    if (vinculados === 0 && !(await confirmar(`Excluir o setor "${dep?.nome}"?\n\nO setor sai das listas. Não dá para desfazer: para só tirar das listas, inative em vez de excluir.`))) return;
-    setSetoresPendentes((p) => {
-      const resto = { ...p };
-      delete resto[depId];
-      return resto;
-    });
-    const result = deleteDepartment(depId);
-    if (!result.success) {
-      setErrorMsg(result.message || 'Erro ao excluir setor.');
-    } else {
-      setSuccessMsg('Setor removido com sucesso.');
-      setTimeout(() => setSuccessMsg(null), 3000);
-    }
-  };
-
-  // Fase 5: ativar/inativar vira rascunho (salvo pela barra de alterações)
-  const handleToggleDepartmentStatus = (depId: string, ativoExibido: boolean) => {
-    const original = departments.find((d) => d.id === depId)?.ativo;
-    setSetoresPendentes((p) => {
-      const resto = { ...p };
-      if (!ativoExibido === original) delete resto[depId];
-      else resto[depId] = !ativoExibido;
-      return resto;
-    });
   };
 
   const handleAddCustomField = (e: React.FormEvent) => {
@@ -436,14 +311,6 @@ export const SettingsView: React.FC = () => {
     });
   };
 
-  const papeisSelo: Record<UserRole, string> = {
-    ti_admin: 'selo-info',
-    ti_suporte: 'selo-ok',
-    rh: 'selo-atencao',
-    colaborador: 'selo-neutro',
-    compras: 'selo-atencao',
-  };
-
   const secao = (titulo: string, descricao?: string) => (
     <div className="mb-3">
       <h3 className="secao-titulo">{titulo}</h3>
@@ -455,7 +322,7 @@ export const SettingsView: React.FC = () => {
 
   return (
     <div className="space-y-4">
-      <CabecalhoTela titulo="Configurações" subtitulo="Edite os campos de qualquer seção: a barra Salvar alterações aparece embaixo assim que houver mudança. Nada grava sozinho." />
+      <CabecalhoTela titulo="Empresa e configurações" subtitulo="Edite os campos de qualquer seção: a barra Salvar alterações aparece embaixo assim que houver mudança. Nada grava sozinho." />
 
       {successMsg && (
         <div role="status" className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-emerald-800">
@@ -747,92 +614,6 @@ export const SettingsView: React.FC = () => {
             </div>
           )}
 
-          {/* SETORES COM PROTEÇÃO REFERENCIAL */}
-          {activeTab === 'setores' && (
-            <>
-              <form onSubmit={handleAddDepartment} className="cartao p-4">
-                {secao('Cadastrar novo setor / departamento')}
-                <div className="grid grid-cols-1 items-end gap-4 md:grid-cols-4 xl:grid-cols-6">
-                  <div className="md:col-span-2">
-                    <label htmlFor="setor-nome" className="rotulo">Nome do setor</label>
-                    <input id="setor-nome" type="text" required value={novoSetorNome} onChange={(e) => setNovoSetorNome(e.target.value)} placeholder="Ex: Operações & Logística" className="campo" />
-                  </div>
-                  <div>
-                    <label htmlFor="setor-codigo" className="rotulo">Sigla / código</label>
-                    <input id="setor-codigo" type="text" required maxLength={5} value={novoSetorCodigo} onChange={(e) => setNovoSetorCodigo(e.target.value)} placeholder="Ex: OPR" className="campo font-mono" />
-                  </div>
-                  <div className="md:col-span-2">
-                    <label htmlFor="setor-desc" className="rotulo">Finalidade / descrição</label>
-                    <input id="setor-desc" type="text" value={novoSetorDesc} onChange={(e) => setNovoSetorDesc(e.target.value)} placeholder="Ex: Centro de distribuição e fretes" className="campo" />
-                  </div>
-                  <button type="submit" className="btn btn-primario">
-                    <Plus />
-                    <span>Adicionar setor</span>
-                  </button>
-                </div>
-              </form>
-
-              <div className="cartao-tabela">
-                <div className="border-b border-slate-100 p-4">
-                  <h3 className="secao-titulo">Setores cadastrados ({departments.length})</h3>
-                  <p className="ajuda">Regra de integridade: setores com colaboradores vinculados não podem ser excluídos, apenas inativados</p>
-                </div>
-                <div className="overflow-x-auto">
-                  <table className="tabela tabela-cartoes">
-                    <thead>
-                      <tr>
-                        <th>Código</th>
-                        <th>Nome do setor</th>
-                        <th>Descrição</th>
-                        <th>Colaboradores vinculados</th>
-                        <th>Situação</th>
-                        <th className="col-acoes">Ações</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {departments.map((dep) => {
-                        const linkedCount = employees.filter((e) => e.setorId === dep.id).length;
-                        const ativoExibido = setoresPendentes[dep.id] ?? dep.ativo;
-                        return (
-                          <tr key={dep.id}>
-                            <td data-label="Código" className="font-mono font-semibold text-slate-900">{dep.codigo}</td>
-                            <td data-label="Nome do setor" className="font-semibold text-slate-900">{dep.nome}</td>
-                            <td data-label="Descrição" className="text-slate-500">{dep.descricao || '-'}</td>
-                            <td data-label="Colaboradores vinculados">{linkedCount} colaborador(es)</td>
-                            <td data-label="Situação">
-                              <button
-                                type="button"
-                                onClick={() => handleToggleDepartmentStatus(dep.id, ativoExibido)}
-                                title="Ativar ou inativar (salvo pela barra de alterações)"
-                                className={`selo cursor-pointer ${ativoExibido ? 'selo-ok' : 'selo-neutro'} ${dep.id in setoresPendentes ? 'ring-2 ring-amber-400' : ''}`}
-                              >
-                                {ativoExibido ? 'Ativo' : 'Inativo'}
-                                {dep.id in setoresPendentes && ' (não salvo)'}
-                              </button>
-                            </td>
-                            <td data-label="Ações" className="col-acoes">
-                              <div className="acoes-linha">
-                                <button
-                                  type="button"
-                                  onClick={() => handleDeleteDepartment(dep.id)}
-                                  title={linkedCount > 0 ? 'Setor protegido contra exclusão pois tem colaboradores vinculados' : 'Excluir setor'}
-                                  aria-label={`Excluir setor ${dep.nome}`}
-                                  className={`btn-icone btn-icone-perigo ${linkedCount > 0 ? 'opacity-40' : ''}`}
-                                >
-                                  <Trash2 />
-                                </button>
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </>
-          )}
-
           {/* CAMPOS PERSONALIZADOS POR CATEGORIA */}
           {activeTab === 'campos' && (
             <>
@@ -907,148 +688,6 @@ export const SettingsView: React.FC = () => {
           {activeTab === 'catalogo' && <CatalogoSettings />}
           {activeTab === 'prazos' && <PrazosSettings />}
           {activeTab === 'financeiro' && <FinanceiroSettings />}
-
-          {/* USUÁRIOS E PERMISSÕES: quem opera o sistema */}
-          {activeTab === 'equipe' && (
-            <>
-              <div className="cartao p-4">
-                <div className="mb-3 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-                  <div>
-                    <h3 className="secao-titulo flex items-center gap-2">
-                      <Shield className="ico text-blue-600" />
-                      <span>Usuários e permissões</span>
-                    </h3>
-                    <p className="ajuda">O perfil define o que cada pessoa vê e faz no sistema</p>
-                  </div>
-                  <div className="barra-filtros">
-                    <div className="relative">
-                      <label htmlFor="equipe-busca" className="sr-only">Buscar colaborador</label>
-                      <input id="equipe-busca" type="text" value={equipeSearch} onChange={(e) => setEquipeSearch(e.target.value)} placeholder="Buscar colaborador..." className="campo campo-sm w-48 pl-6" />
-                      <Search className="ico-sm absolute top-2.5 left-2.5 text-slate-500" />
-                    </div>
-                    <select
-                      value={equipeFilter}
-                      onChange={(e) => setEquipeFilter(e.target.value as 'todos' | 'operadores')}
-                      aria-label="Filtrar colaboradores"
-                      className="campo campo-sm"
-                    >
-                      <option value="todos">Todos os colaboradores</option>
-                      <option value="operadores">Com acesso especial (T.I., RH e Compras)</option>
-                    </select>
-                  </div>
-                </div>
-
-                {/* Explicação das 4 permissões */}
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                  {(
-                    [
-                      ['bg-blue-600', 'Admin de T.I.', 'Acesso integral: inventário 1:1, fila de chamados, configurações, termos, setores e gestão de operadores.'],
-                      ['bg-emerald-600', 'Suporte de T.I.', 'Atendimento da fila de chamados, movimentação de equipamentos, checklists técnicos e termos A4.'],
-                      ['bg-amber-500', 'Recursos Humanos (RH)', 'Admissões, desligamentos e os próprios chamados.'],
-                      ['bg-slate-400', 'Colaborador (solicitante)', 'Acesso restrito: visualiza apenas seus equipamentos sob custódia e abre chamados com filtro do seu ativo.'],
-                    ] as const
-                  ).map(([cor, titulo, texto]) => (
-                    <div key={titulo} className="space-y-1 rounded-lg border border-slate-200 bg-slate-50 p-3">
-                      <span className="flex items-center gap-2 font-semibold text-slate-900">
-                        <span className={`h-2 w-2 rounded-full ${cor}`} />
-                        {titulo}
-                      </span>
-                      <p className="texto-aux leading-tight">{texto}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Um só contêiner (o cartao-tabela já rola): o segundo prendia o cabeçalho fixo por cima da 1ª linha */}
-              <div className="cartao-tabela">
-                  <table className="tabela tabela-cartoes">
-                    <thead>
-                      <tr>
-                        <th>Colaborador</th>
-                        <th>E-mail corporativo</th>
-                        <th>Setor / cargo</th>
-                        <th>Papel atual</th>
-                        <th className="num">Alterar nível de acesso</th>
-                        {souAdminDaConta && <th className="num">Outras empresas</th>}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {employees
-                        .filter((emp) => {
-                          // Sem papel gravado = colaborador (não se adivinha pelo e-mail)
-                          const role = papelAtual(emp);
-                          const busca = equipeSearch.toLowerCase();
-                          const matchesSearch =
-                            emp.nome.toLowerCase().includes(busca) ||
-                            emp.email.toLowerCase().includes(busca) ||
-                            (emp.matricula || '').toLowerCase().includes(busca);
-                          const matchesOperator = equipeFilter === 'todos' || role !== 'colaborador';
-                          return matchesSearch && matchesOperator;
-                        })
-                        .map((emp) => {
-                          const currentEmpRole: UserRole = papelAtual(emp);
-                          const papelPendente = papeisPendentes[emp.id];
-                          return (
-                            <tr key={emp.id} className={papelPendente ? 'bg-amber-50' : ''}>
-                              <td data-label="Colaborador">
-                                <div className="flex items-center gap-3">
-                                  <div className="flex h-7 w-7 items-center justify-center rounded-full bg-slate-100 font-semibold text-slate-800">
-                                    {emp.nome.charAt(0)}
-                                  </div>
-                                  <div>
-                                    <span className="block font-semibold text-slate-900">{emp.nome}</span>
-                                    <span className="font-mono texto-aux">{emp.matricula}</span>
-                                  </div>
-                                </div>
-                              </td>
-                              <td data-label="E-mail corporativo" className="whitespace-nowrap text-slate-600">{emp.email}</td>
-                              <td data-label="Setor / cargo" className="whitespace-nowrap">
-                                <span className="block text-slate-800">{emp.cargo}</span>
-                                <span className="texto-aux">{departments.find((d) => d.id === emp.setorId)?.nome || '-'}</span>
-                              </td>
-                              <td data-label="Papel atual" className="whitespace-nowrap">
-                                <span className={`selo ${papeisSelo[currentEmpRole]}`}>{ROTULO_PAPEL[currentEmpRole]}</span>
-                              </td>
-                              <td data-label="Alterar nível de acesso" className="num whitespace-nowrap">
-                                <select
-                                  value={papelPendente ?? currentEmpRole}
-                                  onChange={(e) => alterarPapel(emp, e.target.value as UserRole)}
-                                  aria-label={`Papel de ${emp.nome}`}
-                                  className="campo campo-sm"
-                                >
-                                  <option value="ti_admin">Administrador de T.I.</option>
-                                  <option value="ti_suporte">Suporte de T.I.</option>
-                                  <option value="rh">Recursos Humanos (RH)</option>
-                                  <option value="compras">Compras (aprova e compra pedidos)</option>
-                                  <option value="colaborador">Colaborador Padrão (Sem Acesso de Gestão)</option>
-                                </select>
-                              </td>
-                              {souAdminDaConta && (
-                                <td data-label="Outras empresas" className="num whitespace-nowrap">
-                                  {emp.temLogin && emp.status !== 'desligado' ? (
-                                    <button type="button" onClick={() => setAcessoDe(emp)} className="btn btn-sm btn-secundario">
-                                      <Building2 />
-                                      Acesso a empresas
-                                    </button>
-                                  ) : (
-                                    <span className="texto-aux">{emp.status === 'desligado' ? 'Desligado' : 'Sem login'}</span>
-                                  )}
-                                </td>
-                              )}
-                            </tr>
-                          );
-                        })}
-                    </tbody>
-                  </table>
-              </div>
-            </>
-          )}
-
-          {acessoDe && (
-            <Janela titulo={`Acesso a empresas · ${acessoDe.nome}`} subtitulo="Empresas da conta em que a pessoa entra com o mesmo login" icone={<Building2 />} onFechar={() => setAcessoDe(null)}>
-              <AcessoOutrasEmpresas colaboradorId={acessoDe.id} nome={acessoDe.nome} semTitulo />
-            </Janela>
-          )}
 
           {/* CONEXÃO COM O BANCO DE DADOS */}
           {activeTab === 'banco' && (

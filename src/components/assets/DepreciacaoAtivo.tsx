@@ -71,7 +71,7 @@ export const DepreciacaoAtivo: React.FC<{ asset: Asset; podeEditar: boolean }> =
             ))}
           </select>
         </div>
-        <p className="ajuda">Linear, mês a mês, desde a data de compra. Anos e valor residual em Configurações › Vida útil.</p>
+        <p className="ajuda">Linear, mês a mês, desde a data de compra. Anos e valor residual em Empresa e configurações › Vida útil.</p>
       </div>
       {erro && (
         <p role="alert" className="erro">

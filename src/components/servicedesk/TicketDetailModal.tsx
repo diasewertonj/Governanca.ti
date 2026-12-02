@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext.tsx';
+import { ROTULO_PAPEL } from '../../utils/papeis.ts';
 import { TicketStatus, type TicketPriority } from '../../types/index.ts';
 import { useRecursos } from '../../context/RecursosContext.tsx';
 import { formatDateTime, formatDate, rotuloStatus, rotuloPrioridade } from '../../utils/formatters.ts';
@@ -242,14 +243,7 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
   const handleStatusChange = (newStatus: TicketStatus) => setRascStatus(newStatus);
   const handleTechnicianChange = (techId: string) => setRascTecnico(techId);
 
-  const papelSugerido =
-    ticket.onboarding?.papelAcessoSugerido === 'ti_admin'
-      ? 'Admin de T.I.'
-      : ticket.onboarding?.papelAcessoSugerido === 'ti_suporte'
-        ? 'Suporte de T.I.'
-        : ticket.onboarding?.papelAcessoSugerido === 'rh'
-          ? 'Recursos Humanos (RH)'
-          : 'Colaborador Padrão';
+  const papelSugerido = ROTULO_PAPEL[ticket.onboarding?.papelAcessoSugerido || 'colaborador'];
 
   /** Linha "rótulo à esquerda, valor à direita" (igual ao Pedido do RH do desligamento) */
   const linha = (rotulo: string, valor: React.ReactNode) => (

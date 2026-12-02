@@ -1,13 +1,7 @@
 // Tela do chamado: a descrição é o 1º item da conversa, sem repetição.
-import type { Ticket, TicketMessage, TicketType, UserRole } from '../types/index.ts';
+import type { Ticket, TicketMessage, TicketType } from '../types/index.ts';
 
-export const ROTULO_PAPEL: Record<UserRole, string> = {
-  ti_admin: 'Administrador de T.I.',
-  ti_suporte: 'Suporte de T.I.',
-  rh: 'RH',
-  colaborador: 'Colaborador',
-  compras: 'Compras',
-};
+export { ROTULO_PAPEL } from './papeis.ts';
 
 export const ROTULO_TIPO_CHAMADO: Record<TicketType, string> = {
   suporte: 'Suporte',

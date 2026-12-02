@@ -140,7 +140,7 @@ export const IniciarUsoReal: React.FC = () => {
                   Para confirmar, digite o nome da empresa{nomeEmpresa ? `: ${nomeEmpresa}` : ''}
                 </label>
                 <input id="uso-real-confirmacao" value={confirmacao} onChange={(e) => setConfirmacao(e.target.value)} autoComplete="off" className="campo" />
-                {!nomeEmpresa && <p className="erro">Preencha o nome da empresa em Configurações › Empresa antes.</p>}
+                {!nomeEmpresa && <p className="erro">Preencha o nome da empresa em Empresa e configurações › Dados e logo antes.</p>}
               </div>
               <p className="texto-aux">Não dá para desfazer. Depois da virada, as baixas patrimoniais voltam a ser histórico que não se apaga.</p>
               {erro && (

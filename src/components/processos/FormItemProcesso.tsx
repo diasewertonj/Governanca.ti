@@ -674,7 +674,7 @@ export const FormItemProcesso: React.FC<Props> = ({ item, ticket, onFechar, onLo
                   onClick={() => gerarAcesso('criar')}
                   className="btn btn-sm btn-primario"
                 >
-                  <KeyRound aria-hidden="true" /> Criar login e gerar senha
+                  <KeyRound aria-hidden="true" /> Criar acesso
                 </button>
                 {podeRedefinir && (
                   <button
