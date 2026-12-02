@@ -14,6 +14,8 @@ interface ChamadosVinculadosProps {
   /** Texto curto ao lado do código (ex.: "Solicitante", "Relacionado") */
   etiqueta?: (t: Ticket) => string | undefined;
   vazio?: string;
+  /** Botão ao lado do título (ex.: "Novo chamado" na ficha do equipamento) */
+  acao?: React.ReactNode;
 }
 
 /**
@@ -24,6 +26,7 @@ export const ChamadosVinculados: React.FC<ChamadosVinculadosProps> = ({
   chamados,
   etiqueta,
   vazio = 'Nenhum chamado ligado.',
+  acao,
 }) => {
   const { currentRole, currentUser, setSelectedTicketIdForDetail } = useApp();
   const [verTodos, setVerTodos] = useState(false);
@@ -37,7 +40,10 @@ export const ChamadosVinculados: React.FC<ChamadosVinculadosProps> = ({
           <MessageSquare className="ico" aria-hidden="true" />
           Chamados ({chamados.length})
         </h3>
-        {emAberto > 0 && <span className="selo selo-atencao">{emAberto} em aberto</span>}
+        <span className="flex flex-wrap items-center gap-2">
+          {emAberto > 0 && <span className="selo selo-atencao">{emAberto} em aberto</span>}
+          {acao}
+        </span>
       </div>
 
       {chamados.length === 0 ? (

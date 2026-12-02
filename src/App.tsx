@@ -115,6 +115,15 @@ function MainApp() {
   const [showNewTicketModal, setShowNewTicketModal] = useState(false);
   // Fase 10: chamado aberto pelo painel do equipamento já vem com ele escolhido
   const [ativoNovoChamado, setAtivoNovoChamado] = useState<string | undefined>();
+  // Ficha do equipamento: "Novo chamado" abre o formulário já com o equipamento
+  useEffect(() => {
+    const abrir = (e: Event) => {
+      setAtivoNovoChamado((e as CustomEvent<{ ativoId?: string }>).detail?.ativoId);
+      setShowNewTicketModal(true);
+    };
+    window.addEventListener('nexus:novo-chamado', abrir);
+    return () => window.removeEventListener('nexus:novo-chamado', abrir);
+  }, []);
   // Fase 7: menu em gaveta no celular/tablet
   const [menuAberto, setMenuAberto] = useState(false);
   const fecharMenu = useCallback(() => setMenuAberto(false), []);

@@ -8,6 +8,7 @@ import { aplicarMascara } from '../../utils/mascaras.ts';
 import { CampoSugestoes } from '../ui/Campos.tsx';
 import { contratosQueCobrem, garantiaEfetiva, nomeContrato } from '../../utils/contratos.ts';
 import {
+  Plus,
   QrCode,
   FileText,
   Wrench,
@@ -52,7 +53,7 @@ interface Asset360ModalProps {
   onClose: () => void;
 }
 
-type AbaAtivo = 'resumo' | 'custodia' | 'garantia' | 'manutencoes' | 'documentos' | 'chamados' | 'historico';
+type AbaAtivo = 'resumo' | 'custodia' | 'atendimento' | 'documentos';
 
 const SITUACAO: Record<AssetStatus, { rotulo: string; selo: string }> = {
   disponivel: { rotulo: 'Disponível em estoque', selo: 'selo-ok' },
@@ -149,7 +150,7 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
     setSelectedTicketIdForDetail,
   } = useApp();
 
-  const [aba, setAba] = useState<AbaAtivo>(manutencaoDoChamado ? 'manutencoes' : entregarPara ? 'custodia' : 'resumo');
+  const [aba, setAba] = useState<AbaAtivo>(manutencaoDoChamado ? 'atendimento' : entregarPara ? 'custodia' : 'resumo');
   const [copiedKey, setCopiedKey] = useState(false);
   const [copiedBitlocker, setCopiedBitlocker] = useState(false);
   const [showTransferModal, setShowTransferModal] = useState(Boolean(entregarPara));
@@ -306,11 +307,26 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
   const abas: ItemAba<AbaAtivo>[] = [
     { id: 'resumo', rotulo: 'Resumo' },
     { id: 'custodia', rotulo: 'Custódia e histórico' },
-    { id: 'garantia', rotulo: 'Garantia e contrato' },
-    ...(isTI ? [{ id: 'manutencoes' as const, rotulo: 'Manutenções', contador: (asset.historicoManutencao || []).length }] : []),
-    { id: 'documentos', rotulo: 'Documentos', contador: isTI ? (asset.anexos || []).length : undefined },
-    { id: 'chamados', rotulo: 'Chamados', contador: chamados.length },
+    {
+      id: 'atendimento',
+      rotulo: 'Atendimento',
+      contador: chamados.length + (isTI ? (asset.historicoManutencao || []).length : 0),
+    },
+    // Documentos (depreciação e arquivos) são da T.I.; a compra fica no Resumo
+    ...(isTI ? [{ id: 'documentos' as const, rotulo: 'Documentos', contador: (asset.anexos || []).length }] : []),
   ];
+  const novoChamado = () => {
+    window.dispatchEvent(new CustomEvent('nexus:novo-chamado', { detail: { ativoId: asset.id } }));
+    onClose();
+  };
+  // Selo da garantia: "em garantia até MM/AAAA" ou "garantia vencida"
+  const fimGarantia = warranty.fim || asset.fiscal?.dataGarantia;
+  const textoGarantia =
+    warranty.status === 'expirada'
+      ? 'garantia vencida'
+      : fimGarantia && (warranty.status === 'valida' || warranty.status === 'expirando')
+        ? `em garantia até ${formatDate(fimGarantia).slice(3)}`
+        : warranty.label;
   const abaAtual = abas.some((a) => a.id === aba) ? aba : 'resumo';
   // Painéis ficam montados (escondidos): o que está em digitação não se perde ao trocar de aba
   const painel = (id: AbaAtivo) => (abaAtual === id ? 'space-y-4' : 'hidden');
@@ -452,10 +468,6 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
               </Dado>
               <Dado rotulo="Setor">{department?.nome || '—'}</Dado>
               <Dado rotulo="Localização">{asset.localizacaoFisica || '—'}</Dado>
-              <Dado rotulo="Garantia">
-                <span className={`selo ${seloGarantia}`}>{warranty.label}</span>
-              </Dado>
-              <Dado rotulo="Fornecedor">{nomeFornecedor || '—'}</Dado>
               <Dado rotulo="Categoria">
                 <span className="capitalize">{asset.categoria}</span>
               </Dado>
@@ -556,6 +568,67 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
               )}
             </section>
           )}
+
+          {/* Compra e garantia (antes: abas Garantia e Documentos) */}
+          <section className="cartao space-y-3 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="secao-titulo">Compra e garantia</h3>
+              <span className="flex flex-wrap items-center gap-2">
+                <span className={`selo ${seloGarantia}`}>
+                  {warranty.status === 'valida' || warranty.status === 'expirando' ? <ShieldCheck aria-hidden="true" /> : <ShieldAlert aria-hidden="true" />}
+                  {textoGarantia}
+                </span>
+                {(warranty.status === 'expirando' || warranty.status === 'expirada') && !descartado && <LembreteGarantia asset={asset} />}
+              </span>
+            </div>
+            <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              {isTI && <Dado rotulo="Nota fiscal">Nº {asset.fiscal?.numeroNF || 'S/N'}</Dado>}
+              <Dado rotulo="Fornecedor">{nomeFornecedor || '—'}</Dado>
+              {isTI && (
+                <Dado rotulo="Valor">
+                  <span className="num">{formatCurrency(asset.fiscal?.valorCompra || 0)}</span>
+                </Dado>
+              )}
+              <Dado rotulo="Data de compra">{formatDate(asset.fiscal?.dataAquisicao)}</Dado>
+              <Dado rotulo="Garantia até">{formatDate(warranty.fim || asset.fiscal?.dataGarantia)}</Dado>
+              {asset.fiscal?.suporteContato && <Dado rotulo="Suporte do fabricante">{asset.fiscal.suporteContato}</Dado>}
+            </dl>
+            {asset.fiscal?.chaveAcesso44 && (
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+                <dl className="min-w-0 flex-1">
+                  <Dado rotulo="Chave de acesso NF-e (44 dígitos)">
+                    <span className="font-mono tracking-tight break-all">{formatChaveNFe(asset.fiscal.chaveAcesso44)}</span>
+                  </Dado>
+                </dl>
+                <button type="button" onClick={handleCopyKey} className="btn btn-sm btn-secundario shrink-0">
+                  {copiedKey ? <Check /> : <Copy />}
+                  {copiedKey ? 'Copiado' : 'Copiar chave'}
+                </button>
+              </div>
+            )}
+            {contratosCobertura.map((c) => (
+              <div key={c.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+                <p className="min-w-0 text-slate-800">
+                  <ShieldCheck className="ico-sm mr-1 inline text-emerald-700" aria-hidden="true" />
+                  Contrato de suporte {nomeContrato(c)} até {formatDate(c.fim)}
+                  <span className="block text-xs text-slate-500">
+                    {[fornecedores.find((f) => f.id === c.fornecedorId)?.nome, c.sla && `SLA ${c.sla}`, c.contatoSuporte].filter(Boolean).join(' · ')}
+                  </span>
+                </p>
+                {isTI && (
+                  <button type="button" onClick={() => setContratoAberto(c.id)} className="btn btn-sm btn-secundario">
+                    Abrir contrato
+                  </button>
+                )}
+              </div>
+            ))}
+            {/* Custos da T.I.: gasto do equipamento (conta lançada ou lançar) */}
+            {isTI && !descartado && (
+              <div className="flex justify-end border-t border-slate-100 pt-3">
+                <BotaoContaDoAtivo ativo={asset} compacto />
+              </div>
+            )}
+          </section>
 
           {asset.observacoes && (
             <section className="cartao space-y-2 p-4">
@@ -703,109 +776,48 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
           </section>
         </div>
 
-        {/* ---------------- Garantia e contrato ---------------- */}
-        <div role="tabpanel" aria-label="Garantia e contrato" className={painel('garantia')}>
-          <section className="cartao space-y-3 p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="secao-titulo">Garantia</h3>
-              {(warranty.status === 'expirando' || warranty.status === 'expirada') && !descartado && <LembreteGarantia asset={asset} />}
-            </div>
-            <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              <Dado rotulo="Situação">
-                <span className={`selo ${seloGarantia}`}>
-                  {warranty.status === 'valida' ? <ShieldCheck aria-hidden="true" /> : <ShieldAlert aria-hidden="true" />}
-                  {warranty.label}
-                </span>
-              </Dado>
-              <Dado rotulo="Garantia de fábrica até">{formatDate(asset.fiscal?.dataGarantia)}</Dado>
-              <Dado rotulo="Cobertura efetiva até">{formatDate(warranty.fim)}</Dado>
-              <Dado rotulo="Suporte do fabricante">{asset.fiscal?.suporteContato || '—'}</Dado>
-            </dl>
-          </section>
+        {/* ---------------- Atendimento: chamados e manutenções, cada um no seu bloco ---------------- */}
+        <div role="tabpanel" aria-label="Atendimento" className={painel('atendimento')}>
+          {/* Fase 9: chamados ligados a este equipamento (cada perfil vê os que o banco libera) */}
+          <ChamadosVinculados
+            chamados={chamados}
+            vazio="Nenhum chamado ligado a este equipamento."
+            acao={
+              !descartado && (
+                <button type="button" onClick={novoChamado} className="btn btn-sm btn-secundario">
+                  <Plus aria-hidden="true" />
+                  Novo chamado
+                </button>
+              )
+            }
+          />
 
-          <section className="space-y-2">
-            <h3 className="secao-titulo">Contrato que cobre</h3>
-            {contratosCobertura.length === 0 ? (
-              <Vazio>Nenhum contrato vigente de suporte ou garantia estendida cobre este equipamento.</Vazio>
-            ) : (
-              contratosCobertura.map((c) => (
-                <div key={c.id} className="cartao space-y-3 p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="font-semibold text-slate-900">
-                      <ShieldCheck className="ico-sm mr-1 inline text-emerald-700" aria-hidden="true" />
-                      Coberto pelo contrato {nomeContrato(c)} até {formatDate(c.fim)}
-                    </p>
-                    {isTI && (
-                      <button type="button" onClick={() => setContratoAberto(c.id)} className="btn btn-sm btn-secundario">
-                        Abrir contrato
-                      </button>
-                    )}
-                  </div>
-                  <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                    <Dado rotulo="Fornecedor">{fornecedores.find((f) => f.id === c.fornecedorId)?.nome || '—'}</Dado>
-                    <Dado rotulo="Vigência">
-                      {formatDate(c.inicio)} a {formatDate(c.fim)}
-                    </Dado>
-                    <Dado rotulo="SLA">{c.sla || '—'}</Dado>
-                    <Dado rotulo="Contato de suporte">{c.contatoSuporte || '—'}</Dado>
-                  </dl>
-                </div>
-              ))
-            )}
-          </section>
+          {/* Manutenções: só a T.I. (o colaborador vê só o status) */}
+          {isTI && (
+            <section className="space-y-2 border-t border-slate-200 pt-4 mt-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="secao-titulo">
+                  Manutenções <span className="font-normal text-slate-500">({(asset.historicoManutencao || []).length})</span>
+                </h3>
+                {!descartado && podeEnviarParaManutencao(asset) && (
+                  <button type="button" onClick={() => setEnviandoManutencao(true)} className="btn btn-sm btn-secundario">
+                    <Plus aria-hidden="true" />
+                    Nova manutenção
+                  </button>
+                )}
+              </div>
+              <ManutencoesAtivo asset={asset} podeEditar={!descartado} />
+            </section>
+          )}
         </div>
-
-        {/* ---------------- Manutenções (só a T.I.; o colaborador vê só o status) ---------------- */}
-        {isTI && (
-          <div role="tabpanel" aria-label="Manutenções" className={painel('manutencoes')}>
-            <ManutencoesAtivo asset={asset} podeEditar={!descartado} />
-          </div>
-        )}
 
         {/* ---------------- Documentos ---------------- */}
         <div role="tabpanel" aria-label="Documentos" className={painel('documentos')}>
-          <section className="cartao space-y-3 p-4">
-            <h3 className="secao-titulo">Nota fiscal e compra</h3>
-            <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              <Dado rotulo="Nota fiscal (NF-e)">Nº {asset.fiscal?.numeroNF || 'S/N'}</Dado>
-              <Dado rotulo="Valor de aquisição">
-                <span className="num">{formatCurrency(asset.fiscal?.valorCompra || 0)}</span>
-              </Dado>
-              <Dado rotulo="Fornecedor">{nomeFornecedor || '—'}</Dado>
-              <Dado rotulo="Data de compra">{formatDate(asset.fiscal?.dataAquisicao)}</Dado>
-            </dl>
-            {asset.fiscal?.chaveAcesso44 && (
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
-                <dl className="min-w-0 flex-1">
-                  <Dado rotulo="Chave de acesso NF-e (44 dígitos)">
-                    <span className="font-mono tracking-tight break-all">{formatChaveNFe(asset.fiscal.chaveAcesso44)}</span>
-                  </Dado>
-                </dl>
-                <button type="button" onClick={handleCopyKey} className="btn btn-sm btn-secundario shrink-0">
-                  {copiedKey ? <Check /> : <Copy />}
-                  {copiedKey ? 'Copiado' : 'Copiar chave'}
-                </button>
-              </div>
-            )}
-          </section>
-
           {/* Fase 11: valor atual e depreciação (só TI recebe os dados fiscais) */}
           {isTI && <DepreciacaoAtivo asset={asset} podeEditar={!descartado} />}
-          {/* Seção 17 (decisão 11): comprado sem pedido e sem conta → lançar conta a pagar */}
-          {isTI && !descartado && (
-            <div className="flex justify-end">
-              <BotaoContaDoAtivo ativo={asset} compacto />
-            </div>
-          )}
 
           {/* Fase 8: arquivos (só TI) */}
           {isTI && <AnexosAtivo asset={asset} podeEditar={!descartado} />}
-        </div>
-
-        {/* ---------------- Chamados ---------------- */}
-        <div role="tabpanel" aria-label="Chamados" className={painel('chamados')}>
-          {/* Fase 9: chamados ligados a este equipamento (cada perfil vê os que o banco libera) */}
-          <ChamadosVinculados chamados={chamados} vazio="Nenhum chamado ligado a este equipamento." />
         </div>
 
         {/* ---------------- Histórico ---------------- */}

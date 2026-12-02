@@ -18,6 +18,7 @@ import {
   ROTULO_TIPO_SOLUCAO,
 } from '../../utils/atendimento.ts';
 import { CLASSE_CAMPO, CLASSE_ROTULO } from '../comum/campos.ts';
+import { NomePessoa } from './NomeFicha.tsx';
 
 // -----------------------------------------------------------------------------
 // Blocos exibidos no chamado
@@ -30,6 +31,7 @@ export const BlocoResolucao: React.FC<{ ticket: Ticket }> = ({ ticket }) => {
   const r = ticket.resolucao;
   if (!r) return null;
   const quem = employees.find((e) => e.id === r.resolvidoPor)?.nome;
+  const isTI = currentRole === 'ti_admin' || currentRole === 'ti_suporte';
 
   return (
     <section aria-label="Resolução" className="cartao p-4 space-y-3">
@@ -39,10 +41,16 @@ export const BlocoResolucao: React.FC<{ ticket: Ticket }> = ({ ticket }) => {
           Resolução
         </h3>
         <p className="texto-aux">
-          {ROTULO_CAUSA[r.causa]} · {ROTULO_TIPO_SOLUCAO[r.tipo]}
-          {r.tempoMin !== undefined && ` · ${formatarTempo(r.tempoMin)}`}
-          {quem && ` · ${quem}`}
-          {r.resolvidoEm && `, ${formatDateTime(r.resolvidoEm)}`}
+          {/* Causa, tipo e tempo são da T.I.; quem abriu vê só quem resolveu e quando */}
+          {isTI && (
+            <>
+              {ROTULO_CAUSA[r.causa]} · {ROTULO_TIPO_SOLUCAO[r.tipo]}
+              {r.tempoMin !== undefined && ` · ${formatarTempo(r.tempoMin)}`}
+              {quem && ' · '}
+            </>
+          )}
+          {quem && <NomePessoa id={r.resolvidoPor} nome={quem} />}
+          {r.resolvidoEm && `${quem || isTI ? ', ' : ''}${formatDateTime(r.resolvidoEm)}`}
         </p>
       </div>
       <p className="leading-relaxed text-slate-900 whitespace-pre-wrap break-words">{r.solucao}</p>
@@ -56,14 +64,13 @@ export const BlocoResolucao: React.FC<{ ticket: Ticket }> = ({ ticket }) => {
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
         <Avaliacao ticket={ticket} podeAvaliar={podeAvaliar(ticket, currentUser?.id)} onAvaliar={avaliarChamado} />
         {podeReabrirChamado(ticket, currentRole, currentUser?.id) && (
-          <button
-            type="button"
-            onClick={() => setReabrindo(true)}
-            className="btn btn-sm btn-secundario"
-          >
-            <RotateCcw aria-hidden="true" />
-            O problema voltou? Reabrir
-          </button>
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="texto-aux">Chamado encerrado. Para continuar, reabra.</span>
+            <button type="button" onClick={() => setReabrindo(true)} className="btn btn-sm btn-secundario">
+              <RotateCcw aria-hidden="true" />
+              Reabrir
+            </button>
+          </span>
         )}
       </div>
       {reabrindo && <FormReabrir ticket={ticket} onClose={() => setReabrindo(false)} />}
