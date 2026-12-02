@@ -5,8 +5,10 @@ import { useRecursos } from '../../context/RecursosContext.tsx';
 import type { Fatura, PeriodicidadeContrato } from '../../types/index.ts';
 import { formatCurrency, formatDate } from '../../utils/formatters.ts';
 import { ROTULO_TIPO_CONTRATO, nomeContrato, resumoVinculos, vinculosDoFornecedor } from '../../utils/contratos.ts';
-import { ROTULO_FORMA_COBRANCA, despesasRecorrentes, formaCobrancaDe, valorDaFatura } from '../../utils/financeiro.ts';
-import { ROTULO_STATUS_FATURA, rotuloCompetencia, statusExibido, totalPagoNoAno, type StatusExibidoFatura } from '../../utils/faturas.ts';
+import { ROTULO_FORMA_COBRANCA, despesasRecorrentes, formaCobrancaDe, valorDaFatura, valorEfetivo } from '../../utils/financeiro.ts';
+import { rotuloCompetencia } from '../../utils/faturas.ts';
+import { ROTULO_SITUACAO_GASTO, situacaoDoGasto } from '../../utils/custosTi.ts';
+import { BotaoArquivo, SELO_SITUACAO } from '../financeiro/FaturasSecao.tsx';
 import { SeloContrato } from './ContratoFicha.tsx';
 import { ContratoFormModal } from './ContratoFormModal.tsx';
 import { FornecedorFormModal } from './FornecedorFormModal.tsx';
@@ -19,7 +21,6 @@ import { Vazio } from '../ui/Tela.tsx';
 type AbaFicha = 'resumo' | 'contratos' | 'softwares' | 'equipamentos' | 'faturas';
 
 const SUFIXO_PERIODICIDADE: Record<PeriodicidadeContrato, string> = { mensal: '/mês', anual: '/ano', unico: ' (único)' };
-const SELO_FATURA: Record<StatusExibidoFatura, string> = { vencida: 'selo-problema', a_pagar: 'selo-atencao', paga: 'selo-ok', cancelada: 'selo-neutro' };
 const ROTULO_STATUS_ATIVO: Record<string, string> = { disponivel: 'Disponível', em_uso: 'Em uso', manutencao: 'Em manutenção', descartado: 'Baixado' };
 const SELO_STATUS_ATIVO: Record<string, string> = { disponivel: 'selo-ok', em_uso: 'selo-info', manutencao: 'selo-atencao', descartado: 'selo-neutro' };
 const ROTULO_ORIGEM: Record<'licenca' | 'contrato' | 'linha', string> = { licenca: 'Software', contrato: 'Contrato', linha: 'Linha' };
@@ -99,7 +100,7 @@ export const FornecedorFicha: React.FC<{ fornecedorId: string; onClose: () => vo
     { id: 'contratos', rotulo: 'Contratos', contador: seusContratos.length },
     { id: 'softwares', rotulo: 'Softwares', contador: seusSoftwares.length },
     { id: 'equipamentos', rotulo: 'Equipamentos', contador: seusEquipamentos.length },
-    { id: 'faturas', rotulo: 'Faturas', contador: suasFaturas.length },
+    { id: 'faturas', rotulo: 'Gastos', contador: suasFaturas.length },
   ];
 
   const site = fornecedor.site?.trim();
@@ -363,30 +364,30 @@ export const FornecedorFicha: React.FC<{ fornecedorId: string; onClose: () => vo
         {aba === 'faturas' && (
           <>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="texto-aux">Faturas dos contratos e softwares deste fornecedor. Para lançar ou pagar, abra o contrato ou o software.</p>
+              <p className="texto-aux">Gastos dos contratos e softwares deste fornecedor, com a nota fiscal de cada um. Para lançar um gasto, abra o contrato ou o software.</p>
               <span className="texto-aux">
-                Pago em {ano}: <span className="num font-semibold text-slate-900">{formatCurrency(totalPagoNoAno(suasFaturas, ano))}</span>
+                Realizado em {ano}: <span className="num font-semibold text-slate-900">{formatCurrency(suasFaturas.filter((f) => f.competencia.startsWith(String(ano)) && situacaoDoGasto(f, agora) === 'realizado').reduce((s, f) => s + valorEfetivo(f), 0))}</span>
               </span>
             </div>
             {suasFaturas.length === 0 ? (
-              <Vazio>Nenhuma fatura lançada.</Vazio>
+              <Vazio>Nenhum gasto lançado.</Vazio>
             ) : (
               <div className="cartao-tabela">
                 <table className="tabela tabela-cartoes">
                   <thead>
                     <tr>
                       <th>Origem</th>
-                      <th>Competência</th>
+                      <th>Nota fiscal</th>
+                      <th>Data</th>
                       <th className="num">Valor</th>
-                      <th>Vencimento</th>
                       <th>Situação</th>
                     </tr>
                   </thead>
                   <tbody>
                     {suasFaturas.map((f) => {
-                      const status = statusExibido(f, agora);
+                      const situacao = situacaoDoGasto(f, agora);
                       return (
-                        <tr key={f.id} className={status === 'cancelada' ? 'opacity-60' : ''}>
+                        <tr key={f.id} className={situacao === 'cancelado' ? 'opacity-60' : ''}>
                           <td data-label="Origem" className="font-semibold text-slate-900">
                             {f.contratoId ? (
                               <button type="button" onClick={() => abrirFicha({ tipo: 'contrato', id: f.contratoId as string })} className="link text-left">
@@ -398,17 +399,25 @@ export const FornecedorFicha: React.FC<{ fornecedorId: string; onClose: () => vo
                               </button>
                             )}
                           </td>
-                          <td data-label="Competência">{rotuloCompetencia(f.competencia)}</td>
+                          <td data-label="Nota fiscal">
+                            <span className="inline-flex items-center gap-1">
+                              <span className="font-mono break-all">{f.numeroDocumento || 'Sem número'}</span>
+                              {f.arquivoCaminho ? (
+                                <BotaoArquivo caminho={f.arquivoCaminho} rotulo={`Abrir a nota do gasto de ${rotuloCompetencia(f.competencia)}`} onErro={() => undefined} />
+                              ) : (
+                                <span className="texto-aux">· sem arquivo</span>
+                              )}
+                            </span>
+                          </td>
+                          <td data-label="Data">{rotuloCompetencia(f.competencia)}</td>
                           <td data-label="Valor" className="num text-slate-800">
                             {valorDaFatura(f)}
                           </td>
-                          <td data-label="Vencimento">{formatDate(f.vencimento)}</td>
                           <td data-label="Situação">
-                            <span className={`selo ${SELO_FATURA[status]}`}>
-                              {status === 'paga' && <CheckCircle2 aria-hidden="true" />}
-                              {ROTULO_STATUS_FATURA[status]}
+                            <span className={`selo ${SELO_SITUACAO[situacao]}`}>
+                              {situacao === 'realizado' && <CheckCircle2 aria-hidden="true" />}
+                              {ROTULO_SITUACAO_GASTO[situacao]}
                             </span>
-                            {f.status === 'paga' && f.pagoEm && <span className="mt-0.5 block text-slate-500">em {formatDate(f.pagoEm)}</span>}
                           </td>
                         </tr>
                       );

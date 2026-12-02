@@ -152,8 +152,10 @@ export function useGestao(ano: number, regime: Regime = 'competencia', agora: Da
           categoriaDoTipo: (t) => CATEGORIA_DO_TIPO[t as keyof typeof CATEGORIA_DO_TIPO] || 'outros',
         },
         ano,
-        limite
+        limite,
+        agora
       ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [faturas, origensLivro, pedidos, assets, departments, ano, limite, regime, mapa]
   );
 
@@ -189,7 +191,7 @@ export function useGestao(ano: number, regime: Regime = 'competencia', agora: Da
   // Seção 29: usuário externo (só acessa o sistema) não conta como colaborador
   const colaboradoresAtivos = useMemo(() => employees.filter((e) => e.status !== 'desligado' && ehColaboradorDaEmpresa(e)).length, [employees]);
 
-  return { premissas, limite, vida, recorrentes, projecao, lancamentos, linhasGestao, orcamentoDoAno, colaboradoresAtivos, pedidosEmAberto };
+  return { premissas, limite, vida, recorrentes, recorrentesProj, projecao, lancamentos, linhasGestao, orcamentoDoAno, colaboradoresAtivos, pedidosEmAberto };
 }
 
 /**

@@ -167,7 +167,7 @@ export const ContratoFicha: React.FC<{ contratoId: string; onClose: () => void }
     { id: 'resumo', rotulo: 'Resumo' },
     { id: 'itens', rotulo: 'Itens cobertos', contador: contrato.itens.length },
     ...(temLinhas ? [{ id: 'linhas' as const, rotulo: 'Linhas', contador: linhasDoContrato.filter((l) => l.status !== 'cancelada').length }] : []),
-    { id: 'faturas', rotulo: 'Faturas', contador: qtdFaturas },
+    { id: 'faturas', rotulo: 'Gastos', contador: qtdFaturas },
     { id: 'anexos', rotulo: 'Anexos', contador: anexos.length + (contrato.arquivoCaminho ? 1 : 0) },
     { id: 'historico', rotulo: 'Histórico' },
   ];

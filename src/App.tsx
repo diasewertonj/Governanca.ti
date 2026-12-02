@@ -32,9 +32,9 @@ const LinhasView = lazy(() => import('./components/fornecedores/LinhasView.tsx')
 const FornecedoresView = lazy(() => import('./components/fornecedores/FornecedoresView.tsx').then((m) => ({ default: m.FornecedoresView })));
 const FinanceiroView = lazy(() => import('./components/financeiro/DespesasView.tsx').then((m) => ({ default: m.FinanceiroView })));
 const ContasView = lazy(() => import('./components/financeiro/FinanceiroViews.tsx').then((m) => ({ default: m.ContasView })));
-const PainelExecutivoView = lazy(() => import('./components/gestao/GestaoViews.tsx').then((m) => ({ default: m.PainelExecutivoView })));
+const VisaoGeralCustosView = lazy(() => import('./components/custos/CustosViews.tsx').then((m) => ({ default: m.VisaoGeralCustosView })));
 const OrcamentoGestaoView = lazy(() => import('./components/gestao/GestaoViews.tsx').then((m) => ({ default: m.OrcamentoGestaoView })));
-const PatrimonioView = lazy(() => import('./components/gestao/GestaoViews.tsx').then((m) => ({ default: m.PatrimonioView })));
+const ValorInventarioView = lazy(() => import('./components/custos/CustosViews.tsx').then((m) => ({ default: m.ValorInventarioView })));
 const RelatoriosView = lazy(() => import('./components/gestao/GestaoViews.tsx').then((m) => ({ default: m.RelatoriosView })));
 const ImplantacaoView = lazy(() => import('./components/dashboard/ImplantacaoView.tsx').then((m) => ({ default: m.ImplantacaoView })));
 const CustosMinhaAreaView = lazy(() => import('./components/gestao/GestaoViews.tsx').then((m) => ({ default: m.CustosMinhaAreaView })));
@@ -295,12 +295,12 @@ function MainApp() {
             <ContasView key={currentView} abaInicial={currentView === 'recebimentos' ? 'receber' : 'pagar'} />
           )}
           {currentView === 'despesas' && <FinanceiroView />}
-          {currentView === 'painel_executivo' && <PainelExecutivoView onNavigate={navegar} />}
+          {currentView === 'painel_executivo' && <VisaoGeralCustosView onNavigate={navegar} />}
           {/* Seção 23: a projeção abre como aba de Orçamento e projeção */}
           {(currentView === 'orcamento' || currentView === 'projecao') && (
             <OrcamentoGestaoView key={currentView} abaInicial={currentView === 'projecao' ? 'projecao' : 'acompanhamento'} />
           )}
-          {currentView === 'patrimonio' && <PatrimonioView />}
+          {currentView === 'patrimonio' && <ValorInventarioView />}
           {currentView === 'relatorios' && <RelatoriosView />}
           {currentView === 'custos_area' && <CustosMinhaAreaView />}
           {/* Seção 31: primeiros passos e cadastros a completar, fora do Início */}

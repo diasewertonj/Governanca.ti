@@ -82,8 +82,15 @@ select harness.rodar('check_financeiro', 'F19 Compras nao altera valor da fatura
   $q$update public.faturas set valor = 1 where id = 'fat-ckf1'$q$);
 select harness.rodar('check_financeiro', 'F20 Compras nao muda vencimento nem contrato da fatura', 'bloqueado', :'compras', 'authenticated',
   $q$update public.faturas set vencimento = '2026-12-31' where id = 'fat-ckf1'$q$);
-select harness.rodar('check_financeiro', 'F21 Compras paga a fatura (status, valor pago, data)', 'ok', :'compras', 'authenticated',
+-- Seção 42: Compras só consulta os gastos (sem pagamento, sem lançar, sem excluir)
+select harness.rodar('check_financeiro', 'F21 Compras nao registra pagamento do gasto (so consulta)', 'bloqueado', :'compras', 'authenticated',
   $q$update public.faturas set status = 'paga', pago_em = '2026-11-19', valor_pago = 102 where id = 'fat-ckf1'$q$);
+select harness.rodar('check_financeiro', 'F21b Compras nao lanca gasto avulso', 'bloqueado', :'compras', 'authenticated',
+  $q$insert into public.faturas (fornecedor_id, descricao, competencia, valor, vencimento) values ('for-ckf1', 'avulso', '2026-11-01', 10, '2026-11-10')$q$);
+select harness.rodar('check_financeiro', 'F21c Compras nao exclui gasto (nenhuma linha)', 'ok', :'compras', 'authenticated',
+  $q$select harness.afeta($s$delete from public.faturas where id = 'fat-ckf1'$s$, 0)$q$);
+select harness.rodar('check_financeiro', 'F21d Compras consulta os gastos', 'ok', :'compras', 'authenticated',
+  $q$select harness.espera($s$select 1 from public.faturas where id in ('fat-ckf1', 'fat-ckf2')$s$, 2)$q$);
 select harness.rodar('check_financeiro', 'F22 admin altera o valor de fatura a pagar', 'ok', :'admin', 'authenticated',
   $q$update public.faturas set valor = 110 where id = 'fat-ckf1'$q$);
 

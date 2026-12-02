@@ -1,5 +1,5 @@
 /**
- * Seção 6 · Telas do menu: Vencimentos, Contas a pagar, Despesas e Conciliar fornecedores.
+ * Seção 6 · Telas do menu: Vencimentos e Gastos e notas fiscais.
  * Tudo calculado a partir da fonte única (utils/financeiro.ts); nada é digitado duas vezes.
  */
 import React, { useEffect, useMemo, useState } from 'react';
@@ -12,10 +12,10 @@ import { useCompras } from '../../context/ComprasContext.tsx';
 import { useOrcamentoAtual } from '../gestao/useGestao.ts';
 import { esperaPorMim } from '../../utils/compras.ts';
 import type { Fatura } from '../../types/index.ts';
-import { diasAte, formatDate, isoLocal } from '../../utils/formatters.ts';
+import { diasAte, formatDate } from '../../utils/formatters.ts';
 import { ATALHOS_FUTURO, dentroDoPeriodo, usePeriodo } from '../ui/FiltroPeriodo.tsx';
-import { statusExibido } from '../../utils/faturas.ts';
 import { nomeContrato } from '../../utils/contratos.ts';
+import { ROTULO_SITUACAO_GASTO, situacaoDoGasto, type SituacaoGasto } from '../../utils/custosTi.ts';
 import { normalizar } from '../../utils/processos.ts';
 import { pendenciasTermo } from '../../utils/inventario.ts';
 import {
@@ -29,8 +29,6 @@ import {
   valorEfetivo,
 } from '../../utils/financeiro.ts';
 import { FaturasSecao } from './FaturasSecao.tsx';
-import { RecebimentosView } from './RecebimentosView.tsx';
-import { Abas } from '../ui/Abas.tsx';
 
 // -----------------------------------------------------------------------------
 // Vencimentos
@@ -198,36 +196,16 @@ export const ContratoPorId: React.FC<{ id: string; onClose: () => void }> = ({ i
 };
 
 // -----------------------------------------------------------------------------
-// Seção 27 · Contas: a pagar e a receber num item só do menu
 // -----------------------------------------------------------------------------
-export const ContasView: React.FC<{ abaInicial?: 'pagar' | 'receber' }> = ({ abaInicial = 'pagar' }) => {
-  const [aba, setAba] = useState<'pagar' | 'receber'>(abaInicial);
-  const abas = (
-    <Abas
-      rotulo="Contas"
-      ativa={aba}
-      onMudar={setAba}
-      itens={[
-        { id: 'pagar' as const, rotulo: 'A pagar' },
-        { id: 'receber' as const, rotulo: 'A receber' },
-      ]}
-    />
-  );
-  return aba === 'receber' ? <RecebimentosView abas={abas} /> : <ContasPagarView abas={abas} />;
-};
+// Gastos e notas fiscais (o Nexus não controla pagamento: só gasto, nota e situação)
+// -----------------------------------------------------------------------------
+export const ContasView: React.FC<{ abaInicial?: 'pagar' | 'receber' }> = () => <ContasPagarView />;
 
-// -----------------------------------------------------------------------------
-// Contas a pagar
-// -----------------------------------------------------------------------------
-export const ContasPagarView: React.FC<{ abas?: React.ReactNode }> = ({ abas }) => {
+export const ContasPagarView: React.FC = () => {
   const { faturas, contratos, licenses, fornecedores, currentRole } = useApp();
-  const [status, setStatus] = useState<'abertas' | 'vencidas' | 'pagas' | 'todas'>('abertas');
+  const [situacao, setSituacao] = useState<SituacaoGasto | 'todos'>('todos');
   const [fornecedorId, setFornecedorId] = useState('');
   const [mes, setMes] = useState('');
-  const [janelaVenc, setJanelaVenc] = useState<'ate_mes' | 'prox_mes' | 'todos'>('ate_mes');
-  const hojeData = new Date();
-  const fimMesAtual = isoLocal(new Date(hojeData.getFullYear(), hojeData.getMonth() + 1, 0));
-  const fimProxMes = isoLocal(new Date(hojeData.getFullYear(), hojeData.getMonth() + 2, 0));
   const [busca, setBusca] = useState('');
   // Decisão 1: Compras paga todas as faturas e vê só o resumo de contratos e licenças
   const [resumo, setResumo] = useState<{ contratos: ContratoResumo[]; licencas: { id: string; nome: string; fornecedorId?: string }[] }>({ contratos: [], licencas: [] });
@@ -258,7 +236,7 @@ export const ContasPagarView: React.FC<{ abas?: React.ReactNode }> = ({ abas }) 
       return p ? `Pedido ${p.codigo} · ${p.titulo}` : 'Pedido de compra';
     }
     if (f.linhaId) return `Linha ${linhasDaConta.find((l) => l.id === f.linhaId)?.numero || ''}`.trim();
-    if (!f.contratoId && !f.licencaId) return f.descricao || 'Conta avulsa';
+    if (!f.contratoId && !f.licencaId) return f.descricao || 'Gasto avulso';
     if (f.contratoId && !c) {
       const r = resumo.contratos.find((x) => x.id === f.contratoId);
       return r ? `Contrato ${fornecedores.find((x) => x.id === r.fornecedorId)?.nome || ''} (${r.tipo})` : 'Contrato';
@@ -267,44 +245,32 @@ export const ContasPagarView: React.FC<{ abas?: React.ReactNode }> = ({ abas }) 
   };
   const agora = new Date();
   const lista = faturas
-    .filter((f) => {
-      const s = statusExibido(f, agora);
-      if (status === 'abertas') return s === 'a_pagar' || s === 'vencida';
-      if (status === 'vencidas') return s === 'vencida';
-      if (status === 'pagas') return s === 'paga';
-      return true;
-    })
+    .filter((f) => situacao === 'todos' || situacaoDoGasto(f, agora) === situacao)
     .filter((f) => !fornecedorId || fornecedorDe(f) === fornecedorId)
     .filter((f) => !mes || f.competencia.startsWith(mes))
-    // Seção 27: as automáticas nascem 30 dias antes; por padrão a lista mostra só o que vence até o fim
-    // deste mês (as vencidas de meses anteriores continuam aparecendo)
-    .filter((f) => (janelaVenc === 'ate_mes' ? f.vencimento <= fimMesAtual : janelaVenc === 'prox_mes' ? f.vencimento > fimMesAtual && f.vencimento <= fimProxMes : true))
-    // Seção 21: a busca acha origem, fornecedor e nº do documento
+    // A busca acha origem, fornecedor e número da nota
     .filter(
       (f) =>
         !busca ||
         normalizar(`${nomeOrigem(f)} ${fornecedores.find((x) => x.id === fornecedorDe(f))?.nome || ''} ${f.numeroDocumento || ''}`).includes(normalizar(busca))
     )
-    .sort((a, b) => a.vencimento.localeCompare(b.vencimento));
+    .sort((a, b) => b.competencia.localeCompare(a.competencia));
   const total = lista.filter((f) => f.status !== 'cancelada').reduce((s, f) => s + valorEfetivo(f), 0);
-  // Seção 21: o total separa o que já venceu do que ainda vai vencer
-  const somaSituacao = (s: 'vencida' | 'a_pagar') => lista.filter((f) => statusExibido(f, agora) === s).reduce((t, f) => t + valorEfetivo(f), 0);
-  const vencidas = somaSituacao('vencida');
-  const aVencer = somaSituacao('a_pagar');
+  const somaSituacao = (s: SituacaoGasto) => lista.filter((f) => situacaoDoGasto(f, agora) === s).reduce((t, f) => t + valorEfetivo(f), 0);
+  const realizado = somaSituacao('realizado');
+  const previsto = somaSituacao('previsto');
 
   const exportar = () =>
     baixarCsv(
-      'contas-a-pagar.csv',
+      'gastos-e-notas-fiscais.csv',
       paraCsv(
-        ['Origem', 'Fornecedor', 'Competência', 'Vencimento', 'Valor (R$)', 'Situação', 'Pago em', 'Documento'],
+        ['Origem', 'Fornecedor', 'Data (competência)', 'Valor (R$)', 'Situação', 'Nota fiscal'],
         lista.map((f) => [
           nomeOrigem(f),
           fornecedores.find((x) => x.id === fornecedorDe(f))?.nome || '',
           f.competencia.slice(0, 7),
-          f.vencimento,
           valorEfetivo(f),
-          statusExibido(f, agora),
-          f.pagoEm || '',
+          ROTULO_SITUACAO_GASTO[situacaoDoGasto(f, agora)],
           f.numeroDocumento || '',
         ])
       )
@@ -313,27 +279,21 @@ export const ContasPagarView: React.FC<{ abas?: React.ReactNode }> = ({ abas }) 
   return (
     <div className="space-y-3">
       <CabecalhoTela
-        titulo={abas ? 'Contas' : 'Contas a pagar'}
-        subtitulo="Todas as faturas: contratos, licenças, pedidos de compra e contas avulsas"
+        titulo="Gastos e notas fiscais"
+        subtitulo="Todos os gastos: contratos, licenças, pedidos de compra e gastos avulsos, com a nota fiscal de cada um"
         acoes={
           <button type="button" onClick={exportar} className="btn btn-secundario">
             <Download /> Exportar CSV
           </button>
         }
-        abas={abas}
         filtros={
           <>
-            <Busca id="contas-busca" valor={busca} onMudar={setBusca} placeholder="Buscar origem, fornecedor ou documento..." />
-            <select value={status} onChange={(e) => setStatus(e.target.value as typeof status)} aria-label="Situação" className="campo campo-sm">
-              <option value="abertas">A pagar e vencidas</option>
-              <option value="vencidas">Só vencidas</option>
-              <option value="pagas">Pagas</option>
-              <option value="todas">Todas</option>
-            </select>
-            <select value={janelaVenc} onChange={(e) => setJanelaVenc(e.target.value as typeof janelaVenc)} aria-label="Vencimento" className="campo campo-sm">
-              <option value="ate_mes">Vence até o fim deste mês</option>
-              <option value="prox_mes">Vence no próximo mês</option>
-              <option value="todos">Qualquer vencimento</option>
+            <Busca id="contas-busca" valor={busca} onMudar={setBusca} placeholder="Buscar origem, fornecedor ou nota fiscal..." />
+            <select value={situacao} onChange={(e) => setSituacao(e.target.value as typeof situacao)} aria-label="Situação" className="campo campo-sm">
+              <option value="todos">Todas as situações</option>
+              {(Object.keys(ROTULO_SITUACAO_GASTO) as SituacaoGasto[]).map((s) => (
+                <option key={s} value={s}>{ROTULO_SITUACAO_GASTO[s]}</option>
+              ))}
             </select>
             <select value={fornecedorId} onChange={(e) => setFornecedorId(e.target.value)} aria-label="Fornecedor" className="campo campo-sm">
               <option value="">Todos os fornecedores</option>
@@ -344,10 +304,10 @@ export const ContasPagarView: React.FC<{ abas?: React.ReactNode }> = ({ abas }) 
             <input type="month" value={mes} onChange={(e) => setMes(e.target.value)} aria-label="Competência" title="Competência" className="campo campo-sm" />
             <span className="ml-auto texto-aux">
               Total na lista: <span className="num font-semibold text-slate-900">{brl(total)}</span>
-              {vencidas + aVencer > 0 && (
+              {realizado + previsto > 0 && (
                 <>
-                  {' · '}vencidas <span className={`num font-semibold ${vencidas > 0 ? 'text-red-700' : 'text-slate-900'}`}>{brl(vencidas)}</span>
-                  {' · '}a vencer <span className="num font-semibold text-slate-900">{brl(aVencer)}</span>
+                  {' · '}realizado <span className="num font-semibold text-slate-900">{brl(realizado)}</span>
+                  {' · '}previsto <span className="num font-semibold text-slate-900">{brl(previsto)}</span>
                 </>
               )}
             </span>
@@ -358,4 +318,3 @@ export const ContasPagarView: React.FC<{ abas?: React.ReactNode }> = ({ abas }) 
     </div>
   );
 };
-
