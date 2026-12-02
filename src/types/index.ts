@@ -868,6 +868,8 @@ export interface CompanySettings {
   /** Seção 29: site e domínios de e-mail (o primeiro é o usado na sugestão) e padrão do endereço */
   site?: string;
   dominiosEmail?: string[];
+  /** 13.4b: falso quando o domínio foi sugerido pelo e-mail de quem assinou e ainda não foi confirmado */
+  dominiosConfirmados?: boolean;
   padraoEmail?: PadraoEmail;
   /** Fase 10 C1: prazos por prioridade em minutos úteis (vazio = padrão) */
   sla?: Partial<Record<TicketPriority, { resposta?: number; solucao?: number }>>;

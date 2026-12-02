@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { menuDoPapel, vistasDoPapel } from './navegacao.ts';
-import { avisoDaConta, usoDoLimite, type MinhaConta } from '../services/plataformaDb.ts';
+import { avisoDaConta, dominioSugerido, textoEvento, usoDoLimite, type MinhaConta } from '../services/plataformaDb.ts';
 
 const conta = (p: Partial<MinhaConta>): MinhaConta => ({ contaId: 'c', contaNome: 'C', planoNome: 'Essencial', situacao: 'ativa', ...p });
 
@@ -32,5 +32,18 @@ describe('13.4 · aviso da situação da conta', () => {
   it('uso × limite', () => {
     expect(usoDoLimite(3, 10)).toBe('3 de 10');
     expect(usoDoLimite(1200, null)).toBe('1.200 · ilimitado');
+  });
+});
+
+describe('13.4b · domínio sugerido e histórico', () => {
+  it('domínio vem do e-mail, exceto provedor público', () => {
+    expect(dominioSugerido('Ana@Empresa.com.br')).toBe('empresa.com.br');
+    expect(dominioSugerido('ana@gmail.com')).toBe('');
+    expect(dominioSugerido('ana@hotmail.com.br')).toBe('');
+    expect(dominioSugerido('sem-arroba')).toBe('');
+  });
+  it('texto do histórico', () => {
+    expect(textoEvento('plano_mudou', { de: 'essencial', para: 'profissional' })).toBe('Plano: essencial → profissional');
+    expect(textoEvento('login_bloqueado', { email: 'a@b.com' })).toBe('Login bloqueado: a@b.com');
   });
 });

@@ -106,6 +106,7 @@ export interface ContaPlataforma {
   origem: 'interno' | 'painel' | 'site';
   responsavel: string | null;
   email: string | null;
+  dominio: string | null;
   criada_em: string;
   ultimo_acesso: string | null;
   empresas: number;
@@ -114,6 +115,8 @@ export interface ContaPlataforma {
   limite_empresas: number | null;
   limite_usuarios: number | null;
   limite_ativos: number | null;
+  /** 13.4b: outras contas com o mesmo domínio ou CNPJ */
+  parecidas: number;
 }
 
 export const listarContas = async () =>
@@ -122,6 +125,7 @@ export const listarContas = async () =>
     empresas: Number(c.empresas) || 0,
     usuarios: Number(c.usuarios) || 0,
     ativos: Number(c.ativos) || 0,
+    parecidas: Number(c.parecidas) || 0,
   }));
 
 export interface FichaConta {
@@ -140,6 +144,11 @@ export interface FichaConta {
   telefone: string | null;
   cnpj: string | null;
   anotacoes: string | null;
+  dominio: string | null;
+  financeiro_nome: string | null;
+  financeiro_email: string | null;
+  financeiro_telefone: string | null;
+  origem_comercial: OrigemComercial | null;
   criada_em: string;
   limite_empresas: number | null;
   limite_usuarios: number | null;
@@ -153,10 +162,28 @@ export interface FichaConta {
     nome: string;
     email: string;
     empresa_id: string;
+    empresa_nome: string;
     tem_login: boolean;
+    bloqueado: boolean;
     ultimo_acesso: string | null;
     admin_conta: boolean;
   }[];
+  parecidas: ContaParecida[];
+  eventos: { acao: string; detalhe: Record<string, unknown>; criado_em: string; por_email: string | null }[];
+}
+
+export type OrigemComercial = 'indicacao' | 'site' | 'comercial' | 'parceiro' | 'outro';
+export const ROTULO_ORIGEM: Record<OrigemComercial, string> = {
+  indicacao: 'Indicação',
+  site: 'Site',
+  comercial: 'Comercial',
+  parceiro: 'Parceiro',
+  outro: 'Outro',
+};
+export interface ContaParecida {
+  id: string;
+  nome: string;
+  motivo: string;
 }
 
 export const fichaConta = (id: string) => chamar<FichaConta>('plataforma_conta', { p_conta: id });
@@ -172,6 +199,10 @@ export interface NovaConta {
   email?: string;
   telefone?: string;
   contatoId?: string;
+  financeiroNome?: string;
+  financeiroEmail?: string;
+  financeiroTelefone?: string;
+  origemComercial?: OrigemComercial | '';
 }
 
 const ou = (v?: string) => v?.trim() || null;
@@ -188,6 +219,10 @@ export const criarConta = (c: NovaConta) =>
     p_email: ou(c.email),
     p_telefone: ou(c.telefone),
     p_contato: c.contatoId || null,
+    p_financeiro_nome: ou(c.financeiroNome),
+    p_financeiro_email: ou(c.financeiroEmail),
+    p_financeiro_telefone: ou(c.financeiroTelefone),
+    p_origem_comercial: c.origemComercial || null,
   });
 
 export const criarEmpresaConta = (conta: string, nome: string, cnpj?: string) =>
@@ -205,7 +240,19 @@ export const definirSituacaoConta = (conta: string, situacao: 'ativa' | 'suspens
 
 export const salvarConta = (
   conta: string,
-  d: { nome: string; responsavel?: string; email?: string; telefone?: string; cnpj?: string; anotacoes?: string }
+  d: {
+    nome: string;
+    responsavel?: string;
+    email?: string;
+    telefone?: string;
+    cnpj?: string;
+    anotacoes?: string;
+    dominio?: string;
+    financeiroNome?: string;
+    financeiroEmail?: string;
+    financeiroTelefone?: string;
+    origemComercial?: string;
+  }
 ) =>
   chamar<void>('plataforma_salvar_conta', {
     p_conta: conta,
@@ -215,6 +262,11 @@ export const salvarConta = (
     p_telefone: ou(d.telefone),
     p_cnpj: ou(d.cnpj),
     p_anotacoes: ou(d.anotacoes),
+    p_dominio: ou(d.dominio),
+    p_financeiro_nome: ou(d.financeiroNome),
+    p_financeiro_email: ou(d.financeiroEmail),
+    p_financeiro_telefone: ou(d.financeiroTelefone),
+    p_origem_comercial: ou(d.origemComercial),
   });
 
 export interface Plano {
@@ -247,9 +299,14 @@ export const salvarPlano = (p: Omit<Plano, 'id' | 'ordem'> & { id?: string }) =>
   });
 
 /** Login do administrador do cliente com senha provisória (função de servidor cadastrar-conta) */
-export async function criarLoginAdmin(colaboradorId: string): Promise<{ email: string; senha: string; acao: string }> {
+export type OperacaoLogin = 'senha' | 'link' | 'bloquear' | 'desbloquear' | 'email';
+
+export const criarLoginAdmin = (colaboradorId: string) => operarLoginAdmin(colaboradorId, 'senha') as Promise<{ email: string; senha: string; acao: string }>;
+
+/** 13.4b: senha provisória, link de redefinição, bloquear/desbloquear e trocar e-mail (função de servidor) */
+export async function operarLoginAdmin(colaboradorId: string, operacao: OperacaoLogin, email?: string): Promise<{ email: string; senha?: string; acao: string }> {
   if (!supabase) throw new DbError('Sem conexão com o banco.', 'validacao');
-  const { data, error } = await supabase.functions.invoke('cadastrar-conta', { body: { acao: 'admin_conta', colaborador_id: colaboradorId } });
+  const { data, error } = await supabase.functions.invoke('cadastrar-conta', { body: { acao: 'admin_conta', colaborador_id: colaboradorId, operacao, email } });
   if (error) {
     let msg = error.message;
     try {
@@ -261,7 +318,7 @@ export async function criarLoginAdmin(colaboradorId: string): Promise<{ email: s
     if (/Failed to send|not found|404/i.test(msg)) msg = 'A função de servidor cadastrar-conta ainda não foi publicada.';
     throw new DbError(msg, 'validacao');
   }
-  return data as { email: string; senha: string; acao: string };
+  return data as { email: string; senha?: string; acao: string };
 }
 
 /** Texto do limite: "3 de 10" ou "3 · ilimitado" */
@@ -281,4 +338,55 @@ export function avisoDaConta(c: MinhaConta | null): { tom: 'info' | 'atencao' | 
     return { tom: 'info', texto: `Seu teste grátis ${quando}. Para continuar gravando depois, fale com o suporte do Nexus.` };
   }
   return null;
+}
+
+/** 13.4b: incluir ou tirar da administração da conta (a conta nunca fica sem) */
+export const definirAdminContaPlataforma = (colaboradorId: string, admin: boolean) =>
+  chamar<void>('plataforma_definir_admin_conta', { p_colaborador: colaboradorId, p_admin: admin });
+
+/** 13.4b: contas com o mesmo domínio (pelo e-mail) ou CNPJ, para avisar antes de criar */
+export const contasParecidas = async (email: string, cnpj?: string) =>
+  (await chamar<ContaParecida[]>('plataforma_contas_parecidas', { p_email: email.trim(), p_cnpj: ou(cnpj) })) || [];
+
+/** 13.4b: empresas que o login da plataforma ainda opera (deve ficar sem nenhuma) */
+export async function empresasDoLoginPlataforma(): Promise<{ empresa_id: string; empresa_nome: string; conta_id: string; outro_admin: boolean }[]> {
+  if (!supabase) return [];
+  const { data, error } = await (supabase.rpc as unknown as Rpc)('plataforma_minhas_empresas');
+  return error || !Array.isArray(data) ? [] : (data as { empresa_id: string; empresa_nome: string; conta_id: string; outro_admin: boolean }[]);
+}
+
+export const sairDaEmpresa = (empresaId: string) => chamar<void>('plataforma_sair_da_empresa', { p_empresa: empresaId });
+
+/** Domínio sugerido pelo e-mail (provedores públicos não contam); igual à regra do banco */
+const PROVEDORES_PUBLICOS = new Set([
+  'gmail.com', 'googlemail.com', 'hotmail.com', 'hotmail.com.br', 'outlook.com', 'outlook.com.br', 'live.com', 'live.com.br', 'msn.com',
+  'yahoo.com', 'yahoo.com.br', 'ymail.com', 'rocketmail.com', 'icloud.com', 'me.com', 'mac.com', 'aol.com', 'uol.com.br', 'bol.com.br',
+  'terra.com.br', 'ig.com.br', 'globo.com', 'globomail.com', 'r7.com', 'zipmail.com.br', 'oi.com.br', 'proton.me', 'protonmail.com',
+  'gmx.com', 'gmx.net', 'mail.com', 'yandex.com', 'zoho.com', 'tutanota.com',
+]);
+export function dominioSugerido(email?: string): string {
+  const d = (email || '').trim().toLowerCase().split('@')[1] || '';
+  return /^[a-z0-9.-]+\.[a-z]{2,}$/.test(d) && !PROVEDORES_PUBLICOS.has(d) ? d : '';
+}
+
+/** Texto da trilha da plataforma */
+export function textoEvento(acao: string, d: Record<string, unknown>): string {
+  const s = (k: string) => (d[k] == null ? '' : String(d[k]));
+  switch (acao) {
+    case 'conta_criada': return `Conta criada (${s('origem') === 'site' ? 'pelo site' : 'pelo painel'})`;
+    case 'empresa_criada': return `Empresa criada: ${s('nome')}`;
+    case 'plano_mudou': return `Plano: ${s('de')} → ${s('para')}`;
+    case 'situacao_mudou': return `Situação: ${s('de')} → ${s('para')}${s('motivo') ? ` (${s('motivo')})` : ''}`;
+    case 'teste_prorrogado': return `Teste prorrogado até ${s('ate')}`;
+    case 'admin_conta_incluido': return `Administrador da conta incluído: ${s('email')}`;
+    case 'admin_conta_removido': return `Administrador da conta retirado: ${s('email')}`;
+    case 'login_criado': return `Login criado: ${s('email')}`;
+    case 'senha_provisoria': return `Nova senha provisória: ${s('email')}`;
+    case 'link_senha_enviado': return `Link de senha enviado: ${s('email')}`;
+    case 'login_bloqueado': return `Login bloqueado: ${s('email')}`;
+    case 'login_desbloqueado': return `Login desbloqueado: ${s('email')}`;
+    case 'email_trocado': return `E-mail trocado: ${s('de')} → ${s('para')}`;
+    case 'plataforma_saiu_da_empresa': return `Login da plataforma saiu da empresa ${s('empresa')}`;
+    default: return acao;
+  }
 }

@@ -1930,10 +1930,14 @@ async function lerDominiosEmpresa(): Promise<Partial<CompanySettings>> {
   const r = await supabase.from('configuracoes_empresa').select('site, dominios_email, padrao_email' as never).limit(1).maybeSingle();
   if (r.error || !r.data) return {};
   const d = r.data as { site?: string | null; dominios_email?: string[] | null; padrao_email?: string | null };
+  // 13.4b: domínio sugerido pelo sistema fica a confirmar (consulta à parte: antes do SQL a coluna não existe)
+  const c = await supabase.from('configuracoes_empresa').select('dominios_confirmados' as never).limit(1).maybeSingle();
+  const confirmados = c.error || !c.data ? true : (c.data as { dominios_confirmados?: boolean }).dominios_confirmados !== false;
   return {
     site: d.site || undefined,
     dominiosEmail: d.dominios_email || [],
     padraoEmail: (d.padrao_email || 'nome.sobrenome') as PadraoEmail,
+    dominiosConfirmados: confirmados,
   };
 }
 
@@ -1963,6 +1967,8 @@ export async function saveSettingsDb(st: CompanySettings) {
         updated_at: new Date().toISOString(),
         // Seção 29: só vão quando preenchidos (funciona antes da migration)
         ...((st.padraoEmail ? { site: st.site?.trim() || null, dominios_email: st.dominiosEmail || [], padrao_email: st.padraoEmail } : {}) as Record<string, unknown>),
+        // 13.4b: salvar as Configurações confirma o domínio sugerido
+        ...((st.dominiosConfirmados !== undefined ? { dominios_confirmados: st.dominiosConfirmados } : {}) as Record<string, unknown>),
         // Fase 13.1: uma linha por empresa (empresa_id vem do banco)
       } as TablesInsert<'configuracoes_empresa'>, { onConflict: 'empresa_id' })
       .select('id')

@@ -4,7 +4,7 @@
  * funções do banco que conferem plataforma_admins.
  */
 import React, { useEffect, useMemo, useState } from 'react';
-import { Building2, CalendarPlus, Copy, Globe, KeyRound, Pencil, Plus, Power, UserPlus } from 'lucide-react';
+import { AlertTriangle, AtSign, Ban, Building2, CalendarPlus, Copy, Globe, KeyRound, LogOut, Mail, Pencil, Plus, Power, ShieldCheck, UserPlus } from 'lucide-react';
 import { CabecalhoTela, Busca, Carregando, Vazio } from '../ui/Tela.tsx';
 import { Abas } from '../ui/Abas.tsx';
 import { Janela } from '../ui/Janela.tsx';
@@ -14,8 +14,18 @@ import { ContatosSite, type ContatoSite } from '../settings/ContatosSite.tsx';
 import { mensagemDeErro } from '../../services/supabaseDb.ts';
 import { formatCurrency, formatDate, formatDateTime } from '../../utils/formatters.ts';
 import {
+  ROTULO_ORIGEM,
   ROTULO_SITUACAO,
   SELO_SITUACAO,
+  contasParecidas,
+  definirAdminContaPlataforma,
+  dominioSugerido,
+  empresasDoLoginPlataforma,
+  operarLoginAdmin,
+  sairDaEmpresa,
+  textoEvento,
+  type ContaParecida,
+  type OrigemComercial,
   criarAdminConta,
   criarConta,
   criarEmpresaConta,
@@ -89,7 +99,14 @@ const FormNovaConta: React.FC<{ planos: Plano[]; contato?: ContatoSite | null; o
   const [erro, setErro] = useState('');
   const [salvando, setSalvando] = useState(false);
   const [senha, setSenha] = useState<{ email: string; senha: string; conta: string } | null>(null);
+  const [senhas, setSenhas] = useState<{ email: string; senha: string }[]>([]);
+  const [extras, setExtras] = useState<{ nome: string; email: string }[]>([]);
+  const [parecidas, setParecidas] = useState<ContaParecida[]>([]);
   const mudar = (p: Partial<NovaConta>) => setD((v) => ({ ...v, ...p }));
+  const conferirParecidas = () => {
+    if (!dominioSugerido(d.email) && (d.cnpj || '').replace(/\D/g, '').length !== 14) return setParecidas([]);
+    contasParecidas(d.email || '', d.cnpj).then(setParecidas, () => setParecidas([]));
+  };
 
   const salvar = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -99,20 +116,29 @@ const FormNovaConta: React.FC<{ planos: Plano[]; contato?: ContatoSite | null; o
     setErro('');
     try {
       const r = await criarConta(d);
-      if (r.colaborador_id) {
+      const geradas: { email: string; senha: string }[] = [];
+      const pendentes: string[] = [];
+      const ids = [r.colaborador_id];
+      for (const x of extras.filter((x) => x.nome.trim() && x.email.trim())) {
         try {
-          const login = await criarLoginAdmin(r.colaborador_id);
-          setSenha({ email: login.email, senha: login.senha, conta: r.conta_id });
-          setSalvando(false);
-          return;
+          ids.push(await criarAdminConta(r.empresa_id, x.nome, x.email));
         } catch (err) {
-          setErro(`Conta criada. O login do administrador ficou pendente: ${mensagemDeErro(err)} Crie pela ficha da conta.`);
-          setSalvando(false);
-          setSenha({ email: '', senha: '', conta: r.conta_id });
-          return;
+          pendentes.push(`${x.email}: ${mensagemDeErro(err)}`);
         }
       }
-      onCriada(r.conta_id);
+      for (const id of ids.filter((i): i is string => !!i)) {
+        try {
+          const login = await criarLoginAdmin(id);
+          if (login.senha) geradas.push({ email: login.email, senha: login.senha });
+        } catch (err) {
+          pendentes.push(mensagemDeErro(err));
+        }
+      }
+      setSalvando(false);
+      if (!geradas.length && !pendentes.length) return onCriada(r.conta_id);
+      setSenhas(geradas);
+      if (pendentes.length) setErro(`Conta criada. Ficou pendente: ${pendentes.join(' · ')} Resolva pela ficha da conta.`);
+      setSenha({ email: geradas[0]?.email || '', senha: geradas[0]?.senha || '', conta: r.conta_id });
     } catch (err) {
       setErro(mensagemDeErro(err));
       setSalvando(false);
@@ -144,8 +170,13 @@ const FormNovaConta: React.FC<{ planos: Plano[]; contato?: ContatoSite | null; o
         </div>
       }
     >
-      {senha?.senha ? (
-        <SenhaGerada email={senha.email} senha={senha.senha} onFechar={() => onCriada(senha.conta)} />
+      {senha ? (
+        <div className="space-y-3">
+          {senhas.map((s) => (
+            <SenhaGerada key={s.email} email={s.email} senha={s.senha} onFechar={() => setSenhas((l) => l.filter((x) => x.email !== s.email))} />
+          ))}
+          {erro && <p className="erro">{erro}</p>}
+        </div>
       ) : (
         <form id="form-nova-conta" onSubmit={salvar} className="space-y-4">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -157,6 +188,7 @@ const FormNovaConta: React.FC<{ planos: Plano[]; contato?: ContatoSite | null; o
                 id="nc-cnpj"
                 value={d.cnpj || ''}
                 onChange={(v) => mudar({ cnpj: v })}
+                onBlur={conferirParecidas}
                 onAchado={(x) => setD((v) => ({ ...v, nome: v.nome || x.nomeFantasia || x.razaoSocial, empresa: v.empresa || x.nomeFantasia || x.razaoSocial }))}
               />
             </div>
@@ -207,7 +239,8 @@ const FormNovaConta: React.FC<{ planos: Plano[]; contato?: ContatoSite | null; o
               <label htmlFor="nc-email" className="rotulo">
                 E-mail
               </label>
-              <input id="nc-email" type="email" value={d.email || ''} onChange={(e) => mudar({ email: e.target.value })} className="campo" />
+              <input id="nc-email" type="email" value={d.email || ''} onChange={(e) => mudar({ email: e.target.value })} onBlur={conferirParecidas} className="campo" />
+              {dominioSugerido(d.email) && <p className="ajuda">Domínio da empresa: {dominioSugerido(d.email)} (o cliente confirma nas Configurações)</p>}
             </div>
             <div>
               <label htmlFor="nc-tel" className="rotulo">
@@ -216,10 +249,41 @@ const FormNovaConta: React.FC<{ planos: Plano[]; contato?: ContatoSite | null; o
               <input id="nc-tel" value={d.telefone || ''} onChange={(e) => mudar({ telefone: e.target.value })} placeholder="(11) 98765-0000" className="campo" />
             </div>
           </fieldset>
+          {extras.map((x, i) => (
+            <div key={i} className="grid grid-cols-1 items-end gap-3 md:grid-cols-3">
+              <input aria-label={`Nome do administrador ${i + 2}`} placeholder="Nome de outro administrador" value={x.nome} onChange={(e) => setExtras((l) => l.map((y, j) => (j === i ? { ...y, nome: e.target.value } : y)))} className="campo" />
+              <input aria-label={`E-mail do administrador ${i + 2}`} type="email" placeholder="E-mail" value={x.email} onChange={(e) => setExtras((l) => l.map((y, j) => (j === i ? { ...y, email: e.target.value } : y)))} className="campo" />
+              <button type="button" onClick={() => setExtras((l) => l.filter((_, j) => j !== i))} className="btn btn-sm btn-discreto">
+                Tirar
+              </button>
+            </div>
+          ))}
+          <button type="button" onClick={() => setExtras((l) => [...l, { nome: '', email: '' }])} className="btn btn-sm btn-secundario">
+            <UserPlus /> Mais um administrador
+          </button>
+          <fieldset className="grid grid-cols-1 gap-4 md:grid-cols-4">
+            <legend className="secao-titulo mb-2">Contato financeiro e origem</legend>
+            <input aria-label="Contato financeiro: nome" placeholder="Nome (financeiro)" value={d.financeiroNome || ''} onChange={(e) => mudar({ financeiroNome: e.target.value })} className="campo" />
+            <input aria-label="Contato financeiro: e-mail" type="email" placeholder="E-mail (financeiro)" value={d.financeiroEmail || ''} onChange={(e) => mudar({ financeiroEmail: e.target.value })} className="campo" />
+            <input aria-label="Contato financeiro: telefone" placeholder="Telefone (financeiro)" value={d.financeiroTelefone || ''} onChange={(e) => mudar({ financeiroTelefone: e.target.value })} className="campo" />
+            <select aria-label="Origem comercial" value={d.origemComercial || ''} onChange={(e) => mudar({ origemComercial: e.target.value as OrigemComercial | '' })} className="campo">
+              <option value="">Origem: não informada</option>
+              {(Object.keys(ROTULO_ORIGEM) as OrigemComercial[]).map((o) => (
+                <option key={o} value={o}>
+                  Origem: {ROTULO_ORIGEM[o]}
+                </option>
+              ))}
+            </select>
+          </fieldset>
+          {parecidas.length > 0 && (
+            <p role="alert" className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900">
+              <AlertTriangle className="ico-sm mt-0.5 shrink-0" />
+              <span>A mesma empresa parece já ter conta: {parecidas.map((p) => `${p.nome} (${p.motivo})`).join(', ')}. Confira antes de criar outra.</span>
+            </p>
+          )}
           {erro && <p className="erro">{erro}</p>}
         </form>
       )}
-      {senha && !senha.senha && erro && <p className="erro">{erro}</p>}
     </Janela>
   );
 };
@@ -249,7 +313,19 @@ const FichaDaConta: React.FC<{ contaId: string; planos: Plano[]; onFechar: () =>
   const [erro, setErro] = useState('');
   const [aviso, setAviso] = useState('');
   const [ocupado, setOcupado] = useState(false);
-  const [cad, setCad] = useState({ nome: '', responsavel: '', email: '', telefone: '', cnpj: '', anotacoes: '' });
+  const [cad, setCad] = useState({
+    nome: '',
+    responsavel: '',
+    email: '',
+    telefone: '',
+    cnpj: '',
+    anotacoes: '',
+    dominio: '',
+    financeiroNome: '',
+    financeiroEmail: '',
+    financeiroTelefone: '',
+    origemComercial: '',
+  });
   const [plano, setPlano] = useState('');
   const [senha, setSenha] = useState<{ email: string; senha: string } | null>(null);
   const [novoAdmin, setNovoAdmin] = useState<{ empresa: string; nome: string; email: string } | null>(null);
@@ -263,6 +339,11 @@ const FichaDaConta: React.FC<{ contaId: string; planos: Plano[]; onFechar: () =>
         telefone: x.telefone || '',
         cnpj: x.cnpj || '',
         anotacoes: x.anotacoes || '',
+        dominio: x.dominio || '',
+        financeiroNome: x.financeiro_nome || '',
+        financeiroEmail: x.financeiro_email || '',
+        financeiroTelefone: x.financeiro_telefone || '',
+        origemComercial: x.origem_comercial || '',
       });
     setPlano(x.plano);
   };
@@ -327,7 +408,27 @@ const FichaDaConta: React.FC<{ contaId: string; planos: Plano[]; onFechar: () =>
   };
 
   const gerarLogin = (colaboradorId: string) =>
-    void fazer(async () => setSenha(await criarLoginAdmin(colaboradorId)), 'Login do administrador pronto.');
+    void fazer(async () => {
+      const r = await criarLoginAdmin(colaboradorId);
+      if (r.senha) setSenha({ email: r.email, senha: r.senha });
+    }, 'Login do administrador pronto.');
+
+  type Admin = Ficha['administradores'][number];
+  const enviarLink = async (a: Admin) => {
+    const ok = await confirmar({ titulo: `Enviar link de senha para ${a.email}`, mensagem: 'A pessoa recebe um e-mail para definir uma senha nova. A senha atual continua valendo até ela trocar.', confirmar: 'Enviar link', cancelar: 'Voltar' });
+    if (ok) void fazer(() => operarLoginAdmin(a.colaborador_id, 'link'), `Link enviado para ${a.email}.`);
+  };
+  const bloquear = async (a: Admin) => {
+    if (a.bloqueado) return void fazer(() => operarLoginAdmin(a.colaborador_id, 'desbloquear'), `${a.nome} pode entrar de novo.`);
+    const ok = await confirmar({ titulo: `Bloquear o login de ${a.nome}`, mensagem: 'A pessoa não entra mais até ser desbloqueada. Nada é apagado.', confirmar: 'Bloquear', cancelar: 'Voltar', perigo: true });
+    if (ok) void fazer(() => operarLoginAdmin(a.colaborador_id, 'bloquear'), `Login de ${a.nome} bloqueado.`);
+  };
+  const trocarEmail = async (a: Admin) => {
+    const novo = await pedirTexto({ titulo: `Trocar o e-mail de ${a.nome}`, mensagem: `Hoje: ${a.email}. O login passa a ser o e-mail novo.`, rotulo: 'E-mail novo', minimo: 5, confirmar: 'Trocar e-mail', cancelar: 'Voltar' });
+    if (novo) void fazer(() => operarLoginAdmin(a.colaborador_id, 'email', novo), 'E-mail trocado.');
+  };
+  const administraConta = (a: Admin) =>
+    void fazer(() => definirAdminContaPlataforma(a.colaborador_id, !a.admin_conta), a.admin_conta ? `${a.nome} não administra mais a conta.` : `${a.nome} agora administra a conta.`);
 
   const salvarNovoAdmin = (e: React.FormEvent) => {
     e.preventDefault();
@@ -335,7 +436,8 @@ const FichaDaConta: React.FC<{ contaId: string; planos: Plano[]; onFechar: () =>
     void fazer(async () => {
       const id = await criarAdminConta(novoAdmin.empresa, novoAdmin.nome, novoAdmin.email);
       setNovoAdmin(null);
-      setSenha(await criarLoginAdmin(id));
+      const r = await criarLoginAdmin(id);
+      if (r.senha) setSenha({ email: r.email, senha: r.senha });
     }, 'Administrador criado.');
   };
 
@@ -354,6 +456,12 @@ const FichaDaConta: React.FC<{ contaId: string; planos: Plano[]; onFechar: () =>
           {erro && <p className="erro">{erro}</p>}
           {senha && <SenhaGerada email={senha.email} senha={senha.senha} onFechar={() => setSenha(null)} />}
           {f.motivo && (f.situacao === 'suspensa' || f.situacao === 'cancelada') && <p className="texto-aux">Motivo: {f.motivo}</p>}
+          {f.parecidas.length > 0 && (
+            <p role="alert" className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900">
+              <AlertTriangle className="ico-sm mt-0.5 shrink-0" />
+              <span>Possível conta repetida da mesma empresa: {f.parecidas.map((p) => `${p.nome} (${p.motivo})`).join(', ')}.</span>
+            </p>
+          )}
 
           {/* Situação */}
           {!interna && (
@@ -456,7 +564,7 @@ const FichaDaConta: React.FC<{ contaId: string; planos: Plano[]; onFechar: () =>
           <section className="cartao space-y-2 p-4">
             <div className="flex items-center justify-between gap-2">
               <h3 className="secao-titulo">Administradores do cliente</h3>
-              {!interna && !novoAdmin && (
+              {!novoAdmin && (
                 <button
                   type="button"
                   disabled={ocupado}
@@ -491,22 +599,61 @@ const FichaDaConta: React.FC<{ contaId: string; planos: Plano[]; onFechar: () =>
               </form>
             )}
             {f.administradores.length === 0 ? (
-              <p className="texto-aux">Nenhum administrador ainda. Use "Novo administrador" para criar o login do cliente.</p>
+              <p className="texto-aux">Nenhum Administrador da T.I. ainda. Use "Novo administrador" para criar o login do cliente.</p>
             ) : (
               <ul className="divide-y divide-slate-100">
                 {f.administradores.map((a) => (
-                  <li key={a.colaborador_id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                    <span>
-                      <span className="font-semibold text-slate-900">{a.nome}</span> <span className="texto-aux">{a.email}</span>
-                      <span className="texto-aux block">
-                        {a.tem_login ? (a.ultimo_acesso ? `Último acesso ${formatDateTime(a.ultimo_acesso)}` : 'Ainda não entrou') : 'Sem login'}
-                      </span>
-                    </span>
-                    {!interna && (
+                  <li key={a.colaborador_id} className="space-y-2 py-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-semibold text-slate-900">{a.nome}</span>
+                      <span className="texto-aux">{a.email}</span>
+                      {a.admin_conta && <span className="selo selo-info">Administra a conta</span>}
+                      {a.bloqueado && <span className="selo selo-problema">Login bloqueado</span>}
+                    </div>
+                    <p className="texto-aux">
+                      {a.empresa_nome} · {a.tem_login ? (a.ultimo_acesso ? `último acesso ${formatDateTime(a.ultimo_acesso)}` : 'ainda não entrou') : 'sem login'}
+                    </p>
+                    <div className="flex flex-wrap gap-1">
                       <button type="button" disabled={ocupado} onClick={() => gerarLogin(a.colaborador_id)} className="btn btn-sm btn-secundario">
                         <KeyRound /> {a.tem_login ? 'Nova senha provisória' : 'Criar acesso'}
                       </button>
-                    )}
+                      {a.tem_login && (
+                        <>
+                          <button type="button" disabled={ocupado} onClick={() => void enviarLink(a)} className="btn btn-sm btn-discreto">
+                            <Mail /> Enviar link de senha
+                          </button>
+                          <button type="button" disabled={ocupado} onClick={() => void bloquear(a)} className="btn btn-sm btn-discreto">
+                            {a.bloqueado ? <ShieldCheck /> : <Ban />} {a.bloqueado ? 'Desbloquear' : 'Bloquear'}
+                          </button>
+                          <button type="button" disabled={ocupado} onClick={() => administraConta(a)} className="btn btn-sm btn-discreto">
+                            <ShieldCheck /> {a.admin_conta ? 'Tirar da administração da conta' : 'Administrar a conta'}
+                          </button>
+                        </>
+                      )}
+                      <button type="button" disabled={ocupado} onClick={() => void trocarEmail(a)} className="btn btn-sm btn-discreto">
+                        <AtSign /> Trocar e-mail
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p className="texto-aux">Aqui ficam só os Administradores da T.I. de cada empresa; os demais usuários quem cuida é o próprio cliente, em Pessoas e acessos.</p>
+          </section>
+
+          {/* Histórico */}
+          <section className="cartao space-y-2 p-4">
+            <h3 className="secao-titulo">Histórico da conta</h3>
+            {f.eventos.length === 0 ? (
+              <p className="texto-aux">Sem registros ainda.</p>
+            ) : (
+              <ul className="divide-y divide-slate-100">
+                {f.eventos.map((ev, i) => (
+                  <li key={i} className="flex flex-wrap justify-between gap-2 py-1.5">
+                    <span>{textoEvento(ev.acao, ev.detalhe)}</span>
+                    <span className="texto-aux">
+                      {formatDateTime(ev.criado_em)} · {ev.por_email || 'sistema'}
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -530,6 +677,10 @@ const FichaDaConta: React.FC<{ contaId: string; planos: Plano[]; onFechar: () =>
                   ['email', 'E-mail'],
                   ['telefone', 'Telefone'],
                   ['cnpj', 'CNPJ'],
+                  ['dominio', 'Domínio da empresa'],
+                  ['financeiroNome', 'Contato financeiro'],
+                  ['financeiroEmail', 'E-mail do financeiro'],
+                  ['financeiroTelefone', 'Telefone do financeiro'],
                 ] as const
               ).map(([k, r]) => (
                 <div key={k}>
@@ -539,6 +690,19 @@ const FichaDaConta: React.FC<{ contaId: string; planos: Plano[]; onFechar: () =>
                   <input id={`fc-${k}`} value={cad[k]} onChange={(e) => setCad({ ...cad, [k]: e.target.value })} required={k === 'nome'} className="campo" />
                 </div>
               ))}
+              <div>
+                <label htmlFor="fc-origem" className="rotulo">
+                  Origem comercial
+                </label>
+                <select id="fc-origem" value={cad.origemComercial} onChange={(e) => setCad({ ...cad, origemComercial: e.target.value })} className="campo">
+                  <option value="">Não informada</option>
+                  {(Object.keys(ROTULO_ORIGEM) as OrigemComercial[]).map((o) => (
+                    <option key={o} value={o}>
+                      {ROTULO_ORIGEM[o]}
+                    </option>
+                  ))}
+                </select>
+              </div>
               <div className="md:col-span-2">
                 <label htmlFor="fc-anot" className="rotulo">
                   Anotações internas (só a plataforma vê)
@@ -658,7 +822,32 @@ export const PlataformaView: React.FC = () => {
   const [nova, setNova] = useState<{ contato?: ContatoSite | null } | null>(null);
   const [editandoPlano, setEditandoPlano] = useState<Plano | 'novo' | null>(null);
   const [versaoContatos, setVersaoContatos] = useState(0);
-
+  // 13.4b: o login da plataforma não deve operar empresas; enquanto operar, o painel avisa
+  const [operadas, setOperadas] = useState<Awaited<ReturnType<typeof empresasDoLoginPlataforma>>>([]);
+  useEffect(() => {
+    let vivo = true;
+    empresasDoLoginPlataforma().then((l) => vivo && setOperadas(l));
+    return () => {
+      vivo = false;
+    };
+  }, []);
+  const sair = async (e: (typeof operadas)[number]) => {
+    const ok = await confirmar({
+      titulo: `Tirar este login de ${e.empresa_nome}`,
+      mensagem:
+        'O login da plataforma deixa de operar esta empresa: o cadastro de colaborador fica (com o histórico), sem login. A administração da conta passa para o outro Administrador da T.I. Depois disso, este login vê só o painel.',
+      confirmar: 'Tirar o login',
+      cancelar: 'Voltar',
+      perigo: true,
+    });
+    if (!ok) return;
+    try {
+      await sairDaEmpresa(e.empresa_id);
+      window.location.reload();
+    } catch (err) {
+      setErro(mensagemDeErro(err));
+    }
+  };
   const buscar = () => Promise.all([resumoPlataforma(), listarContas(), listarPlanos()]);
   const aplicar = ([r, c, p]: Awaited<ReturnType<typeof buscar>>) => {
     setResumo(r);
@@ -732,6 +921,18 @@ export const PlataformaView: React.FC = () => {
         ]}
       />
       {erro && <p className="erro">{erro}</p>}
+      {operadas.map((e) => (
+        <div key={e.empresa_id} role="alert" className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900">
+          <AlertTriangle className="ico-sm shrink-0" />
+          <span className="flex-1">
+            Este login também opera {e.empresa_nome}. O login da plataforma deve ficar só no painel.
+            {!e.outro_admin && ' Antes de tirá-lo, promova outra pessoa a Administrador da T.I. dessa empresa e crie o acesso dela.'}
+          </span>
+          <button type="button" disabled={!e.outro_admin} onClick={() => void sair(e)} className="btn btn-sm btn-secundario">
+            <LogOut /> Tirar este login de {e.empresa_nome}
+          </button>
+        </div>
+      ))}
 
       {aba === 'geral' &&
         (!resumo ? (
@@ -830,7 +1031,10 @@ export const PlataformaView: React.FC = () => {
                   {visiveis.map((c) => (
                     <tr key={c.id} className="cursor-pointer" onClick={() => setAberta(c.id)}>
                       <td data-label="Conta">
-                        <span className="block font-semibold text-slate-900">{c.nome}</span>
+                        <span className="block font-semibold text-slate-900">
+                          {c.nome}
+                          {c.parecidas > 0 && <span className="selo selo-atencao ml-1" title="Outra conta com o mesmo domínio ou CNPJ">Possível repetida</span>}
+                        </span>
                         <span className="texto-aux block">{[c.responsavel, c.email].filter(Boolean).join(' · ') || (c.origem === 'interno' ? 'Conta da plataforma' : '')}</span>
                       </td>
                       <td data-label="Plano">{c.plano_nome || c.plano}</td>

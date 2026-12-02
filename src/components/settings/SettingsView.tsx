@@ -257,6 +257,8 @@ export const SettingsView: React.FC<{ abaInicial?: string }> = ({ abaInicial }) 
         site: site.trim() || undefined,
         dominiosEmail: dominiosLista,
         padraoEmail,
+        // 13.4b: salvar as Configurações confirma o domínio sugerido pelo e-mail de quem assinou
+        ...(settings.dominiosConfirmados === false ? { dominiosConfirmados: true } : {}),
         ...(termoExigeAlterado ? { termoExige } : {}),
         ...(vidaUtilAlterada ? { vidaUtil } : {}),
       });
@@ -418,6 +420,18 @@ export const SettingsView: React.FC<{ abaInicial?: string }> = ({ abaInicial }) 
                           </button>
                         )}
                         <p className="ajuda">Separe por vírgula. O primeiro é o usado na sugestão de e-mail.</p>
+                        {settings.dominiosConfirmados === false && dominiosLista.length > 0 && (
+                          <p role="status" className="mt-1 flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-sm text-amber-900">
+                            Sugerido pelo e-mail de quem assinou. Confira e corrija se precisar.
+                            <button
+                              type="button"
+                              onClick={() => updateSettings({ ...settings, site: site.trim() || undefined, dominiosEmail: dominiosLista, padraoEmail, dominiosConfirmados: true })}
+                              className="btn btn-sm btn-secundario"
+                            >
+                              Confirmar {dominiosLista.join(', ')}
+                            </button>
+                          </p>
+                        )}
                       </div>
                       <div>
                         <label htmlFor="emp-padrao-email" className="rotulo">Padrão do e-mail da empresa</label>

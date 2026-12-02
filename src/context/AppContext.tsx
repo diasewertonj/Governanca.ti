@@ -323,6 +323,8 @@ interface AppContextType {
   souAdminDaConta: boolean;
   /** 13.4: dono da plataforma (item Plataforma no menu) */
   souPlataforma: boolean;
+  /** 13.4b: login só da plataforma (sem empresa): o app mostra só o painel */
+  modoPlataforma: boolean;
   /** 13.4: situação da conta do login (aviso de teste, só leitura) */
   contaAtual: MinhaConta | null;
   /** Troca a empresa ativa (pede confirmação se houver alteração não salva) e relê tudo */
@@ -568,6 +570,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
   const [empresas, setEmpresas] = useState<EmpresaDoLogin[]>([]);
   const [souAdminDaConta, setSouAdminDaConta] = useState(false);
   const [souPlataforma, setSouPlataforma] = useState(false);
+  const [modoPlataforma, setModoPlataforma] = useState(false);
   const [contaAtual, setContaAtual] = useState<MinhaConta | null>(null);
   const recarregarEmpresas = async () => {
     if (!isSupabaseConfigured) return;
@@ -630,6 +633,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
     }
     setEmployees(isProduction ? [] : INITIAL_EMPLOYEES);
     setSouPlataforma(false);
+    setModoPlataforma(false);
     setContaAtual(null);
     setAssets([]);
     setLicenses([]);
@@ -808,6 +812,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
         if (!ativo) return;
         const perfil = vincularUsuarioComColaborador(authUser, lista || []);
         if (perfil) void recarregarEmpresas();
+        if (!perfil && (await souPlataformaDb())) {
+          // 13.4b: login só da plataforma (sem empresa) entra direto no painel
+          if (!ativo) return;
+          setAuthError(null);
+          setSouPlataforma(true);
+          setModoPlataforma(true);
+          setAuthLoading(false);
+          return;
+        }
         if (!perfil) {
           // 13.4: conta suspensa ou cancelada esconde tudo; o motivo vem da situação da conta
           const aviso = avisoDaConta(await minhaConta());
@@ -3191,6 +3204,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
         empresas,
         souAdminDaConta,
         souPlataforma,
+        modoPlataforma,
         contaAtual,
         trocarEmpresa,
         recarregarEmpresas,
