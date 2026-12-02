@@ -12,7 +12,11 @@
     "test": "vitest run",
     "test:db": "node scripts/test-db.mjs",
     "check": "npm run typecheck && npm run lint && npm run test && npm run build",
-    "auditar:visual": "node scripts/auditar-visual.cjs --detalhe"
+    "auditar:visual": "node scripts/auditar-visual.cjs --detalhe",
+    "e2e:preparar": "node scripts/e2e-preparar.mjs",
+    "test:e2e": "playwright test",
+    "e2e:relatorio": "playwright show-report e2e/relatorio",
+    "e2e:parar": "supabase stop --no-backup"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.0",
@@ -32,6 +36,8 @@
     "eslint": "^10.14.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.14.0",
+    "@playwright/test": "^1.65.2",
+    "supabase": "^2.122.1",
     "tailwindcss": "^4.3.3",
     "typescript": "^5.8.2",
     "typescript-eslint": "^8.72.2",

@@ -2547,8 +2547,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
   const definirNovaSenha = async (senha: string) => {
     const res = await definirSenhaSupabase(senha);
     if (res.error) return { success: false, error: res.error };
-    setPrecisaDefinirSenha(false);
-    // Recarrega sem o link na URL: a sessão segue ativa e o fluxo normal carrega os dados
+    // Recarrega sem o link na URL: a sessão segue ativa e o fluxo normal carrega os dados.
+    // Sem desmarcar precisaDefinirSenha antes: isso montava o LoginView por um instante,
+    // que mandava a pessoa de volta ao login (/#entrar) mesmo com a sessão válida.
     window.location.replace(`${window.location.origin}/app/`);
     return { success: true };
   };
