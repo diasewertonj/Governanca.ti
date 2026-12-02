@@ -716,6 +716,8 @@ $$;
 revoke execute on function public.plataforma_resumo() from public, anon;
 grant execute on function public.plataforma_resumo() to authenticated;
 
+-- (13.4b mudou o retorno: ao reexecutar esta migration, a função volta à forma daqui e a 13.4b a refaz)
+drop function if exists public.plataforma_contas();
 create or replace function public.plataforma_contas()
 returns table (id text, nome text, plano text, plano_nome text, situacao text, teste_ate date, motivo text,
                origem text, responsavel text, email text, criada_em timestamptz, ultimo_acesso timestamptz,

@@ -45,6 +45,7 @@ const TermsView = lazy(() => import('./components/terms/TermsView.tsx').then((m)
 const RhInicioView = lazy(() => import('./components/rh/RhInicioView.tsx').then((m) => ({ default: m.RhInicioView })));
 const LembretesView = lazy(() => import('./components/lembretes/LembretesView.tsx').then((m) => ({ default: m.LembretesView })));
 const PessoasAcessosView = lazy(() => import('./components/settings/PessoasAcessosView.tsx').then((m) => ({ default: m.PessoasAcessosView })));
+const PlataformaShell = lazy(() => import('./components/plataforma/PlataformaShell.tsx').then((m) => ({ default: m.PlataformaShell })));
 const PlataformaView = lazy(() => import('./components/plataforma/PlataformaView.tsx').then((m) => ({ default: m.PlataformaView })));
 const SettingsView = lazy(() => import('./components/settings/SettingsView.tsx').then((m) => ({ default: m.SettingsView })));
 const MyAssetsView = lazy(() => import('./components/collaborators/MyAssetsView.tsx').then((m) => ({ default: m.MyAssetsView })));
@@ -105,6 +106,7 @@ function MainApp() {
     refreshSupabaseData,
     souAdminDaConta,
     souPlataforma,
+    modoPlataforma,
     contaAtual,
   } = useApp();
   const { podePedirCompra, ehGestor } = useCompras();
@@ -205,6 +207,15 @@ function MainApp() {
   // Fase 3: aberto por link de convite/recuperação -> definir a senha primeiro
   if (precisaDefinirSenha) {
     return <DefinirSenhaView />;
+  }
+
+  // 13.4b: login só da plataforma: o painel, sem empresa
+  if (modoPlataforma && !currentUser) {
+    return (
+      <Suspense fallback={<Carregando />}>
+        <PlataformaShell />
+      </Suspense>
+    );
   }
 
   // Se não estiver logado, exibe tela de login corporativo

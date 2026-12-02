@@ -12,10 +12,12 @@
 //      e manda o convite por e-mail: a pessoa define a senha pelo link e entra.
 //
 // 2) Painel da plataforma (só o dono) — login do administrador de um cliente:
-//    corpo { acao: "admin_conta", colaborador_id }
+//    corpo { acao: "admin_conta", colaborador_id, operacao?, email? }
 //    - confere no banco que quem chama é dono da plataforma (sou_plataforma);
-//    - cria o login com SENHA PROVISÓRIA (ou gera uma nova), como o "Criar acesso";
-//    - registra a pessoa como administradora da conta do cliente.
+//    - operacao "senha" (padrão): cria o login com SENHA PROVISÓRIA (ou gera uma nova);
+//      "link": manda o link de redefinição de senha por e-mail; "bloquear"/"desbloquear":
+//      impede ou libera a entrada (nada é apagado); "email": troca o e-mail do login;
+//    - registra cada ação na trilha da plataforma (plataforma_eventos).
 //
 // A chave service_role só existe aqui no servidor do Supabase.
 // Variáveis opcionais: ORIGENS_PERMITIDAS, URL_APP (para onde o convite leva),
@@ -103,6 +105,41 @@ Deno.serve(async (req) => {
     const pessoa = Array.isArray(linhas) ? (linhas[0] as { id: string; nome: string; email: string; auth_user_id: string | null }) : null;
     if (erroPessoa || !pessoa) return responder(404, { erro: 'Administrador do cliente não encontrado' });
 
+    const { data: contaId } = await comoUsuario.rpc('plataforma_conta_do_admin', { p_colaborador: pessoa.id });
+    const trilha = (acao: string, detalhe: Record<string, unknown> = {}) =>
+      comoUsuario.rpc('plataforma_registrar_evento', { p_conta: contaId, p_acao: acao, p_detalhe: { email: pessoa.email, ...detalhe } });
+    const operacao = texto(corpo.operacao, 20) || 'senha';
+
+    if (operacao === 'link' || operacao === 'bloquear' || operacao === 'desbloquear') {
+      if (!pessoa.auth_user_id) return responder(409, { erro: 'Esta pessoa ainda não tem login. Use "Criar login".' });
+      if (operacao === 'link') {
+        const publico = createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } });
+        const { error } = await publico.auth.resetPasswordForEmail(pessoa.email, { redirectTo: URL_APP });
+        if (error) return responder(500, { erro: `Não foi possível enviar o link: ${error.message}` });
+        await trilha('link_senha_enviado');
+        return responder(200, { email: pessoa.email, acao: 'link' });
+      }
+      const { error } = await admin.auth.admin.updateUserById(pessoa.auth_user_id, {
+        ban_duration: operacao === 'bloquear' ? '876000h' : 'none',
+      });
+      if (error) return responder(500, { erro: `Não foi possível ${operacao} o login: ${error.message}` });
+      await trilha(operacao === 'bloquear' ? 'login_bloqueado' : 'login_desbloqueado');
+      return responder(200, { email: pessoa.email, acao: operacao });
+    }
+
+    if (operacao === 'email') {
+      const novo = texto(corpo.email, 200).toLowerCase();
+      const { error: erroConferir } = await comoUsuario.rpc('plataforma_conferir_email_admin', { p_colaborador: pessoa.id, p_email: novo });
+      if (erroConferir) return responder(400, { erro: erroConferir.message });
+      if (pessoa.auth_user_id) {
+        const { error } = await admin.auth.admin.updateUserById(pessoa.auth_user_id, { email: novo, email_confirm: true });
+        if (error) return responder(500, { erro: `Não foi possível trocar o e-mail do login: ${error.message}` });
+      }
+      const { error: erroTroca } = await comoUsuario.rpc('plataforma_trocar_email_admin', { p_colaborador: pessoa.id, p_email: novo });
+      if (erroTroca) return responder(500, { erro: `O login mudou, mas o cadastro não: ${erroTroca.message}` });
+      return responder(200, { email: novo, acao: 'email' });
+    }
+
     const senha = gerarSenha();
     const metadados = { full_name: pessoa.nome, precisa_trocar_senha: true };
     if (pessoa.auth_user_id) {
@@ -117,11 +154,14 @@ Deno.serve(async (req) => {
         });
       }
     }
-    const { error: erroAdmin } = await admin.rpc('registrar_admin_conta', { p_colaborador: pessoa.id });
-    if (erroAdmin) return responder(500, { erro: `Login criado, mas não ficou como administrador da conta: ${erroAdmin.message}` });
+    // Login novo de administrador criado pelo painel: já administra a conta (nova senha não muda isso)
+    if (!pessoa.auth_user_id) {
+      const { error: erroAdmin } = await admin.rpc('registrar_admin_conta', { p_colaborador: pessoa.id });
+      if (erroAdmin) return responder(500, { erro: `Login criado, mas não ficou como administrador da conta: ${erroAdmin.message}` });
+    }
+    await trilha(pessoa.auth_user_id ? 'senha_provisoria' : 'login_criado');
     return responder(200, { email: pessoa.email, senha, acao: pessoa.auth_user_id ? 'redefinir' : 'criar' });
   }
-
   // ---------------------------------------------------------------------------
   // 1) Cadastro pelo site (teste grátis)
   // ---------------------------------------------------------------------------

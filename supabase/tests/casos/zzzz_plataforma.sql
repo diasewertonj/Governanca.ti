@@ -1,10 +1,11 @@
 \set admin1 '{"sub":"00000000-0000-0000-0000-000000000001","email":"admin@x.test","role":"authenticated"}'
+\set dono '{"sub":"00000000-0000-0000-0000-000000000099","email":"dono@plataforma.test","role":"authenticated"}'
 \set colab1 '{"sub":"00000000-0000-0000-0000-000000000002","email":"colab@x.test","role":"authenticated"}'
 \set sup1 '{"sub":"00000000-0000-0000-0000-000000000003","email":"sup@x.test","role":"authenticated"}'
 \set cli '{"sub":"00000000-0000-0000-0000-000000000091","email":"dono@cliente.test","role":"authenticated"}'
 
 -- Fase 13.4 · Painel da plataforma. Roda por último; cada cenário é desfeito no fim.
--- admin1 é o dono da plataforma (plataforma_admins). O "cliente" é criado dentro de cada
+-- dono (00..99) é o login só da plataforma (zy_plataforma_dono.sql). O "cliente" é criado dentro de cada
 -- cenário: conta + empresa + administrador, com login 00..91 ligado pelo e-mail.
 
 -- Prepara um cliente com login, como a função de servidor faz (cria o login e registra o admin)
@@ -12,7 +13,7 @@ create function harness.cliente(p_plano text default 'essencial', p_teste boolea
 language plpgsql as $f$
 declare v jsonb;
 begin
-  perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+  perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000099","role":"authenticated"}', true);
   v := public.plataforma_criar_conta('Cliente Teste', p_plano, p_teste, 14, 'Cliente Teste Ltda', null, 'Dono Cliente', 'dono@cliente.test');
   perform set_config('request.jwt.claims', '', true);
   insert into auth.users (id, email) values ('00000000-0000-0000-0000-000000000091', 'dono@cliente.test');
@@ -22,7 +23,7 @@ end $f$;
 grant execute on function harness.cliente(text, boolean) to anon, authenticated, service_role;
 
 -- Só o dono usa o painel -------------------------------------------------------------------
-select harness.rodar('plataforma', 'PL01 o dono vê o resumo e a lista de contas', 'ok', :'admin1', 'authenticated',
+select harness.rodar('plataforma', 'PL01 o dono vê o resumo e a lista de contas', 'ok', :'dono', 'authenticated',
   $q$do $x$ declare v jsonb; begin
     v := public.plataforma_resumo();
     if (v ->> 'empresas')::int < 1 then raise exception 'resumo vazio'; end if;
@@ -62,10 +63,10 @@ select harness.rodar('plataforma', 'PL07 criar conta pelo painel: teste de 14 di
     end if;
     perform harness.espera($s$select 1 from public.minha_conta() where situacao = 'teste' and dias_restantes = 14$s$, 1);
   end $x$$q$);
-select harness.rodar('plataforma', 'PL08 ficha da conta: uso, limites e administradores, sem dados internos', 'ok', :'admin1', null,
+select harness.rodar('plataforma', 'PL08 ficha da conta: uso, limites e administradores, sem dados internos', 'ok', :'dono', null,
   $q$do $x$ declare v jsonb; f jsonb; begin
     v := harness.cliente();
-    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000099","role":"authenticated"}', true);
     f := public.plataforma_conta(v ->> 'conta_id');
     if (f ->> 'uso_empresas')::int <> 1 or (f ->> 'uso_usuarios')::int <> 1 or (f ->> 'limite_empresas')::int <> 1
        or jsonb_array_length(f -> 'empresas') <> 1 or jsonb_array_length(f -> 'administradores') <> 1
@@ -74,9 +75,9 @@ select harness.rodar('plataforma', 'PL08 ficha da conta: uso, limites e administ
     end if;
   end $x$$q$);
 select harness.rodar('plataforma', 'PL09 e-mail já em uso não vira administrador',
-  'erro: Este e-mail já está em uso no Nexus. Entre com ele ou use outro e-mail.', :'admin1', null,
+  'erro: Este e-mail já está em uso no Nexus. Entre com ele ou use outro e-mail.', :'dono', null,
   $q$select public.plataforma_criar_conta('Outro', 'essencial', true, 14, null, null, 'Fulano', 'colab@x.test')$q$);
-select harness.rodar('plataforma', 'PL10 converter contato do site em conta marca o contato', 'ok', :'admin1', null,
+select harness.rodar('plataforma', 'PL10 converter contato do site em conta marca o contato', 'ok', :'dono', null,
   $q$do $x$ declare v jsonb; begin
     insert into public.contatos_site (id, nome, email) values ('ct-1', 'Contato', 'contato@novo.test');
     v := public.plataforma_criar_conta('Novo', 'essencial', true, 14, null, null, null, null, null, 'ct-1');
@@ -112,28 +113,29 @@ select harness.rodar('plataforma', 'PL13 limite de usuários barra o login além
     perform public.conferir_limite('usuarios');
   end $x$$q$);
 select harness.rodar('plataforma', 'PL14 não muda para um plano menor que o uso',
-  'erro: A conta tem 2 empresas ativas; o plano Essencial permite 1.', :'admin1', null,
+  'erro: A conta tem 2 empresas ativas; o plano Essencial permite 1.', :'dono', null,
   $q$do $x$ declare v jsonb; begin
     v := harness.cliente('profissional');
-    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000099","role":"authenticated"}', true);
     perform public.plataforma_criar_empresa(v ->> 'conta_id', 'Filial');
     perform public.plataforma_mudar_plano(v ->> 'conta_id', 'essencial');
   end $x$$q$);
-select harness.rodar('plataforma', 'PL15 plano Prestadora não tem limite e a conta interna também não', 'ok', :'admin1', null,
+select harness.rodar('plataforma', 'PL15 plano Prestadora não tem limite e a conta interna também não', 'ok', :'dono', null,
   $q$do $x$ declare v jsonb; begin
     v := harness.cliente('prestadora');
-    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000099","role":"authenticated"}', true);
     perform public.plataforma_criar_empresa(v ->> 'conta_id', 'Filial 1');
     perform public.plataforma_criar_empresa(v ->> 'conta_id', 'Filial 2');
     perform public.plataforma_criar_empresa(v ->> 'conta_id', 'Filial 3');
-    perform public.criar_empresa('Mais uma da plataforma');
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+    perform public.criar_empresa('Mais uma da conta interna');
   end $x$$q$);
 
 -- Situação da conta ---------------------------------------------------------------------------
 select harness.rodar('plataforma', 'PL16 conta suspensa não acessa nada, mas vê o motivo', 'ok', null, null,
   $q$do $x$ declare v jsonb; begin
     v := harness.cliente();
-    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000099","role":"authenticated"}', true);
     perform public.plataforma_definir_situacao(v ->> 'conta_id', 'suspensa', 'Pagamento em atraso');
     perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000091","role":"authenticated"}', true);
     set local role authenticated;
@@ -146,7 +148,7 @@ select harness.rodar('plataforma', 'PL16 conta suspensa não acessa nada, mas v�
 select harness.rodar('plataforma', 'PL17 conta suspensa não grava', 'bloqueado', null, null,
   $q$do $x$ declare v jsonb; begin
     v := harness.cliente();
-    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000099","role":"authenticated"}', true);
     perform public.plataforma_definir_situacao(v ->> 'conta_id', 'suspensa', 'Pedido do cliente');
     perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000091","role":"authenticated"}', true);
     set local role authenticated;
@@ -175,7 +177,7 @@ select harness.rodar('plataforma', 'PL20 prorrogar o teste e reativar devolvem a
   $q$do $x$ declare v jsonb; begin
     v := harness.cliente();
     update public.contas set teste_ate = current_date - 1 where id = v ->> 'conta_id';
-    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000099","role":"authenticated"}', true);
     if public.plataforma_prorrogar_teste(v ->> 'conta_id', 7) <> current_date + 7 then raise exception 'prazo errado'; end if;
     perform public.plataforma_definir_situacao(v ->> 'conta_id', 'suspensa', 'Teste');
     perform public.plataforma_definir_situacao(v ->> 'conta_id', 'ativa');
@@ -184,18 +186,18 @@ select harness.rodar('plataforma', 'PL20 prorrogar o teste e reativar devolvem a
     set local role authenticated;
     insert into public.departamentos (id, nome, codigo) values ('dep-x', 'X', 'X');
   end $x$$q$);
-select harness.rodar('plataforma', 'PL21 suspender exige motivo', 'erro: Informe o motivo.', :'admin1', null,
+select harness.rodar('plataforma', 'PL21 suspender exige motivo', 'erro: Informe o motivo.', :'dono', null,
   $q$do $x$ declare v jsonb; begin
     v := harness.cliente();
-    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000099","role":"authenticated"}', true);
     perform public.plataforma_definir_situacao(v ->> 'conta_id', 'suspensa', ' ');
   end $x$$q$);
 select harness.rodar('plataforma', 'PL22 a conta da plataforma não é suspensa',
-  'erro: A conta da plataforma não pode ser suspensa nem cancelada.', :'admin1', 'authenticated',
+  'erro: A conta da plataforma não pode ser suspensa nem cancelada.', :'dono', 'authenticated',
   $q$select public.plataforma_definir_situacao('conta-0001', 'suspensa', 'x')$q$);
 
 -- Planos ----------------------------------------------------------------------------------------
-select harness.rodar('plataforma', 'PL23 dono edita preço e limites; plano novo aparece', 'ok', :'admin1', 'authenticated',
+select harness.rodar('plataforma', 'PL23 dono edita preço e limites; plano novo aparece', 'ok', :'dono', 'authenticated',
   $q$do $x$ declare v text; begin
     perform public.plataforma_salvar_plano('essencial', 'Essencial', 149.90, 1, 10, 300, true);
     v := public.plataforma_salvar_plano(null, 'Empresarial', 499, 5, null, null, true);
@@ -204,7 +206,7 @@ select harness.rodar('plataforma', 'PL23 dono edita preço e limites; plano novo
   end $x$$q$);
 select harness.rodar('plataforma', 'PL24 administrador comum não muda planos', 'bloqueado', :'sup1', 'authenticated',
   $q$select public.plataforma_salvar_plano('essencial', 'Grátis', 0, null, null, null, true)$q$);
-select harness.rodar('plataforma', 'PL25 ninguém grava a tabela de planos direto', 'bloqueado', :'admin1', 'authenticated',
+select harness.rodar('plataforma', 'PL25 ninguém grava a tabela de planos direto', 'bloqueado', :'dono', 'authenticated',
   $q$update public.planos set preco_mensal = 0$q$);
 
 -- Cadastro pelo site ---------------------------------------------------------------------------
