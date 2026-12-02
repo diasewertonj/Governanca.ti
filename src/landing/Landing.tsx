@@ -283,6 +283,94 @@ const Contato: React.FC = () => {
   );
 };
 
+/** 13.4: teste grátis de 14 dias. A função de servidor cria a conta, a empresa e o login; a senha é definida pelo e-mail */
+const TesteGratis: React.FC = () => {
+  const [d, setD] = useState({ nome: '', empresa: '', email: '', cnpj: '', telefone: '', site: '' });
+  const [estado, setEstado] = useState<'livre' | 'enviando' | 'ok'>('livre');
+  const [erro, setErro] = useState('');
+  const set = (k: keyof typeof d) => (e: React.ChangeEvent<HTMLInputElement>) => setD((p) => ({ ...p, [k]: e.target.value }));
+
+  const enviar = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (d.site) return setEstado('ok');
+    if (d.nome.trim().length < 2 || !d.empresa.trim() || !/^\S+@\S+\.\S+$/.test(d.email.trim())) return setErro('Informe seu nome, o nome da empresa e um e-mail válido.');
+    if (!URL_BANCO || !CHAVE_PUBLICA) return setErro('Cadastro indisponível agora. Tente novamente mais tarde.');
+    setErro('');
+    setEstado('enviando');
+    try {
+      const r = await fetch(`${URL_BANCO}/functions/v1/cadastrar-conta`, {
+        method: 'POST',
+        headers: { apikey: CHAVE_PUBLICA, Authorization: `Bearer ${CHAVE_PUBLICA}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          nome: d.nome.trim(),
+          empresa: d.empresa.trim(),
+          email: d.email.trim().toLowerCase(),
+          cnpj: d.cnpj.trim() || null,
+          telefone: d.telefone.trim() || null,
+          site: d.site,
+        }),
+      });
+      const corpo = (await r.json().catch(() => ({}))) as { erro?: string };
+      if (!r.ok) throw new Error(corpo.erro || 'Não foi possível criar a conta agora. Tente de novo em instantes.');
+      setEstado('ok');
+    } catch (err) {
+      setEstado('livre');
+      setErro(err instanceof Error && err.message !== 'Failed to fetch' ? err.message : 'Não foi possível criar a conta agora. Tente de novo em instantes.');
+    }
+  };
+
+  if (estado === 'ok')
+    return (
+      <div className="flex items-start gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-6 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200">
+        <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0" />
+        <div>
+          <p className="text-lg font-semibold">Conta criada. Confira seu e-mail.</p>
+          <p className="mt-1">Mandamos um link para {d.email.trim() || 'você'} definir a senha. Depois disso você entra direto no Nexus, com 14 dias para testar tudo.</p>
+        </div>
+      </div>
+    );
+
+  const campo =
+    'mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-500/15 dark:border-slate-600 dark:bg-slate-800 dark:text-white';
+  const rotulo = 'text-sm font-medium text-slate-700 dark:text-slate-300';
+  return (
+    <form onSubmit={enviar} className="grid grid-cols-1 gap-4 sm:grid-cols-2" noValidate>
+      <label className={rotulo}>
+        Seu nome *
+        <input value={d.nome} onChange={set('nome')} required className={campo} autoComplete="name" />
+      </label>
+      <label className={rotulo}>
+        E-mail de trabalho *
+        <input type="email" value={d.email} onChange={set('email')} required className={campo} autoComplete="email" />
+      </label>
+      <label className={rotulo}>
+        Empresa *
+        <input value={d.empresa} onChange={set('empresa')} required className={campo} autoComplete="organization" />
+      </label>
+      <label className={rotulo}>
+        CNPJ (opcional)
+        <input value={d.cnpj} onChange={set('cnpj')} className={campo} inputMode="numeric" />
+      </label>
+      <label className={rotulo}>
+        Telefone (opcional)
+        <input value={d.telefone} onChange={set('telefone')} className={campo} autoComplete="tel" />
+      </label>
+      <input value={d.site} onChange={set('site')} tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
+      {erro && <p className="text-sm text-red-600 sm:col-span-2 dark:text-red-400">{erro}</p>}
+      <div className="sm:col-span-2">
+        <button
+          type="submit"
+          disabled={estado === 'enviando'}
+          className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-teal-500 px-6 py-3 font-semibold text-white shadow-lg shadow-blue-600/25 transition hover:brightness-110 disabled:opacity-60"
+        >
+          {estado === 'enviando' ? 'Criando sua conta…' : 'Começar teste grátis'} <ArrowRight className="h-4 w-4" />
+        </button>
+        <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">14 dias grátis, sem cartão. Depois do teste, os dados ficam guardados e o sistema fica só para leitura até a assinatura.</p>
+      </div>
+    </form>
+  );
+};
+
 export const Landing: React.FC = () => {
   const [tema, setTema] = useState<Tema>(() => (document.documentElement.classList.contains('dark') ? 'escuro' : 'claro'));
   useRevelar();
@@ -315,7 +403,10 @@ export const Landing: React.FC = () => {
             <a href="#como-funciona" className="hidden rounded-lg px-3 py-2 text-slate-600 hover:bg-slate-100 hover:text-slate-900 md:inline dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white">
               Como funciona
             </a>
-            <a href="#contato" className="hidden rounded-lg px-3 py-2 text-slate-600 hover:bg-slate-100 hover:text-slate-900 sm:inline dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white">
+            <a href="#teste-gratis" className="hidden rounded-lg px-3 py-2 font-semibold text-blue-700 hover:bg-blue-50 sm:inline dark:text-blue-300 dark:hover:bg-slate-800">
+              Teste grátis
+            </a>
+            <a href="#contato" className="hidden rounded-lg px-3 py-2 text-slate-600 hover:bg-slate-100 hover:text-slate-900 md:inline dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white">
               Contato
             </a>
             <button
@@ -354,10 +445,16 @@ export const Landing: React.FC = () => {
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
                 <a
-                  href="#contato"
+                  href="#teste-gratis"
                   className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-teal-500 px-6 py-3 font-semibold text-white shadow-lg shadow-blue-600/25 transition hover:brightness-110"
                 >
-                  Quero conhecer <ArrowRight className="h-4 w-4" />
+                  Começar teste grátis <ArrowRight className="h-4 w-4" />
+                </a>
+                <a
+                  href="#contato"
+                  className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white/70 px-6 py-3 font-semibold text-slate-800 backdrop-blur hover:bg-white dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-100 dark:hover:bg-slate-900"
+                >
+                  Quero conhecer
                 </a>
                 <button
                   type="button"
@@ -483,6 +580,19 @@ export const Landing: React.FC = () => {
               <Users className="h-7 w-7 text-teal-600 dark:text-teal-400" />
               <h3 className="mt-4 text-xl font-semibold text-slate-900 dark:text-white">Quem cuida da T.I. de várias empresas</h3>
               <p className="mt-2 text-slate-600 dark:text-slate-400">Prestadoras de serviço de T.I. organizam cada cliente com os mesmos processos, alertas e relatórios.</p>
+            </div>
+          </div>
+        </section>
+
+        {/* 13.4: teste grátis */}
+        <section id="teste-gratis" className="relative scroll-mt-20 border-t border-slate-200 dark:border-slate-800">
+          <div className="relative mx-auto max-w-3xl px-4 pt-20">
+            <div className="revelar rounded-3xl border border-blue-200 bg-white/90 p-7 shadow-xl shadow-blue-900/5 backdrop-blur sm:p-10 dark:border-blue-900 dark:bg-slate-900/90 dark:shadow-black/30">
+              <h2 className={titulo}>Comece seu teste grátis</h2>
+              <p className="mt-2 text-slate-600 dark:text-slate-300">Crie sua conta em um minuto e use o Nexus completo por 14 dias, com os seus dados.</p>
+              <div className="mt-7">
+                <TesteGratis />
+              </div>
             </div>
           </div>
         </section>

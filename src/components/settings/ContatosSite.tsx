@@ -1,14 +1,14 @@
 /**
- * Seção 30 · Contatos do site (formulário "Quero conhecer" da landing). Só o administrador vê;
- * marca como atendido ou apaga. Sem o Supabase (demonstração), avisa que não há contatos.
+ * Seção 30 · Contatos do site (formulário "Quero conhecer" da landing). 13.4: ficam no painel da
+ * Plataforma (só o dono); marca como atendido, apaga ou converte em conta. Sem o Supabase (demonstração), avisa que não há contatos.
  */
 import React, { useEffect, useState } from 'react';
-import { Check, Mail, Trash2 } from 'lucide-react';
+import { Building2, Check, Mail, Trash2 } from 'lucide-react';
 import { supabase } from '../../services/supabase.ts';
 import { confirmar } from '../ui/dialogo.tsx';
 import { Vazio } from '../ui/Tela.tsx';
 
-interface ContatoSite {
+export interface ContatoSite {
   id: string;
   nome: string;
   empresa: string | null;
@@ -17,9 +17,10 @@ interface ContatoSite {
   mensagem: string | null;
   atendido: boolean;
   criado_em: string;
+  conta_id?: string | null;
 }
 
-export const ContatosSite: React.FC = () => {
+export const ContatosSite: React.FC<{ onConverter?: (c: ContatoSite) => void; versao?: number }> = ({ onConverter, versao = 0 }) => {
   const [lista, setLista] = useState<ContatoSite[] | null>(null);
   const [erro, setErro] = useState('');
   const [verAtendidos, setVerAtendidos] = useState(false);
@@ -39,7 +40,7 @@ export const ContatosSite: React.FC = () => {
     return () => {
       vivo = false;
     };
-  }, []);
+  }, [versao]);
 
   if (!supabase) return <Vazio>Os contatos do site aparecem aqui com o sistema conectado ao banco.</Vazio>;
   if (erro) return <p className="erro">{erro}</p>;
@@ -94,6 +95,12 @@ export const ContatosSite: React.FC = () => {
                   <td data-label="Mensagem" className="whitespace-pre-line">{c.mensagem || '—'}</td>
                   <td data-label="Ações" className="col-acoes">
                     <span className="acoes-linha">
+                      {onConverter && !c.conta_id && (
+                        <button type="button" onClick={() => onConverter(c)} className="btn btn-sm btn-primario">
+                          <Building2 /> Converter em conta
+                        </button>
+                      )}
+                      {c.conta_id && <span className="selo selo-ok">Virou conta</span>}
                       <button type="button" onClick={() => atender(c)} className="btn btn-sm btn-secundario">
                         <Check /> {c.atendido ? 'Reabrir' : 'Atendido'}
                       </button>

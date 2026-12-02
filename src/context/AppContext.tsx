@@ -150,6 +150,7 @@ import {
   esquecerEmpresaAtual,
 } from '../services/supabaseDb.ts';
 import { minhasEmpresas, souAdminConta, trocarEmpresaDb, type EmpresaDoLogin } from '../services/empresasDb.ts';
+import { avisoDaConta, minhaConta, souPlataforma as souPlataformaDb, type MinhaConta } from '../services/plataformaDb.ts';
 import { CATALOGO_PADRAO } from '../utils/processos.ts';
 import { abrirProcessoEmJanela, processoDestaJanela } from '../utils/janelaProcesso.ts';
 import { erroCancelarTermo } from '../utils/termos.ts';
@@ -320,6 +321,10 @@ interface AppContextType {
   empresas: EmpresaDoLogin[];
   /** Administrador da conta: Administração › Empresas e acesso a outras empresas */
   souAdminDaConta: boolean;
+  /** 13.4: dono da plataforma (item Plataforma no menu) */
+  souPlataforma: boolean;
+  /** 13.4: situação da conta do login (aviso de teste, só leitura) */
+  contaAtual: MinhaConta | null;
   /** Troca a empresa ativa (pede confirmação se houver alteração não salva) e relê tudo */
   trocarEmpresa: (empresaId: string) => Promise<boolean>;
   /** Relê a lista do seletor (depois de criar empresa ou conceder acesso) */
@@ -562,11 +567,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
   // Fase 13.2: empresas do login e troca de empresa
   const [empresas, setEmpresas] = useState<EmpresaDoLogin[]>([]);
   const [souAdminDaConta, setSouAdminDaConta] = useState(false);
+  const [souPlataforma, setSouPlataforma] = useState(false);
+  const [contaAtual, setContaAtual] = useState<MinhaConta | null>(null);
   const recarregarEmpresas = async () => {
     if (!isSupabaseConfigured) return;
-    const [lista, admin] = await Promise.all([minhasEmpresas(), souAdminConta()]);
+    const [lista, admin, dono, conta] = await Promise.all([minhasEmpresas(), souAdminConta(), souPlataformaDb(), minhaConta()]);
     setEmpresas(lista);
     setSouAdminDaConta(admin);
+    setSouPlataforma(dono);
+    setContaAtual(conta);
   };
   // Em produção, a tela fica em "carregando" até o Supabase dizer se há sessão
   const [authLoading, setAuthLoading] = useState<boolean>(isSupabaseConfigured);
@@ -620,6 +629,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
       return;
     }
     setEmployees(isProduction ? [] : INITIAL_EMPLOYEES);
+    setSouPlataforma(false);
+    setContaAtual(null);
     setAssets([]);
     setLicenses([]);
     setTickets([]);
@@ -798,6 +809,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
         const perfil = vincularUsuarioComColaborador(authUser, lista || []);
         if (perfil) void recarregarEmpresas();
         if (!perfil) {
+          // 13.4: conta suspensa ou cancelada esconde tudo; o motivo vem da situação da conta
+          const aviso = avisoDaConta(await minhaConta());
+          if (aviso?.tom === 'problema') setAuthError(aviso.texto);
           // Login válido, mas sem perfil liberado: encerra a sessão e mostra o motivo
           await signOutSupabase();
         }
@@ -3176,6 +3190,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
         podeDescartarPendencias,
         empresas,
         souAdminDaConta,
+        souPlataforma,
+        contaAtual,
         trocarEmpresa,
         recarregarEmpresas,
         createTerm,
