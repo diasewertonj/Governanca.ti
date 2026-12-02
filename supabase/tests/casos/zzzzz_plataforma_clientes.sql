@@ -29,7 +29,7 @@ begin
 end $f$;
 
 select harness.rodar('plataforma_clientes', 'PC04 não sai da empresa se ela ficar sem administrador',
-  'erro: Esta empresa ficaria sem administrador. Antes, promova alguém a Administrador da T.I. em Pessoas e acessos e crie o acesso dele.', null, null,
+  'erro: Esta empresa ficaria sem administrador. Antes, use "Escolher quem assume" na ficha da conta.', null, null,
   $q$do $x$ begin
     perform harness.admin1_na_plataforma();
     perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
@@ -95,7 +95,7 @@ select harness.rodar('plataforma_clientes', 'PC10 domínio de provedor público 
 
 -- Administradores do cliente ----------------------------------------------------------------
 select harness.rodar('plataforma_clientes', 'PC11 não tira o único administrador da conta',
-  'erro: A conta precisa de pelo menos um administrador. Inclua outro antes de tirar este.', null, null,
+  'erro: A conta precisa de pelo menos um responsável. Inclua outro antes de tirar este.', null, null,
   $q$do $x$ declare v jsonb; begin
     v := harness.cliente();
     perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000099","role":"authenticated"}', true);
@@ -113,7 +113,7 @@ select harness.rodar('plataforma_clientes', 'PC12 incluir outro administrador e 
     perform public.plataforma_definir_admin_conta(v ->> 'colaborador_id', false);
     perform harness.espera(format($s$select 1 from public.conta_admins where conta_id = %L$s$, v ->> 'conta_id'), 1);
     f := public.plataforma_conta(v ->> 'conta_id');
-    if jsonb_array_length(f -> 'administradores') <> 2 then raise exception 'administradores: %', f -> 'administradores'; end if;
+    if jsonb_array_length(f -> 'empresas' -> 0 -> 'administradores') <> 2 then raise exception 'administradores: %', f -> 'empresas'; end if;
     perform harness.espera(format($s$select 1 from public.plataforma_eventos where conta_id = %L and acao in
       ('conta_criada', 'empresa_criada', 'admin_conta_incluido', 'admin_conta_removido')$s$, v ->> 'conta_id'), 5);
   end $x$$q$);

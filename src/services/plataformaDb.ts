@@ -156,18 +156,7 @@ export interface FichaConta {
   uso_empresas: number;
   uso_usuarios: number;
   uso_ativos: number;
-  empresas: { id: string; nome: string; situacao: string; criada_em: string; usuarios: number; ativos: number }[];
-  administradores: {
-    colaborador_id: string;
-    nome: string;
-    email: string;
-    empresa_id: string;
-    empresa_nome: string;
-    tem_login: boolean;
-    bloqueado: boolean;
-    ultimo_acesso: string | null;
-    admin_conta: boolean;
-  }[];
+  empresas: EmpresaDaFicha[];
   parecidas: ContaParecida[];
   eventos: { acao: string; detalhe: Record<string, unknown>; criado_em: string; por_email: string | null }[];
 }
@@ -386,7 +375,50 @@ export function textoEvento(acao: string, d: Record<string, unknown>): string {
     case 'login_bloqueado': return `Login bloqueado: ${s('email')}`;
     case 'login_desbloqueado': return `Login desbloqueado: ${s('email')}`;
     case 'email_trocado': return `E-mail trocado: ${s('de')} → ${s('para')}`;
+    case 'admin_empresa_definido': return `Administrador definido na empresa ${s('empresa')}: ${s('nome')}`;
     case 'plataforma_saiu_da_empresa': return `Login da plataforma saiu da empresa ${s('empresa')}`;
     default: return acao;
   }
 }
+/** Correção 13.4b: administradores dentro de cada empresa da conta */
+export interface AdminDaEmpresa {
+  colaborador_id: string;
+  nome: string;
+  email: string;
+  tem_login: boolean;
+  /** Acessa pela conta (login de outra empresa): as ações de login ficam na empresa de origem */
+  perfil_acesso: boolean;
+  ultimo_acesso: string | null;
+  bloqueado: boolean;
+  /** Responsável pela conta (conta_admins) */
+  responsavel: boolean;
+}
+export interface EmpresaDaFicha {
+  id: string;
+  nome: string;
+  situacao: string;
+  criada_em: string;
+  usuarios: number;
+  ativos: number;
+  administradores: AdminDaEmpresa[];
+}
+
+export interface Candidato {
+  colaborador_id: string;
+  nome: string;
+  email: string;
+  empresa_nome: string;
+  desta_empresa: boolean;
+  tem_login: boolean;
+}
+export const candidatosEmpresa = async (empresaId: string) =>
+  (await chamar<Candidato[]>('plataforma_candidatos_empresa', { p_empresa: empresaId })) || [];
+
+/** Escolher quem assume a empresa: alguém da conta ou pessoa nova (vira Administrador da T.I. nela) */
+export const assumirEmpresa = (empresaId: string, quem: { colaboradorId?: string; nome?: string; email?: string }) =>
+  chamar<{ colaborador_id: string; precisa_login: boolean }>('plataforma_assumir_empresa', {
+    p_empresa: empresaId,
+    p_colaborador: quem.colaboradorId || null,
+    p_nome: ou(quem.nome),
+    p_email: ou(quem.email),
+  });

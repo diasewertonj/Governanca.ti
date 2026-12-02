@@ -11,6 +11,8 @@ import { Janela } from '../ui/Janela.tsx';
 import { CampoCnpj, CampoMoeda } from '../ui/Campos.tsx';
 import { confirmar, pedirTexto } from '../ui/dialogo.tsx';
 import { ContatosSite, type ContatoSite } from '../settings/ContatosSite.tsx';
+import { MenuAcoes } from '../ui/MenuAcoes.tsx';
+import { EscolherQuemAssume } from './EscolherQuemAssume.tsx';
 import { mensagemDeErro } from '../../services/supabaseDb.ts';
 import { formatCurrency, formatDate, formatDateTime } from '../../utils/formatters.ts';
 import {
@@ -24,7 +26,9 @@ import {
   operarLoginAdmin,
   sairDaEmpresa,
   textoEvento,
+  type AdminDaEmpresa,
   type ContaParecida,
+  type EmpresaDaFicha,
   type OrigemComercial,
   criarAdminConta,
   criarConta,
@@ -328,7 +332,7 @@ const FichaDaConta: React.FC<{ contaId: string; planos: Plano[]; onFechar: () =>
   });
   const [plano, setPlano] = useState('');
   const [senha, setSenha] = useState<{ email: string; senha: string } | null>(null);
-  const [novoAdmin, setNovoAdmin] = useState<{ empresa: string; nome: string; email: string } | null>(null);
+  const [assumindo, setAssumindo] = useState<EmpresaDaFicha | null>(null);
 
   const aplicar = (x: Ficha) => {
     setF(x);
@@ -413,33 +417,25 @@ const FichaDaConta: React.FC<{ contaId: string; planos: Plano[]; onFechar: () =>
       if (r.senha) setSenha({ email: r.email, senha: r.senha });
     }, 'Login do administrador pronto.');
 
-  type Admin = Ficha['administradores'][number];
+  type Admin = AdminDaEmpresa;
   const enviarLink = async (a: Admin) => {
     const ok = await confirmar({ titulo: `Enviar link de senha para ${a.email}`, mensagem: 'A pessoa recebe um e-mail para definir uma senha nova. A senha atual continua valendo até ela trocar.', confirmar: 'Enviar link', cancelar: 'Voltar' });
     if (ok) void fazer(() => operarLoginAdmin(a.colaborador_id, 'link'), `Link enviado para ${a.email}.`);
   };
   const bloquear = async (a: Admin) => {
     if (a.bloqueado) return void fazer(() => operarLoginAdmin(a.colaborador_id, 'desbloquear'), `${a.nome} pode entrar de novo.`);
-    const ok = await confirmar({ titulo: `Bloquear o login de ${a.nome}`, mensagem: 'A pessoa não entra mais até ser desbloqueada. Nada é apagado.', confirmar: 'Bloquear', cancelar: 'Voltar', perigo: true });
+    const ok = await confirmar({ titulo: `Bloquear o login de ${a.nome}`, mensagem: 'A pessoa não entra mais até ser desbloqueada, em nenhuma empresa. Nada é apagado.', confirmar: 'Bloquear', cancelar: 'Voltar', perigo: true });
     if (ok) void fazer(() => operarLoginAdmin(a.colaborador_id, 'bloquear'), `Login de ${a.nome} bloqueado.`);
   };
   const trocarEmail = async (a: Admin) => {
     const novo = await pedirTexto({ titulo: `Trocar o e-mail de ${a.nome}`, mensagem: `Hoje: ${a.email}. O login passa a ser o e-mail novo.`, rotulo: 'E-mail novo', minimo: 5, confirmar: 'Trocar e-mail', cancelar: 'Voltar' });
     if (novo) void fazer(() => operarLoginAdmin(a.colaborador_id, 'email', novo), 'E-mail trocado.');
   };
-  const administraConta = (a: Admin) =>
-    void fazer(() => definirAdminContaPlataforma(a.colaborador_id, !a.admin_conta), a.admin_conta ? `${a.nome} não administra mais a conta.` : `${a.nome} agora administra a conta.`);
-
-  const salvarNovoAdmin = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!novoAdmin) return;
-    void fazer(async () => {
-      const id = await criarAdminConta(novoAdmin.empresa, novoAdmin.nome, novoAdmin.email);
-      setNovoAdmin(null);
-      const r = await criarLoginAdmin(id);
-      if (r.senha) setSenha({ email: r.email, senha: r.senha });
-    }, 'Administrador criado.');
-  };
+  const responsavel = (a: Admin) =>
+    void fazer(
+      () => definirAdminContaPlataforma(a.colaborador_id, !a.responsavel),
+      a.responsavel ? `${a.nome} deixou de ser responsável pela conta.` : `${a.nome} agora é responsável pela conta.`
+    );
 
   const interna = f?.origem === 'interno';
   return (
@@ -524,120 +520,77 @@ const FichaDaConta: React.FC<{ contaId: string; planos: Plano[]; onFechar: () =>
             </div>
           </section>
 
-          {/* Empresas */}
-          <section className="cartao space-y-2 p-4">
+          {/* Empresas e administradores */}
+          <section className="cartao space-y-3 p-4">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="secao-titulo">Empresas</h3>
+              <h3 className="secao-titulo">Empresas e administradores</h3>
               <button type="button" disabled={ocupado} onClick={() => void novaEmpresa()} className="btn btn-sm btn-secundario">
                 <Plus /> Nova empresa
               </button>
             </div>
-            <table className="tabela tabela-cartoes">
-              <thead>
-                <tr>
-                  <th>Empresa</th>
-                  <th className="num">Usuários</th>
-                  <th className="num">Ativos</th>
-                  <th>Criada em</th>
-                </tr>
-              </thead>
-              <tbody>
-                {f.empresas.map((e) => (
-                  <tr key={e.id} className={e.situacao === 'ativa' ? undefined : 'opacity-60'}>
-                    <td data-label="Empresa">
-                      {e.nome} {e.situacao !== 'ativa' && <span className="selo selo-neutro ml-1">Desativada</span>}
-                    </td>
-                    <td data-label="Usuários" className="num">
-                      {e.usuarios}
-                    </td>
-                    <td data-label="Ativos" className="num">
-                      {e.ativos}
-                    </td>
-                    <td data-label="Criada em">{formatDate(e.criada_em)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </section>
-
-          {/* Administradores */}
-          <section className="cartao space-y-2 p-4">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="secao-titulo">Administradores do cliente</h3>
-              {!novoAdmin && (
-                <button
-                  type="button"
-                  disabled={ocupado}
-                  onClick={() => setNovoAdmin({ empresa: f.empresas.find((e) => e.situacao === 'ativa')?.id || '', nome: '', email: '' })}
-                  className="btn btn-sm btn-secundario"
-                >
-                  <UserPlus /> Novo administrador
-                </button>
-              )}
-            </div>
-            {novoAdmin && (
-              <form onSubmit={salvarNovoAdmin} className="grid grid-cols-1 items-end gap-2 md:grid-cols-4">
-                <select aria-label="Empresa" value={novoAdmin.empresa} onChange={(e) => setNovoAdmin({ ...novoAdmin, empresa: e.target.value })} className="campo">
-                  {f.empresas
-                    .filter((e) => e.situacao === 'ativa')
-                    .map((e) => (
-                      <option key={e.id} value={e.id}>
-                        {e.nome}
-                      </option>
-                    ))}
-                </select>
-                <input aria-label="Nome" required placeholder="Nome" value={novoAdmin.nome} onChange={(e) => setNovoAdmin({ ...novoAdmin, nome: e.target.value })} className="campo" />
-                <input aria-label="E-mail" required type="email" placeholder="E-mail" value={novoAdmin.email} onChange={(e) => setNovoAdmin({ ...novoAdmin, email: e.target.value })} className="campo" />
-                <span className="flex gap-2">
-                  <button type="submit" disabled={ocupado} className="btn btn-primario">
-                    Criar com login
-                  </button>
-                  <button type="button" onClick={() => setNovoAdmin(null)} className="btn btn-discreto">
-                    Cancelar
-                  </button>
-                </span>
-              </form>
-            )}
-            {f.administradores.length === 0 ? (
-              <p className="texto-aux">Nenhum Administrador da T.I. ainda. Use "Novo administrador" para criar o login do cliente.</p>
-            ) : (
-              <ul className="divide-y divide-slate-100">
-                {f.administradores.map((a) => (
-                  <li key={a.colaborador_id} className="space-y-2 py-3">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-semibold text-slate-900">{a.nome}</span>
-                      <span className="texto-aux">{a.email}</span>
-                      {a.admin_conta && <span className="selo selo-info">Administra a conta</span>}
-                      {a.bloqueado && <span className="selo selo-problema">Login bloqueado</span>}
-                    </div>
-                    <p className="texto-aux">
-                      {a.empresa_nome} · {a.tem_login ? (a.ultimo_acesso ? `último acesso ${formatDateTime(a.ultimo_acesso)}` : 'ainda não entrou') : 'sem login'}
+            {f.empresas.map((e) => {
+              const ativa = e.situacao === 'ativa';
+              const semAdmin = e.administradores.length === 0;
+              return (
+                <div key={e.id} className={`rounded-lg border p-3 ${ativa && semAdmin ? 'border-amber-300 bg-amber-50' : 'border-slate-200'} ${ativa ? '' : 'opacity-60'}`}>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span>
+                      <span className="font-semibold text-slate-900">{e.nome}</span>
+                      {!ativa && <span className="selo selo-neutro ml-1">Desativada</span>}
+                      <span className="texto-aux block">
+                        {e.usuarios} {e.usuarios === 1 ? 'usuário' : 'usuários'} com login · {e.ativos} ativos · criada em {formatDate(e.criada_em)}
+                      </span>
+                    </span>
+                    {ativa && (
+                      <button type="button" disabled={ocupado} onClick={() => setAssumindo(e)} className={`btn btn-sm ${semAdmin ? 'btn-primario' : 'btn-secundario'}`}>
+                        <UserPlus /> {semAdmin ? 'Escolher quem assume' : 'Adicionar administrador'}
+                      </button>
+                    )}
+                  </div>
+                  {semAdmin ? (
+                    <p className="mt-2 flex items-center gap-2 font-semibold text-amber-900">
+                      <AlertTriangle className="ico-sm" /> Sem administrador
                     </p>
-                    <div className="flex flex-wrap gap-1">
-                      <button type="button" disabled={ocupado} onClick={() => gerarLogin(a.colaborador_id)} className="btn btn-sm btn-secundario">
-                        <KeyRound /> {a.tem_login ? 'Nova senha provisória' : 'Criar acesso'}
-                      </button>
-                      {a.tem_login && (
-                        <>
-                          <button type="button" disabled={ocupado} onClick={() => void enviarLink(a)} className="btn btn-sm btn-discreto">
-                            <Mail /> Enviar link de senha
-                          </button>
-                          <button type="button" disabled={ocupado} onClick={() => void bloquear(a)} className="btn btn-sm btn-discreto">
-                            {a.bloqueado ? <ShieldCheck /> : <Ban />} {a.bloqueado ? 'Desbloquear' : 'Bloquear'}
-                          </button>
-                          <button type="button" disabled={ocupado} onClick={() => administraConta(a)} className="btn btn-sm btn-discreto">
-                            <ShieldCheck /> {a.admin_conta ? 'Tirar da administração da conta' : 'Administrar a conta'}
-                          </button>
-                        </>
-                      )}
-                      <button type="button" disabled={ocupado} onClick={() => void trocarEmail(a)} className="btn btn-sm btn-discreto">
-                        <AtSign /> Trocar e-mail
-                      </button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
+                  ) : (
+                    <ul className="mt-2 divide-y divide-slate-100">
+                      {e.administradores.map((a) => (
+                        <li key={a.colaborador_id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                          <span className="min-w-0">
+                            <span className="font-semibold text-slate-900">{a.nome}</span> <span className="texto-aux">{a.email}</span>
+                            {a.responsavel && <span className="selo selo-info ml-1">Responsável pela conta</span>}
+                            {a.bloqueado && <span className="selo selo-problema ml-1">Login bloqueado</span>}
+                            <span className="texto-aux block">
+                              {a.perfil_acesso
+                                ? 'Acessa pela conta, com o login de outra empresa'
+                                : a.tem_login
+                                  ? a.ultimo_acesso
+                                    ? `Último acesso ${formatDateTime(a.ultimo_acesso)}`
+                                    : 'Ainda não entrou'
+                                  : 'Sem login'}
+                            </span>
+                          </span>
+                          <span className="flex items-center gap-1">
+                            {!a.perfil_acesso && (
+                              <button type="button" disabled={ocupado} onClick={() => gerarLogin(a.colaborador_id)} className="btn btn-sm btn-secundario">
+                                <KeyRound /> {a.tem_login ? 'Nova senha provisória' : 'Criar acesso'}
+                              </button>
+                            )}
+                            <MenuAcoes
+                              acoes={[
+                                { rotulo: 'Enviar link de senha', icone: <Mail />, onClick: () => void enviarLink(a), oculto: a.perfil_acesso || !a.tem_login },
+                                { rotulo: a.bloqueado ? 'Desbloquear o login' : 'Bloquear o login', icone: a.bloqueado ? <ShieldCheck /> : <Ban />, onClick: () => void bloquear(a), oculto: a.perfil_acesso || !a.tem_login, perigo: !a.bloqueado },
+                                { rotulo: 'Trocar e-mail', icone: <AtSign />, onClick: () => void trocarEmail(a), oculto: a.perfil_acesso },
+                                { rotulo: a.responsavel ? 'Deixar de ser responsável pela conta' : 'Tornar responsável pela conta', icone: <ShieldCheck />, onClick: () => responsavel(a), oculto: !a.tem_login },
+                              ]}
+                            />
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              );
+            })}
             <p className="texto-aux">Aqui ficam só os Administradores da T.I. de cada empresa; os demais usuários quem cuida é o próprio cliente, em Pessoas e acessos.</p>
           </section>
 
@@ -718,6 +671,19 @@ const FichaDaConta: React.FC<{ contaId: string; planos: Plano[]; onFechar: () =>
             </button>
           </form>
         </div>
+      )}
+      {assumindo && (
+        <EscolherQuemAssume
+          empresa={assumindo}
+          onFechar={() => setAssumindo(null)}
+          onFeito={(r) => {
+            setAssumindo(null);
+            if (r.senha && r.email) setSenha({ email: r.email, senha: r.senha });
+            void ler().then(onMudou);
+            if (r.aviso) setErro(r.aviso);
+            else setAviso(`${r.nome} assumiu ${assumindo.nome}.`);
+          }}
+        />
       )}
     </Janela>
   );
@@ -926,8 +892,13 @@ export const PlataformaView: React.FC = () => {
           <AlertTriangle className="ico-sm shrink-0" />
           <span className="flex-1">
             Este login também opera {e.empresa_nome}. O login da plataforma deve ficar só no painel.
-            {!e.outro_admin && ' Antes de tirá-lo, promova outra pessoa a Administrador da T.I. dessa empresa e crie o acesso dela.'}
+            {!e.outro_admin && ' Antes de tirá-lo, abra a conta e use "Escolher quem assume" nesta empresa.'}
           </span>
+          {!e.outro_admin && (
+            <button type="button" onClick={() => setAberta(e.conta_id)} className="btn btn-sm btn-primario">
+              <Building2 /> Abrir a conta
+            </button>
+          )}
           <button type="button" disabled={!e.outro_admin} onClick={() => void sair(e)} className="btn btn-sm btn-secundario">
             <LogOut /> Tirar este login de {e.empresa_nome}
           </button>

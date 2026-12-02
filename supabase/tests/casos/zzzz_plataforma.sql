@@ -69,7 +69,7 @@ select harness.rodar('plataforma', 'PL08 ficha da conta: uso, limites e administ
     perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000099","role":"authenticated"}', true);
     f := public.plataforma_conta(v ->> 'conta_id');
     if (f ->> 'uso_empresas')::int <> 1 or (f ->> 'uso_usuarios')::int <> 1 or (f ->> 'limite_empresas')::int <> 1
-       or jsonb_array_length(f -> 'empresas') <> 1 or jsonb_array_length(f -> 'administradores') <> 1
+       or jsonb_array_length(f -> 'empresas') <> 1 or jsonb_array_length(f -> 'empresas' -> 0 -> 'administradores') <> 1
        or f ? 'colaboradores' or f ? 'chamados' then
       raise exception 'ficha errada: %', f;
     end if;
