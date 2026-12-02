@@ -35,7 +35,9 @@ export type Vista =
   // Seção 31: implantação (primeiros passos e cadastros a completar), fora do Início
   | 'implantacao'
   // 13.2: empresas da conta
-  | 'empresas';
+  | 'empresas'
+  // 13.4: painel da plataforma (só o dono)
+  | 'plataforma';
 
 /** Título da tela (cabeçalho e aba do navegador) */
 export const TITULO_VISTA: Record<Vista, string> = {
@@ -67,6 +69,7 @@ export const TITULO_VISTA: Record<Vista, string> = {
   custos_area: 'Custos da minha área',
   implantacao: 'Implantação',
   empresas: 'Empresas',
+  plataforma: 'Plataforma',
 };
 
 export type Contador = 'chamados' | 'lembretes' | 'meus_chamados' | 'termos_para_assinar' | 'vencimentos' | 'processos' | 'pedidos';
@@ -99,7 +102,8 @@ export type Icone =
   | 'patrimonio'
   | 'relatorios'
   | 'implantacao'
-  | 'empresas';
+  | 'empresas'
+  | 'plataforma';
 
 export interface ItemMenu {
   vista: Vista;
@@ -135,10 +139,20 @@ export interface OpcoesMenu {
   gestor?: boolean;
   /** 13.2: administrador da conta vê Administração › Empresas */
   adminConta?: boolean;
+  /** 13.4: dono da plataforma vê o item Plataforma (contas, planos e contatos do site) */
+  plataforma?: boolean;
 }
+
+/** 13.4: o painel da plataforma fica no fim do menu, em grupo próprio */
+const comPlataforma = (grupos: GrupoMenu[], opcoes: OpcoesMenu): GrupoMenu[] =>
+  opcoes.plataforma ? [...grupos, { titulo: 'Plataforma', itens: [item('plataforma', 'plataforma')] }] : grupos;
 
 /** Menu de cada perfil (a proteção real continua no banco, por RLS) */
 export function menuDoPapel(papel: UserRole, opcoes: OpcoesMenu = {}): GrupoMenu[] {
+  return comPlataforma(menuDoPerfil(papel, opcoes), opcoes);
+}
+
+function menuDoPerfil(papel: UserRole, opcoes: OpcoesMenu): GrupoMenu[] {
   // Fase 11: o gestor (colaborador com equipe) pede compra pela Minha área
   if (papel === 'colaborador') {
     const itens = [...MINHA_AREA.itens];

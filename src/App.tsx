@@ -13,6 +13,7 @@ import { ComprasProvider, useCompras } from './context/ComprasContext.tsx';
 import { NotificacoesProvider } from './context/NotificacoesContext.tsx';
 import { PopupsNotificacoes } from './components/layout/Notificacoes.tsx';
 import { vistaPermitida } from './utils/permissoes.ts';
+import { avisoDaConta } from './services/plataformaDb.ts';
 import { avisarAlteracaoProcesso, ouvirAlteracoesProcesso, processoDestaJanela } from './utils/janelaProcesso.ts';
 
 // Seção 19: esta aba é a janela própria de um processo (aberta pelo sistema)
@@ -43,6 +44,7 @@ const TermsView = lazy(() => import('./components/terms/TermsView.tsx').then((m)
 const RhInicioView = lazy(() => import('./components/rh/RhInicioView.tsx').then((m) => ({ default: m.RhInicioView })));
 const LembretesView = lazy(() => import('./components/lembretes/LembretesView.tsx').then((m) => ({ default: m.LembretesView })));
 const EmpresasView = lazy(() => import('./components/settings/EmpresasView.tsx').then((m) => ({ default: m.EmpresasView })));
+const PlataformaView = lazy(() => import('./components/plataforma/PlataformaView.tsx').then((m) => ({ default: m.PlataformaView })));
 const SettingsView = lazy(() => import('./components/settings/SettingsView.tsx').then((m) => ({ default: m.SettingsView })));
 const MyAssetsView = lazy(() => import('./components/collaborators/MyAssetsView.tsx').then((m) => ({ default: m.MyAssetsView })));
 const MyTicketsView = lazy(() => import('./components/servicedesk/MyTicketsView.tsx').then((m) => ({ default: m.MyTicketsView })));
@@ -101,6 +103,8 @@ function MainApp() {
     tickets,
     refreshSupabaseData,
     souAdminDaConta,
+    souPlataforma,
+    contaAtual,
   } = useApp();
   const { podePedirCompra, ehGestor } = useCompras();
 
@@ -148,7 +152,8 @@ function MainApp() {
 
   // RBAC de interface: a tela exibida é calculada a partir do papel (sem efeito
   // e sem renderização extra). A proteção real está no banco (RLS das Fases 0-1).
-  const currentView = vistaPermitida(currentRole, viewSolicitada, { pedeCompra: podePedirCompra, gestor: ehGestor, adminConta: souAdminDaConta });
+  const currentView = vistaPermitida(currentRole, viewSolicitada, { pedeCompra: podePedirCompra, gestor: ehGestor, adminConta: souAdminDaConta, plataforma: souPlataforma });
+  const avisoConta = avisoDaConta(contaAtual);
   useEffect(() => {
     vistaAberta = currentView;
   }, [currentView]);
@@ -212,6 +217,22 @@ function MainApp() {
         </div>
       )}
 
+      {/* 13.4: teste grátis perto do fim, teste vencido (só leitura) ou conta suspensa */}
+      {avisoConta && !JANELA_DO_PROCESSO && (
+        <div
+          role="status"
+          className={`border-b px-4 py-2 text-center text-sm ${
+            avisoConta.tom === 'problema'
+              ? 'border-red-200 bg-red-50 text-red-900'
+              : avisoConta.tom === 'atencao'
+                ? 'border-amber-200 bg-amber-50 text-amber-900'
+                : 'border-blue-200 bg-blue-50 text-blue-900'
+          }`}
+        >
+          {avisoConta.texto}
+        </div>
+      )}
+
       <div className="flex-1 flex">
         {/* Menu por perfil (Fase 7: gaveta abaixo de 1024px); a janela do processo não tem menu */}
         {!JANELA_DO_PROCESSO && (
@@ -262,6 +283,7 @@ function MainApp() {
           {currentView === 'lembretes' && <LembretesView />}
           {currentView === 'settings' && <SettingsView />}
           {currentView === 'empresas' && <EmpresasView />}
+          {currentView === 'plataforma' && <PlataformaView />}
           {currentView === 'pedidos_compra' && <PedidosCompraView />}
           {currentView === 'conferencia' && <ConferenciaView />}
           {currentView === 'my_assets' && (

@@ -103,6 +103,11 @@ Deno.serve(async (req) => {
     if (colab.auth_user_id) {
       return responder(409, { erro: 'Este colaborador já tem acesso. Use "Gerar nova senha provisória".' });
     }
+    // Fase 13.4: o plano da conta limita os usuários com login (mensagem clara antes de criar)
+    const { error: erroLimite } = await comoUsuario.rpc('conferir_limite', { p_recurso: 'usuarios' });
+    if (erroLimite && !/PGRST202|42883|Could not find the function/i.test(`${erroLimite.code} ${erroLimite.message}`)) {
+      return responder(409, { erro: erroLimite.message });
+    }
     const { data: criado, error } = await admin.auth.admin.createUser({
       email: colab.email,
       password: senha,
