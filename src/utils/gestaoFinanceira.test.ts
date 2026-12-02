@@ -104,7 +104,10 @@ describe('livro único', () => {
         ativos: [ativo('a1', 3000, '2025-02-01', { setorId: 'd1' }), ativo('a2', 3000, '2024-02-01')],
         departamentos: [{ id: 'd1', nome: 'Tecnologia' }],
       },
-      2025
+      2025,
+      undefined,
+      // Seção 42: em abril a competência de abril ainda é prevista (a_pagar); a de março já é realizada
+      new Date(2025, 3, 15)
     );
     expect(l).toHaveLength(5);
     expect(l[0]).toMatchObject({ situacao: 'realizado', natureza: 'opex', area: 'Tecnologia', valor: 110, mes: 2 });

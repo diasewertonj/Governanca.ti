@@ -457,8 +457,11 @@ export function lancamentosDoLivro(
     categoriaDoTipo?: (tipo: string) => CategoriaDespesa;
   },
   ano: number,
-  limite = LIMITE_CAPITALIZACAO_PADRAO
+  limite = LIMITE_CAPITALIZACAO_PADRAO,
+  agora: Date = new Date()
 ): Lancamento[] {
+  // Seção 42: sem baixa manual — o gasto é previsto até a competência terminar e vira realizado sozinho
+  const mesCorrente = `${agora.getFullYear()}-${String(agora.getMonth() + 1).padStart(2, '0')}`;
   const nomeDep = (id?: string) => (id ? dados.departamentos.find((d) => d.id === id)?.nome || '' : '');
   const area = (depId?: string, legado?: string) => nomeDep(depId) || (legado || '').trim();
   const prefixo = `${ano}-`;
@@ -499,7 +502,7 @@ export function lancamentosDoLivro(
           ? 'opex'
           : naturezaDoLancamento({ categoria, valorUnitario: Number(f.valor) }, limite);
     out.push({
-      situacao: f.status === 'paga' ? 'realizado' : 'a_pagar',
+      situacao: f.status === 'paga' || f.competencia.slice(0, 7) < mesCorrente ? 'realizado' : 'a_pagar',
       natureza,
       categoria,
       area: ar,
@@ -584,10 +587,12 @@ export function depreciacaoMensal(ativos: AtivoImobilizado[], ano: number, vida?
 }
 
 /** Lançamentos do ano por competência com natureza, área e conta contábil */
-export function csvLancamentos(lancs: Lancamento[], ano: number, contaContabil: Partial<Record<CategoriaDespesa, string>> = {}): { cabecalho: string[]; linhas: Celula[][] } {
+export function csvLancamentos(lancs: Lancamento[], ano: number): { cabecalho: string[]; linhas: Celula[][] } {
+  const situacao: Record<Situacao, string> = { realizado: 'Realizado', a_pagar: 'Previsto', comprometido: 'Comprometido' };
+  const tipo: Record<Natureza, string> = { capex: 'Investimento', opex: 'Custo do dia a dia' };
   return {
-    cabecalho: ['Competência', 'Situação', 'Natureza', 'Categoria', 'Conta contábil', 'Área', 'Valor'],
-    linhas: lancs.map((l) => [`${String(l.mes + 1).padStart(2, '0')}/${ano}`, l.situacao, l.natureza.toUpperCase(), l.categoria, contaContabil[l.categoria], l.area, l.valor]),
+    cabecalho: ['Competência', 'Situação', 'Tipo de gasto', 'Categoria', 'Área', 'Valor'],
+    linhas: lancs.map((l) => [`${String(l.mes + 1).padStart(2, '0')}/${ano}`, situacao[l.situacao], tipo[l.natureza], l.categoria, l.area || 'Sem área', l.valor]),
   };
 }
 

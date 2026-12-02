@@ -105,7 +105,8 @@ select harness.rodar('compras', 'C4 chave da NF-e com 44 dígitos', 'erro: A cha
     perform set_config('app.operacao_pedido', '', true);
     perform public.registrar_compra_pedido('pcd-1', '{"nf_chave":"123","data_compra":"2026-11-10","vencimento":"2026-12-10"}');
   end $x$$q$);
-select harness.rodar('compras', 'C5 Compras paga a fatura do pedido', 'ok', :'compras', 'authenticated',
+-- Seção 42: o pedido continua gerando o gasto pela função; o pagamento saiu (Compras só consulta)
+select harness.rodar('compras', 'C5 Compras registra a compra, mas não paga o gasto do pedido', 'bloqueado', :'compras', 'authenticated',
   $q$do $x$ begin
     perform set_config('app.operacao_pedido', 'sim', true);
     update public.pedidos_compra set status = 'aprovado', fornecedor_id = 'for-cd1' where id = 'pcd-1';

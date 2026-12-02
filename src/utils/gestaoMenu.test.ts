@@ -40,7 +40,9 @@ describe('custoPorArea (decisão 3: rateio é relatório)', () => {
 describe('menu da seção 17 (Financeiro × Gestão de T.I.)', () => {
   const vistas = (papel: Parameters<typeof menuDoPapel>[0], gestor = false) => vistasDoPapel(papel, { gestor });
   it('admin vê painel executivo e relatórios; suporte não', () => {
-    expect(vistas('ti_admin')).toEqual(expect.arrayContaining(['financeiro', 'recebimentos', 'despesas', 'painel_executivo', 'orcamento', 'projecao', 'patrimonio', 'relatorios']));
+    // Seção 42: Custos do período (despesas) saiu do menu; os gastos ficam em Gastos e notas fiscais
+    expect(vistas('ti_admin')).not.toContain('despesas');
+    expect(vistas('ti_admin')).toEqual(expect.arrayContaining(['financeiro', 'recebimentos', 'painel_executivo', 'orcamento', 'projecao', 'patrimonio', 'relatorios']));
     // Seção 27: Recebimentos é aba de Contas (não é item próprio do menu)
     expect(menuDoPapel('ti_admin').flatMap((g) => g.itens.map((i) => i.vista))).not.toContain('recebimentos');
     // Pente fino (30/11): o suporte fica com o operacional (sem Financeiro e Gestão de T.I.)

@@ -356,15 +356,15 @@ export const Software360Modal: React.FC<Software360ModalProps> = ({ softwareId, 
     </button>
   );
 
-  // Seção 6: faturas no lugar certo — software pago por contrato mostra (e lança) as do contrato
+  // Gastos no lugar certo: software pago por contrato mostra (e lança) os do contrato
   const secaoFaturas = (() => {
     if (fonte.forma === 'contrato' && fonte.contrato) {
       return (
         <div className="space-y-2">
-          <p className="texto-aux">Faturas do contrato {nomeContrato(fonte.contrato)} (que paga este software):</p>
+          <p className="texto-aux">Gastos do contrato {nomeContrato(fonte.contrato)} (que paga este software):</p>
           <FaturasSecao alvo={{ contratoId: fonte.contrato.id }} periodicidade={fonte.contrato.periodicidade} valorPadrao={fonte.contrato.valor} />
           {faturas.some((f) => f.licencaId === license.id) && (
-            <FaturasSecao alvo={{ licencaId: license.id }} bloqueioLancamento="Faturas antigas, de quando a cobrança era no próprio software." />
+            <FaturasSecao alvo={{ licencaId: license.id }} bloqueioLancamento="Gastos antigos, de quando a cobrança era no próprio software." />
           )}
         </div>
       );
@@ -375,7 +375,7 @@ export const Software360Modal: React.FC<Software360ModalProps> = ({ softwareId, 
         alvo={{ licencaId: license.id }}
         periodicidade={license.tipoCobranca || 'mensal'}
         valorPadrao={license.valorMensal}
-        bloqueioLancamento={fonte.forma === 'sem_custo' ? 'Software sem custo: não recebe faturas novas.' : undefined}
+        bloqueioLancamento={fonte.forma === 'sem_custo' ? 'Software sem custo: não recebe gastos novos.' : undefined}
       />
     );
   })();

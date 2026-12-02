@@ -51,7 +51,7 @@ export const TITULO_VISTA: Record<Vista, string> = {
   contratos: 'Contratos',
   despesas: 'Custos do período',
   // Seção 27: Contas a pagar e Recebimentos num item só, com duas abas
-  financeiro: 'Contas a pagar e receber',
+  financeiro: 'Gastos e notas fiscais',
   collaborators: 'Colaboradores',
   servicedesk: 'Chamados',
   rh_processes: 'Admissões e desligamentos',
@@ -62,12 +62,12 @@ export const TITULO_VISTA: Record<Vista, string> = {
   my_tickets: 'Meus chamados',
   pedidos_compra: 'Pedidos de compra',
   conferencia: 'Inventário físico',
-  recebimentos: 'Contas a pagar e receber',
-  painel_executivo: 'Painel executivo',
+  recebimentos: 'Gastos e notas fiscais',
+  painel_executivo: 'Visão geral',
   orcamento: 'Orçamento e projeção',
   projecao: 'Orçamento e projeção',
-  patrimonio: 'Patrimônio',
-  relatorios: 'Relatórios',
+  patrimonio: 'Valor do inventário',
+  relatorios: 'Análises e exportações',
   custos_area: 'Custos da minha área',
   implantacao: 'Implantação',
   empresas: 'Pessoas e acessos',
@@ -170,8 +170,9 @@ function menuDoPerfil(papel: UserRole, opcoes: OpcoesMenu): GrupoMenu[] {
   if (papel === 'compras') {
     return [
       { itens: [item('pedidos_compra', 'compras', 'pedidos')] },
-      { titulo: 'Financeiro', itens: [item('financeiro', 'contas_pagar'), item('fornecedores', 'fornecedores')] },
-      { titulo: 'Acompanhamento', itens: [item('orcamento', 'orcamento'), item('relatorios', 'relatorios')] },
+      { itens: [item('fornecedores', 'fornecedores')] },
+      // Seção 42: Compras só consulta os custos (gastos, orçamento e exportações)
+      { titulo: 'Custos da T.I.', itens: [item('financeiro', 'contas_pagar'), item('orcamento', 'orcamento'), item('relatorios', 'relatorios')] },
       MINHA_AREA,
     ];
   }
@@ -206,12 +207,12 @@ function menuDoPerfil(papel: UserRole, opcoes: OpcoesMenu): GrupoMenu[] {
   // Pente fino (30/11): Financeiro e Gestão de T.I. só para o admin; o suporte fica com o operacional
   if (papel === 'ti_admin')
     grupos.push(
-      // Seção 17: Financeiro (executar e pagar) separado da Gestão de T.I. (planejar e prestar contas)
-      { titulo: 'Financeiro', itens: [item('financeiro', 'contas_pagar'), item('despesas', 'despesas')] },
+      // Seção 42: Custos da T.I. num grupo só (o Nexus não controla pagamento)
       {
-        titulo: 'Gestão de T.I.',
+        titulo: 'Custos da T.I.',
         itens: [
           item('painel_executivo', 'painel'),
+          item('financeiro', 'contas_pagar'),
           // Seção 23: Orçamento e Projeção num item só (a projeção é uma aba)
           item('orcamento', 'orcamento'),
           item('patrimonio', 'patrimonio'),

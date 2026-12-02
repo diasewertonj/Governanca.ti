@@ -56,8 +56,8 @@ const ROTULO_CAMPO_EMPRESA = {
 
 // Fase 7: abas com nomes do glossário (a chave interna não muda)
 // Administração enxuta: setores e usuários foram para Pessoas e acessos
-type Aba = 'empresa' | 'documentos' | 'unidades' | 'catalogo' | 'prazos' | 'campos' | 'vida_util' | 'financeiro' | 'banco';
-const ABAS: Aba[] = ['empresa', 'documentos', 'unidades', 'catalogo', 'prazos', 'campos', 'vida_util', 'financeiro', 'banco'];
+type Aba = 'empresa' | 'documentos' | 'unidades' | 'catalogo' | 'prazos' | 'campos' | 'financeiro' | 'banco';
+const ABAS: Aba[] = ['empresa', 'documentos', 'unidades', 'catalogo', 'prazos', 'campos', 'financeiro', 'banco'];
 const GRUPOS: GrupoNav<Aba>[] = [
   {
     titulo: 'Empresa',
@@ -78,11 +78,10 @@ const GRUPOS: GrupoNav<Aba>[] = [
     titulo: 'Inventário',
     itens: [
       { id: 'campos', rotulo: 'Campos dos ativos' },
-      { id: 'vida_util', rotulo: 'Vida útil (depreciação)' },
     ],
   },
   // Seção 17: premissas da Gestão de T.I. e mapa de áreas
-  { titulo: 'Financeiro', itens: [{ id: 'financeiro', rotulo: 'Premissas e áreas' }] },
+  { titulo: 'Custos', itens: [{ id: 'financeiro', rotulo: 'Custos' }] },
   // 13.4: Contatos do site foram para o painel da Plataforma
   { titulo: 'Sistema', itens: [{ id: 'banco', rotulo: 'Conexão' }] },
 ];
@@ -156,13 +155,12 @@ export const SettingsView: React.FC<{ abaInicial?: string }> = ({ abaInicial }) 
   const termoExigeSalvo = settings.termoExige || { computador: true, celular: true, monitor: true };
   const [termoExige, setTermoExige] = useState(termoExigeSalvo);
   const termoExigeAlterado = JSON.stringify(termoExige) !== JSON.stringify(termoExigeSalvo);
-  // Fase 11: vida útil (anos) por grupo e valor residual (%)
+  // Tempo de troca (anos) por tipo de equipamento
   const vidaUtilSalva: VidaUtil = { ...VIDA_UTIL_PADRAO, residualPct: 0, ...(settings.vidaUtil || {}) };
   const [vidaUtil, setVidaUtil] = useState<VidaUtil>(vidaUtilSalva);
   const vidaUtilAlterada = JSON.stringify(vidaUtil) !== JSON.stringify(vidaUtilSalva);
   const vidaUtilInvalida =
-    (Object.keys(VIDA_UTIL_PADRAO) as (keyof typeof VIDA_UTIL_PADRAO)[]).some((k) => !(Number(vidaUtil[k]) >= 1 && Number(vidaUtil[k]) <= 50)) ||
-    !(Number(vidaUtil.residualPct ?? 0) >= 0 && Number(vidaUtil.residualPct ?? 0) < 100);
+    (Object.keys(VIDA_UTIL_PADRAO) as (keyof typeof VIDA_UTIL_PADRAO)[]).some((k) => !(Number(vidaUtil[k]) >= 1 && Number(vidaUtil[k]) <= 50));
 
   // 9.3: CNPJ/CEP achados preenchem só os campos vazios
   const cidadeUfDe = (cidade?: string, uf?: string) => [cidade, uf].filter(Boolean).join(' - ');
@@ -211,7 +209,7 @@ export const SettingsView: React.FC<{ abaInicial?: string }> = ({ abaInicial }) 
     ...(logoAlterado ? ['Logo da empresa'] : []),
     ...(emailEmpresaAlterado ? ['Site, domínios e padrão do e-mail'] : []),
     ...(termoExigeAlterado ? ['O que exige termo de responsabilidade'] : []),
-    ...(vidaUtilAlterada ? ['Vida útil e valor residual (depreciação)'] : []),
+    ...(vidaUtilAlterada ? ['Tempo de troca dos equipamentos'] : []),
   ];
   useRegistrarPendencias('configuracoes', itensPendentes);
 
@@ -244,8 +242,8 @@ export const SettingsView: React.FC<{ abaInicial?: string }> = ({ abaInicial }) 
       return;
     }
     if (vidaUtilInvalida) {
-      setActiveTab('vida_util');
-      setErrorMsg('Vida útil entre 1 e 50 anos em cada grupo; valor residual entre 0% e 99%.');
+      setActiveTab('financeiro');
+      setErrorMsg('Tempo de troca entre 1 e 50 anos em cada tipo.');
       return;
     }
     if (camposEmpresaAlterados.length > 0 || docsAlterados || logoAlterado || termoExigeAlterado || vidaUtilAlterada || emailEmpresaAlterado) {
@@ -598,28 +596,25 @@ export const SettingsView: React.FC<{ abaInicial?: string }> = ({ abaInicial }) 
             </form>
           )}
 
-          {/* Fase 11: VIDA ÚTIL (depreciação linear) */}
-          {activeTab === 'vida_util' && (
-            <div className="cartao p-4">
-              {secao('Vida útil e valor residual', 'Depreciação linear, mês a mês, desde a data de compra. Vale para a ficha do equipamento, o Valor do patrimônio, o relatório e a baixa. Salve pela barra de alterações.')}
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                {(Object.keys(VIDA_UTIL_PADRAO) as (keyof typeof VIDA_UTIL_PADRAO)[]).map((g) => (
-                  <div key={g}>
-                    <label htmlFor={`vida-${g}`} className="rotulo">{ROTULO_GRUPO_DEPRECIACAO[g]} (anos)</label>
-                    <input id={`vida-${g}`} type="number" min={1} max={50} step={1} value={vidaUtil[g] ?? ''} onChange={(e) => setVidaUtil({ ...vidaUtil, [g]: e.target.value === '' ? undefined : Number(e.target.value) })} className="campo" />
-                    <p className="ajuda">Padrão: {VIDA_UTIL_PADRAO[g]} anos</p>
-                  </div>
-                ))}
-                <div>
-                  <label htmlFor="vida-residual" className="rotulo">Valor residual (% da compra)</label>
-                  <input id="vida-residual" type="number" min={0} max={99} step={1} value={vidaUtil.residualPct ?? 0} onChange={(e) => setVidaUtil({ ...vidaUtil, residualPct: Number(e.target.value) || 0 })} className="campo" />
-                  <p className="ajuda">0% = deprecia até zerar.</p>
+          {/* Custos: reajuste e limite (FinanceiroSettings) + tempo de troca por tipo */}
+          {activeTab === 'financeiro' && (
+            <div className="space-y-4">
+              <FinanceiroSettings />
+              <div className="cartao p-4">
+                {secao('Tempo de troca', 'Anos até o equipamento entrar na previsão de troca, por tipo. Vale para a ficha do equipamento, a previsão do ano seguinte e o valor do inventário. Salve pela barra de alterações.')}
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                  {(Object.keys(VIDA_UTIL_PADRAO) as (keyof typeof VIDA_UTIL_PADRAO)[]).map((g) => (
+                    <div key={g}>
+                      <label htmlFor={`vida-${g}`} className="rotulo">{ROTULO_GRUPO_DEPRECIACAO[g]} (anos)</label>
+                      <input id={`vida-${g}`} type="number" min={1} max={50} step={1} value={vidaUtil[g] ?? ''} onChange={(e) => setVidaUtil({ ...vidaUtil, [g]: e.target.value === '' ? undefined : Number(e.target.value) })} className="campo" />
+                      <p className="ajuda">Padrão: {VIDA_UTIL_PADRAO[g]} anos</p>
+                    </div>
+                  ))}
                 </div>
+                {vidaUtilInvalida && <p className="erro">Use de 1 a 50 anos em cada tipo.</p>}
               </div>
-              {vidaUtilInvalida && <p className="erro">Use de 1 a 50 anos e residual de 0% a 99%.</p>}
             </div>
           )}
-
           {/* UNIDADES */}
           {activeTab === 'unidades' && (
             <div className="space-y-3">
@@ -701,7 +696,6 @@ export const SettingsView: React.FC<{ abaInicial?: string }> = ({ abaInicial }) 
 
           {activeTab === 'catalogo' && <CatalogoSettings />}
           {activeTab === 'prazos' && <PrazosSettings />}
-          {activeTab === 'financeiro' && <FinanceiroSettings />}
 
           {/* CONEXÃO COM O BANCO DE DADOS */}
           {activeTab === 'banco' && (

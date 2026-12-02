@@ -30,7 +30,8 @@ select harness.rodar('financeiro', 'G1 T.I. lança fatura avulsa (fornecedor + d
      values ('2026-11-01', 80, '2026-11-20', 'for-fg1', 'Cabo HDMI', 'opex', 'dep-fg1')$q$);
 select harness.rodar('financeiro', 'G2 fatura sem alvo e sem descrição é recusada', 'erro: new row for relation "faturas" violates check constraint "chk_fatura_alvo"', :'sup', 'authenticated',
   $q$insert into public.faturas (competencia, valor, vencimento, fornecedor_id) values ('2026-11-01', 10, '2026-11-20', 'for-fg1')$q$);
-select harness.rodar('financeiro', 'G3 Compras lê e paga a fatura avulsa', 'ok', :'compras', 'authenticated',
+-- Seção 42: Compras só consulta (o pagamento saiu do Nexus)
+select harness.rodar('financeiro', 'G3 Compras lê a fatura avulsa, mas não paga', 'bloqueado', :'compras', 'authenticated',
   $q$do $x$ begin
     perform harness.espera($s$select 1 from public.faturas where id = 'fat-fg1'$s$, 1);
     update public.faturas set status = 'paga', pago_em = '2026-11-19' where id = 'fat-fg1';
