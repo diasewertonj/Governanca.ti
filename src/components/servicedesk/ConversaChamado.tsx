@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Key, Laptop, Lock, Paperclip } from 'lucide-react';
-import type { Asset, Ticket } from '../../types/index.ts';
+import { Paperclip } from 'lucide-react';
+import type { Ticket } from '../../types/index.ts';
+import { NomePessoa } from './NomeFicha.tsx';
 import { formatDateTime } from '../../utils/formatters.ts';
 import { inicial, mensagensDaConversa, ROTULO_PAPEL } from '../../utils/conversa.ts';
 import { HistoricoChamado } from './AtendimentoChamado.tsx';
@@ -10,35 +11,17 @@ interface ProblemaRelatadoProps {
   ticket: Ticket;
   /** Padrão: "Problema relatado" */
   titulo?: string;
-  ativo?: Asset;
   onAbrirAnexo: (caminhoOuUrl: string) => void;
   erroArquivo: string | null;
 }
 
 /** Fase 10: o problema relatado em destaque, logo abaixo do título */
-export const ProblemaRelatado: React.FC<ProblemaRelatadoProps> = ({ ticket, titulo, ativo, onAbrirAnexo, erroArquivo }) => (
+export const ProblemaRelatado: React.FC<ProblemaRelatadoProps> = ({ ticket, titulo, onAbrirAnexo, erroArquivo }) => (
   <section aria-labelledby={`problema-${ticket.id}`} className="cartao p-4 space-y-3">
     <h3 id={`problema-${ticket.id}`} className="secao-titulo">
       {titulo || 'Problema relatado'}
     </h3>
     <p className="leading-relaxed text-slate-900 whitespace-pre-wrap break-words">{ticket.descricao}</p>
-
-    {(ativo || ticket.softwareNome) && (
-      <div className="flex flex-wrap gap-x-4 gap-y-1 texto-aux">
-        {ativo && (
-          <span className="inline-flex items-center gap-1">
-            <Laptop className="ico-sm text-slate-500" aria-hidden="true" />
-            <span className="font-semibold text-slate-800">{ativo.tag}</span> · {ativo.nome}
-          </span>
-        )}
-        {ticket.softwareNome && (
-          <span className="inline-flex items-center gap-1">
-            <Key className="ico-sm text-slate-500" aria-hidden="true" />
-            {ticket.softwareNome}
-          </span>
-        )}
-      </div>
-    )}
 
     {ticket.anexos && ticket.anexos.length > 0 && (
       <div className="space-y-2">
@@ -134,19 +117,13 @@ export const ConversaChamado: React.FC<ConversaChamadoProps> = ({ ticket, podeVe
                 >
                   <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
                     <span className="min-w-0">
-                      <span className="font-semibold text-slate-900">{msg.autorNome}</span>
+                      <NomePessoa id={msg.autorId} nome={msg.autorNome} />
                       <span className="text-slate-500"> · {ROTULO_PAPEL[msg.autorRole] || ''}</span>
                     </span>
                     <time dateTime={msg.data} className="text-slate-500 shrink-0">
                       {formatDateTime(msg.data)}
                     </time>
                   </div>
-                  {msg.ehNotaInterna && (
-                    <span className="mt-1 inline-flex items-center gap-1 text-amber-900">
-                      <Lock className="ico-sm" aria-hidden="true" />
-                      Nota interna (só a T.I. vê)
-                    </span>
-                  )}
                   <p className="mt-2 text-slate-800 leading-relaxed whitespace-pre-wrap break-words">{msg.texto}</p>
                 </div>
               </li>

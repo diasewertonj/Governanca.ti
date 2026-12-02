@@ -101,7 +101,14 @@ export const VinculosChamado: React.FC<VinculosChamadoProps & { embutido?: boole
 
   const vazio =
     !ativo && !nomeSoftware && !colaborador && !linhaId && manutencoes.length === 0 && !ativosEntregues.length && !licencasEntregues.length;
-  if (vazio && !isTI) return null;
+  // Sem nada ligado: nenhum bloco vazio; a T.I. vê só o botão para ligar
+  if (vazio && !(podeAlterar && (editando || mexeu))) {
+    return podeAlterar ? (
+      <button type="button" onClick={() => setEditando(true)} className="btn btn-sm btn-secundario">
+        Ligar equipamento ou software
+      </button>
+    ) : null;
+  }
 
   return (
     // embutido: faixa fina no topo do chamado (sem cartão; itens lado a lado)
@@ -121,7 +128,7 @@ export const VinculosChamado: React.FC<VinculosChamadoProps & { embutido?: boole
       </div>
 
       {podeAlterar && (editando || mexeu) && (
-        <div className={embutido ? 'grid gap-2 border-b border-slate-100 pb-2 md:grid-cols-3' : 'space-y-3 border-b border-slate-100 pb-3'}>
+        <div className={embutido ? 'grid gap-2 border-b border-slate-100 pb-2 md:grid-cols-3 lg:grid-cols-1' : 'space-y-3 border-b border-slate-100 pb-3'}>
           {!processo && (
             <div>
               <label htmlFor={`${id}-pessoa`} className="rotulo">
@@ -133,7 +140,7 @@ export const VinculosChamado: React.FC<VinculosChamadoProps & { embutido?: boole
                 onChange={(e) => onMudar('colaboradorId', e.target.value)}
                 className="campo"
               >
-                <option value="">— nenhum (só o solicitante) —</option>
+                <option value="">Nenhum (só o solicitante)</option>
                 {opcoesPessoa.map((e) => (
                   <option key={e.id} value={e.id}>
                     {rotuloPessoa(e)}
@@ -147,7 +154,7 @@ export const VinculosChamado: React.FC<VinculosChamadoProps & { embutido?: boole
               Equipamento
             </label>
             <select id={`${id}-ativo`} value={ativoId} onChange={(e) => onMudar('ativoId', e.target.value)} className="campo">
-              <option value="">— nenhum —</option>
+              <option value="">Nenhum</option>
               {opcoesAtivo.daPessoa.length > 0 && (
                 <optgroup label={`Com ${primeiroNome}`}>
                   {opcoesAtivo.daPessoa.map((a) => (
@@ -187,7 +194,7 @@ export const VinculosChamado: React.FC<VinculosChamadoProps & { embutido?: boole
               onChange={(e) => onMudar('softwareId', e.target.value)}
               className="campo"
             >
-              <option value="">— nenhum —</option>
+              <option value="">Nenhum</option>
               {opcoesSoftware.daPessoa.length > 0 && (
                 <optgroup label={`Licenças de ${primeiroNome}`}>
                   {opcoesSoftware.daPessoa.map((l) => (
@@ -212,7 +219,7 @@ export const VinculosChamado: React.FC<VinculosChamadoProps & { embutido?: boole
                 Linha telefônica
               </label>
               <select id={`${id}-linha`} value={linhaId} onChange={(e) => onMudar('linhaId', e.target.value)} className="campo">
-                <option value="">— nenhuma —</option>
+                <option value="">Nenhuma</option>
                 {opcoesLinha.map((l) => (
                   <option key={l.id} value={l.id}>
                     {l.numero}
@@ -222,18 +229,10 @@ export const VinculosChamado: React.FC<VinculosChamadoProps & { embutido?: boole
               </select>
             </div>
           )}
-          <p className={embutido ? 'ajuda md:col-span-3' : 'ajuda'}>As mudanças são gravadas em “Salvar alterações”.</p>
         </div>
       )}
 
       <div className={embutido ? 'flex flex-wrap items-start gap-x-8 gap-y-2' : 'space-y-3'}>
-      {vazio && (
-        <p className="texto-aux">
-          {processo
-            ? 'O equipamento e as licenças aparecem aqui quando o checklist os entregar.'
-            : 'Nenhum equipamento, software ou colaborador ligado.'}
-        </p>
-      )}
 
       {(ativosEntregues.length > 0 || licencasEntregues.length > 0) && (
         <div className="space-y-2">
