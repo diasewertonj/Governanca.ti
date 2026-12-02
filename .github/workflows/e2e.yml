@@ -1,0 +1,45 @@
+# Teste automático completo (E2E) — Supabase LOCAL dentro do runner do GitHub.
+# Nunca usa o Supabase de produção: o script de preparo recusa qualquer endereço
+# que não seja localhost. Gratuito em repositório público.
+name: E2E
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    name: Banco e fluxos de ponta a ponta
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Testes de banco
+        run: npm run test:db
+      - name: Navegador do Playwright
+        run: npx playwright install --with-deps chromium
+      - name: Supabase local e carga fictícia
+        run: npm run e2e:preparar
+      - name: Testes E2E
+        run: npm run test:e2e
+      - name: Relatório
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: relatorio-e2e
+          path: |
+            e2e/relatorio/
+            e2e/resultados/
+          retention-days: 14

@@ -367,11 +367,11 @@ export const PessoasAcessosView: React.FC<{ abaInicial?: string }> = ({ abaInici
             <h3 className="secao-titulo mb-3">Novo setor</h3>
             <div className="grid grid-cols-1 items-end gap-4 md:grid-cols-4 xl:grid-cols-6">
               <div className="md:col-span-2">
-                <label htmlFor="setor-nome" className="rotulo">Nome do setor</label>
+                <label htmlFor="setor-nome" className="rotulo">Nome do setor *</label>
                 <input id="setor-nome" required value={novoSetor.nome} onChange={(e) => setNovoSetor({ ...novoSetor, nome: e.target.value })} placeholder="Ex: Operações e logística" className="campo" />
               </div>
               <div>
-                <label htmlFor="setor-codigo" className="rotulo">Sigla</label>
+                <label htmlFor="setor-codigo" className="rotulo">Sigla *</label>
                 <input id="setor-codigo" required maxLength={5} value={novoSetor.codigo} onChange={(e) => setNovoSetor({ ...novoSetor, codigo: e.target.value })} placeholder="Ex: OPR" className="campo font-mono" />
               </div>
               <div className="md:col-span-2">

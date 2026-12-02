@@ -6,3 +6,10 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# Teste E2E (local)
+e2e/.auth/
+e2e/resultados/
+e2e/relatorio/
+supabase/.temp/
+supabase/.branches/
