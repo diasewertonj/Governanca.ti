@@ -3,8 +3,9 @@
 # que não seja localhost. Gratuito em repositório público.
 name: E2E
 
+# Só manual (Actions › E2E › Run workflow): roda na rodada final antes da venda.
+# Nos PRs fica só o CI rápido (ci.yml), para o merge não esperar ~20 min.
 on:
-  pull_request:
   workflow_dispatch:
 
 permissions:
