@@ -173,9 +173,12 @@ Deno.serve(async (req) => {
   const empresa = texto(corpo.empresa, 160);
   const cnpj = texto(corpo.cnpj, 20);
   const telefone = texto(corpo.telefone, 40);
+  // Seção 47: versão dos Termos de uso e da Política de privacidade aceita no formulário
+  const termos = texto(corpo.aceite_termos, 20);
   if (nome.length < 2 || !empresa || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
     return responder(400, { erro: 'Informe seu nome, o nome da empresa e um e-mail válido.' });
   }
+  if (!termos) return responder(400, { erro: 'Aceite os Termos de uso e a Política de privacidade para continuar.' });
 
   const ip =
     (req.headers.get('x-forwarded-for') || '').split(',')[0].trim() || req.headers.get('cf-connecting-ip') || req.headers.get('x-real-ip') || 'desconhecido';
@@ -188,6 +191,7 @@ Deno.serve(async (req) => {
     p_cnpj: cnpj || null,
     p_telefone: telefone || null,
     p_ip_hash: ipHash,
+    p_termos: termos,
   });
   if (erroCadastro) {
     const limite = erroCadastro.code === '54000';

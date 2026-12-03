@@ -5,6 +5,7 @@
  */
 import { supabase } from './supabase.ts';
 import { DbError } from './supabaseDb.ts';
+import { normalizarPlano, type Fornecedor, type PlanoSite } from '../landing/publico.ts';
 
 type Rpc = (fn: string, args?: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message: string; code?: string } | null }>;
 
@@ -101,6 +102,11 @@ export interface ValorConta {
   preco_faixa: number;
   desconto_conta: number;
   valor: number;
+  /** Seção 47: preço e mínimo travados na assinatura (valem sobre os do plano) */
+  preco_travado?: boolean;
+  contratado_em?: string | null;
+  preco_plano?: number;
+  minimo_plano?: number;
 }
 export interface PagamentoConta {
   id: number;
@@ -136,10 +142,14 @@ export interface MinhaAssinatura {
   empresas: { id: string; nome: string; assentos: number }[];
   pagamentos: PagamentoConta[];
   pedidos: PedidoAssinatura[];
+  /** Seção 47: planos do site, para comparar, e o último aceite dos termos */
+  planos: PlanoSite[];
+  termos_versao: string | null;
+  termos_aceitos_em: string | null;
 }
 
 const numeros = (v: ValorConta): ValorConta =>
-  Object.fromEntries(Object.entries(v || {}).map(([k, x]) => [k, Number(x) || 0])) as unknown as ValorConta;
+  Object.fromEntries(Object.entries(v || {}).map(([k, x]) => [k, typeof x === 'boolean' || k === 'contratado_em' ? x : Number(x) || 0])) as unknown as ValorConta;
 
 export const minhaAssinatura = async (): Promise<MinhaAssinatura> => {
   const m = await chamar<MinhaAssinatura>('minha_assinatura');
@@ -149,11 +159,12 @@ export const minhaAssinatura = async (): Promise<MinhaAssinatura> => {
     empresas: (m.empresas || []).map((e) => ({ ...e, assentos: Number(e.assentos) || 0 })),
     pagamentos: (m.pagamentos || []).map((p) => ({ ...p, valor: Number(p.valor) || 0 })),
     pedidos: m.pedidos || [],
+    planos: (m.planos || []).map(normalizarPlano),
   };
 };
 
-export const pedirAssinatura = (tipo: 'assinar' | 'cancelar', observacao?: string) =>
-  chamar<number>('pedir_assinatura', { p_tipo: tipo, p_observacao: observacao?.trim() || null });
+export const pedirAssinatura = (tipo: 'assinar' | 'cancelar', observacao?: string, termos?: string) =>
+  chamar<number>('pedir_assinatura', { p_tipo: tipo, p_observacao: observacao?.trim() || null, p_termos: termos || null });
 
 export interface DadosExportados {
   gerado_em: string;
@@ -431,6 +442,12 @@ export interface Plano {
   volume_desconto: number | null;
   ativo: boolean;
   ordem: number;
+  /** Seção 47: o que aparece no site */
+  descricao: string | null;
+  inclui: string[];
+  destaque: boolean;
+  visivel_site: boolean;
+  limite_empresas: number | null;
 }
 
 export async function listarPlanos(): Promise<Plano[]> {
@@ -443,10 +460,31 @@ export async function listarPlanos(): Promise<Plano[]> {
     minimo_assentos: Number(p.minimo_assentos) || 1,
     volume_a_partir: p.volume_a_partir == null ? null : Number(p.volume_a_partir),
     volume_desconto: p.volume_desconto == null ? null : Number(p.volume_desconto),
+    inclui: p.inclui || [],
+    limite_empresas: p.limite_empresas == null ? null : Number(p.limite_empresas),
   }));
 }
 
-export const salvarPlano = (p: Omit<Plano, 'id' | 'ordem'> & { id?: string }) =>
+/** Seção 47: descrição, lista do que inclui, destaque, se aparece no site e o limite de empresas */
+export const salvarPlanoSite = (id: string, p: Pick<Plano, 'descricao' | 'inclui' | 'destaque' | 'visivel_site' | 'limite_empresas'>) =>
+  chamar<void>('plataforma_salvar_plano_site', {
+    p_id: id,
+    p_descricao: p.descricao?.trim() || null,
+    p_inclui: p.inclui.map((x) => x.trim()).filter(Boolean),
+    p_visivel: p.visivel_site,
+    p_destaque: p.destaque,
+    p_limite_empresas: p.limite_empresas,
+  });
+
+/** Seção 47: reajuste manual de uma conta (null nos dois = volta a seguir o plano) */
+export const definirPrecoConta = (conta: string, preco: number | null, minimo: number | null) =>
+  chamar<void>('plataforma_definir_preco_conta', { p_conta: conta, p_preco: preco, p_minimo: minimo });
+
+/** Seção 47: dados do fornecedor (páginas legais) */
+export const lerFornecedor = () => chamar<Fornecedor | null>('fornecedor_publico');
+export const salvarFornecedor = (f: Fornecedor) => chamar<void>('plataforma_salvar_fornecedor', { p: f });
+
+export const salvarPlano = (p: Pick<Plano, 'nome' | 'preco_assento' | 'minimo_assentos' | 'volume_a_partir' | 'volume_desconto' | 'ativo'> & { id?: string }) =>
   chamar<string>('plataforma_salvar_plano', {
     p_id: p.id || null,
     p_nome: p.nome.trim(),

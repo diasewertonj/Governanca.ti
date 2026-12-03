@@ -26,6 +26,10 @@ import {
 } from 'lucide-react';
 
 import { LoginRapido } from './LoginRapido.tsx';
+import { Planos } from './Planos.tsx';
+import { Faq } from './Faq.tsx';
+import { Rodape } from './Rodape.tsx';
+import { VERSAO_TERMOS } from './publico.ts';
 import { cnpjValido } from '../utils/mascaras.ts';
 
 const URL_BANCO = import.meta.env.VITE_SUPABASE_URL as string | undefined;
@@ -287,6 +291,7 @@ const Contato: React.FC = () => {
 /** 13.4: teste grátis de 14 dias. A função de servidor cria a conta, a empresa e o login; a senha é definida pelo e-mail */
 const TesteGratis: React.FC = () => {
   const [d, setD] = useState({ nome: '', empresa: '', email: '', cnpj: '', telefone: '', site: '' });
+  const [aceite, setAceite] = useState(false);
   const [estado, setEstado] = useState<'livre' | 'enviando' | 'ok'>('livre');
   const [erro, setErro] = useState('');
   const set = (k: keyof typeof d) => (e: React.ChangeEvent<HTMLInputElement>) => setD((p) => ({ ...p, [k]: e.target.value }));
@@ -296,6 +301,7 @@ const TesteGratis: React.FC = () => {
     if (d.site) return setEstado('ok');
     if (d.nome.trim().length < 2 || !d.empresa.trim() || !/^\S+@\S+\.\S+$/.test(d.email.trim())) return setErro('Informe seu nome, o nome da empresa e um e-mail válido.');
     if (d.cnpj.trim() && !cnpjValido(d.cnpj)) return setErro('CNPJ inválido: confira os 14 números.');
+    if (!aceite) return setErro('Para criar a conta, aceite os Termos de uso e a Política de privacidade.');
     if (!URL_BANCO || !CHAVE_PUBLICA) return setErro('Cadastro indisponível agora. Tente novamente mais tarde.');
     setErro('');
     setEstado('enviando');
@@ -310,6 +316,7 @@ const TesteGratis: React.FC = () => {
           cnpj: d.cnpj.trim() || null,
           telefone: d.telefone.trim() || null,
           site: d.site,
+          aceite_termos: VERSAO_TERMOS,
         }),
       });
       const corpo = (await r.json().catch(() => ({}))) as { erro?: string };
@@ -358,6 +365,24 @@ const TesteGratis: React.FC = () => {
         <input value={d.telefone} onChange={set('telefone')} className={campo} autoComplete="tel" />
       </label>
       <input value={d.site} onChange={set('site')} tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
+      <label className="flex items-start gap-2.5 text-sm text-slate-700 sm:col-span-2 dark:text-slate-300">
+        <input type="checkbox" checked={aceite} onChange={(e) => setAceite(e.target.checked)} required className="mt-0.5 h-4 w-4 shrink-0 accent-blue-600" />
+        <span>
+          Li e aceito os{' '}
+          <a href="/termos" target="_blank" rel="noopener" className="font-semibold text-blue-700 hover:underline dark:text-blue-400">
+            Termos de uso
+          </a>{' '}
+          (com o{' '}
+          <a href="/dpa" target="_blank" rel="noopener" className="font-semibold text-blue-700 hover:underline dark:text-blue-400">
+            Acordo de tratamento de dados
+          </a>
+          ) e a{' '}
+          <a href="/privacidade" target="_blank" rel="noopener" className="font-semibold text-blue-700 hover:underline dark:text-blue-400">
+            Política de privacidade
+          </a>
+          . *
+        </span>
+      </label>
       {erro && <p className="text-sm text-red-600 sm:col-span-2 dark:text-red-400">{erro}</p>}
       <div className="sm:col-span-2">
         <button
@@ -404,6 +429,9 @@ export const Landing: React.FC = () => {
             </a>
             <a href="#como-funciona" className="hidden rounded-lg px-3 py-2 text-slate-600 hover:bg-slate-100 hover:text-slate-900 md:inline dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white">
               Como funciona
+            </a>
+            <a href="#planos" className="hidden rounded-lg px-3 py-2 text-slate-600 hover:bg-slate-100 hover:text-slate-900 sm:inline dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white">
+              Planos
             </a>
             <a href="#teste-gratis" className="hidden rounded-lg px-3 py-2 font-semibold text-blue-700 hover:bg-blue-50 sm:inline dark:text-blue-300 dark:hover:bg-slate-800">
               Teste grátis
@@ -586,6 +614,17 @@ export const Landing: React.FC = () => {
           </div>
         </section>
 
+        {/* Seção 47: planos */}
+        <section id="planos" className="mx-auto max-w-5xl scroll-mt-20 px-4 py-20">
+          <div className="revelar">
+            <h2 className={titulo}>Planos</h2>
+            <p className={apoio}>Preço por pessoa gerenciada, com todo o sistema nos dois planos. A diferença está no número de empresas e no suporte.</p>
+          </div>
+          <div className="mt-8">
+            <Planos />
+          </div>
+        </section>
+
         {/* 13.4: teste grátis */}
         <section id="teste-gratis" className="relative scroll-mt-20 border-t border-slate-200 dark:border-slate-800">
           <div className="relative mx-auto max-w-3xl px-4 pt-20">
@@ -596,6 +635,14 @@ export const Landing: React.FC = () => {
                 <TesteGratis />
               </div>
             </div>
+          </div>
+        </section>
+
+        {/* Seção 47: perguntas frequentes */}
+        <section id="perguntas" className="mx-auto max-w-3xl scroll-mt-20 px-4 pt-20">
+          <h2 className={titulo}>Perguntas frequentes</h2>
+          <div className="mt-8">
+            <Faq />
           </div>
         </section>
 
@@ -614,21 +661,7 @@ export const Landing: React.FC = () => {
         </section>
       </main>
 
-      <footer className="border-t border-slate-200 dark:border-slate-800">
-        <div className="mx-auto flex max-w-6xl flex-col gap-5 px-4 py-10 text-sm text-slate-500 sm:flex-row sm:items-start sm:justify-between dark:text-slate-400">
-          <div>
-            <LogoNexus className="h-7 w-auto" />
-            <p className="mt-2">Governança de T.I. e RH num só lugar.</p>
-          </div>
-          <p id="privacidade" className="max-w-md">
-            Privacidade: os dados do formulário servem só para responder o contato e não são compartilhados. Os dados das empresas clientes ficam no ambiente
-            delas, com acesso por perfil. Termos de uso e política de privacidade completos em breve.
-          </p>
-          <a href="/app/" className="inline-flex items-center gap-1.5 font-semibold text-blue-700 hover:underline dark:text-blue-400">
-            <LogIn className="h-4 w-4" /> Entrar no sistema
-          </a>
-        </div>
-      </footer>
+      <Rodape />
       {login && <LoginRapido onFechar={() => setLogin(false)} />}
     </div>
   );

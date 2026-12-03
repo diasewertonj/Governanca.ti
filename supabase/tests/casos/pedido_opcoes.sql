@@ -25,7 +25,7 @@ select harness.rodar('opcoes', 'O1 quem pede informa link, valor, marca e opçõ
       where p.id = %L and i ->> 'link' = 'https://loja.test/lg' and (i ->> 'valor_referencia')::numeric = 1800
         and jsonb_array_length(i -> 'opcoes') = 2 and (i -> 'opcoes' -> 0 ->> 'loja') = 'loja.test'$s$, v), 1);
   end $x$$q$);
-select harness.rodar('opcoes', 'O2 RH (pedido de admissão) vê o item e o link, mas não os valores de quem pediu', 'ok', :'rh', 'authenticated',
+select harness.rodar('opcoes', 'O2 RH não vê o pedido de admissão feito por outra pessoa (seção 47)', 'ok', :'rh', 'authenticated',
   $q$do $x$
   declare v text;
   begin
@@ -35,7 +35,7 @@ select harness.rodar('opcoes', 'O2 RH (pedido de admissão) vê o item e o link,
     perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000005","role":"authenticated"}', true);
     perform harness.espera(format($s$select 1 from public.pedidos_visiveis() p, jsonb_array_elements(p.itens) i
       where p.id = %L and i ->> 'link' is not null and i ->> 'valor_referencia' is null
-        and i -> 'opcoes' -> 0 ->> 'valor' is null$s$, v), 1);
+        and i -> 'opcoes' -> 0 ->> 'valor' is null$s$, v), 0);
   end $x$$q$);
 select harness.rodar('opcoes', 'O3 T.I. inclui opções no item e muda a marca; o histórico registra', 'ok', :'sup', 'authenticated',
   $q$do $x$ begin

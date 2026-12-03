@@ -23,6 +23,8 @@ import {
   type MinhaAssinatura,
   type SituacaoConta,
 } from '../../services/plataformaDb.ts';
+import { CartaoPlano } from '../../landing/Planos.tsx';
+import { VERSAO_TERMOS } from '../../landing/publico.ts';
 
 /** Etapas da linha do tempo e em qual delas cada situação está */
 const ETAPAS = ['Teste grátis', 'Só leitura', 'Ativa até a data paga', 'Em atraso'] as const;
@@ -61,6 +63,7 @@ export const MinhaAssinaturaView: React.FC = () => {
   const [erro, setErro] = useState('');
   const [aviso, setAviso] = useState('');
   const [ocupado, setOcupado] = useState<'' | 'assinar' | 'exportar' | 'cancelar'>('');
+  const [aceite, setAceite] = useState(false);
 
   useEffect(() => {
     let vivo = true;
@@ -103,7 +106,7 @@ export const MinhaAssinaturaView: React.FC = () => {
       confirmar: 'Enviar pedido',
       cancelar: 'Voltar',
     });
-    if (ok) void fazer('assinar', async () => { await pedirAssinatura('assinar'); await recarregar(); }, 'Pedido enviado ao suporte do Nexus.');
+    if (ok) void fazer('assinar', async () => { await pedirAssinatura('assinar', undefined, VERSAO_TERMOS); await recarregar(); }, 'Pedido enviado ao suporte do Nexus.');
   };
 
   const exportar = () =>
@@ -237,6 +240,24 @@ export const MinhaAssinaturaView: React.FC = () => {
             <p className="texto-aux mt-1">Assento é cada pessoa gerenciada: colaborador cadastrado e não desligado, com ou sem login. Externos não contam.</p>
           </section>
 
+          {/* Seção 47: os dois planos, com o atual marcado */}
+          {m.planos.length > 0 && (
+            <section className="cartao p-4">
+              <h3 className="secao-titulo">Planos</h3>
+              <div className="mt-4 grid grid-cols-1 gap-5 md:grid-cols-2">
+                {m.planos.map((p) => (
+                  <CartaoPlano key={p.id} plano={p} atual={p.id === m.plano} />
+                ))}
+              </div>
+              <p className="texto-aux mt-3">
+                {v.preco_travado
+                  ? `Seu preço está travado desde a assinatura: ${formatCurrency(v.preco_assento)} por pessoa, mínimo de ${v.minimo}. Reajustes da tabela valem só para novas assinaturas.`
+                  : 'O preço por pessoa fica travado na conta quando a assinatura começa. Para mudar de plano, fale com o suporte do Nexus.'}
+                {m.termos_aceitos_em && ` Termos aceitos: versão ${m.termos_versao} em ${formatDateTime(m.termos_aceitos_em)}.`}
+              </p>
+            </section>
+          )}
+
           {/* Pagamentos */}
           <section className="cartao p-4">
             <h3 className="secao-titulo">Pagamentos registrados</h3>
@@ -268,9 +289,20 @@ export const MinhaAssinaturaView: React.FC = () => {
                 <span>Pedido enviado em {formatDateTime(pedidoAberto('assinar')!.criado_em)}. O suporte do Nexus vai combinar o pagamento com você.</span>
               </div>
             ) : (
-              <button type="button" disabled={!!ocupado} onClick={() => void assinar()} className="btn btn-primario w-full justify-center py-3 text-base">
+              <>
+              <label className="flex items-start gap-2 text-sm">
+                <input type="checkbox" checked={aceite} onChange={(e) => setAceite(e.target.checked)} className="mt-0.5" />
+                <span>
+                  Li e aceito os{' '}
+                  <a href="/termos" target="_blank" rel="noopener" className="link">Termos de uso</a> (com o{' '}
+                  <a href="/dpa" target="_blank" rel="noopener" className="link">Acordo de tratamento de dados</a>) e a{' '}
+                  <a href="/privacidade" target="_blank" rel="noopener" className="link">Política de privacidade</a>
+                </span>
+              </label>
+              <button type="button" disabled={!!ocupado || !aceite} title={aceite ? undefined : 'Marque o aceite dos termos para assinar'} onClick={() => void assinar()} className="btn btn-primario w-full justify-center py-3 text-base">
                 {regularizar ? <CreditCard /> : <Send />} {ocupado === 'assinar' ? 'Enviando…' : regularizar ? 'Quero regularizar' : 'Quero assinar'}
               </button>
+              </>
             ))}
           {s === 'ativa' && (
             <div className="flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-emerald-900">
