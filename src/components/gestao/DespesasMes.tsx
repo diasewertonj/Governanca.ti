@@ -11,6 +11,8 @@ import { ROTULO_CATEGORIA, baixarExcel, brl, paraExcelAbas } from '../../utils/f
 import { nomeContrato } from '../../utils/contratos.ts';
 import type { FichaAberta } from '../../utils/fichas.ts';
 import { useGestao } from './useGestao.ts';
+import { JanelaGastos } from './JanelaGastos.tsx';
+import type { Lancamento } from '../../utils/gestaoFinanceira.ts';
 import { CabecalhoTela, Vazio } from '../ui/Tela.tsx';
 
 const MESES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
@@ -35,6 +37,7 @@ interface Linha {
   meses: number[];
   total: number;
   ficha?: FichaAberta;
+  lancamentos: Lancamento[];
 }
 
 export const DespesasMesView: React.FC<{ abas?: React.ReactNode }> = ({ abas }) => {
@@ -43,6 +46,12 @@ export const DespesasMesView: React.FC<{ abas?: React.ReactNode }> = ({ abas }) 
   const [agrupar, setAgrupar] = useState<'plataforma' | 'tipo'>('plataforma');
   const [tipo, setTipo] = useState<CategoriaDespesa | ''>('');
   const g = useGestao(ano);
+  const [recorte, setRecorte] = useState<{ titulo: string; lancamentos: Lancamento[] }>();
+  const abrir = (l: Linha, mes?: number) =>
+    setRecorte({
+      titulo: mes === undefined ? `${l.nome} em ${ano}` : `${l.nome} · ${MESES[mes].toLowerCase()}/${String(ano).slice(2)}`,
+      lancamentos: mes === undefined ? l.lancamentos : l.lancamentos.filter((x) => x.mes === mes),
+    });
 
   const linhas = useMemo(() => {
     const mapa = new Map<string, Linha>();
@@ -55,9 +64,10 @@ export const DespesasMesView: React.FC<{ abas?: React.ReactNode }> = ({ abas }) 
       const nome = lic?.nome || (ct && nomeContrato(ct)) || at?.nome || (o.pedido ? 'Pedidos de compra' : 'Outros lançamentos');
       const ficha: FichaAberta | undefined = lic ? { tipo: 'software', id: lic.id } : ct ? { tipo: 'contrato', id: ct.id } : at ? { tipo: 'ativo', id: at.id } : undefined;
       const chave = agrupar === 'tipo' ? l.categoria : `${l.categoria}|${nome}`;
-      const lin = mapa.get(chave) || { chave, nome: agrupar === 'tipo' ? ROTULO_CATEGORIA[l.categoria] : nome, tipo: l.categoria, meses: Array(12).fill(0), total: 0, ficha: agrupar === 'tipo' ? undefined : ficha };
+      const lin: Linha = mapa.get(chave) || { chave, nome: agrupar === 'tipo' ? ROTULO_CATEGORIA[l.categoria] : nome, tipo: l.categoria, meses: Array(12).fill(0), total: 0, lancamentos: [], ficha: agrupar === 'tipo' ? undefined : ficha };
       lin.meses[l.mes] += l.valor;
       lin.total += l.valor;
+      lin.lancamentos.push(l);
       mapa.set(chave, lin);
     }
     return [...mapa.values()].sort((a, b) => b.total - a.total);
@@ -86,13 +96,16 @@ export const DespesasMesView: React.FC<{ abas?: React.ReactNode }> = ({ abas }) 
       ])
     );
 
+  const valorCurto = (v: number) => brl(v).replace('R$', '').trim();
+  const fixa: React.CSSProperties = { position: 'sticky', left: 0, background: 'var(--cor-superficie)', zIndex: 1 };
+
   return (
     <div className="space-y-3">
-      {abas}
       <CabecalhoTela
-        titulo={`Despesas por mês em ${ano}`}
-        subtitulo="Quanto a T.I. gastou em cada plataforma e tipo, mês a mês · realizado e a pagar, sem pedidos ainda sem nota"
+        titulo="Relatórios"
+        subtitulo="Quanto a T.I. gastou em cada plataforma e tipo, mês a mês · realizado e a pagar, sem pedidos ainda sem nota · clique no tipo para filtrar"
         acoes={<button type="button" onClick={excel} className="btn btn-secundario"><FileSpreadsheet /> Excel</button>}
+        abas={abas}
         filtros={
           <>
             <select aria-label="Ano" value={ano} onChange={(e) => setAno(Number(e.target.value))} className="campo campo-sm">
@@ -110,65 +123,72 @@ export const DespesasMesView: React.FC<{ abas?: React.ReactNode }> = ({ abas }) 
         <Vazio titulo={`Nenhum gasto lançado em ${ano}`} />
       ) : (
         <>
-          <div className="space-y-2">
-            <div className="flex h-3 overflow-hidden rounded-full" aria-hidden="true">
-              {porTipo.map(([t, v]) => <span key={t} style={{ width: `${(v / totalGeral) * 100}%`, background: COR_TIPO[t] }} className="border-r-2 border-white last:border-0 dark:border-slate-900" />)}
+          <div className="cartao p-4 space-y-3">
+            <div className="flex items-baseline justify-between gap-2">
+              <h3 className="secao-titulo">Gasto por tipo em {ano}</h3>
+              <span className="font-mono font-semibold">{brl(totalGeral)}</span>
+            </div>
+            <div className="flex h-2.5 gap-0.5 overflow-hidden rounded-full" aria-hidden="true">
+              {porTipo.map(([t, v]) => <span key={t} style={{ width: `${(v / totalGeral) * 100}%`, background: COR_TIPO[t] }} />)}
             </div>
             <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => setTipo('')} className={`rounded-full border px-3 py-1 text-sm ${tipo === '' ? 'border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-slate-900' : 'border-slate-200 hover:border-slate-400 dark:border-slate-700'}`}>
-                Todos · {brl(totalGeral)}
+              <button type="button" onClick={() => setTipo('')} aria-pressed={tipo === ''} className={`btn btn-sm ${tipo === '' ? 'btn-primario' : 'btn-secundario'}`}>
+                Todos
               </button>
               {porTipo.map(([t, v]) => (
-                <button key={t} type="button" onClick={() => setTipo(tipo === t ? '' : t)} className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm ${tipo === t ? 'border-slate-900 bg-slate-50 font-semibold dark:border-white dark:bg-slate-800' : 'border-slate-200 hover:border-slate-400 dark:border-slate-700'}`}>
+                <button key={t} type="button" onClick={() => setTipo(tipo === t ? '' : t)} aria-pressed={tipo === t} className={`btn btn-sm ${tipo === t ? 'btn-primario' : 'btn-secundario'}`}>
                   <span className="h-2.5 w-2.5 rounded-full" style={{ background: COR_TIPO[t] }} />
-                  {ROTULO_CATEGORIA[t]} · {brl(v)} <span className="texto-aux">{Math.round((v / totalGeral) * 100)}%</span>
+                  {ROTULO_CATEGORIA[t]} · {brl(v)} ({Math.round((v / totalGeral) * 100)}%)
                 </button>
               ))}
             </div>
           </div>
 
-          <div className="cartao overflow-x-auto">
-            <table className="w-full min-w-[960px] text-sm">
+          <div className="cartao-tabela overflow-x-auto">
+            <table className="tabela min-w-[980px]">
               <thead>
-                <tr className="bg-slate-50 dark:bg-slate-800/60">
-                  <th className="sticky left-0 bg-slate-50 px-3 py-2 text-left dark:bg-slate-800">{agrupar === 'tipo' ? 'Tipo' : 'Plataforma'}</th>
-                  {MESES.map((m) => <th key={m} className="px-2 py-2 text-right font-medium text-slate-500">{m}</th>)}
-                  <th className="px-3 py-2 text-right">Total {ano}</th>
+                <tr>
+                  <th style={fixa}>{agrupar === 'tipo' ? 'Tipo' : 'Plataforma'}</th>
+                  {MESES.map((m) => <th key={m} className="num">{m}</th>)}
+                  <th className="num">Total {ano}</th>
                 </tr>
               </thead>
               <tbody>
                 {visiveis.map((l) => (
-                  <tr key={l.chave} className="border-t border-slate-100 dark:border-slate-800">
-                    <td className="sticky left-0 max-w-[220px] bg-white px-3 py-1.5 dark:bg-slate-900">
+                  <tr key={l.chave}>
+                    <td style={fixa} className="max-w-[240px]">
                       <span className="flex items-center gap-2">
                         <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: COR_TIPO[l.tipo] }} title={ROTULO_CATEGORIA[l.tipo]} />
                         {l.ficha ? (
                           <button type="button" onClick={() => abrirFicha(l.ficha!)} className="link truncate text-left">{l.nome}</button>
                         ) : (
-                          <span className="truncate">{l.nome}</span>
+                          <button type="button" onClick={() => abrir(l)} className="link truncate text-left">{l.nome}</button>
                         )}
                       </span>
                     </td>
                     {l.meses.map((v, i) => (
-                      <td key={i} className="num px-2 py-1.5 text-right" style={v ? { background: `${COR_TIPO[l.tipo]}${Math.round(12 + (v / maxCel) * 40).toString(16).padStart(2, '0')}` } : undefined}>
-                        {v ? brl(v).replace('R$', '').trim() : <span className="text-slate-300">–</span>}
+                      <td key={i} className="num" style={v ? { background: `${COR_TIPO[l.tipo]}${Math.round(20 + (v / maxCel) * 50).toString(16).padStart(2, '0')}` } : undefined}>
+                        {v ? (
+                          <button type="button" onClick={() => abrir(l, i)} className="w-full text-right hover:underline" title="Ver os gastos do mês">{valorCurto(v)}</button>
+                        ) : (
+                          <span className="texto-aux">–</span>
+                        )}
                       </td>
                     ))}
-                    <td className="num px-3 py-1.5 text-right font-semibold">{brl(l.total)}</td>
+                    <td className="num font-semibold">{brl(l.total)}</td>
                   </tr>
                 ))}
-              </tbody>
-              <tfoot>
-                <tr className="border-t-2 border-slate-300 bg-slate-50 font-semibold dark:border-slate-600 dark:bg-slate-800/60">
-                  <td className="sticky left-0 bg-slate-50 px-3 py-2 dark:bg-slate-800">Total</td>
-                  {totMes.map((v, i) => <td key={i} className="num px-2 py-2 text-right">{v ? brl(v).replace('R$', '').trim() : '–'}</td>)}
-                  <td className="num px-3 py-2 text-right">{brl(totVis)}</td>
+                <tr className="font-semibold">
+                  <td style={fixa}>Total</td>
+                  {totMes.map((v, i) => <td key={i} className="num">{v ? valorCurto(v) : <span className="texto-aux">–</span>}</td>)}
+                  <td className="num">{brl(totVis)}</td>
                 </tr>
-              </tfoot>
+              </tbody>
             </table>
           </div>
         </>
       )}
+      {recorte && <JanelaGastos titulo={recorte.titulo} lancamentos={recorte.lancamentos} ano={ano} onFechar={() => setRecorte(undefined)} />}
     </div>
   );
 };

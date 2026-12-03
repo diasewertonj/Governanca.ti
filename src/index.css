@@ -415,6 +415,15 @@
   .barra-filtros {
     @apply flex flex-wrap items-center gap-2;
   }
+  /* Seção 48: cartões de número (Numero) se ajustam a qualquer largura, todos da mesma altura */
+  .grade-numeros {
+    @apply grid gap-2 sm:gap-3;
+    /* 2 colunas no celular (como os cartões do Início); mais colunas conforme a largura */
+    grid-template-columns: repeat(auto-fit, minmax(min(45%, 13rem), 1fr));
+  }
+  .grade-numeros > * {
+    @apply h-full;
+  }
   /* Nos filtros, seletores e datas têm a largura do conteúdo (a busca tem largura própria) */
   .barra-filtros select.campo,
   .barra-filtros input.campo:not([type='search']) {

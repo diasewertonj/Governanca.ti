@@ -328,7 +328,7 @@ function MainApp() {
             <OrcamentoGestaoView key={currentView} abaInicial={currentView === 'projecao' ? 'projecao' : 'acompanhamento'} />
           )}
           {currentView === 'patrimonio' && <ValorInventarioView />}
-          {currentView === 'relatorios' && <RelatoriosView />}
+          {currentView === 'relatorios' && <RelatoriosView key={abaPedida} abaInicial={abaPedida} />}
           {currentView === 'custos_area' && <CustosMinhaAreaView />}
           {/* Seção 31: primeiros passos e cadastros a completar, fora do Início */}
           {currentView === 'implantacao' && <ImplantacaoView onNavigate={navegar} />}

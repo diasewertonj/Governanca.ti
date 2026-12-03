@@ -142,7 +142,7 @@ export const AnalisesView: React.FC<{ aba: AbaAnalise; abas: React.ReactNode }> 
     };
     conteudo = (
       <>
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grade-numeros">
           <Numero rotulo="Pessoas" valor={String(linhasP.length)} />
           <Numero rotulo="Equipamentos com elas" valor={brl(totEq)} detalhe="valor de compra" />
           <Numero rotulo="Licenças e linhas por mês" valor={brl(totMes)} detalhe={`${brl(totMes * 12)} por ano`} />
@@ -257,7 +257,7 @@ export const AnalisesView: React.FC<{ aba: AbaAnalise; abas: React.ReactNode }> 
     };
     conteudo = (
       <>
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grade-numeros">
           <Numero rotulo="Desperdício por mês" valor={brl(d.mensalTotal)} detalhe={`${brl(d.mensalTotal * 12)} por ano`} tom={d.mensalTotal > 0 ? 'atencao' : undefined} />
           <Numero rotulo="Desligados com recurso" valor={String(d.desligados.length)} detalhe={`${brl(d.mensal.desligados)}/mês`} />
           <Numero rotulo="Assentos livres" valor={String(d.assentosLivres.reduce((s, o) => s + o.livres, 0))} detalhe={`${brl(d.mensal.assentosLivres)}/mês`} />
@@ -321,7 +321,7 @@ export const AnalisesView: React.FC<{ aba: AbaAnalise; abas: React.ReactNode }> 
     };
     conteudo = (
       <>
-        <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
+        <div className="grade-numeros">
           <Numero rotulo={`Despesas em ${f.ano}`} valor={brl(tot)} />
           <Numero rotulo="Rateado pelo uso de licenças" valor={brl(linhasA.reduce((s, a) => s + a.peloUso, 0))} />
           <Numero rotulo="Equipamentos dos setores" valor={brl(linhasA.reduce((s, a) => s + a.equipamentos, 0))} detalhe="valor de compra" />
@@ -380,7 +380,7 @@ export const AnalisesView: React.FC<{ aba: AbaAnalise; abas: React.ReactNode }> 
     };
     conteudo = (
       <>
-        <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
+        <div className="grade-numeros">
           <Numero rotulo={`Total em ${f.ano}`} valor={brl(linhasF.reduce((s, x) => s + x.total, 0))} />
           <Numero rotulo="Fornecedores" valor={String(linhasF.filter((x) => x.fornecedorId).length)} />
           <Numero rotulo="Os 5 maiores" valor={pct(linhasF.reduce((s, x) => s + x.total, 0) ? linhasF.slice(0, 5).reduce((s, x) => s + x.total, 0) / linhasF.reduce((s, x) => s + x.total, 0) : undefined)} detalhe="do total" />
@@ -444,7 +444,7 @@ export const AnalisesView: React.FC<{ aba: AbaAnalise; abas: React.ReactNode }> 
     };
     conteudo = (
       <>
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grade-numeros">
           <Numero rotulo="Equipamentos" valor={String(todas.length)} detalhe={brl(todas.reduce((s, x) => s + (x.ativo.fiscal?.valorCompra || 0), 0))} />
           <Numero rotulo="Vida útil vencida" valor={String(todas.filter((x) => x.alerta === 'vida').length)} tom={todas.some((x) => x.alerta === 'vida') ? 'atencao' : undefined} />
           <Numero rotulo={`Manutenção ≥ ${Math.round(LIMITE_MANUTENCAO * 100)}% da compra`} valor={String(todas.filter((x) => x.alerta === 'manutencao').length)} tom={todas.some((x) => x.alerta === 'manutencao') ? 'atencao' : undefined} />
@@ -507,7 +507,7 @@ export const AnalisesView: React.FC<{ aba: AbaAnalise; abas: React.ReactNode }> 
   return (
     <div className="space-y-3">
       <CabecalhoTela
-        titulo="Análises e exportações"
+        titulo="Relatórios"
         subtitulo={subtitulo}
         abas={abas}
         acoes={

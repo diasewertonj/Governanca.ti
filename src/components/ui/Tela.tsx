@@ -19,12 +19,13 @@ export const CabecalhoTela: React.FC<{
   filtros?: React.ReactNode;
 }> = ({ titulo, subtitulo, acoes, abas, filtros }) => (
   <div className="cartao p-4 space-y-3">
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <div className="min-w-0">
+    {/* Seção 48: título ocupa o espaço; as ações ficam juntas à direita e, sem espaço, descem inteiras */}
+    <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+      <div className="min-w-0 flex-[1_1_18rem]">
         <h2 className="tela-titulo">{titulo}</h2>
         {subtitulo && <p className="tela-subtitulo">{subtitulo}</p>}
       </div>
-      {acoes && <div className="flex flex-wrap items-center gap-2 sm:justify-end">{acoes}</div>}
+      {acoes && <div className="flex max-w-full flex-wrap items-center gap-2">{acoes}</div>}
     </div>
     {abas && <div>{abas}</div>}
     {filtros && <div className="barra-filtros">{filtros}</div>}
