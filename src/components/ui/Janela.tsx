@@ -10,6 +10,7 @@
  */
 import React from 'react';
 import { X } from 'lucide-react';
+import { IconeDado, iconeDoDado } from './iconesDado.ts';
 import { BotaoVoltar, Caminho, useNivelNavegacao } from './navegacao.tsx';
 import { useFocoJanela } from './foco.ts';
 
@@ -105,7 +106,10 @@ export const DadoLinha: React.FC<{ rotulo: string; children?: React.ReactNode; l
   if (naoMostrar || children === null || children === undefined || children === '' || children === '—' || children === false) return null;
   return (
     <div className={`flex min-w-0 items-baseline gap-2 ${largo ? 'sm:col-span-full' : ''}`}>
-      <dt className="texto-aux w-32 shrink-0">{rotulo}</dt>
+      <dt className="texto-aux inline-flex w-40 shrink-0 items-baseline gap-1.5 leading-tight">
+        <IconeDado rotulo={rotulo} className="h-3.5 w-3.5 shrink-0 translate-y-0.5 text-slate-400" />
+        <span>{rotulo}</span>
+      </dt>
       <dd className="min-w-0 break-words text-slate-900">{children}</dd>
     </div>
   );
@@ -125,9 +129,16 @@ export const Dado: React.FC<{ rotulo: string; children?: React.ReactNode; classN
   const vazio = children === null || children === undefined || children === '' || children === '—' || children === false;
   if (vazio && !mostrarVazio) return null;
   return (
-    <div className={`min-w-0 ${className}`}>
-      <dt className="texto-aux">{rotulo}</dt>
-      <dd className="font-semibold break-words text-slate-900">{vazio ? '—' : children}</dd>
+    <div className={`flex min-w-0 items-start gap-2.5 ${className}`}>
+      {iconeDoDado(rotulo) && (
+        <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-500" aria-hidden="true">
+          <IconeDado rotulo={rotulo} className="h-3.5 w-3.5" />
+        </span>
+      )}
+      <div className="min-w-0 flex-1">
+        <dt className="texto-aux">{rotulo}</dt>
+        <dd className="font-semibold break-words text-slate-900">{vazio ? '—' : children}</dd>
+      </div>
     </div>
   );
 };

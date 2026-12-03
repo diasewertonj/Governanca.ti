@@ -347,7 +347,7 @@ export const SettingsView: React.FC<{ abaInicial?: string }> = ({ abaInicial }) 
             <form onSubmit={handleSaveCompanySettings} className="space-y-4">
               {activeTab === 'empresa' && (
                 <>
-                  <div className="cartao p-4">
+                  <div className="cartao p-3 sm:p-4">
                     {secao('Identificação jurídica', 'Aparece no cabeçalho dos termos e nas etiquetas')}
                     <div className="grid grid-cols-1 gap-4 md:grid-cols-3 xl:grid-cols-4">
                       <div className="md:col-span-2 xl:col-span-2">
@@ -366,7 +366,7 @@ export const SettingsView: React.FC<{ abaInicial?: string }> = ({ abaInicial }) 
                     </div>
                   </div>
 
-                  <div className="cartao p-4">
+                  <div className="cartao p-3 sm:p-4">
                     {secao('Endereço')}
                     <div className="grid grid-cols-1 gap-4 md:grid-cols-3 xl:grid-cols-4">
                       <div className="md:col-span-3 xl:col-span-2">
@@ -384,7 +384,7 @@ export const SettingsView: React.FC<{ abaInicial?: string }> = ({ abaInicial }) 
                     </div>
                   </div>
 
-                  <div className="cartao p-4">
+                  <div className="cartao p-3 sm:p-4">
                     {secao('Contatos da T.I.')}
                     <div className="grid grid-cols-1 gap-4 md:grid-cols-3 xl:grid-cols-4">
                       <div className="md:col-span-2">
@@ -444,7 +444,7 @@ export const SettingsView: React.FC<{ abaInicial?: string }> = ({ abaInicial }) 
                   </div>
 
                   {/* Fase 7: logo — aparece no cabeçalho do sistema. Seção 29: arquivo ou link https */}
-                  <div className="cartao p-4">
+                  <div className="cartao p-3 sm:p-4">
                     {secao('Logo', 'Aparece no cabeçalho do sistema e na tela de entrada')}
                     <div className="grid grid-cols-1 items-end gap-4 md:grid-cols-3 xl:grid-cols-4">
                       <div className="md:col-span-2 xl:col-span-2 space-y-2">
@@ -511,7 +511,7 @@ export const SettingsView: React.FC<{ abaInicial?: string }> = ({ abaInicial }) 
                       ['Recibo de devolução', docDevolucao, setDocDevolucao, 'Texto legal do termo de devolução e baixa patrimonial', textoTermoDevolucao, setTextoTermoDevolucao],
                     ] as const
                   ).map(([nome, doc, setDoc, rotuloTexto, texto, setTexto]) => (
-                    <div key={nome} className="cartao p-4">
+                    <div key={nome} className="cartao p-3 sm:p-4">
                       {secao(nome)}
                       <div className="grid grid-cols-1 gap-4 md:grid-cols-3 xl:grid-cols-4">
                         {(
@@ -566,7 +566,7 @@ export const SettingsView: React.FC<{ abaInicial?: string }> = ({ abaInicial }) 
                   ))}
 
                   {/* 9.5: quais itens geram "Termo desatualizado" ao entregar ou devolver */}
-                  <div className="cartao p-4">
+                  <div className="cartao p-3 sm:p-4">
                     {secao(
                       'O que exige termo de responsabilidade',
                       "Ao entregar ou devolver um desses itens fora de uma admissão/desligamento, a ficha da pessoa e o Precisa de atenção mostram 'Termo desatualizado'. Acessórios (mouse, cabo) não geram pendência."
@@ -600,7 +600,7 @@ export const SettingsView: React.FC<{ abaInicial?: string }> = ({ abaInicial }) 
           {activeTab === 'financeiro' && (
             <div className="space-y-4">
               <FinanceiroSettings />
-              <div className="cartao p-4">
+              <div className="cartao p-3 sm:p-4">
                 {secao('Tempo de troca', 'Anos até o equipamento entrar na previsão de troca, por tipo. Vale para a ficha do equipamento, a previsão do ano seguinte e o valor do inventário. Salve pela barra de alterações.')}
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
                   {(Object.keys(VIDA_UTIL_PADRAO) as (keyof typeof VIDA_UTIL_PADRAO)[]).map((g) => (
@@ -626,7 +626,7 @@ export const SettingsView: React.FC<{ abaInicial?: string }> = ({ abaInicial }) 
           {/* CAMPOS PERSONALIZADOS POR CATEGORIA */}
           {activeTab === 'campos' && (
             <>
-              <form onSubmit={handleAddCustomField} className="cartao p-4">
+              <form onSubmit={handleAddCustomField} className="cartao p-3 sm:p-4">
                 {secao('Novo campo')}
                 <div className="grid grid-cols-1 items-end gap-4 md:grid-cols-4">
                   <div>
@@ -657,7 +657,7 @@ export const SettingsView: React.FC<{ abaInicial?: string }> = ({ abaInicial }) 
                 </div>
               </form>
 
-              <div className="cartao space-y-4 p-4">
+              <div className="cartao space-y-3 p-3 sm:space-y-4 sm:p-4">
                 <h3 className="secao-titulo">Campos criados</h3>
                 {settings.camposPersonalizados.length === 0 && <p className="texto-aux">Nenhum campo criado.</p>}
                 {(Object.keys(ROTULO_CATEGORIA) as AssetCategory[]).map((cat) => {
@@ -699,7 +699,7 @@ export const SettingsView: React.FC<{ abaInicial?: string }> = ({ abaInicial }) 
 
           {/* CONEXÃO COM O BANCO DE DADOS */}
           {activeTab === 'banco' && (
-            <div className="cartao space-y-4 p-4">
+            <div className="cartao space-y-3 p-3 sm:space-y-4 sm:p-4">
               <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
                 <h3 className="secao-titulo flex items-center gap-2">
                   <Database className="ico text-emerald-600" />

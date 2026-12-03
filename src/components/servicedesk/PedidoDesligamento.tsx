@@ -3,6 +3,7 @@ import { Key, Laptop, UserMinus } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import type { Ticket } from '../../types/index.ts';
 import { formatDate } from '../../utils/formatters.ts';
+import { IconeDado } from '../ui/iconesDado.ts';
 
 /**
  * Ajustes do desligamento: o "Pedido do RH" organizado (no lugar do texto
@@ -18,10 +19,13 @@ export const PedidoDesligamento: React.FC<{ ticket: Ticket }> = ({ ticket }) => 
   const equipamentos = pessoa ? assets.filter((a) => a.custodianteId === pessoa.id) : [];
   const softwares = pessoa ? licenses.filter((l) => l.colaboradoresIds.includes(pessoa.id)) : [];
   const linha = (rotulo: string, valor: React.ReactNode) => (
-    <div className="grid grid-cols-[7rem_minmax(0,1fr)] gap-2">
-      <span className="text-slate-500">{rotulo}</span>
-      <span className="text-slate-900 break-words">{valor}</span>
-    </div>
+      <div className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-2">
+        <span className="inline-flex items-center gap-1.5 text-slate-500">
+          <IconeDado rotulo={rotulo} />
+          {rotulo}
+        </span>
+        <span className="text-slate-900 break-words">{valor}</span>
+      </div>
   );
 
   return (

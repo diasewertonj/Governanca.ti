@@ -1,10 +1,11 @@
 import React from 'react';
-import { ArrowLeftRight, FileText, UserMinus, UserPlus } from 'lucide-react';
+import { ArrowLeftRight } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import { formatDate } from '../../utils/formatters.ts';
 import { termoAberto } from '../../utils/termos.ts';
 import { progresso } from '../../utils/processos.ts';
 import { CabecalhoTela, Vazio } from '../ui/Tela.tsx';
+import { Numero } from '../gestao/pecas.tsx';
 
 /**
  * Fase 7: Início do RH. Mostra o que está em andamento (admissões e
@@ -32,12 +33,6 @@ export const RhInicioView: React.FC<{ onNavigate: (view: string) => void }> = ({
         ? `Último dia ${formatDate(t.offboarding.dataDesligamento)}`
         : '';
 
-  const cartoes = [
-    { rotulo: 'Admissões em andamento', valor: admissoes.length, Icone: UserPlus },
-    { rotulo: 'Desligamentos em andamento', valor: desligamentos.length, Icone: UserMinus },
-    { rotulo: 'Termos sem assinatura', valor: termosPendentes.length, Icone: FileText },
-  ];
-
   return (
     <div className="space-y-4">
       <CabecalhoTela
@@ -50,18 +45,17 @@ export const RhInicioView: React.FC<{ onNavigate: (view: string) => void }> = ({
         }
       />
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        {cartoes.map(({ rotulo, valor, Icone }) => (
-          <div key={rotulo} className="cartao p-4 flex items-center gap-3">
-            <Icone className="ico-lg text-slate-500" aria-hidden="true" />
-            <div>
-              <p className="texto-aux">{rotulo}</p>
-              <p className="text-2xl font-semibold text-slate-900">{valor}</p>
-            </div>
-          </div>
-        ))}
+      {/* Seção 50: contadores no mesmo padrão compacto do Início da T.I. */}
+      <div className="grade-numeros">
+        <Numero rotulo="Admissões em andamento" valor={String(admissoes.length)} onAbrir={() => onNavigate('rh_processes')} />
+        <Numero rotulo="Desligamentos em andamento" valor={String(desligamentos.length)} onAbrir={() => onNavigate('rh_processes')} />
+        <Numero
+          rotulo="Termos sem assinatura"
+          valor={String(termosPendentes.length)}
+          tom={termosPendentes.length ? 'atencao' : undefined}
+          onAbrir={() => document.getElementById('rh-termos')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+        />
       </div>
-
       <section className="space-y-2">
         <h3 className="secao-titulo">Processos em andamento</h3>
         {emAndamento.length === 0 ? (
@@ -76,7 +70,7 @@ export const RhInicioView: React.FC<{ onNavigate: (view: string) => void }> = ({
                   <button
                     type="button"
                     onClick={() => setSelectedTicketIdForDetail(t.id)}
-                    className="cartao w-full text-left p-4 hover:border-blue-300 transition-colors flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4"
+                    className="cartao w-full text-left p-3 hover:border-blue-300 transition-colors flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4"
                   >
                     <span className={`selo self-start ${t.tipo === 'onboarding' ? 'selo-info' : 'selo-atencao'}`}>
                       {t.tipo === 'onboarding' ? 'Admissão' : 'Desligamento'}
@@ -110,7 +104,7 @@ export const RhInicioView: React.FC<{ onNavigate: (view: string) => void }> = ({
         )}
       </section>
 
-      <section className="space-y-2">
+      <section id="rh-termos" className="scroll-mt-4 space-y-2">
         <h3 className="secao-titulo">Termos sem assinatura</h3>
         {termosPendentes.length === 0 ? (
           <Vazio>Todos os termos estão assinados.</Vazio>
@@ -121,7 +115,7 @@ export const RhInicioView: React.FC<{ onNavigate: (view: string) => void }> = ({
                 <button
                   type="button"
                   onClick={() => setSelectedTermForPrint(t)}
-                  className="cartao w-full text-left p-4 hover:border-blue-300 flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-4"
+                  className="cartao w-full text-left p-3 hover:border-blue-300 flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-4"
                 >
                   <span className="flex-1 min-w-0">
                     <span className="block font-semibold text-slate-900 truncate">{t.colaboradorNome}</span>

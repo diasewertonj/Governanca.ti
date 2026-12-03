@@ -16,6 +16,7 @@ import { chamadoEncerrado } from '../../utils/atendimento.ts';
 import { Janela, Dado } from '../ui/Janela.tsx';
 import { Abas, type ItemAba } from '../ui/Abas.tsx';
 import { Busca, Vazio } from '../ui/Tela.tsx';
+import { CartaoInfo, GradeInfo } from '../ui/CartaoInfo.tsx';
 import type { DadosPagamento, EventoLicenca, SoftwareLicense } from '../../types/index.ts';
 
 interface Software360ModalProps {
@@ -476,6 +477,32 @@ export const Software360Modal: React.FC<Software360ModalProps> = ({ softwareId, 
             </p>
           )}
 
+          {/* Seção 50: o principal em cartões (mesmo padrão do topo do chamado) */}
+          <GradeInfo>
+            <CartaoInfo
+              rotulo="Assentos em uso"
+              tom={license.assentosTotais > 0 && license.assentosAlocados >= license.assentosTotais ? 'problema' : license.assentosTotais > 0 && license.assentosAlocados / license.assentosTotais >= 0.85 ? 'atencao' : undefined}
+            >
+              <button type="button" onClick={() => setAba('pessoas')} className="link text-left">
+                {license.assentosAlocados} de {license.assentosTotais}
+              </button>
+            </CartaoInfo>
+            {responsavel && <CartaoInfo rotulo="Responsável">{responsavel.nome}</CartaoInfo>}
+            <CartaoInfo rotulo="Fornecedor">{nomeFornecedor || license.fabricante || 'Não informado'}</CartaoInfo>
+            {isTI && fonte.valor > 0 && (
+              <CartaoInfo rotulo="Valor">
+                {formatCurrency(fonte.valor)}
+                {fonte.periodicidade === 'anual' ? '/ano' : fonte.periodicidade === 'unico' ? ' (único)' : '/mês'}
+              </CartaoInfo>
+            )}
+            {fonte.renovacao && (
+              <CartaoInfo rotulo={fonte.forma === 'contrato' ? 'Fim do contrato' : 'Renovação'}>
+                {formatDate(fonte.renovacao)}
+                {limite && <span className="block texto-aux font-normal">cancelar até {formatDate(limite)}</span>}
+              </CartaoInfo>
+            )}
+          </GradeInfo>
+
           <section className="cartao space-y-3 p-4">
             <h3 className="secao-titulo">Dados do software</h3>
             <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -483,13 +510,11 @@ export const Software360Modal: React.FC<Software360ModalProps> = ({ softwareId, 
                 <span className={`selo ${ativa ? 'selo-ok' : 'selo-neutro'}`}>{ativa ? 'Ativa' : 'Inativa'}</span>
               </Dado>
               <Dado rotulo="Fabricante">{license.fabricante || '—'}</Dado>
-              <Dado rotulo="Fornecedor">{nomeFornecedor || '—'}</Dado>
               {isTI && (
                 <Dado rotulo="Chave / ID do contrato">
                   {license.chaveContrato ? <span className="font-mono break-all">{license.chaveContrato}</span> : '—'}
                 </Dado>
               )}
-              {responsavel && <Dado rotulo="Responsável">{responsavel.nome}</Dado>}
               {license.urlPainel && (
                 <Dado rotulo="Painel de administração">
                   <a href={license.urlPainel} target="_blank" rel="noreferrer" className="link inline-flex items-center gap-1">

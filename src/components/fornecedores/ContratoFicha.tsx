@@ -27,6 +27,7 @@ import { CampoMoeda } from '../ui/Campos.tsx';
 import { DadoLinha, Janela } from '../ui/Janela.tsx';
 import { Abas, type ItemAba } from '../ui/Abas.tsx';
 import { Vazio } from '../ui/Tela.tsx';
+import { CartaoInfo, GradeInfo } from '../ui/CartaoInfo.tsx';
 
 type AbaFicha = 'resumo' | 'itens' | 'linhas' | 'faturas' | 'anexos' | 'historico';
 
@@ -50,7 +51,7 @@ export const SeloContrato: React.FC<{ contrato: Pick<Contrato, 'inicio' | 'fim' 
 const SecaoResumo: React.FC<{ titulo: string; children: React.ReactNode }> = ({ titulo, children }) => (
   <div className="resumo-bloco space-y-2">
     <h3 className="secao-titulo">{titulo}</h3>
-    <dl className="grid gap-x-6 gap-y-1 sm:grid-cols-2 xl:grid-cols-3">{children}</dl>
+    <dl className="grade-dados">{children}</dl>
   </div>
 );
 
@@ -311,25 +312,9 @@ export const ContratoFicha: React.FC<{ contratoId: string; onClose: () => void }
               </p>
             )}
 
-            {contrato.fim && (
-              <div className="cartao flex flex-wrap items-center justify-between gap-2 px-4 py-3">
-                <span className="inline-flex flex-wrap items-center gap-2 text-slate-700">
-                  Vigência <span className="num font-semibold text-slate-900">{formatDate(contrato.inicio)} a {formatDate(contrato.fim)}</span>
-                  <SeloContrato contrato={contrato} />
-                  {limiteCancelar && !encerrado && (
-                    <>
-                      {' '}
-                      · cancelar até <span className="num font-semibold text-slate-900">{formatDate(limiteCancelar)}</span>
-                    </>
-                  )}
-                </span>
-                <LembreteContrato contrato={contrato} />
-              </div>
-            )}
-
-            <section className="cartao space-y-4 p-4">
-            <SecaoResumo titulo="Contrato">
-              <DadoLinha rotulo="Fornecedor">
+            {/* Seção 50: fornecedor, valor, vigência e responsável em cartões (mesmo padrão do topo do chamado) */}
+            <GradeInfo>
+              <CartaoInfo rotulo="Fornecedor">
                 {fornecedor ? (
                   <button type="button" onClick={() => abrirFicha({ tipo: 'fornecedor', id: fornecedor.id })} className="link text-left">
                     {fornecedor.nome}
@@ -337,18 +322,31 @@ export const ContratoFicha: React.FC<{ contratoId: string; onClose: () => void }
                 ) : (
                   'Fornecedor não encontrado'
                 )}
-              </DadoLinha>
-              <DadoLinha rotulo="Tipo">{ROTULO_TIPO_CONTRATO[contrato.tipo]}</DadoLinha>
-              <DadoLinha rotulo="Número">{contrato.numero ? <span className="font-mono">{contrato.numero}</span> : undefined}</DadoLinha>
-              <DadoLinha rotulo="Vigência" naoMostrar={!!contrato.fim}>
-                <span className="inline-flex flex-wrap items-center gap-2">
+              </CartaoInfo>
+              <CartaoInfo rotulo="Valor">
+                {formatCurrency(contrato.valor)}
+                <span className="block texto-aux font-normal">{ROTULO_PERIODICIDADE[contrato.periodicidade]}</span>
+              </CartaoInfo>
+              <CartaoInfo rotulo="Vigência">
+                <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
                   {formatDate(contrato.inicio)} a {contrato.fim ? formatDate(contrato.fim) : 'sem data de fim'}
                   <SeloContrato contrato={contrato} />
                 </span>
-              </DadoLinha>
-              <DadoLinha rotulo="Valor">
-                <span className="num">{formatCurrency(contrato.valor)}</span> · {ROTULO_PERIODICIDADE[contrato.periodicidade]}
-              </DadoLinha>
+                {limiteCancelar && !encerrado && <span className="block texto-aux font-normal">cancelar até {formatDate(limiteCancelar)}</span>}
+                {contrato.fim && <LembreteContrato contrato={contrato} />}
+              </CartaoInfo>
+              {responsavel && (
+                <CartaoInfo rotulo="Responsável interno">
+                  <button type="button" onClick={() => abrirFicha({ tipo: 'colaborador', id: responsavel.id })} className="link text-left">
+                    {responsavel.nome}
+                  </button>
+                </CartaoInfo>
+              )}
+            </GradeInfo>
+            <section className="cartao space-y-4 p-4">
+            <SecaoResumo titulo="Contrato">
+              <DadoLinha rotulo="Tipo">{ROTULO_TIPO_CONTRATO[contrato.tipo]}</DadoLinha>
+              <DadoLinha rotulo="Número">{contrato.numero ? <span className="font-mono">{contrato.numero}</span> : undefined}</DadoLinha>
               <DadoLinha rotulo="Itens cobertos">
                 {contrato.itens.length > 0 ? (
                   <button type="button" onClick={() => setAba('itens')} className="link text-left">
@@ -358,13 +356,6 @@ export const ContratoFicha: React.FC<{ contratoId: string; onClose: () => void }
               </DadoLinha>
               <DadoLinha rotulo="Categoria da despesa">{ROTULO_CATEGORIA[contrato.categoriaDespesa || CATEGORIA_DO_TIPO[contrato.tipo]]}</DadoLinha>
               <DadoLinha rotulo="Setor">{contrato.centroCusto || undefined}</DadoLinha>
-              <DadoLinha rotulo="Responsável interno">
-                {responsavel ? (
-                  <button type="button" onClick={() => abrirFicha({ tipo: 'colaborador', id: responsavel.id })} className="link text-left">
-                    {responsavel.nome}
-                  </button>
-                ) : undefined}
-              </DadoLinha>
               {(TIPOS_COM_UNIDADE.includes(contrato.tipo) || contrato.unidadeId) && (
                 <DadoLinha rotulo="Unidade">{unidade ? `${unidade.nome}${unidade.cidade ? ` · ${unidade.cidade}` : ''}` : undefined}</DadoLinha>
               )}

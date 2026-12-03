@@ -37,10 +37,6 @@ import {
   UserPlus,
   ShieldCheck,
   Paperclip,
-  User,
-  Clock,
-  Laptop,
-  type LucideIcon,
 } from 'lucide-react';
 
 /** Prazo no cabeçalho: texto curto e cor (amarelo vence logo, vermelho atrasado, verde cumprido) */
@@ -55,10 +51,9 @@ const COR_PRAZO: Record<EstadoSla, string> = {
 import { confirmar } from '../ui/dialogo.tsx';
 import { BotaoVoltar, Caminho, useNivelNavegacao } from '../ui/navegacao.tsx';
 import { useFocoJanela } from '../ui/foco.ts';
+import { CartaoInfo, GradeInfo } from '../ui/CartaoInfo.tsx';
 
 /** Seção 49: ícone e cor de cada cartão do topo (alerta manda na cor) */
-const ICONE_CELULA: Record<string, LucideIcon> = { Solicitante: User, Técnico: UserCheck, Prazo: Clock, Previsão: Clock, Item: Laptop };
-const COR_CELULA: Record<string, string> = { Solicitante: '#db2777', Técnico: '#2563eb', Prazo: '#4f46e5', Previsão: '#4f46e5', Item: '#ea580c' };
 
 interface TicketDetailModalProps {
   ticketId: string;
@@ -681,27 +676,14 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
             </div>
           )}
           {/* Seção 49: solicitante, técnico, prazo e item em cartões separados (mesmo padrão do Início) */}
-          <div className={`mt-3 grid gap-2 ${celulas.length > 1 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'} ${celulas.length > 2 ? 'lg:grid-cols-3' : ''} ${celulas.length > 3 ? 'xl:grid-cols-4' : ''}`}>
-            {celulas.map((c) => {
-              const Icone = ICONE_CELULA[c.rotulo] || Laptop;
-              const cor = c.tom === 'problema' ? '#dc2626' : c.tom === 'atencao' ? '#d97706' : c.tom === 'ok' ? '#059669' : COR_CELULA[c.rotulo] || '#64748b';
-              return (
-                <div
-                  key={c.rotulo}
-                  className="flex min-w-0 items-start gap-2.5 rounded-xl border px-3 py-2.5"
-                  style={{ background: c.tom ? `var(--${c.tom}-fundo)` : 'var(--cor-superficie)', borderColor: c.tom ? `var(--${c.tom}-borda)` : 'var(--cor-borda)' }}
-                >
-                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-white" style={{ background: cor }} aria-hidden="true">
-                    <Icone className="h-4 w-4" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="texto-aux leading-tight">{c.rotulo}</p>
-                    <div className="min-w-0 break-words">{c.conteudo}</div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>          {/* Ações da T.I. numa linha: assumir/transferir, situação e registrar solução */}
+          <GradeInfo className="mt-3">
+            {celulas.map((c) => (
+              <CartaoInfo key={c.rotulo} rotulo={c.rotulo} tom={c.tom}>
+                {c.conteudo}
+              </CartaoInfo>
+            ))}
+          </GradeInfo>
+          {/* Ações da T.I. numa linha: assumir/transferir, situação e registrar solução */}
           {isTI && !encerrado && (
             <div className="mt-2 flex flex-wrap items-center gap-2">
               {podeAssumir ? null : transferindo || rascTecnico !== null ? (

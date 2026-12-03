@@ -17,6 +17,7 @@ import { confirmar } from '../ui/dialogo.tsx';
 import { Dado, Janela } from '../ui/Janela.tsx';
 import { Abas, type ItemAba } from '../ui/Abas.tsx';
 import { Vazio } from '../ui/Tela.tsx';
+import { CartaoInfo, GradeInfo } from '../ui/CartaoInfo.tsx';
 
 type AbaFicha = 'resumo' | 'contratos' | 'softwares' | 'equipamentos' | 'faturas';
 
@@ -165,11 +166,18 @@ export const FornecedorFicha: React.FC<{ fornecedorId: string; onClose: () => vo
 
         {aba === 'resumo' && (
           <>
+            {/* Seção 50: o principal em cartões (mesmo padrão do topo do chamado) */}
+            <GradeInfo>
+              <CartaoInfo rotulo="Custo mensal hoje">{formatCurrency(totalMensal)}</CartaoInfo>
+              <CartaoInfo rotulo="Contato">
+                {fornecedor.contato || fornecedor.telefone || fornecedor.email || 'Sem contato informado'}
+                {fornecedor.contato && fornecedor.telefone && <span className="block texto-aux font-normal">{fornecedor.telefone}</span>}
+              </CartaoInfo>
+              {fornecedor.cnpj && <CartaoInfo rotulo="CNPJ"><span className="font-mono">{fornecedor.cnpj}</span></CartaoInfo>}
+            </GradeInfo>
             <section className="cartao space-y-3 p-4">
               <h3 className="secao-titulo">Cadastro</h3>
               <dl className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2 xl:grid-cols-4">
-                <Dado rotulo="CNPJ">{fornecedor.cnpj ? <span className="font-mono">{fornecedor.cnpj}</span> : undefined}</Dado>
-                <Dado rotulo="Contato">{fornecedor.contato || undefined}</Dado>
                 <Dado rotulo="Telefone">{fornecedor.telefone || undefined}</Dado>
                 <Dado rotulo="E-mail">
                   {fornecedor.email ? (
@@ -198,8 +206,7 @@ export const FornecedorFicha: React.FC<{ fornecedorId: string; onClose: () => vo
 
             <section className="cartao space-y-3 p-4">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h3 className="secao-titulo">Custo mensal hoje</h3>
-                <span className="num font-semibold text-slate-900">{formatCurrency(totalMensal)}</span>
+                <h3 className="secao-titulo">De onde vem o custo mensal</h3>
               </div>
               {custoMensal.length === 0 ? (
                 <p className="texto-aux">Nenhum contrato vigente nem software com cobrança própria deste fornecedor.</p>
