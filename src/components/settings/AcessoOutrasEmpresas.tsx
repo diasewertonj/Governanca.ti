@@ -116,7 +116,7 @@ export const AcessoOutrasEmpresas: React.FC<{ colaboradorId: string; nome: strin
                       value={a.papel}
                       onChange={(e) => mudarPapel(a, e.target.value as UserRole)}
                       disabled={salvando}
-                      aria-label={`Papel de ${nome} em ${a.empresaNome}`}
+                      aria-label={`Perfil de acesso de ${nome} em ${a.empresaNome}`}
                       className="campo campo-sm w-auto"
                     >
                       {PAPEIS.map((p) => (
@@ -151,7 +151,7 @@ export const AcessoOutrasEmpresas: React.FC<{ colaboradorId: string; nome: strin
               </div>
               <div>
                 <label htmlFor={`acesso-papel-${colaboradorId}`} className="rotulo">
-                  Papel nessa empresa
+                  Perfil de acesso nessa empresa
                 </label>
                 <select id={`acesso-papel-${colaboradorId}`} value={papelNovo} onChange={(e) => setPapelNovo(e.target.value as UserRole)} className="campo campo-sm">
                   {PAPEIS.map((p) => (

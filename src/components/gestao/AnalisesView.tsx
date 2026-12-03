@@ -32,7 +32,7 @@ export const ABAS_ANALISE: { id: AbaAnalise; rotulo: string }[] = [
   { id: 'pessoas', rotulo: 'Custo por pessoa' },
   { id: 'desperdicio', rotulo: 'Desperdício' },
   // Seção 27: o custo oficial por área (rateio + departamento) está em Exportações; aqui é a estimativa pelo uso
-  { id: 'areas', rotulo: 'Custo por área (estimativa pelo uso)' },
+  { id: 'areas', rotulo: 'Custo por setor (estimativa pelo uso)' },
   { id: 'fornecedores', rotulo: 'Fornecedores' },
   { id: 'equipamentos', rotulo: 'Equipamentos' },
 ];
@@ -90,7 +90,7 @@ export const AnalisesView: React.FC<{ aba: AbaAnalise; abas: React.ReactNode }> 
   const usa = (k: keyof Filtros) => USA[aba].includes(k);
 
   const pessoasPorId = useMemo(() => new Map(employees.map((e) => [e.id, e])), [employees]);
-  const nomeArea = (id?: string) => departments.find((d) => d.id === id)?.nome || 'Sem área';
+  const nomeArea = (id?: string) => departments.find((d) => d.id === id)?.nome || 'Sem setor';
   const nomeForn = (id?: string) => fornecedores.find((x) => x.id === id)?.nome || 'Sem fornecedor';
   const cargos = useMemo(() => [...new Set(employees.map((e) => e.cargo?.trim()).filter(Boolean))].sort(), [employees]);
 
@@ -114,7 +114,7 @@ export const AnalisesView: React.FC<{ aba: AbaAnalise; abas: React.ReactNode }> 
 
   // Etiquetas dos filtros ligados (só os que valem nesta análise)
   const etiquetas: { rotulo: string; limpar: () => void }[] = [];
-  if (usa('area') && f.area) etiquetas.push({ rotulo: `Área: ${nomeArea(f.area)}`, limpar: () => muda('area', '') });
+  if (usa('area') && f.area) etiquetas.push({ rotulo: `Setor: ${nomeArea(f.area)}`, limpar: () => muda('area', '') });
   if (usa('cargo') && f.cargo) etiquetas.push({ rotulo: `Cargo: ${f.cargo}`, limpar: () => muda('cargo', '') });
   if (usa('situacao') && f.situacao !== INICIAIS.situacao) etiquetas.push({ rotulo: ROTULO_SITUACAO[f.situacao], limpar: () => muda('situacao', INICIAIS.situacao) });
   if (usa('fornecedor') && f.fornecedor) etiquetas.push({ rotulo: `Fornecedor: ${nomeForn(f.fornecedor)}`, limpar: () => muda('fornecedor', '') });
@@ -136,7 +136,7 @@ export const AnalisesView: React.FC<{ aba: AbaAnalise; abas: React.ReactNode }> 
     const totMes = linhasP.reduce((s, l) => s + l.mensalTotal, 0);
     exportar = {
       nome: 'custo-por-pessoa',
-      cab: ['Pessoa', 'Área', 'Cargo', 'Situação', 'Equipamentos (qtd)', 'Equipamentos (valor de compra)', 'Licenças (qtd)', 'Licenças por mês', 'Linhas por mês', 'Total por mês'],
+      cab: ['Pessoa', 'Setor', 'Cargo', 'Situação', 'Equipamentos (qtd)', 'Equipamentos (valor de compra)', 'Licenças (qtd)', 'Licenças por mês', 'Linhas por mês', 'Total por mês'],
       linhas: linhasP.map((l) => [l.pessoa.nome, nomeArea(l.pessoa.setorId), l.pessoa.cargo, l.pessoa.status, l.equipamentos.length, l.valorEquipamentos, l.licencas.length, l.mensalLicencas, l.mensalLinhas, l.mensalTotal]),
     };
     conteudo = (
@@ -168,7 +168,7 @@ export const AnalisesView: React.FC<{ aba: AbaAnalise; abas: React.ReactNode }> 
               <thead>
                 <tr>
                   <th>Pessoa</th>
-                  <th>Área · cargo</th>
+                  <th>Setor · cargo</th>
                   <th>Equipamentos</th>
                   <th>Licenças</th>
                   <th className="num">Linha/mês</th>
@@ -182,7 +182,7 @@ export const AnalisesView: React.FC<{ aba: AbaAnalise; abas: React.ReactNode }> 
                       <LinkFicha className="" ficha={{ tipo: 'colaborador', id: l.pessoa.id }}>{l.pessoa.nome}</LinkFicha>
                       {l.pessoa.status === 'desligado' && <span className="selo selo-problema ml-2">Desligado</span>}
                     </td>
-                    <td data-label="Área · cargo">{nomeArea(l.pessoa.setorId)} · {l.pessoa.cargo || '—'}</td>
+                    <td data-label="Setor · cargo">{nomeArea(l.pessoa.setorId)} · {l.pessoa.cargo || '—'}</td>
                     <td data-label="Equipamentos">
                       {l.equipamentos.length ? (
                         <>
@@ -298,19 +298,19 @@ export const AnalisesView: React.FC<{ aba: AbaAnalise; abas: React.ReactNode }> 
             ))}
           </Bloco>
         </div>
-        {f.area && <p className="texto-aux">Com área: desligados e equipamentos são filtrados pela área; licenças e linhas sem pessoa valem para a empresa toda.</p>}
+        {f.area && <p className="texto-aux">Com setor: desligados e equipamentos são filtrados pelo setor; licenças e linhas sem pessoa valem para a empresa toda.</p>}
       </>
     );
   }
 
   if (aba === 'areas') {
-    subtitulo = `Pago + a pagar em ${f.ano}; licenças (e contratos que pagam licenças) vão para a área de quem tem o assento`;
+    subtitulo = `Pago + a pagar em ${f.ano}; licenças (e contratos que pagam licenças) vão para o setor de quem tem o assento`;
     const linhasA = custoPorAreaPeloUso(lancs, { pessoas: employees, ativos: assets, licencas: licenses, contratos }).filter((a) => !f.area || a.area === f.area);
     const maior = Math.max(0, ...linhasA.map((a) => a.despesas));
     const tot = linhasA.reduce((s, a) => s + a.despesas, 0);
     exportar = {
       nome: `custo-por-area-${f.ano}`,
-      cab: ['Área', 'Despesas', 'Pelo uso de licenças', 'Pessoas', 'Por pessoa', 'Equipamentos (valor de compra)'],
+      cab: ['Setor', 'Despesas', 'Pelo uso de licenças', 'Pessoas', 'Por pessoa', 'Equipamentos (valor de compra)'],
       linhas: linhasA.map((a) => [nomeArea(a.area), a.despesas, a.peloUso, a.pessoas, a.porPessoa, a.equipamentos]),
     };
     conteudo = (
@@ -318,7 +318,7 @@ export const AnalisesView: React.FC<{ aba: AbaAnalise; abas: React.ReactNode }> 
         <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
           <Numero rotulo={`Despesas em ${f.ano}`} valor={brl(tot)} />
           <Numero rotulo="Rateado pelo uso de licenças" valor={brl(linhasA.reduce((s, a) => s + a.peloUso, 0))} />
-          <Numero rotulo="Equipamentos com as áreas" valor={brl(linhasA.reduce((s, a) => s + a.equipamentos, 0))} detalhe="valor de compra" />
+          <Numero rotulo="Equipamentos dos setores" valor={brl(linhasA.reduce((s, a) => s + a.equipamentos, 0))} detalhe="valor de compra" />
         </div>
         {linhasA.length === 0 ? (
           <Vazio>Nada lançado em {f.ano} com esses filtros.</Vazio>
@@ -327,7 +327,7 @@ export const AnalisesView: React.FC<{ aba: AbaAnalise; abas: React.ReactNode }> 
             <table className="tabela tabela-cartoes">
               <thead>
                 <tr>
-                  <th>Área</th>
+                  <th>Setor</th>
                   <th className="num">Despesas</th>
                   <th className="num">Pelo uso</th>
                   <th className="num">Pessoas</th>
@@ -338,11 +338,11 @@ export const AnalisesView: React.FC<{ aba: AbaAnalise; abas: React.ReactNode }> 
               <tbody>
                 {linhasA.map((a) => (
                   <tr key={a.area || 'sem'}>
-                    <td data-label="Área">
+                    <td data-label="Setor">
                       {a.area ? (
                         <button type="button" onClick={() => muda('area', a.area)} className="link text-left">{nomeArea(a.area)}</button>
                       ) : (
-                        'Sem área'
+                        'Sem setor'
                       )}
                       <Barra valor={a.despesas} maior={maior} />
                     </td>
@@ -433,7 +433,7 @@ export const AnalisesView: React.FC<{ aba: AbaAnalise; abas: React.ReactNode }> 
     const modelos = manutencaoPorModelo(todas);
     exportar = {
       nome: 'equipamentos-idade-manutencao',
-      cab: ['Tag', 'Equipamento', 'Modelo', 'Área', 'Valor de compra', 'Compra', 'Idade (meses)', 'Fim da vida útil', 'Manutenções', 'Custo de manutenção', '% da compra', 'Alerta'],
+      cab: ['Tag', 'Equipamento', 'Modelo', 'Setor', 'Valor de compra', 'Compra', 'Idade (meses)', 'Fim da vida útil', 'Manutenções', 'Custo de manutenção', '% da compra', 'Alerta'],
       linhas: linhasE.map((x) => [x.ativo.tag, x.ativo.nome, [x.ativo.marca, x.ativo.modelo].filter(Boolean).join(' '), nomeArea(areaDoEquipamento(x.ativo, pessoasPorId)), x.ativo.fiscal?.valorCompra || 0, x.ativo.fiscal?.dataAquisicao, x.idadeMeses, x.fimVida, x.manutencoes, x.custoManutencao, x.pctDoValor !== undefined ? Math.round(x.pctDoValor * 100) : undefined, x.alerta === 'manutencao' ? 'Manutenção alta' : x.alerta === 'vida' ? 'Vida útil vencida' : '']),
     };
     conteudo = (
@@ -465,7 +465,7 @@ export const AnalisesView: React.FC<{ aba: AbaAnalise; abas: React.ReactNode }> 
               <thead>
                 <tr>
                   <th>Equipamento</th>
-                  <th>Área</th>
+                  <th>Setor</th>
                   <th className="num">Compra</th>
                   <th className="num">Idade</th>
                   <th>Fim da vida útil</th>
@@ -480,7 +480,7 @@ export const AnalisesView: React.FC<{ aba: AbaAnalise; abas: React.ReactNode }> 
                       <LinkFicha className="" ficha={{ tipo: 'ativo', id: x.ativo.id }}>{x.ativo.tag} · {x.ativo.nome}</LinkFicha>
                       {x.alerta && <span className="selo selo-atencao ml-2">{x.alerta === 'vida' ? 'Vida útil vencida' : 'Manutenção alta'}</span>}
                     </td>
-                    <td data-label="Área">{nomeArea(areaDoEquipamento(x.ativo, pessoasPorId))}</td>
+                    <td data-label="Setor">{nomeArea(areaDoEquipamento(x.ativo, pessoasPorId))}</td>
                     <td data-label="Compra" className="num">{brlOuTraco(x.ativo.fiscal?.valorCompra || 0)}</td>
                     <td data-label="Idade" className="num">{x.idadeMeses !== undefined ? `${Math.floor(x.idadeMeses / 12)}a ${x.idadeMeses % 12}m` : '—'}</td>
                     <td data-label="Fim da vida útil">{x.fimVida ? formatDate(x.fimVida) : '—'}</td>
@@ -521,8 +521,8 @@ export const AnalisesView: React.FC<{ aba: AbaAnalise; abas: React.ReactNode }> 
               </select>
             )}
             {usa('area') && (
-              <select aria-label="Área" value={f.area} onChange={(e) => muda('area', e.target.value)} className="campo campo-sm w-auto">
-                <option value="">Todas as áreas</option>
+              <select aria-label="Setor" value={f.area} onChange={(e) => muda('area', e.target.value)} className="campo campo-sm w-auto">
+                <option value="">Todos os setores</option>
                 {departments.map((d) => (
                   <option key={d.id} value={d.id}>{d.nome}</option>
                 ))}

@@ -687,7 +687,7 @@ export const ContratoFormModal: React.FC<ContratoFormModalProps> = ({ contrato: 
                   </div>
                   <div>
                     <label htmlFor="ctr-cc" className={CLASSE_ROTULO}>
-                      Área / centro de custo
+                      Setor
                     </label>
                     <input id="ctr-cc" value={centroCusto} onChange={(e) => setCentroCusto(e.target.value)} className={CLASSE_CAMPO} />
                   </div>

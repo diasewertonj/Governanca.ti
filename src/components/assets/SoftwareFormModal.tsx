@@ -677,7 +677,7 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
               <h3 className={TITULO}>Responsável e acesso</h3>
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div>
-                  <label htmlFor="licenca-cc" className={ROTULO}>Área / centro de custo</label>
+                  <label htmlFor="licenca-cc" className={ROTULO}>Setor</label>
                   <input id="licenca-cc" value={centroCusto} onChange={(e) => setCentroCusto(e.target.value)} className={CAMPO} />
                 </div>
                 <div>

@@ -272,7 +272,7 @@ export const FichaPedido: React.FC<{ pedidoId: string; onClose: () => void }> = 
               </DadoLinha>
               <DadoLinha rotulo="Tipo">{p.tipoPedido === 'outros' ? 'Outros (Compras cota)' : 'De T.I. (a T.I. cota)'}</DadoLinha>
               <DadoLinha rotulo="Categoria">{ROTULO_CATEGORIA[p.categoria]}</DadoLinha>
-              <DadoLinha rotulo="Área">{p.area || 'Geral'}</DadoLinha>
+              <DadoLinha rotulo="Setor">{p.area || 'Sem setor'}</DadoLinha>
               <DadoLinha rotulo="Gestor">{p.gestorId ? nome(p.gestorId, p.gestorNome) : null}</DadoLinha>
               {(p.aprovadorId || p.aprovadorNome) && (
                 <DadoLinha rotulo="Aprovado por">
@@ -1195,7 +1195,7 @@ const FormAprovacao: React.FC<{ pedido: PedidoCompra; impacto: ReturnType<typeof
         {impacto && (
           <p className={` ${impacto.saldoDepois < 0 ? 'text-red-700' : 'text-slate-600'}`}>
             {impacto.semOrcamento
-              ? 'Não há orçamento para esta categoria e área no ano. Isso não bloqueia a aprovação: o gasto fica registrado sem linha de orçamento.'
+              ? 'Não há orçamento para esta categoria e setor no ano. Isso não bloqueia a aprovação: o gasto fica registrado sem linha de orçamento.'
               : `Orçamento depois deste pedido: sobram ${brl(impacto.saldoDepois)} (${Math.round((impacto.pctDepois || 0) * 100)}% usado)${impacto.saldoDepois < 0 ? '. Não bloqueia a aprovação, só avisa que passa do orçamento' : ''}.`}
           </p>
         )}

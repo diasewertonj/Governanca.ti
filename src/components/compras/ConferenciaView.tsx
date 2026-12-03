@@ -56,7 +56,7 @@ export const ConferenciaView: React.FC = () => {
     <div className="space-y-4">
       <CabecalhoTela
         titulo="Inventário físico"
-        subtitulo="Conferência por local: marque o que foi encontrado (inclusive lendo o QR da etiqueta). Ao fechar, o que faltou vira pendência e a conferência fica no histórico."
+        subtitulo="Conferência por local: marque o que foi encontrado (inclusive lendo o QR da etiqueta). Ao fechar, o que faltou vira lembrete e a conferência fica no histórico."
         acoes={
           <button type="button" onClick={() => setNova(true)} className="btn btn-primario">
             <Plus /> Nova conferência
@@ -256,7 +256,7 @@ const TelaConferencia: React.FC<{ inventarioId: string; onClose: () => void }> =
   };
 
   const cancelar = async () => {
-    const motivo = await pedirTexto({ titulo: 'Cancelar esta conferência?', mensagem: 'Ela fica no histórico como cancelada, sem gerar pendências. Não dá para desfazer.', rotulo: 'Motivo', minimo: 5, confirmar: 'Cancelar conferência', cancelar: 'Voltar', perigo: true });
+    const motivo = await pedirTexto({ titulo: 'Cancelar esta conferência?', mensagem: 'Ela fica no histórico como cancelada, sem gerar lembretes. Não dá para desfazer.', rotulo: 'Motivo', minimo: 5, confirmar: 'Cancelar conferência', cancelar: 'Voltar', perigo: true });
     if (motivo === null) return;
     const r = await cancelarInventario(inv.id, motivo);
     if (r) setAviso({ ok: false, texto: r });
@@ -289,7 +289,7 @@ const TelaConferencia: React.FC<{ inventarioId: string; onClose: () => void }> =
           {!aberto && inv.resumo && (
             <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-slate-700">
               Fechada em {inv.fechadoEm ? formatDate(inv.fechadoEm.slice(0, 10)) : '—'}: {inv.resumo.encontrados} encontrado(s), {inv.resumo.nao_encontrados} não encontrado(s) e {inv.resumo.outro_local} em outro local
-              {inv.resumo.via_qr ? ` (${inv.resumo.via_qr} pelo QR)` : ''}. {inv.resumo.nao_encontrados || inv.resumo.outro_local ? 'As pendências estão em Lembretes.' : ''}
+              {inv.resumo.via_qr ? ` (${inv.resumo.via_qr} pelo QR)` : ''}. {inv.resumo.nao_encontrados || inv.resumo.outro_local ? 'Os itens que faltaram estão em Lembretes.' : ''}
               {inv.resumo.locais_atualizados ? ' Os locais foram atualizados nos cadastros.' : ''}
             </div>
           )}

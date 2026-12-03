@@ -44,7 +44,7 @@ const ROTULO_TIPO_ACESSORIO: Record<TipoAcessorio, string> = {
   mouse: 'Mouse',
   teclado: 'Teclado',
   cabo: 'Cabo',
-  headset: 'Headset / fone',
+  headset: 'Fone de ouvido',
   adaptador: 'Adaptador / hub',
   carregador: 'Carregador / fonte',
   webcam: 'Webcam',

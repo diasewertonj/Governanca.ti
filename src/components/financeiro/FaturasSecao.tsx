@@ -779,10 +779,10 @@ export const FormFatura: React.FC<{
               </div>
               <div>
                 <label htmlFor={id('dep')} className={CLASSE_ROTULO}>
-                  Área (departamento)
+                  Setor
                 </label>
                 <select id={id('dep')} value={departamentoId} onChange={(e) => setDepartamentoId(e.target.value)} className={CLASSE_CAMPO}>
-                  <option value="">Sem área (custo geral de T.I.)</option>
+                  <option value="">Sem setor (custo geral de T.I.)</option>
                   {departments.map((d) => (
                     <option key={d.id} value={d.id}>
                       {d.nome}

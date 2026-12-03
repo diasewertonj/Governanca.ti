@@ -19,7 +19,7 @@ const ROTULO_TIPO: Record<TipoAcessorio, string> = {
   mouse: 'Mouse',
   teclado: 'Teclado',
   cabo: 'Cabo',
-  headset: 'Headset',
+  headset: 'Fone de ouvido',
   adaptador: 'Adaptador',
   carregador: 'Carregador',
   webcam: 'Webcam',
@@ -378,7 +378,7 @@ const FormMovimento: React.FC<{
     const saldo = item.quantidade;
     const termo =
       item.tipo === 'monitor'
-        ? 'Monitor de estoque (sem patrimônio) não gera pendência de termo; para constar no termo, cadastre-o em Equipamentos.'
+        ? 'Monitor de estoque (sem patrimônio) não entra no termo; para constar no termo, cadastre-o em Equipamentos.'
         : 'Acessório não exige termo (só computador, celular e monitor).';
     if (tipo === 'saida') {
       const aviso = avisoSegundoAcessorio(item, pessoa, movimentos, estoque, q);

@@ -148,8 +148,8 @@ export const ExportarInventario: React.FC<{
                     <option value="disponivel">Em estoque</option>
                     <option value="manutencao">Em manutenção</option>
                   </select>
-                  <select aria-label="Área" value={area} onChange={(e) => setArea(e.target.value)} className="campo campo-sm">
-                    <option value="">Todas as áreas</option>
+                  <select aria-label="Setor" value={area} onChange={(e) => setArea(e.target.value)} className="campo campo-sm">
+                    <option value="">Todos os setores</option>
                     {departments.map((d) => (
                       <option key={d.id} value={d.id}>{d.nome}</option>
                     ))}

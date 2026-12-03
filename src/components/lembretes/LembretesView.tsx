@@ -62,7 +62,7 @@ export const LembretesView: React.FC = () => {
         titulo="Lembretes"
         subtitulo={
           <>
-            Pendências com data: exclusões programadas, transferência de dados, assinaturas a coletar.
+            Lembretes com data para a equipe de T.I.: exclusões programadas, transferência de dados, assinaturas a coletar.
             {vencidos > 0 && <span className="ml-1 font-semibold text-red-700">{vencidos} vencido(s).</span>}
           </>
         }
@@ -185,7 +185,7 @@ export const LembretesView: React.FC = () => {
         <Janela
           tamanho="p"
           titulo="Novo lembrete"
-          subtitulo="Aviso com data para a equipe de T.I."
+          subtitulo="Lembrete com data para a equipe de T.I."
           icone={<Bell className="ico" />}
           onFechar={() => {
             setNovo(null);

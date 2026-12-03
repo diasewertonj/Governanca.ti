@@ -14,7 +14,7 @@ import { rotuloPrioridade, rotuloStatus } from './formatters.ts';
 
 /** Categorias do chamado (abertura e correção pela T.I.) */
 export const CATEGORIAS_CHAMADO: { valor: string; rotulo: string }[] = [
-  { valor: 'Hardware / Equipamento', rotulo: 'Hardware / Equipamento Físico' },
+  { valor: 'Hardware / Equipamento', rotulo: 'Equipamento' },
   { valor: 'Periféricos / Telas / Cabos', rotulo: 'Periféricos / Telas / Cabos' },
   { valor: 'Softwares & Licenças', rotulo: 'Softwares & Licenças' },
   { valor: 'Rede / VPN / Wi-Fi', rotulo: 'Rede / VPN / Wi-Fi' },

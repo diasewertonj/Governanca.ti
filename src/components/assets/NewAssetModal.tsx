@@ -63,7 +63,7 @@ const PECAS_KIT = ['Teclado', 'Mouse'];
 const MAX_LOTE = 50;
 
 const CATEGORIA_LABEL: Record<string, string> = {
-  hardware: 'Hardware',
+  hardware: 'Equipamentos',
   software: 'Software',
   periferico: 'Periférico',
   telefonia: 'Telefonia',
@@ -596,7 +596,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
                 <div>
                   <label htmlFor="ativo-categoria" className="rotulo">Categoria</label>
                   <select id="ativo-categoria" value={categoria} onChange={(e) => setCategoria(e.target.value as AssetCategory)} className="campo">
-                    <option value="hardware">Hardware (notebooks, desktops, servidores)</option>
+                    <option value="hardware">Equipamentos (notebooks, desktops, servidores)</option>
                     <option value="periferico">Periféricos (mouse, teclado, fone, monitor, dock, impressora)</option>
                     <option value="telefonia">Telefonia e redes (celulares, roteadores)</option>
                     <option value="software">Software / licença contratada</option>
@@ -913,7 +913,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
                   </div>
                 )}
                 <div>
-                  <label htmlFor="ativo-setor" className="rotulo">Setor / centro de custo</label>
+                  <label htmlFor="ativo-setor" className="rotulo">Setor</label>
                   <select id="ativo-setor" value={setorId} onChange={(e) => setSetorId(e.target.value)} className="campo">
                     {departments
                       .filter((d) => d.ativo || d.id === setorId)

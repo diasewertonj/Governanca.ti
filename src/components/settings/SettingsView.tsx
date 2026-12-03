@@ -35,7 +35,7 @@ import {
 
 
 const ROTULO_CATEGORIA: Record<AssetCategory, string> = {
-  hardware: 'Hardware',
+  hardware: 'Equipamentos',
   periferico: 'Periférico',
   telefonia: 'Telefonia',
   software: 'Software',
@@ -632,7 +632,7 @@ export const SettingsView: React.FC<{ abaInicial?: string }> = ({ abaInicial }) 
                   <div>
                     <label htmlFor="campo-categoria" className="rotulo">Categoria de ativo</label>
                     <select id="campo-categoria" value={novoCampoCategoria} onChange={(e) => setNovoCampoCategoria(e.target.value as AssetCategory)} className="campo">
-                      <option value="hardware">Hardware</option>
+                      <option value="hardware">Equipamentos</option>
                       <option value="periferico">Periféricos</option>
                       <option value="telefonia">Telefonia</option>
                       <option value="software">Software</option>

@@ -88,7 +88,7 @@ export const EquipeAcessos: React.FC = () => {
       {erro && <p className="erro">{erro}</p>}
       {pessoas.length === 0 ? (
         <Vazio titulo="Nenhum técnico cadastrado" icone={<Users className="ico-lg" />}>
-          Cadastre a pessoa em Pessoas › Colaboradores e escolha o papel {ROTULO_PAPEL.ti_suporte} ou {ROTULO_PAPEL.ti_admin} em Usuários do sistema.
+          Cadastre a pessoa em Pessoas › Colaboradores e escolha o perfil de acesso {ROTULO_PAPEL.ti_suporte} ou {ROTULO_PAPEL.ti_admin} em Usuários do sistema.
         </Vazio>
       ) : (
         <div className="cartao-tabela">

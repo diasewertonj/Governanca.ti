@@ -19,7 +19,7 @@ test('janelas: o foco entra no primeiro campo, o Tab não sai, Esc fecha e o foc
   await entrar(page, 'admin');
   const casos = [
     { item: /^Colaboradores/, botao: /Novo colaborador/ },
-    { item: /^Hardware/, botao: /Novo equipamento/ },
+    { item: /^Equipamentos/, botao: /Novo equipamento/ },
     { item: /^Pedidos de compra/, botao: /Novo pedido|Pedir compra/ },
   ];
   for (const c of casos) {
@@ -133,7 +133,7 @@ test('pedido de compra: ficha aberta atualiza sozinha, Compras vê quem aprovou,
 });
 
 test.describe('celular (375px): abas e busca', () => {
-  const telas = [/^Hardware/, /^Colaboradores/, /^Chamados/, /^Softwares/, /^Fornecedores|^Contratos/, /^Pedidos de compra/];
+  const telas = [/^Equipamentos/, /^Colaboradores/, /^Chamados/, /^Softwares/, /^Fornecedores|^Contratos/, /^Pedidos de compra/];
 
   async function abrir(page: Page, nome: RegExp) {
     await page.getByRole('button', { name: 'Abrir menu', exact: true }).click({ timeout: 4000 }).catch(() => undefined);

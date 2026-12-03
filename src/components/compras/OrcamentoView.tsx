@@ -68,8 +68,8 @@ export const FormOrcamento: React.FC<{
             </select>
           </div>
           <div>
-            <label htmlFor={id('area')} className="rotulo">Área / centro de custo</label>
-            <CampoSugestoes id={id('area')} value={o.area} onChange={(v) => setO({ ...o, area: v })} sugestoes={areas} placeholder="Vazio = geral (sem área)" />
+            <label htmlFor={id('area')} className="rotulo">Setor</label>
+            <CampoSugestoes id={id('area')} value={o.area} onChange={(v) => setO({ ...o, area: v })} sugestoes={areas} placeholder="Vazio = geral (sem setor)" />
             <p className="ajuda">Use o mesmo nome do centro de custo dos contratos e softwares, ou o setor dos equipamentos.</p>
           </div>
           <div>

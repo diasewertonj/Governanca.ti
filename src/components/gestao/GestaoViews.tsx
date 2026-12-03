@@ -171,7 +171,7 @@ const AcompanhamentoOrcamento: React.FC<{ abas: React.ReactNode }> = ({ abas }) 
   const passado = ano < ANO_ATUAL;
 
   const exportar = (excel: boolean) => {
-    const cab = ['Tipo de gasto', 'Categoria', 'Área', 'Orçado', 'Comprometido', 'Gasto', 'Disponível', 'Fechamento estimado', '% usado'];
+    const cab = ['Tipo de gasto', 'Categoria', 'Setor', 'Orçado', 'Comprometido', 'Gasto', 'Disponível', 'Fechamento estimado', '% usado'];
     const ls = linhas.map((l) => [ROTULO_NATUREZA[l.natureza], ROTULO_CATEGORIA[l.categoria], l.area || 'Geral', l.previsto, l.comprometido, l.realizado + l.aPagar, l.disponivel, l.projecaoDezembro, l.pct !== undefined ? Math.round(l.pct * 100) : undefined]);
     if (excel) baixarExcel(`orcamento-${ano}.xls`, paraExcel(`Orçamento ${ano}`, cab, ls));
     else baixarCsv(`orcamento-${ano}.csv`, paraCsv(cab, ls));
@@ -184,7 +184,7 @@ const AcompanhamentoOrcamento: React.FC<{ abas: React.ReactNode }> = ({ abas }) 
       <td data-label="Categoria">
         <button type="button" onClick={(e) => { e.stopPropagation(); setAberta(l); }} className="link text-left">{ROTULO_CATEGORIA[l.categoria]}</button>
       </td>
-      {comArea && <td data-label="Área">{l.area || 'Geral'}</td>}
+      {comArea && <td data-label="Setor">{l.area || 'Geral'}</td>}
       <ValoresGestao s={l} pctUso={l.pct} />
       {isAdmin && (
         <td data-label="Ações" className="col-acoes" onClick={(e) => e.stopPropagation()}>
@@ -207,7 +207,7 @@ const AcompanhamentoOrcamento: React.FC<{ abas: React.ReactNode }> = ({ abas }) 
     <div className="space-y-3">
       <CabecalhoTela
         titulo="Orçamento"
-        subtitulo={`Comprometido = pedido aprovado sem nota · gasto = realizado + previsto já lançado · área = departamento · clique na linha para ver os gastos${isAdmin ? '' : ' · só o administrador edita o orçado'}`}
+        subtitulo={`Comprometido = pedido aprovado sem nota · gasto = realizado + previsto já lançado · setor do gasto · clique na linha para ver os gastos${isAdmin ? '' : ' · só o administrador edita o orçado'}`}
         abas={abas}
         acoes={
           <>
@@ -230,7 +230,7 @@ const AcompanhamentoOrcamento: React.FC<{ abas: React.ReactNode }> = ({ abas }) 
               <option value="capex">Só investimento</option>
             </select>
             <select aria-label="Visão" value={visao} onChange={(e) => setVisao(e.target.value as typeof visao)} className="campo campo-sm">
-              <option value="linhas">Por categoria e área</option>
+              <option value="linhas">Por categoria e setor</option>
               <option value="meses">Mês a mês</option>
             </select>
           </>
@@ -289,7 +289,7 @@ const AcompanhamentoOrcamento: React.FC<{ abas: React.ReactNode }> = ({ abas }) 
             <thead>
               <tr>
                 <th>Categoria</th>
-                {comArea && <th>Área</th>}
+                {comArea && <th>Setor</th>}
                 <th className="num">Orçado</th>
                 <th className="num">Comprometido</th>
                 <th className="num">Gasto</th>
@@ -472,7 +472,7 @@ const ExportacoesView: React.FC<{ abas?: React.ReactNode }> = ({ abas }) => {
       vivo = false;
     };
   }, [isTI, tentativaRateios]);
-  const nomeDep = (id?: string) => departments.find((d) => d.id === id)?.nome || 'Sem área';
+  const nomeDep = (id?: string) => departments.find((d) => d.id === id)?.nome || 'Sem setor';
   const porArea = custoPorArea(g.lancamentos, rateios, nomeDep);
 
   const baixar = (nome: string, aba: string, cab: string[], ls: (string | number | undefined)[][], excel: boolean) =>
@@ -481,7 +481,7 @@ const ExportacoesView: React.FC<{ abas?: React.ReactNode }> = ({ abas }) => {
   // Seção 42: o valor do inventário sai da tela Valor do inventário; sem depreciação nem conta contábil
   const relatorios: { titulo: string; descricao: string; gerar: (excel: boolean) => void; so?: 'ti'; bloqueado?: boolean }[] = [
     {
-      titulo: `Gastos de ${ano} (tipo, categoria e área)`,
+      titulo: `Gastos de ${ano} (tipo, categoria e setor)`,
       descricao: 'Gastos realizados e previstos e pedidos comprometidos, por competência.',
       gerar: (excel) => {
         const r = csvLancamentos(g.lancamentos, ano);
@@ -489,12 +489,12 @@ const ExportacoesView: React.FC<{ abas?: React.ReactNode }> = ({ abas }) => {
       },
     },
     {
-      titulo: `Custo por área de ${ano} (${isTI ? 'com rateio' : 'sem rateio'})`,
+      titulo: `Custo por setor de ${ano} (${isTI ? 'com rateio' : 'sem rateio'})`,
       descricao: isTI
-        ? 'Realizado de cada área; contratos e licenças rateados entram pela porcentagem de cada área.'
-        : 'Realizado de cada área, sem o rateio de contratos e licenças (o rateio é da T.I.).',
+        ? 'Realizado de cada setor; contratos e licenças rateados entram pela porcentagem de cada setor.'
+        : 'Realizado de cada setor, sem o rateio de contratos e licenças (o rateio é da T.I.).',
       bloqueado: isTI && rateiosErro,
-      gerar: (excel) => baixar(`custo-por-area-${ano}`, `Custo por área ${ano}`, ['Área', 'Realizado'], porArea.map((a) => [a.area, a.valor]), excel),
+      gerar: (excel) => baixar(`custo-por-setor-${ano}`, `Custo por setor ${ano}`, ['Setor', 'Realizado'], porArea.map((a) => [a.area, a.valor]), excel),
     },
   ];
 
@@ -510,7 +510,7 @@ const ExportacoesView: React.FC<{ abas?: React.ReactNode }> = ({ abas }) => {
     <div className="space-y-3">
       <CabecalhoTela
         titulo={abas ? 'Análises e relatórios' : 'Relatórios'}
-        subtitulo="Exportações para a contabilidade (CSV com ; e Excel), sempre com o mesmo layout, e custo por área"
+        subtitulo="Exportações para a contabilidade (CSV com ; e Excel), sempre com o mesmo layout, e custo por setor"
         abas={abas}
         filtros={<SeletorAno ano={ano} onMudar={setAno} anos={[ANO_ATUAL, ANO_ATUAL - 1, ANO_ATUAL - 2, ANO_ATUAL - 3]} />}
       />
@@ -522,7 +522,7 @@ const ExportacoesView: React.FC<{ abas?: React.ReactNode }> = ({ abas }) => {
               <div className="min-w-0">
                 <p className="font-semibold text-slate-900">{r.titulo}</p>
                 <p className="texto-aux">{r.descricao}</p>
-                {r.bloqueado && <p className="erro" role="alert">Este relatório espera os rateios: sem eles, o custo por área sairia errado. {AVISO_RATEIO}</p>}
+                {r.bloqueado && <p className="erro" role="alert">Este relatório espera os rateios: sem eles, o custo por setor sairia errado. {AVISO_RATEIO}</p>}
               </div>
               <span className="flex gap-2">
                 {r.bloqueado && <button type="button" onClick={() => setTentativaRateios((n) => n + 1)} className="btn btn-sm btn-secundario">Tentar de novo</button>}
@@ -535,7 +535,7 @@ const ExportacoesView: React.FC<{ abas?: React.ReactNode }> = ({ abas }) => {
       <div className="grid items-start grid-cols-1 xl:grid-cols-2 gap-3">
         {porArea.length === 0 ? (
           <div className="cartao p-3 space-y-2">
-            <h3 className="secao-titulo">Custo por área ({ano}, realizado)</h3>
+            <h3 className="secao-titulo">Custo por setor ({ano}, realizado)</h3>
             <p className="texto-aux">Nada pago no ano.</p>
           </div>
         ) : (
@@ -543,14 +543,14 @@ const ExportacoesView: React.FC<{ abas?: React.ReactNode }> = ({ abas }) => {
             <table className="tabela tabela-cartoes">
               <thead>
                 <tr>
-                  <th>Custo por área ({ano}){isTI && rateiosErro ? ' · sem rateio' : ''}</th>
+                  <th>Custo por setor ({ano}){isTI && rateiosErro ? ' · sem rateio' : ''}</th>
                   <th className="num">Realizado</th>
                 </tr>
               </thead>
               <tbody>
                 {porArea.map((a) => (
                   <tr key={a.area}>
-                    <td data-label="Área">{a.area}</td>
+                    <td data-label="Setor">{a.area}</td>
                     <td data-label="Realizado" className="num">{brlOuTraco(a.valor)}</td>
                   </tr>
                 ))}
@@ -566,8 +566,8 @@ const ExportacoesView: React.FC<{ abas?: React.ReactNode }> = ({ abas }) => {
         )}
         {isTI && (
           <div className="cartao p-3 space-y-2">
-            <h3 className="secao-titulo">Rateio entre áreas</h3>
-            <p className="ajuda">Divide o custo de um contrato ou licença entre as áreas que usam. Não é cobrança: só muda o relatório de custo por área.</p>
+            <h3 className="secao-titulo">Rateio entre setores</h3>
+            <p className="ajuda">Divide o custo de um contrato ou licença entre os setores que usam. Não é cobrança: só muda o relatório de custo por setor.</p>
             {rateiosErro ? (
               <div className="space-y-2" role="alert">
                 <p className="erro">{AVISO_RATEIO}</p>
@@ -639,7 +639,7 @@ const JanelaRateio: React.FC<{
   const soma = partes.reduce((s, p) => s + (Number(p.percentual) || 0), 0);
   const salvar = async () => {
     const validas = partes.filter((p) => p.departamentoId && p.percentual > 0);
-    if (new Set(validas.map((p) => p.departamentoId)).size !== validas.length) return setErro('Cada área aparece uma vez só.');
+    if (new Set(validas.map((p) => p.departamentoId)).size !== validas.length) return setErro('Cada setor aparece uma vez só.');
     if (soma > 100.0001) return setErro('O rateio passa de 100%.');
     setSalvando(true);
     try {
@@ -653,7 +653,7 @@ const JanelaRateio: React.FC<{
   return (
     <Janela
       tamanho="p"
-      titulo="Rateio entre áreas"
+      titulo="Rateio entre setores"
       subtitulo={alvo.nome}
       icone={<Split className="ico" />}
       onFechar={onFechar}
@@ -667,18 +667,18 @@ const JanelaRateio: React.FC<{
       <div className="space-y-2">
         {partes.map((p, i) => (
           <div key={i} className="grid grid-cols-[1fr_6rem_auto] gap-2 items-center">
-            <select aria-label={`Área ${i + 1}`} value={p.departamentoId} onChange={(e) => setPartes(partes.map((x, j) => (j === i ? { ...x, departamentoId: e.target.value } : x)))} className={CLASSE_CAMPO}>
-              <option value="">Escolha a área…</option>
+            <select aria-label={`Setor ${i + 1}`} value={p.departamentoId} onChange={(e) => setPartes(partes.map((x, j) => (j === i ? { ...x, departamentoId: e.target.value } : x)))} className={CLASSE_CAMPO}>
+              <option value="">Escolha o setor…</option>
               {departamentos.map((d) => (
                 <option key={d.id} value={d.id}>{d.nome}</option>
               ))}
             </select>
             <input aria-label={`Porcentagem ${i + 1}`} type="number" min={0} max={100} step="0.01" value={p.percentual} onChange={(e) => setPartes(partes.map((x, j) => (j === i ? { ...x, percentual: Number(e.target.value) } : x)))} className={`${CLASSE_CAMPO} font-mono`} />
-            <button type="button" onClick={() => setPartes(partes.filter((_, j) => j !== i))} className="btn btn-sm btn-secundario" aria-label={`Tirar a área ${i + 1}`}>Tirar</button>
+            <button type="button" onClick={() => setPartes(partes.filter((_, j) => j !== i))} className="btn btn-sm btn-secundario" aria-label={`Tirar o setor ${i + 1}`}>Tirar</button>
           </div>
         ))}
-        <button type="button" onClick={() => setPartes([...partes, { departamentoId: '', percentual: Math.max(0, 100 - soma) }])} className="btn btn-sm btn-secundario">Mais uma área</button>
-        <p className={` ${soma > 100 ? 'text-red-700' : 'text-slate-600'}`}>Total: {soma.toFixed(2)}% {soma < 100 ? `(os ${(100 - soma).toFixed(2)}% restantes ficam na área do cadastro)` : ''}</p>
+        <button type="button" onClick={() => setPartes([...partes, { departamentoId: '', percentual: Math.max(0, 100 - soma) }])} className="btn btn-sm btn-secundario">Mais um setor</button>
+        <p className={` ${soma > 100 ? 'text-red-700' : 'text-slate-600'}`}>Total: {soma.toFixed(2)}% {soma < 100 ? `(os ${(100 - soma).toFixed(2)}% restantes ficam no setor do cadastro)` : ''}</p>
         {erro && <p className="erro" role="alert">{erro}</p>}
       </div>
     </Janela>
@@ -726,17 +726,17 @@ export const CustosMinhaAreaView: React.FC = () => {
   return (
     <div className="space-y-3">
       <CabecalhoTela
-        titulo="Custos da minha área"
+        titulo="Custos do meu setor"
         subtitulo={`${area ? `${area} · ` : ''}orçamento de T.I. × gasto em ${ano}, por categoria (só totais)`}
         filtros={<SeletorAno ano={ano} onMudar={(a) => { setLinhas(null); setAno(a); }} anos={[ANO_ATUAL, ANO_ATUAL - 1, ANO_ATUAL - 2]} />}
       />
       {linhas === null ? null : erro ? (
         <div className="cartao p-3 space-y-2" role="alert">
-          <p className="erro">Não foi possível carregar os custos da sua área agora.</p>
+          <p className="erro">Não foi possível carregar os custos do seu setor agora.</p>
           <button type="button" className="btn btn-sm btn-secundario" onClick={() => { setErro(false); setLinhas(null); setTentativa((n) => n + 1); }}>Tentar de novo</button>
         </div>
       ) : linhas.length === 0 ? (
-        <Vazio>Sem orçamento nem gasto de T.I. registrado para a sua área em {ano}.</Vazio>
+        <Vazio>Sem orçamento nem gasto de T.I. registrado para o seu setor em {ano}.</Vazio>
       ) : (
         <>
           <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">

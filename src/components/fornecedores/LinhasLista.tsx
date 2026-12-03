@@ -472,7 +472,7 @@ export const FormLinha: React.FC<{
           </select>
         </div>
         <div>
-          <label htmlFor="ln-cc" className={CLASSE_ROTULO}>Área / centro de custo</label>
+          <label htmlFor="ln-cc" className={CLASSE_ROTULO}>Setor</label>
           <input id="ln-cc" value={d.centroCusto} onChange={(e) => set('centroCusto', e.target.value)} className={CLASSE_CAMPO} />
         </div>
         <div className="sm:col-span-2">

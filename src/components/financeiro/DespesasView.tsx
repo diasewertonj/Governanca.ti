@@ -176,7 +176,7 @@ export const DespesasView: React.FC<{
     const previsto = porMes.reduce((s, m) => s + m.previsto, 0);
     const aPagar = doPeriodo.filter((f) => f.status === 'a_pagar').reduce((s, f) => s + valorEfetivo(f), 0);
     const chave = (o: Origem) =>
-      agrupar === 'categoria' ? ROTULO_CATEGORIA[o.categoria] : agrupar === 'fornecedor' ? nomeForn(o.fornecedorId) : agrupar === 'area' ? o.area || 'Sem área' : ROTULO_ORIGEM[o.tipo];
+      agrupar === 'categoria' ? ROTULO_CATEGORIA[o.categoria] : agrupar === 'fornecedor' ? nomeForn(o.fornecedorId) : agrupar === 'area' ? o.area || 'Sem setor' : ROTULO_ORIGEM[o.tipo];
     const grupos = somarPor(pagas, (f) => chave(origemDaFatura(f) as Origem), (f) => valorEfetivo(f));
     // Mesmo recorte para comparar: competências até o mês corrente; o resto do previsto fica "a vencer"
     const ateHoje = previstoRealizadoAteHoje(porMes);
@@ -212,7 +212,7 @@ export const DespesasView: React.FC<{
     baixarCsv(
       `despesas-${periodo.de}-a-${periodo.ate}.csv`,
       paraCsv(
-        ['Competência', 'Origem', 'Tipo', 'Fornecedor', 'Categoria', 'Área', 'Valor (R$)', 'Situação', 'Vencimento', 'Pago em'],
+        ['Competência', 'Origem', 'Tipo', 'Fornecedor', 'Categoria', 'Setor', 'Valor (R$)', 'Situação', 'Vencimento', 'Pago em'],
         dados.doPeriodo.map((f) => {
           const o = origemDaFatura(f);
           return [f.competencia.slice(0, 7), o?.nome, o?.tipo, nomeForn(o?.fornecedorId), o ? ROTULO_CATEGORIA[o.categoria] : '', o?.area || '', valorEfetivo(f), statusExibido(f), f.vencimento, f.pagoEm || ''];
@@ -257,8 +257,8 @@ export const DespesasView: React.FC<{
                 <option key={k} value={k}>{v}</option>
               ))}
             </select>
-            <select aria-label="Área" value={fArea} onChange={(e) => setFArea(e.target.value)} className="campo campo-sm">
-              <option value="">Todas as áreas</option>
+            <select aria-label="Setor" value={fArea} onChange={(e) => setFArea(e.target.value)} className="campo campo-sm">
+              <option value="">Todos os setores</option>
               {areas.map((a) => (
                 <option key={a} value={a}>{a}</option>
               ))}
@@ -348,7 +348,7 @@ export const DespesasView: React.FC<{
             <select value={agrupar} onChange={(e) => setAgrupar(e.target.value as typeof agrupar)} aria-label="Agrupar por" className="campo campo-sm">
               <option value="categoria">Categoria</option>
               <option value="fornecedor">Fornecedor</option>
-              <option value="area">Área / centro de custo</option>
+              <option value="area">Setor</option>
               <option value="origem">Origem</option>
             </select>
           </div>
@@ -400,7 +400,7 @@ export const DespesasView: React.FC<{
                 <th>Origem</th>
                 <th>Fornecedor</th>
                 <th className="hidden xl:table-cell">Categoria</th>
-                {comArea && <th className="hidden xl:table-cell">Área</th>}
+                {comArea && <th className="hidden xl:table-cell">Setor</th>}
                 <th className="num">Valor</th>
                 <th>Situação</th>
               </tr>
@@ -429,7 +429,7 @@ export const DespesasView: React.FC<{
                         )}
                       </td>
                       <td data-label="Categoria" className="hidden xl:table-cell">{o ? ROTULO_CATEGORIA[o.categoria] : '—'}</td>
-                      {comArea && <td data-label="Área" className="hidden xl:table-cell">{o?.area || '—'}</td>}
+                      {comArea && <td data-label="Setor" className="hidden xl:table-cell">{o?.area || '—'}</td>}
                       <td data-label="Valor" className="num">{brl(valorEfetivo(f))}</td>
                       <td data-label="Situação">
                         <span className={`selo ${SELO_FATURA[st]}`}>{ROTULO_STATUS_FATURA[st]}</span>

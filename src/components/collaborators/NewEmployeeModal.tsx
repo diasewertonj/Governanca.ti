@@ -304,7 +304,7 @@ export const NewEmployeeModal: React.FC<NewEmployeeModalProps> = ({ onClose, ini
               </div>
               {/* Cadastro novo sem o status (entra ativo): o líder ocupa a linha com a admissão */}
               <div className={editando ? '' : 'md:col-span-2'}>
-                <label htmlFor="colab-gestor" className="rotulo">Líder imediato</label>
+                <label htmlFor="colab-gestor" className="rotulo">Gestor</label>
                 <select id="colab-gestor" value={gestorId} onChange={(e) => setGestorId(e.target.value)} className="campo">
                   <option value="">Sem gestor (diretoria)</option>
                   {activeEmployees.map((emp) => (

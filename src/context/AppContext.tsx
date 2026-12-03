@@ -1158,7 +1158,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
   };
 
   const updateEmployeeRole = (id: string, role: UserRole) => {
-    updateEmployee(id, { role }, 'Não foi possível alterar o papel de acesso');
+    updateEmployee(id, { role }, 'Não foi possível alterar o perfil de acesso');
   };
 
   const deleteEmployee = (id: string): { success: boolean; message?: string } => {

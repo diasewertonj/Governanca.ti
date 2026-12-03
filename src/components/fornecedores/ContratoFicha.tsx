@@ -357,7 +357,7 @@ export const ContratoFicha: React.FC<{ contratoId: string; onClose: () => void }
                 ) : undefined}
               </DadoLinha>
               <DadoLinha rotulo="Categoria da despesa">{ROTULO_CATEGORIA[contrato.categoriaDespesa || CATEGORIA_DO_TIPO[contrato.tipo]]}</DadoLinha>
-              <DadoLinha rotulo="Área / centro de custo">{contrato.centroCusto || undefined}</DadoLinha>
+              <DadoLinha rotulo="Setor">{contrato.centroCusto || undefined}</DadoLinha>
               <DadoLinha rotulo="Responsável interno">
                 {responsavel ? (
                   <button type="button" onClick={() => abrirFicha({ tipo: 'colaborador', id: responsavel.id })} className="link text-left">

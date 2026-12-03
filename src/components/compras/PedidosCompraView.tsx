@@ -33,7 +33,10 @@ export const PedidosCompraView: React.FC<{ abas?: React.ReactNode }> = ({ abas }
   const [dataBase, setDataBase] = useState<'pedido' | 'aprovacao'>('pedido');
 
   const termo = normalizar(busca.trim());
-  const lista = pedidos
+  // Revisão de usabilidade: o RH vê na lista só os pedidos que ele mesmo fez
+  const base = currentRole === 'rh' ? pedidos.filter((p) => p.solicitanteId === currentUser?.id) : pedidos;
+  const esperandoMinhaAprovacao = base.filter((p) => p.status === 'aguardando' && esperaPorMim(p, currentRole, currentUser?.id));
+  const lista = base
     .filter((p) => dentroDoPeriodo(dataBase === 'pedido' ? p.criadoEm : p.aprovadoEm, periodo))
     .filter((p) =>
       filtro === 'meus'
@@ -50,7 +53,7 @@ export const PedidosCompraView: React.FC<{ abas?: React.ReactNode }> = ({ abas }
     baixarCsv(
       'pedidos-de-compra.csv',
       paraCsv(
-        ['Código', 'Pedido', 'Situação', 'Categoria', 'Área', 'Pedido por', 'Criado em', 'Aprovado em', ...(isTI ? ['Valor (R$)'] : [])],
+        ['Código', 'Pedido', 'Situação', 'Categoria', 'Setor', 'Pedido por', 'Criado em', 'Aprovado em', ...(isTI ? ['Valor (R$)'] : [])],
         lista.map((p) => [p.codigo, p.titulo, ROTULO_STATUS_PEDIDO[p.status], ROTULO_CATEGORIA[p.categoria], p.area, nome(p.solicitanteId, p.solicitanteNome), p.criadoEm.slice(0, 10), p.aprovadoEm?.slice(0, 10) || '', ...(isTI ? [valorDoPedido(p)] : [])])
       )
     );
@@ -61,8 +64,8 @@ export const PedidosCompraView: React.FC<{ abas?: React.ReactNode }> = ({ abas }
         titulo={abas ? 'Financeiro' : 'Pedidos de compra'}
         subtitulo={
           isTI
-            ? 'Cotação (T.I.) → aprovação do gestor e de Compras → compra com NF (gera a fatura) → recebimento (entra no inventário)'
-            : 'Peça o que precisa e acompanhe como um chamado: a T.I. cota, o seu gestor e Compras aprovam. Os valores ficam com a T.I. e Compras.'
+            ? 'Cotação (T.I.) → aprovação (gestor ou Compras) → compra com NF (gera a fatura) → recebimento (entra no inventário)'
+            : 'Peça o que precisa e acompanhe aqui: a T.I. cota, o seu gestor ou Compras aprova e Compras compra. Os valores ficam com a T.I. e Compras.'
         }
         acoes={
           <>
@@ -103,9 +106,25 @@ export const PedidosCompraView: React.FC<{ abas?: React.ReactNode }> = ({ abas }
           </>
         }
       />
+      {esperandoMinhaAprovacao.length > 0 && filtro !== 'meus' && (
+        <section className="cartao space-y-2 border-amber-300 bg-amber-50/60 p-4" aria-label="Esperando sua aprovação">
+          <h3 className="secao-titulo">Esperando sua aprovação ({esperandoMinhaAprovacao.length})</h3>
+          <ul className="space-y-1">
+            {esperandoMinhaAprovacao.map((p) => (
+              <li key={p.id}>
+                <button type="button" onClick={() => abrirFicha({ tipo: 'pedido', id: p.id })} className="text-left hover:text-blue-700">
+                  <span className="mr-2 font-mono texto-aux">{p.codigo}</span>
+                  <span className="font-semibold">{p.titulo}</span>
+                  <span className="texto-aux"> · {nome(p.solicitanteId, p.solicitanteNome)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {lista.length === 0 ? (
         <Vazio>
-          {pedidos.length === 0 ? 'Nenhum pedido de compra ainda.' : 'Nenhum pedido com estes filtros.'}
+          {base.length === 0 ? (podePedirCompra ? 'Nenhum pedido de compra ainda. Use "Pedir compra" para pedir o que precisa.' : 'Nenhum pedido de compra ainda.') : 'Nenhum pedido com estes filtros.'}
         </Vazio>
       ) : (
         <div className="cartao-tabela">
@@ -114,7 +133,7 @@ export const PedidosCompraView: React.FC<{ abas?: React.ReactNode }> = ({ abas }
               <tr>
                 <th>Pedido</th>
                 <th>Situação</th>
-                <th>Área · quem pediu</th>
+                <th>Setor · quem pediu</th>
                 {isTI && <th className="num">Valor</th>}
                 <th className="col-acoes">
                   <span className="sr-only">Abrir</span>
@@ -151,8 +170,8 @@ export const PedidosCompraView: React.FC<{ abas?: React.ReactNode }> = ({ abas }
                     {esperaPorMim(p, currentRole, currentUser?.id) && <span className="selo selo-atencao ml-1">sua vez</span>}
                     {proximoPasso(p) && <span className="block text-slate-500">{proximoPasso(p)}</span>}
                   </td>
-                  <td data-label="Área · quem pediu">
-                    {p.area || 'Geral'}
+                  <td data-label="Setor · quem pediu">
+                    {p.area || 'Sem setor'}
                     <span className="block text-slate-500">{nome(p.solicitanteId, p.solicitanteNome)}</span>
                   </td>
                   {isTI && (

@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import { HistoricoProcessos, type FiltroSituacaoProcesso, type FiltroTipoProcesso } from './HistoricoProcessos.tsx';
 import { Busca, CabecalhoTela } from '../ui/Tela.tsx';
 import { useApp } from '../../context/AppContext.tsx';
@@ -655,7 +655,7 @@ export const RhProcessesView: React.FC = () => {
 
               <div>
                 <label htmlFor="rh-campo-10" className="rotulo">
-                  Gestor imediato
+                  Gestor
                 </label>
                 <select id="rh-campo-10"
                   value={onbGestorId}
@@ -739,7 +739,7 @@ export const RhProcessesView: React.FC = () => {
               <h4 className="secao-titulo">Acessos</h4>
               <div>
                 <label htmlFor="rh-campo-12" className="rotulo">
-                  Nível de Acesso Sugerido ao Sistema
+                  Perfil de acesso
                 </label>
                 <select id="rh-campo-12"
                   value={onbPapelAcesso}
