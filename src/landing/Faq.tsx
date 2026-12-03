@@ -14,7 +14,7 @@ export const PERGUNTAS: { p: string; r: React.ReactNode }[] = [
   },
   {
     p: 'Para quem é',
-    r: 'Para empresas com T.I. própria (de 10 a algumas centenas de pessoas), para grupos com várias empresas e para prestadoras que cuidam da T.I. de vários clientes. RH e Compras usam o mesmo sistema, cada perfil vendo só o que precisa.',
+    r: 'Para empresas com T.I. própria (de 10 a algumas centenas de pessoas), para grupos e holdings com várias empresas e para prestadoras de serviço de T.I. (suporte terceirizado, outsourcing e consultorias) que cuidam de vários clientes. RH e Compras usam o mesmo sistema, cada perfil vendo só o que precisa.',
   },
   {
     p: 'Como funciona o teste grátis',
@@ -48,7 +48,7 @@ export const PERGUNTAS: { p: string; r: React.ReactNode }[] = [
   },
   {
     p: 'É seguro? Onde ficam os dados',
-    r: 'Os dados ficam em banco de dados gerenciado (Supabase, na nuvem), com conexão criptografada, cópias de segurança e isolamento por empresa no próprio banco: um cliente nunca vê os dados de outro. O site é servido pela Vercel. Cada pessoa entra com login próprio e vê só o que o perfil permite.',
+    r: 'Os dados ficam em banco de dados gerenciado (Supabase, na nuvem), com conexão criptografada e isolamento por empresa no próprio banco: um cliente nunca vê os dados de outro. O site é servido pela Vercel. Cada pessoa entra com login próprio e vê só o que o perfil permite.',
   },
   {
     p: 'E a LGPD',
