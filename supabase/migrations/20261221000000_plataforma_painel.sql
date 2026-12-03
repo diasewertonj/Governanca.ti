@@ -465,6 +465,8 @@ create trigger ab_limite_ativos before insert on public.ativos
   for each row execute function public.limite_ativos_conta();
 
 -- 6) Situação da conta para o próprio usuário (aviso na tela, mesmo com a conta suspensa) --
+-- (13.5 mudou o retorno: ao reexecutar esta migration, a função volta à forma daqui e a 13.5 a refaz)
+drop function if exists public.minha_conta();
 create or replace function public.minha_conta()
 returns table (conta_id text, conta_nome text, plano text, plano_nome text, situacao text, teste_ate date,
                dias_restantes integer, motivo text)

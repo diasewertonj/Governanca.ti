@@ -48,6 +48,7 @@ const LembretesView = lazy(() => import('./components/lembretes/LembretesView.ts
 const PessoasAcessosView = lazy(() => import('./components/settings/PessoasAcessosView.tsx').then((m) => ({ default: m.PessoasAcessosView })));
 const PlataformaShell = lazy(() => import('./components/plataforma/PlataformaShell.tsx').then((m) => ({ default: m.PlataformaShell })));
 const PlataformaView = lazy(() => import('./components/plataforma/PlataformaView.tsx').then((m) => ({ default: m.PlataformaView })));
+const MinhaAssinaturaView = lazy(() => import('./components/settings/MinhaAssinaturaView.tsx').then((m) => ({ default: m.MinhaAssinaturaView })));
 const SettingsView = lazy(() => import('./components/settings/SettingsView.tsx').then((m) => ({ default: m.SettingsView })));
 const MyAssetsView = lazy(() => import('./components/collaborators/MyAssetsView.tsx').then((m) => ({ default: m.MyAssetsView })));
 const MyTicketsView = lazy(() => import('./components/servicedesk/MyTicketsView.tsx').then((m) => ({ default: m.MyTicketsView })));
@@ -282,6 +283,11 @@ function MainApp() {
           }`}
         >
           {avisoConta.texto}
+          {avisoConta.assinatura && souAdminDaConta && currentView !== 'assinatura' && (
+            <button type="button" onClick={() => navegar('assinatura')} className="ml-2 font-semibold underline underline-offset-2">
+              Ver minha assinatura
+            </button>
+          )}
         </div>
       )}
 
@@ -339,6 +345,7 @@ function MainApp() {
             <PessoasAcessosView key={abaPedida || currentView} abaInicial={abaPedida || (currentView === 'empresas' ? 'empresas' : undefined)} />
           )}
           {currentView === 'plataforma' && <PlataformaView />}
+          {currentView === 'assinatura' && <MinhaAssinaturaView />}
           {currentView === 'pedidos_compra' && <PedidosCompraView />}
           {currentView === 'conferencia' && <ConferenciaView />}
           {currentView === 'my_assets' && (

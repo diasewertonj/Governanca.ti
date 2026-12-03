@@ -78,20 +78,21 @@ describe('menu da seção 17 (Financeiro × Gestão de T.I.)', () => {
 });
 
 describe('Administração enxuta: 3 itens e cada função num lugar só', () => {
-  it('Administrador da T.I.: Empresa e configurações, Pessoas e acessos e Implantação', () => {
-    for (const adminConta of [true, false]) {
-      const admin = menuDoPapel('ti_admin', { adminConta }).find((g) => g.titulo === 'Administração');
-      expect(admin?.itens.map((i) => i.vista)).toEqual(['settings', 'pessoas_acessos', 'implantacao']);
-      expect(admin?.itens.map((i) => i.rotulo)).toEqual(['Empresa e configurações', 'Pessoas e acessos', 'Implantação']);
-    }
+  it('Administrador da T.I.: Empresa e configurações, Pessoas e acessos e Implantação (+ Minha assinatura se for o responsável)', () => {
+    const comum = menuDoPapel('ti_admin', { adminConta: false }).find((g) => g.titulo === 'Administração');
+    expect(comum?.itens.map((i) => i.vista)).toEqual(['settings', 'pessoas_acessos', 'implantacao']);
+    expect(comum?.itens.map((i) => i.rotulo)).toEqual(['Empresa e configurações', 'Pessoas e acessos', 'Implantação']);
+    const resp = menuDoPapel('ti_admin', { adminConta: true }).find((g) => g.titulo === 'Administração');
+    expect(resp?.itens.map((i) => i.rotulo)).toEqual(['Empresa e configurações', 'Pessoas e acessos', 'Implantação', 'Minha assinatura']);
+    expect(vistasDoPapel('ti_admin')).not.toContain('assinatura');
   });
   it('o nome antigo "empresas" abre Pessoas e acessos (o item marcado é o novo)', () => {
     expect(vistasDoPapel('ti_admin')).toContain('empresas');
     expect(itemDoMenu('empresas')).toBe('pessoas_acessos');
   });
-  it('responsável pela conta com outro papel nesta empresa vê só Pessoas e acessos', () => {
+  it('responsável pela conta com outro papel nesta empresa vê só Pessoas e acessos e Minha assinatura', () => {
     const admin = menuDoPapel('ti_suporte', { adminConta: true }).find((g) => g.titulo === 'Administração');
-    expect(admin?.itens.map((i) => i.vista)).toEqual(['pessoas_acessos']);
+    expect(admin?.itens.map((i) => i.vista)).toEqual(['pessoas_acessos', 'assinatura']);
     expect(vistasDoPapel('ti_suporte', { adminConta: true })).not.toContain('settings');
   });
   it('suporte, RH, Compras e colaborador não alcançam Administração', () => {

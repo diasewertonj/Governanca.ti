@@ -23,6 +23,7 @@ import {
   Building2,
   Globe,
   ClipboardCheck,
+  CreditCard,
   ShoppingCart,
   FileText,
   Handshake,
@@ -77,6 +78,7 @@ const ICONES: Record<Icone, LucideIcon> = {
   empresas: Building2,
   acessos: UserCog,
   plataforma: Globe,
+  assinatura: CreditCard,
 };
 
 interface SidebarProps {

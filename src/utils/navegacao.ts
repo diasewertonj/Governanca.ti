@@ -39,7 +39,9 @@ export type Vista =
   // Administração enxuta: papéis, setores, empresas da conta e equipe numa tela só
   | 'pessoas_acessos'
   // 13.4: painel da plataforma (só o dono)
-  | 'plataforma';
+  | 'plataforma'
+  // 13.5: assinatura por assento (só o responsável pela conta)
+  | 'assinatura';
 
 /** Título da tela (cabeçalho e aba do navegador) */
 export const TITULO_VISTA: Record<Vista, string> = {
@@ -73,6 +75,7 @@ export const TITULO_VISTA: Record<Vista, string> = {
   empresas: 'Pessoas e acessos',
   pessoas_acessos: 'Pessoas e acessos',
   plataforma: 'Plataforma',
+  assinatura: 'Minha assinatura',
 };
 
 export type Contador = 'chamados' | 'lembretes' | 'meus_chamados' | 'termos_para_assinar' | 'vencimentos' | 'processos' | 'pedidos';
@@ -107,7 +110,8 @@ export type Icone =
   | 'implantacao'
   | 'empresas'
   | 'acessos'
-  | 'plataforma';
+  | 'plataforma'
+  | 'assinatura';
 
 export interface ItemMenu {
   vista: Vista;
@@ -222,12 +226,14 @@ function menuDoPerfil(papel: UserRole, opcoes: OpcoesMenu): GrupoMenu[] {
     );
   // Administração enxuta: cada função num lugar só. O papel só muda em Pessoas e acessos;
   // o responsável pela conta com outro papel nesta empresa vê só Pessoas e acessos (empresas e equipe)
+  // 13.5: Minha assinatura só para o responsável pela conta
+  const assinatura = opcoes.adminConta ? [item('assinatura', 'assinatura')] : [];
   if (papel === 'ti_admin')
     grupos.push({
       titulo: 'Administração',
-      itens: [item('settings', 'configuracoes'), item('pessoas_acessos', 'acessos'), item('implantacao', 'implantacao')],
+      itens: [item('settings', 'configuracoes'), item('pessoas_acessos', 'acessos'), item('implantacao', 'implantacao'), ...assinatura],
     });
-  else if (opcoes.adminConta) grupos.push({ titulo: 'Administração', itens: [item('pessoas_acessos', 'acessos')] });
+  else if (opcoes.adminConta) grupos.push({ titulo: 'Administração', itens: [item('pessoas_acessos', 'acessos'), ...assinatura] });
   return grupos;
 }
 

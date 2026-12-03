@@ -84,16 +84,14 @@ select harness.rodar('plataforma', 'PL10 converter contato do site em conta marc
     perform harness.espera(format($s$select 1 from public.contatos_site where id = 'ct-1' and atendido and conta_id = %L$s$, v ->> 'conta_id'), 1);
   end $x$$q$);
 
--- Limites --------------------------------------------------------------------------------------
-select harness.rodar('plataforma', 'PL11 limite de empresas barra a 2ª empresa no Essencial',
-  'erro: Seu plano Essencial permite 1 empresa. Fale com o suporte do Nexus para mudar de plano.', null, null,
+-- Limites (13.5: a cobrança é por assento; os limites antigos deixam de bloquear) ----------------
+select harness.rodar('plataforma', 'PL11 limite antigo de empresas não barra mais a 2ª empresa no Essencial', 'ok', null, null,
   $q$do $x$ begin
     perform harness.cliente();
     perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000091","role":"authenticated"}', true);
     perform public.criar_empresa('Segunda');
   end $x$$q$);
-select harness.rodar('plataforma', 'PL12 limite de ativos barra o cadastro além do plano',
-  'erro: Seu plano Essencial permite 1 ativo. Fale com o suporte do Nexus para mudar de plano.', null, null,
+select harness.rodar('plataforma', 'PL12 limite antigo de ativos não barra mais o cadastro', 'ok', null, null,
   $q$do $x$ begin
     perform harness.cliente();
     update public.planos set limite_ativos = 1 where id = 'essencial';
@@ -104,16 +102,14 @@ select harness.rodar('plataforma', 'PL12 limite de ativos barra o cadastro além
     insert into public.ativos (id, tag, nome, categoria, marca, modelo, serial_number, status, localizacao_fisica)
       values ('ast-l2', '#L2', 'N2', 'hardware', 'M', 'X', 'SL2', 'disponivel', 'TI');
   end $x$$q$);
-select harness.rodar('plataforma', 'PL13 limite de usuários barra o login além do plano',
-  'erro: Seu plano Essencial permite 1 usuário com login. Fale com o suporte do Nexus para mudar de plano.', null, null,
+select harness.rodar('plataforma', 'PL13 limite antigo de usuários não barra mais o login', 'ok', null, null,
   $q$do $x$ declare v jsonb; begin
     v := harness.cliente();
     update public.planos set limite_usuarios = 1 where id = 'essencial';
     perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000091","role":"authenticated"}', true);
     perform public.conferir_limite('usuarios');
   end $x$$q$);
-select harness.rodar('plataforma', 'PL14 não muda para um plano menor que o uso',
-  'erro: A conta tem 2 empresas ativas; o plano Essencial permite 1.', :'dono', null,
+select harness.rodar('plataforma', 'PL14 muda de plano sem conferir os limites antigos', 'ok', :'dono', null,
   $q$do $x$ declare v jsonb; begin
     v := harness.cliente('profissional');
     perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000099","role":"authenticated"}', true);
@@ -155,7 +151,7 @@ select harness.rodar('plataforma', 'PL17 conta suspensa não grava', 'bloqueado'
     insert into public.departamentos (id, nome, codigo, empresa_id) values ('dep-x', 'X', 'X', v ->> 'empresa_id');
   end $x$$q$);
 select harness.rodar('plataforma', 'PL18 teste vencido lê mas não grava',
-  'erro: O teste grátis terminou: o sistema está só para leitura. Fale com o suporte do Nexus para assinar um plano.', null, null,
+  'erro: O teste grátis terminou: o sistema está só para leitura. O responsável pela conta assina em Administração › Minha assinatura.', null, null,
   $q$do $x$ declare v jsonb; begin
     v := harness.cliente();
     update public.contas set teste_ate = current_date - 1 where id = v ->> 'conta_id';
@@ -166,14 +162,14 @@ select harness.rodar('plataforma', 'PL18 teste vencido lê mas não grava',
     insert into public.departamentos (id, nome, codigo) values ('dep-x', 'X', 'X');
   end $x$$q$);
 select harness.rodar('plataforma', 'PL19 teste vencido não cria empresa nem dá acesso',
-  'erro: O teste grátis terminou: o sistema está só para leitura. Fale com o suporte do Nexus para assinar um plano.', null, null,
+  'erro: O teste grátis terminou: o sistema está só para leitura. O responsável pela conta assina em Administração › Minha assinatura.', null, null,
   $q$do $x$ declare v jsonb; begin
     v := harness.cliente('prestadora');
     update public.contas set teste_ate = current_date - 1 where id = v ->> 'conta_id';
     perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000091","role":"authenticated"}', true);
     perform public.criar_empresa('Nova');
   end $x$$q$);
-select harness.rodar('plataforma', 'PL20 prorrogar o teste e reativar devolvem a gravação', 'ok', null, null,
+select harness.rodar('plataforma', 'PL20 prorrogar o teste e reativar devolvem a gravação (reativar volta ao teste)', 'ok', null, null,
   $q$do $x$ declare v jsonb; begin
     v := harness.cliente();
     update public.contas set teste_ate = current_date - 1 where id = v ->> 'conta_id';
@@ -181,7 +177,8 @@ select harness.rodar('plataforma', 'PL20 prorrogar o teste e reativar devolvem a
     if public.plataforma_prorrogar_teste(v ->> 'conta_id', 7) <> current_date + 7 then raise exception 'prazo errado'; end if;
     perform public.plataforma_definir_situacao(v ->> 'conta_id', 'suspensa', 'Teste');
     perform public.plataforma_definir_situacao(v ->> 'conta_id', 'ativa');
-    perform harness.espera(format($s$select 1 from public.contas where id = %L and situacao = 'ativa' and motivo is null and teste_ate is null$s$, v ->> 'conta_id'), 1);
+    perform harness.espera(format($s$select 1 from public.contas where id = %L and situacao = 'teste' and motivo is null
+      and teste_ate = current_date + 7$s$, v ->> 'conta_id'), 1);
     perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000091","role":"authenticated"}', true);
     set local role authenticated;
     insert into public.departamentos (id, nome, codigo) values ('dep-x', 'X', 'X');
@@ -197,15 +194,15 @@ select harness.rodar('plataforma', 'PL22 a conta da plataforma não é suspensa'
   $q$select public.plataforma_definir_situacao('conta-0001', 'suspensa', 'x')$q$);
 
 -- Planos ----------------------------------------------------------------------------------------
-select harness.rodar('plataforma', 'PL23 dono edita preço e limites; plano novo aparece', 'ok', :'dono', 'authenticated',
+select harness.rodar('plataforma', 'PL23 dono edita preço por assento e mínimo; plano novo aparece', 'ok', :'dono', 'authenticated',
   $q$do $x$ declare v text; begin
-    perform public.plataforma_salvar_plano('essencial', 'Essencial', 149.90, 1, 10, 300, true);
-    v := public.plataforma_salvar_plano(null, 'Empresarial', 499, 5, null, null, true);
-    perform harness.espera($s$select 1 from public.planos where id = 'essencial' and preco_mensal = 149.90$s$, 1);
-    perform harness.espera(format($s$select 1 from public.planos where id = %L and limite_usuarios is null$s$, v), 1);
+    perform public.plataforma_salvar_plano('essencial', 'Essencial', 12.90, 5, null, null, true);
+    v := public.plataforma_salvar_plano(null, 'Empresarial', 9.90, 50, 200, 10, true);
+    perform harness.espera($s$select 1 from public.planos where id = 'essencial' and preco_assento = 12.90 and minimo_assentos = 5$s$, 1);
+    perform harness.espera(format($s$select 1 from public.planos where id = %L and volume_a_partir = 200 and volume_desconto = 10$s$, v), 1);
   end $x$$q$);
 select harness.rodar('plataforma', 'PL24 administrador comum não muda planos', 'bloqueado', :'sup1', 'authenticated',
-  $q$select public.plataforma_salvar_plano('essencial', 'Grátis', 0, null, null, null, true)$q$);
+  $q$select public.plataforma_salvar_plano('essencial', 'Grátis', 0, 1, null, null, true)$q$);
 select harness.rodar('plataforma', 'PL25 ninguém grava a tabela de planos direto', 'bloqueado', :'dono', 'authenticated',
   $q$update public.planos set preco_mensal = 0$q$);
 
