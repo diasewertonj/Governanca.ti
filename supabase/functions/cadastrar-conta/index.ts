@@ -191,7 +191,12 @@ Deno.serve(async (req) => {
   });
   if (erroCadastro) {
     const limite = erroCadastro.code === '54000';
-    return responder(limite ? 429 : 400, { erro: erroCadastro.message });
+    // Só repassa mensagens escritas por nós no RPC (22023/54000); erro interno do banco fica no log.
+    const nossa = limite || erroCadastro.code === '22023';
+    if (!nossa) console.error('cadastrar_conta_site', erroCadastro);
+    return responder(limite ? 429 : 400, {
+      erro: nossa ? erroCadastro.message : 'Não foi possível concluir o cadastro agora. Tente de novo em instantes.',
+    });
   }
   const { conta_id: contaId, colaborador_id: colaboradorId } = criado as { conta_id: string; colaborador_id: string };
 
