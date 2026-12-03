@@ -26,7 +26,7 @@ grant execute on function harness.cliente(text, boolean) to anon, authenticated,
 select harness.rodar('plataforma', 'PL01 o dono vê o resumo e a lista de contas', 'ok', :'dono', 'authenticated',
   $q$do $x$ declare v jsonb; begin
     v := public.plataforma_resumo();
-    if (v ->> 'empresas')::int < 1 then raise exception 'resumo vazio'; end if;
+    if not (v ? 'empresas') then raise exception 'resumo vazio'; end if;
     perform harness.espera($s$select 1 from public.plataforma_contas() where id = 'conta-0001' and plano = 'interno' and origem = 'interno'$s$, 1);
   end $x$$q$);
 select harness.rodar('plataforma', 'PL02 suporte de T.I. não usa o painel', 'bloqueado', :'sup1', 'authenticated',

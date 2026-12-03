@@ -87,10 +87,10 @@ select harness.rodar('check_compras', 'K11 compra válida', 'ok', :'compras', 'a
   end $x$$q$);
 
 -- Visibilidade --------------------------------------------------------------------------------
-select harness.rodar('check_compras', 'K12 RH vê só os próprios pedidos e os de admissão', 'ok', :'rh', 'authenticated',
+select harness.rodar('check_compras', 'K12 RH vê só os próprios pedidos (seção 47: nem os de admissão)', 'ok', :'rh', 'authenticated',
   $q$do $x$ begin
-    perform harness.espera($s$select 1 from public.pedidos_visiveis() where id in ('pck-4', 'pck-5')$s$, 2);
-    perform harness.espera($s$select 1 from public.pedidos_visiveis() where id in ('pck-1', 'pck-2', 'pck-3', 'pck-6')$s$, 0);
+    perform harness.espera($s$select 1 from public.pedidos_visiveis() where id = 'pck-5'$s$, 1);
+    perform harness.espera($s$select 1 from public.pedidos_visiveis() where id in ('pck-1', 'pck-2', 'pck-3', 'pck-4', 'pck-6')$s$, 0);
   end $x$$q$);
 select harness.rodar('check_compras', 'K13 gestor vê o pedido enviado, mas não o rascunho do subordinado', 'ok', :'colab', 'authenticated',
   $q$do $x$ begin

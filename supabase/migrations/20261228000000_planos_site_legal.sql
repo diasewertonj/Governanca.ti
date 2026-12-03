@@ -14,6 +14,8 @@
 --    a trilha fica em aceites_termos e a última versão na conta.
 -- 5. plataforma_config: razão social, CNPJ, endereço, encarregado e suporte do Nexus, lidos
 --    pelas páginas legais (fornecedor_publico, anon) e editados no painel.
+-- 6. Travas da revisão de usabilidade: RH vê só os próprios pedidos de compra; consultor externo
+--    pede só para si ou para o estoque; conta interna fora dos totais do painel da plataforma.
 -- Reexecutável; sem DROP de tabela ou coluna (só de funções que mudaram de assinatura).
 -- Junto com este SQL, publique de novo a função de servidor cadastrar-conta.
 -- =============================================================================
@@ -513,3 +515,111 @@ end;
 $$;
 revoke execute on function public.plataforma_salvar_fornecedor(jsonb) from public, anon;
 grant execute on function public.plataforma_salvar_fornecedor(jsonb) to authenticated;
+
+-- 6) Travas no banco da revisão de usabilidade (antes só na tela) ------------------------------------
+-- 6a. RH vê só os pedidos de compra que ele mesmo fez (ou que aprova como gestor), não mais os de admissão
+create or replace function public.posso_ver_pedido(p_pedido text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.pedidos_compra p
+     where p.id = p_pedido and p.empresa_id = (select public.empresa_atual())
+       and public.meu_colaborador_id() is not null
+       and (p.solicitante_id = public.meu_colaborador_id()
+            or (p.gestor_id = public.meu_colaborador_id() and p.status <> 'rascunho')
+            or coalesce(public.meu_papel(), '') in ('ti_admin', 'ti_suporte', 'compras')));
+$$;
+revoke all on function public.posso_ver_pedido(text) from public, anon;
+grant execute on function public.posso_ver_pedido(text) to authenticated;
+
+-- 6b. Consultor externo pede só para si: pessoa de destino = ele mesmo ou ninguém (estoque)
+create or replace function public.externo_pede_para_si()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_eu text := public.meu_colaborador_id();
+begin
+  if auth.uid() is not null and v_eu is not null
+     and new.colaborador_destino_id is not null and new.colaborador_destino_id <> v_eu
+     and (tg_op = 'INSERT' or new.colaborador_destino_id is distinct from old.colaborador_destino_id)
+     and exists (select 1 from public.colaboradores c where c.id = v_eu and c.tipo_vinculo = 'externo') then
+    raise exception 'Consultor externo pede compra só para si mesmo ou para o estoque.' using errcode = '22023';
+  end if;
+  return new;
+end;
+$$;
+revoke all on function public.externo_pede_para_si() from public, anon, authenticated;
+drop trigger if exists ab_externo_pede_para_si on public.pedidos_compra;
+create trigger ab_externo_pede_para_si before insert or update of colaborador_destino_id on public.pedidos_compra
+  for each row execute function public.externo_pede_para_si();
+
+-- 6c. Painel da plataforma: a conta interna (do próprio Nexus) fica fora de todos os totais
+create or replace function public.plataforma_resumo()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v jsonb;
+begin
+  perform public.exigir_plataforma();
+  with base as (
+    select c.id, c.nome, c.origem, c.teste_ate, c.pago_ate, c.criada_em,
+           public.situacao_efetiva(c.situacao, c.teste_ate, c.pago_ate) as sit,
+           public.valor_da_conta(c.id) as val
+      from public.contas c
+     where c.origem <> 'interno'
+  )
+  select jsonb_build_object(
+    'contas_teste', count(*) filter (where b.sit = 'teste'),
+    'contas_teste_vencido', count(*) filter (where b.sit = 'teste_vencido'),
+    'contas_ativas', count(*) filter (where b.sit = 'ativa'),
+    'contas_em_atraso', count(*) filter (where b.sit = 'em_atraso'),
+    'contas_atraso_so_leitura', count(*) filter (where b.sit = 'atraso_so_leitura'),
+    'contas_suspensas', count(*) filter (where b.sit = 'suspensa'),
+    'contas_canceladas', count(*) filter (where b.sit = 'cancelada'),
+    'testes_vencendo', count(*) filter (where b.sit = 'teste' and b.teste_ate between current_date and current_date + 7),
+    'receita_estimada', coalesce(sum((b.val ->> 'valor')::numeric) filter (where b.sit in ('ativa', 'em_atraso')), 0),
+    'assentos_cobrados', coalesce(sum((b.val ->> 'cobrados')::bigint) filter (where b.sit in ('ativa', 'em_atraso')), 0),
+    'receita_potencial', coalesce(sum((b.val ->> 'valor')::numeric) filter (where b.sit in ('teste', 'teste_vencido')), 0),
+    'atrasadas', coalesce(jsonb_agg(jsonb_build_object('id', b.id, 'nome', b.nome, 'situacao', b.sit, 'pago_ate', b.pago_ate,
+                                                       'dias_atraso', current_date - b.pago_ate, 'valor', b.val ->> 'valor')
+                                    order by b.pago_ate) filter (where b.sit in ('em_atraso', 'atraso_so_leitura', 'suspensa') and b.pago_ate is not null), '[]'::jsonb),
+    'ultimos_cadastros', coalesce((select jsonb_agg(u order by u.criada_em desc) from (
+        select x.id, x.nome, x.origem, x.sit as situacao, x.criada_em from base x
+         order by x.criada_em desc limit 5) u), '[]'::jsonb),
+    'vencendo', coalesce(jsonb_agg(jsonb_build_object('id', b.id, 'nome', b.nome, 'teste_ate', b.teste_ate) order by b.teste_ate)
+                         filter (where b.sit = 'teste' and b.teste_ate between current_date and current_date + 7), '[]'::jsonb))
+    into v
+    from base b;
+  v := v || jsonb_build_object('receita_mensal', v -> 'receita_estimada');
+  v := v || jsonb_build_object(
+    'empresas', (select count(*) from public.empresas e join public.contas c on c.id = e.conta_id
+                  where e.situacao = 'ativa' and c.origem <> 'interno'),
+    'usuarios', (select count(distinct x.auth_user_id) from public.vinculos x
+                   join public.empresas e on e.id = x.empresa_id join public.contas c on c.id = e.conta_id
+                  where c.origem <> 'interno'),
+    'ativos', (select count(*) from public.ativos a join public.empresas e on e.id = a.empresa_id join public.contas c on c.id = e.conta_id
+                where a.status is distinct from 'descartado' and c.origem <> 'interno'),
+    'contatos_pendentes', (select count(*) from public.contatos_site s where not s.atendido),
+    'pedidos', coalesce((select jsonb_agg(x order by x.criado_em) from (
+        select pd.id, pd.conta_id, c.nome as conta_nome, pd.tipo, pd.observacao, pd.criado_em,
+               public.situacao_efetiva(c.situacao, c.teste_ate, c.pago_ate) as situacao,
+               public.assentos_da_conta(c.id) as assentos,
+               (public.valor_da_conta(c.id) ->> 'valor')::numeric as valor
+          from public.pedidos_assinatura pd join public.contas c on c.id = pd.conta_id
+         where pd.atendido_em is null and c.origem <> 'interno') x), '[]'::jsonb));
+  return v;
+end;
+$$;
+revoke execute on function public.plataforma_resumo() from public, anon;
+grant execute on function public.plataforma_resumo() to authenticated;

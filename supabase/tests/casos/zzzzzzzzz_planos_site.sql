@@ -139,3 +139,38 @@ select harness.rodar('planos_site', 'PS15 o dono salva os dados do fornecedor e 
   end $x$$q$);
 select harness.rodar('planos_site', 'PS16 visitante não altera os dados do fornecedor', 'bloqueado', null, 'anon',
   $q$select public.plataforma_salvar_fornecedor('{"razao_social":"Invasor"}')$q$);
+
+-- Travas da revisão de usabilidade ---------------------------------------------------------------------
+\set rh '{"sub":"00000000-0000-0000-0000-000000000005","email":"rh@x.test","role":"authenticated"}'
+select harness.rodar('planos_site', 'PS17 consultor externo não pede compra para outra pessoa',
+  'erro: Consultor externo pede compra só para si mesmo ou para o estoque.', null, null,
+  $q$do $x$ begin
+    update public.colaboradores set tipo_vinculo = 'externo' where id = 'emp-colab';
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000002","role":"authenticated"}', true);
+    set local role authenticated;
+    perform public.solicitar_compra('{"titulo":"Mouse","justificativa":"Uso diário","tipo_pedido":"ti","colaborador_destino_id":"emp-outro"}', '[{"descricao":"Mouse"}]');
+  end $x$$q$);
+select harness.rodar('planos_site', 'PS18 consultor externo pede para si e para o estoque', 'ok', null, null,
+  $q$do $x$ begin
+    update public.colaboradores set tipo_vinculo = 'externo' where id = 'emp-colab';
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000002","role":"authenticated"}', true);
+    set local role authenticated;
+    perform public.solicitar_compra('{"titulo":"Mouse","justificativa":"Uso diário","tipo_pedido":"ti","colaborador_destino_id":"emp-colab"}', '[{"descricao":"Mouse"}]');
+    perform public.solicitar_compra('{"titulo":"Cabo","justificativa":"Estoque","tipo_pedido":"ti"}', '[{"descricao":"Cabo"}]');
+  end $x$$q$);
+select harness.rodar('planos_site', 'PS19 RH não vê o pedido de admissão feito por outra pessoa', 'ok', null, null,
+  $q$do $x$ declare v_id text; begin
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+    v_id := public.solicitar_compra('{"titulo":"Kit admissão","justificativa":"Nova pessoa","tipo_pedido":"ti","chamado_id":"tkt-3"}', '[{"descricao":"Notebook"}]');
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000005","role":"authenticated"}', true);
+    if public.posso_ver_pedido(v_id) then raise exception 'RH viu pedido de outra pessoa'; end if;
+  end $x$$q$);
+select harness.rodar('planos_site', 'PS20 conta interna da plataforma fora dos totais do painel', 'ok', null, null,
+  $q$do $x$ declare r jsonb; begin
+    perform harness.cliente();
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000099","role":"authenticated"}', true);
+    r := public.plataforma_resumo();
+    if (r ->> 'empresas')::int <> (select count(*) from public.empresas e join public.contas c on c.id = e.conta_id
+                                      where e.situacao = 'ativa' and c.origem <> 'interno') then raise exception 'empresas: %', r ->> 'empresas'; end if;
+    if (r ->> 'empresas')::int >= (select count(*) from public.empresas where situacao = 'ativa') then raise exception 'interna contou'; end if;
+  end $x$$q$);
