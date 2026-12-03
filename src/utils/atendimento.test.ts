@@ -59,9 +59,11 @@ describe('cancelar, reabrir e avaliar', () => {
     expect(podeReabrirChamado(t, 'colaborador', 'emp-1')).toBe(false);
   });
   it('avaliar: só quem abriu, encerrado', () => {
-    expect(podeAvaliar({ status: 'resolvido', solicitanteId: 'emp-1' }, 'emp-1')).toBe(true);
-    expect(podeAvaliar({ status: 'resolvido', solicitanteId: 'emp-1' }, 'emp-2')).toBe(false);
-    expect(podeAvaliar({ status: 'aberto', solicitanteId: 'emp-1' }, 'emp-1')).toBe(false);
+    expect(podeAvaliar({ status: 'resolvido', solicitanteId: 'emp-1', tecnicoResponsavelId: 'emp-9' }, 'emp-1')).toBe(true);
+    expect(podeAvaliar({ status: 'resolvido', solicitanteId: 'emp-1', tecnicoResponsavelId: 'emp-9' }, 'emp-2')).toBe(false);
+    expect(podeAvaliar({ status: 'aberto', solicitanteId: 'emp-1', tecnicoResponsavelId: 'emp-9' }, 'emp-1')).toBe(false);
+    expect(podeAvaliar({ status: 'resolvido', solicitanteId: 'emp-1' }, 'emp-1')).toBe(false);
+    expect(podeAvaliar({ status: 'resolvido', solicitanteId: 'emp-1', tecnicoResponsavelId: 'emp-1' }, 'emp-1')).toBe(false);
   });
 });
 

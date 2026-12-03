@@ -249,7 +249,7 @@ export const Header: React.FC<HeaderProps> = ({ currentView, onAbrirMenu, menuAb
             {/* Seção 19: densidade das tabelas, escolha de cada pessoa (fica neste navegador) */}
             <div className="space-y-1 border-b border-slate-100 px-4 py-2">
               <p className="rotulo">Preferências</p>
-              <p className="texto-aux">Tabelas</p>
+              <p className="texto-aux">Tamanho das linhas das tabelas</p>
               <SeletorDensidade cheio />
               <p className="texto-aux pt-1">Aparência</p>
               <SeletorTema cheio />
@@ -270,7 +270,7 @@ export const Header: React.FC<HeaderProps> = ({ currentView, onAbrirMenu, menuAb
                   <span>Trocar minha senha</span>
                 </button>
               )}
-              {onNavigate && (
+              {onNavigate && isTI && (
                 <button
                   type="button"
                   role="menuitem"

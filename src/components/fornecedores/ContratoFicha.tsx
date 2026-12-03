@@ -31,7 +31,7 @@ import { Vazio } from '../ui/Tela.tsx';
 type AbaFicha = 'resumo' | 'itens' | 'linhas' | 'faturas' | 'anexos' | 'historico';
 
 const ROTULO_ANEXO: Record<TipoAnexoContrato, string> = { proposta: 'Proposta', contrato: 'Contrato', aditivo: 'Aditivo', nota: 'Nota fiscal', outro: 'Outro' };
-const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 const ROTULO_STATUS_LINHA: Record<LinhaTelefonica['status'], string> = { ativa: 'Ativa', suspensa: 'Suspensa', cancelada: 'Cancelada' };
 const SELO_STATUS_LINHA: Record<LinhaTelefonica['status'], string> = { ativa: 'selo-ok', suspensa: 'selo-atencao', cancelada: 'selo-neutro' };
 const ROTULO_STATUS_ATIVO: Record<string, string> = { disponivel: 'Disponível', em_uso: 'Em uso', manutencao: 'Em manutenção', descartado: 'Baixado' };
@@ -357,7 +357,7 @@ export const ContratoFicha: React.FC<{ contratoId: string; onClose: () => void }
                 ) : undefined}
               </DadoLinha>
               <DadoLinha rotulo="Categoria da despesa">{ROTULO_CATEGORIA[contrato.categoriaDespesa || CATEGORIA_DO_TIPO[contrato.tipo]]}</DadoLinha>
-              <DadoLinha rotulo="Área / centro de custo">{contrato.centroCusto || undefined}</DadoLinha>
+              <DadoLinha rotulo="Setor">{contrato.centroCusto || undefined}</DadoLinha>
               <DadoLinha rotulo="Responsável interno">
                 {responsavel ? (
                   <button type="button" onClick={() => abrirFicha({ tipo: 'colaborador', id: responsavel.id })} className="link text-left">
@@ -766,7 +766,7 @@ export const ContratoFicha: React.FC<{ contratoId: string; onClose: () => void }
               </div>
               <div>
                 <label htmlFor="ren-valor" className={CLASSE_ROTULO}>
-                  Valor (R$)
+                  Valor
                 </label>
                 <CampoMoeda id="ren-valor" valor={renovacao.valor} onMudar={(v) => setRenovacao({ ...renovacao, valor: v })} className={CLASSE_CAMPO} />
               </div>

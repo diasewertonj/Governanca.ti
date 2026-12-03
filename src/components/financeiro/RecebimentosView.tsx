@@ -376,7 +376,7 @@ const FormRecebimento: React.FC<{ departamentos: { id: string; nome: string }[];
           </div>
         )}
         <div>
-          <label htmlFor={`${id}-dep`} className={CLASSE_ROTULO}>Área (departamento)</label>
+          <label htmlFor={`${id}-dep`} className={CLASSE_ROTULO}>Setor</label>
           <select id={`${id}-dep`} value={departamentoId} onChange={(e) => setDepartamentoId(e.target.value)} className={CLASSE_CAMPO}>
             <option value="">Nenhuma</option>
             {departamentos.map((d) => (

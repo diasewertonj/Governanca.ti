@@ -19,7 +19,7 @@ const ROTULO_TIPO: Record<TipoAcessorio, string> = {
   mouse: 'Mouse',
   teclado: 'Teclado',
   cabo: 'Cabo',
-  headset: 'Headset',
+  headset: 'Fone de ouvido',
   adaptador: 'Adaptador',
   carregador: 'Carregador',
   webcam: 'Webcam',
@@ -163,7 +163,7 @@ export const EstoqueAcessorios: React.FC<{
                       </td>
                       <td data-label="Ações" className="col-acoes">
                         <span className="acoes-linha">
-                          <button type="button" onClick={() => setMovendo({ item: i, tipo: 'saida' })} className="btn btn-sm btn-secundario">
+                          <button type="button" onClick={() => setMovendo({ item: i, tipo: 'saida' })} disabled={i.quantidade <= 0} title={i.quantidade <= 0 ? 'Sem saldo' : undefined} className="btn btn-sm btn-secundario">
                             <ArrowUpFromLine /> Entregar
                           </button>
                           <button type="button" onClick={() => setMovendo({ item: i, tipo: 'entrada' })} title="Entrada no estoque" aria-label={`Entrada de ${i.nome}`} className="btn-icone">
@@ -330,7 +330,7 @@ const FormItem: React.FC<{
           <input id="est-min" type="number" min={0} step={1} value={d.minimo} onChange={(e) => set('minimo', e.target.value)} className={CLASSE_CAMPO} />
         </div>
         <div>
-          <label htmlFor="est-valor" className={CLASSE_ROTULO}>Valor unitário (R$)</label>
+          <label htmlFor="est-valor" className={CLASSE_ROTULO}>Valor unitário</label>
           <CampoMoeda id="est-valor" valor={d.valorUnitario} onMudar={(v) => setD((p) => ({ ...p, valorUnitario: v }))} className={CLASSE_CAMPO} />
         </div>
         <div>
@@ -378,7 +378,7 @@ const FormMovimento: React.FC<{
     const saldo = item.quantidade;
     const termo =
       item.tipo === 'monitor'
-        ? 'Monitor de estoque (sem patrimônio) não gera pendência de termo; para constar no termo, cadastre-o em Equipamentos.'
+        ? 'Monitor de estoque (sem patrimônio) não entra no termo; para constar no termo, cadastre-o em Equipamentos.'
         : 'Acessório não exige termo (só computador, celular e monitor).';
     if (tipo === 'saida') {
       const aviso = avisoSegundoAcessorio(item, pessoa, movimentos, estoque, q);

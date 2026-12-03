@@ -325,7 +325,7 @@ export const FormManutencao: React.FC<FormManutencaoProps> = ({ asset, modo, man
               )}
               <div>
                 <label htmlFor={id('custo')} className="rotulo">
-                  {modo === 'abrir' ? 'Custo estimado (R$)' : 'Custo (R$)'}
+                  {modo === 'abrir' ? 'Custo estimado' : 'Custo'}
                 </label>
                 <CampoMoeda id={id('custo')} valor={custo} onMudar={setCusto} />
               </div>
@@ -357,7 +357,7 @@ export const FormManutencao: React.FC<FormManutencaoProps> = ({ asset, modo, man
             </div>
             <div>
               <label htmlFor={id('custo')} className="rotulo">
-                Custo final (R$)
+                Custo final
               </label>
               <CampoMoeda id={id('custo')} valor={custo} onMudar={setCusto} />
             </div>

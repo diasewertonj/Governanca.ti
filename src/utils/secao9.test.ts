@@ -23,6 +23,8 @@ describe('Seção 9.3 · máscaras que ajudam sem travar', () => {
     expect(formatarCnpj('112223')).toBe('11.222.3');
     expect(cnpjValido('11.222.333/0001-81')).toBe(true);
     expect(cnpjValido('11.222.333/0001-82')).toBe(false);
+    expect(cnpjValido('11111111111111')).toBe(false);
+    expect(cnpjValido('123')).toBe(false);
     expect(cnpjValido('12ABC34501DE35')).toBe(true); // exemplo oficial do CNPJ alfanumérico
   });
 

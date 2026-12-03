@@ -69,7 +69,7 @@ export const FinanceiroSettings: React.FC = () => {
           <p className="ajuda">Reajuste anual aplicado quando o contrato não tem mês de reajuste. Padrão: 5%.</p>
         </div>
         <div>
-          <label htmlFor="prem-limite" className={CLASSE_ROTULO}>Limite entre imobilizado e despesa (R$)</label>
+          <label htmlFor="prem-limite" className={CLASSE_ROTULO}>Limite entre imobilizado e despesa</label>
           <CampoMoeda id="prem-limite" valor={rascunho.limiteCapitalizacao ?? LIMITE_CAPITALIZACAO_PADRAO} onMudar={(v) => mudar({ limiteCapitalizacao: v })} className="campo" />
           <p className="ajuda">Equipamento ou licença perpétua a partir deste valor conta como imobilizado; abaixo, como despesa.</p>
         </div>

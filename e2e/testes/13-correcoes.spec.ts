@@ -19,7 +19,7 @@ test('janelas: o foco entra no primeiro campo, o Tab não sai, Esc fecha e o foc
   await entrar(page, 'admin');
   const casos = [
     { item: /^Colaboradores/, botao: /Novo colaborador/ },
-    { item: /^Hardware/, botao: /Novo equipamento/ },
+    { item: /^Equipamentos/, botao: /Novo equipamento/ },
     { item: /^Pedidos de compra/, botao: /Novo pedido|Pedir compra/ },
   ];
   for (const c of casos) {
@@ -48,18 +48,18 @@ test('desligamento: a própria pessoa não recebe e-mails nem Drive e o botão d
   await expect(enviar).toBeDisabled();
   await expect(page.getByText(/Falta: escolher quem sai/)).toBeVisible();
 
-  const quemSai = page.getByLabel(/Colaborador a ser Desligado/);
+  const quemSai = page.getByLabel(/^Quem sai$/);
   const opcoes = await quemSai.locator('option').allInnerTexts();
   const alvo = opcoes.find((t, i) => i > 0 && !/em andamento/.test(t))!;
   await quemSai.selectOption({ label: alvo });
   const nome = alvo.split(' (')[0];
-  for (const rotulo of [/Destinatário que receberá os e-mails/, /Destinatário que receberá a propriedade dos arquivos/]) {
+  for (const rotulo of [/Quem recebe os e-mails/, /Quem recebe os arquivos/]) {
     const lista = await page.getByLabel(rotulo).locator('option').allInnerTexts();
     expect(lista.length, 'há quem possa receber').toBeGreaterThan(1);
     expect(lista.some((t) => t.startsWith(`${nome} (`)), `${nome} não aparece como destinatário`).toBe(false);
   }
   // Sem destinatário, o botão fica desabilitado e explica
-  await page.getByLabel(/Destinatário que receberá os e-mails/).selectOption('');
+  await page.getByLabel(/Quem recebe os e-mails/).selectOption('');
   await expect(enviar).toBeDisabled();
   await expect(page.getByText(/Falta: escolher quem recebe os e-mails/)).toBeVisible();
   await ctx.close();
@@ -133,7 +133,7 @@ test('pedido de compra: ficha aberta atualiza sozinha, Compras vê quem aprovou,
 });
 
 test.describe('celular (375px): abas e busca', () => {
-  const telas = [/^Hardware/, /^Colaboradores/, /^Chamados/, /^Softwares/, /^Fornecedores|^Contratos/, /^Pedidos de compra/];
+  const telas = [/^Equipamentos/, /^Colaboradores/, /^Chamados/, /^Softwares/, /^Fornecedores|^Contratos/, /^Pedidos de compra/];
 
   async function abrir(page: Page, nome: RegExp) {
     await page.getByRole('button', { name: 'Abrir menu', exact: true }).click({ timeout: 4000 }).catch(() => undefined);

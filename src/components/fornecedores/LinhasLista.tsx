@@ -130,7 +130,7 @@ export const LinhasLista: React.FC<{
                             {pessoa.nome}
                           </button>
                         ) : (
-                          <span className="texto-aux">Em estoque</span>
+                          <span className="texto-aux">Sem pessoa (em estoque)</span>
                         )}
                         {pessoa?.status === 'desligado' && <span className="block text-red-700">Pessoa desligada</span>}
                       </td>
@@ -418,7 +418,7 @@ export const FormLinha: React.FC<{
         )}
         {!d.contratoId && (
           <div>
-            <label htmlFor="ln-valor" className={CLASSE_ROTULO}>Valor mensal (R$)</label>
+            <label htmlFor="ln-valor" className={CLASSE_ROTULO}>Valor mensal</label>
             <CampoMoeda id="ln-valor" valor={d.valorMensal} onMudar={(v) => setD((p) => ({ ...p, valorMensal: v }))} className={CLASSE_CAMPO} />
           </div>
         )}
@@ -472,7 +472,7 @@ export const FormLinha: React.FC<{
           </select>
         </div>
         <div>
-          <label htmlFor="ln-cc" className={CLASSE_ROTULO}>Área / centro de custo</label>
+          <label htmlFor="ln-cc" className={CLASSE_ROTULO}>Setor</label>
           <input id="ln-cc" value={d.centroCusto} onChange={(e) => set('centroCusto', e.target.value)} className={CLASSE_CAMPO} />
         </div>
         <div className="sm:col-span-2">

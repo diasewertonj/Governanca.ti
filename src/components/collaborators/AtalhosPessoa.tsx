@@ -91,7 +91,7 @@ export const AtalhosPessoa: React.FC<{ pessoaId: string; pessoaNome: string }> =
           ) : (
             <div className="space-y-2">
               <label htmlFor="atalho-item" className="rotulo">
-                Qual?
+                {escolhendo === 'equipamento' ? 'Equipamento' : escolhendo === 'software' ? 'Software' : 'Linha'}
               </label>
               <select id="atalho-item" value={itemId} onChange={(e) => setItemId(e.target.value)} className="campo">
                 <option value="">Escolha…</option>
@@ -101,7 +101,7 @@ export const AtalhosPessoa: React.FC<{ pessoaId: string; pessoaNome: string }> =
                   </option>
                 ))}
               </select>
-              <p className="ajuda">Em seguida abre a confirmação de sempre, com o termo e o histórico.</p>
+              <p className="ajuda">Depois você confirma a entrega, com termo e histórico.</p>
             </div>
           )}
         </Janela>

@@ -199,7 +199,7 @@ export const ProjecaoCustosView: React.FC<{ abas?: React.ReactNode }> = ({ abas 
     const existentes = orcamentos.filter((o) => o.ano === proximo && !o.area.trim());
     const ok = await confirmar({
       titulo: `Gerar o orçamento de ${proximo} a partir da projeção`,
-      mensagem: `Cria as linhas gerais (sem área): uma por categoria recorrente, uma de equipamentos (${brl(seguinte.reposicoes + seguinte.novasPessoas)}) e uma de outros gastos (${brl(seguinte.avulsos)}).${existentes.length ? ` As ${existentes.length} linha(s) gerais que ${proximo} já tem nessas categorias são substituídas.` : ''}`,
+      mensagem: `Cria as linhas gerais (sem setor): uma por categoria recorrente, uma de equipamentos (${brl(seguinte.reposicoes + seguinte.novasPessoas)}) e uma de outros gastos (${brl(seguinte.avulsos)}).${existentes.length ? ` As ${existentes.length} linha(s) gerais que ${proximo} já tem nessas categorias são substituídas.` : ''}`,
       confirmar: 'Gerar orçamento',
       cancelar: 'Voltar',
     });

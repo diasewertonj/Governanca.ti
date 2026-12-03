@@ -130,7 +130,7 @@ export const IniciarUsoReal: React.FC = () => {
                     </ul>
                     <label className="flex items-start gap-2 text-slate-700">
                       <input type="checkbox" checked={estrutura} onChange={(e) => setEstrutura(e.target.checked)} className="mt-1" />
-                      <span>Apagar também departamentos e unidades (se os atuais forem de teste). Você precisará cadastrá-los antes das pessoas.</span>
+                      <span>Apagar também setores e unidades (se os atuais forem de teste). Você precisará cadastrá-los antes das pessoas.</span>
                     </label>
                   </div>
                 </div>

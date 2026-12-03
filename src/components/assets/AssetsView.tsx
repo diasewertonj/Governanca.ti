@@ -123,7 +123,7 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo
         <Upload /> Importar do Microsoft 365 / Google
       </button>
       <button type="button" onClick={novaLicenca} className="btn btn-primario">
-        <Plus /> Nova licença
+        <Plus /> Novo software
       </button>
     </>
   ) : acessorios ? (
@@ -139,7 +139,7 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo
   return (
     <div className="space-y-4">
       <CabecalhoTela
-        titulo={softwares ? 'Softwares e licenças' : 'Hardware'}
+        titulo={softwares ? 'Softwares e licenças' : 'Equipamentos'}
         subtitulo={
           softwares
             ? 'Assentos contratados, alocação e liberação de colaboradores e faturamento'
@@ -297,7 +297,7 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo
                           <span className="num font-semibold text-slate-900">
                             {lic.assentosAlocados} de {lic.assentosTotais}
                           </span>{' '}
-                          {lic.assentosAlocados === 1 ? 'pessoa' : 'pessoas'}
+                          assentos em uso
                           {freeCount > 0 && <> · {freeCount} {freeCount === 1 ? 'livre' : 'livres'}</>}
                         </span>
                         <span className="relative z-10 flex items-center gap-1">

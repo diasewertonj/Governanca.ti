@@ -94,7 +94,7 @@ test('menu do perfil: tema, densidade e trocar minha senha', async ({ page }) =>
 
 test('multiempresa: troca de empresa e isolamento na tela', async ({ page }) => {
   await entrar(page, 'multi');
-  await menu(page).getByRole('button', { name: 'Hardware', exact: true }).click();
+  await menu(page).getByRole('button', { name: 'Equipamentos', exact: true }).click();
   // Primeira abertura da tela compila o pedaço do app sob demanda: mais tempo aqui
   await expect(page.getByText('E2E-NB-001').first()).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText('NORTE-NB-001')).toHaveCount(0);
@@ -102,7 +102,7 @@ test('multiempresa: troca de empresa e isolamento na tela', async ({ page }) => 
   await page.getByRole('button', { name: 'Trocar de empresa' }).click();
   await page.getByRole('menuitemradio', { name: /Filial Norte/ }).click();
   await expect(menu(page).getByRole('button', { name: 'Pessoas e acessos', exact: true })).toBeVisible({ timeout: 15_000 });
-  await menu(page).getByRole('button', { name: 'Hardware', exact: true }).click();
+  await menu(page).getByRole('button', { name: 'Equipamentos', exact: true }).click();
   await expect(page.getByText('NORTE-NB-001').first()).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText('E2E-NB-001')).toHaveCount(0);
 

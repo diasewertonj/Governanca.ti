@@ -79,7 +79,7 @@ export const PainelCotacao: React.FC<{ pedido: PedidoCompra; onAlterado: (altera
     <section className="cartao space-y-3 p-4" aria-label="Cotação">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="secao-titulo">Cotação ({p.itens.length} {p.itens.length === 1 ? 'item' : 'itens'})</h3>
-        <p className="texto-aux">Inclua opções pelo "+ Opção"; recomendar uma é opcional (sem recomendação, Compras escolhe).</p>
+        <p className="texto-aux">Cole o link do produto (ou use «Sem link») para incluir uma opção de preço; recomendar uma é opcional.</p>
       </div>
       <ItensDoPedido pedido={p} setP={setP} simples={false} id={id} anexar={anexar} enviandoArquivo={enviandoArquivo} onExcluir={excluirItem} novoItem={novoItem} />
       <div className="flex flex-wrap items-center gap-2">

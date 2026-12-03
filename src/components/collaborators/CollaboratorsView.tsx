@@ -84,8 +84,8 @@ export const CollaboratorsView: React.FC = () => {
             <tr>
               <th>Colaborador</th>
               <th className="hidden xl:table-cell">Matrícula</th>
-              <th>Setor / departamento</th>
-              <th className="hidden 2xl:table-cell">Líder imediato</th>
+              <th>Setor</th>
+              <th className="hidden 2xl:table-cell">Gestor</th>
               <th className="hidden xl:table-cell">Equipamentos em uso</th>
               <th>Situação</th>
               <th className="col-acoes">Ações</th>
@@ -124,11 +124,11 @@ export const CollaboratorsView: React.FC = () => {
                       {emp.matricula}
                     </td>
 
-                    <td data-label="Setor / departamento" className="text-slate-800">
+                    <td data-label="Setor" className="text-slate-800">
                       {dept?.nome || (ehColaboradorDaEmpresa(emp) ? 'Sem setor' : 'Externo')}
                     </td>
 
-                    <td data-label="Líder imediato" className="hidden 2xl:table-cell">
+                    <td data-label="Gestor" className="hidden 2xl:table-cell">
                       {manager ? (
                         <span className="text-slate-800 flex items-center gap-1">
                           <User className="ico-sm text-slate-500" />

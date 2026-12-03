@@ -4,19 +4,19 @@ import { clienteDe, entrar, menu, type Perfil } from '../apoio/comum';
 
 const MENUS: Record<Exclude<Perfil, 'plataforma'>, { tem: string[]; naoTem: string[] }> = {
   admin: {
-    tem: ['Chamados', 'Hardware', 'Contratos', 'Gastos e notas fiscais', 'Visão geral', 'Pessoas e acessos', 'Empresa e configurações'],
+    tem: ['Chamados', 'Equipamentos', 'Contratos', 'Gastos e notas fiscais', 'Visão geral', 'Pessoas e acessos', 'Empresa e configurações'],
     naoTem: ['Plataforma', 'Meus chamados'],
   },
   suporte: {
-    tem: ['Chamados', 'Hardware', 'Softwares e licenças', 'Inventário físico', 'Pedidos de compra'],
+    tem: ['Chamados', 'Equipamentos', 'Softwares e licenças', 'Inventário físico', 'Pedidos de compra'],
     naoTem: ['Gastos e notas fiscais', 'Visão geral', 'Pessoas e acessos', 'Empresa e configurações'],
   },
-  rh: { tem: ['Admissões e desligamentos', 'Colaboradores', 'Meus chamados'], naoTem: ['Chamados', 'Hardware', 'Gastos e notas fiscais', 'Pessoas e acessos'] },
-  compras: { tem: ['Pedidos de compra', 'Gastos e notas fiscais', 'Fornecedores', 'Orçamento e projeção'], naoTem: ['Chamados', 'Hardware', 'Pessoas e acessos'] },
-  gestor: { tem: ['Meus equipamentos', 'Meus chamados', 'Pedidos de compra', 'Custos da minha área'], naoTem: ['Chamados', 'Hardware', 'Colaboradores'] },
-  colaborador: { tem: ['Meus equipamentos', 'Meus chamados', 'Pedidos de compra'], naoTem: ['Custos da minha área', 'Chamados', 'Hardware', 'Colaboradores'] },
-  externo: { tem: ['Meus equipamentos', 'Meus chamados'], naoTem: ['Chamados', 'Hardware', 'Colaboradores', 'Custos da minha área'] },
-  multi: { tem: ['Chamados', 'Hardware'], naoTem: ['Pessoas e acessos', 'Visão geral'] },
+  rh: { tem: ['Admissões e desligamentos', 'Colaboradores', 'Meus chamados'], naoTem: ['Chamados', 'Equipamentos', 'Gastos e notas fiscais', 'Pessoas e acessos'] },
+  compras: { tem: ['Pedidos de compra', 'Gastos e notas fiscais', 'Fornecedores', 'Orçamento e projeção'], naoTem: ['Chamados', 'Equipamentos', 'Pessoas e acessos'] },
+  gestor: { tem: ['Meus equipamentos', 'Meus chamados', 'Pedidos de compra', 'Custos do meu setor'], naoTem: ['Chamados', 'Equipamentos', 'Colaboradores'] },
+  colaborador: { tem: ['Meus equipamentos', 'Meus chamados', 'Pedidos de compra'], naoTem: ['Custos do meu setor', 'Chamados', 'Equipamentos', 'Colaboradores'] },
+  externo: { tem: ['Meus equipamentos', 'Meus chamados'], naoTem: ['Chamados', 'Equipamentos', 'Colaboradores', 'Custos do meu setor'] },
+  multi: { tem: ['Chamados', 'Equipamentos'], naoTem: ['Pessoas e acessos', 'Visão geral'] },
 };
 
 test.describe('Menu de cada perfil', () => {

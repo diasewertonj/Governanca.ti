@@ -666,7 +666,7 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
             {/* Transferência / devolução de custódia 1:1 */}
             {showTransferModal && (
               <form onSubmit={handleExecuteTransfer} className="space-y-3 border-t border-slate-100 pt-3">
-                <h4 className="font-semibold text-slate-900">Transferência / devolução de custódia</h4>
+                <h4 className="font-semibold text-slate-900">{currentCustodian ? 'Transferir ou devolver o equipamento' : 'Entregar equipamento'}</h4>
                 {textoProcesso && processoDoCustodiante && (
                   <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900">
                     <span>{textoProcesso}</span>

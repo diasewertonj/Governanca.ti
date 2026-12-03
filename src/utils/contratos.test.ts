@@ -139,7 +139,7 @@ describe('itens cobertos', () => {
       ativos: [{ fornecedorId: 'f-1' }, { fornecedorId: 'f-1' }, {}],
       licencas: [{ fornecedorId: 'f-1' }],
     });
-    expect(v).toEqual({ contratos: 1, ativos: 2, licencas: 1 });
+    expect(v).toEqual({ contratos: 1, ativos: 2, licencas: 1, linhas: 0 });
     expect(resumoVinculos(v)).toBe('1 contrato · 2 ativos · 1 licença');
     expect(temVinculos(v)).toBe(true);
     const nenhum = { contratos: 0, ativos: 0, licencas: 0 };

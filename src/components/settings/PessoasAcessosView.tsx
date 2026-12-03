@@ -52,14 +52,14 @@ export const PessoasAcessosView: React.FC<{ abaInicial?: string }> = ({ abaInici
   const abasVisiveis: { id: Aba; rotulo: string }[] = [
     ...(ehAdmin
       ? [
-          { id: 'usuarios' as const, rotulo: 'Usuários do sistema' },
+          { id: 'usuarios' as const, rotulo: 'Acesso e perfis' },
           { id: 'setores' as const, rotulo: 'Setores' },
         ]
       : []),
     ...(souAdminDaConta
       ? [
           { id: 'empresas' as const, rotulo: 'Empresas da conta' },
-          { id: 'equipe' as const, rotulo: 'Equipe e acessos' },
+          { id: 'equipe' as const, rotulo: 'Responsáveis pela conta' },
         ]
       : []),
   ];
@@ -79,7 +79,7 @@ export const PessoasAcessosView: React.FC<{ abaInicial?: string }> = ({ abaInici
   const itensPendentes: string[] = [
     ...Object.entries(papeisPendentes).flatMap(([id, papel]) => {
       const emp = employees.find((e) => e.id === id);
-      return emp ? [`Papel de ${emp.nome}: ${ROTULO_PAPEL[papelAtual(emp)]} → ${ROTULO_PAPEL[papel]}`] : [];
+      return emp ? [`Perfil de acesso de ${emp.nome}: ${ROTULO_PAPEL[papelAtual(emp)]} → ${ROTULO_PAPEL[papel]}`] : [];
     }),
     ...Object.entries(setoresPendentes).flatMap(([id, ativo]) => {
       const dep = departments.find((d) => d.id === id);
@@ -206,9 +206,9 @@ export const PessoasAcessosView: React.FC<{ abaInicial?: string }> = ({ abaInici
         titulo="Pessoas e acessos"
         subtitulo={
           abaAtiva === 'usuarios'
-            ? 'O papel define o que cada pessoa vê e faz. É o único lugar onde ele muda.'
+            ? 'O perfil de acesso define o que cada pessoa vê e faz. É o único lugar onde ele muda.'
             : abaAtiva === 'setores'
-              ? 'Setores usados no cadastro de pessoas, nos custos por área e nos relatórios'
+              ? 'Setores usados no cadastro de pessoas, nos custos por setor e nos relatórios'
               : abaAtiva === 'empresas'
                 ? 'Empresas atendidas pela conta: criar, editar, desativar e entrar'
                 : 'A equipe técnica e as empresas em que cada um atua. Clique na pessoa para abrir a ficha.'
@@ -222,7 +222,7 @@ export const PessoasAcessosView: React.FC<{ abaInicial?: string }> = ({ abaInici
                 <option value="todos">Todas as pessoas ativas</option>
                 <option value="com_login">Com login</option>
                 <option value="sem_login">Sem login</option>
-                <option value="gestao">Com papel de gestão (T.I., RH e Compras)</option>
+                <option value="gestao">Com perfil de gestão (T.I., RH e Compras)</option>
               </select>
             </>
           ) : undefined
@@ -247,7 +247,7 @@ export const PessoasAcessosView: React.FC<{ abaInicial?: string }> = ({ abaInici
               >
                 <span className={`selo ${SELO_PAPEL[p]}`}>{ROTULO_PAPEL[p]}</span>
                 <span className="texto-aux block leading-tight">{DESCRICAO_PAPEL[p]}</span>
-                <span className="texto-aux block">{employees.filter((e) => e.status !== 'desligado' && papelAtual(e) === p).length} pessoa(s)</span>
+                <span className="texto-aux block">{employees.filter((e) => e.status !== 'desligado' && papelAtual(e) === p).length} {employees.filter((e) => e.status !== 'desligado' && papelAtual(e) === p).length === 1 ? 'pessoa' : 'pessoas'}</span>
               </button>
             ))}
           </div>
@@ -284,7 +284,7 @@ export const PessoasAcessosView: React.FC<{ abaInicial?: string }> = ({ abaInici
                   <th>Pessoa</th>
                   <th>Setor / cargo</th>
                   <th>Acesso ao Nexus</th>
-                  <th className="num">Papel</th>
+                  <th className="num">Perfil de acesso</th>
                   {souAdminDaConta && <th className="num">Outras empresas</th>}
                 </tr>
               </thead>
@@ -330,8 +330,8 @@ export const PessoasAcessosView: React.FC<{ abaInicial?: string }> = ({ abaInici
                             </button>
                           </span>
                         </td>
-                        <td data-label="Papel" className="num whitespace-nowrap">
-                          <select value={pendente ?? atual} onChange={(e) => alterarPapel(emp, e.target.value as UserRole)} aria-label={`Papel de ${emp.nome}`} className="campo campo-sm">
+                        <td data-label="Perfil de acesso" className="num whitespace-nowrap">
+                          <select value={pendente ?? atual} onChange={(e) => alterarPapel(emp, e.target.value as UserRole)} aria-label={`Perfil de acesso de ${emp.nome}`} className="campo campo-sm">
                             {PAPEIS.map((p) => (
                               <option key={p} value={p}>
                                 {ROTULO_PAPEL[p]}
@@ -347,7 +347,7 @@ export const PessoasAcessosView: React.FC<{ abaInicial?: string }> = ({ abaInici
                                 Acesso a empresas
                               </button>
                             ) : (
-                              <span className="texto-aux">Depois de Criar acesso</span>
+                              <span className="texto-aux">Disponível depois de criar o acesso</span>
                             )}
                           </td>
                         )}
