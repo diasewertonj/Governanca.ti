@@ -17,6 +17,7 @@ import {
   KeyRound,
   LogOut,
   Mail,
+  MapPin,
   Pencil,
   Percent,
   Plus,
@@ -35,7 +36,8 @@ import { EscolherQuemAssume } from './EscolherQuemAssume.tsx';
 import { mensagemDeErro } from '../../services/supabaseDb.ts';
 import type { Fornecedor } from '../../landing/publico.ts';
 import { formatCurrency, formatDate, formatDateTime } from '../../utils/formatters.ts';
-import { cnpjValido, formatarTelefone } from '../../utils/mascaras.ts';
+import { cnpjValido, formatarCep, formatarTelefone } from '../../utils/mascaras.ts';
+import type { DadosCep, DadosCnpj } from '../../services/consultas.ts';
 import {
   ROTULO_ORIGEM,
   ROTULO_SITUACAO,
@@ -113,6 +115,97 @@ const SenhaGerada: React.FC<{
   </div>
 );
 
+// ---------------------------------------------------------------------------------------------
+// Endereço da conta (Nova conta e Cadastro): CEP e CNPJ só preenchem o que está vazio
+// ---------------------------------------------------------------------------------------------
+interface Endereco {
+  cep?: string;
+  endereco?: string;
+  numero?: string;
+  complemento?: string;
+  bairro?: string;
+  cidade?: string;
+  uf?: string;
+}
+const CHAVES_ENDERECO = ['cep', 'endereco', 'numero', 'complemento', 'bairro', 'cidade', 'uf'] as const;
+
+/** Devolve só os campos de endereço que estavam vazios e agora têm valor novo */
+const soVazios = (atual: Endereco, novo: Endereco): Endereco => {
+  const r: Endereco = {};
+  for (const k of CHAVES_ENDERECO) if (!(atual[k] || '').trim() && novo[k]) r[k] = novo[k];
+  return r;
+};
+const enderecoDoCep = (d: DadosCep): Endereco => ({ endereco: d.endereco, bairro: d.bairro, cidade: d.cidade, uf: d.uf });
+const enderecoDoCnpj = (d: DadosCnpj): Endereco => ({
+  cep: d.cep ? formatarCep(d.cep) : undefined,
+  endereco: d.logradouro,
+  numero: d.numero,
+  complemento: d.complemento,
+  bairro: d.bairro,
+  cidade: d.cidade,
+  uf: d.uf,
+});
+const linhaEndereco = (e: { [K in keyof Endereco]?: string | null }) => {
+  const rua = [e.endereco, e.numero].filter((x) => x?.trim()).join(', ');
+  const cidade = [e.cidade, e.uf].filter((x) => x?.trim()).join('/');
+  return [rua, e.complemento, e.bairro, cidade, e.cep ? `CEP ${e.cep}` : ''].filter((x) => x?.trim()).join(' · ');
+};
+
+const CamposEndereco: React.FC<{
+  prefixo: string;
+  valor: Endereco;
+  /** Recebe uma função que calcula os campos novos a partir do estado mais recente */
+  aplicar: (f: (atual: Endereco) => Endereco) => void;
+}> = ({ prefixo, valor, aplicar }) => {
+  const mudar = (p: Endereco) => aplicar(() => p);
+  return (
+    <fieldset className="grid grid-cols-1 gap-4 md:grid-cols-6">
+      <legend className="secao-titulo mb-2">Endereço</legend>
+      <div className="md:col-span-2">
+        <label htmlFor={`${prefixo}-cep`} className="rotulo">
+          CEP
+        </label>
+        <CampoCep id={`${prefixo}-cep`} inputMode="numeric" value={valor.cep || ''} onChange={(v) => mudar({ cep: v })} onAchado={(d) => aplicar((a) => soVazios(a, enderecoDoCep(d)))} />
+      </div>
+      <div className="md:col-span-3">
+        <label htmlFor={`${prefixo}-logradouro`} className="rotulo">
+          Logradouro
+        </label>
+        <input id={`${prefixo}-logradouro`} value={valor.endereco || ''} onChange={(e) => mudar({ endereco: e.target.value })} placeholder="Rua, avenida…" className="campo" />
+      </div>
+      <div>
+        <label htmlFor={`${prefixo}-numero`} className="rotulo">
+          Número
+        </label>
+        <input id={`${prefixo}-numero`} inputMode="numeric" value={valor.numero || ''} onChange={(e) => mudar({ numero: e.target.value })} className="campo" />
+      </div>
+      <div className="md:col-span-2">
+        <label htmlFor={`${prefixo}-complemento`} className="rotulo">
+          Complemento
+        </label>
+        <input id={`${prefixo}-complemento`} value={valor.complemento || ''} onChange={(e) => mudar({ complemento: e.target.value })} placeholder="Sala, andar…" className="campo" />
+      </div>
+      <div className="md:col-span-2">
+        <label htmlFor={`${prefixo}-bairro`} className="rotulo">
+          Bairro
+        </label>
+        <input id={`${prefixo}-bairro`} value={valor.bairro || ''} onChange={(e) => mudar({ bairro: e.target.value })} className="campo" />
+      </div>
+      <div>
+        <label htmlFor={`${prefixo}-cidade`} className="rotulo">
+          Cidade
+        </label>
+        <input id={`${prefixo}-cidade`} value={valor.cidade || ''} onChange={(e) => mudar({ cidade: e.target.value })} className="campo" />
+      </div>
+      <div>
+        <label htmlFor={`${prefixo}-uf`} className="rotulo">
+          UF
+        </label>
+        <input id={`${prefixo}-uf`} maxLength={2} value={valor.uf || ''} onChange={(e) => mudar({ uf: e.target.value.toUpperCase() })} className="campo" />
+      </div>
+    </fieldset>
+  );
+};
 // ---------------------------------------------------------------------------------------------
 // Nova conta
 // ---------------------------------------------------------------------------------------------
@@ -250,6 +343,7 @@ const FormNovaConta: React.FC<{
                     empresa: v.empresa || x.nomeFantasia || x.razaoSocial,
                     telefone: v.telefone || (x.telefone ? formatarTelefone(x.telefone) : ''),
                     email: v.email || x.email || '',
+                    ...soVazios(v, enderecoDoCnpj(x)),
                   }))
                 }
               />
@@ -284,6 +378,7 @@ const FormNovaConta: React.FC<{
               )}
             </div>
           </div>
+          <CamposEndereco prefixo="nc" valor={d} aplicar={(f) => setD((v) => ({ ...v, ...f(v) }))} />
           <fieldset className="grid grid-cols-1 gap-4 md:grid-cols-3">
             <legend className="secao-titulo mb-2">Administrador do cliente (recebe login com senha provisória)</legend>
             <div>
@@ -550,6 +645,13 @@ const FichaDaConta: React.FC<{
     financeiroEmail: '',
     financeiroTelefone: '',
     origemComercial: '',
+    cep: '',
+    endereco: '',
+    numero: '',
+    complemento: '',
+    bairro: '',
+    cidade: '',
+    uf: '',
   });
   const [plano, setPlano] = useState('');
   const [senha, setSenha] = useState<{ email: string; senha: string } | null>(null);
@@ -569,6 +671,13 @@ const FichaDaConta: React.FC<{
       financeiroEmail: x.financeiro_email || '',
       financeiroTelefone: x.financeiro_telefone || '',
       origemComercial: x.origem_comercial || '',
+      cep: x.cep || '',
+      endereco: x.endereco || '',
+      numero: x.numero || '',
+      complemento: x.complemento || '',
+      bairro: x.bairro || '',
+      cidade: x.cidade || '',
+      uf: x.uf || '',
     });
     setPlano(x.plano);
   };
@@ -1052,6 +1161,11 @@ const FichaDaConta: React.FC<{
               }}
             >
               <h3 className="secao-titulo">Cadastro da conta</h3>
+              {linhaEndereco(f) && (
+                <p className="flex items-start gap-2 text-slate-700">
+                  <MapPin className="ico-sm mt-0.5 shrink-0" /> {linhaEndereco(f)}
+                </p>
+              )}
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 {(
                   [
@@ -1071,7 +1185,7 @@ const FichaDaConta: React.FC<{
                       {r}
                     </label>
                     {k === 'cnpj' ? (
-                      <CampoCnpj id={`fc-${k}`} value={cad[k]} onChange={(v) => setCad({ ...cad, [k]: v })} onAchado={() => undefined} />
+                      <CampoCnpj id={`fc-${k}`} value={cad[k]} onChange={(v) => setCad({ ...cad, [k]: v })} onAchado={(x) => setCad((c) => ({ ...c, ...soVazios(c, enderecoDoCnpj(x)) }))} />
                     ) : k === 'telefone' || k === 'financeiroTelefone' ? (
                       <CampoMascara id={`fc-${k}`} tipo="telefone" value={cad[k]} onChange={(v) => setCad({ ...cad, [k]: v })} />
                     ) : (
@@ -1091,6 +1205,9 @@ const FichaDaConta: React.FC<{
                       </option>
                     ))}
                   </select>
+                </div>
+                <div className="md:col-span-2">
+                  <CamposEndereco prefixo="fc" valor={cad} aplicar={(fn) => setCad((c) => ({ ...c, ...fn(c) }))} />
                 </div>
                 <div className="md:col-span-2">
                   <label htmlFor="fc-anot" className="rotulo">

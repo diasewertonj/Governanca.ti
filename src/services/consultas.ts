@@ -12,6 +12,11 @@ export interface DadosCnpj {
   email?: string;
   cep?: string;
   endereco?: string;
+  /** Partes do endereço (o endereco acima as junta numa linha só) */
+  logradouro?: string;
+  numero?: string;
+  complemento?: string;
+  bairro?: string;
   cidade?: string;
   uf?: string;
   situacao?: string;
@@ -56,6 +61,10 @@ export async function buscarCnpj(cnpj: string): Promise<DadosCnpj | null> {
     email: texto(d.email)?.toLowerCase(),
     cep: texto(d.cep),
     endereco: [endereco, texto(d.numero), texto(d.complemento), texto(d.bairro)].filter(Boolean).join(', ') || undefined,
+    logradouro: endereco || undefined,
+    numero: texto(d.numero),
+    complemento: texto(d.complemento),
+    bairro: texto(d.bairro),
     cidade: texto(d.municipio),
     uf: texto(d.uf),
     situacao: texto(d.descricao_situacao_cadastral),
