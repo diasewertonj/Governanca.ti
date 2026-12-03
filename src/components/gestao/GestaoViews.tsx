@@ -239,7 +239,7 @@ const AcompanhamentoOrcamento: React.FC<{ abas: React.ReactNode }> = ({ abas }) 
         }
       />
       {erro && <p role="alert" className="erro">{erro}</p>}
-      <div className="grid items-start grid-cols-2 lg:grid-cols-5 gap-3">
+      <div className="grade-numeros">
         <Numero icone={PiggyBank} rotulo="Orçado" valor={brl(total.previsto)} />
         <Numero icone={ShoppingCart} cor="violeta" rotulo="Comprometido" valor={brl(total.comprometido)} detalhe="pedido aprovado sem nota" />
         <Numero icone={Wallet} cor="ciano" rotulo="Gasto" valor={brl(total.realizado + total.aPagar)} detalhe={`realizado ${brl(total.realizado)}`} />
@@ -765,7 +765,7 @@ export const CustosMinhaAreaView: React.FC = () => {
         </Vazio>
       ) : (
         <>
-          <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
+          <div className="grade-numeros">
             <Numero icone={PiggyBank} rotulo="Orçado" valor={brl(previsto)} />
             <Numero icone={Wallet} cor="ciano" rotulo="Gasto" valor={brl(usado)} />
             <Numero

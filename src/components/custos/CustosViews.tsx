@@ -77,7 +77,7 @@ export const VisaoGeralCustosView: React.FC<{ onNavigate: (v: string) => void }>
   return (
     <div className="space-y-4">
       <CabecalhoTela titulo="Saúde financeira" subtitulo={`Quanto a T.I. custa em ${ANO_ATUAL} · gasto = realizado + previsto já lançado · cada número abre a lista`} />
-      <div className="grid items-start grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grade-numeros">
         <Numero icone={Wallet} rotulo={`Gasto em ${MESES[mes]}`} valor={brl(doMes)} detalhe="ver gastos e notas fiscais" onAbrir={() => onNavigate('financeiro')} />
         <Numero icone={CalendarRange} cor="violeta" rotulo={`Gasto em ${ANO_ATUAL}`} valor={brl(doAno)} detalhe={`${brl(comprometido)} comprometido em pedidos`} onAbrir={() => onNavigate('orcamento')} />
         <Numero icone={Users} cor="ciano" rotulo="Custo por pessoa no ano" valor={porPessoa !== undefined ? brl(porPessoa) : 'Sem colaboradores'} detalhe={`${g.colaboradoresAtivos} colaboradores ativos`} onAbrir={() => onNavigate('relatorios')} />
@@ -267,7 +267,7 @@ export const ProjecaoCustosView: React.FC<{ abas?: React.ReactNode }> = ({ abas 
           <span className="block h-full bg-blue-700" style={{ width: `${(atual.realizado / base) * 100}%` }} />
           <span className="block h-full bg-blue-300" style={{ width: `${(atual.falta / base) * 100}%` }} />
         </div>
-        <div className="grid items-start grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grade-numeros">
           <Numero icone={Wallet} rotulo="Realizado até hoje" valor={brl(atual.realizado)} />
           <Numero
             icone={CalendarRange}
@@ -472,7 +472,7 @@ export const ValorInventarioView: React.FC<{ abas?: React.ReactNode }> = ({ abas
           </>
         }
       />
-      <div className="grid items-start grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grade-numeros">
         <Numero icone={Laptop} rotulo="Total investido em uso" valor={brl(v.investido)} detalhe={`${v.emUso} equipamentos · imobilizado ${brl(v.imobilizado)} · despesa ${brl(v.despesa)}`} />
         <Numero icone={PackagePlus} cor="verde" rotulo={`Adquiridos em ${ano}`} valor={brl(totalAdq)} detalhe={`${v.adquiridos.length} equipamento(s)`} />
         <Numero icone={Archive} cor="violeta" rotulo={`Baixados em ${ano}`} valor={String(v.baixados.length)} detalhe={`valor de compra ${brl(v.baixados.reduce((s, b) => s + b.valor, 0))}`} />
