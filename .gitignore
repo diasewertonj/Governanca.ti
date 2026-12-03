@@ -13,3 +13,5 @@ e2e/resultados/
 e2e/relatorio/
 supabase/.temp/
 supabase/.branches/
+
+e2e/achados/

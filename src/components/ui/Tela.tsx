@@ -37,15 +37,39 @@ export const Busca: React.FC<{ valor: string; onMudar: (v: string) => void; plac
   onMudar,
   placeholder,
   id,
-}) => (
-  <div className="relative w-full sm:w-64">
-    <label htmlFor={id} className="sr-only">
-      {placeholder}
-    </label>
-    <input id={id} type="search" value={valor} onChange={(e) => onMudar(e.target.value)} placeholder={placeholder} className="campo campo-sm pl-8" />
-    <Search className="ico-sm pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-slate-500" aria-hidden="true" />
-  </div>
-);
+}) => {
+  // Achado 11: no celular o texto de ajuda inteiro não cabe no campo; mostra só o começo, com reticências
+  const [estreito, setEstreito] = React.useState(() => typeof window !== 'undefined' && window.matchMedia?.('(max-width: 639px)').matches);
+  React.useEffect(() => {
+    const m = window.matchMedia?.('(max-width: 639px)');
+    if (!m) return;
+    const ouvir = () => setEstreito(m.matches);
+    m.addEventListener('change', ouvir);
+    return () => m.removeEventListener('change', ouvir);
+  }, []);
+  return (
+    <div className="relative w-full sm:w-64">
+      <label htmlFor={id} className="sr-only">
+        {placeholder}
+      </label>
+      <input id={id} type="search" value={valor} onChange={(e) => onMudar(e.target.value)} placeholder={estreito ? placeholderCurto(placeholder) : placeholder} className="campo campo-sm pl-8" />
+      <Search className="ico-sm pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-slate-500" aria-hidden="true" />
+    </div>
+  );
+};
+
+/** "Buscar patrimônio, modelo, série, Service Tag…" → "Buscar patrimônio, modelo…" (até ~32 caracteres) */
+function placeholderCurto(texto: string, max = 32): string {
+  const limpo = texto.replace(/[….]+$/, '').trim();
+  if (limpo.length <= max) return texto;
+  const partes = limpo.split(/,\s*|\s+ou\s+/);
+  let saida = partes[0];
+  for (const p of partes.slice(1)) {
+    if ((saida + ', ' + p).length > max) break;
+    saida += ', ' + p;
+  }
+  return saida.length > max ? saida.slice(0, max - 1).trimEnd() + '…' : saida + '…';
+}
 
 /**
  * Estado vazio padrão: ícone, título curto, explicação e a ação sugerida

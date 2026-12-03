@@ -431,6 +431,13 @@
   .abas::-webkit-scrollbar {
     display: none;
   }
+  /* Celular: as abas quebram em linhas (nada cortado nem escondido atrás de rolagem lateral) */
+  @media (max-width: 639px) {
+    .abas {
+      flex-wrap: wrap;
+      overflow-x: visible;
+    }
+  }
   .aba {
     @apply inline-flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 whitespace-nowrap transition-colors;
     font-size: var(--fs-corpo);

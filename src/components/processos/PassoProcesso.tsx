@@ -24,8 +24,7 @@ import { diasAte, formatDate, formatDateTime, isoLocal } from '../../utils/forma
 import { avisar, confirmar, confirmarMovimento, pedirTexto } from '../ui/dialogo.tsx';
 import { MenuAcoes } from '../ui/MenuAcoes.tsx';
 import { Janela } from '../ui/Janela.tsx';
-import { CampoMoeda, CampoSugestoes } from '../ui/Campos.tsx';
-import { NewEmployeeModal } from '../collaborators/NewEmployeeModal.tsx';
+import { CampoMoeda, CampoSugestoes } from '../ui/Campos.tsx';import { NewEmployeeModal } from '../collaborators/NewEmployeeModal.tsx';
 import { NewAssetModal } from '../assets/NewAssetModal.tsx';
 import { FormItemProcesso } from './FormItemProcesso.tsx';
 import { usePassoProcesso, type ResultadoLogin } from './usePassoProcesso.ts';

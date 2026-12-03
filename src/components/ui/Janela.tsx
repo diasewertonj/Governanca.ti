@@ -11,6 +11,7 @@
 import React from 'react';
 import { X } from 'lucide-react';
 import { BotaoVoltar, Caminho, useNivelNavegacao } from './navegacao.tsx';
+import { useFocoJanela } from './foco.ts';
 
 export type TamanhoJanela = 'p' | 'm' | 'g' | 'ficha';
 
@@ -48,10 +49,12 @@ export const Janela: React.FC<{
   const rotulo = rotuloCaminho || (typeof titulo === 'string' ? titulo : 'Janela');
   const nav = useNivelNavegacao(rotulo, onFechar, noCaminho ?? tamanho !== 'p');
   const temAnterior = nav.noCaminho && nav.indice > 0;
+  // Foco entra na janela, Tab não sai dela e, ao fechar, volta ao botão que a abriu
+  const foco = useFocoJanela(nav.topo);
 
   return (
     <div className={`janela-fundo modal-tela ${nav.topo ? '' : 'hidden'}`}>
-      <div role="dialog" aria-modal="true" aria-labelledby={idTitulo} className={`janela janela-${tamanho}`}>
+      <div role="dialog" aria-modal="true" aria-labelledby={idTitulo} className={`janela janela-${tamanho} outline-none`} {...foco}>
         <div className="janela-cabecalho">
           {/* Linha de cima: ícone, título e subtítulo ocupam tudo; o fechar fica ao lado */}
           <div className="flex min-w-0 flex-1 items-center gap-3">

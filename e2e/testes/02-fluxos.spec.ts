@@ -24,11 +24,11 @@ test('chamado: abertura, atendimento e conversa ao vivo entre dois navegadores',
   const sup = await sessao(browser, 'suporte');
   await menu(sup.page).getByRole('button', { name: /^Chamados\b/ }).click();
   await sup.page.getByText(titulo).filter({ visible: true }).first().click();
-  // A ficha abre na aba "Notas internas" para a T.I.: a resposta ao colaborador fica em "Conversa"
-  await sup.page.getByRole('tab', { name: 'Conversa' }).click();
+  // Achado 4 (corrigido): a ficha abre na aba "Conversa", com "Nota interna" desmarcada
+  await expect(sup.page.getByRole('tab', { name: /^Conversa/ })).toHaveAttribute('aria-selected', 'true');
   const resposta = `Vou trocar o teclado hoje ${Date.now()}`;
   const nota = sup.page.getByRole('checkbox', { name: /Nota interna/ });
-  if (await nota.isChecked()) await nota.uncheck();
+  await expect(nota).not.toBeChecked();
   await sup.page.getByRole('textbox', { name: 'Responder' }).fill(resposta);
   await sup.page.getByRole('button', { name: 'Enviar', exact: true }).click();
 

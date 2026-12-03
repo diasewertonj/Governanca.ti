@@ -1,5 +1,27 @@
 import { describe, expect, it } from 'vitest';
-import { depreciacao, erroDuplicadoAtivo, proximaTag } from './patrimonio.ts';
+import { depreciacao, erroDuplicadoAtivo, proximaTag, proximasTagsDoTipo } from './patrimonio.ts';
+
+describe('patrimônio sugerido conforme o tipo (achado 12)', () => {
+  const por_tipo = [
+    { tag: 'E2E-NB-001', tipo: 'Notebook' },
+    { tag: 'E2E-NB-005', tipo: 'Notebook' },
+    { tag: 'E2E-MON-001', tipo: 'Monitor' },
+  ];
+  it('monitor segue a série dos monitores, notebook a dos notebooks', () => {
+    expect(proximasTagsDoTipo(por_tipo, 2, 'Monitor')).toEqual(['E2E-MON-002', 'E2E-MON-003']);
+    expect(proximasTagsDoTipo(por_tipo, 1, 'Notebook')).toEqual(['E2E-NB-006']);
+  });
+  it('tipo sem equipamento na série usa a base comum, sem o código de outro tipo', () => {
+    const [tag] = proximasTagsDoTipo(por_tipo, 1, 'Webcam');
+    expect(tag).toBe('E2E-001');
+    expect(tag).not.toContain('NB');
+  });
+  it('série única continua igual', () => {
+    const unica = [{ tag: '#PAT-1041', tipo: 'Notebook' }, { tag: '#PAT-1050', tipo: 'Monitor' }];
+    expect(proximasTagsDoTipo(unica, 2, 'Mouse')).toEqual(['#PAT-1051', '#PAT-1052']);
+    expect(proximasTagsDoTipo([], 1, 'Mouse')).toEqual(['#PAT-0001']);
+  });
+});
 
 describe('depreciação após a baixa', () => {
   const fiscal = { valorCompra: 1200, dataAquisicao: '2025-01-01' } as never;

@@ -137,6 +137,7 @@ export const LoginView: React.FC = () => {
               <label htmlFor="login-email" className="rotulo">E-mail corporativo</label>
               <div className="relative">
                 <input
+                  id="login-email"
                   type="email"
                   required
                   value={email}
@@ -152,6 +153,7 @@ export const LoginView: React.FC = () => {
               <label htmlFor="login-senha" className="rotulo">Senha de acesso interno</label>
               <div className="relative">
                 <input
+                  id="login-senha"
                   type="password"
                   required
                   value={password}

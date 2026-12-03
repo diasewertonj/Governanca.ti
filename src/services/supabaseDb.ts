@@ -197,9 +197,14 @@ const MENSAGEM_DO_VINCULO: Record<string, string> = {
 };
 
 /** Mensagem curta para o usuário a partir de um erro do banco */
+/** Sessão vencida (JWT expirado): mensagem única para qualquer formulário; o que a pessoa digitou continua na tela */
+export const MSG_SESSAO_VENCIDA = 'Sua sessão venceu. Entre de novo; o que você digitou continua aqui.';
+export const ehSessaoVencida = (texto: string | null | undefined) => !!texto && texto.includes('Sua sessão venceu');
+
 export function mensagemDeErro(err: unknown): string {
-  const e = err as { code?: string; message?: string };
+  const e = err as { code?: string; message?: string; status?: number };
   const msg = e?.message || '';
+  if (/jwt expired|invalid jwt|refresh token/i.test(msg) || e?.code === 'PGRST301' || e?.status === 401) return MSG_SESSAO_VENCIDA;
   const deNegocio = msg !== '' && !MENSAGEM_TECNICA.test(msg);
   const regra = Object.keys(MENSAGEM_DA_REGRA).find((nome) => msg.includes(`"${nome}"`));
   if (regra) return MENSAGEM_DA_REGRA[regra];

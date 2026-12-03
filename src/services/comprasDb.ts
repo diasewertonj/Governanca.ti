@@ -179,6 +179,7 @@ const dePedido = (r: Linha, itens: ItemPedido[], cotacoes: CotacaoPedido[], even
   lojaCompra: txt(r.loja_compra),
   linkCompra: txt(r.link_compra),
   aprovadorId: txt(r.aprovador_id),
+  aprovadorNome: txt(r.aprovador_nome),
   aprovacaoForma: txt(r.aprovacao_forma) as FormaAprovacao | undefined,
   aprovacaoObs: txt(r.aprovacao_obs),
   colaboradorDestinoId: txt(r.colaborador_destino_id),

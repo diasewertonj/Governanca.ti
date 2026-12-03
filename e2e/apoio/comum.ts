@@ -29,7 +29,8 @@ export async function entrar(page: Page, perfil: Perfil | Login, senha?: string)
   await dialogo.getByLabel('E-mail').fill(u.email);
   await dialogo.getByLabel('Senha').fill(senha ?? u.senha);
   await dialogo.getByRole('button', { name: 'Entrar', exact: true }).click();
-  await page.waitForURL('**/app/**');
+  // O evento "load" do app em modo dev às vezes demora; "domcontentloaded" basta aqui
+  await page.waitForURL('**/app/**', { waitUntil: 'domcontentloaded' });
 }
 
 export const menu = (page: Page) => page.getByRole('complementary', { name: 'Menu principal' });

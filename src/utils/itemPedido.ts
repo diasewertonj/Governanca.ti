@@ -168,6 +168,18 @@ export function tipoDoNome(nome: string, categoria: AssetCategory = 'hardware'):
   return [...(TIPOS_EQUIPAMENTO[categoria] || [])].sort((a, b) => b.length - a.length).find((t) => t !== 'Outro' && n.startsWith(normalizar(t))) || '';
 }
 
+/**
+ * Tipo e categoria pelo começo da descrição, em qualquer categoria ("Monitor 24 polegadas" → Monitor, periférico).
+ * O item de pedido costuma vir como "hardware" por padrão mesmo sendo monitor ou periférico.
+ */
+export function tipoECategoriaDaDescricao(descricao: string): { tipo: string; categoria: AssetCategory } | null {
+  const d = normalizar(descricao || '');
+  let melhor: { tipo: string; categoria: AssetCategory } | null = null;
+  for (const [categoria, lista] of Object.entries(TIPOS_EQUIPAMENTO) as [AssetCategory, string[]][])
+    for (const t of lista) if (t !== 'Outro' && d.startsWith(normalizar(t)) && (!melhor || t.length > melhor.tipo.length)) melhor = { tipo: t, categoria };
+  return melhor;
+}
+
 /** Garantia de um ativo igual (mesma marca e modelo) já no inventário, em meses */
 export function garantiaDeAtivoIgual(ativos: Asset[], marca: string, modelo: string): { meses: number; tag: string } | undefined {
   const igual = (x: string, y: string) => x.trim().toLowerCase() === y.trim().toLowerCase();
