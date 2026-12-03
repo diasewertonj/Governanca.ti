@@ -1,5 +1,5 @@
 /**
- * 13.3 · Administração › Pessoas e acessos › Equipe e acessos (só o responsável pela conta).
+ * 13.3 · Administração › Pessoas e acessos › Responsáveis pela conta (só o responsável pela conta).
  * A equipe técnica da empresa atual e as empresas da conta em que cada um atua.
  * Clicar na pessoa abre a ficha dela: dados, login, senha e "Acesso a outras empresas".
  * Aqui só se inclui ou tira o responsável pela conta.
@@ -88,7 +88,7 @@ export const EquipeAcessos: React.FC = () => {
       {erro && <p className="erro">{erro}</p>}
       {pessoas.length === 0 ? (
         <Vazio titulo="Nenhum técnico cadastrado" icone={<Users className="ico-lg" />}>
-          Cadastre a pessoa em Pessoas › Colaboradores e escolha o perfil de acesso {ROTULO_PAPEL.ti_suporte} ou {ROTULO_PAPEL.ti_admin} em Usuários do sistema.
+          Cadastre a pessoa em Pessoas › Colaboradores e escolha o perfil de acesso {ROTULO_PAPEL.ti_suporte} ou {ROTULO_PAPEL.ti_admin} em Acesso e perfis.
         </Vazio>
       ) : (
         <div className="cartao-tabela">
@@ -120,7 +120,7 @@ export const EquipeAcessos: React.FC = () => {
                           ))}
                         </span>
                       ) : (
-                        <span className="texto-aux">Sem login: use Criar acesso em Usuários do sistema</span>
+                        <span className="texto-aux">Sem login: use Criar acesso em Acesso e perfis</span>
                       )}
                     </td>
                     <td data-label={RESPONSAVEL_CONTA} className="num whitespace-nowrap" onClick={(ev) => ev.stopPropagation()}>
@@ -146,7 +146,7 @@ export const EquipeAcessos: React.FC = () => {
                           Tornar responsável
                         </button>
                       ) : (
-                        <span className="texto-aux">{p ? `Só ${ROTULO_PAPEL.ti_admin}` : 'Precisa de login'}</span>
+                        <span className="texto-aux">{p ? `Só quem tem perfil ${ROTULO_PAPEL.ti_admin} pode ser responsável pela conta` : 'Precisa de login'}</span>
                       )}
                     </td>
                   </tr>

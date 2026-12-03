@@ -825,7 +825,7 @@ export const FormFatura: React.FC<{
           </div>
           <div>
             <label htmlFor={id('valor')} className={CLASSE_ROTULO}>
-              Valor (R$) *
+              Valor *
             </label>
             <CampoMoeda id={id('valor')} required valor={valor} onMudar={setValor} className={CLASSE_CAMPO} />
           </div>

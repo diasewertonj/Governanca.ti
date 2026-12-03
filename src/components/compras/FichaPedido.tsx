@@ -4,7 +4,7 @@
  * rascunho → aguardando → aprovado/recusado → comprado → recebido (ou cancelado).
  * Só o administrador aprova ou recusa. RH e gestor veem o pedido sem valores.
  */
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Ban, Check, ExternalLink, PackageCheck, Pencil, Send, ShoppingCart, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import { useCompras } from '../../context/ComprasContext.tsx';
@@ -257,11 +257,15 @@ export const FichaPedido: React.FC<{ pedidoId: string; onClose: () => void }> = 
             <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
               <div className="min-w-0 flex-1">
                 <h3 className="secao-titulo">Resumo</h3>
-                {p.justificativa && <p className="mt-1 break-words text-slate-900">{p.justificativa}</p>}
+                {p.justificativa && (
+                  <p className="mt-1 break-words text-slate-900">
+                    <span className="texto-aux">Para que serve:</span> {p.justificativa}
+                  </p>
+                )}
               </div>
               {valor !== undefined && valor > 0 && (
                 <div className="text-right">
-                  <p className="texto-aux">{p.valorFinal != null ? 'Valor final' : 'Valor'}</p>
+                  <p className="texto-aux">{p.valorFinal != null ? 'Valor final' : p.cotacoes.some((c) => c.vencedora) ? 'Valor' : 'Valor estimado'}</p>
                   <p className="num text-base font-semibold text-slate-900">{brl(valor)}</p>
                 </div>
               )}
@@ -547,6 +551,12 @@ const FormCompra: React.FC<{ pedido: PedidoCompra; onClose: () => void }> = ({ p
   const [salvando, setSalvando] = useState(false);
   const total = p.itens.reduce((s, i) => s + i.quantidade * (valores[i.id] || 0), 0);
 
+  // O erro fica no fim da janela: rola até ele
+  const avisoErro = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (erro) avisoErro.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [erro]);
+
   const salvar = async () => {
     if (!fornecedorId && !loja.trim()) return setErro('Escolha o fornecedor do cadastro ou informe a loja.');
     if (!vencimento) return setErro('Informe o vencimento da fatura.');
@@ -599,7 +609,7 @@ const FormCompra: React.FC<{ pedido: PedidoCompra; onClose: () => void }> = ({ p
       <div className="space-y-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="sm:col-span-2">
-            <label htmlFor="compra-forn" className="rotulo">Fornecedor do cadastro</label>
+            <label htmlFor="compra-forn" className="rotulo">Fornecedor do cadastro (ou a loja, abaixo) *</label>
             <select id="compra-forn" value={fornecedorId} onChange={(e) => setFornecedorId(e.target.value)} className="campo">
               <option value="">Fora do cadastro (informe a loja)</option>
               {fornecedores.filter((f) => f.ativo || f.id === fornecedorId).map((f) => (
@@ -612,7 +622,7 @@ const FormCompra: React.FC<{ pedido: PedidoCompra; onClose: () => void }> = ({ p
           {!fornecedorId && (
             <>
               <div>
-                <label htmlFor="compra-loja" className="rotulo">Loja</label>
+                <label htmlFor="compra-loja" className="rotulo">Loja *</label>
                 <input id="compra-loja" value={loja} onChange={(e) => setLoja(e.target.value)} placeholder="Ex.: Kabum" className="campo" />
               </div>
               <div>
@@ -658,7 +668,7 @@ const FormCompra: React.FC<{ pedido: PedidoCompra; onClose: () => void }> = ({ p
             <p className="ajuda">Vira a data de aquisição dos equipamentos e a competência da fatura.</p>
           </div>
           <div>
-            <label htmlFor="compra-venc" className="rotulo">Vencimento da fatura</label>
+            <label htmlFor="compra-venc" className="rotulo">Vencimento da fatura *</label>
             <input id="compra-venc" type="date" value={vencimento} min={dataCompra} onChange={(e) => setVencimento(e.target.value)} className="campo" />
           </div>
           <div>
@@ -674,7 +684,7 @@ const FormCompra: React.FC<{ pedido: PedidoCompra; onClose: () => void }> = ({ p
           </div>
         </div>
         <fieldset className="space-y-2">
-          <legend className="rotulo">Valor pago por unidade</legend>
+          <legend className="rotulo">Valor pago por unidade *</legend>
           {p.itens.map((i) => (
             <div key={i.id} className="grid grid-cols-[minmax(0,1fr)_10rem] items-center gap-2">
               <label htmlFor={`compra-val-${i.id}`} className="text-slate-700">
@@ -689,7 +699,7 @@ const FormCompra: React.FC<{ pedido: PedidoCompra; onClose: () => void }> = ({ p
           </p>
         </fieldset>
         {erro && (
-          <p role="alert" className="erro">
+          <p ref={avisoErro} role="alert" className="erro">
             {erro}
           </p>
         )}
@@ -1195,7 +1205,7 @@ const FormAprovacao: React.FC<{ pedido: PedidoCompra; impacto: ReturnType<typeof
         {impacto && (
           <p className={` ${impacto.saldoDepois < 0 ? 'text-red-700' : 'text-slate-600'}`}>
             {impacto.semOrcamento
-              ? 'Não há orçamento para esta categoria e setor no ano. Isso não bloqueia a aprovação: o gasto fica registrado sem linha de orçamento.'
+              ? 'Não há orçamento para esta categoria e setor no ano. Isso não bloqueia a aprovação: o gasto fica registrado sem linha de orçamento. O administrador da T.I. cadastra o orçamento.'
               : `Orçamento depois deste pedido: sobram ${brl(impacto.saldoDepois)} (${Math.round((impacto.pctDepois || 0) * 100)}% usado)${impacto.saldoDepois < 0 ? '. Não bloqueia a aprovação, só avisa que passa do orçamento' : ''}.`}
           </p>
         )}

@@ -158,8 +158,8 @@ const NovaConferencia: React.FC<{ onClose: () => void; onCriada: (id: string) =>
     >
       <div className="space-y-3">
         <div>
-          <label htmlFor="conf-titulo" className="rotulo">Nome</label>
-          <input id="conf-titulo" value={titulo} onChange={(e) => setTitulo(e.target.value)} className="campo" />
+          <label htmlFor="conf-titulo" className="rotulo">Nome *</label>
+          <input id="conf-titulo" value={titulo} onChange={(e) => setTitulo(e.target.value)} placeholder="Ex.: Inventário de dezembro — 2º andar" className="campo" />
         </div>
         <div>
           <label htmlFor="conf-local" className="rotulo">Local a conferir</label>

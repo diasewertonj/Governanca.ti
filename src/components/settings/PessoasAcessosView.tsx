@@ -52,14 +52,14 @@ export const PessoasAcessosView: React.FC<{ abaInicial?: string }> = ({ abaInici
   const abasVisiveis: { id: Aba; rotulo: string }[] = [
     ...(ehAdmin
       ? [
-          { id: 'usuarios' as const, rotulo: 'Usuários do sistema' },
+          { id: 'usuarios' as const, rotulo: 'Acesso e perfis' },
           { id: 'setores' as const, rotulo: 'Setores' },
         ]
       : []),
     ...(souAdminDaConta
       ? [
           { id: 'empresas' as const, rotulo: 'Empresas da conta' },
-          { id: 'equipe' as const, rotulo: 'Equipe e acessos' },
+          { id: 'equipe' as const, rotulo: 'Responsáveis pela conta' },
         ]
       : []),
   ];
@@ -247,7 +247,7 @@ export const PessoasAcessosView: React.FC<{ abaInicial?: string }> = ({ abaInici
               >
                 <span className={`selo ${SELO_PAPEL[p]}`}>{ROTULO_PAPEL[p]}</span>
                 <span className="texto-aux block leading-tight">{DESCRICAO_PAPEL[p]}</span>
-                <span className="texto-aux block">{employees.filter((e) => e.status !== 'desligado' && papelAtual(e) === p).length} pessoa(s)</span>
+                <span className="texto-aux block">{employees.filter((e) => e.status !== 'desligado' && papelAtual(e) === p).length} {employees.filter((e) => e.status !== 'desligado' && papelAtual(e) === p).length === 1 ? 'pessoa' : 'pessoas'}</span>
               </button>
             ))}
           </div>
@@ -347,7 +347,7 @@ export const PessoasAcessosView: React.FC<{ abaInicial?: string }> = ({ abaInici
                                 Acesso a empresas
                               </button>
                             ) : (
-                              <span className="texto-aux">Depois de Criar acesso</span>
+                              <span className="texto-aux">Disponível depois de criar o acesso</span>
                             )}
                           </td>
                         )}

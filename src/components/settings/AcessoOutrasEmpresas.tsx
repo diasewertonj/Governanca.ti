@@ -1,5 +1,5 @@
 /**
- * 13.2 · Acesso a outras empresas da conta (só em Pessoas e acessos › Usuários do sistema).
+ * 13.2 · Acesso a outras empresas da conta (só em Pessoas e acessos › Acesso e perfis).
  * Só o responsável pela conta vê. Dar acesso cria, na outra empresa, um cadastro da pessoa
  * com o papel escolhido (o login continua o mesmo); remover tira o vínculo e guarda o histórico.
  */

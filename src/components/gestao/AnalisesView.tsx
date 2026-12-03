@@ -134,6 +134,7 @@ export const AnalisesView: React.FC<{ aba: AbaAnalise; abas: React.ReactNode }> 
     const cargosMedia = mediaPorCargo(linhasP);
     const totEq = linhasP.reduce((s, l) => s + l.valorEquipamentos, 0);
     const totMes = linhasP.reduce((s, l) => s + l.mensalTotal, 0);
+    const semValorCompra = linhasP.reduce((s, l) => s + l.equipamentos.filter((a) => !a.fiscal?.valorCompra).length, 0);
     exportar = {
       nome: 'custo-por-pessoa',
       cab: ['Pessoa', 'Setor', 'Cargo', 'Situação', 'Equipamentos (qtd)', 'Equipamentos (valor de compra)', 'Licenças (qtd)', 'Licenças por mês', 'Linhas por mês', 'Total por mês'],
@@ -147,6 +148,11 @@ export const AnalisesView: React.FC<{ aba: AbaAnalise; abas: React.ReactNode }> 
           <Numero rotulo="Licenças e linhas por mês" valor={brl(totMes)} detalhe={`${brl(totMes * 12)} por ano`} />
           <Numero rotulo="Média por pessoa" valor={linhasP.length ? brl(totMes / linhasP.length) : '—'} detalhe={linhasP.length ? `por mês · equipamentos ${brl(totEq / linhasP.length)}` : undefined} />
         </div>
+        {semValorCompra > 0 && (
+          <p className="texto-aux">
+            {semValorCompra} {semValorCompra === 1 ? 'equipamento sem valor de compra entra' : 'equipamentos sem valor de compra entram'} como R$ 0,00.
+          </p>
+        )}
         {cargosMedia.length > 0 && (
           <div className="cartao p-3 space-y-2">
             <h3 className="secao-titulo">Quanto custa equipar cada cargo (média)</h3>
@@ -501,7 +507,7 @@ export const AnalisesView: React.FC<{ aba: AbaAnalise; abas: React.ReactNode }> 
   return (
     <div className="space-y-3">
       <CabecalhoTela
-        titulo="Análises e relatórios"
+        titulo="Análises e exportações"
         subtitulo={subtitulo}
         abas={abas}
         acoes={

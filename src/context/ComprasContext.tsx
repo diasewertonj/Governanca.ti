@@ -8,6 +8,7 @@
  */
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useApp } from './AppContext.tsx';
+import { chamadoEncerrado } from '../utils/atendimento.ts';
 import { useRecursos } from './RecursosContext.tsx';
 import { isSupabaseConfigured } from '../services/supabase.ts';
 import { mensagemDeErro, enviarAnexoPedidoDb } from '../services/supabaseDb.ts';
@@ -274,10 +275,14 @@ export const ComprasProvider: React.FC<{ children: React.ReactNode }> = ({ child
   );
   const [pessoasBanco, setPessoasBanco] = useState<{ id: string; nome: string; cargo?: string }[]>([]);
   // Demonstração e T.I.: o cadastro; Compras (produção): pela função do banco
-  const pessoasAprovacao = useMemo(
-    () => (pessoasBanco.length ? pessoasBanco : employees.filter((e) => e.status !== 'desligado').map((e) => ({ id: e.id, nome: e.nome, cargo: e.cargo }))),
-    [pessoasBanco, employees]
-  );
+  // Sem usuários externos e sem quem tem desligamento aberto
+  const pessoasAprovacao = useMemo(() => {
+    const fora = new Set<string>();
+    for (const e of employees) if (e.tipoVinculo === 'externo') fora.add(e.id);
+    for (const t of app.tickets) if (t.tipo === 'offboarding' && !chamadoEncerrado(t)) fora.add(t.colaboradorId || t.offboarding?.colaboradorId || '');
+    const base = pessoasBanco.length ? pessoasBanco : employees.filter((e) => e.status !== 'desligado').map((e) => ({ id: e.id, nome: e.nome, cargo: e.cargo }));
+    return base.filter((p) => !fora.has(p.id));
+  }, [pessoasBanco, employees, app.tickets]);
   useEffect(() => {
     if (demo || !equipe) return;
     let vivo = true;
@@ -433,7 +438,7 @@ export const ComprasProvider: React.FC<{ children: React.ReactNode }> = ({ child
     if (p.titulo.trim().length < 3) return 'Diga o que precisa ser comprado.';
     if (p.itens.length === 0) return 'Inclua pelo menos um item.';
     for (const i of p.itens) {
-      if (!i.descricao.trim()) return 'Descreva cada item.';
+      if (!i.descricao.trim()) return 'Preencha a descrição de cada item.';
       if (!Number.isInteger(i.quantidade) || i.quantidade < 1) return `Quantidade inválida em "${i.descricao}".`;
       if (i.tipo === 'acessorio' && !i.estoqueItemId && !p.semValores) return `Escolha o acessório do estoque em "${i.descricao}".`;
     }

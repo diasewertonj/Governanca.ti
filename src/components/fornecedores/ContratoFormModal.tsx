@@ -44,7 +44,7 @@ const ETAPAS: { id: Etapa; rotulo: string }[] = [
   { id: 'arquivo', rotulo: '4. Arquivo e observações' },
 ];
 
-const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 const SECAO = 'space-y-3 border-t border-slate-100 pt-4';
 const GRADE = 'grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4';
 
@@ -454,7 +454,7 @@ export const ContratoFormModal: React.FC<ContratoFormModalProps> = ({ contrato: 
                   </div>
                   <div>
                     <label htmlFor="ctr-valor" className={CLASSE_ROTULO}>
-                      Valor (R$)
+                      Valor
                     </label>
                     <CampoMoeda id="ctr-valor" valor={valor} onMudar={setValor} className={CLASSE_CAMPO} />
                   </div>

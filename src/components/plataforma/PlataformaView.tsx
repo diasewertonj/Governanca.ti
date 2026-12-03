@@ -34,6 +34,7 @@ import { MenuAcoes } from '../ui/MenuAcoes.tsx';
 import { EscolherQuemAssume } from './EscolherQuemAssume.tsx';
 import { mensagemDeErro } from '../../services/supabaseDb.ts';
 import { formatCurrency, formatDate, formatDateTime } from '../../utils/formatters.ts';
+import { cnpjValido } from '../../utils/mascaras.ts';
 import {
   ROTULO_ORIGEM,
   ROTULO_SITUACAO,
@@ -120,7 +121,7 @@ const FormNovaConta: React.FC<{
   const [d, setD] = useState<NovaConta>({
     nome: contato?.empresa || '',
     empresa: contato?.empresa || '',
-    plano: aVenda[0]?.id || 'essencial',
+    plano: '',
     teste: true,
     dias: 14,
     responsavel: contato?.nome || '',
@@ -147,6 +148,8 @@ const FormNovaConta: React.FC<{
   const salvar = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!d.nome.trim()) return setErro('Informe o nome da conta.');
+    if ((d.cnpj || '').trim() && !cnpjValido(d.cnpj || '')) return setErro('CNPJ inválido: confira os 14 números.');
+    if (!d.plano) return setErro('Escolha o plano.');
     if (!!d.email?.trim() !== !!d.responsavel?.trim()) return setErro('Para criar o administrador, informe o nome e o e-mail dele.');
     setSalvando(true);
     setErro('');
@@ -221,6 +224,12 @@ const FormNovaConta: React.FC<{
         <form id="form-nova-conta" onSubmit={salvar} className="space-y-4">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div>
+              <label htmlFor="nc-nome" className="rotulo">
+                Nome da conta (quem assina) *
+              </label>
+              <input id="nc-nome" required value={d.nome} onChange={(e) => mudar({ nome: e.target.value })} placeholder="Ex.: Construtora Alfa Ltda" className="campo" />
+            </div>
+            <div>
               <label htmlFor="nc-cnpj" className="rotulo">
                 CNPJ
               </label>
@@ -239,25 +248,20 @@ const FormNovaConta: React.FC<{
               />
             </div>
             <div>
-              <label htmlFor="nc-nome" className="rotulo">
-                Nome da conta (quem assina) *
-              </label>
-              <input id="nc-nome" required value={d.nome} onChange={(e) => mudar({ nome: e.target.value })} className="campo" />
-            </div>
-            <div>
               <label htmlFor="nc-empresa" className="rotulo">
                 Primeira empresa
               </label>
-              <input id="nc-empresa" value={d.empresa || ''} onChange={(e) => mudar({ empresa: e.target.value })} placeholder="Igual ao nome da conta" className="campo" />
+              <input id="nc-empresa" value={d.empresa || ''} onChange={(e) => mudar({ empresa: e.target.value })} placeholder="Ex.: Construtora Alfa Ltda" className="campo" />
             </div>
             <div>
               <label htmlFor="nc-plano" className="rotulo">
-                Plano
+                Plano *
               </label>
-              <select id="nc-plano" value={d.plano} onChange={(e) => mudar({ plano: e.target.value })} className="campo">
+              <select id="nc-plano" required value={d.plano} onChange={(e) => mudar({ plano: e.target.value })} className="campo">
+                <option value="">Escolha o plano</option>
                 {aVenda.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.nome} · {formatCurrency(p.preco_assento)} por assento
+                    {p.nome} · {p.preco_assento > 0 ? `${formatCurrency(p.preco_assento)} por assento` : 'Sem preço definido'}
                   </option>
                 ))}
               </select>
@@ -279,7 +283,7 @@ const FormNovaConta: React.FC<{
               <label htmlFor="nc-resp" className="rotulo">
                 Nome
               </label>
-              <input id="nc-resp" value={d.responsavel || ''} onChange={(e) => mudar({ responsavel: e.target.value })} className="campo" />
+              <input id="nc-resp" value={d.responsavel || ''} onChange={(e) => mudar({ responsavel: e.target.value })} placeholder="Nome do responsável" className="campo" />
             </div>
             <div>
               <label htmlFor="nc-email" className="rotulo">
@@ -299,7 +303,7 @@ const FormNovaConta: React.FC<{
             <div key={i} className="grid grid-cols-1 items-end gap-3 md:grid-cols-3">
               <input
                 aria-label={`Nome do administrador ${i + 2}`}
-                placeholder="Nome de outro administrador"
+                placeholder="Nome do responsável"
                 value={x.nome}
                 onChange={(e) => setExtras((l) => l.map((y, j) => (j === i ? { ...y, nome: e.target.value } : y)))}
                 className="campo"
@@ -318,7 +322,7 @@ const FormNovaConta: React.FC<{
             </div>
           ))}
           <button type="button" onClick={() => setExtras((l) => [...l, { nome: '', email: '' }])} className="btn btn-sm btn-secundario">
-            <UserPlus /> Mais um administrador
+            <UserPlus /> Mais um administrador (opcional)
           </button>
           <fieldset className="grid grid-cols-1 gap-4 md:grid-cols-4">
             <legend className="secao-titulo mb-2">Contato financeiro e origem</legend>
@@ -784,7 +788,7 @@ const FichaDaConta: React.FC<{
                     </button>
                   )}
                   {f.situacao !== 'cancelada' && (
-                    <button type="button" disabled={ocupado} onClick={() => void suspenderOuCancelar('cancelada')} className="btn btn-sm btn-discreto">
+                    <button type="button" disabled={ocupado} onClick={() => void suspenderOuCancelar('cancelada')} className="btn btn-sm btn-perigo">
                       Cancelar conta
                     </button>
                   )}
@@ -799,7 +803,7 @@ const FichaDaConta: React.FC<{
                         .filter((p) => p.ativo || p.id === f.plano)
                         .map((p) => (
                           <option key={p.id} value={p.id}>
-                            {p.nome} · {formatCurrency(p.preco_assento)} por assento, mínimo {p.minimo_assentos}
+                            {p.nome} · {p.preco_assento > 0 ? `${formatCurrency(p.preco_assento)} por assento` : 'Sem preço definido'}, mínimo {p.minimo_assentos}
                           </option>
                         ))}
                     </select>
@@ -1573,7 +1577,7 @@ export const PlataformaView: React.FC = () => {
                       {p.nome}
                     </td>
                     <td data-label="Preço por assento" className="num">
-                      {interno ? 'Sem cobrança' : p.preco_assento ? `${formatCurrency(p.preco_assento)}/mês` : <span className="selo selo-atencao">Defina o preço</span>}
+                      {interno ? 'Sem cobrança' : p.preco_assento ? `${formatCurrency(p.preco_assento)}/mês` : <span className="selo selo-atencao">Sem preço definido</span>}
                     </td>
                     <td data-label="Mínimo cobrado" className="num">
                       {interno ? 'Sem cobrança' : `${p.minimo_assentos} ${p.minimo_assentos === 1 ? 'assento' : 'assentos'}`}

@@ -176,7 +176,14 @@ export const PedidosCompraView: React.FC<{ abas?: React.ReactNode }> = ({ abas }
                   </td>
                   {isTI && (
                     <td data-label="Valor" className="num">
-                      {valorDoPedido(p) > 0 ? brl(valorDoPedido(p)) : <span className="texto-aux">A cotar</span>}
+                      {valorDoPedido(p) > 0 ? (
+                        <>
+                          {brl(valorDoPedido(p))}
+                          {p.valorFinal == null && !p.cotacoes.some((c) => c.vencedora) && <span className="texto-aux"> estimado</span>}
+                        </>
+                      ) : (
+                        <span className="texto-aux">A cotar</span>
+                      )}
                     </td>
                   )}
                   <td className="col-acoes">

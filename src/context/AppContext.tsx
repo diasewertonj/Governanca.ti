@@ -815,6 +815,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
       // Chamadas ao Supabase fora do callback (recomendação da supabase-js
       // para evitar travamento dentro do onAuthStateChange)
       setTimeout(async () => {
+        // Só dono da plataforma (sem empresa): entra direto no painel, sem carregar dados de empresa (evita 403)
+        try {
+          const [dono, deLogin] = await Promise.all([souPlataformaDb(), minhasEmpresas()]);
+          if (dono && deLogin.length === 0) {
+            if (!ativo) return;
+            setAuthError(null);
+            setSouPlataforma(true);
+            setModoPlataforma(true);
+            setAuthLoading(false);
+            return;
+          }
+        } catch {
+          /* segue o caminho normal */
+        }
         const lista = await loadDataFromSupabase();
         if (!ativo) return;
         const perfil = vincularUsuarioComColaborador(authUser, lista || []);

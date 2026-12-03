@@ -6,6 +6,7 @@ import type {
   Asset,
   Contrato,
   ItemContrato,
+  LinhaTelefonica,
   PeriodicidadeContrato,
   SoftwareLicense,
   TipoContrato,
@@ -149,33 +150,39 @@ export interface VinculosFornecedor {
   contratos: number;
   ativos: number;
   licencas: number;
+  /** Linhas telefônicas dos contratos do fornecedor */
+  linhas?: number;
 }
 
 /** Quantos contratos, ativos e licenças usam o fornecedor (com vínculo, só dá para desativar) */
 export function vinculosDoFornecedor(
   fornecedorId: string,
   dados: {
-    contratos: Pick<Contrato, 'fornecedorId'>[];
+    contratos: (Pick<Contrato, 'fornecedorId'> & { id?: string })[];
     ativos: Pick<Asset, 'fornecedorId'>[];
     licencas: Pick<SoftwareLicense, 'fornecedorId'>[];
+    /** Linhas telefônicas (o fornecedor vem pelo contrato da linha) */
+    linhas?: Pick<LinhaTelefonica, 'contratoId' | 'status'>[];
   }
 ): VinculosFornecedor {
   const doFornecedor = (x: { fornecedorId?: string }) => x.fornecedorId === fornecedorId;
+  const contratosDoFornecedor = new Set(dados.contratos.filter(doFornecedor).map((c) => c.id ?? ''));
   return {
     contratos: dados.contratos.filter(doFornecedor).length,
     ativos: dados.ativos.filter(doFornecedor).length,
     licencas: dados.licencas.filter(doFornecedor).length,
+    linhas: (dados.linhas ?? []).filter((l) => l.status !== 'cancelada' && l.contratoId && contratosDoFornecedor.has(l.contratoId)).length,
   };
 }
 
 /** Ex.: "2 contratos · 5 ativos · 1 licença" */
 export const resumoVinculos = (v: VinculosFornecedor) =>
   juntar(
-    [contar(v.contratos, 'contrato', 'contratos'), contar(v.ativos, 'ativo', 'ativos'), contar(v.licencas, 'licença', 'licenças')],
+    [contar(v.contratos, 'contrato', 'contratos'), contar(v.ativos, 'ativo', 'ativos'), contar(v.licencas, 'licença', 'licenças'), contar(v.linhas ?? 0, 'linha', 'linhas')],
     'Nenhum vínculo'
   );
 
-export const temVinculos = (v: VinculosFornecedor) => v.contratos + v.ativos + v.licencas > 0;
+export const temVinculos = (v: VinculosFornecedor) => v.contratos + v.ativos + v.licencas + (v.linhas ?? 0) > 0;
 
 /** Último dia do mês de uma competência "AAAA-MM-01" */
 export const fimDoMes = (competencia: string) => {

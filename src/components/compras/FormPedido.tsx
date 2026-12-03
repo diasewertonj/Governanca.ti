@@ -243,7 +243,7 @@ export const FormPedido: React.FC<{
           <section className="cartao space-y-3 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="secao-titulo">Cotações do pedido inteiro (formato antigo)</h3>
-              <p className="texto-aux">As opções novas ficam em cada item, pelo botão &quot;+ Opção&quot;.</p>
+              <p className="texto-aux">Cole o link do produto (ou use «Sem link») para incluir uma opção de preço; recomendar uma é opcional.</p>
             </div>
             {p.cotacoes.filter((c) => !c.itemId).map((c, n) => (
               <div key={c.id} className={`space-y-2 rounded-lg border p-3 ${c.vencedora ? 'border-emerald-300 bg-emerald-50/50' : 'border-slate-200'}`}>

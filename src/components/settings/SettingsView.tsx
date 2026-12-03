@@ -502,8 +502,8 @@ export const SettingsView: React.FC<{ abaInicial?: string }> = ({ abaInicial }) 
                 <>
                   {/* Fase 6: documentos controlados (Qualidade) com o texto legal de cada um */}
                   <p className="texto-aux">
-                    Código, versão e referência aparecem no cabeçalho dos termos. Mantenha igual à versão aprovada pela
-                    Qualidade no POP.
+                    Código, versão e referência aparecem no cabeçalho dos termos. Mantenha igual ao documento aprovado
+                    pela sua empresa (código, versão e referência).
                   </p>
                   {(
                     [
@@ -518,7 +518,7 @@ export const SettingsView: React.FC<{ abaInicial?: string }> = ({ abaInicial }) 
                           [
                             ['codigo', 'Código', ''],
                             ['versao', 'Versão', ''],
-                            ['referencia', 'Referência (POP)', ''],
+                            ['referencia', 'Referência', ''],
                             ['titulo', 'Título', 'md:col-span-3 xl:col-span-4'],
                           ] as const
                         ).map(([chave, rotulo, cols]) => (

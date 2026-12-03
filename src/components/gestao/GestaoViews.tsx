@@ -241,7 +241,12 @@ const AcompanhamentoOrcamento: React.FC<{ abas: React.ReactNode }> = ({ abas }) 
         <Numero rotulo="Orçado" valor={brl(total.previsto)} />
         <Numero rotulo="Comprometido" valor={brl(total.comprometido)} detalhe="pedido aprovado sem nota" />
         <Numero rotulo="Gasto" valor={brl(total.realizado + total.aPagar)} detalhe={`realizado ${brl(total.realizado)}`} />
-        <Numero rotulo="Disponível" valor={brl(total.disponivel)} detalhe="orçado − (gasto + comprometido)" tom={total.disponivel < 0 ? 'problema' : undefined} />
+        <Numero
+          rotulo="Disponível"
+          valor={total.previsto ? brl(total.disponivel) : '—'}
+          detalhe={total.previsto ? 'orçado − (gasto + comprometido)' : 'sem orçamento cadastrado'}
+          tom={total.previsto && total.disponivel < 0 ? 'problema' : undefined}
+        />
         <Numero
           rotulo="Fechamento estimado"
           valor={brl(total.projecaoDezembro)}
@@ -376,7 +381,13 @@ const ValoresGestao: React.FC<{ s: SomaGestao; pctUso?: number; forte?: boolean 
       <td data-label="Orçado" className={`num ${peso}`}>{brlOuTraco(s.previsto)}</td>
       <td data-label="Comprometido" className={`num ${peso}`}>{brlOuTraco(s.comprometido)}</td>
       <td data-label="Gasto" className={`num ${peso}`}>{brlOuTraco(s.realizado + s.aPagar)}</td>
-      <td data-label="Disponível" className={`num ${peso} ${s.disponivel < 0 ? 'text-red-700' : ''}`}>{brlOuTraco(s.disponivel)}</td>
+      <td
+        data-label="Disponível"
+        title={s.previsto ? undefined : 'sem orçamento cadastrado'}
+        className={`num ${peso} ${s.previsto && s.disponivel < 0 ? 'text-red-700' : ''}`}
+      >
+        {s.previsto ? brlOuTraco(s.disponivel) : '—'}
+      </td>
       <td data-label="Fechamento estimado" className={`num ${peso} ${s.previsto && s.projecaoDezembro > s.previsto ? 'text-amber-800' : ''}`}>{brlOuTraco(s.projecaoDezembro)}</td>
       <td data-label="% usado" className="num">{pct(pctUso)}</td>
     </>
@@ -443,7 +454,7 @@ export const RelatoriosView: React.FC = () => {
   const [aba, setAba] = useState<AbaAnalise | 'exportacoes'>('pessoas');
   if (currentRole !== 'ti_admin') return <ExportacoesView />;
   const abas = (
-    <Abas rotulo="Análises e relatórios" ativa={aba} onMudar={setAba} itens={[...ABAS_ANALISE, { id: 'exportacoes' as const, rotulo: 'Exportações' }]} />
+    <Abas rotulo="Análises e exportações" ativa={aba} onMudar={setAba} itens={[...ABAS_ANALISE, { id: 'exportacoes' as const, rotulo: 'Exportações' }]} />
   );
   return aba === 'exportacoes' ? <ExportacoesView abas={abas} /> : <AnalisesView aba={aba} abas={abas} />;
 };
@@ -509,7 +520,7 @@ const ExportacoesView: React.FC<{ abas?: React.ReactNode }> = ({ abas }) => {
   return (
     <div className="space-y-3">
       <CabecalhoTela
-        titulo={abas ? 'Análises e relatórios' : 'Relatórios'}
+        titulo="Análises e exportações"
         subtitulo="Exportações para a contabilidade (CSV com ; e Excel), sempre com o mesmo layout, e custo por setor"
         abas={abas}
         filtros={<SeletorAno ano={ano} onMudar={setAno} anos={[ANO_ATUAL, ANO_ATUAL - 1, ANO_ATUAL - 2, ANO_ATUAL - 3]} />}
@@ -736,13 +747,20 @@ export const CustosMinhaAreaView: React.FC = () => {
           <button type="button" className="btn btn-sm btn-secundario" onClick={() => { setErro(false); setLinhas(null); setTentativa((n) => n + 1); }}>Tentar de novo</button>
         </div>
       ) : linhas.length === 0 ? (
-        <Vazio>Sem orçamento nem gasto de T.I. registrado para o seu setor em {ano}.</Vazio>
+        <Vazio>
+          Ainda não há orçamento nem gasto de T.I. para o seu setor em {ano}. Peça ao administrador da T.I. para cadastrar o orçamento; o gasto aparece quando houver pedidos ou faturas do setor.
+        </Vazio>
       ) : (
         <>
           <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
             <Numero rotulo="Orçado" valor={brl(previsto)} />
             <Numero rotulo="Gasto" valor={brl(usado)} />
-            <Numero rotulo="Disponível" valor={brl(previsto - usado)} tom={previsto - usado < 0 ? 'problema' : undefined} />
+            <Numero
+              rotulo="Disponível"
+              valor={previsto ? brl(previsto - usado) : '—'}
+              detalhe={previsto ? undefined : 'sem orçamento cadastrado'}
+              tom={previsto && previsto - usado < 0 ? 'problema' : undefined}
+            />
           </div>
           <div className="cartao-tabela">
             <table className="tabela tabela-cartoes">

@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 
 import { LoginRapido } from './LoginRapido.tsx';
+import { cnpjValido } from '../utils/mascaras.ts';
 
 const URL_BANCO = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const CHAVE_PUBLICA = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
@@ -294,6 +295,7 @@ const TesteGratis: React.FC = () => {
     e.preventDefault();
     if (d.site) return setEstado('ok');
     if (d.nome.trim().length < 2 || !d.empresa.trim() || !/^\S+@\S+\.\S+$/.test(d.email.trim())) return setErro('Informe seu nome, o nome da empresa e um e-mail válido.');
+    if (d.cnpj.trim() && !cnpjValido(d.cnpj)) return setErro('CNPJ inválido: confira os 14 números.');
     if (!URL_BANCO || !CHAVE_PUBLICA) return setErro('Cadastro indisponível agora. Tente novamente mais tarde.');
     setErro('');
     setEstado('enviando');
