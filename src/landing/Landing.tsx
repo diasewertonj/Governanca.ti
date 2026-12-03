@@ -32,6 +32,7 @@ import { Funcionalidades } from './Funcionalidades.tsx';
 import { Rodape } from './Rodape.tsx';
 import { VERSAO_TERMOS } from './publico.ts';
 import { cnpjValido } from '../utils/mascaras.ts';
+import { CampoMascara } from '../components/ui/Campos.tsx';
 
 const URL_BANCO = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const CHAVE_PUBLICA = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
@@ -267,7 +268,7 @@ const Contato: React.FC = () => {
       </label>
       <label className={rotulo}>
         Telefone
-        <input value={d.telefone} onChange={set('telefone')} className={campo} autoComplete="tel" />
+        <CampoMascara tipo="telefone" value={d.telefone} onChange={(v) => setD((p) => ({ ...p, telefone: v }))} className={campo} autoComplete="tel" />
       </label>
       <label className={`${rotulo} sm:col-span-2`}>
         Conte um pouco (quantas pessoas, se cuida da T.I. de outras empresas…)
@@ -359,11 +360,11 @@ const TesteGratis: React.FC = () => {
       </label>
       <label className={rotulo}>
         CNPJ (opcional)
-        <input value={d.cnpj} onChange={set('cnpj')} className={campo} inputMode="numeric" />
+        <CampoMascara tipo="cnpj" value={d.cnpj} onChange={(v) => setD((p) => ({ ...p, cnpj: v }))} className={campo} />
       </label>
       <label className={rotulo}>
         Telefone (opcional)
-        <input value={d.telefone} onChange={set('telefone')} className={campo} autoComplete="tel" />
+        <CampoMascara tipo="telefone" value={d.telefone} onChange={(v) => setD((p) => ({ ...p, telefone: v }))} className={campo} autoComplete="tel" />
       </label>
       <input value={d.site} onChange={set('site')} tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
       <label className="flex items-start gap-2.5 text-sm text-slate-700 sm:col-span-2 dark:text-slate-300">

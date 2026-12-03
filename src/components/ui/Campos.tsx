@@ -31,7 +31,7 @@ export const CampoMascara: React.FC<
   const input = (
     <input
       {...resto}
-      type="text"
+      type={tipo === 'telefone' ? 'tel' : 'text'}
       inputMode={def.inputMode}
       autoComplete="off"
       spellCheck={false}

@@ -5,7 +5,7 @@
 // (ex.: "ramal 204") fica como foi digitado.
 // =============================================================================
 
-export type TipoMascara = 'cnpj' | 'cep' | 'telefone' | 'chave_nfe' | 'imei' | 'mac' | 'iccid';
+export type TipoMascara = 'cnpj' | 'cpf' | 'cep' | 'telefone' | 'chave_nfe' | 'imei' | 'mac' | 'iccid';
 
 export const soDigitos = (s?: string) => (s || '').replace(/\D/g, '');
 
@@ -58,6 +58,21 @@ export function cnpjValido(v: string): boolean {
   return c.slice(12) === `${d1}${d2}`;
 }
 
+// -----------------------------------------------------------------------------
+// CPF (000.000.000-00, dígitos verificadores módulo 11)
+// -----------------------------------------------------------------------------
+export const formatarCpf = (v: string) => montar(soDigitos(v).slice(0, 11), [3, 3, 3, 2], ['.', '.', '-']);
+
+export function cpfValido(v: string): boolean {
+  const d = soDigitos(v);
+  if (d.length !== 11 || /^(\d)\1{10}$/.test(d)) return false;
+  const dv = (n: number) => {
+    const soma = d.slice(0, n).split('').reduce((s, ch, i) => s + Number(ch) * (n + 1 - i), 0);
+    const r = (soma * 10) % 11;
+    return r === 10 ? 0 : r;
+  };
+  return dv(9) === Number(d[9]) && dv(10) === Number(d[10]);
+}
 // -----------------------------------------------------------------------------
 // CEP, telefone
 // -----------------------------------------------------------------------------
@@ -150,6 +165,17 @@ export const MASCARAS: Record<TipoMascara, DefMascara> = {
     },
     inputMode: 'text',
     placeholder: '00.000.000/0000-00',
+  },
+  cpf: {
+    formatar: formatarCpf,
+    aceita: /^[0-9.\-\s]*$/,
+    aviso: (v) => {
+      const n = soDigitos(v).length;
+      if (n !== 11) return `CPF tem 11 dígitos${faltam(n, 11)}. Confira.`;
+      return cpfValido(v) ? null : 'Os dígitos verificadores do CPF não conferem. Confira.';
+    },
+    inputMode: 'numeric',
+    placeholder: '000.000.000-00',
   },
   cep: {
     formatar: formatarCep,

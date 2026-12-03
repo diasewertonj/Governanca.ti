@@ -301,6 +301,13 @@ export interface FichaConta {
   financeiro_email: string | null;
   financeiro_telefone: string | null;
   origem_comercial: OrigemComercial | null;
+  cep: string | null;
+  endereco: string | null;
+  numero: string | null;
+  complemento: string | null;
+  bairro: string | null;
+  cidade: string | null;
+  uf: string | null;
   criada_em: string;
   uso_empresas: number;
   uso_usuarios: number;
@@ -366,6 +373,13 @@ export interface NovaConta {
   financeiroEmail?: string;
   financeiroTelefone?: string;
   origemComercial?: OrigemComercial | '';
+  cep?: string;
+  endereco?: string;
+  numero?: string;
+  complemento?: string;
+  bairro?: string;
+  cidade?: string;
+  uf?: string;
 }
 
 const ou = (v?: string) => v?.trim() || null;
@@ -386,6 +400,13 @@ export const criarConta = (c: NovaConta) =>
     p_financeiro_email: ou(c.financeiroEmail),
     p_financeiro_telefone: ou(c.financeiroTelefone),
     p_origem_comercial: c.origemComercial || null,
+    p_cep: ou(c.cep),
+    p_endereco: ou(c.endereco),
+    p_numero: ou(c.numero),
+    p_complemento: ou(c.complemento),
+    p_bairro: ou(c.bairro),
+    p_cidade: ou(c.cidade),
+    p_uf: ou(c.uf),
   });
 
 export const criarEmpresaConta = (conta: string, nome: string, cnpj?: string) =>
@@ -415,6 +436,13 @@ export const salvarConta = (
     financeiroEmail?: string;
     financeiroTelefone?: string;
     origemComercial?: string;
+    cep?: string;
+    endereco?: string;
+    numero?: string;
+    complemento?: string;
+    bairro?: string;
+    cidade?: string;
+    uf?: string;
   }
 ) =>
   chamar<void>('plataforma_salvar_conta', {
@@ -430,6 +458,13 @@ export const salvarConta = (
     p_financeiro_email: ou(d.financeiroEmail),
     p_financeiro_telefone: ou(d.financeiroTelefone),
     p_origem_comercial: ou(d.origemComercial),
+    p_cep: ou(d.cep),
+    p_endereco: ou(d.endereco),
+    p_numero: ou(d.numero),
+    p_complemento: ou(d.complemento),
+    p_bairro: ou(d.bairro),
+    p_cidade: ou(d.cidade),
+    p_uf: ou(d.uf),
   });
 
 /** 13.5: plano = faixa de preço por assento (os limites antigos não bloqueiam mais) */
