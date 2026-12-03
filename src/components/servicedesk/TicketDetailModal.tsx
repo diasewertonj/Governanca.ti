@@ -344,7 +344,7 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
         Assumir
       </button>
     ) : (
-      <span className="text-slate-600">Aguardando técnico</span>
+      <span className="text-slate-600">{encerrado ? 'Sem técnico' : 'Aguardando técnico'}</span>
     ),
   });
   if (sla && textoPrazo) {
@@ -509,7 +509,7 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
                       className="flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-slate-50"
                     >
                       <Printer className="ico-sm" aria-hidden="true" />
-                      Relatório
+                      Imprimir relatório do chamado
                     </button>
                     {podeCancelarAqui && (
                       <button

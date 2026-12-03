@@ -41,8 +41,8 @@ export const PoliticaPrivacidadeModal: React.FC<Props> = ({ settings, onClose })
           <h3 className="font-semibold text-slate-900 mb-1">Quem acessa</h3>
           <p>
             Cada pessoa vê apenas os próprios dados. A equipe de T.I. acessa o necessário para suporte e gestão de ativos; o RH
-            acessa dados de cadastro e processos de admissão e desligamento. Os dados ficam no Supabase (banco e arquivos
-            privados) e o site é hospedado na Vercel.
+            acessa dados de cadastro e processos de admissão e desligamento. Os dados (banco e arquivos privados) ficam em
+            servidores seguros na nuvem, onde o site também é hospedado.
           </p>
         </section>
 

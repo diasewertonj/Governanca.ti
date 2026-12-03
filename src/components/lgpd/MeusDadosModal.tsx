@@ -120,7 +120,7 @@ export const MeusDadosModal: React.FC<Props> = ({ onClose }) => {
             <h3 className="secao-titulo">Cópia dos seus dados</h3>
             <p>Baixe um arquivo com seu cadastro, equipamentos, licenças, chamados e termos.</p>
             <button type="button" onClick={handleBaixar} className="btn btn-primario btn-sm">
-              <Download /> Baixar meus dados (.json)
+              <Download /> Baixar meus dados (arquivo)
             </button>
           </div>
 
@@ -139,7 +139,7 @@ export const MeusDadosModal: React.FC<Props> = ({ onClose }) => {
                 onClick={() => setPedido('correcao')}
                 className={`btn btn-sm ${pedido === 'correcao' ? 'btn-primario' : 'btn-secundario'}`}
               >
-                Corrigir meus dados
+                Quero corrigir meus dados
               </button>
               <button
                 type="button"
@@ -147,7 +147,7 @@ export const MeusDadosModal: React.FC<Props> = ({ onClose }) => {
                 onClick={() => setPedido('eliminacao')}
                 className={`btn btn-sm ${pedido === 'eliminacao' ? 'btn-primario' : 'btn-secundario'}`}
               >
-                Anonimizar / eliminar
+                Pedir eliminação dos meus dados
               </button>
             </div>
             {pedido && (

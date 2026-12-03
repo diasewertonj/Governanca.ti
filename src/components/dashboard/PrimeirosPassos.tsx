@@ -41,7 +41,7 @@ export const PrimeirosPassos: React.FC<{ onNavigate: (v: string) => void; naTela
       feito: departments.length > 0,
       ir: comAba('pessoas_acessos', 'setores'),
     },
-    { titulo: 'Premissas financeiras', detalhe: 'Limite de CAPEX, câmbio e contas contábeis', feito: Object.keys(premissas).length > 0, ir: comAba('settings', 'financeiro') },
+    { titulo: 'Premissas financeiras', detalhe: 'Limite entre imobilizado e despesa e reajuste estimado', feito: Object.keys(premissas).length > 0, ir: comAba('settings', 'financeiro') },
     {
       titulo: 'Usuários de T.I., RH e Compras',
       detalhe: 'Pessoas e acessos › Usuários do sistema: escolha o perfil de acesso e use "Criar acesso" (senha provisória na tela)',

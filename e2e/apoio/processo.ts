@@ -22,7 +22,7 @@ export async function pedirAdmissao(page: Page, nome: string, email: string) {
   await menu(page).getByRole('button', { name: /^Admissões e desligamentos/ }).click();
   await page.getByRole('button', { name: 'Nova admissão' }).click();
   await page.getByLabel('Nome completo').fill(nome);
-  await page.getByLabel(/E-mail corporativo sugerido/).fill(email);
+  await page.getByLabel(/E-mail corporativo/).fill(email);
   await page.getByLabel(/Cargo/).first().fill('Analista comercial');
   await page.getByLabel('Setor *').selectOption({ label: 'Comercial' });
   await page.getByLabel(/Data de início prevista/).fill('2027-01-04');

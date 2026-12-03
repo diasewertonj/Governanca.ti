@@ -365,7 +365,7 @@ const Montagem: React.FC<{
               {r.titulo}
               {r.detalhe && <span className="text-slate-500"> · {r.detalhe}</span>}
             </span>
-            {r.sugeridoPor === 'rh' && <span className="selo selo-info">RH</span>}
+            {r.sugeridoPor === 'rh' && <span className="selo selo-info">Pedido do RH</span>}
             <button
               type="button"
               onClick={() => setRascunho(rascunho.filter((x) => x.chave !== r.chave))}

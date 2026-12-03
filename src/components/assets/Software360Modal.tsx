@@ -570,7 +570,7 @@ export const Software360Modal: React.FC<Software360ModalProps> = ({ softwareId, 
                   {formaCobranca === 'propria' && (
                     <div>
                       <label htmlFor={`valor-assentos-${license.id}`} className="rotulo">
-                        {porAssentoLic ? 'Novo total (R$)' : 'Valor total (R$)'}
+                        {porAssentoLic ? 'Novo total' : 'Valor total'}
                       </label>
                       <input
                         id={`valor-assentos-${license.id}`}

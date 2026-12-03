@@ -715,7 +715,7 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
                   <span className="num font-semibold">{brl(custo.mensalTotal)}/mês</span> <span className="texto-aux">· {brl(custo.mensalTotal * 12)} por ano</span>
                 </DadoLinha>
               </dl>
-              <p className="ajuda">Mesmo cálculo de Gestão de T.I. › Análises › Custo por pessoa.</p>
+              <p className="ajuda">Mesmo cálculo de Custos da T.I. › Análises e exportações › Custo por pessoa.</p>
             </section>
           )}
 

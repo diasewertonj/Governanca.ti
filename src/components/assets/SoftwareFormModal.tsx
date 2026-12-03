@@ -572,7 +572,7 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
                   <div>
                     {porAssento ? (
                       <>
-                        <label htmlFor="licenca-valor" className={ROTULO}>{tipoCobranca === 'anual' ? 'Valor por assento/ano (R$) *' : 'Valor por assento/mês (R$) *'}</label>
+                        <label htmlFor="licenca-valor" className={ROTULO}>{tipoCobranca === 'anual' ? 'Valor por assento/ano *' : 'Valor por assento/mês *'}</label>
                         <CampoMoeda id="licenca-valor" required valor={valorAssento} onMudar={setValorAssento} className={CAMPO} />
                         {valorTotal !== undefined && (
                           <p className="ajuda">
@@ -582,7 +582,7 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
                       </>
                     ) : (
                       <>
-                        <label htmlFor="licenca-valor" className={ROTULO}>{tipoCobranca === 'anual' ? 'Valor total por ano (R$) *' : 'Valor total por mês (R$) *'}</label>
+                        <label htmlFor="licenca-valor" className={ROTULO}>{tipoCobranca === 'anual' ? 'Valor total por ano *' : 'Valor total por mês *'}</label>
                         <CampoMoeda id="licenca-valor" required valor={valorMensal} onMudar={setValorMensal} className={CAMPO} />
                       </>
                     )}

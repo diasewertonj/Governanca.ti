@@ -41,7 +41,7 @@ test('relatório do chamado abre numa janela com título, código e acentos corr
   await expect(page.getByText(titulo).first()).toBeVisible();
   // Na ficha nova do chamado o relatório fica no menu "Mais"
   await page.getByRole('button', { name: 'Mais', exact: true }).click();
-  const [rel] = await Promise.all([page.context().waitForEvent('page'), page.getByRole('menuitem', { name: 'Relatório' }).click()]);
+  const [rel] = await Promise.all([page.context().waitForEvent('page'), page.getByRole('menuitem', { name: 'Imprimir relatório do chamado' }).click()]);
   await rel.waitForLoadState();
   const html = await rel.content();
   expect(html).toContain(titulo);

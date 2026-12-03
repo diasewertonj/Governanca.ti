@@ -114,8 +114,13 @@ export const podeCancelar = (t: Pick<Ticket, 'status' | 'solicitanteId' | 'tipo'
 export const podeReabrirChamado = (t: Pick<Ticket, 'status' | 'solicitanteId' | 'tipo'>, papel: UserRole, meuId?: string) =>
   t.tipo === 'suporte' && t.status === 'resolvido' && (ehTI(papel) || t.solicitanteId === meuId);
 
-export const podeAvaliar = (t: Pick<Ticket, 'status' | 'solicitanteId'>, meuId?: string) =>
-  t.status === 'resolvido' && !!meuId && t.solicitanteId === meuId;
+/** Só quem pediu avalia, e só se houve um técnico responsável diferente dele */
+export const podeAvaliar = (t: Pick<Ticket, 'status' | 'solicitanteId' | 'tecnicoResponsavelId'>, meuId?: string) =>
+  t.status === 'resolvido' &&
+  !!meuId &&
+  t.solicitanteId === meuId &&
+  !!t.tecnicoResponsavelId &&
+  t.tecnicoResponsavelId !== t.solicitanteId;
 
 /** "1h 20min" a partir de minutos */
 export function formatarTempo(min?: number): string {

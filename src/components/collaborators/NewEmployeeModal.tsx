@@ -240,7 +240,7 @@ export const NewEmployeeModal: React.FC<NewEmployeeModalProps> = ({ onClose, ini
               <div>
                 <label htmlFor="colab-matricula" className="rotulo">Matrícula (opcional)</label>
                 <input id="colab-matricula" type="text" value={matricula} disabled={editando} onChange={(e) => setMatricula(e.target.value)} placeholder={nextMatricula} className="campo font-mono" />
-                {!editando && <p className="ajuda">Sem matrícula na empresa, fica a sugerida.</p>}
+                {!editando && <p className="ajuda">Deixe em branco para usar a próxima ({nextMatricula}).</p>}
               </div>
             )}
             <div className="md:col-span-2">

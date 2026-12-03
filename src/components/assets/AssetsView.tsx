@@ -297,7 +297,7 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo
                           <span className="num font-semibold text-slate-900">
                             {lic.assentosAlocados} de {lic.assentosTotais}
                           </span>{' '}
-                          {lic.assentosAlocados === 1 ? 'pessoa' : 'pessoas'}
+                          assentos em uso
                           {freeCount > 0 && <> · {freeCount} {freeCount === 1 ? 'livre' : 'livres'}</>}
                         </span>
                         <span className="relative z-10 flex items-center gap-1">

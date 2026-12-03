@@ -121,6 +121,11 @@ export const NotificacoesProvider: React.FC<{ children: React.ReactNode }> = ({ 
     window.setTimeout(() => setPopups((p) => p.filter((x) => x.id !== n.id)), TEMPO_POPUP_MS);
   };
 
+  // Realtime: qualquer mudança nas tabelas relê os dados (agrupando rajadas)
+  const refreshRef = useRef({ refreshSupabaseData, recarregarCompras, carregarMensagens, pedidos, avisarAgora });
+  useEffect(() => {
+    refreshRef.current = { refreshSupabaseData, recarregarCompras, carregarMensagens, pedidos, avisarAgora };
+  });
   // Revisão de usabilidade: pessoa com equipamento e sem nenhum termo gerado avisa a T.I. (uma vez por pessoa)
   const ehTI = currentRole === 'ti_admin' || currentRole === 'ti_suporte';
   const semTermoGerado = useMemo(
@@ -147,11 +152,6 @@ export const NotificacoesProvider: React.FC<{ children: React.ReactNode }> = ({ 
     return () => window.clearTimeout(t);
   }, [semTermoGerado]);
 
-  // Realtime: qualquer mudança nas tabelas relê os dados (agrupando rajadas)
-  const refreshRef = useRef({ refreshSupabaseData, recarregarCompras, carregarMensagens, pedidos, avisarAgora });
-  useEffect(() => {
-    refreshRef.current = { refreshSupabaseData, recarregarCompras, carregarMensagens, pedidos, avisarAgora };
-  });
   // Depende só do id: o objeto da pessoa muda a cada releitura e refazia a inscrição sem parar
   const meuId = currentUser?.id;
   useEffect(() => {
