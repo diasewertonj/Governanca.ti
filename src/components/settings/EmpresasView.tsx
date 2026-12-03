@@ -9,12 +9,12 @@ import { Building2, LogIn, Pencil, Plus, Power, UserPlus } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import { Carregando, Vazio } from '../ui/Tela.tsx';
 import { Janela } from '../ui/Janela.tsx';
-import { CampoCnpj } from '../ui/Campos.tsx';
+import { CampoCep, CampoCnpj } from '../ui/Campos.tsx';
 import { confirmar } from '../ui/dialogo.tsx';
 import { logoParaDataUrl } from '../../utils/logoArquivo.ts';
 import { formatarCep } from '../../utils/mascaras.ts';
 import { mensagemDeErro } from '../../services/supabaseDb.ts';
-import type { DadosCnpj } from '../../services/consultas.ts';
+import type { DadosCep, DadosCnpj } from '../../services/consultas.ts';
 import {
   concederAcessoDb,
   criarEmpresaDb,
@@ -65,6 +65,13 @@ const FormEmpresa: React.FC<{ empresa: EmpresaDaConta | null; onFechar: () => vo
       endereco: d.endereco,
       cep: d.cep ? formatarCep(d.cep) : undefined,
       cidadeUF: [d.cidade, d.uf].filter(Boolean).join(' - ') || undefined,
+    }));
+
+  const achouCep = (d: DadosCep) =>
+    setDados((v) => ({
+      ...v,
+      endereco: v.endereco?.trim() ? v.endereco : [d.endereco, d.bairro].filter(Boolean).join(' - ') || undefined,
+      cidadeUF: v.cidadeUF?.trim() ? v.cidadeUF : [d.cidade, d.uf].filter(Boolean).join(' - ') || undefined,
     }));
 
   const enviarLogo = async (arquivo?: File) => {
@@ -128,6 +135,26 @@ const FormEmpresa: React.FC<{ empresa: EmpresaDaConta | null; onFechar: () => vo
             </label>
             <input id="empresa-nome" required value={dados.nome} onChange={(e) => mudar({ nome: e.target.value })} className="campo" />
             {dados.razaoSocial && <p className="ajuda">Razão social: {dados.razaoSocial}</p>}
+          </div>
+        </div>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <div>
+            <label htmlFor="empresa-cep" className="rotulo">
+              CEP
+            </label>
+            <CampoCep id="empresa-cep" value={dados.cep || ''} onChange={(v) => mudar({ cep: v })} onAchado={achouCep} />
+          </div>
+          <div className="md:col-span-2">
+            <label htmlFor="empresa-endereco" className="rotulo">
+              Endereço (rua, número, complemento, bairro)
+            </label>
+            <input id="empresa-endereco" value={dados.endereco || ''} onChange={(e) => mudar({ endereco: e.target.value })} className="campo" />
+          </div>
+          <div>
+            <label htmlFor="empresa-cidade" className="rotulo">
+              Cidade / UF
+            </label>
+            <input id="empresa-cidade" value={dados.cidadeUF || ''} onChange={(e) => mudar({ cidadeUF: e.target.value })} className="campo" />
           </div>
         </div>
         <div className="flex flex-wrap items-end gap-4">

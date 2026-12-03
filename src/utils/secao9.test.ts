@@ -4,8 +4,10 @@ import {
   avisoMascara,
   chaveNfeDvValido,
   cnpjValido,
+  cpfValido,
   digitandoMoeda,
   formatarCnpj,
+  formatarCpf,
   formatarTelefone,
   iccidValido,
   imeiValido,
@@ -160,5 +162,18 @@ describe('Seção 9.2 e 9.4 · Precisa de atenção e patrimônio', () => {
       [{ ativo: true, quantidade: 3, valorUnitario: 50 }, { ativo: false, quantidade: 9, valorUnitario: 10 }]
     );
     expect(v).toMatchObject({ equipamentos: 5000, acessorios: 150, total: 5150, qtdEquipamentos: 2, semValor: 1 });
+  });
+});
+
+describe('CPF', () => {
+  it('formata ao digitar, confere os dígitos e avisa sem travar', () => {
+    expect(formatarCpf('52998224725')).toBe('529.982.247-25');
+    expect(formatarCpf('5299')).toBe('529.9');
+    expect(cpfValido('529.982.247-25')).toBe(true);
+    expect(cpfValido('529.982.247-24')).toBe(false);
+    expect(cpfValido('111.111.111-11')).toBe(false);
+    expect(aplicarMascara('cpf', '52998224725')).toBe('529.982.247-25');
+    expect(avisoMascara('cpf', '529.982.247-24')).toMatch(/dígitos verificadores/);
+    expect(avisoMascara('cpf', '529.982.247-25')).toBeNull();
   });
 });

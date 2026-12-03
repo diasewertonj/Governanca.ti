@@ -27,7 +27,7 @@ import {
 import { CabecalhoTela, Busca, Carregando, Vazio } from '../ui/Tela.tsx';
 import { Abas } from '../ui/Abas.tsx';
 import { Janela } from '../ui/Janela.tsx';
-import { CampoCnpj, CampoMoeda } from '../ui/Campos.tsx';
+import { CampoCep, CampoCnpj, CampoMascara, CampoMoeda } from '../ui/Campos.tsx';
 import { confirmar, pedirTexto } from '../ui/dialogo.tsx';
 import { ContatosSite, type ContatoSite } from '../settings/ContatosSite.tsx';
 import { MenuAcoes } from '../ui/MenuAcoes.tsx';
@@ -35,7 +35,7 @@ import { EscolherQuemAssume } from './EscolherQuemAssume.tsx';
 import { mensagemDeErro } from '../../services/supabaseDb.ts';
 import type { Fornecedor } from '../../landing/publico.ts';
 import { formatCurrency, formatDate, formatDateTime } from '../../utils/formatters.ts';
-import { cnpjValido } from '../../utils/mascaras.ts';
+import { cnpjValido, formatarTelefone } from '../../utils/mascaras.ts';
 import {
   ROTULO_ORIGEM,
   ROTULO_SITUACAO,
@@ -248,6 +248,8 @@ const FormNovaConta: React.FC<{
                     ...v,
                     nome: v.nome || x.nomeFantasia || x.razaoSocial,
                     empresa: v.empresa || x.nomeFantasia || x.razaoSocial,
+                    telefone: v.telefone || (x.telefone ? formatarTelefone(x.telefone) : ''),
+                    email: v.email || x.email || '',
                   }))
                 }
               />
@@ -301,7 +303,7 @@ const FormNovaConta: React.FC<{
               <label htmlFor="nc-tel" className="rotulo">
                 Telefone
               </label>
-              <input id="nc-tel" value={d.telefone || ''} onChange={(e) => mudar({ telefone: e.target.value })} placeholder="(11) 98765-0000" className="campo" />
+              <CampoMascara id="nc-tel" tipo="telefone" value={d.telefone || ''} onChange={(v) => mudar({ telefone: v })} />
             </div>
           </fieldset>
           {extras.map((x, i) => (
@@ -346,12 +348,12 @@ const FormNovaConta: React.FC<{
               onChange={(e) => mudar({ financeiroEmail: e.target.value })}
               className="campo"
             />
-            <input
+            <CampoMascara
               aria-label="Contato financeiro: telefone"
+              tipo="telefone"
               placeholder="Telefone (financeiro)"
               value={d.financeiroTelefone || ''}
-              onChange={(e) => mudar({ financeiroTelefone: e.target.value })}
-              className="campo"
+              onChange={(v) => mudar({ financeiroTelefone: v })}
             />
             <select
               aria-label="Origem comercial"
@@ -1068,7 +1070,13 @@ const FichaDaConta: React.FC<{
                     <label htmlFor={`fc-${k}`} className="rotulo">
                       {r}
                     </label>
-                    <input id={`fc-${k}`} value={cad[k]} onChange={(e) => setCad({ ...cad, [k]: e.target.value })} required={k === 'nome'} className="campo" />
+                    {k === 'cnpj' ? (
+                      <CampoCnpj id={`fc-${k}`} value={cad[k]} onChange={(v) => setCad({ ...cad, [k]: v })} onAchado={() => undefined} />
+                    ) : k === 'telefone' || k === 'financeiroTelefone' ? (
+                      <CampoMascara id={`fc-${k}`} tipo="telefone" value={cad[k]} onChange={(v) => setCad({ ...cad, [k]: v })} />
+                    ) : (
+                      <input id={`fc-${k}`} type={k === 'email' || k === 'financeiroEmail' ? 'email' : 'text'} value={cad[k]} onChange={(e) => setCad({ ...cad, [k]: e.target.value })} required={k === 'nome'} className="campo" />
+                    )}
                   </div>
                 ))}
                 <div>
@@ -1336,6 +1344,8 @@ const DadosFornecedor: React.FC = () => {
   const [erro, setErro] = useState('');
   const [aviso, setAviso] = useState('');
   const [salvando, setSalvando] = useState(false);
+  // CEP só ajuda a achar o endereço: não tem coluna própria, entra no texto do endereço
+  const [cep, setCep] = useState('');
   useEffect(() => {
     lerFornecedor().then(
       (x) => setF({ ...FORNECEDOR_VAZIO, ...(x || {}) }),
@@ -1381,7 +1391,47 @@ const DadosFornecedor: React.FC = () => {
             <label htmlFor={`fn-${c.k}`} className="rotulo">
               {c.rotulo}
             </label>
-            <input id={`fn-${c.k}`} type={c.tipo || 'text'} value={f[c.k] || ''} onChange={(e) => setF({ ...f, [c.k]: e.target.value })} className="campo" />
+            {c.k === 'cnpj' ? (
+              <CampoCnpj
+                id={`fn-${c.k}`}
+                value={f.cnpj || ''}
+                onChange={(v) => setF({ ...f, cnpj: v })}
+                onAchado={(x) =>
+                  setF((v) =>
+                    v && {
+                      ...v,
+                      razao_social: v.razao_social?.trim() ? v.razao_social : x.razaoSocial,
+                      endereco: v.endereco?.trim() ? v.endereco : x.endereco || null,
+                      foro: v.foro?.trim() ? v.foro : [x.cidade, x.uf].filter(Boolean).join('/') || null,
+                    }
+                  )
+                }
+              />
+            ) : (
+              <input id={`fn-${c.k}`} type={c.tipo || 'text'} value={f[c.k] || ''} onChange={(e) => setF({ ...f, [c.k]: e.target.value })} className="campo" />
+            )}
+            {c.k === 'endereco' && (
+              <div className="mt-2 max-w-xs">
+                <label htmlFor="fn-cep" className="rotulo">
+                  CEP (preenche o endereço completo)
+                </label>
+                <CampoCep
+                  id="fn-cep"
+                  value={cep}
+                  onChange={setCep}
+                  onAchado={(d) =>
+                    setF((v) =>
+                      v && {
+                        ...v,
+                        endereco: [[d.endereco, d.bairro].filter(Boolean).join(' - '), [d.cidade, d.uf].filter(Boolean).join('/')].filter(Boolean).join(', '),
+                        foro: v.foro?.trim() ? v.foro : [d.cidade, d.uf].filter(Boolean).join('/') || null,
+                      }
+                    )
+                  }
+                />
+                <p className="ajuda">Complete com número e complemento no campo acima.</p>
+              </div>
+            )}
           </div>
         ))}
       </div>

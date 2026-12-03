@@ -6,6 +6,7 @@
 import React, { useMemo, useState } from 'react';
 import { AlertTriangle, CalendarRange, Download, FileSpreadsheet, FileText, Sparkles } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
+import { CampoMoeda } from '../ui/Campos.tsx';
 import { useCompras } from '../../context/ComprasContext.tsx';
 import type { CategoriaDespesa, Orcamento } from '../../types/index.ts';
 import { baixarExcel, brl, brlOuTraco, paraExcelAbas } from '../../utils/financeiro.ts';
@@ -331,7 +332,7 @@ export const ProjecaoCustosView: React.FC<{ abas?: React.ReactNode }> = ({ abas 
           </label>
           <label className="block space-y-1">
             <span>Custo para equipar uma pessoa</span>
-            <input type="number" min={0} step={100} value={custoPessoa ?? sugestaoPessoa} onChange={(e) => setCustoPessoa(Math.max(0, Number(e.target.value) || 0))} className="campo campo-sm w-full" />
+            <CampoMoeda valor={custoPessoa ?? sugestaoPessoa} onMudar={(v) => setCustoPessoa(Math.max(0, v ?? 0))} className="campo campo-sm w-full" />
             <span className="texto-aux">Média de hoje: {brl(sugestaoPessoa)} por pessoa com equipamento</span>
           </label>
           <dl className="space-y-1 border-t border-slate-100 pt-2">
