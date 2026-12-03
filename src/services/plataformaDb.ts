@@ -15,12 +15,18 @@ async function chamar<T>(fn: string, args?: Record<string, unknown>): Promise<T>
   return data as T;
 }
 
-export type SituacaoConta = 'teste' | 'teste_vencido' | 'ativa' | 'suspensa' | 'cancelada';
+/**
+ * 13.5: a situação sai das datas (teste_ate e pago_ate). em_atraso = 1 a 7 dias depois do pago
+ * até (grava, com aviso); atraso_so_leitura = 8 a 29 dias; 30 dias ou mais = suspensa.
+ */
+export type SituacaoConta = 'teste' | 'teste_vencido' | 'ativa' | 'em_atraso' | 'atraso_so_leitura' | 'suspensa' | 'cancelada';
 
 export const ROTULO_SITUACAO: Record<SituacaoConta, string> = {
   teste: 'Em teste',
-  teste_vencido: 'Teste vencido',
+  teste_vencido: 'Só leitura · fim do teste',
   ativa: 'Ativa',
+  em_atraso: 'Em atraso',
+  atraso_so_leitura: 'Só leitura · atraso',
   suspensa: 'Suspensa',
   cancelada: 'Cancelada',
 };
@@ -29,11 +35,13 @@ export const SELO_SITUACAO: Record<SituacaoConta, string> = {
   teste: 'selo-info',
   teste_vencido: 'selo-atencao',
   ativa: 'selo-ok',
+  em_atraso: 'selo-atencao',
+  atraso_so_leitura: 'selo-problema',
   suspensa: 'selo-problema',
   cancelada: 'selo-neutro',
 };
 
-/** Situação da conta do próprio login (aviso de teste, só leitura ou suspensão) */
+/** Situação da conta do próprio login (aviso de teste, atraso, só leitura ou suspensão) */
 export interface MinhaConta {
   contaId: string;
   contaNome: string;
@@ -42,6 +50,10 @@ export interface MinhaConta {
   testeAte?: string;
   diasRestantes?: number;
   motivo?: string;
+  pagoAte?: string;
+  diasAtraso?: number;
+  /** Responsável pela conta (conta_admins): recebe os avisos de prazo e vê Minha assinatura */
+  souResponsavel?: boolean;
 }
 
 export async function minhaConta(): Promise<MinhaConta | null> {
@@ -56,6 +68,9 @@ export async function minhaConta(): Promise<MinhaConta | null> {
     teste_ate: string | null;
     dias_restantes: number | null;
     motivo: string | null;
+    pago_ate?: string | null;
+    dias_atraso?: number | null;
+    sou_responsavel?: boolean | null;
   };
   return {
     contaId: c.conta_id,
@@ -65,8 +80,88 @@ export async function minhaConta(): Promise<MinhaConta | null> {
     testeAte: c.teste_ate || undefined,
     diasRestantes: c.dias_restantes ?? undefined,
     motivo: c.motivo || undefined,
+    pagoAte: c.pago_ate || undefined,
+    diasAtraso: c.dias_atraso ?? undefined,
+    souResponsavel: !!c.sou_responsavel,
   };
 }
+
+// ---------------------------------------------------------------------------------------------
+// 13.5 · Minha assinatura (só o responsável pela conta)
+// ---------------------------------------------------------------------------------------------
+export type FormaPagamento = 'pix' | 'boleto' | 'cartao' | 'transferencia';
+export const ROTULO_FORMA: Record<FormaPagamento, string> = { pix: 'Pix', boleto: 'Boleto', cartao: 'Cartão', transferencia: 'Transferência' };
+
+export interface ValorConta {
+  assentos: number;
+  minimo: number;
+  cobrados: number;
+  preco_assento: number;
+  desconto_volume: number;
+  preco_faixa: number;
+  desconto_conta: number;
+  valor: number;
+}
+export interface PagamentoConta {
+  id: number;
+  valor: number;
+  forma: FormaPagamento;
+  periodo_de: string;
+  periodo_ate: string;
+  observacao?: string | null;
+  origem?: 'manual' | 'asaas';
+  criado_em: string;
+  por_email?: string | null;
+}
+export interface PedidoAssinatura {
+  id: number;
+  tipo: 'assinar' | 'cancelar';
+  observacao: string | null;
+  criado_em: string;
+  atendido_em: string | null;
+}
+export interface MinhaAssinatura {
+  conta_id: string;
+  conta_nome: string;
+  plano: string;
+  plano_nome: string | null;
+  situacao: SituacaoConta;
+  teste_ate: string | null;
+  dias_restantes: number | null;
+  pago_ate: string | null;
+  dias_atraso: number | null;
+  motivo: string | null;
+  exclusao_prevista: string | null;
+  valor: ValorConta;
+  empresas: { id: string; nome: string; assentos: number }[];
+  pagamentos: PagamentoConta[];
+  pedidos: PedidoAssinatura[];
+}
+
+const numeros = (v: ValorConta): ValorConta =>
+  Object.fromEntries(Object.entries(v || {}).map(([k, x]) => [k, Number(x) || 0])) as unknown as ValorConta;
+
+export const minhaAssinatura = async (): Promise<MinhaAssinatura> => {
+  const m = await chamar<MinhaAssinatura>('minha_assinatura');
+  return {
+    ...m,
+    valor: numeros(m.valor),
+    empresas: (m.empresas || []).map((e) => ({ ...e, assentos: Number(e.assentos) || 0 })),
+    pagamentos: (m.pagamentos || []).map((p) => ({ ...p, valor: Number(p.valor) || 0 })),
+    pedidos: m.pedidos || [],
+  };
+};
+
+export const pedirAssinatura = (tipo: 'assinar' | 'cancelar', observacao?: string) =>
+  chamar<number>('pedir_assinatura', { p_tipo: tipo, p_observacao: observacao?.trim() || null });
+
+export interface DadosExportados {
+  gerado_em: string;
+  conta: { id: string; nome: string; cnpj: string | null };
+  empresas: { id: string; nome: string; situacao: string }[];
+  tabelas: Record<string, Record<string, unknown>[]>;
+}
+export const exportarDadosConta = () => chamar<DadosExportados>('exportar_dados_conta');
 
 export async function souPlataforma(): Promise<boolean> {
   if (!supabase) return false;
@@ -85,15 +180,47 @@ export interface ResumoPlataforma {
   contas_canceladas: number;
   testes_vencendo: number;
   receita_mensal: number;
+  /** 13.5: assentos cobrados × preço da faixa das contas ativas e em atraso */
+  receita_estimada: number;
+  receita_potencial: number;
+  assentos_cobrados: number;
+  contas_em_atraso: number;
+  contas_atraso_so_leitura: number;
   empresas: number;
   usuarios: number;
   ativos: number;
   contatos_pendentes: number;
   ultimos_cadastros: { id: string; nome: string; origem: string; situacao: SituacaoConta; criada_em: string }[];
   vencendo: { id: string; nome: string; teste_ate: string }[];
+  atrasadas: { id: string; nome: string; situacao: SituacaoConta; pago_ate: string; dias_atraso: number; valor: number }[];
+  pedidos: {
+    id: number;
+    conta_id: string;
+    conta_nome: string;
+    tipo: 'assinar' | 'cancelar';
+    observacao: string | null;
+    criado_em: string;
+    situacao: SituacaoConta;
+    assentos: number;
+    valor: number;
+  }[];
 }
 
-export const resumoPlataforma = () => chamar<ResumoPlataforma>('plataforma_resumo');
+export const resumoPlataforma = async (): Promise<ResumoPlataforma> => {
+  const r = await chamar<ResumoPlataforma>('plataforma_resumo');
+  const n = (x: unknown) => Number(x) || 0;
+  return {
+    ...r,
+    receita_estimada: n(r.receita_estimada),
+    receita_potencial: n(r.receita_potencial),
+    receita_mensal: n(r.receita_mensal),
+    assentos_cobrados: n(r.assentos_cobrados),
+    contas_em_atraso: n(r.contas_em_atraso),
+    contas_atraso_so_leitura: n(r.contas_atraso_so_leitura),
+    atrasadas: (r.atrasadas || []).map((a) => ({ ...a, valor: n(a.valor), dias_atraso: n(a.dias_atraso) })),
+    pedidos: (r.pedidos || []).map((p) => ({ ...p, valor: n(p.valor), assentos: n(p.assentos) })),
+  };
+};
 
 export interface ContaPlataforma {
   id: string;
@@ -102,6 +229,7 @@ export interface ContaPlataforma {
   plano_nome: string | null;
   situacao: SituacaoConta;
   teste_ate: string | null;
+  pago_ate: string | null;
   motivo: string | null;
   origem: 'interno' | 'painel' | 'site';
   responsavel: string | null;
@@ -112,9 +240,12 @@ export interface ContaPlataforma {
   empresas: number;
   usuarios: number;
   ativos: number;
-  limite_empresas: number | null;
-  limite_usuarios: number | null;
-  limite_ativos: number | null;
+  /** 13.5: pessoas gerenciadas e valor estimado do mês */
+  assentos: number;
+  valor_estimado: number;
+  desconto_pct: number;
+  /** pedidos abertos: "assinar", "cancelar" ou os dois separados por vírgula */
+  pedido: string | null;
   /** 13.4b: outras contas com o mesmo domínio ou CNPJ */
   parecidas: number;
 }
@@ -125,6 +256,9 @@ export const listarContas = async () =>
     empresas: Number(c.empresas) || 0,
     usuarios: Number(c.usuarios) || 0,
     ativos: Number(c.ativos) || 0,
+    assentos: Number(c.assentos) || 0,
+    valor_estimado: Number(c.valor_estimado) || 0,
+    desconto_pct: Number(c.desconto_pct) || 0,
     parecidas: Number(c.parecidas) || 0,
   }));
 
@@ -133,10 +267,17 @@ export interface FichaConta {
   nome: string;
   plano: string;
   plano_nome: string | null;
-  preco_mensal: number | null;
+  preco_assento: number | null;
+  minimo_assentos: number | null;
   situacao: string;
   situacao_efetiva: SituacaoConta;
   teste_ate: string | null;
+  pago_ate: string | null;
+  desconto_pct: number;
+  exclusao_prevista: string | null;
+  valor: ValorConta;
+  pagamentos: PagamentoConta[];
+  pedidos: PedidoAssinatura[];
   motivo: string | null;
   origem: 'interno' | 'painel' | 'site';
   responsavel: string | null;
@@ -150,9 +291,6 @@ export interface FichaConta {
   financeiro_telefone: string | null;
   origem_comercial: OrigemComercial | null;
   criada_em: string;
-  limite_empresas: number | null;
-  limite_usuarios: number | null;
-  limite_ativos: number | null;
   uso_empresas: number;
   uso_usuarios: number;
   uso_ativos: number;
@@ -175,7 +313,32 @@ export interface ContaParecida {
   motivo: string;
 }
 
-export const fichaConta = (id: string) => chamar<FichaConta>('plataforma_conta', { p_conta: id });
+export const fichaConta = async (id: string): Promise<FichaConta> => {
+  const f = await chamar<FichaConta>('plataforma_conta', { p_conta: id });
+  return {
+    ...f,
+    desconto_pct: Number(f.desconto_pct) || 0,
+    valor: numeros(f.valor),
+    pagamentos: (f.pagamentos || []).map((p) => ({ ...p, valor: Number(p.valor) || 0 })),
+    pedidos: f.pedidos || [],
+    empresas: (f.empresas || []).map((e) => ({ ...e, assentos: Number(e.assentos) || 0 })),
+  };
+};
+
+/** 13.5: ponto de entrada do painel (o webhook do Asaas usará registrar_pagamento_conta no banco) */
+export const registrarPagamento = (conta: string, p: { valor: number; forma: FormaPagamento; de: string; ate: string; observacao?: string }) =>
+  chamar<number>('plataforma_registrar_pagamento', {
+    p_conta: conta,
+    p_valor: p.valor,
+    p_forma: p.forma,
+    p_de: p.de,
+    p_ate: p.ate,
+    p_observacao: ou(p.observacao),
+  });
+
+export const definirDesconto = (conta: string, pct: number) => chamar<void>('plataforma_definir_desconto', { p_conta: conta, p_pct: pct });
+
+export const atenderPedido = (pedido: number) => chamar<void>('plataforma_atender_pedido', { p_pedido: pedido });
 
 export interface NovaConta {
   nome: string;
@@ -258,13 +421,14 @@ export const salvarConta = (
     p_origem_comercial: ou(d.origemComercial),
   });
 
+/** 13.5: plano = faixa de preço por assento (os limites antigos não bloqueiam mais) */
 export interface Plano {
   id: string;
   nome: string;
-  preco_mensal: number;
-  limite_empresas: number | null;
-  limite_usuarios: number | null;
-  limite_ativos: number | null;
+  preco_assento: number;
+  minimo_assentos: number;
+  volume_a_partir: number | null;
+  volume_desconto: number | null;
   ativo: boolean;
   ordem: number;
 }
@@ -273,19 +437,33 @@ export async function listarPlanos(): Promise<Plano[]> {
   if (!supabase) return [];
   const { data, error } = await supabase.from('planos' as never).select('*').order('ordem');
   if (error) throw new DbError(error.message, error.code);
-  return ((data as unknown as Plano[]) || []).map((p) => ({ ...p, preco_mensal: Number(p.preco_mensal) || 0 }));
+  return ((data as unknown as Plano[]) || []).map((p) => ({
+    ...p,
+    preco_assento: Number(p.preco_assento) || 0,
+    minimo_assentos: Number(p.minimo_assentos) || 1,
+    volume_a_partir: p.volume_a_partir == null ? null : Number(p.volume_a_partir),
+    volume_desconto: p.volume_desconto == null ? null : Number(p.volume_desconto),
+  }));
 }
 
 export const salvarPlano = (p: Omit<Plano, 'id' | 'ordem'> & { id?: string }) =>
   chamar<string>('plataforma_salvar_plano', {
     p_id: p.id || null,
     p_nome: p.nome.trim(),
-    p_preco: p.preco_mensal,
-    p_empresas: p.limite_empresas,
-    p_usuarios: p.limite_usuarios,
-    p_ativos: p.limite_ativos,
+    p_preco_assento: p.preco_assento,
+    p_minimo: p.minimo_assentos,
+    p_volume_a_partir: p.volume_a_partir,
+    p_volume_desconto: p.volume_desconto,
     p_ativo: p.ativo,
   });
+
+/** Valor do mês, igual à regra do banco: máximo(assentos, mínimo) × preço da faixa − desconto da conta */
+export function valorEstimado(assentos: number, plano: Pick<Plano, 'preco_assento' | 'minimo_assentos' | 'volume_a_partir' | 'volume_desconto'>, descontoConta = 0) {
+  const cobrados = Math.max(assentos, plano.minimo_assentos || 1);
+  const vol = plano.volume_a_partir != null && cobrados >= plano.volume_a_partir ? plano.volume_desconto || 0 : 0;
+  const faixa = Math.round(plano.preco_assento * (1 - vol / 100) * 100) / 100;
+  return { cobrados, faixa, valor: Math.round(cobrados * faixa * (1 - descontoConta / 100) * 100) / 100 };
+}
 
 /** Login do administrador do cliente com senha provisória (função de servidor cadastrar-conta) */
 export type OperacaoLogin = 'senha' | 'link' | 'bloquear' | 'desbloquear' | 'email';
@@ -314,17 +492,44 @@ export async function operarLoginAdmin(colaboradorId: string, operacao: Operacao
 export const usoDoLimite = (uso: number, limite: number | null) =>
   limite == null ? `${uso.toLocaleString('pt-BR')} · ilimitado` : `${uso.toLocaleString('pt-BR')} de ${limite.toLocaleString('pt-BR')}`;
 
-/** Aviso para o usuário conforme a situação da conta (null = nada a avisar) */
-export function avisoDaConta(c: MinhaConta | null): { tom: 'info' | 'atencao' | 'problema'; texto: string } | null {
+export interface AvisoConta {
+  tom: 'info' | 'atencao' | 'problema';
+  texto: string;
+  /** o responsável pela conta ganha o atalho para Minha assinatura */
+  assinatura?: boolean;
+}
+
+/**
+ * Faixa no topo conforme a situação da conta (null = nada a avisar). 13.5: prazos do teste
+ * (3 dias, amanhã, hoje) e atraso só para o responsável pela conta; só leitura e suspensão
+ * para todos, porque mudam o que cada um consegue fazer.
+ */
+export function avisoDaConta(c: MinhaConta | null): AvisoConta | null {
   if (!c) return null;
+  const resp = !!c.souResponsavel;
   if (c.situacao === 'suspensa')
     return { tom: 'problema', texto: `Conta suspensa${c.motivo ? `: ${c.motivo}` : ''}. Fale com o suporte do Nexus para reativar.` };
   if (c.situacao === 'cancelada') return { tom: 'problema', texto: 'Conta cancelada. Fale com o suporte do Nexus.' };
   if (c.situacao === 'teste_vencido')
-    return { tom: 'atencao', texto: 'O teste grátis terminou: o sistema está só para leitura. Fale com o suporte do Nexus para assinar um plano.' };
-  if (c.situacao === 'teste' && c.diasRestantes != null && c.diasRestantes <= 7) {
+    return resp
+      ? { tom: 'atencao', texto: 'O teste grátis terminou: o sistema está só para leitura. Assine para voltar a gravar.', assinatura: true }
+      : { tom: 'atencao', texto: 'O teste grátis terminou: o sistema está só para leitura até o responsável pela conta assinar.' };
+  if (c.situacao === 'atraso_so_leitura')
+    return resp
+      ? { tom: 'problema', texto: `O pagamento está atrasado há ${c.diasAtraso ?? 8} dias: o sistema está só para leitura. Regularize para voltar a gravar.`, assinatura: true }
+      : { tom: 'atencao', texto: 'A assinatura está com o pagamento atrasado: o sistema está só para leitura até o responsável pela conta regularizar.' };
+  if (!resp) return null;
+  if (c.situacao === 'em_atraso') {
+    const resta = Math.max(7 - (c.diasAtraso ?? 0), 0);
+    return {
+      tom: 'atencao',
+      texto: `O pagamento venceu há ${c.diasAtraso ?? 1} ${c.diasAtraso === 1 ? 'dia' : 'dias'}. ${resta > 0 ? `Em ${resta} ${resta === 1 ? 'dia' : 'dias'}` : 'Amanhã'} o sistema fica só para leitura.`,
+      assinatura: true,
+    };
+  }
+  if (c.situacao === 'teste' && c.diasRestantes != null && c.diasRestantes <= 3) {
     const quando = c.diasRestantes <= 0 ? 'termina hoje' : c.diasRestantes === 1 ? 'termina amanhã' : `termina em ${c.diasRestantes} dias`;
-    return { tom: 'info', texto: `Seu teste grátis ${quando}. Para continuar gravando depois, fale com o suporte do Nexus.` };
+    return { tom: c.diasRestantes <= 1 ? 'atencao' : 'info', texto: `Seu teste grátis ${quando}. Depois disso o sistema fica só para leitura até a assinatura.`, assinatura: true };
   }
   return null;
 }
@@ -358,6 +563,9 @@ export function dominioSugerido(email?: string): string {
   return /^[a-z0-9.-]+\.[a-z]{2,}$/.test(d) && !PROVEDORES_PUBLICOS.has(d) ? d : '';
 }
 
+/** "2026-12-03" → "03/12/2026" */
+const dataBr = (iso: string) => (/^\d{4}-\d{2}-\d{2}/.test(iso) ? iso.slice(0, 10).split('-').reverse().join('/') : iso);
+
 /** Texto da trilha da plataforma */
 export function textoEvento(acao: string, d: Record<string, unknown>): string {
   const s = (k: string) => (d[k] == null ? '' : String(d[k]));
@@ -377,6 +585,15 @@ export function textoEvento(acao: string, d: Record<string, unknown>): string {
     case 'email_trocado': return `E-mail trocado: ${s('de')} → ${s('para')}`;
     case 'admin_empresa_definido': return `Administrador definido na empresa ${s('empresa')}: ${s('nome')}`;
     case 'plataforma_saiu_da_empresa': return `Login da plataforma saiu da empresa ${s('empresa')}`;
+    case 'pagamento_registrado': {
+      const forma = ROTULO_FORMA[s('forma') as FormaPagamento] || s('forma');
+      const valor = Number(d.valor || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+      return `Pagamento registrado: ${valor} (${forma}), de ${dataBr(s('de'))} até ${dataBr(s('ate'))}${s('origem') === 'asaas' ? ' · Asaas' : ''}`;
+    }
+    case 'desconto_mudou': return `Desconto: ${s('de') || '0'}% → ${s('para')}%`;
+    case 'pedido_assinar': return 'Pedido do cliente: quero assinar';
+    case 'pedido_cancelar': return `Pedido do cliente: cancelamento${s('observacao') ? ` (${s('observacao')})` : ''}`;
+    case 'pedido_atendido': return `Pedido atendido: ${s('tipo') === 'cancelar' ? 'cancelamento' : 'assinatura'}`;
     default: return acao;
   }
 }
@@ -400,6 +617,8 @@ export interface EmpresaDaFicha {
   criada_em: string;
   usuarios: number;
   ativos: number;
+  /** 13.5: pessoas gerenciadas da empresa */
+  assentos: number;
   administradores: AdminDaEmpresa[];
 }
 

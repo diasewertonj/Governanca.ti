@@ -4,7 +4,26 @@
  * funções do banco que conferem plataforma_admins.
  */
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, AtSign, Ban, Building2, CalendarPlus, Copy, Globe, KeyRound, LogOut, Mail, Pencil, Plus, Power, ShieldCheck, UserPlus } from 'lucide-react';
+import {
+  AlertTriangle,
+  AtSign,
+  Ban,
+  Building2,
+  CalendarPlus,
+  Check,
+  Copy,
+  CreditCard,
+  Globe,
+  KeyRound,
+  LogOut,
+  Mail,
+  Pencil,
+  Percent,
+  Plus,
+  Power,
+  ShieldCheck,
+  UserPlus,
+} from 'lucide-react';
 import { CabecalhoTela, Busca, Carregando, Vazio } from '../ui/Tela.tsx';
 import { Abas } from '../ui/Abas.tsx';
 import { Janela } from '../ui/Janela.tsx';
@@ -43,7 +62,12 @@ import {
   resumoPlataforma,
   salvarConta,
   salvarPlano,
-  usoDoLimite,
+  ROTULO_FORMA,
+  atenderPedido,
+  definirDesconto,
+  registrarPagamento,
+  valorEstimado,
+  type FormaPagamento,
   type ContaPlataforma,
   type FichaConta as Ficha,
   type NovaConta,
@@ -63,7 +87,11 @@ const SeloSituacao: React.FC<{ s: SituacaoConta; ate?: string | null }> = ({ s, 
 );
 
 /** Senha provisória do administrador do cliente: aparece uma vez para repassar */
-const SenhaGerada: React.FC<{ email: string; senha: string; onFechar: () => void }> = ({ email, senha, onFechar }) => (
+const SenhaGerada: React.FC<{
+  email: string;
+  senha: string;
+  onFechar: () => void;
+}> = ({ email, senha, onFechar }) => (
   <div role="status" className="space-y-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-emerald-900">
     <p className="font-semibold">Login pronto para {email}</p>
     <p>
@@ -82,12 +110,12 @@ const SenhaGerada: React.FC<{ email: string; senha: string; onFechar: () => void
 // ---------------------------------------------------------------------------------------------
 // Nova conta
 // ---------------------------------------------------------------------------------------------
-const FormNovaConta: React.FC<{ planos: Plano[]; contato?: ContatoSite | null; onFechar: () => void; onCriada: (conta: string) => void }> = ({
-  planos,
-  contato,
-  onFechar,
-  onCriada,
-}) => {
+const FormNovaConta: React.FC<{
+  planos: Plano[];
+  contato?: ContatoSite | null;
+  onFechar: () => void;
+  onCriada: (conta: string) => void;
+}> = ({ planos, contato, onFechar, onCriada }) => {
   const aVenda = planos.filter((p) => p.ativo);
   const [d, setD] = useState<NovaConta>({
     nome: contato?.empresa || '',
@@ -102,7 +130,11 @@ const FormNovaConta: React.FC<{ planos: Plano[]; contato?: ContatoSite | null; o
   });
   const [erro, setErro] = useState('');
   const [salvando, setSalvando] = useState(false);
-  const [senha, setSenha] = useState<{ email: string; senha: string; conta: string } | null>(null);
+  const [senha, setSenha] = useState<{
+    email: string;
+    senha: string;
+    conta: string;
+  } | null>(null);
   const [senhas, setSenhas] = useState<{ email: string; senha: string }[]>([]);
   const [extras, setExtras] = useState<{ nome: string; email: string }[]>([]);
   const [parecidas, setParecidas] = useState<ContaParecida[]>([]);
@@ -142,7 +174,11 @@ const FormNovaConta: React.FC<{ planos: Plano[]; contato?: ContatoSite | null; o
       if (!geradas.length && !pendentes.length) return onCriada(r.conta_id);
       setSenhas(geradas);
       if (pendentes.length) setErro(`Conta criada. Ficou pendente: ${pendentes.join(' · ')} Resolva pela ficha da conta.`);
-      setSenha({ email: geradas[0]?.email || '', senha: geradas[0]?.senha || '', conta: r.conta_id });
+      setSenha({
+        email: geradas[0]?.email || '',
+        senha: geradas[0]?.senha || '',
+        conta: r.conta_id,
+      });
     } catch (err) {
       setErro(mensagemDeErro(err));
       setSalvando(false);
@@ -193,7 +229,13 @@ const FormNovaConta: React.FC<{ planos: Plano[]; contato?: ContatoSite | null; o
                 value={d.cnpj || ''}
                 onChange={(v) => mudar({ cnpj: v })}
                 onBlur={conferirParecidas}
-                onAchado={(x) => setD((v) => ({ ...v, nome: v.nome || x.nomeFantasia || x.razaoSocial, empresa: v.empresa || x.nomeFantasia || x.razaoSocial }))}
+                onAchado={(x) =>
+                  setD((v) => ({
+                    ...v,
+                    nome: v.nome || x.nomeFantasia || x.razaoSocial,
+                    empresa: v.empresa || x.nomeFantasia || x.razaoSocial,
+                  }))
+                }
               />
             </div>
             <div>
@@ -215,7 +257,7 @@ const FormNovaConta: React.FC<{ planos: Plano[]; contato?: ContatoSite | null; o
               <select id="nc-plano" value={d.plano} onChange={(e) => mudar({ plano: e.target.value })} className="campo">
                 {aVenda.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.nome} — {formatCurrency(p.preco_mensal)}/mês
+                    {p.nome} · {formatCurrency(p.preco_assento)} por assento
                   </option>
                 ))}
               </select>
@@ -255,8 +297,21 @@ const FormNovaConta: React.FC<{ planos: Plano[]; contato?: ContatoSite | null; o
           </fieldset>
           {extras.map((x, i) => (
             <div key={i} className="grid grid-cols-1 items-end gap-3 md:grid-cols-3">
-              <input aria-label={`Nome do administrador ${i + 2}`} placeholder="Nome de outro administrador" value={x.nome} onChange={(e) => setExtras((l) => l.map((y, j) => (j === i ? { ...y, nome: e.target.value } : y)))} className="campo" />
-              <input aria-label={`E-mail do administrador ${i + 2}`} type="email" placeholder="E-mail" value={x.email} onChange={(e) => setExtras((l) => l.map((y, j) => (j === i ? { ...y, email: e.target.value } : y)))} className="campo" />
+              <input
+                aria-label={`Nome do administrador ${i + 2}`}
+                placeholder="Nome de outro administrador"
+                value={x.nome}
+                onChange={(e) => setExtras((l) => l.map((y, j) => (j === i ? { ...y, nome: e.target.value } : y)))}
+                className="campo"
+              />
+              <input
+                aria-label={`E-mail do administrador ${i + 2}`}
+                type="email"
+                placeholder="E-mail"
+                value={x.email}
+                onChange={(e) => setExtras((l) => l.map((y, j) => (j === i ? { ...y, email: e.target.value } : y)))}
+                className="campo"
+              />
               <button type="button" onClick={() => setExtras((l) => l.filter((_, j) => j !== i))} className="btn btn-sm btn-discreto">
                 Tirar
               </button>
@@ -267,10 +322,38 @@ const FormNovaConta: React.FC<{ planos: Plano[]; contato?: ContatoSite | null; o
           </button>
           <fieldset className="grid grid-cols-1 gap-4 md:grid-cols-4">
             <legend className="secao-titulo mb-2">Contato financeiro e origem</legend>
-            <input aria-label="Contato financeiro: nome" placeholder="Nome (financeiro)" value={d.financeiroNome || ''} onChange={(e) => mudar({ financeiroNome: e.target.value })} className="campo" />
-            <input aria-label="Contato financeiro: e-mail" type="email" placeholder="E-mail (financeiro)" value={d.financeiroEmail || ''} onChange={(e) => mudar({ financeiroEmail: e.target.value })} className="campo" />
-            <input aria-label="Contato financeiro: telefone" placeholder="Telefone (financeiro)" value={d.financeiroTelefone || ''} onChange={(e) => mudar({ financeiroTelefone: e.target.value })} className="campo" />
-            <select aria-label="Origem comercial" value={d.origemComercial || ''} onChange={(e) => mudar({ origemComercial: e.target.value as OrigemComercial | '' })} className="campo">
+            <input
+              aria-label="Contato financeiro: nome"
+              placeholder="Nome (financeiro)"
+              value={d.financeiroNome || ''}
+              onChange={(e) => mudar({ financeiroNome: e.target.value })}
+              className="campo"
+            />
+            <input
+              aria-label="Contato financeiro: e-mail"
+              type="email"
+              placeholder="E-mail (financeiro)"
+              value={d.financeiroEmail || ''}
+              onChange={(e) => mudar({ financeiroEmail: e.target.value })}
+              className="campo"
+            />
+            <input
+              aria-label="Contato financeiro: telefone"
+              placeholder="Telefone (financeiro)"
+              value={d.financeiroTelefone || ''}
+              onChange={(e) => mudar({ financeiroTelefone: e.target.value })}
+              className="campo"
+            />
+            <select
+              aria-label="Origem comercial"
+              value={d.origemComercial || ''}
+              onChange={(e) =>
+                mudar({
+                  origemComercial: e.target.value as OrigemComercial | '',
+                })
+              }
+              className="campo"
+            >
               <option value="">Origem: não informada</option>
               {(Object.keys(ROTULO_ORIGEM) as OrigemComercial[]).map((o) => (
                 <option key={o} value={o}>
@@ -295,24 +378,151 @@ const FormNovaConta: React.FC<{ planos: Plano[]; contato?: ContatoSite | null; o
 // ---------------------------------------------------------------------------------------------
 // Ficha da conta
 // ---------------------------------------------------------------------------------------------
-const Uso: React.FC<{ rotulo: string; uso: number; limite: number | null }> = ({ rotulo, uso, limite }) => {
-  const pct = limite ? Math.min(100, Math.round((uso / limite) * 100)) : 0;
+const Numero: React.FC<{
+  rotulo: string;
+  valor: React.ReactNode;
+  aux?: React.ReactNode;
+}> = ({ rotulo, valor, aux }) => (
+  <div className="rounded-lg bg-slate-50 px-3 py-2">
+    <span className="texto-aux block">{rotulo}</span>
+    <span className="num text-lg font-bold text-slate-900">{valor}</span>
+    {aux && <span className="texto-aux block">{aux}</span>}
+  </div>
+);
+
+/** "Hoje" no fuso do navegador, para os campos de data */
+const hojeIso = () => {
+  const d = new Date();
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+};
+const somarDias = (iso: string, dias: number) => {
+  const d = new Date(`${iso}T12:00:00`);
+  d.setDate(d.getDate() + dias);
+  return d.toISOString().slice(0, 10);
+};
+const umMesDepois = (iso: string) => {
+  const d = new Date(`${iso}T12:00:00`);
+  d.setMonth(d.getMonth() + 1);
+  d.setDate(d.getDate() - 1);
+  return d.toISOString().slice(0, 10);
+};
+
+/** 13.5: Registrar pagamento (o mesmo caminho que o webhook do Asaas vai usar) */
+const FormPagamento: React.FC<{
+  ficha: Ficha;
+  onFechar: () => void;
+  onSalvo: (texto: string) => void;
+}> = ({ ficha, onFechar, onSalvo }) => {
+  // começa no dia seguinte ao pago até (ou hoje) e vai até um mês depois
+  const inicio = ficha.pago_ate && ficha.pago_ate >= hojeIso() ? somarDias(ficha.pago_ate, 1) : hojeIso();
+  const [p, setP] = useState({
+    valor: ficha.valor.valor || 0,
+    forma: 'pix' as FormaPagamento,
+    de: inicio,
+    ate: umMesDepois(inicio),
+    observacao: '',
+  });
+  const [erro, setErro] = useState('');
+  const [salvando, setSalvando] = useState(false);
+  const salvar = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSalvando(true);
+    setErro('');
+    try {
+      await registrarPagamento(ficha.id, p);
+      onSalvo(`Pagamento registrado. A conta fica ativa até ${formatDate(p.ate)}.`);
+    } catch (err) {
+      setErro(mensagemDeErro(err));
+      setSalvando(false);
+    }
+  };
   return (
-    <div>
-      <div className="flex justify-between text-sm">
-        <span>{rotulo}</span>
-        <span className="num font-semibold">{usoDoLimite(uso, limite)}</span>
-      </div>
-      {limite != null && (
-        <div className="mt-1 h-2 rounded-full bg-slate-200" aria-hidden="true">
-          <div className={`h-2 rounded-full ${pct >= 100 ? 'bg-red-500' : pct >= 80 ? 'bg-amber-500' : 'bg-blue-600'}`} style={{ width: `${pct}%` }} />
+    <Janela
+      titulo={`Registrar pagamento · ${ficha.nome}`}
+      idTitulo="janela-pagamento-titulo"
+      subtitulo="Ao registrar, a conta fica ativa até o fim do período pago."
+      icone={<CreditCard />}
+      onFechar={onFechar}
+      rodape={
+        <div className="ml-auto flex gap-2">
+          <button type="button" onClick={onFechar} className="btn btn-secundario">
+            Cancelar
+          </button>
+          <button type="submit" form="form-pagamento" disabled={salvando} className="btn btn-primario">
+            {salvando ? 'Registrando…' : 'Registrar pagamento'}
+          </button>
         </div>
-      )}
-    </div>
+      }
+    >
+      <form id="form-pagamento" onSubmit={salvar} className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div>
+          <label htmlFor="pg-valor" className="rotulo">
+            Valor pago *
+          </label>
+          <CampoMoeda id="pg-valor" valor={p.valor} onMudar={(v) => setP({ ...p, valor: v ?? 0 })} />
+          <p className="ajuda">Estimado do mês: {formatCurrency(ficha.valor.valor)}</p>
+        </div>
+        <div>
+          <label htmlFor="pg-forma" className="rotulo">
+            Forma *
+          </label>
+          <select id="pg-forma" value={p.forma} onChange={(e) => setP({ ...p, forma: e.target.value as FormaPagamento })} className="campo">
+            {(Object.keys(ROTULO_FORMA) as FormaPagamento[]).map((f) => (
+              <option key={f} value={f}>
+                {ROTULO_FORMA[f]}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="pg-de" className="rotulo">
+            Período pago: de *
+          </label>
+          <input
+            id="pg-de"
+            type="date"
+            required
+            value={p.de}
+            onChange={(e) =>
+              setP({
+                ...p,
+                de: e.target.value,
+                ate: e.target.value ? umMesDepois(e.target.value) : p.ate,
+              })
+            }
+            className="campo"
+          />
+        </div>
+        <div>
+          <label htmlFor="pg-ate" className="rotulo">
+            até *
+          </label>
+          <input id="pg-ate" type="date" required min={p.de} value={p.ate} onChange={(e) => setP({ ...p, ate: e.target.value })} className="campo" />
+        </div>
+        <div className="md:col-span-2">
+          <label htmlFor="pg-obs" className="rotulo">
+            Observação
+          </label>
+          <input
+            id="pg-obs"
+            value={p.observacao}
+            onChange={(e) => setP({ ...p, observacao: e.target.value })}
+            placeholder="Nº do comprovante, NF, combinado com o cliente"
+            className="campo"
+          />
+        </div>
+        {erro && <p className="erro md:col-span-2">{erro}</p>}
+      </form>
+    </Janela>
   );
 };
 
-const FichaDaConta: React.FC<{ contaId: string; planos: Plano[]; onFechar: () => void; onMudou: () => void }> = ({ contaId, planos, onFechar, onMudou }) => {
+const FichaDaConta: React.FC<{
+  contaId: string;
+  planos: Plano[];
+  onFechar: () => void;
+  onMudou: () => void;
+}> = ({ contaId, planos, onFechar, onMudou }) => {
   const [f, setF] = useState<Ficha | null>(null);
   const [erro, setErro] = useState('');
   const [aviso, setAviso] = useState('');
@@ -336,19 +546,19 @@ const FichaDaConta: React.FC<{ contaId: string; planos: Plano[]; onFechar: () =>
 
   const aplicar = (x: Ficha) => {
     setF(x);
-      setCad({
-        nome: x.nome,
-        responsavel: x.responsavel || '',
-        email: x.email || '',
-        telefone: x.telefone || '',
-        cnpj: x.cnpj || '',
-        anotacoes: x.anotacoes || '',
-        dominio: x.dominio || '',
-        financeiroNome: x.financeiro_nome || '',
-        financeiroEmail: x.financeiro_email || '',
-        financeiroTelefone: x.financeiro_telefone || '',
-        origemComercial: x.origem_comercial || '',
-      });
+    setCad({
+      nome: x.nome,
+      responsavel: x.responsavel || '',
+      email: x.email || '',
+      telefone: x.telefone || '',
+      cnpj: x.cnpj || '',
+      anotacoes: x.anotacoes || '',
+      dominio: x.dominio || '',
+      financeiroNome: x.financeiro_nome || '',
+      financeiroEmail: x.financeiro_email || '',
+      financeiroTelefone: x.financeiro_telefone || '',
+      origemComercial: x.origem_comercial || '',
+    });
     setPlano(x.plano);
   };
   const ler = async () => aplicar(await fichaConta(contaId));
@@ -395,19 +605,29 @@ const FichaDaConta: React.FC<{ contaId: string; planos: Plano[]; onFechar: () =>
     if (motivo) void fazer(() => definirSituacaoConta(contaId, situacao, motivo), situacao === 'suspensa' ? 'Conta suspensa.' : 'Conta cancelada.');
   };
 
-  const ativar = async () => {
+  // 13.5: reativar volta à situação de antes (teste continua teste); assinatura ativa só com pagamento
+  const reativar = async () => {
     if (!f) return;
     const ok = await confirmar({
-      titulo: f.situacao === 'teste' ? `Ativar ${f.nome}` : `Reativar ${f.nome}`,
-      mensagem: f.situacao === 'teste' ? 'O teste termina e a conta passa a ativa (assinante).' : 'Os usuários da conta voltam a entrar e gravar.',
-      confirmar: f.situacao === 'teste' ? 'Ativar' : 'Reativar',
+      titulo: `Reativar ${f.nome}`,
+      mensagem:
+        'A conta volta à situação de antes da suspensão: em teste continua em teste (com o mesmo prazo) e assinatura continua até a data paga. Para ativar a assinatura, registre o pagamento.',
+      confirmar: 'Reativar',
       cancelar: 'Voltar',
     });
-    if (ok) void fazer(() => definirSituacaoConta(contaId, 'ativa'), 'Conta ativa.');
+    if (ok) void fazer(() => definirSituacaoConta(contaId, 'ativa'), 'Conta reativada.');
   };
+  const [pagando, setPagando] = useState(false);
+  const [desconto, setDesconto] = useState<number | null>(null);
 
   const novaEmpresa = async () => {
-    const nome = await pedirTexto({ titulo: `Nova empresa em ${f?.nome}`, rotulo: 'Nome da empresa', minimo: 2, confirmar: 'Criar empresa', cancelar: 'Voltar' });
+    const nome = await pedirTexto({
+      titulo: `Nova empresa em ${f?.nome}`,
+      rotulo: 'Nome da empresa',
+      minimo: 2,
+      confirmar: 'Criar empresa',
+      cancelar: 'Voltar',
+    });
     if (nome) void fazer(() => criarEmpresaConta(contaId, nome), `${nome} criada.`);
   };
 
@@ -419,16 +639,34 @@ const FichaDaConta: React.FC<{ contaId: string; planos: Plano[]; onFechar: () =>
 
   type Admin = AdminDaEmpresa;
   const enviarLink = async (a: Admin) => {
-    const ok = await confirmar({ titulo: `Enviar link de senha para ${a.email}`, mensagem: 'A pessoa recebe um e-mail para definir uma senha nova. A senha atual continua valendo até ela trocar.', confirmar: 'Enviar link', cancelar: 'Voltar' });
+    const ok = await confirmar({
+      titulo: `Enviar link de senha para ${a.email}`,
+      mensagem: 'A pessoa recebe um e-mail para definir uma senha nova. A senha atual continua valendo até ela trocar.',
+      confirmar: 'Enviar link',
+      cancelar: 'Voltar',
+    });
     if (ok) void fazer(() => operarLoginAdmin(a.colaborador_id, 'link'), `Link enviado para ${a.email}.`);
   };
   const bloquear = async (a: Admin) => {
     if (a.bloqueado) return void fazer(() => operarLoginAdmin(a.colaborador_id, 'desbloquear'), `${a.nome} pode entrar de novo.`);
-    const ok = await confirmar({ titulo: `Bloquear o login de ${a.nome}`, mensagem: 'A pessoa não entra mais até ser desbloqueada, em nenhuma empresa. Nada é apagado.', confirmar: 'Bloquear', cancelar: 'Voltar', perigo: true });
+    const ok = await confirmar({
+      titulo: `Bloquear o login de ${a.nome}`,
+      mensagem: 'A pessoa não entra mais até ser desbloqueada, em nenhuma empresa. Nada é apagado.',
+      confirmar: 'Bloquear',
+      cancelar: 'Voltar',
+      perigo: true,
+    });
     if (ok) void fazer(() => operarLoginAdmin(a.colaborador_id, 'bloquear'), `Login de ${a.nome} bloqueado.`);
   };
   const trocarEmail = async (a: Admin) => {
-    const novo = await pedirTexto({ titulo: `Trocar o e-mail de ${a.nome}`, mensagem: `Hoje: ${a.email}. O login passa a ser o e-mail novo.`, rotulo: 'E-mail novo', minimo: 5, confirmar: 'Trocar e-mail', cancelar: 'Voltar' });
+    const novo = await pedirTexto({
+      titulo: `Trocar o e-mail de ${a.nome}`,
+      mensagem: `Hoje: ${a.email}. O login passa a ser o e-mail novo.`,
+      rotulo: 'E-mail novo',
+      minimo: 5,
+      confirmar: 'Trocar e-mail',
+      cancelar: 'Voltar',
+    });
     if (novo) void fazer(() => operarLoginAdmin(a.colaborador_id, 'email', novo), 'E-mail trocado.');
   };
   const responsavel = (a: Admin) =>
@@ -439,286 +677,426 @@ const FichaDaConta: React.FC<{ contaId: string; planos: Plano[]; onFechar: () =>
 
   const interna = f?.origem === 'interno';
   return (
-    <Janela titulo={f ? f.nome : 'Conta'} subtitulo={f ? <SeloSituacao s={f.situacao_efetiva} ate={f.teste_ate} /> : undefined} icone={<Building2 />} tamanho="ficha" onFechar={onFechar}>
-      {!f ? (
-        erro ? <p className="erro">{erro}</p> : <Carregando linhas={4} />
-      ) : (
-        <div className="space-y-5">
-          {aviso && (
-            <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-emerald-900">
-              {aviso}
-            </p>
-          )}
-          {erro && <p className="erro">{erro}</p>}
-          {senha && <SenhaGerada email={senha.email} senha={senha.senha} onFechar={() => setSenha(null)} />}
-          {f.motivo && (f.situacao === 'suspensa' || f.situacao === 'cancelada') && <p className="texto-aux">Motivo: {f.motivo}</p>}
-          {f.parecidas.length > 0 && (
-            <p role="alert" className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900">
-              <AlertTriangle className="ico-sm mt-0.5 shrink-0" />
-              <span>Possível conta repetida da mesma empresa: {f.parecidas.map((p) => `${p.nome} (${p.motivo})`).join(', ')}.</span>
-            </p>
-          )}
+    <>
+      <Janela
+        titulo={f ? f.nome : 'Conta'}
+        subtitulo={f ? <SeloSituacao s={f.situacao_efetiva} ate={f.teste_ate} /> : undefined}
+        icone={<Building2 />}
+        tamanho="ficha"
+        onFechar={onFechar}
+      >
+        {!f ? (
+          erro ? (
+            <p className="erro">{erro}</p>
+          ) : (
+            <Carregando linhas={4} />
+          )
+        ) : (
+          <div className="space-y-5">
+            {aviso && (
+              <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-emerald-900">
+                {aviso}
+              </p>
+            )}
+            {erro && <p className="erro">{erro}</p>}
+            {senha && <SenhaGerada email={senha.email} senha={senha.senha} onFechar={() => setSenha(null)} />}
+            {f.motivo && (f.situacao === 'suspensa' || f.situacao === 'cancelada') && <p className="texto-aux">Motivo: {f.motivo}</p>}
+            {f.parecidas.length > 0 && (
+              <p role="alert" className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900">
+                <AlertTriangle className="ico-sm mt-0.5 shrink-0" />
+                <span>Possível conta repetida da mesma empresa: {f.parecidas.map((p) => `${p.nome} (${p.motivo})`).join(', ')}.</span>
+              </p>
+            )}
 
-          {/* Situação */}
-          {!interna && (
-            <section className="cartao space-y-2 p-4">
-              <h3 className="secao-titulo">Situação</h3>
-              <div className="flex flex-wrap gap-2">
-                {f.situacao === 'teste' &&
-                  [7, 14, 30].map((dias) => (
-                    <button key={dias} type="button" disabled={ocupado} onClick={() => void fazer(() => prorrogarTeste(contaId, dias), `Teste prorrogado por ${dias} dias.`)} className="btn btn-sm btn-secundario">
-                      <CalendarPlus /> Prorrogar {dias} dias
-                    </button>
-                  ))}
-                {f.situacao !== 'ativa' && (
-                  <button type="button" disabled={ocupado} onClick={() => void ativar()} className="btn btn-sm btn-primario">
-                    <Power /> {f.situacao === 'teste' ? 'Ativar (assinou)' : 'Reativar'}
+            {/* Pedidos do cliente */}
+            {f.pedidos.map((pd) => (
+              <div key={pd.id} role="alert" className="flex flex-wrap items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-blue-900">
+                <span className="flex-1">
+                  {pd.tipo === 'assinar' ? 'O cliente pediu para assinar' : `O cliente pediu o cancelamento${pd.observacao ? `: ${pd.observacao}` : ''}`} ·{' '}
+                  {formatDateTime(pd.criado_em)}
+                </span>
+                {pd.tipo === 'assinar' ? (
+                  <button type="button" disabled={ocupado} onClick={() => setPagando(true)} className="btn btn-sm btn-primario">
+                    <CreditCard /> Registrar pagamento
                   </button>
-                )}
-                {f.situacao !== 'suspensa' && f.situacao !== 'cancelada' && (
-                  <button type="button" disabled={ocupado} onClick={() => void suspenderOuCancelar('suspensa')} className="btn btn-sm btn-perigo">
-                    Suspender
-                  </button>
-                )}
-                {f.situacao !== 'cancelada' && (
-                  <button type="button" disabled={ocupado} onClick={() => void suspenderOuCancelar('cancelada')} className="btn btn-sm btn-discreto">
+                ) : (
+                  <button type="button" disabled={ocupado} onClick={() => void suspenderOuCancelar('cancelada')} className="btn btn-sm btn-perigo">
                     Cancelar conta
                   </button>
                 )}
-              </div>
-            </section>
-          )}
-
-          {/* Plano e uso */}
-          <section className="cartao space-y-3 p-4">
-            <h3 className="secao-titulo">Plano e uso</h3>
-            <div className="flex flex-wrap items-end gap-2">
-              <div>
-                <label htmlFor="fc-plano" className="rotulo">
-                  Plano
-                </label>
-                <select id="fc-plano" value={plano} onChange={(e) => setPlano(e.target.value)} disabled={interna} className="campo">
-                  {planos
-                    .filter((p) => p.ativo || p.id === f.plano)
-                    .map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.nome} — {formatCurrency(p.preco_mensal)}/mês
-                      </option>
-                    ))}
-                </select>
-              </div>
-              {plano !== f.plano && (
-                <button type="button" disabled={ocupado} onClick={() => void fazer(() => mudarPlano(contaId, plano), 'Plano alterado.')} className="btn btn-primario">
-                  Mudar plano
+                <button
+                  type="button"
+                  disabled={ocupado}
+                  onClick={() => void fazer(() => atenderPedido(pd.id), 'Pedido marcado como atendido.')}
+                  className="btn btn-sm btn-secundario"
+                >
+                  <Check /> Marcar como atendido
                 </button>
-              )}
-            </div>
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-              <Uso rotulo="Empresas ativas" uso={f.uso_empresas} limite={f.limite_empresas} />
-              <Uso rotulo="Usuários com login" uso={f.uso_usuarios} limite={f.limite_usuarios} />
-              <Uso rotulo="Ativos" uso={f.uso_ativos} limite={f.limite_ativos} />
-            </div>
-          </section>
+              </div>
+            ))}
 
-          {/* Empresas e administradores */}
-          <section className="cartao space-y-3 p-4">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="secao-titulo">Empresas e administradores</h3>
-              <button type="button" disabled={ocupado} onClick={() => void novaEmpresa()} className="btn btn-sm btn-secundario">
-                <Plus /> Nova empresa
-              </button>
-            </div>
-            {f.empresas.map((e) => {
-              const ativa = e.situacao === 'ativa';
-              const semAdmin = e.administradores.length === 0;
-              return (
-                <div key={e.id} className={`rounded-lg border p-3 ${ativa && semAdmin ? 'border-amber-300 bg-amber-50' : 'border-slate-200'} ${ativa ? '' : 'opacity-60'}`}>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span>
-                      <span className="font-semibold text-slate-900">{e.nome}</span>
-                      {!ativa && <span className="selo selo-neutro ml-1">Desativada</span>}
-                      <span className="texto-aux block">
-                        {e.usuarios} {e.usuarios === 1 ? 'usuário' : 'usuários'} com login · {e.ativos} ativos · criada em {formatDate(e.criada_em)}
-                      </span>
-                    </span>
-                    {ativa && (
-                      <button type="button" disabled={ocupado} onClick={() => setAssumindo(e)} className={`btn btn-sm ${semAdmin ? 'btn-primario' : 'btn-secundario'}`}>
-                        <UserPlus /> {semAdmin ? 'Escolher quem assume' : 'Adicionar administrador'}
+            {/* Situação e assinatura */}
+            {!interna && (
+              <section className="cartao space-y-3 p-4">
+                <h3 className="secao-titulo">Situação e assinatura</h3>
+                <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+                  <Numero
+                    rotulo={f.situacao === 'teste' ? 'Teste até' : 'Pago até'}
+                    valor={f.situacao === 'teste' ? (f.teste_ate ? formatDate(f.teste_ate) : 'Sem prazo') : f.pago_ate ? formatDate(f.pago_ate) : 'Sem pagamento'}
+                    aux={f.exclusao_prevista ? `Exclusão prevista: ${formatDate(f.exclusao_prevista)}` : undefined}
+                  />
+                  <Numero
+                    rotulo="Assentos em uso"
+                    valor={f.valor.assentos.toLocaleString('pt-BR')}
+                    aux={`Cobrados: ${f.valor.cobrados.toLocaleString('pt-BR')} (mínimo ${f.valor.minimo})`}
+                  />
+                  <Numero
+                    rotulo="Preço da faixa"
+                    valor={formatCurrency(f.valor.preco_faixa)}
+                    aux={f.valor.desconto_volume ? `${f.valor.desconto_volume}% por volume` : 'por assento/mês'}
+                  />
+                  <Numero rotulo="Estimado do mês" valor={formatCurrency(f.valor.valor)} aux={f.valor.desconto_conta ? `com ${f.valor.desconto_conta}% de desconto` : undefined} />
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" disabled={ocupado || f.situacao === 'cancelada'} onClick={() => setPagando(true)} className="btn btn-sm btn-primario">
+                    <CreditCard /> Registrar pagamento
+                  </button>
+                  {f.situacao === 'teste' &&
+                    [7, 14, 30].map((dias) => (
+                      <button
+                        key={dias}
+                        type="button"
+                        disabled={ocupado}
+                        onClick={() => void fazer(() => prorrogarTeste(contaId, dias), `Teste estendido por ${dias} dias.`)}
+                        className="btn btn-sm btn-secundario"
+                      >
+                        <CalendarPlus /> Estender teste {dias} dias
                       </button>
-                    )}
-                  </div>
-                  {semAdmin ? (
-                    <p className="mt-2 flex items-center gap-2 font-semibold text-amber-900">
-                      <AlertTriangle className="ico-sm" /> Sem administrador
-                    </p>
-                  ) : (
-                    <ul className="mt-2 divide-y divide-slate-100">
-                      {e.administradores.map((a) => (
-                        <li key={a.colaborador_id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                          <span className="min-w-0">
-                            <span className="font-semibold text-slate-900">{a.nome}</span> <span className="texto-aux">{a.email}</span>
-                            {a.responsavel && <span className="selo selo-info ml-1">Responsável pela conta</span>}
-                            {a.bloqueado && <span className="selo selo-problema ml-1">Login bloqueado</span>}
-                            <span className="texto-aux block">
-                              {a.perfil_acesso
-                                ? 'Acessa pela conta, com o login de outra empresa'
-                                : a.tem_login
-                                  ? a.ultimo_acesso
-                                    ? `Último acesso ${formatDateTime(a.ultimo_acesso)}`
-                                    : 'Ainda não entrou'
-                                  : 'Sem login'}
-                            </span>
-                          </span>
-                          <span className="flex items-center gap-1">
-                            {!a.perfil_acesso && (
-                              <button type="button" disabled={ocupado} onClick={() => gerarLogin(a.colaborador_id)} className="btn btn-sm btn-secundario">
-                                <KeyRound /> {a.tem_login ? 'Nova senha provisória' : 'Criar acesso'}
-                              </button>
-                            )}
-                            <MenuAcoes
-                              acoes={[
-                                { rotulo: 'Enviar link de senha', icone: <Mail />, onClick: () => void enviarLink(a), oculto: a.perfil_acesso || !a.tem_login },
-                                { rotulo: a.bloqueado ? 'Desbloquear o login' : 'Bloquear o login', icone: a.bloqueado ? <ShieldCheck /> : <Ban />, onClick: () => void bloquear(a), oculto: a.perfil_acesso || !a.tem_login, perigo: !a.bloqueado },
-                                { rotulo: 'Trocar e-mail', icone: <AtSign />, onClick: () => void trocarEmail(a), oculto: a.perfil_acesso },
-                                { rotulo: a.responsavel ? 'Deixar de ser responsável pela conta' : 'Tornar responsável pela conta', icone: <ShieldCheck />, onClick: () => responsavel(a), oculto: !a.tem_login },
-                              ]}
-                            />
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
+                    ))}
+                  {(f.situacao === 'suspensa' || f.situacao === 'cancelada') && (
+                    <button type="button" disabled={ocupado} onClick={() => void reativar()} className="btn btn-sm btn-secundario">
+                      <Power /> Reativar
+                    </button>
+                  )}
+                  {f.situacao !== 'suspensa' && f.situacao !== 'cancelada' && (
+                    <button type="button" disabled={ocupado} onClick={() => void suspenderOuCancelar('suspensa')} className="btn btn-sm btn-perigo">
+                      Suspender
+                    </button>
+                  )}
+                  {f.situacao !== 'cancelada' && (
+                    <button type="button" disabled={ocupado} onClick={() => void suspenderOuCancelar('cancelada')} className="btn btn-sm btn-discreto">
+                      Cancelar conta
+                    </button>
                   )}
                 </div>
-              );
-            })}
-            <p className="texto-aux">Aqui ficam só os Administradores da T.I. de cada empresa; os demais usuários quem cuida é o próprio cliente, em Pessoas e acessos.</p>
-          </section>
-
-          {/* Histórico */}
-          <section className="cartao space-y-2 p-4">
-            <h3 className="secao-titulo">Histórico da conta</h3>
-            {f.eventos.length === 0 ? (
-              <p className="texto-aux">Sem registros ainda.</p>
-            ) : (
-              <ul className="divide-y divide-slate-100">
-                {f.eventos.map((ev, i) => (
-                  <li key={i} className="flex flex-wrap justify-between gap-2 py-1.5">
-                    <span>{textoEvento(ev.acao, ev.detalhe)}</span>
-                    <span className="texto-aux">
-                      {formatDateTime(ev.criado_em)} · {ev.por_email || 'sistema'}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-
-          {/* Cadastro */}
-          <form
-            className="cartao space-y-3 p-4"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void fazer(() => salvarConta(contaId, cad), 'Cadastro salvo.');
-            }}
-          >
-            <h3 className="secao-titulo">Cadastro da conta</h3>
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-              {(
-                [
-                  ['nome', 'Nome da conta'],
-                  ['responsavel', 'Responsável'],
-                  ['email', 'E-mail'],
-                  ['telefone', 'Telefone'],
-                  ['cnpj', 'CNPJ'],
-                  ['dominio', 'Domínio da empresa'],
-                  ['financeiroNome', 'Contato financeiro'],
-                  ['financeiroEmail', 'E-mail do financeiro'],
-                  ['financeiroTelefone', 'Telefone do financeiro'],
-                ] as const
-              ).map(([k, r]) => (
-                <div key={k}>
-                  <label htmlFor={`fc-${k}`} className="rotulo">
-                    {r}
-                  </label>
-                  <input id={`fc-${k}`} value={cad[k]} onChange={(e) => setCad({ ...cad, [k]: e.target.value })} required={k === 'nome'} className="campo" />
+                <div className="flex flex-wrap items-end gap-2 border-t border-slate-100 pt-3">
+                  <div>
+                    <label htmlFor="fc-plano" className="rotulo">
+                      Plano
+                    </label>
+                    <select id="fc-plano" value={plano} onChange={(e) => setPlano(e.target.value)} className="campo">
+                      {planos
+                        .filter((p) => p.ativo || p.id === f.plano)
+                        .map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.nome} · {formatCurrency(p.preco_assento)} por assento, mínimo {p.minimo_assentos}
+                          </option>
+                        ))}
+                    </select>
+                  </div>
+                  {plano !== f.plano && (
+                    <button type="button" disabled={ocupado} onClick={() => void fazer(() => mudarPlano(contaId, plano), 'Plano alterado.')} className="btn btn-primario">
+                      Mudar plano
+                    </button>
+                  )}
+                  <div>
+                    <label htmlFor="fc-desconto" className="rotulo">
+                      Desconto da conta (%)
+                    </label>
+                    <input
+                      id="fc-desconto"
+                      type="number"
+                      min={0}
+                      max={100}
+                      step="0.5"
+                      value={desconto ?? f.desconto_pct}
+                      onChange={(e) => setDesconto(e.target.value === '' ? 0 : Number(e.target.value))}
+                      className="campo w-28"
+                    />
+                  </div>
+                  {desconto != null && desconto !== f.desconto_pct && (
+                    <button
+                      type="button"
+                      disabled={ocupado}
+                      onClick={() => void fazer(() => definirDesconto(contaId, desconto), `Desconto de ${desconto}% salvo.`).then(() => setDesconto(null))}
+                      className="btn btn-secundario"
+                    >
+                      <Percent /> Salvar desconto
+                    </button>
+                  )}
                 </div>
-              ))}
-              <div>
-                <label htmlFor="fc-origem" className="rotulo">
-                  Origem comercial
-                </label>
-                <select id="fc-origem" value={cad.origemComercial} onChange={(e) => setCad({ ...cad, origemComercial: e.target.value })} className="campo">
-                  <option value="">Não informada</option>
-                  {(Object.keys(ROTULO_ORIGEM) as OrigemComercial[]).map((o) => (
-                    <option key={o} value={o}>
-                      {ROTULO_ORIGEM[o]}
-                    </option>
+                <p className="texto-aux">
+                  {f.uso_empresas} {f.uso_empresas === 1 ? 'empresa ativa' : 'empresas ativas'} · {f.uso_usuarios} {f.uso_usuarios === 1 ? 'usuário' : 'usuários'} com login ·{' '}
+                  {f.uso_ativos.toLocaleString('pt-BR')} ativos. Assento é a pessoa gerenciada (colaborador não desligado, sem contar externos).
+                </p>
+              </section>
+            )}
+
+            {/* Pagamentos */}
+            {!interna && (
+              <section className="cartao space-y-2 p-4">
+                <h3 className="secao-titulo">Pagamentos registrados</h3>
+                {f.pagamentos.length === 0 ? (
+                  <p className="texto-aux">
+                    Nenhum pagamento ainda.{' '}
+                    <button type="button" className="link" onClick={() => setPagando(true)}>
+                      Registrar o primeiro
+                    </button>
+                  </p>
+                ) : (
+                  <ul className="divide-y divide-slate-100">
+                    {f.pagamentos.map((pg) => (
+                      <li key={pg.id} className="flex flex-wrap justify-between gap-2 py-1.5">
+                        <span>
+                          <span className="num font-semibold text-slate-900">{formatCurrency(pg.valor)}</span> · {ROTULO_FORMA[pg.forma]} · {formatDate(pg.periodo_de)} a{' '}
+                          {formatDate(pg.periodo_ate)}
+                          {pg.observacao && <span className="texto-aux block">{pg.observacao}</span>}
+                        </span>
+                        <span className="texto-aux">
+                          {formatDateTime(pg.criado_em)} · {pg.origem === 'asaas' ? 'Asaas' : pg.por_email || 'painel'}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            )}
+
+            {/* Empresas e administradores */}
+            <section className="cartao space-y-3 p-4">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="secao-titulo">Empresas e administradores</h3>
+                <button type="button" disabled={ocupado} onClick={() => void novaEmpresa()} className="btn btn-sm btn-secundario">
+                  <Plus /> Nova empresa
+                </button>
+              </div>
+              {f.empresas.map((e) => {
+                const ativa = e.situacao === 'ativa';
+                const semAdmin = e.administradores.length === 0;
+                return (
+                  <div key={e.id} className={`rounded-lg border p-3 ${ativa && semAdmin ? 'border-amber-300 bg-amber-50' : 'border-slate-200'} ${ativa ? '' : 'opacity-60'}`}>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span>
+                        <span className="font-semibold text-slate-900">{e.nome}</span>
+                        {!ativa && <span className="selo selo-neutro ml-1">Desativada</span>}
+                        <span className="texto-aux block">
+                          {e.assentos} {e.assentos === 1 ? 'assento' : 'assentos'} · {e.usuarios} {e.usuarios === 1 ? 'usuário' : 'usuários'} com login · {e.ativos} ativos · criada
+                          em {formatDate(e.criada_em)}
+                        </span>
+                      </span>
+                      {ativa && (
+                        <button type="button" disabled={ocupado} onClick={() => setAssumindo(e)} className={`btn btn-sm ${semAdmin ? 'btn-primario' : 'btn-secundario'}`}>
+                          <UserPlus /> {semAdmin ? 'Escolher quem assume' : 'Adicionar administrador'}
+                        </button>
+                      )}
+                    </div>
+                    {semAdmin ? (
+                      <p className="mt-2 flex items-center gap-2 font-semibold text-amber-900">
+                        <AlertTriangle className="ico-sm" /> Sem administrador
+                      </p>
+                    ) : (
+                      <ul className="mt-2 divide-y divide-slate-100">
+                        {e.administradores.map((a) => (
+                          <li key={a.colaborador_id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                            <span className="min-w-0">
+                              <span className="font-semibold text-slate-900">{a.nome}</span> <span className="texto-aux">{a.email}</span>
+                              {a.responsavel && <span className="selo selo-info ml-1">Responsável pela conta</span>}
+                              {a.bloqueado && <span className="selo selo-problema ml-1">Login bloqueado</span>}
+                              <span className="texto-aux block">
+                                {a.perfil_acesso
+                                  ? 'Acessa pela conta, com o login de outra empresa'
+                                  : a.tem_login
+                                    ? a.ultimo_acesso
+                                      ? `Último acesso ${formatDateTime(a.ultimo_acesso)}`
+                                      : 'Ainda não entrou'
+                                    : 'Sem login'}
+                              </span>
+                            </span>
+                            <span className="flex items-center gap-1">
+                              {!a.perfil_acesso && (
+                                <button type="button" disabled={ocupado} onClick={() => gerarLogin(a.colaborador_id)} className="btn btn-sm btn-secundario">
+                                  <KeyRound /> {a.tem_login ? 'Nova senha provisória' : 'Criar acesso'}
+                                </button>
+                              )}
+                              <MenuAcoes
+                                acoes={[
+                                  {
+                                    rotulo: 'Enviar link de senha',
+                                    icone: <Mail />,
+                                    onClick: () => void enviarLink(a),
+                                    oculto: a.perfil_acesso || !a.tem_login,
+                                  },
+                                  {
+                                    rotulo: a.bloqueado ? 'Desbloquear o login' : 'Bloquear o login',
+                                    icone: a.bloqueado ? <ShieldCheck /> : <Ban />,
+                                    onClick: () => void bloquear(a),
+                                    oculto: a.perfil_acesso || !a.tem_login,
+                                    perigo: !a.bloqueado,
+                                  },
+                                  {
+                                    rotulo: 'Trocar e-mail',
+                                    icone: <AtSign />,
+                                    onClick: () => void trocarEmail(a),
+                                    oculto: a.perfil_acesso,
+                                  },
+                                  {
+                                    rotulo: a.responsavel ? 'Deixar de ser responsável pela conta' : 'Tornar responsável pela conta',
+                                    icone: <ShieldCheck />,
+                                    onClick: () => responsavel(a),
+                                    oculto: !a.tem_login,
+                                  },
+                                ]}
+                              />
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                );
+              })}
+              <p className="texto-aux">Aqui ficam só os Administradores da T.I. de cada empresa; os demais usuários quem cuida é o próprio cliente, em Pessoas e acessos.</p>
+            </section>
+
+            {/* Histórico */}
+            <section className="cartao space-y-2 p-4">
+              <h3 className="secao-titulo">Histórico da conta</h3>
+              {f.eventos.length === 0 ? (
+                <p className="texto-aux">Sem registros ainda.</p>
+              ) : (
+                <ul className="divide-y divide-slate-100">
+                  {f.eventos.map((ev, i) => (
+                    <li key={i} className="flex flex-wrap justify-between gap-2 py-1.5">
+                      <span>{textoEvento(ev.acao, ev.detalhe)}</span>
+                      <span className="texto-aux">
+                        {formatDateTime(ev.criado_em)} · {ev.por_email || 'sistema'}
+                      </span>
+                    </li>
                   ))}
-                </select>
+                </ul>
+              )}
+            </section>
+
+            {/* Cadastro */}
+            <form
+              className="cartao space-y-3 p-4"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void fazer(() => salvarConta(contaId, cad), 'Cadastro salvo.');
+              }}
+            >
+              <h3 className="secao-titulo">Cadastro da conta</h3>
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                {(
+                  [
+                    ['nome', 'Nome da conta'],
+                    ['responsavel', 'Responsável'],
+                    ['email', 'E-mail'],
+                    ['telefone', 'Telefone'],
+                    ['cnpj', 'CNPJ'],
+                    ['dominio', 'Domínio da empresa'],
+                    ['financeiroNome', 'Contato financeiro'],
+                    ['financeiroEmail', 'E-mail do financeiro'],
+                    ['financeiroTelefone', 'Telefone do financeiro'],
+                  ] as const
+                ).map(([k, r]) => (
+                  <div key={k}>
+                    <label htmlFor={`fc-${k}`} className="rotulo">
+                      {r}
+                    </label>
+                    <input id={`fc-${k}`} value={cad[k]} onChange={(e) => setCad({ ...cad, [k]: e.target.value })} required={k === 'nome'} className="campo" />
+                  </div>
+                ))}
+                <div>
+                  <label htmlFor="fc-origem" className="rotulo">
+                    Origem comercial
+                  </label>
+                  <select id="fc-origem" value={cad.origemComercial} onChange={(e) => setCad({ ...cad, origemComercial: e.target.value })} className="campo">
+                    <option value="">Não informada</option>
+                    {(Object.keys(ROTULO_ORIGEM) as OrigemComercial[]).map((o) => (
+                      <option key={o} value={o}>
+                        {ROTULO_ORIGEM[o]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="md:col-span-2">
+                  <label htmlFor="fc-anot" className="rotulo">
+                    Anotações internas (só a plataforma vê)
+                  </label>
+                  <textarea id="fc-anot" rows={3} value={cad.anotacoes} onChange={(e) => setCad({ ...cad, anotacoes: e.target.value })} className="campo" />
+                </div>
               </div>
-              <div className="md:col-span-2">
-                <label htmlFor="fc-anot" className="rotulo">
-                  Anotações internas (só a plataforma vê)
-                </label>
-                <textarea id="fc-anot" rows={3} value={cad.anotacoes} onChange={(e) => setCad({ ...cad, anotacoes: e.target.value })} className="campo" />
-              </div>
-            </div>
-            <p className="texto-aux">
-              Criada em {formatDate(f.criada_em)} · origem: {f.origem === 'site' ? 'cadastro pelo site' : f.origem === 'interno' ? 'conta da plataforma' : 'painel'}
-            </p>
-            <button type="submit" disabled={ocupado} className="btn btn-primario">
-              <Pencil /> Salvar cadastro
-            </button>
-          </form>
-        </div>
-      )}
-      {assumindo && (
-        <EscolherQuemAssume
-          empresa={assumindo}
-          onFechar={() => setAssumindo(null)}
-          onFeito={(r) => {
-            setAssumindo(null);
-            if (r.senha && r.email) setSenha({ email: r.email, senha: r.senha });
-            void ler().then(onMudou);
-            if (r.aviso) setErro(r.aviso);
-            else setAviso(`${r.nome} assumiu ${assumindo.nome}.`);
+              <p className="texto-aux">
+                Criada em {formatDate(f.criada_em)} · origem: {f.origem === 'site' ? 'cadastro pelo site' : f.origem === 'interno' ? 'conta da plataforma' : 'painel'}
+              </p>
+              <button type="submit" disabled={ocupado} className="btn btn-primario">
+                <Pencil /> Salvar cadastro
+              </button>
+            </form>
+          </div>
+        )}
+        {assumindo && (
+          <EscolherQuemAssume
+            empresa={assumindo}
+            onFechar={() => setAssumindo(null)}
+            onFeito={(r) => {
+              setAssumindo(null);
+              if (r.senha && r.email) setSenha({ email: r.email, senha: r.senha });
+              void ler().then(onMudou);
+              if (r.aviso) setErro(r.aviso);
+              else setAviso(`${r.nome} assumiu ${assumindo.nome}.`);
+            }}
+          />
+        )}
+      </Janela>
+      {/* Fora da ficha: no caminho, a ficha fica escondida enquanto o pagamento está aberto */}
+      {pagando && f && (
+        <FormPagamento
+          ficha={f}
+          onFechar={() => setPagando(false)}
+          onSalvo={(texto) => {
+            setPagando(false);
+            void ler().then(() => {
+              onMudou();
+              setAviso(texto);
+            });
           }}
         />
       )}
-    </Janela>
+    </>
   );
 };
 
 // ---------------------------------------------------------------------------------------------
 // Planos
 // ---------------------------------------------------------------------------------------------
-const FormPlano: React.FC<{ plano: Plano | null; onFechar: () => void; onSalvo: () => void }> = ({ plano, onFechar, onSalvo }) => {
+const FormPlano: React.FC<{
+  plano: Plano | null;
+  onFechar: () => void;
+  onSalvo: () => void;
+}> = ({ plano, onFechar, onSalvo }) => {
   const [p, setP] = useState({
     nome: plano?.nome || '',
-    preco_mensal: plano?.preco_mensal ?? 0,
-    limite_empresas: plano?.limite_empresas ?? null,
-    limite_usuarios: plano?.limite_usuarios ?? null,
-    limite_ativos: plano?.limite_ativos ?? null,
+    preco_assento: plano?.preco_assento ?? 0,
+    minimo_assentos: plano?.minimo_assentos ?? 1,
+    volume_a_partir: plano?.volume_a_partir ?? null,
+    volume_desconto: plano?.volume_desconto ?? null,
     ativo: plano?.ativo ?? true,
   });
   const [erro, setErro] = useState('');
   const [salvando, setSalvando] = useState(false);
-  const limite = (k: 'limite_empresas' | 'limite_usuarios' | 'limite_ativos', rotulo: string) => (
-    <div>
-      <label htmlFor={`pl-${k}`} className="rotulo">
-        {rotulo}
-      </label>
-      <input
-        id={`pl-${k}`}
-        type="number"
-        min={1}
-        value={p[k] ?? ''}
-        placeholder="Ilimitado"
-        onChange={(e) => setP({ ...p, [k]: e.target.value ? Math.max(1, Number(e.target.value)) : null })}
-        className="campo"
-      />
-    </div>
-  );
+  const exemplo = valorEstimado(Math.max(p.minimo_assentos, 20), p);
   const salvar = async (e: React.FormEvent) => {
     e.preventDefault();
     setSalvando(true);
@@ -734,7 +1112,7 @@ const FormPlano: React.FC<{ plano: Plano | null; onFechar: () => void; onSalvo: 
   return (
     <Janela
       titulo={plano ? `Plano ${plano.nome}` : 'Novo plano'}
-      subtitulo="Limite vazio = ilimitado. Contas que passam do limite são barradas pelo banco."
+      subtitulo="Cobrança por assento: pessoa gerenciada (colaborador não desligado, sem contar externos), somando todas as empresas da conta."
       icone={<Globe />}
       onFechar={onFechar}
       rodape={
@@ -757,13 +1135,66 @@ const FormPlano: React.FC<{ plano: Plano | null; onFechar: () => void; onSalvo: 
         </div>
         <div>
           <label htmlFor="pl-preco" className="rotulo">
-            Preço mensal
+            Preço por assento/mês
           </label>
-          <CampoMoeda id="pl-preco" valor={p.preco_mensal} onMudar={(v) => setP({ ...p, preco_mensal: v ?? 0 })} />
+          <CampoMoeda id="pl-preco" valor={p.preco_assento} onMudar={(v) => setP({ ...p, preco_assento: v ?? 0 })} />
         </div>
-        {limite('limite_empresas', 'Empresas')}
-        {limite('limite_usuarios', 'Usuários com login')}
-        {limite('limite_ativos', 'Ativos')}
+        <div>
+          <label htmlFor="pl-minimo" className="rotulo">
+            Mínimo de assentos cobrados
+          </label>
+          <input
+            id="pl-minimo"
+            type="number"
+            min={1}
+            required
+            value={p.minimo_assentos}
+            onChange={(e) =>
+              setP({
+                ...p,
+                minimo_assentos: Math.max(1, Number(e.target.value) || 1),
+              })
+            }
+            className="campo"
+          />
+        </div>
+        <fieldset className="grid grid-cols-2 gap-2 md:col-span-2">
+          <legend className="rotulo">Desconto por volume (opcional)</legend>
+          <input
+            aria-label="Desconto a partir de quantos assentos"
+            type="number"
+            min={2}
+            value={p.volume_a_partir ?? ''}
+            placeholder="A partir de (assentos)"
+            onChange={(e) =>
+              setP({
+                ...p,
+                volume_a_partir: e.target.value ? Math.max(2, Number(e.target.value)) : null,
+              })
+            }
+            className="campo"
+          />
+          <input
+            aria-label="Percentual de desconto por volume"
+            type="number"
+            min={0.5}
+            max={99}
+            step="0.5"
+            value={p.volume_desconto ?? ''}
+            placeholder="Desconto (%)"
+            onChange={(e) =>
+              setP({
+                ...p,
+                volume_desconto: e.target.value ? Number(e.target.value) : null,
+              })
+            }
+            className="campo"
+          />
+        </fieldset>
+        <p className="texto-aux md:col-span-2">
+          Exemplo com {Math.max(p.minimo_assentos, 20)} pessoas: {exemplo.cobrados} × {formatCurrency(exemplo.faixa)} ={' '}
+          <strong className="text-slate-900">{formatCurrency(exemplo.valor)}/mês</strong>. Contas com menos de {p.minimo_assentos} pessoas pagam o mínimo.
+        </p>
         <label className="inline-flex items-center gap-2 self-end">
           <input type="checkbox" checked={p.ativo} onChange={(e) => setP({ ...p, ativo: e.target.checked })} /> À venda para contas novas
         </label>
@@ -845,9 +1276,7 @@ export const PlataformaView: React.FC = () => {
 
   const visiveis = useMemo(() => {
     const t = busca.trim().toLowerCase();
-    return (contas || []).filter(
-      (c) => (filtro === 'todas' || c.situacao === filtro) && (!t || [c.nome, c.responsavel, c.email, c.id].some((x) => x?.toLowerCase().includes(t)))
-    );
+    return (contas || []).filter((c) => (filtro === 'todas' || c.situacao === filtro) && (!t || [c.nome, c.responsavel, c.email, c.id].some((x) => x?.toLowerCase().includes(t))));
   }, [contas, filtro, busca]);
 
   const numero = (rotulo: string, valor: number, acao: () => void, tom = '') => (
@@ -883,7 +1312,11 @@ export const PlataformaView: React.FC = () => {
           { id: 'geral', rotulo: 'Visão geral' },
           { id: 'contas', rotulo: 'Contas', contador: clientes },
           { id: 'planos', rotulo: 'Planos' },
-          { id: 'contatos', rotulo: 'Contatos do site', contador: resumo?.contatos_pendentes },
+          {
+            id: 'contatos',
+            rotulo: 'Contatos do site',
+            contador: resumo?.contatos_pendentes,
+          },
         ]}
       />
       {erro && <p className="erro">{erro}</p>}
@@ -910,18 +1343,98 @@ export const PlataformaView: React.FC = () => {
           !erro && <Carregando linhas={3} />
         ) : (
           <div className="space-y-4">
+            {/* 13.5 (modelo A + B): resumo da receita por assento e contas por situação */}
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-              {numero('Em teste', resumo.contas_teste, () => verContas('teste'))}
-              {numero('Teste vencido', resumo.contas_teste_vencido, () => verContas('teste_vencido'), resumo.contas_teste_vencido ? 'border-amber-300' : '')}
-              {numero('Ativas (assinantes)', resumo.contas_ativas, () => verContas('ativa'))}
-              {numero('Suspensas', resumo.contas_suspensas, () => verContas('suspensa'), resumo.contas_suspensas ? 'border-red-300' : '')}
-              {numero('Empresas ativas', resumo.empresas, () => verContas('todas'))}
-              {numero('Usuários com login', resumo.usuarios, () => verContas('todas'))}
-              {numero('Ativos cadastrados', resumo.ativos, () => verContas('todas'))}
+              <button type="button" onClick={() => verContas('ativa')} className="cartao p-4 text-left transition hover:border-blue-300 hover:shadow">
+                <span className="texto-aux block">Receita estimada/mês</span>
+                <span className="num text-2xl font-bold text-slate-900">{formatCurrency(resumo.receita_estimada)}</span>
+                <span className="texto-aux block">Ativas e em atraso, por assento</span>
+              </button>
+              <button type="button" onClick={() => verContas('ativa')} className="cartao p-4 text-left transition hover:border-blue-300 hover:shadow">
+                <span className="texto-aux block">Assentos cobrados</span>
+                <span className="num text-2xl font-bold text-slate-900">{resumo.assentos_cobrados.toLocaleString('pt-BR')}</span>
+                <span className="texto-aux block">Em teste: {formatCurrency(resumo.receita_potencial)}/mês possíveis</span>
+              </button>
+              <a
+                href="#pedidos-assinatura"
+                className={`cartao block p-4 text-left transition hover:border-blue-300 hover:shadow ${resumo.pedidos.length ? 'border-blue-300' : ''}`}
+              >
+                <span className="texto-aux block">Pedidos dos clientes</span>
+                <span className="num text-2xl font-bold text-slate-900">{resumo.pedidos.length}</span>
+                <span className="texto-aux block">Quero assinar e cancelamentos</span>
+              </a>
               {numero('Contatos sem atendimento', resumo.contatos_pendentes, () => setAba('contatos'), resumo.contatos_pendentes ? 'border-blue-300' : '')}
             </div>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+              {(
+                [
+                  ['teste', resumo.contas_teste, ''],
+                  ['teste_vencido', resumo.contas_teste_vencido, 'border-amber-300'],
+                  ['ativa', resumo.contas_ativas, ''],
+                  ['em_atraso', resumo.contas_em_atraso, 'border-amber-300'],
+                  ['atraso_so_leitura', resumo.contas_atraso_so_leitura, 'border-red-300'],
+                  ['suspensa', resumo.contas_suspensas, 'border-red-300'],
+                  ['cancelada', resumo.contas_canceladas, ''],
+                ] as [SituacaoConta, number, string][]
+              ).map(([s, n, tom]) => (
+                <button key={s} type="button" onClick={() => verContas(s)} className={`cartao px-3 py-2 text-left transition hover:border-blue-300 ${n ? tom : ''}`}>
+                  <span className="texto-aux block">{ROTULO_SITUACAO[s]}</span>
+                  <span className="num text-xl font-bold text-slate-900">{n}</span>
+                </button>
+              ))}
+            </div>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <section id="pedidos-assinatura" className="cartao p-4">
+                <h3 className="secao-titulo">Pedidos dos clientes</h3>
+                {resumo.pedidos.length === 0 ? (
+                  <p className="texto-aux mt-2">
+                    Nenhum pedido aberto. Quando um cliente clica em "Quero assinar" ou pede o cancelamento em Minha assinatura, o pedido aparece aqui.
+                  </p>
+                ) : (
+                  <ul className="mt-2 divide-y divide-slate-100">
+                    {resumo.pedidos.map((p) => (
+                      <li key={p.id}>
+                        <button type="button" onClick={() => setAberta(p.conta_id)} className="flex w-full items-center justify-between gap-2 py-2 text-left hover:text-blue-700">
+                          <span>
+                            {p.conta_nome}{' '}
+                            <span className="texto-aux">
+                              · {p.tipo === 'assinar' ? `quer assinar · ${p.assentos} ${p.assentos === 1 ? 'assento em uso' : 'assentos em uso'}` : 'pediu cancelamento'} ·{' '}
+                              {formatDate(p.criado_em)}
+                            </span>
+                          </span>
+                          <span className="whitespace-nowrap">{p.tipo === 'assinar' ? `${formatCurrency(p.valor)} · Registrar pagamento` : 'Abrir a conta'}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+              <section className="cartao p-4">
+                <h3 className="secao-titulo">Pagamentos em atraso</h3>
+                {resumo.atrasadas.length === 0 ? (
+                  <p className="texto-aux mt-2">Nenhuma conta com pagamento atrasado.</p>
+                ) : (
+                  <ul className="mt-2 divide-y divide-slate-100">
+                    {resumo.atrasadas.map((c) => (
+                      <li key={c.id}>
+                        <button type="button" onClick={() => setAberta(c.id)} className="flex w-full items-center justify-between gap-2 py-2 text-left hover:text-blue-700">
+                          <span>
+                            {c.nome}{' '}
+                            <span className="texto-aux">
+                              · {c.dias_atraso} dias · pago até {formatDate(c.pago_ate)}
+                            </span>
+                          </span>
+                          <SeloSituacao s={c.situacao} />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            </div>
             <p className="texto-aux">
-              Receita mensal prevista das contas ativas: <strong className="text-slate-900">{formatCurrency(resumo.receita_mensal)}</strong> (pelo preço atual de cada plano).
+              {resumo.empresas.toLocaleString('pt-BR')} empresas ativas · {resumo.usuarios.toLocaleString('pt-BR')} usuários com login · {resumo.ativos.toLocaleString('pt-BR')}{' '}
+              ativos cadastrados em todas as contas.
             </p>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <section className="cartao p-4">
@@ -991,10 +1504,10 @@ export const PlataformaView: React.FC = () => {
                     <th>Conta</th>
                     <th>Plano</th>
                     <th>Situação</th>
+                    <th className="num">Assentos</th>
+                    <th className="num">Estimado/mês</th>
+                    <th>Pago até</th>
                     <th className="num">Empresas</th>
-                    <th className="num">Usuários</th>
-                    <th className="num">Ativos</th>
-                    <th>Criada em</th>
                     <th>Último acesso</th>
                   </tr>
                 </thead>
@@ -1004,24 +1517,30 @@ export const PlataformaView: React.FC = () => {
                       <td data-label="Conta">
                         <span className="block font-semibold text-slate-900">
                           {c.nome}
-                          {c.parecidas > 0 && <span className="selo selo-atencao ml-1" title="Outra conta com o mesmo domínio ou CNPJ">Possível repetida</span>}
+                          {c.parecidas > 0 && (
+                            <span className="selo selo-atencao ml-1" title="Outra conta com o mesmo domínio ou CNPJ">
+                              Possível repetida
+                            </span>
+                          )}
                         </span>
                         <span className="texto-aux block">{[c.responsavel, c.email].filter(Boolean).join(' · ') || (c.origem === 'interno' ? 'Conta da plataforma' : '')}</span>
                       </td>
                       <td data-label="Plano">{c.plano_nome || c.plano}</td>
                       <td data-label="Situação" className="whitespace-nowrap">
                         <SeloSituacao s={c.situacao} ate={c.teste_ate} />
+                        {c.pedido?.includes('assinar') && <span className="selo selo-info ml-1">Pediu para assinar</span>}
+                        {c.pedido?.includes('cancelar') && <span className="selo selo-problema ml-1">Pediu cancelamento</span>}
                       </td>
+                      <td data-label="Assentos" className="num whitespace-nowrap">
+                        {c.assentos.toLocaleString('pt-BR')}
+                      </td>
+                      <td data-label="Estimado/mês" className="num whitespace-nowrap">
+                        {c.origem === 'interno' ? 'Conta da plataforma' : formatCurrency(c.valor_estimado)}
+                      </td>
+                      <td data-label="Pago até">{c.pago_ate ? formatDate(c.pago_ate) : <span className="texto-aux">Sem pagamento</span>}</td>
                       <td data-label="Empresas" className="num whitespace-nowrap">
-                        {usoDoLimite(c.empresas, c.limite_empresas)}
+                        {c.empresas}
                       </td>
-                      <td data-label="Usuários" className="num whitespace-nowrap">
-                        {usoDoLimite(c.usuarios, c.limite_usuarios)}
-                      </td>
-                      <td data-label="Ativos" className="num whitespace-nowrap">
-                        {usoDoLimite(c.ativos, c.limite_ativos)}
-                      </td>
-                      <td data-label="Criada em">{formatDate(c.criada_em)}</td>
                       <td data-label="Último acesso">{c.ultimo_acesso ? formatDateTime(c.ultimo_acesso) : <span className="texto-aux">Nunca</span>}</td>
                     </tr>
                   ))}
@@ -1038,41 +1557,46 @@ export const PlataformaView: React.FC = () => {
             <thead>
               <tr>
                 <th>Plano</th>
-                <th className="num">Preço mensal</th>
-                <th className="num">Empresas</th>
-                <th className="num">Usuários com login</th>
-                <th className="num">Ativos</th>
+                <th className="num">Preço por assento</th>
+                <th className="num">Mínimo cobrado</th>
+                <th>Desconto por volume</th>
                 <th className="num">Contas</th>
                 <th>Venda</th>
               </tr>
             </thead>
             <tbody>
               {planos.map((p) => {
-                const lim = (n: number | null) => (n == null ? 'Ilimitado' : n.toLocaleString('pt-BR'));
                 const interno = p.id === 'interno';
                 return (
                   <tr key={p.id} className={interno ? 'opacity-60' : 'cursor-pointer'} onClick={() => !interno && setEditandoPlano(p)}>
                     <td data-label="Plano" className="font-semibold text-slate-900">
                       {p.nome}
                     </td>
-                    <td data-label="Preço mensal" className="num">
-                      {interno ? '—' : p.preco_mensal ? formatCurrency(p.preco_mensal) : <span className="selo selo-atencao">Defina o preço</span>}
+                    <td data-label="Preço por assento" className="num">
+                      {interno ? 'Sem cobrança' : p.preco_assento ? `${formatCurrency(p.preco_assento)}/mês` : <span className="selo selo-atencao">Defina o preço</span>}
                     </td>
-                    <td data-label="Empresas" className="num">
-                      {lim(p.limite_empresas)}
+                    <td data-label="Mínimo cobrado" className="num">
+                      {interno ? 'Sem cobrança' : `${p.minimo_assentos} ${p.minimo_assentos === 1 ? 'assento' : 'assentos'}`}
                     </td>
-                    <td data-label="Usuários com login" className="num">
-                      {lim(p.limite_usuarios)}
-                    </td>
-                    <td data-label="Ativos" className="num">
-                      {lim(p.limite_ativos)}
+                    <td data-label="Desconto por volume">
+                      {p.volume_a_partir ? `${p.volume_desconto}% a partir de ${p.volume_a_partir} assentos` : <span className="texto-aux">Sem desconto por volume</span>}
                     </td>
                     <td data-label="Contas" className="num" onClick={(e) => e.stopPropagation()}>
-                      <button type="button" className="link" onClick={() => { setBusca(''); setFiltro('todas'); setAba('contas'); }}>
+                      <button
+                        type="button"
+                        className="link"
+                        onClick={() => {
+                          setBusca('');
+                          setFiltro('todas');
+                          setAba('contas');
+                        }}
+                      >
                         {(contas || []).filter((c) => c.plano === p.id).length}
                       </button>
                     </td>
-                    <td data-label="Venda">{interno ? 'Conta da plataforma' : p.ativo ? <span className="selo selo-ok">À venda</span> : <span className="selo selo-neutro">Fora de venda</span>}</td>
+                    <td data-label="Venda">
+                      {interno ? 'Conta da plataforma' : p.ativo ? <span className="selo selo-ok">À venda</span> : <span className="selo selo-neutro">Fora de venda</span>}
+                    </td>
                   </tr>
                 );
               })}
