@@ -6,6 +6,12 @@ import { Busca, CabecalhoTela, Vazio } from '../ui/Tela.tsx';
 import { ehColaboradorDaEmpresa } from '../../types/index.ts';
 import { ROTULO_PAPEL } from '../../utils/papeis.ts';
 
+/** Seção 50: duas iniciais (primeiro e último nome), como foto da pessoa nas listas */
+const iniciais = (nome: string) => {
+  const p = nome.trim().split(/\s+/).filter(Boolean);
+  return ((p[0]?.[0] || '') + (p.length > 1 ? p[p.length - 1][0] : '')).toUpperCase();
+};
+
 const SELO_STATUS: Record<string, string> = { ativo: 'selo-ok', ferias: 'selo-atencao', desligado: 'selo-neutro' };
 const ROTULO_STATUS: Record<string, string> = { ativo: 'Ativo', ferias: 'Férias', desligado: 'Desligado' };
 
@@ -103,8 +109,8 @@ export const CollaboratorsView: React.FC = () => {
                   <tr key={emp.id} onClick={() => setSelectedEmployeeIdFor360(emp.id)} className="hover:bg-slate-50/70 cursor-pointer">
                     <td data-label="Colaborador">
                       <div className="flex items-center gap-3">
-                        <div className="w-7 h-7 shrink-0 rounded-full bg-blue-600/10 text-blue-700 font-semibold flex items-center justify-center">
-                          {emp.nome.charAt(0)}
+                        <div className="w-7 h-7 shrink-0 rounded-full bg-slate-100 text-slate-600 text-xs font-semibold flex items-center justify-center" aria-hidden="true">
+                          {iniciais(emp.nome)}
                         </div>
                         <div>
                           <span className="font-semibold text-slate-900 block">{emp.nome}</span>

@@ -17,6 +17,7 @@ import { CHAVE } from '../../utils/especificacoes.ts';
 import { soDigitos } from '../../utils/mascaras.ts';
 import { Abas } from '../ui/Abas.tsx';
 import { Busca, CabecalhoTela, Vazio } from '../ui/Tela.tsx';
+import { MarcadorEquipamento } from '../ui/iconeEquipamento.ts';
 
 /** Seção 6: Inventário › Hardware (equipamentos e acessórios) ou Softwares e licenças */
 const origemCurta = (lic: SoftwareLicense, contratos: Contrato[]) => {
@@ -352,12 +353,17 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo
                         {asset.tag}
                       </td>
                       <td data-label="Equipamento / modelo">
-                        <button type="button" onClick={() => setSelectedAssetIdFor360(asset.id)} className="font-semibold text-slate-900 hover:text-blue-700 text-left block">
-                          {asset.nome}
-                        </button>
-                        <span className="texto-aux">
-                          {asset.marca} {asset.modelo}
-                        </span>
+                        <div className="flex items-center gap-2.5">
+                          <MarcadorEquipamento nome={asset.nome} categoria={asset.categoria} />
+                          <div className="min-w-0">
+                            <button type="button" onClick={() => setSelectedAssetIdFor360(asset.id)} className="font-semibold text-slate-900 hover:text-blue-700 text-left block">
+                              {asset.nome}
+                            </button>
+                            <span className="texto-aux">
+                              {asset.marca} {asset.modelo}
+                            </span>
+                          </div>
+                        </div>
                       </td>
                       <td data-label="Número de série" className="hidden xl:table-cell font-mono text-slate-600">
                         {/* Fase 11: recebido de pedido sem série informada */}
