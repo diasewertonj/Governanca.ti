@@ -6,8 +6,15 @@
  */
 import React, { useEffect, useState } from 'react';
 import {
-  AlertTriangle,
   ArrowRight,
+  CalendarClock,
+  FileSpreadsheet,
+  Link2,
+  PackageSearch,
+  ShoppingCart,
+  Timer,
+  UserMinus,
+  Wallet,
   BadgeDollarSign,
   Building2,
   CheckCircle2,
@@ -182,20 +189,25 @@ const PreviaPessoa: React.FC = () => (
 );
 
 // ----------------------------------------------------------------------------------------------
-const PROBLEMAS: { titulo: string; texto: string }[] = [
-  { titulo: 'Quem está com o quê?', texto: 'Inventário em planilhas, sem histórico de entrega e devolução.' },
-  { titulo: 'Licença paga sem uso', texto: 'Assentos sobrando e ninguém sabe quanto custam por mês.' },
-  { titulo: 'Contrato que renovou sozinho', texto: 'O prazo para cancelar passou e ninguém foi avisado.' },
-  { titulo: 'Desligamento esquecido', texto: 'Acesso aberto e notebook não devolvido depois que a pessoa saiu.' },
+const PROBLEMAS: { icone: React.ReactNode; titulo: string; texto: string; solucao: string }[] = [
+  { icone: <PackageSearch />, titulo: 'Quem está com o quê?', texto: 'Inventário em planilha, sem histórico de entrega e devolução.', solucao: 'Cada equipamento com responsável, QR Code e termo assinado.' },
+  { icone: <Wallet />, titulo: 'Licença paga sem uso', texto: 'Assentos sobrando e ninguém sabe quanto custam por mês.', solucao: 'Assentos livres à vista e custo por software e por pessoa.' },
+  { icone: <CalendarClock />, titulo: 'Contrato que renovou sozinho', texto: 'O prazo para cancelar passou e ninguém foi avisado.', solucao: 'Aviso antes do vencimento e do prazo de cancelamento.' },
+  { icone: <UserMinus />, titulo: 'Desligamento esquecido', texto: 'Acesso aberto e notebook não devolvido depois que a pessoa saiu.', solucao: 'Checklist do RH à T.I. que recolhe tudo e bloqueia o acesso.' },
+  { icone: <Timer />, titulo: 'Chamado perdido no WhatsApp', texto: 'Pedido sem registro, sem prazo e sem quem respondeu.', solucao: 'Chamados com prazo, conversa e histórico de cada atendimento.' },
+  { icone: <FileSpreadsheet />, titulo: 'Fechamento sem números', texto: 'O financeiro pede o valor do inventário e ninguém sabe.', solucao: 'Custos com nota fiscal, projeção e valor do inventário prontos.' },
 ];
 
-const MODULOS: { icone: React.ReactNode; titulo: string; texto: string }[] = [
-  { icone: <QrCode />, titulo: 'Inventário com QR Code', texto: 'Equipamentos, acessórios e linhas, com custódia, termo de responsabilidade e conferência física pelo celular.' },
-  { icone: <KeyRound />, titulo: 'Softwares e licenças', texto: 'Assentos em uso e livres, renovações e importação do Microsoft 365 e do Google Workspace.' },
-  { icone: <FileSignature />, titulo: 'Contratos e faturas', texto: 'Faturas geradas sozinhas, vencimentos, prazo para cancelar e reajuste.' },
-  { icone: <Headset />, titulo: 'Chamados com prazo', texto: 'Atendimento com prazos em horário comercial, conversa, histórico e avaliação.' },
-  { icone: <ClipboardCheck />, titulo: 'Admissão e desligamento', texto: 'Passo a passo guiado do RH à T.I.: o que entregar, liberar e recolher, com registro de quem fez.' },
-  { icone: <BadgeDollarSign />, titulo: 'Custos da T.I.', texto: 'Gastos com nota fiscal, orçamento por setor, projeção e valor do inventário para a contabilidade.' },
+const MODULOS: { icone: React.ReactNode; titulo: string; texto: string; liga: string[] }[] = [
+  { icone: <QrCode />, titulo: 'Equipamentos', texto: 'Inventário com QR Code, custódia, garantia, manutenções e conferência física pelo celular.', liga: ['Pessoas', 'Chamados', 'Compras'] },
+  { icone: <KeyRound />, titulo: 'Softwares e licenças', texto: 'Assentos em uso e livres, renovações e importação do Microsoft 365 e do Google Workspace.', liga: ['Pessoas', 'Contratos', 'Custos'] },
+  { icone: <FileSignature />, titulo: 'Fornecedores e contratos', texto: 'Vigência, prazo para cancelar, reajuste estimado e faturas previstas geradas sozinhas.', liga: ['Softwares', 'Linhas', 'Custos'] },
+  { icone: <Headset />, titulo: 'Chamados', texto: 'Prazo em horário comercial, conversa com o colaborador, nota interna e avaliação.', liga: ['Equipamentos', 'Pessoas'] },
+  { icone: <ClipboardCheck />, titulo: 'Admissão e desligamento', texto: 'Checklist do RH à T.I.: contas, equipamentos, termo e devolução, com registro de quem fez.', liga: ['Pessoas', 'Equipamentos', 'Licenças'] },
+  { icone: <ShoppingCart />, titulo: 'Pedidos de compra', texto: 'Pedido, cotação, aprovação do gestor, compra com nota fiscal e recebimento no inventário.', liga: ['Equipamentos', 'Custos'] },
+  { icone: <Users />, titulo: 'Pessoas', texto: 'Ficha 360 com tudo o que está com cada pessoa, termos assinados e quanto ela custa para a T.I.', liga: ['Tudo'] },
+  { icone: <BadgeDollarSign />, titulo: 'Custos da T.I.', texto: 'Gastos com nota fiscal, orçamento por setor, projeção e valor do inventário para a contabilidade.', liga: ['Compras', 'Contratos', 'Licenças'] },
+  { icone: <Link2 />, titulo: 'Várias empresas', texto: 'Para prestadoras e grupos: cada empresa isolada, todas com um login só.', liga: ['Plano Profissional'] },
 ];
 
 const PASSOS: { icone: React.ReactNode; titulo: string; texto: string }[] = [
@@ -520,12 +532,17 @@ export const Landing: React.FC = () => {
               <h2 className={titulo}>O que o Nexus resolve</h2>
               <p className={apoio}>Os problemas de sempre da T.I. de uma empresa — com aviso antes de virar prejuízo.</p>
             </div>
-            <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {PROBLEMAS.map((p) => (
-                <div key={p.titulo} className="revelar cartao-luz rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-                  <AlertTriangle className="h-5 w-5 text-amber-500" />
-                  <h3 className="mt-3 font-semibold text-slate-900 dark:text-white">{p.titulo}</h3>
+                <div key={p.titulo} className="revelar cartao-luz flex flex-col rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300 [&>svg]:h-5 [&>svg]:w-5">
+                    {p.icone}
+                  </span>
+                  <h3 className="mt-4 text-lg font-semibold text-slate-900 dark:text-white">{p.titulo}</h3>
                   <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{p.texto}</p>
+                  <p className="mt-4 flex items-start gap-2 border-t border-slate-100 pt-4 text-sm font-medium text-teal-700 dark:border-slate-800 dark:text-teal-300">
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" /> {p.solucao}
+                  </p>
                 </div>
               ))}
             </div>
@@ -546,6 +563,14 @@ export const Landing: React.FC = () => {
                 </span>
                 <h3 className="mt-4 text-lg font-semibold text-slate-900 dark:text-white">{m.titulo}</h3>
                 <p className="mt-1.5 text-sm leading-relaxed text-slate-600 dark:text-slate-400">{m.texto}</p>
+                <div className="mt-4 flex flex-wrap items-center gap-1.5 text-xs">
+                  <span className="text-slate-500 dark:text-slate-400">Liga com</span>
+                  {m.liga.map((l) => (
+                    <span key={l} className="rounded-full bg-blue-50 px-2 py-0.5 font-medium text-blue-700 dark:bg-blue-500/10 dark:text-blue-300">
+                      {l}
+                    </span>
+                  ))}
+                </div>
               </div>
             ))}
           </div>
