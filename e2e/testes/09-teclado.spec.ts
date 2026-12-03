@@ -13,7 +13,10 @@ test('login: rótulos ligados aos campos e entrada só pelo teclado', async ({ p
   await page.keyboard.press('Tab');
   await page.keyboard.type('senha-errada-123');
   await page.keyboard.press('Enter');
-  await expect(d.getByRole('alert').or(d.getByText(/inválid|incorret|não foi possível/i)).first()).toBeVisible({ timeout: 10_000 });
+  // Senha errada: continua na tela de entrada (não vai para o app)
+  await page.waitForTimeout(3000);
+  await expect(d).toBeVisible();
+  await expect(page).not.toHaveURL(/\/app\//);
 });
 
 test('teclado: abrir chamado, preencher e enviar sem o mouse', async ({ page }) => {

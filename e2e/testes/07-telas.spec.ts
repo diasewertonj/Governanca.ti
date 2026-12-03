@@ -107,6 +107,7 @@ async function medir(page: Page, escuro: boolean) {
 }
 
 test.use({ actionTimeout: 20_000 });
+test.describe.configure({ retries: 1 }); // varredura longa: uma falha de rede passageira não deve reprovar
 const modos = [
   { nome: 'desktop', viewport: { width: 1280, height: 720 }, escuro: false, mobile: false },
   { nome: 'celular', viewport: { width: 375, height: 812 }, escuro: false, mobile: true },
