@@ -471,6 +471,11 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
             <time dateTime={ticket.dataCriacao} title={formatDateTime(ticket.dataCriacao)} className="texto-aux">
               aberto {abertoHa === 'agora' ? 'agora' : `há ${abertoHa}`}
             </time>
+            <button type="button" onClick={gerarRelatorio} title="Gerar relatório do chamado" className="btn btn-sm btn-secundario">
+              <Printer aria-hidden="true" />
+              Relatório
+            </button>
+            {(podeCorrigir || podeCancelarAqui) && (
             <div className="relative">
               <button
                 type="button"
@@ -499,18 +504,6 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
                         Corrigir título, categoria ou prioridade
                       </button>
                     )}
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setMenuAberto(false);
-                        gerarRelatorio();
-                      }}
-                      className="flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-slate-50"
-                    >
-                      <Printer className="ico-sm" aria-hidden="true" />
-                      Imprimir relatório do chamado
-                    </button>
                     {podeCancelarAqui && (
                       <button
                         type="button"
@@ -528,6 +521,7 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
                 </>
               )}
             </div>
+            )}
             {temAnterior ? (
               <button type="button" onClick={() => void nav.fecharTudo?.()} aria-label="Fechar tudo" title="Fechar tudo" className="btn-icone">
                 <X className="ico-lg" />
