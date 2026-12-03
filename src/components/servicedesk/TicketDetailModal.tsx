@@ -37,6 +37,10 @@ import {
   UserPlus,
   ShieldCheck,
   Paperclip,
+  User,
+  Clock,
+  Laptop,
+  type LucideIcon,
 } from 'lucide-react';
 
 /** Prazo no cabeçalho: texto curto e cor (amarelo vence logo, vermelho atrasado, verde cumprido) */
@@ -51,6 +55,10 @@ const COR_PRAZO: Record<EstadoSla, string> = {
 import { confirmar } from '../ui/dialogo.tsx';
 import { BotaoVoltar, Caminho, useNivelNavegacao } from '../ui/navegacao.tsx';
 import { useFocoJanela } from '../ui/foco.ts';
+
+/** Seção 49: ícone e cor de cada cartão do topo (alerta manda na cor) */
+const ICONE_CELULA: Record<string, LucideIcon> = { Solicitante: User, Técnico: UserCheck, Prazo: Clock, Previsão: Clock, Item: Laptop };
+const COR_CELULA: Record<string, string> = { Solicitante: '#db2777', Técnico: '#2563eb', Prazo: '#4f46e5', Previsão: '#4f46e5', Item: '#ea580c' };
 
 interface TicketDetailModalProps {
   ticketId: string;
@@ -383,7 +391,12 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
         {rascTecnico !== null && <span className="block text-xs text-slate-500">ao salvar</span>}
       </>
     ) : podeAssumir ? (
-      <span className="font-semibold">Ninguém ainda</span>
+      <span className="flex flex-wrap items-center gap-x-2">
+        <span className="font-semibold">Ninguém ainda</span>
+        <button type="button" onClick={assumir} className="link font-semibold">
+          Assumir para mim
+        </button>
+      </span>
     ) : (
       <span className="text-slate-600">{encerrado ? 'Sem técnico' : 'Aguardando técnico'}</span>
     ),
@@ -437,8 +450,7 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
       ),
     });
   }
-  const COLUNAS = ['sm:grid-cols-1', 'sm:grid-cols-1', 'sm:grid-cols-2', 'sm:grid-cols-3', 'sm:grid-cols-4'];
-
+  
   // Seção 49 (modelo C): o trabalho em primeiro plano. Para a T.I., o passo a passo (nota interna)
   // é a aba e a caixa padrão; anexar e fechar com solução ficam na mesma linha da caixa.
   const podeFecharAqui = isTI && !encerrado && ticket.tipo === 'suporte';
@@ -668,30 +680,31 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
               {!rascDados.titulo.trim() && <p className="erro md:col-span-3">O título não pode ficar vazio.</p>}
             </div>
           )}
-          {/* Faixa: solicitante, técnico, prazo e item (2×2 no celular) */}
-          <div
-            className={`mt-2 grid gap-px overflow-hidden rounded-lg border border-slate-200 bg-slate-200 ${celulas.length > 1 ? 'grid-cols-2' : 'grid-cols-1'} ${COLUNAS[celulas.length]}`}
-          >
-            {celulas.map((c, i) => (
-              <div
-                key={c.rotulo}
-                style={c.tom ? { background: `var(--${c.tom}-fundo)` } : undefined}
-                className={`min-w-0 bg-white px-3 py-2 ${celulas.length % 2 === 1 && i === celulas.length - 1 && celulas.length > 1 ? 'col-span-2 sm:col-span-1' : ''}`}
-              >
-                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{c.rotulo}</p>
-                <div className="min-w-0 break-words">{c.conteudo}</div>
-              </div>
-            ))}
-          </div>
-          {/* Ações da T.I. numa linha: assumir/transferir, situação e registrar solução */}
+          {/* Seção 49: solicitante, técnico, prazo e item em cartões separados (mesmo padrão do Início) */}
+          <div className={`mt-3 grid gap-2 ${celulas.length > 1 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'} ${celulas.length > 2 ? 'lg:grid-cols-3' : ''} ${celulas.length > 3 ? 'xl:grid-cols-4' : ''}`}>
+            {celulas.map((c) => {
+              const Icone = ICONE_CELULA[c.rotulo] || Laptop;
+              const cor = c.tom === 'problema' ? '#dc2626' : c.tom === 'atencao' ? '#d97706' : c.tom === 'ok' ? '#059669' : COR_CELULA[c.rotulo] || '#64748b';
+              return (
+                <div
+                  key={c.rotulo}
+                  className="flex min-w-0 items-start gap-2.5 rounded-xl border px-3 py-2.5"
+                  style={{ background: c.tom ? `var(--${c.tom}-fundo)` : 'var(--cor-superficie)', borderColor: c.tom ? `var(--${c.tom}-borda)` : 'var(--cor-borda)' }}
+                >
+                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-white" style={{ background: cor }} aria-hidden="true">
+                    <Icone className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="texto-aux leading-tight">{c.rotulo}</p>
+                    <div className="min-w-0 break-words">{c.conteudo}</div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>          {/* Ações da T.I. numa linha: assumir/transferir, situação e registrar solução */}
           {isTI && !encerrado && (
             <div className="mt-2 flex flex-wrap items-center gap-2">
-              {podeAssumir ? (
-                <button type="button" onClick={assumir} className="btn btn-sm btn-secundario">
-                  <UserCheck aria-hidden="true" />
-                  Assumir para mim
-                </button>
-              ) : transferindo || rascTecnico !== null ? (
+              {podeAssumir ? null : transferindo || rascTecnico !== null ? (
                 <select
                   aria-label="Transferir para"
                   value={tecnicoExibido}
