@@ -65,11 +65,11 @@ export const TITULO_VISTA: Record<Vista, string> = {
   pedidos_compra: 'Pedidos de compra',
   conferencia: 'Inventário físico',
   recebimentos: 'Gastos e notas fiscais',
-  painel_executivo: 'Visão geral',
-  orcamento: 'Orçamento e projeção',
-  projecao: 'Orçamento e projeção',
+  painel_executivo: 'Saúde financeira',
+  orcamento: 'Planejamento',
+  projecao: 'Planejamento',
   patrimonio: 'Valor do inventário',
-  relatorios: 'Análises e exportações',
+  relatorios: 'Relatórios',
   custos_area: 'Custos do meu setor',
   implantacao: 'Implantação',
   empresas: 'Pessoas e acessos',
@@ -215,11 +215,10 @@ function menuDoPerfil(papel: UserRole, opcoes: OpcoesMenu): GrupoMenu[] {
       {
         titulo: 'Custos da T.I.',
         itens: [
+          // Seção 48: 3 itens. Gastos e notas abrem pelos números da Saúde financeira;
+          // o Valor do inventário virou aba de Relatórios
           item('painel_executivo', 'painel'),
-          item('financeiro', 'contas_pagar'),
-          // Seção 23: Orçamento e Projeção num item só (a projeção é uma aba)
           item('orcamento', 'orcamento'),
-          item('patrimonio', 'patrimonio'),
           item('relatorios', 'relatorios'),
         ],
       }

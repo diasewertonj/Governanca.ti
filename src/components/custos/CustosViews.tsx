@@ -4,12 +4,13 @@
  * unidade). Tudo lê do mesmo livro (useGestao) e das regras de utils/custosTi.
  */
 import React, { useMemo, useState } from 'react';
-import { AlertTriangle, CalendarRange, Download, FileSpreadsheet, FileText, Sparkles } from 'lucide-react';
+import { AlertTriangle, Archive, CalendarRange, Download, FileSpreadsheet, FileText, Laptop, PackagePlus, PiggyBank, Sparkles, TrendingUp, Users, Wallet } from 'lucide-react';
+import { GastoMensal, MedidorOrcamento, RoscaCategorias } from '../gestao/graficos.tsx';
 import { useApp } from '../../context/AppContext.tsx';
 import { CampoMoeda } from '../ui/Campos.tsx';
 import { useCompras } from '../../context/ComprasContext.tsx';
 import type { CategoriaDespesa, Orcamento } from '../../types/index.ts';
-import { baixarExcel, brl, brlOuTraco, paraExcelAbas } from '../../utils/financeiro.ts';
+import { ROTULO_CATEGORIA, baixarExcel, brl, brlOuTraco, paraExcelAbas } from '../../utils/financeiro.ts';
 import { diasAte, formatDate } from '../../utils/formatters.ts';
 import { DIAS_ALERTA_CONTRATO, nomeContrato, situacaoContrato } from '../../utils/contratos.ts';
 import { ROTULO_GRUPO_DEPRECIACAO } from '../../utils/patrimonio.ts';
@@ -51,6 +52,11 @@ export const VisaoGeralCustosView: React.FC<{ onNavigate: (v: string) => void }>
   const orcado = g.orcamentoDoAno.reduce((s, o) => s + o.valorAnual, 0);
   const pctUsado = orcado > 0 ? (doAno + comprometido) / orcado : undefined;
   const porPessoa = g.colaboradoresAtivos > 0 ? doAno / g.colaboradoresAtivos : undefined;
+  const porMes = MESES.map((_, i) => usados.filter((l) => l.mes === i).reduce((s, l) => s + l.valor, 0));
+  const porCategoria = (Object.keys(ROTULO_CATEGORIA) as CategoriaDespesa[]).map((c) => ({
+    rotulo: ROTULO_CATEGORIA[c],
+    valor: usados.filter((l) => l.categoria === c).reduce((s, l) => s + l.valor, 0),
+  }));
   const faltando = useMemo(() => dadosFaltando({ ativos: assets, gastos: faturas }), [assets, faturas]);
 
   // Vencimentos e renovações: contratos na janela de alerta e licenças que renovam em 60 dias
@@ -70,18 +76,36 @@ export const VisaoGeralCustosView: React.FC<{ onNavigate: (v: string) => void }>
 
   return (
     <div className="space-y-4">
-      <CabecalhoTela titulo="Visão geral" subtitulo={`Custos da T.I. em ${ANO_ATUAL} · gasto = realizado + previsto já lançado · cada número abre a lista`} />
+      <CabecalhoTela titulo="Saúde financeira" subtitulo={`Quanto a T.I. custa em ${ANO_ATUAL} · gasto = realizado + previsto já lançado · cada número abre a lista`} />
       <div className="grid items-start grid-cols-2 lg:grid-cols-4 gap-3">
-        <Numero rotulo={`Gasto em ${MESES[mes]}`} valor={brl(doMes)} detalhe="ver gastos e notas fiscais" onAbrir={() => onNavigate('financeiro')} />
-        <Numero rotulo={`Gasto em ${ANO_ATUAL}`} valor={brl(doAno)} detalhe={`${brl(comprometido)} comprometido em pedidos`} onAbrir={() => onNavigate('orcamento')} />
-        <Numero rotulo="Custo por pessoa no ano" valor={porPessoa !== undefined ? brl(porPessoa) : 'Sem colaboradores'} detalhe={`${g.colaboradoresAtivos} colaboradores ativos`} onAbrir={() => onNavigate('relatorios')} />
+        <Numero icone={Wallet} rotulo={`Gasto em ${MESES[mes]}`} valor={brl(doMes)} detalhe="ver gastos e notas fiscais" onAbrir={() => onNavigate('financeiro')} />
+        <Numero icone={CalendarRange} cor="violeta" rotulo={`Gasto em ${ANO_ATUAL}`} valor={brl(doAno)} detalhe={`${brl(comprometido)} comprometido em pedidos`} onAbrir={() => onNavigate('orcamento')} />
+        <Numero icone={Users} cor="ciano" rotulo="Custo por pessoa no ano" valor={porPessoa !== undefined ? brl(porPessoa) : 'Sem colaboradores'} detalhe={`${g.colaboradoresAtivos} colaboradores ativos`} onAbrir={() => onNavigate('relatorios')} />
         <Numero
+          icone={PiggyBank}
+          cor="verde"
           rotulo="Orçamento usado"
           valor={pct(pctUsado)}
-          detalhe={orcado ? `de ${brl(orcado)}, com o comprometido` : 'sem orçamento no ano'}
+          detalhe={
+            <>
+              <span className="block">{orcado ? `de ${brl(orcado)}, com o comprometido` : 'sem orçamento no ano'}</span>
+              <span className="mt-1.5 block"><MedidorOrcamento usado={pctUsado} /></span>
+            </>
+          }
           tom={pctUsado !== undefined && pctUsado >= 1 ? 'problema' : pctUsado !== undefined && pctUsado >= 0.9 ? 'atencao' : undefined}
           onAbrir={() => onNavigate('orcamento')}
         />
+      </div>
+
+      <div className="grid items-stretch grid-cols-1 xl:grid-cols-5 gap-3">
+        <div className="cartao p-4 space-y-2 xl:col-span-3">
+          <h3 className="secao-titulo">Gasto mês a mês em {ANO_ATUAL}</h3>
+          <GastoMensal valores={porMes} orcadoMes={orcado ? orcado / 12 : undefined} mesAtual={mes} onAbrir={() => onNavigate('financeiro')} />
+        </div>
+        <div className="cartao p-4 space-y-2 xl:col-span-2">
+          <h3 className="secao-titulo">Para onde vai o dinheiro</h3>
+          <RoscaCategorias fatias={porCategoria} onAbrir={() => onNavigate('financeiro')} />
+        </div>
       </div>
 
       {(faltando.semValorCompra > 0 || faltando.comprasSemNota > 0) && (
@@ -244,14 +268,18 @@ export const ProjecaoCustosView: React.FC<{ abas?: React.ReactNode }> = ({ abas 
           <span className="block h-full bg-blue-300" style={{ width: `${(atual.falta / base) * 100}%` }} />
         </div>
         <div className="grid items-start grid-cols-2 lg:grid-cols-4 gap-3">
-          <Numero rotulo="Realizado até hoje" valor={brl(atual.realizado)} />
+          <Numero icone={Wallet} rotulo="Realizado até hoje" valor={brl(atual.realizado)} />
           <Numero
+            icone={CalendarRange}
+            cor="violeta"
             rotulo="Falta até dezembro"
             valor={brl(atual.falta)}
             detalhe={`recorrentes ${brl(atual.recorrenteQueFalta + atual.previstoLancado)} · trocas ${brl(atual.reposicoesQueFaltam)} · pedidos ${brl(atual.comprometido)}`}
           />
-          <Numero rotulo="Orçamento do ano" valor={atual.orcado ? brl(atual.orcado) : 'Sem orçamento'} detalhe={atual.orcado ? `${pct(atual.pctOrcamento)} com o fechamento estimado` : 'cadastre na aba Orçamento'} />
+          <Numero icone={PiggyBank} cor="ciano" rotulo="Orçamento do ano" valor={atual.orcado ? brl(atual.orcado) : 'Sem orçamento'} detalhe={atual.orcado ? `${pct(atual.pctOrcamento)} com o fechamento estimado` : 'cadastre na aba Orçamento'} />
           <Numero
+            icone={TrendingUp}
+            cor="verde"
             rotulo={atual.diferenca < 0 ? 'Acima do orçamento' : 'Sobra estimada'}
             valor={atual.orcado ? brl(Math.abs(atual.diferenca)) : 'Sem orçamento'}
             tom={atual.orcado && atual.diferenca < 0 ? 'problema' : undefined}
@@ -444,13 +472,13 @@ export const ValorInventarioView: React.FC = () => {
         }
       />
       <div className="grid items-start grid-cols-2 lg:grid-cols-4 gap-3">
-        <Numero rotulo="Total investido em uso" valor={brl(v.investido)} detalhe={`${v.emUso} equipamentos · imobilizado ${brl(v.imobilizado)} · despesa ${brl(v.despesa)}`} />
-        <Numero rotulo={`Adquiridos em ${ano}`} valor={brl(totalAdq)} detalhe={`${v.adquiridos.length} equipamento(s)`} />
-        <Numero rotulo={`Baixados em ${ano}`} valor={String(v.baixados.length)} detalhe={`valor de compra ${brl(v.baixados.reduce((s, b) => s + b.valor, 0))}`} />
+        <Numero icone={Laptop} rotulo="Total investido em uso" valor={brl(v.investido)} detalhe={`${v.emUso} equipamentos · imobilizado ${brl(v.imobilizado)} · despesa ${brl(v.despesa)}`} />
+        <Numero icone={PackagePlus} cor="verde" rotulo={`Adquiridos em ${ano}`} valor={brl(totalAdq)} detalhe={`${v.adquiridos.length} equipamento(s)`} />
+        <Numero icone={Archive} cor="violeta" rotulo={`Baixados em ${ano}`} valor={String(v.baixados.length)} detalhe={`valor de compra ${brl(v.baixados.reduce((s, b) => s + b.valor, 0))}`} />
         {comReferencia ? (
-          <Numero rotulo="Valor atual estimado" valor={brl(v.valorAtual)} detalhe="referência pelo tempo de troca, não é valor contábil" />
+          <Numero icone={TrendingUp} cor="ciano" rotulo="Valor atual estimado" valor={brl(v.valorAtual)} detalhe="referência pelo tempo de troca, não é valor contábil" />
         ) : (
-          <Numero rotulo="Sem valor de compra" valor={String(v.semValor)} detalhe="equipamentos fora do total" tom={v.semValor ? 'atencao' : undefined} />
+          <Numero icone={AlertTriangle} cor="ciano" rotulo="Sem valor de compra" valor={String(v.semValor)} detalhe="equipamentos fora do total" tom={v.semValor ? 'atencao' : undefined} />
         )}
       </div>
 
