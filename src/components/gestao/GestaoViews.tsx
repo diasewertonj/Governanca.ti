@@ -4,7 +4,7 @@
  * Relatórios/exportações. Tudo lê do mesmo livro (useGestao) — nada é somado à parte.
  */
 import React, { useEffect, useMemo, useState } from 'react';
-import { Copy, Download, FileSpreadsheet, ListTree, Pencil, Plus, Search, Split, Trash2 } from 'lucide-react';
+import { CircleCheck, Copy, Download, FileSpreadsheet, ListTree, Pencil, PiggyBank, Plus, Search, ShoppingCart, Split, Trash2, TrendingUp, Wallet } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import { useCompras } from '../../context/ComprasContext.tsx';
 import type { CategoriaDespesa, Orcamento, Rateio } from '../../types/index.ts';
@@ -20,6 +20,8 @@ import { LinkFicha, Numero, pct } from './pecas.tsx';
 import { CopiarOrcamento, FormOrcamento } from '../compras/OrcamentoView.tsx';
 import { copiarOrcamentos } from '../../utils/compras.ts';
 import { ABAS_ANALISE, AnalisesView, type AbaAnalise } from './AnalisesView.tsx';
+import { DespesasMesView } from './DespesasMes.tsx';
+import { ValorInventarioView } from '../custos/CustosViews.tsx';
 import { ProjecaoCustosView } from '../custos/CustosViews.tsx';
 import { Abas } from '../ui/Abas.tsx';
 import { confirmar } from '../ui/dialogo.tsx';
@@ -238,16 +240,20 @@ const AcompanhamentoOrcamento: React.FC<{ abas: React.ReactNode }> = ({ abas }) 
       />
       {erro && <p role="alert" className="erro">{erro}</p>}
       <div className="grid items-start grid-cols-2 lg:grid-cols-5 gap-3">
-        <Numero rotulo="Orçado" valor={brl(total.previsto)} />
-        <Numero rotulo="Comprometido" valor={brl(total.comprometido)} detalhe="pedido aprovado sem nota" />
-        <Numero rotulo="Gasto" valor={brl(total.realizado + total.aPagar)} detalhe={`realizado ${brl(total.realizado)}`} />
+        <Numero icone={PiggyBank} rotulo="Orçado" valor={brl(total.previsto)} />
+        <Numero icone={ShoppingCart} cor="violeta" rotulo="Comprometido" valor={brl(total.comprometido)} detalhe="pedido aprovado sem nota" />
+        <Numero icone={Wallet} cor="ciano" rotulo="Gasto" valor={brl(total.realizado + total.aPagar)} detalhe={`realizado ${brl(total.realizado)}`} />
         <Numero
+          icone={CircleCheck}
+          cor="verde"
           rotulo="Disponível"
           valor={total.previsto ? brl(total.disponivel) : '—'}
           detalhe={total.previsto ? 'orçado − (gasto + comprometido)' : 'sem orçamento cadastrado'}
           tom={total.previsto && total.disponivel < 0 ? 'problema' : undefined}
         />
         <Numero
+          icone={TrendingUp}
+          cor="violeta"
           rotulo="Fechamento estimado"
           valor={brl(total.projecaoDezembro)}
           detalhe={passado ? 'ano encerrado: igual ao gasto' : 'gasto + recorrente que falta até 31/12'}
@@ -451,11 +457,18 @@ const JanelaRecorte: React.FC<{ linha: LinhaGestao; lancamentos: Lancamento[]; a
 // Seção 23: o admin vê as análises cruzadas em abas, antes das exportações; Compras vê só as exportações
 export const RelatoriosView: React.FC = () => {
   const { currentRole } = useApp();
-  const [aba, setAba] = useState<AbaAnalise | 'exportacoes'>('pessoas');
+  const [aba, setAba] = useState<AbaAnalise | 'despesas' | 'inventario' | 'exportacoes'>('despesas');
   if (currentRole !== 'ti_admin') return <ExportacoesView />;
   const abas = (
-    <Abas rotulo="Análises e exportações" ativa={aba} onMudar={setAba} itens={[...ABAS_ANALISE, { id: 'exportacoes' as const, rotulo: 'Exportações' }]} />
+    <Abas
+      rotulo="Relatórios"
+      ativa={aba}
+      onMudar={setAba}
+      itens={[{ id: 'despesas' as const, rotulo: 'Despesas por mês' }, { id: 'inventario' as const, rotulo: 'Imobilizado e inventário' }, ...ABAS_ANALISE, { id: 'exportacoes' as const, rotulo: 'Exportações' }]}
+    />
   );
+  if (aba === 'despesas') return <DespesasMesView abas={abas} />;
+  if (aba === 'inventario') return <div className="space-y-3">{abas}<ValorInventarioView /></div>;
   return aba === 'exportacoes' ? <ExportacoesView abas={abas} /> : <AnalisesView aba={aba} abas={abas} />;
 };
 
@@ -753,9 +766,11 @@ export const CustosMinhaAreaView: React.FC = () => {
       ) : (
         <>
           <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
-            <Numero rotulo="Orçado" valor={brl(previsto)} />
-            <Numero rotulo="Gasto" valor={brl(usado)} />
+            <Numero icone={PiggyBank} rotulo="Orçado" valor={brl(previsto)} />
+            <Numero icone={Wallet} cor="ciano" rotulo="Gasto" valor={brl(usado)} />
             <Numero
+              icone={CircleCheck}
+              cor="verde"
               rotulo="Disponível"
               valor={previsto ? brl(previsto - usado) : '—'}
               detalhe={previsto ? undefined : 'sem orçamento cadastrado'}

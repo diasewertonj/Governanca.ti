@@ -42,7 +42,9 @@ describe('menu da seção 17 (Financeiro × Gestão de T.I.)', () => {
   it('admin vê painel executivo e relatórios; suporte não', () => {
     // Seção 42: Custos do período (despesas) saiu do menu; os gastos ficam em Gastos e notas fiscais
     expect(vistas('ti_admin')).not.toContain('despesas');
-    expect(vistas('ti_admin')).toEqual(expect.arrayContaining(['financeiro', 'recebimentos', 'painel_executivo', 'orcamento', 'projecao', 'patrimonio', 'relatorios']));
+    // Seção 48: Custos da T.I. com 3 itens; gastos abrem pela Saúde financeira e o inventário é aba de Relatórios
+    expect(vistas('ti_admin')).toEqual(expect.arrayContaining(['painel_executivo', 'orcamento', 'projecao', 'relatorios']));
+    expect(vistas('ti_admin')).not.toContain('patrimonio');
     // Seção 27: Recebimentos é aba de Contas (não é item próprio do menu)
     expect(menuDoPapel('ti_admin').flatMap((g) => g.itens.map((i) => i.vista))).not.toContain('recebimentos');
     // Pente fino (30/11): o suporte fica com o operacional (sem Financeiro e Gestão de T.I.)
