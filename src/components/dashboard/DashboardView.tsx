@@ -244,7 +244,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onAbri
             </span>
             <span className="min-w-0">
               <span className="block texto-aux leading-tight">{k.rotulo}</span>
-              <span className="block text-lg font-semibold leading-tight" style={{ color: 'var(--cor-texto-forte)' }}>{k.valor}</span>
+              <span className="block text-base font-semibold leading-tight sm:text-lg" style={{ color: 'var(--cor-texto-forte)' }}>{k.valor}</span>
               <span className="hidden truncate texto-aux sm:block">{k.detalhe}</span>
             </span>
           </button>

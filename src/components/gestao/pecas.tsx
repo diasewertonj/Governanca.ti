@@ -48,27 +48,27 @@ export const Numero: React.FC<{
     ? { background: `var(--${tom}-fundo)`, borderColor: `var(--${tom}-borda)` }
     : undefined;
   const conteudo = (
-    <span className="flex items-start gap-3">
+    <span className="flex items-center gap-2.5">
       {(
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-white" style={{ background: bolha }} aria-hidden="true">
-          <Icone className="h-[18px] w-[18px]" />
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-white sm:h-9 sm:w-9" style={{ background: bolha }} aria-hidden="true">
+          <Icone className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
         </span>
       )}
       <span className="min-w-0 flex-1">
-        <span className="block texto-aux">{rotulo}</span>
-        <span className="block text-lg font-semibold font-mono" style={{ color: tom ? `var(--${tom}-texto)` : 'var(--cor-texto-forte)' }}>
+        <span className="block texto-aux leading-tight">{rotulo}</span>
+        <span className="block text-base font-semibold leading-tight sm:text-lg" style={{ color: tom ? `var(--${tom}-texto)` : 'var(--cor-texto-forte)' }}>
           {valor}
         </span>
-        {detalhe && <span className="block texto-aux">{detalhe}</span>}
+        {detalhe && <span className="hidden texto-aux sm:block">{detalhe}</span>}
       </span>
     </span>
   );
   return onAbrir ? (
-    <button type="button" onClick={onAbrir} className="cartao p-3 min-w-0 text-left transition hover:border-blue-300 hover:shadow-md" style={estilo}>
+    <button type="button" onClick={onAbrir} className="cartao min-w-0 p-2.5 text-left transition hover:border-blue-300 hover:shadow-md sm:p-3" style={estilo}>
       {conteudo}
     </button>
   ) : (
-    <div className="cartao p-3 min-w-0" style={estilo}>
+    <div className="cartao min-w-0 p-2.5 sm:p-3" style={estilo}>
       {conteudo}
     </div>
   );
