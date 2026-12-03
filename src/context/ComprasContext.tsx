@@ -578,7 +578,7 @@ export const ComprasProvider: React.FC<{ children: React.ReactNode }> = ({ child
     mudarLocal(
       id,
       'aprovado',
-      { itens, aprovadoPor: eu, aprovadoEm: agoraIso(), aprovadorId, aprovacaoForma: forma, aprovacaoObs: obs?.trim() || undefined, motivo: undefined, fornecedorId: forn || p.fornecedorId },
+      { itens, aprovadoPor: eu, aprovadoEm: agoraIso(), aprovadorId, aprovadorNome: nome, aprovacaoForma: forma, aprovacaoObs: obs?.trim() || undefined, motivo: undefined, fornecedorId: forn || p.fornecedorId },
       `Aprovado por ${nome} (${forma})${obs?.trim() ? ` — ${obs.trim()}` : ''}`
     );
     return null;

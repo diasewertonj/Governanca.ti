@@ -50,10 +50,12 @@ test('sessão expirada com o formulário aberto: o texto digitado não se perde'
     rota.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ code: 'PGRST301', message: 'JWT expired' }) })
   );
   await page.locator('button[form="novo-chamado-form"]').click();
-  await page.waitForTimeout(2500);
+  // Achado 10 (corrigido): aviso claro, com caminho para entrar de novo, sem texto técnico
+  const aviso = page.getByRole('alert');
+  await expect(aviso).toContainText('Sua sessão venceu. Entre de novo; o que você digitou continua aqui.');
+  await expect(aviso).not.toContainText('JWT');
+  await expect(aviso.getByRole('link', { name: /Entrar de novo/ })).toHaveAttribute('href', '/#entrar');
   // O formulário continua aberto com o que foi digitado
   await expect(novo).toBeVisible();
   await expect(novo.getByPlaceholder(/Teclado falhando/)).toHaveValue(titulo);
-  const avisos = await page.locator('[role=alert], [role=status], .erro').allInnerTexts();
-  console.log('AVISO-SESSAO>>>' + (avisos.join(' | ') || '(nenhum aviso visível)'));
 });

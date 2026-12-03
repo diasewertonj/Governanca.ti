@@ -26,20 +26,25 @@ test('teclado: abrir chamado, preencher e enviar sem o mouse', async ({ page }) 
   await page.keyboard.press('Enter');
   const novo = page.getByRole('dialog', { name: 'Abrir chamado' });
   await expect(novo).toBeVisible();
-  // O foco deve cair dentro da janela aberta
-  // ACHADO (seção 41): hoje o foco NÃO entra na janela; fica no botão do menu atrás dela.
-  const focoNaJanela = await page.evaluate(() => !!document.activeElement?.closest('[role=dialog]'));
-  if (!focoNaJanela) test.info().annotations.push({ type: 'achado', description: 'Abrir chamado: o foco do teclado não vai para dentro da janela' });
-  await novo.getByPlaceholder(/Teclado falhando/).fill(titulo);
+  // Achado 9 (corrigido): o foco entra no primeiro campo da janela ao abrir
+  await expect(novo.getByPlaceholder(/Teclado falhando/)).toBeFocused();
+  await page.keyboard.type(titulo);
   await novo.getByPlaceholder(/Descreva quando o problema/).fill('Teste só com teclado.');
-  // Esc fecha a janela
+  // Tab fica preso dentro da janela
+  for (let i = 0; i < 40; i++) await page.keyboard.press('Tab');
+  expect(await page.evaluate(() => !!document.activeElement?.closest('[role=dialog]')), 'o Tab não sai da janela').toBe(true);
+  // Esc pede confirmação (há texto digitado); "Voltar e salvar" mantém a janela e o texto
   await page.keyboard.press('Escape');
-  if (await novo.isVisible()) {
-    // ACHADO (seção 41): Esc não fecha a janela "Abrir chamado"
-    test.info().annotations.push({ type: 'achado', description: 'Abrir chamado: a tecla Esc não fecha a janela' });
-    await page.reload();
-  }
+  const aviso = page.getByRole('alertdialog');
+  await expect(aviso).toBeVisible();
+  await aviso.getByRole('button', { name: 'Voltar e salvar' }).click();
+  await expect(novo).toBeVisible();
+  await expect(novo.getByPlaceholder(/Teclado falhando/)).toHaveValue(titulo);
+  // Esc de novo e "Descartar e continuar" fecha; o foco volta ao botão que abriu a janela
+  await page.keyboard.press('Escape');
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Descartar e continuar' }).click();
   await expect(novo).toBeHidden();
+  await expect(menu(page).getByRole('button', { name: 'Abrir chamado' })).toBeFocused();
 });
 
 test('rótulos: campos das telas principais têm nome acessível', async ({ page }) => {

@@ -15,6 +15,7 @@ import { PopupsNotificacoes } from './components/layout/Notificacoes.tsx';
 import { vistaPermitida } from './utils/permissoes.ts';
 import { EVENTO_NAVEGAR, separarAba } from './utils/navegacao.ts';
 import { avisoDaConta } from './services/plataformaDb.ts';
+import { ehSessaoVencida } from './services/supabaseDb.ts';
 import { avisarAlteracaoProcesso, ouvirAlteracoesProcesso, processoDestaJanela } from './utils/janelaProcesso.ts';
 
 // Seção 19: esta aba é a janela própria de um processo (aberta pelo sistema)
@@ -245,7 +246,18 @@ function MainApp() {
           role="alert"
           className="selo-problema fixed bottom-4 right-4 z-[60] max-w-md flex items-start gap-3 p-3 rounded-xl border shadow-lg"
         >
-          <span className="leading-relaxed flex-1">{dbErro}</span>
+          <span className="leading-relaxed flex-1">
+            {dbErro}
+            {ehSessaoVencida(dbErro) && (
+              <>
+                {' '}
+                <a href="/#entrar" target="_blank" rel="noopener noreferrer" className="link font-semibold">
+                  Entrar de novo em outra aba ↗
+                </a>
+                <span className="block texto-aux">Depois de entrar, volte aqui e envie de novo.</span>
+              </>
+            )}
+          </span>
           <button
             type="button"
             onClick={limparDbErro}

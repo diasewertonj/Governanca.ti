@@ -49,7 +49,10 @@ select harness.rodar('check_compras', 'K4 Compras aprova pedido em cotação; pe
     perform public.aprovar_pedido('pck-1', 'emp-colab', 'email', 'Confirmado');
     perform harness.espera($s$select 1 from public.pedidos_visiveis() where id = 'pck-1' and status = 'aprovado'
       and aprovador_id = 'emp-colab' and aprovacao_forma = 'email' and aprovacao_obs = 'Confirmado'
-      and aprovado_por = 'emp-compras' and aprovado_em is not null$s$, 1);
+      and aprovado_por = 'emp-compras' and aprovado_em is not null
+      and aprovador_nome is not null and aprovador_nome <> ''$s$, 1);
+    -- Compras não lê o cadastro de pessoas: o nome de quem aprovou vem guardado no pedido
+    perform harness.espera($s$select 1 from public.pedidos_compra where id = 'pck-1' and aprovador_nome is not null$s$, 1);
   end $x$$q$);
 select harness.rodar('check_compras', 'K5 suporte não devolve pedido aprovado', 'bloqueado', :'sup', 'authenticated',
   $q$select public.mudar_status_pedido('pck-6', 'devolver', 'Voltar para cotar')$q$);
@@ -62,7 +65,8 @@ select harness.rodar('check_compras', 'K6 Compras devolve o aprovado: zera toda 
     perform public.mudar_status_pedido('pck-1', 'devolver', 'O preço mudou');
     perform harness.espera($s$select 1 from public.pedidos_compra where id = 'pck-1' and status = 'em_cotacao'
       and aprovado_por is null and aprovado_em is null and aprovador_id is null and aprovacao_forma is null
-      and aprovacao_obs is null and aprovado_gestor_por is null and aprovado_gestor_em is null$s$, 1);
+      and aprovacao_obs is null and aprovado_gestor_por is null and aprovado_gestor_em is null
+      and aprovador_nome is null$s$, 1);
   end $x$$q$);
 select harness.rodar('check_compras', 'K7 campos da aprovação não se gravam direto', 'erro: Esses dados do pedido são gravados pelas ações (aprovar, comprar, receber)', :'sup', 'authenticated',
   $q$update public.pedidos_compra set aprovacao_obs = 'forjado' where id = 'pck-1'$q$);

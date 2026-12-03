@@ -47,6 +47,7 @@ const COR_PRAZO: Record<EstadoSla, string> = {
 };
 import { confirmar } from '../ui/dialogo.tsx';
 import { BotaoVoltar, Caminho, useNivelNavegacao } from '../ui/navegacao.tsx';
+import { useFocoJanela } from '../ui/foco.ts';
 
 interface TicketDetailModalProps {
   ticketId: string;
@@ -75,7 +76,7 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
 
   const [newMessageText, setNewMessageText] = useState('');
   // T.I.: a caixa ao lado é, por padrão, o caderno de anotações do atendimento (nota interna)
-  const [isInternalNote, setIsInternalNote] = useState(currentRole === 'ti_admin' || currentRole === 'ti_suporte');
+  const [isInternalNote, setIsInternalNote] = useState(false);
   const [erroArquivo, setErroArquivo] = useState<string | null>(null);
   const [concluindoOffboarding, setConcluindoOffboarding] = useState(false);
   const [resumoOffboarding, setResumoOffboarding] = useState<string | null>(null);
@@ -149,6 +150,7 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
   // Caminho (seção 8.8): o chamado é um nível como as fichas
   const fecharChamado = () => void confirmarDescarte(itensPendentes).then((ok) => ok && onClose());
   const nav = useNivelNavegacao(ticket ? `Chamado ${ticket.codigo}` : 'Chamado', fecharChamado);
+  const foco = useFocoJanela(nav.topo);
 
   if (!ticket) return null;
   const temAnterior = nav.noCaminho && nav.indice > 0;
@@ -398,7 +400,7 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
     <div className="flex min-w-0 flex-col gap-4">
     <div className="flex-1">
       {/* Conversa única: a abertura é o 1º item, sem repetir a descrição */}
-      <ConversaChamado ticket={ticket} podeVerNotas={isTI} meuId={currentUser?.id} abaInicial={isTI ? 'notas' : 'conversa'} />
+      <ConversaChamado ticket={ticket} podeVerNotas={isTI} meuId={currentUser?.id} abaInicial="conversa" />
     </div>
 
     {/* Caixa de resposta */}
@@ -449,7 +451,7 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
 
   return (
     <div className={`janela-fundo modal-tela ${nav.topo ? '' : 'hidden'}`}>
-      <div role="dialog" aria-modal="true" aria-labelledby={`chamado-titulo-${ticket.id}`} className="janela janela-ficha">
+      <div role="dialog" aria-modal="true" aria-labelledby={`chamado-titulo-${ticket.id}`} className="janela janela-ficha outline-none" {...foco}>
         {/* Cabeçalho fixo (modelo A): código e tempo, título em destaque, etiquetas, faixa de 4 informações e ações da T.I. */}
         <div className="sticky top-0 z-10 border-b border-slate-200 bg-slate-50 px-4 py-3 sm:px-6">
           <div className="flex flex-wrap items-center gap-2">

@@ -5,6 +5,7 @@
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, ArrowRight, Info } from 'lucide-react';
+import { useFocoJanela } from './foco.ts';
 
 export interface OpcoesConfirmar {
   titulo: string;
@@ -133,6 +134,7 @@ const CaixaMovimento: React.FC<{ op: OpcoesMovimento; resolver: (v: RespostaMovi
   const [justificativa, setJustificativa] = useState('');
   const botao = useRef<HTMLButtonElement>(null);
   const primeiro = useRef<HTMLSelectElement | HTMLTextAreaElement | null>(null);
+  const foco = useFocoJanela(true, { focarAoAbrir: false });
   useEffect(() => {
     (primeiro.current || botao.current)?.focus();
   }, []);
@@ -172,7 +174,7 @@ const CaixaMovimento: React.FC<{ op: OpcoesMovimento; resolver: (v: RespostaMovi
         }
       }}
     >
-      <div role="alertdialog" aria-modal="true" aria-labelledby="movimento-titulo" className="flex max-h-[calc(100dvh-2rem)] w-full max-w-lg flex-col rounded-xl border border-slate-200 bg-white shadow-2xl">
+      <div role="alertdialog" aria-modal="true" aria-labelledby="movimento-titulo" {...foco} className="flex max-h-[calc(100dvh-2rem)] w-full max-w-lg flex-col rounded-xl border border-slate-200 bg-white shadow-2xl outline-none">
         <div className="flex items-start gap-3 overflow-y-auto p-4">
           <span className={`mt-0.5 shrink-0 rounded-full p-2 ${op.perigo ? 'bg-red-50 text-red-700' : 'bg-blue-50 text-blue-700'}`}>
             {op.perigo ? <AlertTriangle className="ico" /> : <Info className="ico" />}
@@ -284,6 +286,7 @@ const Caixa: React.FC<{ pedido: Exclude<Pedido, { tipo: 'movimento' }>; onFim: (
   const [texto, setTexto] = useState(pedido.tipo === 'texto' ? pedido.op.inicial || '' : '');
   const campo = useRef<HTMLInputElement>(null);
   const botao = useRef<HTMLButtonElement>(null);
+  const foco = useFocoJanela(true, { focarAoAbrir: false });
   useEffect(() => {
     (pedido.tipo === 'texto' ? campo.current : botao.current)?.focus();
   }, [pedido.tipo]);
@@ -309,7 +312,7 @@ const Caixa: React.FC<{ pedido: Exclude<Pedido, { tipo: 'movimento' }>; onFim: (
         }
       }}
     >
-      <div role="alertdialog" aria-modal="true" aria-labelledby="dialogo-titulo" className="w-full max-w-md rounded-xl border border-slate-200 bg-white shadow-2xl">
+      <div role="alertdialog" aria-modal="true" aria-labelledby="dialogo-titulo" {...foco} className="w-full max-w-md rounded-xl border border-slate-200 bg-white shadow-2xl outline-none">
         <div className="flex items-start gap-3 p-4">
           <span className={`mt-0.5 shrink-0 rounded-full p-2 ${op.perigo ? 'bg-red-50 text-red-700' : 'bg-blue-50 text-blue-700'}`}>
             {op.perigo ? <AlertTriangle className="ico" /> : <Info className="ico" />}
