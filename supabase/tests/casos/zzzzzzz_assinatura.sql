@@ -21,7 +21,7 @@ $f$;
 -- Assentos e valor --------------------------------------------------------------------------------
 select harness.rodar('assinatura', 'AS01 assento = pessoa gerenciada: ativos e de férias contam; desligado, externo e perfil de acesso não', 'ok', null, null,
   $q$do $x$ declare v jsonb; e2 text; begin
-    v := harness.cliente('essencial');
+    v := harness.cliente('profissional');
     perform harness.pessoa(v ->> 'empresa_id', 'as-a');
     perform harness.pessoa(v ->> 'empresa_id', 'as-b', 'ferias');
     perform harness.pessoa(v ->> 'empresa_id', 'as-c', 'desligado');
@@ -163,8 +163,8 @@ select harness.rodar('assinatura', 'AS14 "Quero assinar" vira pedido único no p
     v := harness.cliente();
     update public.contas set teste_ate = current_date - 1 where id = v ->> 'conta_id';
     perform harness.como('00000000-0000-0000-0000-000000000091');
-    a := public.pedir_assinatura('assinar');
-    b := public.pedir_assinatura('assinar');
+    a := public.pedir_assinatura('assinar', null, '1.0');
+    b := public.pedir_assinatura('assinar', null, '1.0');
     if a <> b then raise exception 'pedido repetido'; end if;
     perform harness.como('00000000-0000-0000-0000-000000000099');
     r := public.plataforma_resumo();

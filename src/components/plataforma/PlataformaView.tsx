@@ -33,6 +33,7 @@ import { ContatosSite, type ContatoSite } from '../settings/ContatosSite.tsx';
 import { MenuAcoes } from '../ui/MenuAcoes.tsx';
 import { EscolherQuemAssume } from './EscolherQuemAssume.tsx';
 import { mensagemDeErro } from '../../services/supabaseDb.ts';
+import type { Fornecedor } from '../../landing/publico.ts';
 import { formatCurrency, formatDate, formatDateTime } from '../../utils/formatters.ts';
 import {
   ROTULO_ORIGEM,
@@ -65,6 +66,10 @@ import {
   ROTULO_FORMA,
   atenderPedido,
   definirDesconto,
+  definirPrecoConta,
+  lerFornecedor,
+  salvarFornecedor,
+  salvarPlanoSite,
   registrarPagamento,
   valorEstimado,
   type FormaPagamento,
@@ -76,7 +81,7 @@ import {
   type SituacaoConta,
 } from '../../services/plataformaDb.ts';
 
-type Aba = 'geral' | 'contas' | 'planos' | 'contatos';
+type Aba = 'geral' | 'contas' | 'planos' | 'contatos' | 'fornecedor';
 type Filtro = 'todas' | SituacaoConta;
 
 const SeloSituacao: React.FC<{ s: SituacaoConta; ate?: string | null }> = ({ s, ate }) => (
@@ -619,6 +624,7 @@ const FichaDaConta: React.FC<{
   };
   const [pagando, setPagando] = useState(false);
   const [desconto, setDesconto] = useState<number | null>(null);
+  const [precoConta, setPrecoConta] = useState<{ preco: number; minimo: number } | null>(null);
 
   const novaEmpresa = async () => {
     const nome = await pedirTexto({
@@ -835,6 +841,50 @@ const FichaDaConta: React.FC<{
                     </button>
                   )}
                 </div>
+                {/* Seção 47: preço travado na assinatura; reajuste manual desta conta */}
+                {f.origem !== 'interno' && (
+                  <div className="flex flex-wrap items-end gap-2 border-t border-slate-100 pt-3">
+                    <div>
+                      <label htmlFor="fc-preco" className="rotulo">
+                        Preço por pessoa da conta
+                      </label>
+                      <CampoMoeda id="fc-preco" valor={precoConta?.preco ?? f.valor.preco_assento} onMudar={(v) => setPrecoConta({ preco: v ?? 0, minimo: precoConta?.minimo ?? f.valor.minimo })} />
+                    </div>
+                    <div>
+                      <label htmlFor="fc-minimo" className="rotulo">
+                        Mínimo de pessoas
+                      </label>
+                      <input
+                        id="fc-minimo"
+                        type="number"
+                        min={1}
+                        value={precoConta?.minimo ?? f.valor.minimo}
+                        onChange={(e) => setPrecoConta({ preco: precoConta?.preco ?? f.valor.preco_assento, minimo: Math.max(1, Number(e.target.value) || 1) })}
+                        className="campo w-28"
+                      />
+                    </div>
+                    {precoConta && (
+                      <button
+                        type="button"
+                        disabled={ocupado}
+                        onClick={() => void fazer(() => definirPrecoConta(contaId, precoConta.preco, precoConta.minimo), 'Preço da conta salvo.').then(() => setPrecoConta(null))}
+                        className="btn btn-secundario"
+                      >
+                        Salvar preço da conta
+                      </button>
+                    )}
+                    {f.valor.preco_travado && !precoConta && (
+                      <button type="button" disabled={ocupado} onClick={() => void fazer(() => definirPrecoConta(contaId, null, null), 'A conta voltou a seguir o preço do plano.')} className="btn btn-sm btn-discreto">
+                        Seguir o preço do plano
+                      </button>
+                    )}
+                    <p className="texto-aux w-full">
+                      {f.valor.preco_travado
+                        ? `Travado${f.valor.contratado_em ? ` em ${formatDate(f.valor.contratado_em)}` : ''}. O plano hoje: ${formatCurrency(f.valor.preco_plano ?? 0)} por pessoa, mínimo ${f.valor.minimo_plano ?? 1}. Reajuste da tabela não muda esta conta.`
+                        : 'Segue o preço do plano. Trava sozinho no primeiro pagamento registrado.'}
+                    </p>
+                  </div>
+                )}
                 <p className="texto-aux">
                   {f.uso_empresas} {f.uso_empresas === 1 ? 'empresa ativa' : 'empresas ativas'} · {f.uso_usuarios} {f.uso_usuarios === 1 ? 'usuário' : 'usuários'} com login ·{' '}
                   {f.uso_ativos.toLocaleString('pt-BR')} ativos. Assento é a pessoa gerenciada (colaborador não desligado, sem contar externos).
@@ -1094,6 +1144,14 @@ const FormPlano: React.FC<{
     volume_desconto: plano?.volume_desconto ?? null,
     ativo: plano?.ativo ?? true,
   });
+  // Seção 47: o que aparece no site
+  const [site, setSite] = useState({
+    descricao: plano?.descricao || '',
+    inclui: (plano?.inclui || []).join('\n'),
+    destaque: plano?.destaque ?? false,
+    visivel_site: plano?.visivel_site ?? false,
+    limite_empresas: plano ? plano.limite_empresas : 1,
+  });
   const [erro, setErro] = useState('');
   const [salvando, setSalvando] = useState(false);
   const exemplo = valorEstimado(Math.max(p.minimo_assentos, 20), p);
@@ -1102,7 +1160,8 @@ const FormPlano: React.FC<{
     setSalvando(true);
     setErro('');
     try {
-      await salvarPlano({ ...p, id: plano?.id });
+      const id = await salvarPlano({ ...p, id: plano?.id });
+      await salvarPlanoSite(id, { ...site, inclui: site.inclui.split('\n') });
       onSalvo();
     } catch (err) {
       setErro(mensagemDeErro(err));
@@ -1198,9 +1257,143 @@ const FormPlano: React.FC<{
         <label className="inline-flex items-center gap-2 self-end">
           <input type="checkbox" checked={p.ativo} onChange={(e) => setP({ ...p, ativo: e.target.checked })} /> À venda para contas novas
         </label>
+        <div>
+          <label htmlFor="pl-empresas" className="rotulo">
+            Limite de empresas na conta
+          </label>
+          <input
+            id="pl-empresas"
+            type="number"
+            min={1}
+            value={site.limite_empresas ?? ''}
+            placeholder="Sem limite"
+            onChange={(e) => setSite({ ...site, limite_empresas: e.target.value ? Math.max(1, Number(e.target.value)) : null })}
+            className="campo"
+          />
+        </div>
+        <fieldset className="grid grid-cols-1 gap-3 border-t border-slate-100 pt-3 md:col-span-2">
+          <legend className="rotulo">No site (cartão do plano na página inicial)</legend>
+          <div className="flex flex-wrap gap-4">
+            <label className="inline-flex items-center gap-2">
+              <input type="checkbox" checked={site.visivel_site} onChange={(e) => setSite({ ...site, visivel_site: e.target.checked })} /> Mostrar no site
+            </label>
+            <label className="inline-flex items-center gap-2">
+              <input type="checkbox" checked={site.destaque} onChange={(e) => setSite({ ...site, destaque: e.target.checked })} /> Selo "Mais escolhido"
+            </label>
+          </div>
+          <div>
+            <label htmlFor="pl-descricao" className="rotulo">
+              Frase do cartão
+            </label>
+            <input id="pl-descricao" maxLength={200} value={site.descricao} onChange={(e) => setSite({ ...site, descricao: e.target.value })} className="campo" />
+          </div>
+          <div>
+            <label htmlFor="pl-inclui" className="rotulo">
+              O que inclui (um item por linha)
+            </label>
+            <textarea id="pl-inclui" rows={4} value={site.inclui} onChange={(e) => setSite({ ...site, inclui: e.target.value })} className="campo" />
+          </div>
+          <p className="texto-aux">
+            Sem preço, o site mostra "Sob consulta". Preço novo vale só para novas assinaturas: quem já assinou mantém o preço travado (reajuste uma conta na ficha dela).
+          </p>
+        </fieldset>
         {erro && <p className="erro md:col-span-2">{erro}</p>}
       </form>
     </Janela>
+  );
+};
+
+// ---------------------------------------------------------------------------------------------
+// Seção 47 · Dados do fornecedor (lidos pelas páginas legais: Termos, Privacidade e Acordo)
+// ---------------------------------------------------------------------------------------------
+const CAMPOS_FORNECEDOR: { k: keyof Fornecedor; rotulo: string; tipo?: string; largo?: boolean }[] = [
+  { k: 'razao_social', rotulo: 'Razão social' },
+  { k: 'nome_fantasia', rotulo: 'Nome comercial (padrão: Nexus)' },
+  { k: 'cnpj', rotulo: 'CNPJ' },
+  { k: 'foro', rotulo: 'Foro (cidade/UF)' },
+  { k: 'endereco', rotulo: 'Endereço completo', largo: true },
+  { k: 'encarregado_nome', rotulo: 'Encarregado de dados (DPO)' },
+  { k: 'encarregado_email', rotulo: 'E-mail do encarregado', tipo: 'email' },
+  { k: 'suporte_email', rotulo: 'E-mail de suporte', tipo: 'email' },
+];
+const FORNECEDOR_VAZIO: Fornecedor = {
+  razao_social: null,
+  nome_fantasia: null,
+  cnpj: null,
+  endereco: null,
+  foro: null,
+  encarregado_nome: null,
+  encarregado_email: null,
+  suporte_email: null,
+};
+
+const DadosFornecedor: React.FC = () => {
+  const [f, setF] = useState<Fornecedor | null>(null);
+  const [erro, setErro] = useState('');
+  const [aviso, setAviso] = useState('');
+  const [salvando, setSalvando] = useState(false);
+  useEffect(() => {
+    lerFornecedor().then(
+      (x) => setF({ ...FORNECEDOR_VAZIO, ...(x || {}) }),
+      (err: unknown) => setErro(/PGRST202|fornecedor_publico/i.test(mensagemDeErro(err)) ? 'Rode o SQL da seção 47 (planos no site e textos legais) para editar estes dados.' : mensagemDeErro(err))
+    );
+  }, []);
+  if (!f) return erro ? <p className="erro">{erro}</p> : <Carregando linhas={3} />;
+  const faltam = CAMPOS_FORNECEDOR.filter((c) => c.k !== 'nome_fantasia' && !f[c.k]?.trim()).length;
+  const salvar = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSalvando(true);
+    setErro('');
+    setAviso('');
+    try {
+      await salvarFornecedor(f);
+      setAviso('Dados salvos. As páginas Termos de uso, Política de privacidade e Acordo de tratamento já mostram os dados novos.');
+    } catch (err) {
+      setErro(mensagemDeErro(err));
+    } finally {
+      setSalvando(false);
+    }
+  };
+  return (
+    <form onSubmit={salvar} className="cartao space-y-4 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="secao-titulo">Dados do fornecedor nos textos legais</h3>
+        <span className="flex flex-wrap gap-3 text-sm">
+          {['termos', 'privacidade', 'dpa'].map((d) => (
+            <a key={d} href={`/${d}`} target="_blank" rel="noopener" className="link">
+              {d === 'termos' ? 'Termos de uso' : d === 'privacidade' ? 'Política de privacidade' : 'Acordo de tratamento'}
+            </a>
+          ))}
+        </span>
+      </div>
+      {faltam > 0 && (
+        <p className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900">
+          <AlertTriangle className="ico-sm shrink-0" /> {faltam} {faltam === 1 ? 'campo vazio aparece' : 'campos vazios aparecem'} como "[a definir]" nas páginas legais.
+        </p>
+      )}
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        {CAMPOS_FORNECEDOR.map((c) => (
+          <div key={c.k} className={c.largo ? 'md:col-span-2' : ''}>
+            <label htmlFor={`fn-${c.k}`} className="rotulo">
+              {c.rotulo}
+            </label>
+            <input id={`fn-${c.k}`} type={c.tipo || 'text'} value={f[c.k] || ''} onChange={(e) => setF({ ...f, [c.k]: e.target.value })} className="campo" />
+          </div>
+        ))}
+      </div>
+      {aviso && (
+        <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-emerald-900">
+          {aviso}
+        </p>
+      )}
+      {erro && <p className="erro">{erro}</p>}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="texto-aux">Os textos são um rascunho: passe por revisão de um advogado antes de vender.</p>
+        <button type="submit" disabled={salvando} className="btn btn-primario">
+          {salvando ? 'Salvando…' : 'Salvar dados'}
+        </button>
+      </div>
+    </form>
   );
 };
 
@@ -1317,6 +1510,7 @@ export const PlataformaView: React.FC = () => {
             rotulo: 'Contatos do site',
             contador: resumo?.contatos_pendentes,
           },
+          { id: 'fornecedor', rotulo: 'Fornecedor e termos' },
         ]}
       />
       {erro && <p className="erro">{erro}</p>}
@@ -1596,6 +1790,8 @@ export const PlataformaView: React.FC = () => {
                     </td>
                     <td data-label="Venda">
                       {interno ? 'Conta da plataforma' : p.ativo ? <span className="selo selo-ok">À venda</span> : <span className="selo selo-neutro">Fora de venda</span>}
+                      {!interno && p.visivel_site && <span className="selo selo-info ml-1">No site{p.destaque ? ' · Mais escolhido' : ''}</span>}
+                      {!interno && <span className="texto-aux block">{p.limite_empresas ? `Até ${p.limite_empresas} ${p.limite_empresas === 1 ? 'empresa' : 'empresas'}` : 'Empresas sem limite'}</span>}
                     </td>
                   </tr>
                 );
@@ -1604,6 +1800,8 @@ export const PlataformaView: React.FC = () => {
           </table>
         </div>
       )}
+
+      {aba === 'fornecedor' && <DadosFornecedor />}
 
       {aba === 'contatos' && <ContatosSite versao={versaoContatos} onConverter={(c) => setNova({ contato: c })} />}
 

@@ -85,9 +85,9 @@ select harness.rodar('plataforma', 'PL10 converter contato do site em conta marc
   end $x$$q$);
 
 -- Limites (13.5: a cobrança é por assento; os limites antigos deixam de bloquear) ----------------
-select harness.rodar('plataforma', 'PL11 limite antigo de empresas não barra mais a 2ª empresa no Essencial', 'ok', null, null,
+select harness.rodar('plataforma', 'PL11 Profissional não barra a 2ª empresa (o Essencial barra: seção 47, PS08)', 'ok', null, null,
   $q$do $x$ begin
-    perform harness.cliente();
+    perform harness.cliente('profissional');
     perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000091","role":"authenticated"}', true);
     perform public.criar_empresa('Segunda');
   end $x$$q$);
@@ -109,12 +109,13 @@ select harness.rodar('plataforma', 'PL13 limite antigo de usuários não barra m
     perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000091","role":"authenticated"}', true);
     perform public.conferir_limite('usuarios');
   end $x$$q$);
-select harness.rodar('plataforma', 'PL14 muda de plano sem conferir os limites antigos', 'ok', :'dono', null,
+select harness.rodar('plataforma', 'PL14 muda de plano sem conferir os limites antigos de usuários e ativos', 'ok', :'dono', null,
   $q$do $x$ declare v jsonb; begin
     v := harness.cliente('profissional');
+    update public.planos set limite_usuarios = 1, limite_ativos = 1 where id = 'prestadora';
     perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000099","role":"authenticated"}', true);
     perform public.plataforma_criar_empresa(v ->> 'conta_id', 'Filial');
-    perform public.plataforma_mudar_plano(v ->> 'conta_id', 'essencial');
+    perform public.plataforma_mudar_plano(v ->> 'conta_id', 'prestadora');
   end $x$$q$);
 select harness.rodar('plataforma', 'PL15 plano Prestadora não tem limite e a conta interna também não', 'ok', :'dono', null,
   $q$do $x$ declare v jsonb; begin
@@ -210,7 +211,7 @@ select harness.rodar('plataforma', 'PL25 ninguém grava a tabela de planos diret
 select harness.rodar('plataforma', 'PL26 cadastro pelo site cria conta em teste, empresa e administrador', 'ok', null, null,
   $q$do $x$ declare v jsonb; begin
     set local role service_role;
-    v := public.cadastrar_conta_site('Maria Site', 'maria@site.test', 'Empresa do Site', '12.345.678/0001-90', '11 99999-0000', 'hash-1');
+    v := public.cadastrar_conta_site('Maria Site', 'maria@site.test', 'Empresa do Site', '12.345.678/0001-90', '11 99999-0000', 'hash-1', 'profissional', 14, '1.0');
     reset role;
     insert into auth.users (id, email) values ('00000000-0000-0000-0000-000000000092', 'maria@site.test');
     set local role service_role;
@@ -232,14 +233,14 @@ select harness.rodar('plataforma', 'PL26 cadastro pelo site cria conta em teste,
 select harness.rodar('plataforma', 'PL27 limite de cadastros por endereço',
   'erro: Muitos cadastros a partir deste endereço. Tente de novo amanhã ou fale conosco pelo formulário.', null, 'service_role',
   $q$do $x$ begin
-    perform public.cadastrar_conta_site('Ana', 'a1@site.test', 'A1', null, null, 'hash-2');
-    perform public.cadastrar_conta_site('Ana', 'a2@site.test', 'A2', null, null, 'hash-2');
-    perform public.cadastrar_conta_site('Ana', 'a3@site.test', 'A3', null, null, 'hash-2');
-    perform public.cadastrar_conta_site('Ana', 'a4@site.test', 'A4', null, null, 'hash-2');
+    perform public.cadastrar_conta_site('Ana', 'a1@site.test', 'A1', null, null, 'hash-2', 'profissional', 14, '1.0');
+    perform public.cadastrar_conta_site('Ana', 'a2@site.test', 'A2', null, null, 'hash-2', 'profissional', 14, '1.0');
+    perform public.cadastrar_conta_site('Ana', 'a3@site.test', 'A3', null, null, 'hash-2', 'profissional', 14, '1.0');
+    perform public.cadastrar_conta_site('Ana', 'a4@site.test', 'A4', null, null, 'hash-2', 'profissional', 14, '1.0');
   end $x$$q$);
 select harness.rodar('plataforma', 'PL28 cadastro pelo site recusa e-mail já usado',
   'erro: Este e-mail já está em uso no Nexus. Entre com ele ou use outro e-mail.', null, 'service_role',
-  $q$select public.cadastrar_conta_site('Admin', 'ADMIN@x.test', 'Copia', null, null, 'hash-3')$q$);
+  $q$select public.cadastrar_conta_site('Admin', 'ADMIN@x.test', 'Copia', null, null, 'hash-3', 'profissional', 14, '1.0')$q$);
 select harness.rodar('plataforma', 'PL29 o cliente não vê as contas nem os planos de outros pela tabela', 'ok', null, null,
   $q$do $x$ begin
     perform harness.cliente();

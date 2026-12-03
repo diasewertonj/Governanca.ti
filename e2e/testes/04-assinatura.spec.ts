@@ -67,6 +67,10 @@ test('assinatura: fim do teste deixa só leitura e o pagamento registrado pelo d
     })
   ).toBeVisible({ timeout: 20_000 });
   await menu(page).getByRole('button', { name: 'Minha assinatura', exact: true }).click();
+  // Seção 47: os dois planos aparecem e "Quero assinar" pede o aceite dos termos
+  await expect(page.getByText('Profissional', { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Quero assinar' })).toBeDisabled();
+  await page.getByRole('checkbox', { name: /Li e aceito os Termos de uso/ }).check();
   await page.getByRole('button', { name: 'Quero assinar' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Enviar pedido' }).click();
   await expect(page.getByText(/Pedido enviado em/)).toBeVisible();
