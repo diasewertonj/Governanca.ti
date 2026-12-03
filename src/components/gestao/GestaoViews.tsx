@@ -208,7 +208,7 @@ const AcompanhamentoOrcamento: React.FC<{ abas: React.ReactNode }> = ({ abas }) 
   return (
     <div className="space-y-3">
       <CabecalhoTela
-        titulo="Orçamento"
+        titulo="Planejamento"
         subtitulo={`Comprometido = pedido aprovado sem nota · gasto = realizado + previsto já lançado · setor do gasto · clique na linha para ver os gastos${isAdmin ? '' : ' · só o administrador edita o orçado'}`}
         abas={abas}
         acoes={
@@ -468,7 +468,7 @@ export const RelatoriosView: React.FC = () => {
     />
   );
   if (aba === 'despesas') return <DespesasMesView abas={abas} />;
-  if (aba === 'inventario') return <div className="space-y-3">{abas}<ValorInventarioView /></div>;
+  if (aba === 'inventario') return <ValorInventarioView abas={abas} />;
   return aba === 'exportacoes' ? <ExportacoesView abas={abas} /> : <AnalisesView aba={aba} abas={abas} />;
 };
 
@@ -533,7 +533,7 @@ const ExportacoesView: React.FC<{ abas?: React.ReactNode }> = ({ abas }) => {
   return (
     <div className="space-y-3">
       <CabecalhoTela
-        titulo="Análises e exportações"
+        titulo="Relatórios"
         subtitulo="Exportações para a contabilidade (CSV com ; e Excel), sempre com o mesmo layout, e custo por setor"
         abas={abas}
         filtros={<SeletorAno ano={ano} onMudar={setAno} anos={[ANO_ATUAL, ANO_ATUAL - 1, ANO_ATUAL - 2, ANO_ATUAL - 3]} />}

@@ -13,43 +13,20 @@ export const pct = (v?: number) => (v === undefined ? '—' : `${Math.round(v * 
 
 export type CorNumero = 'azul' | 'verde' | 'ambar' | 'vermelho' | 'violeta' | 'ciano';
 
-/** Classes fixas (o Tailwind só gera o que aparece escrito por inteiro) */
-const COR: Record<CorNumero, { fundo: string; bolha: string; valor: string }> = {
-  azul: {
-    fundo: 'from-blue-50/80 border-blue-100 hover:border-blue-300 dark:from-blue-950/40 dark:border-blue-900',
-    bolha: 'bg-blue-600 shadow-blue-600/30',
-    valor: 'text-blue-950 dark:text-blue-100',
-  },
-  verde: {
-    fundo: 'from-emerald-50/80 border-emerald-100 hover:border-emerald-300 dark:from-emerald-950/40 dark:border-emerald-900',
-    bolha: 'bg-emerald-600 shadow-emerald-600/30',
-    valor: 'text-emerald-950 dark:text-emerald-100',
-  },
-  ambar: {
-    fundo: 'from-amber-50/90 border-amber-200 hover:border-amber-400 dark:from-amber-950/40 dark:border-amber-900',
-    bolha: 'bg-amber-500 shadow-amber-500/30',
-    valor: 'text-amber-900 dark:text-amber-100',
-  },
-  vermelho: {
-    fundo: 'from-red-50/90 border-red-200 hover:border-red-400 dark:from-red-950/40 dark:border-red-900',
-    bolha: 'bg-red-600 shadow-red-600/30',
-    valor: 'text-red-800 dark:text-red-100',
-  },
-  violeta: {
-    fundo: 'from-violet-50/80 border-violet-100 hover:border-violet-300 dark:from-violet-950/40 dark:border-violet-900',
-    bolha: 'bg-violet-600 shadow-violet-600/30',
-    valor: 'text-violet-950 dark:text-violet-100',
-  },
-  ciano: {
-    fundo: 'from-cyan-50/80 border-cyan-100 hover:border-cyan-300 dark:from-cyan-950/40 dark:border-cyan-900',
-    bolha: 'bg-cyan-600 shadow-cyan-600/30',
-    valor: 'text-cyan-950 dark:text-cyan-100',
-  },
+/** Cor da bolha do ícone (fixa: o tema escuro não troca hex inline) */
+const BOLHA: Record<CorNumero, string> = {
+  azul: '#2563eb',
+  verde: '#059669',
+  ambar: '#d97706',
+  vermelho: '#dc2626',
+  violeta: '#7c3aed',
+  ciano: '#0891b2',
 };
 
 /**
  * Número de painel; com `onAbrir`, o cartão inteiro leva à tela do assunto (seção 21).
- * O tom de alerta manda na cor (problema = vermelho, atenção = âmbar); sem tom, vale `cor`.
+ * Seção 48: bolha colorida com ícone; o alerta (problema/atenção) pinta o cartão com as
+ * cores de status do padrão, que já mudam no tema escuro.
  */
 export const Numero: React.FC<{
   rotulo: string;
@@ -60,28 +37,34 @@ export const Numero: React.FC<{
   icone?: LucideIcon;
   onAbrir?: () => void;
 }> = ({ rotulo, valor, detalhe, tom, cor = 'azul', icone: Icone, onAbrir }) => {
-  const c = COR[tom === 'problema' ? 'vermelho' : tom === 'atencao' ? 'ambar' : cor];
+  const bolha = BOLHA[tom === 'problema' ? 'vermelho' : tom === 'atencao' ? 'ambar' : cor];
+  const estilo: React.CSSProperties | undefined = tom
+    ? { background: `var(--${tom}-fundo)`, borderColor: `var(--${tom}-borda)` }
+    : undefined;
   const conteudo = (
     <span className="flex items-start gap-3">
       {Icone && (
-        <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl text-white shadow-md ${c.bolha}`} aria-hidden="true">
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-white" style={{ background: bolha }} aria-hidden="true">
           <Icone className="h-[18px] w-[18px]" />
         </span>
       )}
-      <span className="min-w-0">
+      <span className="min-w-0 flex-1">
         <span className="block texto-aux">{rotulo}</span>
-        <span className={`block text-xl font-semibold font-mono tracking-tight ${c.valor}`}>{valor}</span>
+        <span className="block text-lg font-semibold font-mono" style={{ color: tom ? `var(--${tom}-texto)` : 'var(--cor-texto-forte)' }}>
+          {valor}
+        </span>
         {detalhe && <span className="block texto-aux">{detalhe}</span>}
       </span>
     </span>
   );
-  const base = `rounded-xl border bg-gradient-to-br to-white p-3 min-w-0 text-left shadow-sm transition dark:to-slate-900 ${c.fundo}`;
   return onAbrir ? (
-    <button type="button" onClick={onAbrir} className={`${base} hover:-translate-y-0.5 hover:shadow-md`}>
+    <button type="button" onClick={onAbrir} className="cartao p-3 min-w-0 text-left transition hover:border-blue-300 hover:shadow-md" style={estilo}>
       {conteudo}
     </button>
   ) : (
-    <div className={base}>{conteudo}</div>
+    <div className="cartao p-3 min-w-0" style={estilo}>
+      {conteudo}
+    </div>
   );
 };
 

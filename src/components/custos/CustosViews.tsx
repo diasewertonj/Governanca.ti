@@ -254,7 +254,7 @@ export const ProjecaoCustosView: React.FC<{ abas?: React.ReactNode }> = ({ abas 
   return (
     <div className="space-y-3">
       <CabecalhoTela
-        titulo="Projeção"
+        titulo="Planejamento"
         subtitulo="Fechamento estimado do ano e o próximo ano, com o reajuste e as contratações que você simular · sem índices externos"
         abas={abas}
         acoes={isAdmin ? <button type="button" onClick={gerarOrcamento} className="btn btn-primario"><Sparkles /> Gerar orçamento de {proximo}</button> : undefined}
@@ -420,7 +420,7 @@ const JanelaMes: React.FC<{ mes: string; projecao: ReturnType<typeof projecaoAno
 type Agrupar = 'tipo' | 'setor' | 'unidade';
 const ROTULO_AGRUPAR: Record<Agrupar, string> = { tipo: 'Tipo', setor: 'Setor', unidade: 'Unidade' };
 
-export const ValorInventarioView: React.FC = () => {
+export const ValorInventarioView: React.FC<{ abas?: React.ReactNode }> = ({ abas: abasTela }) => {
   const { assets, departments, settings, abrirFicha } = useApp();
   const [ano, setAno] = useState(ANO_ATUAL);
   const [agrupar, setAgrupar] = useState<Agrupar>('tipo');
@@ -452,7 +452,8 @@ export const ValorInventarioView: React.FC = () => {
   return (
     <div className="space-y-3">
       <CabecalhoTela
-        titulo="Valor do inventário"
+        titulo={abasTela ? 'Relatórios' : 'Valor do inventário'}
+        abas={abasTela}
         subtitulo={`Quanto a T.I. tem investido em equipamentos e o que entrou e saiu em ${ano} · imobilizado a partir de ${brl(limite)} (Configurações › Custos)`}
         acoes={
           <>

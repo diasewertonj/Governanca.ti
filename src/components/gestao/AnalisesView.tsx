@@ -507,7 +507,7 @@ export const AnalisesView: React.FC<{ aba: AbaAnalise; abas: React.ReactNode }> 
   return (
     <div className="space-y-3">
       <CabecalhoTela
-        titulo="Análises e exportações"
+        titulo="Relatórios"
         subtitulo={subtitulo}
         abas={abas}
         acoes={
