@@ -165,6 +165,7 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
     setRascVinculos(RASCUNHO_VAZIO);
     setRascAguardando(null);
     setRascDados(null);
+    setTransferindo(false);
   };
 
   const salvarRascunho = () => {
@@ -280,7 +281,8 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
   const podeAbrirAtivo =
     !!ativoDoChamado && podeAbrirFicha(currentRole, 'ativo', { meuId, custodianteId: ativoDoChamado.custodianteId });
   const podeAbrirSoftware = !!softwareDoChamado && podeAbrirFicha(currentRole, 'software', { meuId });
-  const podeAssumir = isTI && !encerrado && !tecnicoExibido && !!meuId;
+  // Assumir grava na hora; com troca de técnico pendente, vale o rascunho
+  const podeAssumir = isTI && !encerrado && !tecnicoExibido && rascTecnico === null && !!meuId;
   const assumir = () => meuId && salvarAlteracoesChamado(ticket.id, { tecnicoId: meuId });
   const podeCancelarAqui = podeCancelar(ticket, currentRole, meuId);
   const podeCorrigir = isTI && ticket.tipo === 'suporte' && !encerrado && !rascDados;
@@ -615,7 +617,7 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
           {/* Ações da T.I. numa linha: assumir/transferir, situação e registrar solução */}
           {isTI && !encerrado && (
             <div className="mt-2 flex flex-wrap items-center gap-2">
-              {!tecnicoExibido ? (
+              {podeAssumir ? (
                 <button type="button" onClick={assumir} className="btn btn-sm btn-secundario">
                   <UserCheck aria-hidden="true" />
                   Assumir para mim
