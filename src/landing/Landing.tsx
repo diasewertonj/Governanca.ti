@@ -28,6 +28,7 @@ import {
 import { LoginRapido } from './LoginRapido.tsx';
 import { Planos } from './Planos.tsx';
 import { Faq } from './Faq.tsx';
+import { Funcionalidades } from './Funcionalidades.tsx';
 import { Rodape } from './Rodape.tsx';
 import { VERSAO_TERMOS } from './publico.ts';
 import { cnpjValido } from '../utils/mascaras.ts';
@@ -108,7 +109,7 @@ const PreviaPainel: React.FC = () => {
       </div>
       <div className="flex">
         <div className="hidden w-28 shrink-0 space-y-1.5 border-r border-slate-200 p-2.5 sm:block dark:border-slate-700">
-          {['Início', 'Chamados', 'Inventário', 'Softwares', 'Contratos', 'Contas', 'Orçamento'].map((m, i) => (
+          {['Início', 'Chamados', 'Equipamentos', 'Softwares', 'Compras', 'Custos da T.I.'].map((m, i) => (
             <div key={m} className={`rounded-md px-2 py-1 text-[10px] ${i === 0 ? 'bg-blue-600 font-semibold text-white' : 'text-slate-500 dark:text-slate-400'}`}>
               {m}
             </div>
@@ -193,7 +194,7 @@ const MODULOS: { icone: React.ReactNode; titulo: string; texto: string }[] = [
   { icone: <FileSignature />, titulo: 'Contratos e faturas', texto: 'Faturas geradas sozinhas, vencimentos, prazo para cancelar e reajuste.' },
   { icone: <Headset />, titulo: 'Chamados com prazo', texto: 'Atendimento com prazos em horário comercial, conversa, histórico e avaliação.' },
   { icone: <ClipboardCheck />, titulo: 'Admissão e desligamento', texto: 'Passo a passo guiado do RH à T.I.: o que entregar, liberar e recolher, com registro de quem fez.' },
-  { icone: <BadgeDollarSign />, titulo: 'Financeiro e gestão', texto: 'Contas, orçamento, CAPEX e OPEX, projeção e patrimônio com depreciação.' },
+  { icone: <BadgeDollarSign />, titulo: 'Custos da T.I.', texto: 'Gastos com nota fiscal, orçamento por setor, projeção e valor do inventário para a contabilidade.' },
 ];
 
 const PASSOS: { icone: React.ReactNode; titulo: string; texto: string }[] = [
@@ -548,6 +549,8 @@ export const Landing: React.FC = () => {
             ))}
           </div>
         </section>
+
+        <Funcionalidades />
 
         {/* Uma pessoa, tudo ligado (alusão à ficha 360) */}
         <section className="relative overflow-hidden bg-slate-950 text-white">
