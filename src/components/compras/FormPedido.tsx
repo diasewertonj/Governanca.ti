@@ -54,9 +54,11 @@ export const FormPedido: React.FC<{
   // Revisão de usabilidade: o setor vem da lista e já começa com o de quem pede; consultor externo pede só para si
   const externo = currentUser?.tipoVinculo === 'externo';
   const setorDeQuemPede = departments.find((d) => d.id === currentUser?.setorId)?.nome || '';
-  const [p, setP] = useState<PedidoCompra>(() =>
+  // O ponto de partida (com o setor já preenchido) conta como "sem alteração": Esc fecha sem perguntar
+  const [partida] = useState<PedidoCompra>(() =>
     inicial.codigo ? inicial : { ...inicial, area: inicial.area || setorDeQuemPede, ...(externo ? { colaboradorDestinoId: currentUser?.id } : {}) }
   );
+  const [p, setP] = useState<PedidoCompra>(partida);
   const [erro, setErro] = useState('');
   // O aviso fica no fim da janela: rola até ele, senão parece que "Enviar" não fez nada
   const avisoErro = useRef<HTMLParagraphElement>(null);
@@ -66,7 +68,7 @@ export const FormPedido: React.FC<{
   const [salvando, setSalvando] = useState(false);
   const [enviandoArquivo, setEnviandoArquivo] = useState<string | null>(null);
   const novo = !inicial.codigo;
-  const alterado = JSON.stringify(p) !== JSON.stringify(inicial);
+  const alterado = JSON.stringify(p) !== JSON.stringify(partida);
   useRegistrarPendencias(`pedido:${p.id}`, alterado ? ['Pedido de compra não salvo'] : []);
 
   const setores = useMemo(() => [...departments].sort((a, b) => a.nome.localeCompare(b.nome)), [departments]);
