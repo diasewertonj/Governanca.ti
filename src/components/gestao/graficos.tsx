@@ -9,7 +9,7 @@ import { brl } from '../../utils/financeiro.ts';
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
 /** Barras dos 12 meses; a linha tracejada é o orçamento do mês (anual ÷ 12) */
-export const GastoMensal: React.FC<{ valores: number[]; orcadoMes?: number; mesAtual: number; onAbrir: () => void }> = ({ valores, orcadoMes, mesAtual, onAbrir }) => {
+export const GastoMensal: React.FC<{ valores: number[]; orcadoMes?: number; mesAtual: number; onAbrir: (mes: number) => void }> = ({ valores, orcadoMes, mesAtual, onAbrir }) => {
   const id = useId();
   const [foco, setFoco] = useState<number>();
   const max = Math.max(...valores, orcadoMes || 0, 1) * 1.12;
@@ -35,7 +35,7 @@ export const GastoMensal: React.FC<{ valores: number[]; orcadoMes?: number; mesA
           const futuro = i > mesAtual;
           const x = 4 + i * L + 9;
           return (
-            <g key={i} onMouseEnter={() => setFoco(i)} onMouseLeave={() => setFoco(undefined)} onClick={onAbrir} className="cursor-pointer">
+            <g key={i} onMouseEnter={() => setFoco(i)} onMouseLeave={() => setFoco(undefined)} onClick={() => onAbrir(i)} className="cursor-pointer">
               <rect x={4 + i * L} y="0" width={L} height={A + 34} fill="transparent" />
               {v > 0 && (
                 <rect
@@ -81,10 +81,12 @@ export const GastoMensal: React.FC<{ valores: number[]; orcadoMes?: number; mesA
 const CORES = ['#2563eb', '#f97316', '#10b981', '#eab308', '#94a3b8'];
 
 /** Rosca do gasto por categoria, com o total no meio */
-export const RoscaCategorias: React.FC<{ fatias: { rotulo: string; valor: number }[]; onAbrir: () => void }> = ({ fatias, onAbrir }) => {
+export const RoscaCategorias: React.FC<{ fatias: { chave: string; rotulo: string; valor: number }[]; onAbrir: (chaves: string[], rotulo: string) => void }> = ({ fatias, onAbrir }) => {
   const [foco, setFoco] = useState<number>();
   const ord = [...fatias].filter((f) => f.valor > 0).sort((a, b) => b.valor - a.valor);
-  const top = ord.length > 5 ? [...ord.slice(0, 4), { rotulo: 'Outros', valor: ord.slice(4).reduce((s, f) => s + f.valor, 0) }] : ord;
+  const top: { chaves: string[]; rotulo: string; valor: number }[] = (ord.length > 5 ? [...ord.slice(0, 4), { chave: '', rotulo: 'Outros', valor: 0 }] : ord).map((f) =>
+    f.chave ? { chaves: [f.chave], rotulo: f.rotulo, valor: f.valor } : { chaves: ord.slice(4).map((x) => x.chave), rotulo: 'Outros', valor: ord.slice(4).reduce((s, x) => s + x.valor, 0) }
+  );
   const total = top.reduce((s, f) => s + f.valor, 0);
   const R = 52;
   const C = 2 * Math.PI * R;
@@ -112,7 +114,7 @@ export const RoscaCategorias: React.FC<{ fatias: { rotulo: string; valor: number
                 className="cursor-pointer transition-all"
                 onMouseEnter={() => setFoco(i)}
                 onMouseLeave={() => setFoco(undefined)}
-                onClick={onAbrir}
+                onClick={() => onAbrir(f.chaves, f.rotulo)}
               />
             );
           })}
@@ -125,7 +127,7 @@ export const RoscaCategorias: React.FC<{ fatias: { rotulo: string; valor: number
           <li key={f.rotulo}>
             <button
               type="button"
-              onClick={onAbrir}
+              onClick={() => onAbrir(f.chaves, f.rotulo)}
               onMouseEnter={() => setFoco(i)}
               onMouseLeave={() => setFoco(undefined)}
               className="flex w-full items-center gap-2 rounded-md px-1.5 py-0.5 text-left hover:bg-slate-50"

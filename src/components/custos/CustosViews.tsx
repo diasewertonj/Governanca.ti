@@ -6,6 +6,7 @@
 import React, { useMemo, useState } from 'react';
 import { AlertTriangle, CalendarRange, Download, FileSpreadsheet, FileText, Sparkles } from 'lucide-react';
 import { GastoMensal, MedidorOrcamento, RoscaCategorias } from '../gestao/graficos.tsx';
+import { JanelaGastos } from '../gestao/JanelaGastos.tsx';
 import { useApp } from '../../context/AppContext.tsx';
 import { CampoMoeda } from '../ui/Campos.tsx';
 import { useCompras } from '../../context/ComprasContext.tsx';
@@ -52,8 +53,10 @@ export const VisaoGeralCustosView: React.FC<{ onNavigate: (v: string) => void }>
   const orcado = g.orcamentoDoAno.reduce((s, o) => s + o.valorAnual, 0);
   const pctUsado = orcado > 0 ? (doAno + comprometido) / orcado : undefined;
   const porPessoa = g.colaboradoresAtivos > 0 ? doAno / g.colaboradoresAtivos : undefined;
+  const [recorte, setRecorte] = useState<{ titulo: string; lancamentos: Lancamento[] }>();
   const porMes = MESES.map((_, i) => usados.filter((l) => l.mes === i).reduce((s, l) => s + l.valor, 0));
   const porCategoria = (Object.keys(ROTULO_CATEGORIA) as CategoriaDespesa[]).map((c) => ({
+    chave: c,
     rotulo: ROTULO_CATEGORIA[c],
     valor: usados.filter((l) => l.categoria === c).reduce((s, l) => s + l.valor, 0),
   }));
@@ -80,7 +83,7 @@ export const VisaoGeralCustosView: React.FC<{ onNavigate: (v: string) => void }>
       <div className="grade-numeros">
         <Numero rotulo={`Gasto em ${MESES[mes]}`} valor={brl(doMes)} detalhe="ver gastos e notas fiscais" onAbrir={() => onNavigate('financeiro')} />
         <Numero rotulo={`Gasto em ${ANO_ATUAL}`} valor={brl(doAno)} detalhe={`${brl(comprometido)} comprometido em pedidos`} onAbrir={() => onNavigate('orcamento')} />
-        <Numero rotulo="Custo por pessoa no ano" valor={porPessoa !== undefined ? brl(porPessoa) : 'Sem colaboradores'} detalhe={`${g.colaboradoresAtivos} colaboradores ativos`} onAbrir={() => onNavigate('relatorios')} />
+        <Numero rotulo="Custo por pessoa no ano" valor={porPessoa !== undefined ? brl(porPessoa) : 'Sem colaboradores'} detalhe={`${g.colaboradoresAtivos} colaboradores ativos`} onAbrir={() => onNavigate('relatorios#pessoas')} />
         <Numero
           rotulo="Orçamento usado"
           valor={pct(pctUsado)}
@@ -98,11 +101,11 @@ export const VisaoGeralCustosView: React.FC<{ onNavigate: (v: string) => void }>
       <div className="grid items-stretch grid-cols-1 xl:grid-cols-5 gap-3">
         <div className="cartao p-4 space-y-2 xl:col-span-3">
           <h3 className="secao-titulo">Gasto mês a mês em {ANO_ATUAL}</h3>
-          <GastoMensal valores={porMes} orcadoMes={orcado ? orcado / 12 : undefined} mesAtual={mes} onAbrir={() => onNavigate('financeiro')} />
+          <GastoMensal valores={porMes} orcadoMes={orcado ? orcado / 12 : undefined} mesAtual={mes} onAbrir={(m) => setRecorte({ titulo: `Gastos de ${MESES[m]}/${String(ANO_ATUAL).slice(2)}`,lancamentos: usados.filter((l) => l.mes === m) })} />
         </div>
         <div className="cartao p-4 space-y-2 xl:col-span-2">
           <h3 className="secao-titulo">Para onde vai o dinheiro</h3>
-          <RoscaCategorias fatias={porCategoria} onAbrir={() => onNavigate('financeiro')} />
+          <RoscaCategorias fatias={porCategoria} onAbrir={(chaves, rotulo) => setRecorte({ titulo: `${rotulo} em ${ANO_ATUAL}`,lancamentos: usados.filter((l) => chaves.includes(l.categoria)) })} />
         </div>
       </div>
 
@@ -156,6 +159,7 @@ export const VisaoGeralCustosView: React.FC<{ onNavigate: (v: string) => void }>
           <button type="button" onClick={() => onNavigate('projecao')} className="link">Ver a projeção</button>
         </div>
       </div>
+      {recorte && <JanelaGastos titulo={recorte.titulo} lancamentos={recorte.lancamentos} ano={ANO_ATUAL} onFechar={() => setRecorte(undefined)} />}
     </div>
   );
 };

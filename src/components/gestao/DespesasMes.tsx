@@ -11,6 +11,8 @@ import { ROTULO_CATEGORIA, baixarExcel, brl, paraExcelAbas } from '../../utils/f
 import { nomeContrato } from '../../utils/contratos.ts';
 import type { FichaAberta } from '../../utils/fichas.ts';
 import { useGestao } from './useGestao.ts';
+import { JanelaGastos } from './JanelaGastos.tsx';
+import type { Lancamento } from '../../utils/gestaoFinanceira.ts';
 import { CabecalhoTela, Vazio } from '../ui/Tela.tsx';
 
 const MESES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
@@ -35,6 +37,7 @@ interface Linha {
   meses: number[];
   total: number;
   ficha?: FichaAberta;
+  lancamentos: Lancamento[];
 }
 
 export const DespesasMesView: React.FC<{ abas?: React.ReactNode }> = ({ abas }) => {
@@ -43,6 +46,12 @@ export const DespesasMesView: React.FC<{ abas?: React.ReactNode }> = ({ abas }) 
   const [agrupar, setAgrupar] = useState<'plataforma' | 'tipo'>('plataforma');
   const [tipo, setTipo] = useState<CategoriaDespesa | ''>('');
   const g = useGestao(ano);
+  const [recorte, setRecorte] = useState<{ titulo: string; lancamentos: Lancamento[] }>();
+  const abrir = (l: Linha, mes?: number) =>
+    setRecorte({
+      titulo: mes === undefined ? `${l.nome} em ${ano}` : `${l.nome} · ${MESES[mes].toLowerCase()}/${String(ano).slice(2)}`,
+      lancamentos: mes === undefined ? l.lancamentos : l.lancamentos.filter((x) => x.mes === mes),
+    });
 
   const linhas = useMemo(() => {
     const mapa = new Map<string, Linha>();
@@ -55,9 +64,10 @@ export const DespesasMesView: React.FC<{ abas?: React.ReactNode }> = ({ abas }) 
       const nome = lic?.nome || (ct && nomeContrato(ct)) || at?.nome || (o.pedido ? 'Pedidos de compra' : 'Outros lançamentos');
       const ficha: FichaAberta | undefined = lic ? { tipo: 'software', id: lic.id } : ct ? { tipo: 'contrato', id: ct.id } : at ? { tipo: 'ativo', id: at.id } : undefined;
       const chave = agrupar === 'tipo' ? l.categoria : `${l.categoria}|${nome}`;
-      const lin = mapa.get(chave) || { chave, nome: agrupar === 'tipo' ? ROTULO_CATEGORIA[l.categoria] : nome, tipo: l.categoria, meses: Array(12).fill(0), total: 0, ficha: agrupar === 'tipo' ? undefined : ficha };
+      const lin: Linha = mapa.get(chave) || { chave, nome: agrupar === 'tipo' ? ROTULO_CATEGORIA[l.categoria] : nome, tipo: l.categoria, meses: Array(12).fill(0), total: 0, lancamentos: [], ficha: agrupar === 'tipo' ? undefined : ficha };
       lin.meses[l.mes] += l.valor;
       lin.total += l.valor;
+      lin.lancamentos.push(l);
       mapa.set(chave, lin);
     }
     return [...mapa.values()].sort((a, b) => b.total - a.total);
@@ -152,13 +162,17 @@ export const DespesasMesView: React.FC<{ abas?: React.ReactNode }> = ({ abas }) 
                         {l.ficha ? (
                           <button type="button" onClick={() => abrirFicha(l.ficha!)} className="link truncate text-left">{l.nome}</button>
                         ) : (
-                          <span className="truncate">{l.nome}</span>
+                          <button type="button" onClick={() => abrir(l)} className="link truncate text-left">{l.nome}</button>
                         )}
                       </span>
                     </td>
                     {l.meses.map((v, i) => (
                       <td key={i} className="num" style={v ? { background: `${COR_TIPO[l.tipo]}${Math.round(20 + (v / maxCel) * 50).toString(16).padStart(2, '0')}` } : undefined}>
-                        {v ? valorCurto(v) : <span className="texto-aux">–</span>}
+                        {v ? (
+                          <button type="button" onClick={() => abrir(l, i)} className="w-full text-right hover:underline" title="Ver os gastos do mês">{valorCurto(v)}</button>
+                        ) : (
+                          <span className="texto-aux">–</span>
+                        )}
                       </td>
                     ))}
                     <td className="num font-semibold">{brl(l.total)}</td>
@@ -174,6 +188,7 @@ export const DespesasMesView: React.FC<{ abas?: React.ReactNode }> = ({ abas }) 
           </div>
         </>
       )}
+      {recorte && <JanelaGastos titulo={recorte.titulo} lancamentos={recorte.lancamentos} ano={ano} onFechar={() => setRecorte(undefined)} />}
     </div>
   );
 };

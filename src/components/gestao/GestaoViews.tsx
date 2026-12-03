@@ -4,14 +4,12 @@
  * Relatórios/exportações. Tudo lê do mesmo livro (useGestao) — nada é somado à parte.
  */
 import React, { useEffect, useMemo, useState } from 'react';
-import { Copy, Download, FileSpreadsheet, ListTree, Pencil, Plus, Search, Split, Trash2 } from 'lucide-react';
+import { Copy, Download, FileSpreadsheet, Pencil, Plus, Search, Split, Trash2 } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import { useCompras } from '../../context/ComprasContext.tsx';
 import type { CategoriaDespesa, Orcamento, Rateio } from '../../types/index.ts';
-import type { FichaAberta } from '../../utils/fichas.ts';
 import { baixarCsv, baixarExcel, brl, brlOuTraco, paraCsv, paraExcel, ROTULO_CATEGORIA } from '../../utils/financeiro.ts';
 import { distribuirMensal } from '../../utils/compras.ts';
-import { nomeContrato } from '../../utils/contratos.ts';
 import { csvLancamentos, custoPorArea, lancamentosDaLinha, type Lancamento, type LinhaGestao } from '../../utils/gestaoFinanceira.ts';
 import { listarRateios, salvarRateioDe } from '../../services/financeiroDb.ts';
 import { supabase } from '../../services/supabase.ts';
@@ -21,6 +19,7 @@ import { CopiarOrcamento, FormOrcamento } from '../compras/OrcamentoView.tsx';
 import { copiarOrcamentos } from '../../utils/compras.ts';
 import { ABAS_ANALISE, AnalisesView, type AbaAnalise } from './AnalisesView.tsx';
 import { DespesasMesView } from './DespesasMes.tsx';
+import { JanelaGastos } from './JanelaGastos.tsx';
 import { ValorInventarioView } from '../custos/CustosViews.tsx';
 import { ProjecaoCustosView } from '../custos/CustosViews.tsx';
 import { Abas } from '../ui/Abas.tsx';
@@ -32,37 +31,7 @@ import { CLASSE_CAMPO } from '../comum/campos.ts';
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const ANO_ATUAL = new Date().getFullYear();
 
-/** Texto e ficha de onde veio um lançamento do livro (fatura de contrato, licença, pedido, equipamento ou avulsa) */
-function useOrigemDoLancamento() {
-  const { faturas, contratos, licenses, assets, fornecedores } = useApp();
-  const { pedidos } = useCompras();
-  return (l: Lancamento): { texto: string; ficha?: FichaAberta } => {
-    const o = l.origem || {};
-    if (o.contrato) {
-      const c = contratos.find((x) => x.id === o.contrato);
-      return c ? { texto: nomeContrato(c), ficha: { tipo: 'contrato', id: c.id } } : { texto: 'Contrato' };
-    }
-    if (o.licenca) {
-      const s = licenses.find((x) => x.id === o.licenca);
-      return s ? { texto: s.nome, ficha: { tipo: 'software', id: s.id } } : { texto: 'Software' };
-    }
-    if (o.pedido) {
-      const p = pedidos.find((x) => x.id === o.pedido);
-      return p ? { texto: `${p.codigo} · ${p.titulo}`, ficha: { tipo: 'pedido', id: p.id } } : { texto: 'Pedido de compra' };
-    }
-    if (o.ativo) {
-      const a = assets.find((x) => x.id === o.ativo);
-      return a ? { texto: `${a.tag} · ${a.nome}`, ficha: { tipo: 'ativo', id: a.id } } : { texto: 'Equipamento' };
-    }
-    const f = o.fatura ? faturas.find((x) => x.id === o.fatura) : undefined;
-    const forn = f?.fornecedorId ? fornecedores.find((x) => x.id === f.fornecedorId) : undefined;
-    return { texto: f?.descricao || forn?.nome || 'Conta avulsa', ficha: forn ? { tipo: 'fornecedor', id: forn.id } : undefined };
-  };
-}
-
-const ROTULO_SITUACAO: Record<Lancamento['situacao'], string> = { realizado: 'Realizado', a_pagar: 'Previsto', comprometido: 'Comprometido' };
 const ROTULO_NATUREZA = { opex: 'Custo do dia a dia', capex: 'Investimento (equipamentos)' } as const;
-const SELO_SITUACAO: Record<Lancamento['situacao'], string> = { realizado: 'selo-ok', a_pagar: 'selo-atencao', comprometido: 'selo-neutro' };
 
 const SeletorAno: React.FC<{ ano: number; onMudar: (a: number) => void; anos?: number[] }> = ({ ano, onMudar, anos }) => {
   const lista = anos?.length ? anos : [ANO_ATUAL + 1, ANO_ATUAL, ANO_ATUAL - 1, ANO_ATUAL - 2, ANO_ATUAL - 3];
@@ -399,50 +368,17 @@ const ValoresGestao: React.FC<{ s: SomaGestao; pctUso?: number; forte?: boolean 
 
 /** Orçamento: a linha (categoria · área) abre os lançamentos daquele recorte, cada um com link para a origem */
 const JanelaRecorte: React.FC<{ linha: LinhaGestao; lancamentos: Lancamento[]; ano: number; onFechar: () => void }> = ({ linha, lancamentos, ano, onFechar }) => {
-  const origemDe = useOrigemDoLancamento();
-  const lista = [...lancamentos].sort((a, b) => b.mes - a.mes || b.valor - a.valor);
   const falta = Math.round((linha.projecaoDezembro - (linha.realizado + linha.aPagar + linha.comprometido)) * 100) / 100;
   return (
-    <Janela
-      tamanho="m"
+    <JanelaGastos
       titulo={`${ROTULO_CATEGORIA[linha.categoria]} · ${linha.area || 'Geral'}`}
       subtitulo={`${ROTULO_NATUREZA[linha.natureza]} · ${ano} · ${lancamentos.length} gasto(s)`}
-      icone={<ListTree className="ico" />}
+      lancamentos={lancamentos}
+      ano={ano}
+      vazio={`Nenhum lançamento em ${ano} nesta linha${linha.previsto ? ' (só o previsto)' : ''}.`}
+      rodape={falta > 0.004 && <p className="texto-aux">Recorrente que falta até 31/12 (projeção, ainda sem gasto lançado): <span className="num">{brl(falta)}</span></p>}
       onFechar={onFechar}
-    >
-      <div className="space-y-2">
-        {lista.length === 0 ? (
-          <p className="texto-aux">Nenhum lançamento em {ano} nesta linha{linha.previsto ? ' (só o previsto)' : ''}.</p>
-        ) : (
-          <table className="tabela tabela-cartoes">
-            <thead>
-              <tr>
-                <th>Competência</th>
-                <th>Origem</th>
-                <th>Situação</th>
-                <th className="num">Valor</th>
-              </tr>
-            </thead>
-            <tbody>
-              {lista.map((l, i) => {
-                const o = origemDe(l);
-                return (
-                  <tr key={(l.origem?.fatura || l.origem?.pedido || l.origem?.ativo || '') + i}>
-                    <td data-label="Competência" className="num">{MESES[l.mes]}/{String(ano).slice(2)}</td>
-                    <td data-label="Origem"><LinkFicha ficha={o.ficha}>{o.texto}</LinkFicha></td>
-                    <td data-label="Situação"><span className={`selo ${SELO_SITUACAO[l.situacao]}`}>{ROTULO_SITUACAO[l.situacao]}</span></td>
-                    <td data-label="Valor" className="num">{brl(l.valor)}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        )}
-        {falta > 0.004 && (
-          <p className="texto-aux">Recorrente que falta até 31/12 (projeção, ainda sem gasto lançado): <span className="num">{brl(falta)}</span></p>
-        )}
-      </div>
-    </Janela>
+    />
   );
 };
 
@@ -451,9 +387,9 @@ const JanelaRecorte: React.FC<{ linha: LinhaGestao; lancamentos: Lancamento[]; a
 // Relatórios e exportações para a contabilidade (decisão 12)
 // -----------------------------------------------------------------------------
 // Seção 23: o admin vê as análises cruzadas em abas, antes das exportações; Compras vê só as exportações
-export const RelatoriosView: React.FC = () => {
+export const RelatoriosView: React.FC<{ abaInicial?: string }> = ({ abaInicial }) => {
   const { currentRole } = useApp();
-  const [aba, setAba] = useState<AbaAnalise | 'despesas' | 'inventario' | 'exportacoes'>('despesas');
+  const [aba, setAba] = useState<AbaAnalise | 'despesas' | 'inventario' | 'exportacoes'>((abaInicial as AbaAnalise) || 'despesas');
   if (currentRole !== 'ti_admin') return <ExportacoesView />;
   const abas = (
     <Abas
