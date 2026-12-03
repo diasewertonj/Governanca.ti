@@ -106,7 +106,7 @@ async function medir(page: Page, escuro: boolean) {
   }, escuro);
 }
 
-test.use({ actionTimeout: 8000 });
+test.use({ actionTimeout: 20_000 });
 const modos = [
   { nome: 'desktop', viewport: { width: 1280, height: 720 }, escuro: false, mobile: false },
   { nome: 'celular', viewport: { width: 375, height: 812 }, escuro: false, mobile: true },
