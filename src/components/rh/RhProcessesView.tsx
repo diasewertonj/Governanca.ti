@@ -1,11 +1,11 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import { HistoricoProcessos, type FiltroSituacaoProcesso, type FiltroTipoProcesso } from './HistoricoProcessos.tsx';
 import { Busca, CabecalhoTela } from '../ui/Tela.tsx';
 import { useApp } from '../../context/AppContext.tsx';
-import { formatDate, isoLocal } from '../../utils/formatters.ts';
+import { formatDate, isoLocal, rotuloPrioridade } from '../../utils/formatters.ts';
 import { descricaoAdmissao } from '../../utils/admissao.ts';
 import { chamadoEncerrado } from '../../utils/atendimento.ts';
-import type { CatalogoItem } from '../../types/index.ts';
+import type { CatalogoItem, TicketPriority } from '../../types/index.ts';
 import { ROTULO_PAPEL } from '../../utils/papeis.ts';
 import { ehColaboradorDaEmpresa } from '../../types/index.ts';
 import {
@@ -61,6 +61,7 @@ export const RhProcessesView: React.FC = () => {
     'Devolução presencial agendada na recepção da filial central ou entrega direta ao gestor imediato.'
   );
   const [observacoesOff, setObservacoesOff] = useState('');
+  const [prioridadeOff, setPrioridadeOff] = useState<TicketPriority>('alta');
 
   // Estados do Onboarding
   const [onbNome, setOnbNome] = useState('');
@@ -136,7 +137,7 @@ export const RhProcessesView: React.FC = () => {
       solicitanteSetorNome: 'Recursos Humanos',
       titulo: `Offboarding & Desligamento: ${selectedColaborador.nome} (${selectedColaborador.matricula})`,
       categoria: 'Offboarding de Colaborador',
-      prioridade: 'critica',
+      prioridade: prioridadeOff,
       status: 'aberto',
       // Descrição curta: o restante fica organizado no pedido
       descricao: `Desligamento de ${selectedColaborador.nome} · ${selectedColaborador.cargo}. Último dia: ${formatDate(dataDesligamento)}.`,
@@ -253,11 +254,11 @@ export const RhProcessesView: React.FC = () => {
             </button>
           ) : (
             <>
-              <button type="button" onClick={() => setActiveTab('offboarding')} className="btn btn-secundario">
-                <UserMinus /> Novo desligamento
-              </button>
               <button type="button" onClick={() => setActiveTab('onboarding')} className="btn btn-primario">
                 <UserPlus /> Nova admissão
+              </button>
+              <button type="button" onClick={() => setActiveTab('offboarding')} className="btn btn-secundario">
+                <UserMinus /> Novo desligamento
               </button>
             </>
           )
@@ -282,14 +283,14 @@ export const RhProcessesView: React.FC = () => {
                 Dados do Desligamento
               </h3>
               <p className="texto-aux mt-0.5">
-                Selecione o colaborador para auditar o inventário em posse e configurar as ações de transição
+                Escolha a pessoa para ver o que está com ela
               </p>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label htmlFor="rh-campo-1" className="rotulo">
-                  Colaborador a ser Desligado (Seleção Dinâmica)
+                  Quem sai
                 </label>
                 <select id="rh-campo-1"
                   value={selectedColabId}
@@ -337,6 +338,24 @@ export const RhProcessesView: React.FC = () => {
                   onChange={(e) => setDataDesligamento(e.target.value)}
                   className="campo w-full"
                 />
+              </div>
+
+              <div>
+                <label htmlFor="off-prioridade" className="rotulo">
+                  Prioridade
+                </label>
+                <select
+                  id="off-prioridade"
+                  value={prioridadeOff}
+                  onChange={(e) => setPrioridadeOff(e.target.value as TicketPriority)}
+                  className="campo w-full"
+                >
+                  {(['baixa', 'media', 'alta', 'critica'] as TicketPriority[]).map((p) => (
+                    <option key={p} value={p}>
+                      {rotuloPrioridade(p)}
+                    </option>
+                  ))}
+                </select>
               </div>
             </div>
 
@@ -427,7 +446,7 @@ export const RhProcessesView: React.FC = () => {
             {/* REGRAS CONDICIONAIS COM DROPDOWNS DINÂMICOS */}
             <div className="space-y-4 pt-2">
               <h4 className="secao-titulo">
-                Regras de Transição e Continuidade Operacional
+                Regras de transição
               </h4>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -443,7 +462,7 @@ export const RhProcessesView: React.FC = () => {
                   <div className="flex items-center gap-2">
                     <Mail className="ico text-slate-600" />
                     <span className="font-semibold text-slate-900">
-                      Redirecionar E-mails Corporativos (Exchange / Google Workspace)
+                      Redirecionar e-mails (Exchange / Google Workspace)
                     </span>
                   </div>
                 </label>
@@ -451,7 +470,7 @@ export const RhProcessesView: React.FC = () => {
                 {redirecionarEmail && (
                   <div className="pl-6 pt-1">
                     <label htmlFor="rh-campo-3" className="rotulo">
-                      Destinatário que receberá os e-mails (Colaborador Ativo)
+                      Quem recebe os e-mails
                     </label>
                     <select id="rh-campo-3"
                       value={destinatarioEmailId}
@@ -462,7 +481,7 @@ export const RhProcessesView: React.FC = () => {
                     >
                       <option value="">{selectedColabId ? 'Selecione o destinatário...' : 'Escolha primeiro quem sai...'}</option>
                       {activeEmployees
-                        .filter((e) => e.id !== selectedColabId)
+                        .filter((e) => e.id !== selectedColabId && !desligamentoAberto(e.id))
                         .map((emp) => (
                           <option key={emp.id} value={emp.id}>
                             {emp.nome} ({emp.cargo})
@@ -485,7 +504,7 @@ export const RhProcessesView: React.FC = () => {
                   <div className="flex items-center gap-2">
                     <HardDrive className="ico text-slate-600" />
                     <span className="font-semibold text-slate-900">
-                      Transferir Custódia de Arquivos e Pastas do Google Drive / Nuvem
+                      Passar os arquivos do Drive para outra pessoa
                     </span>
                   </div>
                 </label>
@@ -493,7 +512,7 @@ export const RhProcessesView: React.FC = () => {
                 {transferirDrive && (
                   <div className="pl-6 pt-1">
                     <label htmlFor="rh-campo-4" className="rotulo">
-                      Destinatário que receberá a propriedade dos arquivos
+                      Quem recebe os arquivos
                     </label>
                     <select id="rh-campo-4"
                       value={destinatarioDriveId}
@@ -504,7 +523,7 @@ export const RhProcessesView: React.FC = () => {
                     >
                       <option value="">{selectedColabId ? 'Selecione o destinatário...' : 'Escolha primeiro quem sai...'}</option>
                       {activeEmployees
-                        .filter((e) => e.id !== selectedColabId)
+                        .filter((e) => e.id !== selectedColabId && !desligamentoAberto(e.id))
                         .map((emp) => (
                           <option key={emp.id} value={emp.id}>
                             {emp.nome} ({emp.cargo})
@@ -520,11 +539,12 @@ export const RhProcessesView: React.FC = () => {
               <div className="border border-slate-200 rounded-lg p-4 space-y-2">
                 <div className="flex items-center gap-2">
                   <Truck className="ico text-slate-600" />
-                  <label className="font-semibold text-slate-900">
-                    Instruções Logísticas de Recolhimento dos Equipamentos
+                  <label htmlFor="off-recolhimento" className="font-semibold text-slate-900">
+                    Como o equipamento será recolhido
                   </label>
                 </div>
                 <input
+                  id="off-recolhimento"
                   type="text"
                   value={recolhimentoInstrucoes}
                   onChange={(e) => setRecolhimentoInstrucoes(e.target.value)}
@@ -579,10 +599,10 @@ export const RhProcessesView: React.FC = () => {
             <div className="border-b border-slate-100 pb-3">
               <h3 className="secao-titulo flex items-center gap-2">
                 <UserPlus className="ico text-blue-600" />
-                Solicitação de Admissão & Kit de Trabalho
+                Solicitação de admissão e kit de trabalho
               </h3>
               <p className="texto-aux mt-0.5">
-                Defina os dados do admitido e o pacote operacional desejado sem complexidade técnica
+                Informe os dados de quem vai entrar e o que ele precisa
               </p>
             </div>
 
@@ -606,7 +626,7 @@ export const RhProcessesView: React.FC = () => {
 
               <div>
                 <label htmlFor="rh-campo-7" className="rotulo">
-                  E-mail corporativo sugerido
+                  E-mail corporativo
                 </label>
                 <input id="rh-campo-7"
                   type="email"
@@ -655,7 +675,7 @@ export const RhProcessesView: React.FC = () => {
 
               <div>
                 <label htmlFor="rh-campo-10" className="rotulo">
-                  Gestor imediato
+                  Gestor
                 </label>
                 <select id="rh-campo-10"
                   value={onbGestorId}
@@ -739,7 +759,7 @@ export const RhProcessesView: React.FC = () => {
               <h4 className="secao-titulo">Acessos</h4>
               <div>
                 <label htmlFor="rh-campo-12" className="rotulo">
-                  Nível de Acesso Sugerido ao Sistema
+                  Perfil de acesso
                 </label>
                 <select id="rh-campo-12"
                   value={onbPapelAcesso}
@@ -752,7 +772,7 @@ export const RhProcessesView: React.FC = () => {
                   {sugereAdmin && <option value="ti_admin">{ROTULO_PAPEL.ti_admin}</option>}
                 </select>
                 <span className="texto-aux mt-0.5 block">
-                  Pré-define as permissões do novo usuário pós-login
+                  Define o acesso inicial da pessoa ao sistema
                 </span>
               </div>
 
@@ -807,7 +827,7 @@ export const RhProcessesView: React.FC = () => {
 
             <div>
               <label htmlFor="rh-campo-15" className="rotulo">
-                Instruções de Entrega / Modelo Híbrido
+                Instruções de entrega (endereço de envio ou retirada no 1º dia)
               </label>
               <textarea id="rh-campo-15"
                 rows={2}

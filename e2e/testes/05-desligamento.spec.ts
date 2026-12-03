@@ -34,7 +34,7 @@ test('desligamento: devolução do equipamento e o login deixa de entrar', async
   await entrar(rhPage, 'rh');
   await menu(rhPage).getByRole('button', { name: /^Admissões e desligamentos/ }).click();
   await rhPage.getByRole('button', { name: 'Novo desligamento' }).click();
-  await escolherOpcao(rhPage.getByLabel(/Colaborador a ser Desligado/), /Diego/);
+  await escolherOpcao(rhPage.getByLabel(/^Quem sai$/), /Diego/);
   await rhPage.getByLabel(/Data do Último Dia/).fill('2026-12-30');
   await rhPage.getByRole('button', { name: 'Enviar pedido de desligamento' }).click();
   // Depois de enviar, abre a ficha do pedido para o RH acompanhar

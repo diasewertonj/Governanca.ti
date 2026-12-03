@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { Pencil, Plus } from 'lucide-react';
+import { ChevronRight, Pencil, Plus } from 'lucide-react';
 import { Busca, CabecalhoTela, Vazio } from '../ui/Tela.tsx';
 import { useApp } from '../../context/AppContext.tsx';
+import { useRecursos } from '../../context/RecursosContext.tsx';
 import type { Contrato, Fornecedor, PeriodicidadeContrato } from '../../types/index.ts';
 import { formatCurrency, formatDate } from '../../utils/formatters.ts';
 import { normalizar } from '../../utils/processos.ts';
@@ -74,6 +75,7 @@ const SeloFim: React.FC<{ contrato: Contrato }> = ({ contrato }) => {
 /** Seção 6: telas separadas no menu — Fornecedores e Contratos (linhas telefônicas ficam em Inventário) */
 export const FornecedoresView: React.FC<{ modo?: 'fornecedores' | 'contratos' }> = ({ modo = 'contratos' }) => {
   const { fornecedores, contratos, assets, licenses, abrirFicha } = useApp();
+  const { linhas } = useRecursos();
   const [busca, setBusca] = useState('');
   const [filtroContrato, setFiltroContrato] = useState<FiltroContrato>('vigentes');
   const [filtroFornecedor, setFiltroFornecedor] = useState<FiltroFornecedor>('todos');
@@ -106,7 +108,7 @@ export const FornecedoresView: React.FC<{ modo?: 'fornecedores' | 'contratos' }>
   const mostrarCnpj = fornecedoresFiltrados.some((f) => f.cnpj);
   const mostrarContato = fornecedoresFiltrados.some((f) => f.contato || f.telefone || f.email);
   const vinculosPorFornecedor = new Map(
-    fornecedoresFiltrados.map((f) => [f.id, vinculosDoFornecedor(f.id, { contratos, ativos: assets, licencas: licenses })])
+    fornecedoresFiltrados.map((f) => [f.id, vinculosDoFornecedor(f.id, { contratos, ativos: assets, licencas: licenses, linhas })])
   );
   const mostrarVinculos = [...vinculosPorFornecedor.values()].some(temVinculos);
   const colunasContratos = 6 + (mostrarItens ? 1 : 0);
@@ -253,6 +255,7 @@ export const FornecedoresView: React.FC<{ modo?: 'fornecedores' | 'contratos' }>
                           >
                             <Pencil />
                           </button>
+                          <ChevronRight className="ico text-slate-400" aria-hidden="true" />
                         </span>
                       </td>
                     </tr>
@@ -330,6 +333,7 @@ export const FornecedoresView: React.FC<{ modo?: 'fornecedores' | 'contratos' }>
                           >
                             <Pencil />
                           </button>
+                          <ChevronRight className="ico text-slate-400" aria-hidden="true" />
                         </span>
                       </td>
                     </tr>

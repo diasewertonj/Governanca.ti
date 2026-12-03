@@ -182,7 +182,7 @@ export const NewTicketModal: React.FC<NewTicketModalProps> = ({ onClose, ativoIn
 
   return (
     <Janela
-      titulo="Abrir chamado"
+      titulo={ativoInicial ? 'Reportar defeito' : 'Abrir chamado'}
       tamanho="m"
       onFechar={fechar}
       idTitulo="novo-chamado-titulo"
@@ -360,7 +360,7 @@ export const NewTicketModal: React.FC<NewTicketModalProps> = ({ onClose, ativoIn
 
           <div>
             <label htmlFor="novo-chamado-prioridade" className="rotulo">
-              Prioridade informada
+              Prioridade
             </label>
             <select
               id="novo-chamado-prioridade"

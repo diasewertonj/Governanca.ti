@@ -13,7 +13,7 @@ import type { CategoriaDespesa, CotacaoPedido, ItemPedido, PedidoCompra } from '
 import { ROTULO_CATEGORIA, brl } from '../../utils/financeiro.ts';
 import { validarArquivo } from '../../services/supabaseDb.ts';
 import { Janela } from '../ui/Janela.tsx';
-import { CampoMoeda, CampoSugestoes } from '../ui/Campos.tsx';
+import { CampoMoeda } from '../ui/Campos.tsx';
 import { confirmar } from '../ui/dialogo.tsx';
 import { AbrirArquivo } from '../comum/AbrirArquivo.tsx';
 import { useRegistrarPendencias } from '../../hooks/usePendencias.ts';
@@ -49,9 +49,16 @@ export const FormPedido: React.FC<{
   onClose: () => void;
   onSalvo?: (p: PedidoCompra) => void;
 }> = ({ inicial, simples, somenteDados, onClose, onSalvo }) => {
-  const { employees, departments, fornecedores, tickets, contratos } = useApp();
+  const { employees, departments, fornecedores, tickets, currentUser } = useApp();
   const { salvarPedido, solicitarCompra, anexarCotacao } = useCompras();
-  const [p, setP] = useState<PedidoCompra>(inicial);
+  // Revisão de usabilidade: o setor vem da lista e já começa com o de quem pede; consultor externo pede só para si
+  const externo = currentUser?.tipoVinculo === 'externo';
+  const setorDeQuemPede = departments.find((d) => d.id === currentUser?.setorId)?.nome || '';
+  // O ponto de partida (com o setor já preenchido) conta como "sem alteração": Esc fecha sem perguntar
+  const [partida] = useState<PedidoCompra>(() =>
+    inicial.codigo ? inicial : { ...inicial, area: inicial.area || setorDeQuemPede, ...(externo ? { colaboradorDestinoId: currentUser?.id } : {}) }
+  );
+  const [p, setP] = useState<PedidoCompra>(partida);
   const [erro, setErro] = useState('');
   // O aviso fica no fim da janela: rola até ele, senão parece que "Enviar" não fez nada
   const avisoErro = useRef<HTMLParagraphElement>(null);
@@ -61,14 +68,11 @@ export const FormPedido: React.FC<{
   const [salvando, setSalvando] = useState(false);
   const [enviandoArquivo, setEnviandoArquivo] = useState<string | null>(null);
   const novo = !inicial.codigo;
-  const alterado = JSON.stringify(p) !== JSON.stringify(inicial);
+  const alterado = JSON.stringify(p) !== JSON.stringify(partida);
   useRegistrarPendencias(`pedido:${p.id}`, alterado ? ['Pedido de compra não salvo'] : []);
 
-  const areas = useMemo(
-    () => [...new Set([...departments.map((d) => d.nome), ...contratos.map((c) => c.centroCusto || '')].filter(Boolean))].sort(),
-    [departments, contratos]
-  );
-  const pessoas = employees.filter((e) => e.status !== 'desligado').sort((a, b) => a.nome.localeCompare(b.nome));
+  const setores = useMemo(() => [...departments].sort((a, b) => a.nome.localeCompare(b.nome)), [departments]);
+  const pessoas = externo && currentUser ? [currentUser] : employees.filter((e) => e.status !== 'desligado').sort((a, b) => a.nome.localeCompare(b.nome));
   const admissoes = tickets.filter((t) => t.tipo === 'onboarding' && t.status !== 'resolvido' && t.status !== 'cancelado');
   const estimado = p.itens.reduce((s, i) => s + i.quantidade * (i.valorUnitario || 0), 0);
 
@@ -92,6 +96,14 @@ export const FormPedido: React.FC<{
 
   const salvar = async (enviar: boolean) => {
     setErro('');
+    // Validação própria, junto do botão (antes só aparecia no fim da janela ou vinha do banco)
+    const falta = [
+      p.titulo.trim().length < 3 && 'o que precisa ser comprado',
+      simples && (p.justificativa || '').trim().length < 5 && 'para que é',
+      novo && !p.area && 'o setor',
+      !somenteDados && p.itens.some((i) => !i.descricao.trim()) && 'a descrição de cada item',
+    ].filter(Boolean);
+    if (falta.length) return setErro(`Preencha ${falta.join(', ')}.`);
     setSalvando(true);
     const r = simples ? await solicitarCompra(p) : await salvarPedido(p, enviar);
     setSalvando(false);
@@ -108,7 +120,7 @@ export const FormPedido: React.FC<{
   return (
     <Janela
       titulo={novo ? (simples ? 'Pedir compra' : 'Novo pedido de compra') : `Editar ${p.codigo}`}
-      subtitulo={simples ? 'Pedido de T.I.: a T.I. cota; Compras (ou o seu gestor) registra a aprovação; Compras compra' : 'Cotação → aprovação registrada (Compras, T.I. admin ou o gestor) → compra → recebimento'}
+      subtitulo={simples ? 'A T.I. cota, o seu gestor ou Compras aprova e Compras compra' : 'Cotação → aprovação (gestor ou Compras) → compra → recebimento'}
       icone={<ShoppingCart className="ico" />}
       tamanho="g"
       onFechar={fechar}
@@ -159,11 +171,11 @@ export const FormPedido: React.FC<{
               </div>
             </fieldset>
             <div className="md:col-span-2">
-              <label htmlFor={id('titulo')} className="rotulo">O que precisa ser comprado</label>
+              <label htmlFor={id('titulo')} className="rotulo">O que precisa ser comprado *</label>
               <input id={id('titulo')} value={p.titulo} onChange={(e) => setP({ ...p, titulo: e.target.value })} placeholder="Ex.: Notebook para nova analista de RH" className="campo" />
             </div>
             <div className="md:col-span-2">
-              <label htmlFor={id('just')} className="rotulo">Para que é (justificativa)</label>
+              <label htmlFor={id('just')} className="rotulo">Para que é (justificativa){simples ? ' *' : ''}</label>
               <textarea id={id('just')} rows={2} value={p.justificativa || ''} onChange={(e) => setP({ ...p, justificativa: e.target.value })} className="campo" />
             </div>
             <div>
@@ -177,13 +189,21 @@ export const FormPedido: React.FC<{
               </select>
             </div>
             <div>
-              <label htmlFor={id('area')} className="rotulo">Área / centro de custo</label>
-              <CampoSugestoes id={id('area')} value={p.area} onChange={(v) => setP({ ...p, area: v })} sugestoes={areas} placeholder="Ex.: Recursos Humanos" />
+              <label htmlFor={id('area')} className="rotulo">Setor *</label>
+              <select id={id('area')} value={p.area} onChange={(e) => setP({ ...p, area: e.target.value })} className="campo">
+                <option value="">Escolha o setor</option>
+                {p.area && !setores.some((d) => d.nome === p.area) && <option value={p.area}>{p.area}</option>}
+                {setores.map((d) => (
+                  <option key={d.id} value={d.nome}>
+                    {d.nome}
+                  </option>
+                ))}
+              </select>
             </div>
             <div>
-              <label htmlFor={id('pessoa')} className="rotulo">Para quem (opcional; já vem com você)</label>
-              <select id={id('pessoa')} value={p.colaboradorDestinoId || ''} onChange={(e) => setP({ ...p, colaboradorDestinoId: e.target.value || undefined })} className="campo">
-                <option value="">Ninguém (vai para o estoque)</option>
+              <label htmlFor={id('pessoa')} className="rotulo">Para quem</label>
+              <select id={id('pessoa')} value={p.colaboradorDestinoId || ''} disabled={externo} onChange={(e) => setP({ ...p, colaboradorDestinoId: e.target.value || undefined })} className="campo">
+                {!externo && <option value="">Ninguém (vai para o estoque)</option>}
                 {pessoas.map((e) => (
                   <option key={e.id} value={e.id}>
                     {e.nome}
@@ -225,7 +245,7 @@ export const FormPedido: React.FC<{
           <section className="cartao space-y-3 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="secao-titulo">Cotações do pedido inteiro (formato antigo)</h3>
-              <p className="texto-aux">As opções novas ficam em cada item, pelo botão &quot;+ Opção&quot;.</p>
+              <p className="texto-aux">Cole o link do produto (ou use «Sem link») para incluir uma opção de preço; recomendar uma é opcional.</p>
             </div>
             {p.cotacoes.filter((c) => !c.itemId).map((c, n) => (
               <div key={c.id} className={`space-y-2 rounded-lg border p-3 ${c.vencedora ? 'border-emerald-300 bg-emerald-50/50' : 'border-slate-200'}`}>

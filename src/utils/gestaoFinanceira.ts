@@ -540,7 +540,7 @@ type Celula = string | number | undefined;
 
 export function csvImobilizado(linhas: LinhaImobilizado[], area: (setorId?: string) => string = () => ''): { cabecalho: string[]; linhas: Celula[][] } {
   return {
-    cabecalho: ['Patrimônio', 'Equipamento', 'Grupo', 'Área', 'Aquisição', 'Custo inicial', 'Dep. acumulada inicial', 'Aquisições', 'Depreciação do ano', 'Data da baixa', 'Custo baixado', 'Dep. acumulada baixada', 'Valor de venda', 'Ganho/perda', 'Custo final', 'Dep. acumulada final', 'Líquido final'],
+    cabecalho: ['Patrimônio', 'Equipamento', 'Grupo', 'Setor', 'Aquisição', 'Custo inicial', 'Dep. acumulada inicial', 'Aquisições', 'Depreciação do ano', 'Data da baixa', 'Custo baixado', 'Dep. acumulada baixada', 'Valor de venda', 'Ganho/perda', 'Custo final', 'Dep. acumulada final', 'Líquido final'],
     linhas: linhas.map((l) => [
       l.tag,
       l.nome,
@@ -591,8 +591,8 @@ export function csvLancamentos(lancs: Lancamento[], ano: number): { cabecalho: s
   const situacao: Record<Situacao, string> = { realizado: 'Realizado', a_pagar: 'Previsto', comprometido: 'Comprometido' };
   const tipo: Record<Natureza, string> = { capex: 'Investimento', opex: 'Custo do dia a dia' };
   return {
-    cabecalho: ['Competência', 'Situação', 'Tipo de gasto', 'Categoria', 'Área', 'Valor'],
-    linhas: lancs.map((l) => [`${String(l.mes + 1).padStart(2, '0')}/${ano}`, situacao[l.situacao], tipo[l.natureza], l.categoria, l.area || 'Sem área', l.valor]),
+    cabecalho: ['Competência', 'Situação', 'Tipo de gasto', 'Categoria', 'Setor', 'Valor'],
+    linhas: lancs.map((l) => [`${String(l.mes + 1).padStart(2, '0')}/${ano}`, situacao[l.situacao], tipo[l.natureza], l.categoria, l.area || 'Sem setor', l.valor]),
   };
 }
 
@@ -636,7 +636,7 @@ export function custoPorArea(
   nomeDep: (id: string) => string
 ): { area: string; valor: number }[] {
   const m = new Map<string, number>();
-  const somar = (area: string, v: number) => m.set(area || 'Sem área', c((m.get(area || 'Sem área') || 0) + v));
+  const somar = (area: string, v: number) => m.set(area || 'Sem setor', c((m.get(area || 'Sem setor') || 0) + v));
   const de = (tipo: string, id?: string) => (id ? rateios.filter((r) => r.origemTipo === tipo && r.origemId === id) : []);
   lancs
     .filter((l) => l.situacao === 'realizado')

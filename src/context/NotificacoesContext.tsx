@@ -10,6 +10,7 @@ import { supabase } from '../services/supabase.ts';
 import { esperaPorMim } from '../utils/compras.ts';
 import { termoAberto, termoContestadoAberto } from '../utils/termos.ts';
 import { novidades, type Foto, type Notificacao } from '../utils/notificacoes.ts';
+import { pendenciasTermo } from '../utils/inventario.ts';
 
 interface NotificacoesContextType {
   lista: Notificacao[];
@@ -41,7 +42,7 @@ const gravarLista = (chave: string, l: Notificacao[]) => {
 };
 
 export const NotificacoesProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { tickets, terms, currentUser, currentRole, refreshSupabaseData } = useApp();
+  const { tickets, terms, employees, assets, settings, currentUser, currentRole, refreshSupabaseData } = useApp();
   const { pedidos, recarregarCompras, carregarMensagens } = useCompras();
   const chave = `nexus_notificacoes_${currentUser?.id || 'anon'}`;
   const [lista, setLista] = useState<Notificacao[]>(() => lerLista(chave));
@@ -125,6 +126,32 @@ export const NotificacoesProvider: React.FC<{ children: React.ReactNode }> = ({ 
   useEffect(() => {
     refreshRef.current = { refreshSupabaseData, recarregarCompras, carregarMensagens, pedidos, avisarAgora };
   });
+  // Revisão de usabilidade: pessoa com equipamento e sem nenhum termo gerado avisa a T.I. (uma vez por pessoa)
+  const ehTI = currentRole === 'ti_admin' || currentRole === 'ti_suporte';
+  const semTermoGerado = useMemo(
+    () =>
+      ehTI
+        ? pendenciasTermo(employees, { ativos: assets, termos: terms, chamados: tickets, cfg: settings.termoExige })
+            .filter((p) => !p.termoVigente && p.semTermo.length > 0)
+            .map((p) => ({ id: p.colaboradorId, nome: employees.find((e) => e.id === p.colaboradorId)?.nome || 'Colaborador', itens: p.semTermo.length }))
+        : [],
+    [ehTI, employees, assets, terms, tickets, settings.termoExige]
+  );
+  useEffect(() => {
+    if (!semTermoGerado.length) return;
+    const t = window.setTimeout(() => {
+      for (const p of semTermoGerado)
+        refreshRef.current.avisarAgora({
+          id: `sem-termo:${p.id}`,
+          titulo: `Termo a gerar: ${p.nome}`,
+          texto: `Está com ${p.itens} ${p.itens === 1 ? 'equipamento' : 'equipamentos'} e ainda não tem termo de responsabilidade.`,
+          criadaEm: new Date().toISOString(),
+          acao: { tipo: 'vista', vista: 'collaborators' },
+        });
+    }, 0);
+    return () => window.clearTimeout(t);
+  }, [semTermoGerado]);
+
   // Depende só do id: o objeto da pessoa muda a cada releitura e refazia a inscrição sem parar
   const meuId = currentUser?.id;
   useEffect(() => {

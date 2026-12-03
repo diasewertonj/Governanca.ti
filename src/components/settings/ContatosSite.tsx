@@ -64,7 +64,7 @@ export const ContatosSite: React.FC<{ onConverter?: (c: ContatoSite) => void; ve
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="texto-aux">Pedidos do formulário "Quero conhecer" da página inicial. {lista.filter((c) => !c.atendido).length} sem atendimento.</p>
         <label className="inline-flex items-center gap-2 text-slate-700">
-          <input type="checkbox" checked={verAtendidos} onChange={(e) => setVerAtendidos(e.target.checked)} /> Mostrar atendidos
+          <input type="checkbox" checked={verAtendidos} onChange={(e) => setVerAtendidos(e.target.checked)} /> Mostrar também os já atendidos
         </label>
       </div>
       {visiveis.length === 0 ? (

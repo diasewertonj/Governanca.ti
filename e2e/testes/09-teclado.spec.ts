@@ -49,7 +49,7 @@ test('teclado: abrir chamado, preencher e enviar sem o mouse', async ({ page }) 
 
 test('rótulos: campos das telas principais têm nome acessível', async ({ page }) => {
   await entrar(page, 'admin');
-  for (const [item] of [['Hardware'], ['Colaboradores'], ['Pedidos de compra']] as const) {
+  for (const [item] of [['Equipamentos'], ['Colaboradores'], ['Pedidos de compra']] as const) {
     await menu(page).getByRole('button', { name: new RegExp(`^${item}`) }).first().click();
     await page.waitForTimeout(800);
     const semNome = await page.evaluate(() =>

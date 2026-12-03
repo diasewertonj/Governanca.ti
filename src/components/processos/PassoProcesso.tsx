@@ -44,7 +44,7 @@ const ROTULO_TIPO_ACESSORIO: Record<TipoAcessorio, string> = {
   mouse: 'Mouse',
   teclado: 'Teclado',
   cabo: 'Cabo',
-  headset: 'Headset / fone',
+  headset: 'Fone de ouvido',
   adaptador: 'Adaptador / hub',
   carregador: 'Carregador / fonte',
   webcam: 'Webcam',
@@ -400,7 +400,7 @@ export const PassoProcesso: React.FC<Props> = ({ item, ticket, podeEditar, abert
       case 'entregar_linha':
         return `A linha ${item.identificador || ''} fica livre, sem pessoa.`;
       case 'acesso_nexus':
-        return 'O passo volta a pendente. O login já criado continua valendo (para bloquear, use Pessoas e acessos › Usuários do sistema).';
+        return 'O passo volta a pendente. O login já criado continua valendo (para bloquear, use Pessoas e acessos › Acesso e perfis).';
       case 'termo':
         return 'O passo volta a pendente. O termo gerado continua como está.';
       case 'encerrar_recurso':

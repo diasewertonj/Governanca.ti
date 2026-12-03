@@ -14,7 +14,7 @@ import { rotuloPrioridade, rotuloStatus } from './formatters.ts';
 
 /** Categorias do chamado (abertura e correção pela T.I.) */
 export const CATEGORIAS_CHAMADO: { valor: string; rotulo: string }[] = [
-  { valor: 'Hardware / Equipamento', rotulo: 'Hardware / Equipamento Físico' },
+  { valor: 'Hardware / Equipamento', rotulo: 'Equipamento' },
   { valor: 'Periféricos / Telas / Cabos', rotulo: 'Periféricos / Telas / Cabos' },
   { valor: 'Softwares & Licenças', rotulo: 'Softwares & Licenças' },
   { valor: 'Rede / VPN / Wi-Fi', rotulo: 'Rede / VPN / Wi-Fi' },
@@ -114,8 +114,13 @@ export const podeCancelar = (t: Pick<Ticket, 'status' | 'solicitanteId' | 'tipo'
 export const podeReabrirChamado = (t: Pick<Ticket, 'status' | 'solicitanteId' | 'tipo'>, papel: UserRole, meuId?: string) =>
   t.tipo === 'suporte' && t.status === 'resolvido' && (ehTI(papel) || t.solicitanteId === meuId);
 
-export const podeAvaliar = (t: Pick<Ticket, 'status' | 'solicitanteId'>, meuId?: string) =>
-  t.status === 'resolvido' && !!meuId && t.solicitanteId === meuId;
+/** Só quem pediu avalia, e só se houve um técnico responsável diferente dele */
+export const podeAvaliar = (t: Pick<Ticket, 'status' | 'solicitanteId' | 'tecnicoResponsavelId'>, meuId?: string) =>
+  t.status === 'resolvido' &&
+  !!meuId &&
+  t.solicitanteId === meuId &&
+  !!t.tecnicoResponsavelId &&
+  t.tecnicoResponsavelId !== t.solicitanteId;
 
 /** "1h 20min" a partir de minutos */
 export function formatarTempo(min?: number): string {

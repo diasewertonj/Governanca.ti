@@ -163,7 +163,7 @@ const MENSAGEM_DA_REGRA: Record<string, string> = {
   uq_contrato_item_licenca: 'A licença já está neste contrato',
   chk_fatura_alvo: 'A fatura deve ser de uma licença, de um contrato ou de um pedido de compra',
   uq_fatura_pedido: 'O pedido já tem fatura',
-  uq_orcamento: 'Já existe orçamento para esta categoria e área neste ano',
+  uq_orcamento: 'Já existe orçamento para esta categoria e setor neste ano',
   uq_pedido_cotacao_vencedora: 'O pedido já tem uma cotação vencedora',
   uq_inventario_item: 'O equipamento já está nesta conferência',
   chk_inventario_outro_local: 'Informe onde o equipamento foi encontrado',

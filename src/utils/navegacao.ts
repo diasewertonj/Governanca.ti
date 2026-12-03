@@ -46,7 +46,7 @@ export type Vista =
 /** Título da tela (cabeçalho e aba do navegador) */
 export const TITULO_VISTA: Record<Vista, string> = {
   dashboard: 'Início',
-  assets: 'Hardware',
+  assets: 'Equipamentos',
   softwares: 'Softwares e licenças',
   linhas: 'Linhas telefônicas',
   fornecedores: 'Fornecedores',
@@ -70,7 +70,7 @@ export const TITULO_VISTA: Record<Vista, string> = {
   projecao: 'Orçamento e projeção',
   patrimonio: 'Valor do inventário',
   relatorios: 'Análises e exportações',
-  custos_area: 'Custos da minha área',
+  custos_area: 'Custos do meu setor',
   implantacao: 'Implantação',
   empresas: 'Pessoas e acessos',
   pessoas_acessos: 'Pessoas e acessos',

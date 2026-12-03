@@ -77,12 +77,17 @@ export const MyAssetsView: React.FC<MyAssetsViewProps> = ({ onOpenNewTicketForAs
                   <p className="font-mono texto-aux mt-1">S/N: {asset.serialNumber}</p>
 
                   <div className="mt-3 pt-2 border-t border-slate-100 texto-aux space-y-0.5">
-                    <p>
-                      Em posse desde: <span className="text-slate-700">{formatDate(asset.dataEntregaAtual)}</span>
-                    </p>
-                    <p>
-                      Localização: <span className="text-slate-700">{asset.localizacaoFisica}</span>
-                    </p>
+                    {asset.dataEntregaAtual && (
+                      <p>
+                        Com você desde: <span className="text-slate-700">{formatDate(asset.dataEntregaAtual)}</span>
+                      </p>
+                    )}
+                    {/* Revisão de usabilidade: local de estoque não vale para quem está com o equipamento */}
+                    {asset.localizacaoFisica && !/estoque/i.test(asset.localizacaoFisica) && (
+                      <p>
+                        Localização: <span className="text-slate-700">{asset.localizacaoFisica}</span>
+                      </p>
+                    )}
                   </div>
                 </div>
 
@@ -98,7 +103,11 @@ export const MyAssetsView: React.FC<MyAssetsViewProps> = ({ onOpenNewTicketForAs
             ))}
           </div>
         ) : (
-          <Vazio>Você não possui nenhum equipamento físico atribuído no momento.</Vazio>
+          <Vazio>
+            {currentUser.tipoVinculo === 'externo'
+              ? 'Nenhum equipamento da empresa com você. Se precisar de um, abra um chamado em Meus chamados.'
+              : 'Nenhum equipamento com você no momento. Se precisar de um, abra um chamado em Meus chamados.'}
+          </Vazio>
         )}
       </section>
 
@@ -173,7 +182,13 @@ export const MyAssetsView: React.FC<MyAssetsViewProps> = ({ onOpenNewTicketForAs
             </table>
           </div>
         ) : (
-          <Vazio>Nenhum termo gerado até o momento.</Vazio>
+          <Vazio>
+            {myAssets.length > 0
+              ? 'Termo ainda não gerado pela T.I. Ela já foi avisada e vai enviar o termo para você assinar aqui.'
+              : currentUser.tipoVinculo === 'externo'
+                ? 'Nenhum termo: ele só é gerado quando você recebe um equipamento da empresa.'
+                : 'Nenhum termo ainda: ele é gerado quando você recebe um equipamento.'}
+          </Vazio>
         )}
       </section>
     </div>

@@ -8,7 +8,7 @@ test('admissão: o RH pede (setor escolhido de propósito) e a T.I. recebe o pro
   await menu(page).getByRole('button', { name: 'Admissões e desligamentos', exact: true }).click();
   await page.getByRole('button', { name: 'Nova admissão' }).click();
   await page.getByLabel('Nome completo').fill(nome);
-  await page.getByLabel(/E-mail corporativo sugerido/).fill(`bruna${Date.now()}@demo.e2e.test`);
+  await page.getByLabel(/E-mail corporativo/).fill(`bruna${Date.now()}@demo.e2e.test`);
   await page.getByLabel(/Cargo/).first().fill('Analista comercial');
   const setor = page.getByLabel('Setor *');
   await expect(setor, 'o setor não pode vir escolhido sozinho').toHaveValue('');

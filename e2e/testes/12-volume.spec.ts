@@ -26,7 +26,7 @@ test('volume: listas, busca e Início seguem rápidos com 500 equipamentos, 200 
     const tempos: Record<string, number> = {};
     const t0 = Date.now();
     await entrar(page, 'admin');
-    await expect(menu(page).getByRole('button', { name: 'Hardware', exact: true })).toBeVisible({ timeout: 30_000 });
+    await expect(menu(page).getByRole('button', { name: 'Equipamentos', exact: true })).toBeVisible({ timeout: 30_000 });
     tempos['entrar + Início'] = Date.now() - t0;
 
     const medir = async (nome: string, item: RegExp, depois: () => Promise<void>) => {
@@ -35,7 +35,7 @@ test('volume: listas, busca e Início seguem rápidos com 500 equipamentos, 200 
       await depois();
       tempos[nome] = Date.now() - t;
     };
-    await medir('Hardware (lista)', /^Hardware/, () => expect(page.getByText('VOL-0001').first()).toBeVisible({ timeout: 30_000 }));
+    await medir('Hardware (lista)', /^Equipamentos/, () => expect(page.getByText('VOL-0001').first()).toBeVisible({ timeout: 30_000 }));
     const tb = Date.now();
     await page.getByPlaceholder(/Buscar patrimônio/).fill('VOL-0420');
     await expect(page.getByText('VOL-0420').first()).toBeVisible({ timeout: 15_000 });

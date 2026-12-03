@@ -352,7 +352,7 @@ export const PrintableTermModal: React.FC<PrintableTermModalProps> = ({ term, on
                 </tr>
                 <tr>
                   <td className={celula}>
-                    <span className="font-semibold">Área:</span> T.I. · <span className="font-semibold">Versão:</span> {doc.versao}
+                    <span className="font-semibold">Setor:</span> T.I. · <span className="font-semibold">Versão:</span> {doc.versao}
                   </td>
                   <td className={celula}>
                     <span className="font-semibold">Ref.:</span> {doc.referencia}
@@ -384,13 +384,13 @@ export const PrintableTermModal: React.FC<PrintableTermModalProps> = ({ term, on
                       {t.colaboradorNome}
                       <span className="text-slate-500"> · Mat. {t.colaboradorMatricula}</span>
                     </td>
-                    <td className={`${celula} font-semibold`}>Departamento</td>
+                    <td className={`${celula} font-semibold`}>Setor</td>
                     <td className={celula}>{t.colaboradorSetorNome}</td>
                   </tr>
                   <tr>
                     <td className={`${celula} font-semibold`}>Responsável {isEntrega ? 'pela entrega' : 'pelo recebimento'}</td>
                     <td className={celula}>{t.responsavelTINome}</td>
-                    <td className={`${celula} font-semibold`}>Departamento responsável</td>
+                    <td className={`${celula} font-semibold`}>Setor responsável</td>
                     <td className={celula}>T.I.</td>
                   </tr>
                 </tbody>

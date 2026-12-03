@@ -228,7 +228,7 @@ export const FormBaixa: React.FC<{ asset: Asset; onClose: () => void }> = ({ ass
             {destino === 'venda' && (
               <div>
                 <label htmlFor={id('valor')} className="rotulo">
-                  Valor de venda (R$)
+                  Valor de venda
                 </label>
                 <CampoMoeda id={id('valor')} valor={valorVenda} onMudar={setValorVenda} />
               </div>

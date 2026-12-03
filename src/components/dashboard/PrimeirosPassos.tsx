@@ -41,10 +41,10 @@ export const PrimeirosPassos: React.FC<{ onNavigate: (v: string) => void; naTela
       feito: departments.length > 0,
       ir: comAba('pessoas_acessos', 'setores'),
     },
-    { titulo: 'Premissas financeiras', detalhe: 'Limite de CAPEX, câmbio e contas contábeis', feito: Object.keys(premissas).length > 0, ir: comAba('settings', 'financeiro') },
+    { titulo: 'Premissas financeiras', detalhe: 'Limite entre imobilizado e despesa e reajuste estimado', feito: Object.keys(premissas).length > 0, ir: comAba('settings', 'financeiro') },
     {
       titulo: 'Usuários de T.I., RH e Compras',
-      detalhe: 'Pessoas e acessos › Usuários do sistema: escolha o papel e use "Criar acesso" (senha provisória na tela)',
+      detalhe: 'Pessoas e acessos › Acesso e perfis: escolha o perfil de acesso e use "Criar acesso" (senha provisória na tela)',
       feito: temPapel('ti_suporte') && temPapel('rh') && temPapel('compras'),
       ir: comAba('pessoas_acessos', 'usuarios'),
     },
@@ -52,7 +52,7 @@ export const PrimeirosPassos: React.FC<{ onNavigate: (v: string) => void; naTela
     { titulo: 'Fornecedores principais', detalhe: 'Quem cobra: revenda, operadora, provedor de internet, suporte', feito: fornecedores.length > 0, ir: 'fornecedores' },
     {
       titulo: 'Softwares',
-      detalhe: 'Em Softwares › "Importar do Microsoft 365 / Google" ou "Nova licença" com um modelo',
+      detalhe: 'Em Softwares › "Importar do Microsoft 365 / Google" ou "Novo software" com um modelo',
       feito: licenses.length > 0,
       ir: 'softwares',
     },

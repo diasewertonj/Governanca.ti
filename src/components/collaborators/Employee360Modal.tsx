@@ -361,8 +361,8 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
         ['E-mail', employee.email],
         ['Telefone / ramal', employee.telefone || '—'],
         ['Admissão', employee.dataAdmissao ? `${formatDate(employee.dataAdmissao)}${casa ? ` (${casa})` : ''}` : '—'],
-        ['Departamento', department ? `${department.nome}${responsavelDep ? ` · responsável ${responsavelDep.nome}` : ''}` : '—'],
-        ['Gestor imediato', manager?.nome || 'Diretoria / sem gestor'],
+        ['Setor', department ? `${department.nome}${responsavelDep ? ` · responsável ${responsavelDep.nome}` : ''}` : '—'],
+        ['Gestor', manager?.nome || 'Diretoria / sem gestor'],
         ['Equipe que lidera', equipe.length ? equipe.map((e) => e.nome).join(', ') : '—'],
         ['Perfil de acesso', ROTULO_PAPEL[employee.role || 'colaborador']],
         ...(custo
@@ -599,7 +599,7 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
           <section className="cartao space-y-3 p-4">
             <h3 className="secao-titulo">Estrutura</h3>
             <dl className="grid gap-y-1">
-              <DadoLinha rotulo="Departamento">
+              <DadoLinha rotulo="Setor">
                 {department ? (
                   <>
                     {department.nome}
@@ -609,7 +609,7 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
                   </>
                 ) : null}
               </DadoLinha>
-              <DadoLinha rotulo="Gestor imediato">
+              <DadoLinha rotulo="Gestor">
                 {manager ? (
                   podeAbrirGestor ? (
                     nomePessoa(manager.id, manager.nome)
@@ -715,7 +715,7 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
                   <span className="num font-semibold">{brl(custo.mensalTotal)}/mês</span> <span className="texto-aux">· {brl(custo.mensalTotal * 12)} por ano</span>
                 </DadoLinha>
               </dl>
-              <p className="ajuda">Mesmo cálculo de Gestão de T.I. › Análises › Custo por pessoa.</p>
+              <p className="ajuda">Mesmo cálculo de Custos da T.I. › Análises e exportações › Custo por pessoa.</p>
             </section>
           )}
 
@@ -787,7 +787,7 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
           {/* Administração enxuta: papel e acesso a outras empresas mudam só em Pessoas e acessos */}
           {(currentRole === 'ti_admin' || souAdminDaConta) && employee.status !== 'desligado' && (
             <p className="texto-aux">
-              Papel e acesso a outras empresas:{' '}
+              Perfil de acesso em outras empresas:{' '}
               <button type="button" onClick={() => pedirNavegacao(comAba('pessoas_acessos', 'usuarios'))} className="link">
                 Pessoas e acessos
               </button>

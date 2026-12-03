@@ -121,7 +121,7 @@ export const ServiceDeskView: React.FC<ServiceDeskViewProps> = ({ onOpenNewTicke
             ativa={fila}
             onMudar={trocarFila}
             itens={[
-              { id: 'atendimento', rotulo: 'Em atendimento', contador: qtdAtendimento },
+              { id: 'atendimento', rotulo: 'Abertos e em atendimento', contador: qtdAtendimento },
               { id: 'encerrados', rotulo: 'Encerrados', contador: qtdEncerrados },
             ]}
           />
@@ -294,7 +294,9 @@ export const ServiceDeskView: React.FC<ServiceDeskViewProps> = ({ onOpenNewTicke
                       </>
                     }
                   >
-                    Nenhum chamado com os filtros selecionados.
+                    {!searchTerm.trim() && statusFilter === 'todos' && priorityFilter === 'todos' && origemFiltro === 'todos'
+                      ? 'Nenhum chamado ainda.'
+                      : 'Nenhum chamado com os filtros selecionados.'}
                   </Vazio>
                 </td>
               </tr>

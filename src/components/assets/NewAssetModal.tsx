@@ -63,7 +63,7 @@ const PECAS_KIT = ['Teclado', 'Mouse'];
 const MAX_LOTE = 50;
 
 const CATEGORIA_LABEL: Record<string, string> = {
-  hardware: 'Hardware',
+  hardware: 'Equipamentos',
   software: 'Software',
   periferico: 'Periférico',
   telefonia: 'Telefonia',
@@ -547,7 +547,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
             ? 'Corrija os dados do ativo. A custódia muda pelo botão "Transferir" da ficha.'
             : duplicarDe
               ? 'Mesmo modelo, especificações e compra. Preencha o que é único: série, Service Tag, IMEI.'
-              : 'Controle de patrimônio, gestão fiscal e rastreabilidade 1:1'
+              : 'Patrimônio, dados fiscais e histórico de quem usa'
         }
         onFechar={fechar}
         faixa={
@@ -596,10 +596,10 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
                 <div>
                   <label htmlFor="ativo-categoria" className="rotulo">Categoria</label>
                   <select id="ativo-categoria" value={categoria} onChange={(e) => setCategoria(e.target.value as AssetCategory)} className="campo">
-                    <option value="hardware">Hardware (notebooks, desktops, servidores)</option>
+                    <option value="hardware">Equipamentos (notebooks, desktops, servidores)</option>
                     <option value="periferico">Periféricos (mouse, teclado, fone, monitor, dock, impressora)</option>
                     <option value="telefonia">Telefonia e redes (celulares, roteadores)</option>
-                    <option value="software">Software / licença contratada</option>
+                    {categoria === 'software' && <option value="software">Software / licença contratada</option>}
                   </select>
                 </div>
                 {tipos.length > 0 && (
@@ -685,7 +685,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
                 )}
                 {!ativo && (
                   <div>
-                    <label htmlFor="ativo-qtd" className="rotulo">{modoLote === 'kit' ? 'Quantidade de kits' : 'Quantidade'}</label>
+                    <label htmlFor="ativo-qtd" className="rotulo">{modoLote === 'kit' ? 'Quantidade de kits' : 'Quantidade (cada unidade ganha uma tag)'}</label>
                     <input id="ativo-qtd" type="number" min={1} max={MAX_LOTE} value={qtdLote} onChange={(e) => setQtdLote(e.target.value)} className="campo" />
                   </div>
                 )}
@@ -896,7 +896,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
               <div className={grade}>
                 {!ativo && (
                   <div className="sm:col-span-2">
-                    <label htmlFor="ativo-alocacao" className="rotulo">Alocação inicial (1:1)</label>
+                    <label htmlFor="ativo-alocacao" className="rotulo">Entregar para (opcional)</label>
                     <select id="ativo-alocacao" value={custodianteId} onChange={(e) => setCustodianteId(e.target.value)} className="campo">
                       <option value="">Manter disponível no estoque de T.I.</option>
                       <optgroup label="Entregar a um colaborador">
@@ -913,7 +913,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
                   </div>
                 )}
                 <div>
-                  <label htmlFor="ativo-setor" className="rotulo">Setor / centro de custo</label>
+                  <label htmlFor="ativo-setor" className="rotulo">Setor</label>
                   <select id="ativo-setor" value={setorId} onChange={(e) => setSetorId(e.target.value)} className="campo">
                     {departments
                       .filter((d) => d.ativo || d.id === setorId)
@@ -975,7 +975,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
                       ))}
                     </select>
                     <button type="button" onClick={() => setNovoFornecedor(true)} className="btn btn-secundario shrink-0">
-                      <Plus /> Novo
+                      <Plus /> Novo fornecedor
                     </button>
                   </div>
                   {!fornecedorId && fornecedor && (
@@ -994,7 +994,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
                   {garantiaManual === null && dataGarantia && <p className="ajuda">Sugerida: aquisição + 12 meses. Ajuste se for diferente.</p>}
                 </div>
                 <div className="sm:col-span-2">
-                  <label htmlFor="ativo-suporte" className="rotulo">Contato de suporte / contrato do fabricante</label>
+                  <label htmlFor="ativo-suporte" className="rotulo">Contato de suporte do fabricante</label>
                   <input id="ativo-suporte" type="text" value={suporteContato} onChange={(e) => setSuporteContato(e.target.value)} placeholder="Ex.: 0800 970 3355 (Dell ProSupport 24x7)" className="campo" />
                 </div>
                 <div className="sm:col-span-2 xl:col-span-4">

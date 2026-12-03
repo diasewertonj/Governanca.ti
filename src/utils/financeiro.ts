@@ -40,7 +40,7 @@ export const ROTULO_CATEGORIA: Record<CategoriaDespesa, string> = {
   ia: 'Inteligência artificial',
   telefonia: 'Telefonia',
   internet: 'Internet',
-  hardware: 'Hardware',
+  hardware: 'Equipamentos',
   nuvem: 'Nuvem',
   servicos: 'Serviços',
   outros: 'Outros',
