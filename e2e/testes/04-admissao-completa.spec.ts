@@ -69,6 +69,10 @@ test('admissão completa: checklist, entregas, termo, assinatura do colaborador 
   await pop.getByRole('button', { name: 'Gerar termo', exact: true }).click();
   await expect(pop.getByRole('button', { name: 'Abrir termo' }).first()).toBeVisible();
   // O "Registrar" do termo só habilita depois da assinatura: a admissão conclui com o termo pendente
+  // Achado 15 (corrigido): o botão desabilitado explica por quê
+  const motivoTermo = 'Disponível quando o termo estiver assinado ou dispensado; dá para concluir com o termo pendente.';
+  await expect(pop.locator(`button[disabled][title="${motivoTermo}"]`)).toBeVisible();
+  await expect(pop.getByText(/O processo pode ser concluído com o termo pendente/)).toBeVisible();
 
   await pop.getByRole('button', { name: 'Concluir admissão' }).click();
   await pop.getByRole('alertdialog').getByRole('button', { name: /Concluir/ }).click();

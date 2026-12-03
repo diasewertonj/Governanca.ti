@@ -1004,6 +1004,8 @@ export interface PedidoCompra {
   linkCompra?: string;
   /** Seção 15: aprovação registrada (quem aprovou, como e observação) */
   aprovadorId?: string;
+  /** Nome de quem aprovou, guardado no pedido (Compras não lê o cadastro de pessoas) */
+  aprovadorNome?: string;
   aprovacaoForma?: FormaAprovacao;
   aprovacaoObs?: string;
   colaboradorDestinoId?: string;

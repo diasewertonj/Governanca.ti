@@ -101,6 +101,7 @@ import {
   clearAllDatabaseTables,
   transferirCustodiaDb,
   mensagemDeErro,
+  MSG_SESSAO_VENCIDA,
   concluirOffboardingDb,
   anonimizarColaboradorDb,
   ResumoOffboarding,
@@ -1035,7 +1036,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
   // A tela muda na hora (otimista); se o banco recusar, a mudança é desfeita
   // e o motivo aparece no aviso de erro.
   // ---------------------------------------------------------------------------
-  const [dbErro, setDbErro] = useState<string | null>(null);
+  const [dbErro, setDbErroBruto] = useState<string | null>(null);
+  // Sessão vencida: qualquer "Não foi possível …: <motivo>" vira a mensagem única e clara
+  const setDbErro = (m: string | null) => setDbErroBruto(m && /Sua sessão venceu/.test(m) ? MSG_SESSAO_VENCIDA : m);
 
   // ---------------------------------------------------------------------------
   // Fase 5: alterações não salvas registradas pelas telas (origem -> itens).

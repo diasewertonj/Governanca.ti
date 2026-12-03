@@ -4,7 +4,7 @@
  * rascunho → aguardando → aprovado/recusado → comprado → recebido (ou cancelado).
  * Só o administrador aprova ou recusa. RH e gestor veem o pedido sem valores.
  */
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Ban, Check, ExternalLink, PackageCheck, Pencil, Send, ShoppingCart, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import { useCompras } from '../../context/ComprasContext.tsx';
@@ -24,7 +24,7 @@ import {
   proximoPasso,
   valorDoPedido,
 } from '../../utils/compras.ts';
-import { proximasTags } from '../../utils/patrimonio.ts';
+import { proximasTagsDoTipo } from '../../utils/patrimonio.ts';
 import {
   camposEspec,
   customFieldsDaConfig,
@@ -36,6 +36,7 @@ import {
   pecasDoItemPedido,
   tipoDoNome,
   tipoEquipDoItem,
+  tipoECategoriaDaDescricao,
 } from '../../utils/itemPedido.ts';
 import { SISTEMAS_OPERACIONAIS, ehSmartphone, fabricantesDaCategoria, garantiaSugerida, serieOpcional, soSugerido } from '../../utils/especificacoes.ts';
 import { formatDate } from '../../utils/formatters.ts';
@@ -48,6 +49,18 @@ import { PainelCotacao } from './PainelCotacao.tsx';
 import { ConversaPedido } from './ConversaPedido.tsx';
 import { CampoMascara } from '../ui/Campos.tsx';
 
+/**
+ * Tipo e categoria do equipamento recebido: o item de pedido costuma vir como "hardware" mesmo sendo
+ * monitor ou periférico, então vale o que a descrição diz ("Monitor 24…" → Monitor, periférico:
+ * sem sistema operacional e com a série de patrimônio dos monitores).
+ */
+function tipoECategoriaDoItem(i: Parameters<typeof tipoEquipDoItem>[0]): { tipo: string; categoria: AssetCategory } {
+  const declarado = tipoEquipDoItem(i);
+  if (declarado) return { tipo: declarado, categoria: i.categoriaAtivo || 'hardware' };
+  const achado = tipoECategoriaDaDescricao(i.descricao || '');
+  return achado ?? { tipo: '', categoria: i.categoriaAtivo || 'hardware' };
+}
+
 const hoje = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -56,7 +69,21 @@ const dataHora = (iso?: string) => (iso ? new Date(iso).toLocaleString('pt-BR', 
 
 export const FichaPedido: React.FC<{ pedidoId: string; onClose: () => void }> = ({ pedidoId, onClose }) => {
   const { currentRole, currentUser, employees, fornecedores, assets, tickets, faturas, abrirFicha, setSelectedTicketIdForDetail } = useApp();
-  const { pedidos, mudarStatusPedido, equipeCompras, registrarAprovacao } = useCompras();
+  const { pedidos, mudarStatusPedido, equipeCompras, registrarAprovacao, recarregarCompras } = useCompras();
+  // Achado 16: a ficha aberta acompanha o que outros perfis fazem no pedido (o tempo real já avisa; esta leitura
+  // periódica e ao voltar para a aba garante o mesmo se o aviso não chegar)
+  useEffect(() => {
+    const reler = () => {
+      if (document.visibilityState === 'visible') void recarregarCompras();
+    };
+    const t = window.setInterval(reler, 15000);
+    document.addEventListener('visibilitychange', reler);
+    return () => {
+      window.clearInterval(t);
+      document.removeEventListener('visibilitychange', reler);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // Seção 27: impacto no orçamento pela mesma conta do Acompanhamento
   const { linhas: linhasAnoAtual } = useOrcamentoAtual();
   const p = pedidos.find((x) => x.id === pedidoId);
@@ -247,9 +274,9 @@ export const FichaPedido: React.FC<{ pedidoId: string; onClose: () => void }> = 
               <DadoLinha rotulo="Categoria">{ROTULO_CATEGORIA[p.categoria]}</DadoLinha>
               <DadoLinha rotulo="Área">{p.area || 'Geral'}</DadoLinha>
               <DadoLinha rotulo="Gestor">{p.gestorId ? nome(p.gestorId, p.gestorNome) : null}</DadoLinha>
-              {p.aprovadorId && (
+              {(p.aprovadorId || p.aprovadorNome) && (
                 <DadoLinha rotulo="Aprovado por">
-                  {nome(p.aprovadorId)}
+                  {nome(p.aprovadorId, p.aprovadorNome)}
                   {p.aprovacaoForma ? ` · ${ROTULO_FORMA_APROVACAO[p.aprovacaoForma]}` : ''}
                   {p.aprovadoEm ? ` · ${formatDate(p.aprovadoEm.slice(0, 10))}` : ''}
                   {p.aprovadoPor && p.aprovadoPor !== p.aprovadorId ? ` (registrado por ${nome(p.aprovadoPor)})` : ''}
@@ -699,18 +726,21 @@ const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: () => void }> =
   // Kit teclado + mouse: cada unidade vira duas peças, cada uma com seu patrimônio (tags seguidas)
   const totalUnidades = equipamentos.reduce((s, i) => s + patrimoniosDoItem(i), 0);
   const [linhas, setLinhas] = useState<LinhaRecebimento[]>(() => {
-    const tags = proximasTags(assets, totalUnidades);
-    let n = 0;
+    // Achado 12: o patrimônio sugerido segue a série do tipo do item (monitor não leva a série dos notebooks)
+    const existentes = assets.map((a) => ({ tag: a.tag, tipo: a.customFields?.tipoEquipamento || tipoDoNome(a.nome, a.categoria) }));
     return equipamentos.flatMap((i) => {
       const pecas = pecasDoItemPedido(i);
-      const tipoEquip = tipoEquipDoItem(i);
+      const { tipo: tipoEquip, categoria } = tipoECategoriaDoItem(i);
+      const geradas = proximasTagsDoTipo(existentes, i.quantidade * pecas.length, tipoEquip);
+      existentes.push(...geradas.map((tag) => ({ tag, tipo: tipoEquip })));
+      let n = 0;
       return Array.from({ length: i.quantidade }, (_, k) =>
         pecas.map((peca, j) => ({
           chave: `${i.id}-${k}-${j}`,
           itemId: i.id,
-          categoria: i.categoriaAtivo || 'hardware',
+          categoria,
           tipoEquipamento: peca ? peca.split(' ')[0] : tipoEquip,
-          tag: tags[n++],
+          tag: geradas[n++],
           serial: '',
           marca: i.marca || '',
           modelo: i.modelo || '',
@@ -719,7 +749,20 @@ const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: () => void }> =
       ).flat();
     });
   });
-  const mudarLinha = (chave: string, campo: keyof LinhaRecebimento, valor: string) => setLinhas((ls) => ls.map((x) => (x.chave === chave ? { ...x, [campo]: valor } : x)));
+  // Nome editado à mão não é mais trocado; enquanto não, ele acompanha "tipo marca modelo" (sem aviso de divergência)
+  const [nomeManual, setNomeManual] = useState<string[]>([]);
+  const mudarLinha = (chave: string, campo: keyof LinhaRecebimento, valor: string) => {
+    if (campo === 'nome') setNomeManual((s) => (s.includes(chave) ? s : [...s, chave]));
+    setLinhas((ls) =>
+      ls.map((x) => {
+        if (x.chave !== chave) return x;
+        const novo = { ...x, [campo]: valor };
+        if ((campo === 'marca' || campo === 'modelo') && !nomeManual.includes(chave) && novo.marca.trim() && novo.modelo.trim())
+          novo.nome = descricaoSugerida(novo.tipoEquipamento || tipoDoNome(novo.nome, novo.categoria), novo.marca, novo.modelo);
+        return novo;
+      })
+    );
+  };
 
   // Dados do pedido (uma vez só), vindos do registro da compra
   const [numeroNf, setNumeroNf] = useState(p.numeroNf || '');
@@ -733,7 +776,8 @@ const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: () => void }> =
     Object.fromEntries(
       equipamentos.map((i) => {
         const lido = lerEspecItem(i.especificacao);
-        const campos = camposConfigDoItem(i.categoriaAtivo || 'hardware', tipoEquipDoItem(i) || i.descricao);
+        const ce = tipoECategoriaDoItem(i);
+        const campos = camposConfigDoItem(ce.categoria, ce.tipo || i.descricao);
         return [i.id, Object.fromEntries(campos.map((c) => [c.chave, lido[c.chave] || '']))];
       })
     )
@@ -753,8 +797,9 @@ const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: () => void }> =
   const doItem = equipamentos.map((i) => {
     const ls = linhas.filter((l) => l.itemId === i.id);
     const primeira = ls[0];
-    const categoria: AssetCategory = i.categoriaAtivo || 'hardware';
-    const tipo = tipoEquipDoItem(i) || primeira?.tipoEquipamento || '';
+    const ce = tipoECategoriaDoItem(i);
+    const categoria: AssetCategory = ce.categoria;
+    const tipo = ce.tipo || primeira?.tipoEquipamento || '';
     const igual = garantiaDeAtivoIgual(assets, primeira?.marca || '', primeira?.modelo || '');
     const garantiaSug = garantiaSugerida(dataCompra, igual?.meses ?? 12);
     const temSo = categoria === 'hardware' || ehSmartphone(categoria, tipo);
@@ -1150,8 +1195,8 @@ const FormAprovacao: React.FC<{ pedido: PedidoCompra; impacto: ReturnType<typeof
         {impacto && (
           <p className={` ${impacto.saldoDepois < 0 ? 'text-red-700' : 'text-slate-600'}`}>
             {impacto.semOrcamento
-              ? 'Não há orçamento para esta categoria e área no ano.'
-              : `Orçamento depois deste pedido: sobram ${brl(impacto.saldoDepois)} (${Math.round((impacto.pctDepois || 0) * 100)}% usado).`}
+              ? 'Não há orçamento para esta categoria e área no ano. Isso não bloqueia a aprovação: o gasto fica registrado sem linha de orçamento.'
+              : `Orçamento depois deste pedido: sobram ${brl(impacto.saldoDepois)} (${Math.round((impacto.pctDepois || 0) * 100)}% usado)${impacto.saldoDepois < 0 ? '. Não bloqueia a aprovação, só avisa que passa do orçamento' : ''}.`}
           </p>
         )}
         {erro && (

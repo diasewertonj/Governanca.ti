@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 import { HistoricoProcessos, type FiltroSituacaoProcesso, type FiltroTipoProcesso } from './HistoricoProcessos.tsx';
 import { Busca, CabecalhoTela } from '../ui/Tela.tsx';
 import { useApp } from '../../context/AppContext.tsx';
@@ -106,6 +106,14 @@ export const RhProcessesView: React.FC = () => {
         (t.colaboradorId || t.offboarding?.colaboradorId) === colabId
     );
   const desligamentoJaAberto = selectedColabId ? desligamentoAberto(selectedColabId) : undefined;
+
+  // O botão desabilitado diz o que falta (achado 14)
+  const faltasDesligamento = [
+    !selectedColaborador ? 'escolher quem sai' : '',
+    desligamentoJaAberto ? `já existe o desligamento ${desligamentoJaAberto.codigo} em andamento para esta pessoa` : '',
+    selectedColaborador && redirecionarEmail && !destinatarioEmailId ? 'escolher quem recebe os e-mails (ou desmarcar o redirecionamento)' : '',
+    selectedColaborador && transferirDrive && !destinatarioDriveId ? 'escolher quem recebe os arquivos do Drive (ou desmarcar a transferência)' : '',
+  ].filter(Boolean);
 
   // INVENTÁRIO INSTANTÂNEO do colaborador selecionado no Offboarding
   const colabAssets = assets.filter((a) => a.custodianteId === selectedColabId);
@@ -288,11 +296,10 @@ export const RhProcessesView: React.FC = () => {
                   onChange={(e) => {
                     setSelectedColabId(e.target.value);
                     const colab = employees.find((emp) => emp.id === e.target.value);
-                    // Sugerir o gestor como destinatário se existir
-                    if (colab?.gestorId) {
-                      setDestinatarioEmailId(colab.gestorId);
-                      setDestinatarioDriveId(colab.gestorId);
-                    }
+                    // Sugerir o gestor como destinatário se existir; a própria pessoa nunca recebe
+                    const novoId = e.target.value;
+                    setDestinatarioEmailId((atual) => (colab?.gestorId && colab.gestorId !== novoId ? colab.gestorId : atual === novoId ? '' : atual));
+                    setDestinatarioDriveId((atual) => (colab?.gestorId && colab.gestorId !== novoId ? colab.gestorId : atual === novoId ? '' : atual));
                   }}
                   required
                   className="campo w-full"
@@ -450,9 +457,10 @@ export const RhProcessesView: React.FC = () => {
                       value={destinatarioEmailId}
                       onChange={(e) => setDestinatarioEmailId(e.target.value)}
                       required={redirecionarEmail}
+                      disabled={!selectedColabId}
                       className="campo campo-sm w-full"
                     >
-                      <option value="">Selecione o destinatário...</option>
+                      <option value="">{selectedColabId ? 'Selecione o destinatário...' : 'Escolha primeiro quem sai...'}</option>
                       {activeEmployees
                         .filter((e) => e.id !== selectedColabId)
                         .map((emp) => (
@@ -491,9 +499,10 @@ export const RhProcessesView: React.FC = () => {
                       value={destinatarioDriveId}
                       onChange={(e) => setDestinatarioDriveId(e.target.value)}
                       required={transferirDrive}
+                      disabled={!selectedColabId}
                       className="campo campo-sm w-full"
                     >
-                      <option value="">Selecione o destinatário...</option>
+                      <option value="">{selectedColabId ? 'Selecione o destinatário...' : 'Escolha primeiro quem sai...'}</option>
                       {activeEmployees
                         .filter((e) => e.id !== selectedColabId)
                         .map((emp) => (
@@ -543,9 +552,16 @@ export const RhProcessesView: React.FC = () => {
               <button type="button" onClick={() => setActiveTab('lista')} className="btn btn-secundario">
                 Cancelar
               </button>
+              {faltasDesligamento.length > 0 && (
+                <span id="desligamento-faltas" className="mr-auto self-center texto-aux">
+                  Falta: {faltasDesligamento.join(', ')}.
+                </span>
+              )}
               <button
                 type="submit"
-                disabled={!selectedColaborador || !!desligamentoJaAberto}
+                disabled={faltasDesligamento.length > 0}
+                aria-describedby={faltasDesligamento.length > 0 ? 'desligamento-faltas' : undefined}
+                title={faltasDesligamento.length > 0 ? `Falta: ${faltasDesligamento.join(', ')}` : undefined}
                 className="btn btn-primario"
               >
                 <Send />

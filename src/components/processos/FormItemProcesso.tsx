@@ -817,7 +817,7 @@ export const FormItemProcesso: React.FC<Props> = ({ item, ticket, onFechar, onLo
                 )
               }
               disabled={gravando || (item.tipo === 'termo' && !termoOk)}
-              title={item.tipo === 'termo' && !termoOk ? 'Disponível quando o termo estiver assinado ou dispensado' : undefined}
+              title={item.tipo === 'termo' && !termoOk ? 'Disponível quando o termo estiver assinado ou dispensado; dá para concluir com o termo pendente.' : undefined}
               className="btn btn-sm btn-primario"
             >
               {gravando ? 'Registrando...' : 'Registrar'}

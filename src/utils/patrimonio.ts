@@ -12,6 +12,35 @@ export function proximaTag(ativos: Pick<Asset, 'tag'>[], prefixoPadrao = '#PAT-'
   return proximasTags(ativos, 1, prefixoPadrao)[0];
 }
 
+/**
+ * Achado 12: patrimônio sugerido conforme o tipo do item. Se a empresa numera por tipo
+ * (E2E-NB-…, E2E-MON-…), um monitor segue a série dos monitores e nunca a dos notebooks;
+ * sem equipamento do mesmo tipo, usa a base comum das séries (ex.: "E2E-"). Série única
+ * (#PAT-…) continua igual a antes.
+ */
+export function proximasTagsDoTipo(ativos: { tag: string; tipo: string }[], quantidade: number, tipo: string, prefixoPadrao = '#PAT-'): string[] {
+  const ler = (tag: string) => /^(.*?)(\d+)\s*$/.exec(tag || '');
+  const comNumero = ativos.flatMap((a) => {
+    const m = ler(a.tag);
+    return m ? [{ tipo: a.tipo, prefixo: m[1] || prefixoPadrao, n: Number(m[2]), digitos: m[2].length }] : [];
+  });
+  const prefixos = new Set(comNumero.map((a) => a.prefixo));
+  const mesmoTipo = tipo ? comNumero.filter((a) => a.tipo === tipo) : [];
+  if (prefixos.size <= 1 || mesmoTipo.length > 0) {
+    const base = mesmoTipo.length > 0 ? mesmoTipo : comNumero;
+    const topo = base.reduce((m, a) => (a.n > m.n ? a : m), { prefixo: prefixoPadrao, n: 0, digitos: 4, tipo: '' });
+    const maior = comNumero.filter((a) => a.prefixo === topo.prefixo).reduce((m, a) => Math.max(m, a.n), 0);
+    return Array.from({ length: Math.max(0, quantidade) }, (_, i) => `${topo.prefixo}${String(maior + 1 + i).padStart(topo.digitos, '0')}`);
+  }
+  // Séries por tipo e nenhum equipamento deste tipo: base comum (parte inicial igual até um separador)
+  const lista = [...prefixos];
+  let comum = lista[0];
+  for (const p of lista) while (!p.startsWith(comum)) comum = comum.slice(0, -1);
+  comum = comum.slice(0, Math.max(comum.lastIndexOf('-'), comum.lastIndexOf('.'), comum.lastIndexOf('/')) + 1) || prefixoPadrao;
+  const maior = comNumero.filter((a) => a.prefixo === comum).reduce((m, a) => Math.max(m, a.n), 0);
+  return Array.from({ length: Math.max(0, quantidade) }, (_, i) => `${comum}${String(maior + 1 + i).padStart(3, '0')}`);
+}
+
 /** N tags seguidas a partir da próxima livre (recebimento de pedido com várias unidades) */
 export function proximasTags(ativos: Pick<Asset, 'tag'>[], quantidade: number, prefixoPadrao = '#PAT-'): string[] {
   let maior = 0;
