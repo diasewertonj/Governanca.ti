@@ -54,23 +54,32 @@ interface ConversaChamadoProps {
   meuId?: string;
   /** A T.I. abre direto nas anotações do atendimento */
   abaInicial?: 'conversa' | 'notas';
+  /** Seção 49: abre o anexo de um passo ou mensagem */
+  onAbrirAnexo?: (caminhoOuUrl: string) => void;
+  /** Seção 49: avisa a aba aberta (a caixa de escrita segue a aba) */
+  onMudarAba?: (aba: 'conversa' | 'notas' | 'historico') => void;
 }
 
 /**
  * Atendimento: a conversa com quem abriu e, para a T.I., as notas internas em
  * aba separada. A descrição não se repete aqui (fica em "Problema relatado").
  */
-export const ConversaChamado: React.FC<ConversaChamadoProps> = ({ ticket, podeVerNotas, meuId, abaInicial }) => {
+export const ConversaChamado: React.FC<ConversaChamadoProps> = ({ ticket, podeVerNotas, meuId, abaInicial, onAbrirAnexo, onMudarAba }) => {
   const [aba, setAba] = useState<AbaAtendimento>(podeVerNotas && abaInicial === 'notas' ? 'notas' : 'conversa');
   const todas = mensagensDaConversa(ticket, podeVerNotas);
   const conversa = todas.filter((m) => !m.ehNotaInterna);
   const notas = todas.filter((m) => m.ehNotaInterna);
   const lista = aba === 'notas' ? notas : conversa;
+  // Seção 49: para a T.I. o passo a passo (notas internas) vem primeiro; a conversa fica ao lado
   const itensAbas: ItemAba<AbaAtendimento>[] = [
-    { id: 'conversa', rotulo: 'Conversa', contador: conversa.length },
-    ...(podeVerNotas ? [{ id: 'notas' as const, rotulo: 'Notas internas', contador: notas.length }] : []),
+    ...(podeVerNotas ? [{ id: 'notas' as const, rotulo: 'Passo a passo', contador: notas.length }] : []),
+    { id: 'conversa', rotulo: podeVerNotas ? 'Conversa com o solicitante' : 'Conversa', contador: conversa.length },
     { id: 'historico', rotulo: 'Histórico' },
   ];
+  const mudarAba = (a: AbaAtendimento) => {
+    setAba(a);
+    onMudarAba?.(a);
+  };
 
   return (
     <section aria-labelledby={`atendimento-${ticket.id}`} className="space-y-3">
@@ -78,7 +87,7 @@ export const ConversaChamado: React.FC<ConversaChamadoProps> = ({ ticket, podeVe
         <h3 id={`atendimento-${ticket.id}`} className="secao-titulo">
           Atendimento
         </h3>
-        <Abas<AbaAtendimento> rotulo="Atendimento" ativa={aba} onMudar={setAba} itens={itensAbas} />
+        <Abas<AbaAtendimento> rotulo="Atendimento" ativa={aba} onMudar={mudarAba} itens={itensAbas} />
       </div>
 
       {/* Fase 10: histórico automático de cada mudança */}
@@ -86,7 +95,7 @@ export const ConversaChamado: React.FC<ConversaChamadoProps> = ({ ticket, podeVe
         <HistoricoChamado ticket={ticket} />
       ) : lista.length === 0 ? (
         <p className="texto-aux">
-          {aba === 'notas' ? 'Nenhuma nota interna.' : 'Ainda sem respostas.'}
+          {aba === 'notas' ? 'Nenhum passo anotado. Anote abaixo o que foi verificado e feito.' : 'Ainda sem respostas.'}
         </p>
       ) : (
         <ol className="space-y-3">
@@ -125,6 +134,16 @@ export const ConversaChamado: React.FC<ConversaChamadoProps> = ({ ticket, podeVe
                     </time>
                   </div>
                   <p className="mt-2 text-slate-800 leading-relaxed whitespace-pre-wrap break-words">{msg.texto}</p>
+                  {msg.anexos && msg.anexos.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {msg.anexos.map((att) => (
+                        <button key={att.id} type="button" onClick={() => onAbrirAnexo?.(att.caminho || att.url)} className="btn btn-sm btn-secundario">
+                          <Paperclip aria-hidden="true" />
+                          <span className="break-all">{att.nome}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </li>
             );

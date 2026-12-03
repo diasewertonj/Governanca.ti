@@ -4,7 +4,8 @@ import { ROTULO_PAPEL } from '../../utils/papeis.ts';
 import { TicketStatus, type TicketPriority } from '../../types/index.ts';
 import { useRecursos } from '../../context/RecursosContext.tsx';
 import { formatDateTime, formatDate, rotuloStatus, rotuloPrioridade } from '../../utils/formatters.ts';
-import { linkTemporarioDb, mensagemDeErro } from '../../services/supabaseDb.ts';
+import { enviarAnexoDb, linkTemporarioDb, mensagemDeErro, removerArquivosDb, TIPOS_ARQUIVO_ACEITOS, validarArquivo } from '../../services/supabaseDb.ts';
+import type { TicketAttachment } from '../../types/index.ts';
 import { AlteracoesChamado } from '../../context/AppContext.tsx';
 import { BarraAlteracoes, confirmarDescarte } from '../comum/BarraAlteracoes.tsx';
 import { useRegistrarPendencias } from '../../hooks/usePendencias.ts';
@@ -18,7 +19,8 @@ import { seloSla, situacaoSla, type EstadoSla } from '../../utils/sla.ts';
 import { PedidoDesligamento } from './PedidoDesligamento.tsx';
 import { CATEGORIAS_CHAMADO, chamadoEncerrado, podeCancelar, rotuloSituacao, ROTULO_AGUARDANDO } from '../../utils/atendimento.ts';
 import type { AguardandoMotivo } from '../../types/index.ts';
-import { ConversaChamado, ProblemaRelatado } from './ConversaChamado.tsx';
+import { ConversaChamado } from './ConversaChamado.tsx';
+import { mensagensDaConversa } from '../../utils/conversa.ts';
 import { RASCUNHO_VAZIO, ROTULO_VINCULO, mudancasVinculos, podeAbrirFicha, type RascunhoVinculos } from '../../utils/vinculos.ts';
 import { tempoRelativo } from '../../utils/notificacoes.ts';
 import { NomePessoa } from './NomeFicha.tsx';
@@ -34,6 +36,7 @@ import {
   UserCheck,
   UserPlus,
   ShieldCheck,
+  Paperclip,
 } from 'lucide-react';
 
 /** Prazo no cabeçalho: texto curto e cor (amarelo vence logo, vermelho atrasado, verde cumprido) */
@@ -76,7 +79,10 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
 
   const [newMessageText, setNewMessageText] = useState('');
   // T.I.: a caixa ao lado é, por padrão, o caderno de anotações do atendimento (nota interna)
-  const [isInternalNote, setIsInternalNote] = useState(false);
+  // Seção 49: a caixa segue a aba aberta (Passo a passo = nota interna; Conversa = resposta)
+  const [modoResposta, setModoResposta] = useState<'passo' | 'resposta' | null>(null);
+  const [anexosNovos, setAnexosNovos] = useState<File[]>([]);
+  const [enviando, setEnviando] = useState(false);
   const [erroArquivo, setErroArquivo] = useState<string | null>(null);
   const [concluindoOffboarding, setConcluindoOffboarding] = useState(false);
   const [resumoOffboarding, setResumoOffboarding] = useState<string | null>(null);
@@ -252,12 +258,38 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
   const usaChecklistLegado =
     ticket.tipo === 'offboarding' && !temChecklistGuiado && (ticket.offboarding?.checklist.length || 0) > 0;
 
-  const handleSendMessage = (e: React.FormEvent) => {
+  const isInternalNote = isTI && (modoResposta ?? 'passo') === 'passo';
+  const escolherArquivos = (lista: FileList | null) => {
+    if (!lista) return;
+    const validos: File[] = [];
+    const erros: string[] = [];
+    for (const arq of Array.from(lista)) {
+      const erro = validarArquivo(arq);
+      if (erro) erros.push(erro);
+      else validos.push(arq);
+    }
+    setErroArquivo(erros.length ? erros.join(' ') : null);
+    setAnexosNovos((a) => [...a, ...validos]);
+  };
+  const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newMessageText.trim()) return;
-
-    addTicketMessage(ticket.id, newMessageText.trim(), isInternalNote);
+    if ((!newMessageText.trim() && anexosNovos.length === 0) || enviando) return;
+    setEnviando(true);
+    const enviados: TicketAttachment[] = [];
+    for (const arq of anexosNovos) {
+      try {
+        enviados.push(await enviarAnexoDb(arq, currentUser?.id));
+      } catch (err) {
+        setErroArquivo(`Não foi possível enviar "${arq.name}": ${mensagemDeErro(err)}.`);
+        await removerArquivosDb(enviados.flatMap((x) => (x.caminho ? [x.caminho] : []))).catch(() => undefined);
+        setEnviando(false);
+        return;
+      }
+    }
+    addTicketMessage(ticket.id, newMessageText.trim() || (enviados.length === 1 ? 'Anexo' : 'Anexos'), isInternalNote, enviados.length ? enviados : undefined);
     setNewMessageText('');
+    setAnexosNovos([]);
+    setEnviando(false);
   };
 
   const handleStatusChange = (newStatus: TicketStatus) => setRascStatus(newStatus);
@@ -316,7 +348,12 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
     return seloSla(sla).toLowerCase();
   })();
 
-  const celulas: { rotulo: string; conteudo: React.ReactNode }[] = [];
+  const mensagensVisiveis = mensagensDaConversa(ticket, isTI);
+  const todosAnexos = [...(ticket.anexos || []), ...mensagensVisiveis.flatMap((m) => m.anexos || [])];
+  const chamadosDoSolicitante = tickets.filter((t) => t.solicitanteId === ticket.solicitanteId).length;
+  const equipamentosDoSolicitante = assets.filter((a) => a.custodianteId === ticket.solicitanteId && a.status === 'em_uso').length;
+  // Seção 49: a célula ganha a cor do alerta (prazo estourado, ninguém atendendo)
+  const celulas: { rotulo: string; conteudo: React.ReactNode; tom?: 'problema' | 'atencao' | 'ok' }[] = [];
   if (!souSolicitante) {
     celulas.push({
       rotulo: 'Solicitante',
@@ -324,12 +361,18 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
         <>
           <NomePessoa id={ticket.solicitanteId} nome={ticket.solicitanteNome} title={ticket.solicitanteEmail} />
           {ticket.solicitanteSetorNome && <span className="block text-xs text-slate-500">{ticket.solicitanteSetorNome}</span>}
+          {isTI && ticket.tipo === 'suporte' && (
+            <span className="block text-xs text-slate-500">
+              {chamadosDoSolicitante} chamado(s) · {equipamentosDoSolicitante} equipamento(s) com ele(a)
+            </span>
+          )}
         </>
       ),
     });
   }
   celulas.push({
     rotulo: 'Técnico',
+    tom: podeAssumir ? 'atencao' : undefined,
     conteudo: tecnicoExibido ? (
       <>
         {rascTecnico !== null ? (
@@ -340,9 +383,7 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
         {rascTecnico !== null && <span className="block text-xs text-slate-500">ao salvar</span>}
       </>
     ) : podeAssumir ? (
-      <button type="button" onClick={assumir} className="link font-semibold">
-        Assumir
-      </button>
+      <span className="font-semibold">Ninguém ainda</span>
     ) : (
       <span className="text-slate-600">{encerrado ? 'Sem técnico' : 'Aguardando técnico'}</span>
     ),
@@ -350,6 +391,7 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
   if (sla && textoPrazo) {
     celulas.push({
       rotulo: isTI ? 'Prazo' : 'Previsão',
+      tom: !isTI ? undefined : sla.solucao.estado === 'atrasado' || sla.solucao.estado === 'fora_do_prazo' ? 'problema' : sla.solucao.estado === 'vence_logo' ? 'atencao' : sla.solucao.estado === 'cumprido' ? 'ok' : undefined,
       conteudo: (
         <span
           title={
@@ -397,59 +439,85 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
   }
   const COLUNAS = ['sm:grid-cols-1', 'sm:grid-cols-1', 'sm:grid-cols-2', 'sm:grid-cols-3', 'sm:grid-cols-4'];
 
-  // Conversa e resposta (seção 19, modelo A: embaixo do problema, na coluna larga)
+  // Seção 49 (modelo C): o trabalho em primeiro plano. Para a T.I., o passo a passo (nota interna)
+  // é a aba e a caixa padrão; anexar e fechar com solução ficam na mesma linha da caixa.
+  const podeFecharAqui = isTI && !encerrado && ticket.tipo === 'suporte';
   const atendimento = (
     <div className="flex min-w-0 flex-col gap-4">
-    <div className="flex-1">
-      {/* Conversa única: a abertura é o 1º item, sem repetir a descrição */}
-      <ConversaChamado ticket={ticket} podeVerNotas={isTI} meuId={currentUser?.id} abaInicial="conversa" />
-    </div>
+      <ConversaChamado
+        ticket={ticket}
+        podeVerNotas={isTI}
+        meuId={currentUser?.id}
+        abaInicial={isTI ? 'notas' : 'conversa'}
+        onAbrirAnexo={abrirAnexo}
+        onMudarAba={(a) => a !== 'historico' && setModoResposta(a === 'notas' ? 'passo' : 'resposta')}
+      />
 
-    {/* Caixa de resposta */}
-    {encerrado ? (
-      <p className="ajuda border-t border-slate-200 pt-4">
-        {ticket.tipo === 'suporte' ? 'Chamado' : 'Processo'} {ticket.status === 'cancelado' ? 'cancelado' : 'encerrado'}: a conversa fica registrada como está.
-        {ticket.tipo !== 'suporte' && ' Se faltou algo, abra um chamado novo.'}
-      </p>
-    ) : (
-      <form onSubmit={handleSendMessage} className="space-y-2 border-t border-slate-200 pt-4">
-        <div className="flex items-center justify-between gap-2">
-          <label htmlFor={`resposta-${ticket.id}`} className="rotulo !mb-0">
-            Responder
-          </label>
-          {isTI && (
-            <label className="flex cursor-pointer items-center gap-2 text-slate-700 select-none">
-              <input
-                type="checkbox"
-                checked={isInternalNote}
-                onChange={(e) => setIsInternalNote(e.target.checked)}
-                className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-              />
-              <Lock className="ico-sm text-slate-500" aria-hidden="true" />
-              <span title="Só a T.I. vê">Nota interna</span>
+      {encerrado ? (
+        <p className="ajuda border-t border-slate-200 pt-4">
+          {ticket.tipo === 'suporte' ? 'Chamado' : 'Processo'} {ticket.status === 'cancelado' ? 'cancelado' : 'encerrado'}: o atendimento fica registrado como está.
+          {ticket.tipo !== 'suporte' && ' Se faltou algo, abra um chamado novo.'}
+        </p>
+      ) : (
+        <form onSubmit={handleSendMessage} className="space-y-2 rounded-xl border border-slate-200 p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label htmlFor={`resposta-${ticket.id}`} className="rotulo !mb-0 flex items-center gap-1.5">
+              {isInternalNote ? (
+                <>
+                  <Lock className="ico-sm" aria-hidden="true" /> Anotar passo <span className="texto-aux font-normal">· só a T.I. vê</span>
+                </>
+              ) : (
+                isTI ? 'Responder ao solicitante' : 'Responder'
+              )}
             </label>
+            {isTI && (
+              <button type="button" onClick={() => setModoResposta(isInternalNote ? 'resposta' : 'passo')} className="btn btn-sm btn-discreto">
+                {isInternalNote ? 'Responder ao solicitante' : 'Anotar passo interno'}
+              </button>
+            )}
+          </div>
+          <textarea
+            id={`resposta-${ticket.id}`}
+            rows={3}
+            value={newMessageText}
+            onChange={(e) => setNewMessageText(e.target.value)}
+            placeholder={isInternalNote ? 'O que foi verificado, testado ou feito…' : 'Escreva uma resposta…'}
+            className="campo"
+          />
+          {anexosNovos.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {anexosNovos.map((arq, i) => (
+                <span key={`${arq.name}-${i}`} className="selo selo-neutro">
+                  <Paperclip aria-hidden="true" /> {arq.name}
+                  <button type="button" aria-label={`Tirar ${arq.name}`} onClick={() => setAnexosNovos((l) => l.filter((_, j) => j !== i))} className="ml-1">
+                    <X className="ico-sm" aria-hidden="true" />
+                  </button>
+                </span>
+              ))}
+            </div>
           )}
-        </div>
-
-        <textarea
-          id={`resposta-${ticket.id}`}
-          rows={3}
-          value={newMessageText}
-          onChange={(e) => setNewMessageText(e.target.value)}
-          placeholder={isInternalNote ? 'Escreva uma nota para a equipe de T.I.…' : 'Escreva uma resposta…'}
-          className="campo"
-        />
-
-        <div className="flex justify-end">
-          <button type="submit" disabled={!newMessageText.trim()} className="btn btn-primario">
-            <Send aria-hidden="true" />
-            {isInternalNote ? 'Salvar nota' : 'Enviar'}
-          </button>
-        </div>
-      </form>
-    )}
+          {erroArquivo && <p className="erro">{erroArquivo}</p>}
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="btn btn-sm btn-secundario cursor-pointer">
+              <Paperclip aria-hidden="true" /> Anexar arquivo
+              <input type="file" multiple accept={TIPOS_ARQUIVO_ACEITOS.join(',')} className="sr-only" onChange={(e) => { escolherArquivos(e.target.files); e.target.value = ''; }} />
+            </label>
+            <span className="flex-1" />
+            <button type="submit" disabled={(!newMessageText.trim() && anexosNovos.length === 0) || enviando} className="btn btn-sm btn-secundario">
+              <Send aria-hidden="true" />
+              {enviando ? 'Enviando…' : isInternalNote ? 'Anotar passo' : 'Enviar'}
+            </button>
+            {podeFecharAqui && (
+              <button type="button" onClick={() => setResolvendo(true)} className="btn btn-sm btn-primario">
+                <CheckCircle2 aria-hidden="true" /> Fechar com solução
+              </button>
+            )}
+          </div>
+        </form>
+      )}
     </div>
   );
+
 
   return (
     <div className={`janela-fundo modal-tela ${nav.topo ? '' : 'hidden'}`}>
@@ -540,6 +608,10 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
           <h2 id={`chamado-titulo-${ticket.id}`} className="tela-titulo mt-1 break-words">
             {ticket.titulo}
           </h2>
+          {/* Seção 49: a descrição logo abaixo do título (era o cartão "Problema relatado") */}
+          {ticket.tipo === 'suporte' && ticket.descricao.trim() && (
+            <p className="mt-1 max-h-32 overflow-y-auto whitespace-pre-wrap break-words leading-relaxed text-slate-700">{ticket.descricao}</p>
+          )}
           <div className="mt-1.5 flex flex-wrap items-center gap-2">
             <span className={SELO_STATUS_CHAMADO[ticket.status]}>{rotuloSituacao(ticket)}</span>
             <span className={SELO_PRIORIDADE_CHAMADO[ticket.prioridade]}>{rotuloPrioridade(ticket.prioridade)}</span>
@@ -603,6 +675,7 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
             {celulas.map((c, i) => (
               <div
                 key={c.rotulo}
+                style={c.tom ? { background: `var(--${c.tom}-fundo)` } : undefined}
                 className={`min-w-0 bg-white px-3 py-2 ${celulas.length % 2 === 1 && i === celulas.length - 1 && celulas.length > 1 ? 'col-span-2 sm:col-span-1' : ''}`}
               >
                 <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{c.rotulo}</p>
@@ -662,12 +735,6 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
                   <option value="solicitante">Resposta do solicitante</option>
                 </select>
               )}
-              {ticket.tipo === 'suporte' && (
-                <button type="button" onClick={() => setResolvendo(true)} className="btn btn-sm btn-primario sm:ml-auto">
-                  <CheckCircle2 aria-hidden="true" />
-                  Registrar solução
-                </button>
-              )}
             </div>
           )}
         </div>
@@ -678,13 +745,6 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
             <div className="min-w-0 space-y-3 p-4 sm:p-6">
               {/* Desligamento: o pedido organizado, com o que está com a pessoa (só leitura) */}
               {ticket.tipo === 'offboarding' && ticket.offboarding && <PedidoDesligamento ticket={ticket} />}
-              {ticket.tipo === 'suporte' && (
-                <ProblemaRelatado
-                  ticket={ticket}
-                  onAbrirAnexo={abrirAnexo}
-                  erroArquivo={erroArquivo}
-                />
-              )}
               {/* A solução (ou o cancelamento) logo depois do problema */}
               {ticket.status === 'resolvido' && ticket.resolucao && <BlocoResolucao ticket={ticket} />}
               {ticket.status === 'cancelado' && ticket.cancelamento && <BlocoCancelamento ticket={ticket} />}
@@ -858,6 +918,22 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
                   onMudar={(campo, valor) => setRascVinculos((r) => ({ ...r, [campo]: valor }))}
                   embutido
                 />
+                {/* Seção 49: todos os anexos do chamado (abertura e passos) num lugar só */}
+                {todosAnexos.length > 0 && (
+                  <section aria-label="Anexos do chamado" className="mt-4 space-y-2 border-t border-slate-200 pt-4">
+                    <h3 className="secao-titulo">Anexos ({todosAnexos.length})</h3>
+                    <ul className="space-y-1">
+                      {todosAnexos.map((att) => (
+                        <li key={att.id}>
+                          <button type="button" onClick={() => void abrirAnexo(att.caminho || att.url)} className="link flex max-w-full items-center gap-1.5 text-left">
+                            <Paperclip className="ico-sm shrink-0" aria-hidden="true" />
+                            <span className="truncate">{att.nome}</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                )}
               </aside>
           </div>
         </div>
