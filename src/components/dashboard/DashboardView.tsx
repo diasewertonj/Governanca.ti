@@ -3,9 +3,11 @@
  * semáforo (só o que pede ação; o que está zerado não aparece), atalhos e, para a
  * T.I., os números do atendimento. Embaixo, os vencimentos e prazos em detalhe.
  */
-import React from 'react';
+import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext.tsx';
-import { formatDate, rotuloStatus } from '../../utils/formatters.ts';
+import { formatDate, isoLocal, rotuloStatus } from '../../utils/formatters.ts';
+import { esperaPorMim } from '../../utils/compras.ts';
+import { useCompras } from '../../context/ComprasContext.tsx';
 import { DIAS_ALERTA_CONTRATO, garantiaEfetiva, situacaoContrato } from '../../utils/contratos.ts';
 import { DIAS_ALERTA_FATURA, resumoFaturasAPagar } from '../../utils/faturas.ts';
 import { listarVencimentos } from '../../utils/financeiro.ts';
@@ -15,7 +17,7 @@ import { VencimentosView } from '../financeiro/FinanceiroViews.tsx';
 import { termoAberto, termoContestadoAberto } from '../../utils/termos.ts';
 import { IndicadoresAtendimento } from './IndicadoresAtendimento.tsx';
 import { CabecalhoTela, Vazio } from '../ui/Tela.tsx';
-import { ArrowLeftRight, ArrowRight, CheckCircle2, ChevronRight, FileSignature, Laptop, LifeBuoy, Plus, Wallet } from 'lucide-react';
+import { ArrowLeftRight, ArrowRight, Bell, CheckCircle2, ChevronRight, FileSignature, Laptop, LifeBuoy, Plus, ShoppingCart, UserCheck, UserX, type LucideIcon } from 'lucide-react';
 
 interface DashboardViewProps {
   onNavigate: (view: string) => void;
@@ -44,10 +46,20 @@ const SELO_STATUS: Record<string, string> = {
   cancelado: 'selo-neutro',
 };
 
+interface Indicador {
+  rotulo: string;
+  valor: string;
+  detalhe: string;
+  cor: string;
+  icone: LucideIcon;
+  vista: string;
+}
+
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
 export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onAbrirChamado }) => {
-  const { assets, tickets, employees, licenses, contratos, faturas, setSelectedTicketIdForDetail, currentRole, terms, abrirFicha } = useApp();
+  const { assets, tickets, employees, licenses, contratos, faturas, setSelectedTicketIdForDetail, currentRole, terms, abrirFicha, currentUser, lembretes } = useApp();
+  const { pedidos } = useCompras();
   const { linhas, estoque } = useRecursos();
   const isTI = currentRole === 'ti_admin' || currentRole === 'ti_suporte';
 
@@ -83,7 +95,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onAbri
   const assentosUsados = ativas.reduce((s, l) => s + l.assentosAlocados, 0);
   const assentosTotais = ativas.reduce((s, l) => s + l.assentosTotais, 0);
 
-  const verVencimentos = () => document.getElementById('vencimentos-prazos')?.scrollIntoView({ behavior: 'smooth' });
+  const [verVenc, setVerVenc] = useState(false);
+  const verVencimentos = () => {
+    setVerVenc(true);
+    setTimeout(() => document.getElementById('vencimentos-prazos')?.scrollIntoView({ behavior: 'smooth' }), 50);
+  };
   const nomeDe = (id: string) => employees.find((e) => e.id === id)?.nome || 'Pessoa';
 
   // Precisa de atenção: só o que pede ação, do mais urgente para o menos
@@ -161,61 +177,52 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onAbri
   atencao.sort((a, b) => ORDEM_TOM[a.tom] - ORDEM_TOM[b.tom]);
   const urgentesAtencao = atencao.filter((a) => a.tom === 'problema').length;
 
-  const indicadores: { rotulo: string; valor: string; detalhe: string; tom: Tom | 'ok'; icone: React.ReactNode; vista: string }[] = [
+  // Seção 49 · Meu dia: no topo, o que pede ação de quem abriu o sistema; depois, a situação geral
+  const hojeIso = isoLocal(new Date());
+  const semResponsavel = abertos.filter((t) => !t.tecnicoResponsavelId);
+  const comigo = abertos.filter((t) => currentUser && t.tecnicoResponsavelId === currentUser.id);
+  const lembretesHoje = lembretes.filter((l) => l.status === 'aberto' && l.venceEm <= hojeIso);
+  const pedidosParaMim = pedidos.filter((p) => esperaPorMim(p, currentRole, currentUser?.id));
+  const processosAbertos = tickets.filter((t) => t.tipo !== 'suporte' && (t.status === 'aberto' || t.status === 'em_andamento' || t.status === 'aguardando_terceiro'));
+
+  const indicadores: Indicador[] = [
+    ...(isTI
+      ? [
+          { rotulo: 'Sem responsável', valor: String(semResponsavel.length), detalhe: 'chamados para assumir', cor: semResponsavel.length ? '#dc2626' : '#64748b', icone: UserX, vista: 'servicedesk' },
+          { rotulo: 'Comigo', valor: String(comigo.length), detalhe: 'chamados que eu atendo', cor: '#2563eb', icone: UserCheck, vista: 'servicedesk' },
+          { rotulo: 'Lembretes de hoje', valor: String(lembretesHoje.length), detalhe: 'vencem hoje ou atrasados', cor: lembretesHoje.length ? '#d97706' : '#64748b', icone: Bell, vista: 'lembretes' },
+        ]
+      : []),
+    ...(pedidosParaMim.length || veContas
+      ? [{ rotulo: 'Pedidos para mim', valor: String(pedidosParaMim.length), detalhe: 'cotar, aprovar, comprar ou receber', cor: '#7c3aed', icone: ShoppingCart, vista: 'pedidos_compra' }]
+      : []),
     {
       rotulo: 'Chamados em aberto',
       valor: String(abertos.length),
-      detalhe: urgentes.length ? plural(urgentes.length, 'crítico', 'críticos') : 'Nenhum crítico',
-      tom: urgentes.length ? 'problema' : 'ok',
-      icone: <LifeBuoy className="ico" />,
+      detalhe: urgentes.length ? plural(urgentes.length, 'crítico', 'críticos') : 'nenhum crítico',
+      cor: urgentes.length ? '#dc2626' : '#0891b2',
+      icone: LifeBuoy,
       vista: 'servicedesk',
     },
-    {
-      rotulo: 'Equipamentos em uso',
-      valor: String(assetsInUse),
-      detalhe: `de ${totalAssets} · ${assetsAvailable} em estoque`,
-      tom: 'ok',
-      icone: <Laptop className="ico" />,
-      vista: 'assets',
-    },
+    { rotulo: 'Admissões e desligamentos', valor: String(processosAbertos.length), detalhe: 'em andamento', cor: '#db2777', icone: ArrowLeftRight, vista: 'rh_processes' },
     {
       rotulo: 'Termos a assinar',
       valor: String(termosAguardando.length),
-      detalhe: [
-        termosAguardando.length ? 'aguardando o colaborador' : '',
-        termosContestados.length ? `${termosContestados.length} contestado(s) — aguardando a T.I.` : '',
-      ]
-        .filter(Boolean)
-        .join(' · ') || 'Tudo assinado',
-      tom: termosAguardando.length || termosContestados.length ? 'atencao' : 'ok',
-      icone: <FileSignature className="ico" />,
+      detalhe: termosContestados.length ? `${termosContestados.length} contestado(s)` : termosAguardando.length ? 'aguardando o colaborador' : 'tudo assinado',
+      cor: termosAguardando.length || termosContestados.length ? '#d97706' : '#64748b',
+      icone: FileSignature,
       vista: 'collaborators',
     },
-    {
-      rotulo: 'Assentos de software',
-      valor: `${assentosUsados}/${assentosTotais}`,
-      detalhe: `${assentosTotais - assentosUsados} livres`,
-      tom: assentosTotais > 0 && assentosUsados >= assentosTotais ? 'atencao' : 'ok',
-      icone: <Wallet className="ico" />,
-      vista: 'softwares',
-    },
+    { rotulo: 'Equipamentos em uso', valor: `${assetsInUse}/${totalAssets}`, detalhe: `${assetsAvailable} em estoque · ${assentosTotais - assentosUsados} assentos livres`, cor: '#ea580c', icone: Laptop, vista: 'assets' },
   ];
 
   const hoje = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
-  const recentes = [...tickets].sort((a, b) => new Date(b.dataCriacao).getTime() - new Date(a.dataCriacao).getTime()).slice(0, 5);
-
-  const atalhos: { rotulo: string; icone: React.ReactNode; onClick: () => void }[] = [
-    ...(isTI
-      ? [
-          { rotulo: 'Equipamentos', icone: <Laptop aria-hidden="true" />, onClick: () => onNavigate('assets') },
-          { rotulo: 'Admissões e desligamentos', icone: <ArrowLeftRight aria-hidden="true" />, onClick: () => onNavigate('rh_processes') },
-        ]
-      : []),
-    { rotulo: 'Chamados', icone: <LifeBuoy aria-hidden="true" />, onClick: () => onNavigate('servicedesk') },
-  ];
+  // Fila de hoje: críticos, depois sem responsável, depois os mais antigos
+  const peso = (t: (typeof tickets)[number]) => (t.prioridade === 'critica' ? 0 : !t.tecnicoResponsavelId ? 1 : 2);
+  const fila = [...abertos].sort((a, b) => peso(a) - peso(b) || new Date(a.dataCriacao).getTime() - new Date(b.dataCriacao).getTime()).slice(0, 6);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <CabecalhoTela
         titulo="Início"
         subtitulo={hoje.charAt(0).toUpperCase() + hoje.slice(1)}
@@ -228,43 +235,23 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onAbri
         }
       />
 
-
-      {/* Indicadores */}
-      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+      {/* Indicadores compactos: cada um leva à tela do assunto */}
+      <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
         {indicadores.map((k) => (
-          <button
-            key={k.rotulo}
-            type="button"
-            onClick={() => onNavigate(k.vista)}
-            className="cartao space-y-2 p-4 text-left transition-colors hover:border-slate-300"
-          >
-            <span className="flex items-center justify-between gap-2">
-              <span className="texto-aux">{k.rotulo}</span>
-              <span className="text-slate-400" aria-hidden="true">
-                {k.icone}
-              </span>
+          <button key={k.rotulo} type="button" onClick={() => onNavigate(k.vista)} className="cartao flex min-w-0 items-center gap-2.5 p-2.5 text-left transition hover:border-blue-300 hover:shadow-md sm:p-3">
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-white sm:h-9 sm:w-9" style={{ background: k.cor }} aria-hidden="true">
+              <k.icone className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
             </span>
-            <span className="numero-kpi block">{k.valor}</span>
-            <span className="texto-aux flex items-center gap-2">
-              <span className={`semaforo semaforo-${k.tom}`} aria-hidden="true" />
-              {k.detalhe}
+            <span className="min-w-0">
+              <span className="block texto-aux leading-tight">{k.rotulo}</span>
+              <span className="block text-lg font-semibold leading-tight" style={{ color: 'var(--cor-texto-forte)' }}>{k.valor}</span>
+              <span className="hidden truncate texto-aux sm:block">{k.detalhe}</span>
             </span>
           </button>
         ))}
       </div>
 
-      {/* Atalhos em uma faixa (Seção 19: sem coluna alta ao lado da lista) */}
-      <nav aria-label="Atalhos" className="flex flex-wrap gap-2">
-        {atalhos.map((a) => (
-          <button key={a.rotulo} type="button" onClick={a.onClick} className="btn btn-secundario">
-            {a.icone}
-            {a.rotulo}
-          </button>
-        ))}
-      </nav>
-
-      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
-        {/* Precisa de atenção: a linha inteira leva à tela; cada item citado abre a ficha dele */}
+      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">        {/* Precisa de atenção: a linha inteira leva à tela; cada item citado abre a ficha dele */}
         <section className="cartao min-w-0" aria-labelledby="inicio-atencao">
           <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-4 py-3">
             <h2 id="inicio-atencao" className="secao-titulo">
@@ -319,16 +306,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onAbri
         <section className="cartao min-w-0" aria-labelledby="inicio-recentes">
           <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-4 py-3">
             <h2 id="inicio-recentes" className="secao-titulo">
-              Chamados recentes
+              Fila de hoje
             </h2>
             <button type="button" onClick={() => onNavigate('servicedesk')} className="btn btn-sm btn-discreto">
               Ver todos <ArrowRight aria-hidden="true" />
             </button>
           </div>
-          {recentes.length === 0 ? (
+          {fila.length === 0 ? (
             <div className="p-4">
               <Vazio
-                titulo="Nenhum chamado ainda"
+                titulo="Nenhum chamado em aberto"
                 acao={
                   onAbrirChamado && (
                     <button type="button" onClick={onAbrirChamado} className="btn btn-sm btn-primario">
@@ -340,16 +327,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onAbri
             </div>
           ) : (
             <ul className="divide-y divide-slate-100">
-              {recentes.map((t) => (
+              {fila.map((t) => (
                 <li key={t.id}>
                   <button type="button" onClick={() => setSelectedTicketIdForDetail(t.id)} className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-slate-50">
                     <span className="min-w-0 flex-1">
                       <span className="line-clamp-2 block break-words font-semibold text-slate-900">{t.titulo}</span>
                       <span className="texto-aux block truncate">
-                        <span className="font-mono">{t.codigo}</span> · {t.solicitanteNome} · <span className="num">{formatDate(t.dataCriacao)}</span>
+                        <span className="font-mono">{t.codigo}</span> · {t.solicitanteNome} · aberto em <span className="num">{formatDate(t.dataCriacao)}</span>{t.tecnicoResponsavelNome ? ` · ${t.tecnicoResponsavelNome}` : ''}
                       </span>
                     </span>
-                    <span className={`selo ${SELO_STATUS[t.status] || 'selo-ok'}`}>{rotuloStatus(t.status)}</span>
+                    <span className={`selo ${t.prioridade === 'critica' ? 'selo-problema' : !t.tecnicoResponsavelId ? 'selo-atencao' : SELO_STATUS[t.status] || 'selo-ok'}`}>
+                      {t.prioridade === 'critica' ? 'Crítico' : !t.tecnicoResponsavelId ? 'Sem responsável' : rotuloStatus(t.status)}
+                    </span>
                   </button>
                 </li>
               ))}
@@ -358,13 +347,29 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onAbri
         </section>
       </div>
 
-      {/* Fase 10 C1: prazos, médias e rankings do atendimento (só a T.I.) */}
-      {isTI && <IndicadoresAtendimento />}
-
-      {/* Vencimentos e prazos em detalhe (ex-menu Vencimentos) */}
-      <section id="vencimentos-prazos" className="scroll-mt-20">
-        <VencimentosView noInicio />
-      </section>
+      {/* Seção 49: médias e rankings e a lista completa de prazos abrem sob demanda (não repetem o topo) */}
+      {isTI && (
+        <details className="cartao group">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 [&::-webkit-details-marker]:hidden">
+            <span className="secao-titulo">Atendimento · médias e rankings</span>
+            <ChevronRight className="ico-sm transition group-open:rotate-90" aria-hidden="true" />
+          </summary>
+          <div className="border-t border-slate-200 p-1">
+            <IndicadoresAtendimento />
+          </div>
+        </details>
+      )}
+      <details id="vencimentos-prazos" className="cartao group scroll-mt-20" open={verVenc} onToggle={(e) => setVerVenc((e.target as HTMLDetailsElement).open)}>
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 [&::-webkit-details-marker]:hidden">
+          <span className="secao-titulo">Todos os vencimentos e prazos</span>
+          <ChevronRight className="ico-sm transition group-open:rotate-90" aria-hidden="true" />
+        </summary>
+        {verVenc && (
+          <div className="border-t border-slate-200 p-2">
+            <VencimentosView noInicio />
+          </div>
+        )}
+      </details>
     </div>
   );
 };
