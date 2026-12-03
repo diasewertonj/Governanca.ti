@@ -424,6 +424,17 @@
   .grade-numeros > * {
     @apply h-full;
   }
+  /* Seção 50: dados em linhas (rótulo e valor) bem juntos, sem vão entre colunas */
+  .grade-dados {
+    @apply grid gap-x-6 gap-y-1.5;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  }
+  /* Seção 50: cartões de informação das fichas (topo do chamado, equipamento, pedido…);
+     as colunas seguem a largura da janela, não a da tela */
+  .grade-info {
+    @apply grid gap-2;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12.5rem), 1fr));
+  }
   /* Nos filtros, seletores e datas têm a largura do conteúdo (a busca tem largura própria) */
   .barra-filtros select.campo,
   .barra-filtros input.campo:not([type='search']) {

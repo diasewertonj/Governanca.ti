@@ -19,6 +19,8 @@ import { BlocoCancelamento, FormCancelamento } from '../servicedesk/AtendimentoC
 import { SELO_STATUS_CHAMADO } from '../servicedesk/SeloSla.tsx';
 import { imprimirRelatorio } from '../servicedesk/relatorioChamado.ts';
 import { Vazio } from '../ui/Tela.tsx';
+import { CartaoInfo, GradeInfo } from '../ui/CartaoInfo.tsx';
+import { IconeDado } from '../ui/iconesDado.ts';
 import { confirmar } from '../ui/dialogo.tsx';
 import { ROTULO_PAPEL } from '../../utils/papeis.ts';
 
@@ -26,10 +28,13 @@ const PAPEL: Record<string, string> = ROTULO_PAPEL;
 
 /** Linha "rótulo à esquerda, valor à direita" */
 const Linha: React.FC<{ rotulo: string; children: React.ReactNode }> = ({ rotulo, children }) => (
-  <div className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-2">
-    <span className="texto-aux">{rotulo}</span>
-    <span className="break-words text-slate-900">{children}</span>
-  </div>
+    <div className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-2">
+      <span className="texto-aux inline-flex items-center gap-1.5">
+        <IconeDado rotulo={rotulo} />
+        {rotulo}
+      </span>
+      <span className="break-words text-slate-900">{children}</span>
+    </div>
 );
 
 /** emJanela: o processo está na janela própria do navegador (seção 19) — Voltar vira Fechar janela */
@@ -164,13 +169,20 @@ export const TelaProcesso: React.FC<{ chamadoId: string; onVoltar: () => void; e
               nomePessoa
             )}
           </h2>
-          <p className="tela-subtitulo">
-            {[colab?.cargo || ticket.onboarding?.cargo, setor, data ? `${ehOnb ? 'início' : 'último dia'} ${formatDate(data)}` : '']
-              .filter(Boolean)
-              .join(' · ')}
-            {' · '}pedido por {ticket.solicitanteNome} em {formatDateTime(ticket.dataCriacao)}
-          </p>
         </div>
+        {/* Seção 50: cargo, data, setor, técnico e pedido em cartões (mesmo padrão do topo do chamado) */}
+        <GradeInfo>
+          <CartaoInfo rotulo="Cargo">{colab?.cargo || ticket.onboarding?.cargo || 'Não informado'}</CartaoInfo>
+          {data && <CartaoInfo rotulo={ehOnb ? 'Início' : 'Último dia'}>{formatDate(data)}</CartaoInfo>}
+          {setor && <CartaoInfo rotulo="Setor">{setor}</CartaoInfo>}
+          <CartaoInfo rotulo="Técnico" tom={ticket.tecnicoResponsavelNome || encerrado ? undefined : 'atencao'}>
+            {ticket.tecnicoResponsavelNome || 'Ninguém ainda'}
+          </CartaoInfo>
+          <CartaoInfo rotulo="Solicitante">
+            {ticket.solicitanteNome}
+            <span className="block texto-aux font-normal">{formatDateTime(ticket.dataCriacao)}</span>
+          </CartaoInfo>
+        </GradeInfo>
         {/* O andamento (barra e contagem) fica só no checklist; aqui, o próximo agendado */}
         {itens.length > 0 && proximo?.lembreteEm && !encerrado && (
           <p className="texto-aux inline-flex items-center gap-2">
@@ -222,7 +234,6 @@ export const TelaProcesso: React.FC<{ chamadoId: string; onVoltar: () => void; e
             </button>
           </div>
         )}
-        {!isTI && <p className="texto-aux">Técnico: {ticket.tecnicoResponsavelNome || 'não atribuído'}</p>}
       </section>
 
       {ticket.status === 'cancelado' && ticket.cancelamento && <BlocoCancelamento ticket={ticket} />}

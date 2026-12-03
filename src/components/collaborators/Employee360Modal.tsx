@@ -21,6 +21,7 @@ import { ROTULO_PAPEL } from '../../utils/conversa.ts';
 import { baixarExcelColaborador, imprimirRelatorioColaborador, type DadosRelatorioColaborador } from './relatorioColaborador.ts';
 import { avisar, confirmar } from '../ui/dialogo.tsx';
 import { Janela, DadoLinha } from '../ui/Janela.tsx';
+import { CartaoInfo, GradeInfo } from '../ui/CartaoInfo.tsx';
 import { CartaoItem, iconeDoAcessorio, iconeDoAtivo } from '../comum/ItemPatrimonio.tsx';
 import { Abas, type ItemAba } from '../ui/Abas.tsx';
 import { Vazio } from '../ui/Tela.tsx';
@@ -575,6 +576,31 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
         <div role="tabpanel" aria-label="Visão geral" className={painel('visao')}>
           {avisoTermo}
           {/* Seção 24: quem é, onde está na estrutura, o que está com a pessoa e quanto custa, numa tela só */}
+          {/* Seção 50: o principal em cartões (mesmo padrão do topo do chamado) */}
+          <GradeInfo className="mb-4">
+            <CartaoInfo rotulo="Gestor">
+              {manager ? (podeAbrirGestor ? nomePessoa(manager.id, manager.nome) : manager.nome) : 'Diretoria / sem gestor'}
+            </CartaoInfo>
+            <CartaoInfo rotulo="Setor">
+              {department ? department.nome : 'Sem setor'}
+              {responsavelDep && responsavelDep.id !== employee.id && (
+                <span className="block texto-aux font-normal">responsável {nomePessoa(responsavelDep.id, responsavelDep.nome)}</span>
+              )}
+              {responsavelDep?.id === employee.id && <span className="block texto-aux font-normal">responsável pelo setor</span>}
+            </CartaoInfo>
+            {employee.dataAdmissao && (
+              <CartaoInfo rotulo="Data de admissão">
+                {formatDate(employee.dataAdmissao)}
+                {casa && <span className="block texto-aux font-normal">{casa} de casa</span>}
+              </CartaoInfo>
+            )}
+            <CartaoInfo rotulo="Equipamentos e licenças">
+              <button type="button" onClick={() => setAba('inventario')} className="link text-left">
+                {currentAssets.length} equipamento(s) · {assignedLicenses.length} licença(s)
+              </button>
+            </CartaoInfo>
+            {custo && <CartaoInfo rotulo="Custo por mês">{brl(custo.mensalTotal)}</CartaoInfo>}
+          </GradeInfo>
           <div className="grid items-start gap-4 lg:grid-cols-2">
           {/* Cargo, setor, matrícula e situação já estão no cabeçalho */}
           <section className="cartao space-y-3 p-4">
@@ -584,14 +610,6 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
                 <span className="break-all">{employee.email}</span>
               </DadoLinha>
               <DadoLinha rotulo="Telefone / ramal">{employee.telefone || null}</DadoLinha>
-              <DadoLinha rotulo="Admissão">
-                {employee.dataAdmissao ? (
-                  <>
-                    <span className="num">{formatDate(employee.dataAdmissao)}</span>
-                    {casa && <span className="texto-aux"> · {casa} de casa</span>}
-                  </>
-                ) : null}
-              </DadoLinha>
               {employee.role && <DadoLinha rotulo="Perfil de acesso">{ROTULO_PAPEL[employee.role]}</DadoLinha>}
             </dl>
           </section>
@@ -599,27 +617,6 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
           <section className="cartao space-y-3 p-4">
             <h3 className="secao-titulo">Estrutura</h3>
             <dl className="grid gap-y-1">
-              <DadoLinha rotulo="Setor">
-                {department ? (
-                  <>
-                    {department.nome}
-                    {responsavelDep && responsavelDep.id !== employee.id && <span className="texto-aux"> · responsável </span>}
-                    {responsavelDep && responsavelDep.id !== employee.id && nomePessoa(responsavelDep.id, responsavelDep.nome)}
-                    {responsavelDep?.id === employee.id && <span className="selo selo-info ml-2">Responsável</span>}
-                  </>
-                ) : null}
-              </DadoLinha>
-              <DadoLinha rotulo="Gestor">
-                {manager ? (
-                  podeAbrirGestor ? (
-                    nomePessoa(manager.id, manager.nome)
-                  ) : (
-                    manager.nome
-                  )
-                ) : (
-                  <span className="text-slate-600">Diretoria / sem gestor</span>
-                )}
-              </DadoLinha>
               <DadoLinha rotulo={`Equipe que lidera${equipe.length ? ` (${equipe.length})` : ''}`}>
                 {equipe.length ? (
                   <span className="flex flex-wrap gap-x-1">

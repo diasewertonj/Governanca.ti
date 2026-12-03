@@ -42,6 +42,7 @@ import { ContratoPorId } from '../financeiro/FinanceiroViews.tsx';
 import { Janela, Dado } from '../ui/Janela.tsx';
 import { Abas, type ItemAba } from '../ui/Abas.tsx';
 import { Vazio } from '../ui/Tela.tsx';
+import { CartaoInfo, GradeInfo } from '../ui/CartaoInfo.tsx';
 import type { Asset, AssetCategory, AssetStatus } from '../../types/index.ts';
 
 interface Asset360ModalProps {
@@ -440,6 +441,22 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
             </div>
           )}
 
+          {/* Seção 50: o principal em cartões (mesmo padrão do topo do chamado) */}
+          <GradeInfo>
+            <CartaoInfo rotulo="Com quem está" icone={currentCustodian ? undefined : Package}>
+              {currentCustodian ? pessoa(currentCustodian.id, currentCustodian.nome) : 'Em estoque'}
+              {currentCustodian?.cargo && <span className="block texto-aux font-normal">{currentCustodian.cargo}</span>}
+            </CartaoInfo>
+            <CartaoInfo rotulo="Local">
+              {[department?.nome, asset.localizacaoFisica].filter(Boolean).join(' · ') || 'Sem local informado'}
+            </CartaoInfo>
+            <CartaoInfo rotulo="Garantia até" tom={warranty.status === 'expirada' ? 'problema' : warranty.status === 'expirando' ? 'atencao' : undefined}>
+              {warranty.fim || asset.fiscal?.dataGarantia ? formatDate(warranty.fim || asset.fiscal?.dataGarantia) : 'Sem garantia informada'}
+              <span className="block texto-aux font-normal">{textoGarantia}</span>
+            </CartaoInfo>
+            {isTI && <CartaoInfo rotulo="Valor de compra">{formatCurrency(asset.fiscal?.valorCompra || 0)}</CartaoInfo>}
+          </GradeInfo>
+
           <section className="cartao space-y-3 p-4">
             <h3 className="secao-titulo">Dados do equipamento</h3>
             <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -463,11 +480,6 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
                   <span className="font-mono break-all">{imei}</span>
                 </Dado>
               )}
-              <Dado rotulo="Com quem está">
-                {currentCustodian ? pessoa(currentCustodian.id, currentCustodian.nome) : 'Em estoque'}
-              </Dado>
-              <Dado rotulo="Setor">{department?.nome || '—'}</Dado>
-              <Dado rotulo="Localização">{asset.localizacaoFisica || '—'}</Dado>
               <Dado rotulo="Categoria">
                 <span className="capitalize">{asset.categoria}</span>
               </Dado>
@@ -584,13 +596,7 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
             <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               {isTI && <Dado rotulo="Nota fiscal">Nº {asset.fiscal?.numeroNF || 'S/N'}</Dado>}
               <Dado rotulo="Fornecedor">{nomeFornecedor || '—'}</Dado>
-              {isTI && (
-                <Dado rotulo="Valor">
-                  <span className="num">{formatCurrency(asset.fiscal?.valorCompra || 0)}</span>
-                </Dado>
-              )}
               <Dado rotulo="Data de compra">{formatDate(asset.fiscal?.dataAquisicao)}</Dado>
-              <Dado rotulo="Garantia até">{formatDate(warranty.fim || asset.fiscal?.dataGarantia)}</Dado>
               {asset.fiscal?.suporteContato && <Dado rotulo="Suporte do fabricante">{asset.fiscal.suporteContato}</Dado>}
             </dl>
             {asset.fiscal?.chaveAcesso44 && (

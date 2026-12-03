@@ -1,5 +1,6 @@
 import React from 'react';
-import { Clock } from 'lucide-react';
+import { AlarmClock, CheckCircle2, Clock, LifeBuoy, MessageSquare, RotateCcw, Star, Wrench, type LucideIcon } from 'lucide-react';
+import { Numero } from '../gestao/pecas.tsx';
 import { useApp } from '../../context/AppContext.tsx';
 import { indicadoresAtendimento, JANELA_DIAS } from '../../utils/indicadores.ts';
 import { duracaoUtil } from '../../utils/sla.ts';
@@ -12,20 +13,20 @@ export const IndicadoresAtendimento: React.FC = () => {
   // Seção 19: sem chamados encerrados no período não há média para mostrar
   const traco = 'Sem dados';
 
-  const cartoes: { rotulo: string; valor: string; destaque?: string }[] = [
-    { rotulo: 'Em atendimento', valor: String(i.abertos) },
-    { rotulo: 'Atrasados', valor: String(i.atrasados), destaque: i.atrasados ? 'text-red-700' : undefined },
-    { rotulo: 'Encerrados no mês', valor: String(i.encerradosNoMes) },
-    { rotulo: 'No prazo', valor: i.pctNoPrazo === undefined ? traco : `${i.pctNoPrazo}%` },
-    { rotulo: '1ª resposta (média)', valor: i.mediaPrimeiraRespostaMin === undefined ? traco : duracaoUtil(i.mediaPrimeiraRespostaMin) },
-    { rotulo: 'Solução (média)', valor: i.mediaSolucaoMin === undefined ? traco : duracaoUtil(i.mediaSolucaoMin) },
+  const cartoes: { rotulo: string; valor: string; icone: LucideIcon; tom?: 'problema' }[] = [
+    { rotulo: 'Em atendimento', valor: String(i.abertos), icone: LifeBuoy },
+    { rotulo: 'Atrasados', valor: String(i.atrasados), icone: AlarmClock, tom: i.atrasados ? 'problema' : undefined },
+    { rotulo: 'Encerrados no mês', valor: String(i.encerradosNoMes), icone: CheckCircle2 },
+    { rotulo: 'No prazo', valor: i.pctNoPrazo === undefined ? traco : `${i.pctNoPrazo}%`, icone: Clock },
+    { rotulo: '1ª resposta (média)', valor: i.mediaPrimeiraRespostaMin === undefined ? traco : duracaoUtil(i.mediaPrimeiraRespostaMin), icone: MessageSquare },
+    { rotulo: 'Solução (média)', valor: i.mediaSolucaoMin === undefined ? traco : duracaoUtil(i.mediaSolucaoMin), icone: Wrench },
     {
       rotulo: `Avaliação (${i.avaliacoes})`,
       valor: i.avaliacaoMedia === undefined ? traco : `${String(Math.round(i.avaliacaoMedia * 10) / 10).replace('.', ',')} de 5`,
+      icone: Star,
     },
-    { rotulo: 'Reabertos', valor: String(i.reabertos) },
+    { rotulo: 'Reabertos', valor: String(i.reabertos), icone: RotateCcw },
   ];
-
   return (
     <section aria-labelledby="indicadores-atendimento" className="cartao p-4 space-y-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -36,15 +37,12 @@ export const IndicadoresAtendimento: React.FC = () => {
         <span className="texto-aux">Chamados de suporte · médias e rankings dos últimos {JANELA_DIAS} dias · horas úteis</span>
       </div>
 
-      <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      {/* Seção 50: mesmos cartões compactos do Início */}
+      <div className="grade-numeros">
         {cartoes.map((c) => (
-          <div key={c.rotulo} className="rounded-lg border border-slate-200 bg-slate-50/60 p-3">
-            <dt className="texto-aux">{c.rotulo}</dt>
-            <dd className={`mt-0.5 text-lg font-semibold ${c.destaque || 'text-slate-900'}`}>{c.valor}</dd>
-          </div>
+          <Numero key={c.rotulo} rotulo={c.rotulo} valor={c.valor} icone={c.icone} tom={c.tom} />
         ))}
-      </dl>
-
+      </div>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
           <h4 className="font-semibold text-slate-700 mb-2">Causas mais comuns</h4>

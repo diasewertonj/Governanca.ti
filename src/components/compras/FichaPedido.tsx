@@ -41,6 +41,7 @@ import {
 import { SISTEMAS_OPERACIONAIS, ehSmartphone, fabricantesDaCategoria, garantiaSugerida, serieOpcional, soSugerido } from '../../utils/especificacoes.ts';
 import { formatDate } from '../../utils/formatters.ts';
 import { Dado, DadoLinha, Janela } from '../ui/Janela.tsx';
+import { CartaoInfo, GradeInfo } from '../ui/CartaoInfo.tsx';
 import { CampoMoeda } from '../ui/Campos.tsx';
 import { confirmar, pedirTexto } from '../ui/dialogo.tsx';
 import { AbrirArquivo } from '../comum/AbrirArquivo.tsx';
@@ -252,6 +253,27 @@ export const FichaPedido: React.FC<{ pedidoId: string; onClose: () => void }> = 
             </p>
           )}
 
+          {/* Seção 50: quem pediu, valor, aprovação e prazo em cartões (mesmo padrão do topo do chamado) */}
+          <GradeInfo>
+            <CartaoInfo rotulo="Solicitante">
+              {nome(p.solicitanteId, p.solicitanteNome)}
+              <span className="block texto-aux font-normal">pedido em {formatDate(p.criadoEm.slice(0, 10))}</span>
+            </CartaoInfo>
+            {valor !== undefined && valor > 0 && (
+              <CartaoInfo rotulo={p.valorFinal != null ? 'Valor final' : p.cotacoes.some((c) => c.vencedora) ? 'Valor' : 'Valor estimado'}>{brl(valor)}</CartaoInfo>
+            )}
+            {(p.aprovadorId || p.aprovadorNome) && (
+              <CartaoInfo rotulo="Aprovado por">
+                {nome(p.aprovadorId, p.aprovadorNome)}
+                <span className="block texto-aux font-normal">
+                  {[p.aprovacaoForma && ROTULO_FORMA_APROVACAO[p.aprovacaoForma], p.aprovadoEm && formatDate(p.aprovadoEm.slice(0, 10))].filter(Boolean).join(' · ')}
+                  {p.aprovadoPor && p.aprovadoPor !== p.aprovadorId ? ` (registrado por ${nome(p.aprovadoPor)})` : ''}
+                </span>
+              </CartaoInfo>
+            )}
+            {p.colaboradorDestinoId && <CartaoInfo rotulo="Para quem">{nome(p.colaboradorDestinoId, p.destinoNome)}</CartaoInfo>}
+            {p.necessarioEm && <CartaoInfo rotulo="Precisa até">{formatDate(p.necessarioEm)}</CartaoInfo>}
+          </GradeInfo>
           {/* Seção 19: resumo compacto — finalidade em destaque, dados em linhas "rótulo valor", vazios escondidos */}
           <section className="cartao space-y-3 p-4">
             <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
@@ -263,31 +285,12 @@ export const FichaPedido: React.FC<{ pedidoId: string; onClose: () => void }> = 
                   </p>
                 )}
               </div>
-              {valor !== undefined && valor > 0 && (
-                <div className="text-right">
-                  <p className="texto-aux">{p.valorFinal != null ? 'Valor final' : p.cotacoes.some((c) => c.vencedora) ? 'Valor' : 'Valor estimado'}</p>
-                  <p className="num text-base font-semibold text-slate-900">{brl(valor)}</p>
-                </div>
-              )}
             </div>
-            <dl className="grid gap-x-6 gap-y-1 border-t border-slate-100 pt-3 sm:grid-cols-2 xl:grid-cols-3">
-              <DadoLinha rotulo="Pedido por">
-                {nome(p.solicitanteId, p.solicitanteNome)} · <span className="num">{formatDate(p.criadoEm.slice(0, 10))}</span>
-              </DadoLinha>
+            <dl className="grade-dados border-t border-slate-100 pt-3">
               <DadoLinha rotulo="Tipo">{p.tipoPedido === 'outros' ? 'Outros (Compras cota)' : 'De T.I. (a T.I. cota)'}</DadoLinha>
               <DadoLinha rotulo="Categoria">{ROTULO_CATEGORIA[p.categoria]}</DadoLinha>
               <DadoLinha rotulo="Setor">{p.area || 'Sem setor'}</DadoLinha>
               <DadoLinha rotulo="Gestor">{p.gestorId ? nome(p.gestorId, p.gestorNome) : null}</DadoLinha>
-              {(p.aprovadorId || p.aprovadorNome) && (
-                <DadoLinha rotulo="Aprovado por">
-                  {nome(p.aprovadorId, p.aprovadorNome)}
-                  {p.aprovacaoForma ? ` · ${ROTULO_FORMA_APROVACAO[p.aprovacaoForma]}` : ''}
-                  {p.aprovadoEm ? ` · ${formatDate(p.aprovadoEm.slice(0, 10))}` : ''}
-                  {p.aprovadoPor && p.aprovadoPor !== p.aprovadorId ? ` (registrado por ${nome(p.aprovadoPor)})` : ''}
-                </DadoLinha>
-              )}
-              <DadoLinha rotulo="Para quem">{p.colaboradorDestinoId ? nome(p.colaboradorDestinoId, p.destinoNome) : null}</DadoLinha>
-              <DadoLinha rotulo="Precisa até">{p.necessarioEm ? <span className="num">{formatDate(p.necessarioEm)}</span> : null}</DadoLinha>
               <DadoLinha rotulo="Admissão">
                 {admissao ? (
                   <button type="button" className="link text-left" onClick={() => setSelectedTicketIdForDetail(admissao.id)}>
@@ -428,7 +431,7 @@ export const FichaPedido: React.FC<{ pedidoId: string; onClose: () => void }> = 
           {(p.status === 'comprado' || p.status === 'recebido') && !p.semValores && (
             <section className="cartao space-y-2 p-4">
               <h3 className="secao-titulo">Compra</h3>
-              <dl className="grid gap-x-6 gap-y-1 sm:grid-cols-2 xl:grid-cols-3">
+              <dl className="grade-dados">
                 <DadoLinha rotulo="Fornecedor">
                   {p.lojaCompra ? (
                     `${p.lojaCompra} (fora do cadastro)`
