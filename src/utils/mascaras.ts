@@ -145,8 +145,8 @@ export const MASCARAS: Record<TipoMascara, DefMascara> = {
     aceita: /^[0-9A-Za-z.\-/\s]*$/,
     aviso: (v) => {
       const n = cnpjBruto(v).length;
-      if (n !== 14) return `CNPJ tem 14 caracteres${faltam(n, 14)}. Confira; dá para salvar assim mesmo.`;
-      return cnpjValido(v) ? null : 'Os dígitos verificadores do CNPJ não conferem. Confira; dá para salvar assim mesmo.';
+      if (n !== 14) return `CNPJ tem 14 caracteres${faltam(n, 14)}. Confira.`;
+      return cnpjValido(v) ? null : 'Os dígitos verificadores do CNPJ não conferem. Confira.';
     },
     inputMode: 'text',
     placeholder: '00.000.000/0000-00',
