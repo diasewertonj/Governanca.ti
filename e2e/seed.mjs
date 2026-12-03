@@ -74,6 +74,7 @@ insert into public.ativos (id, tag, nome, categoria, marca, modelo, serial_numbe
   ('ast-nb-1', 'E2E-NB-001', 'Notebook Dell Latitude 5440', 'hardware', 'Dell', 'Latitude 5440', 'E2ESN0001', 'disponivel', 'Estoque T.I.', 'emp-0001'),
   ('ast-nb-2', 'E2E-NB-002', 'Notebook Dell Latitude 5440', 'hardware', 'Dell', 'Latitude 5440', 'E2ESN0002', 'disponivel', 'Estoque T.I.', 'emp-0001'),
   ('ast-nb-3', 'E2E-NB-003', 'Notebook Dell Latitude 5440', 'hardware', 'Dell', 'Latitude 5440', 'E2ESN0003', 'em_uso', 'Comercial', 'emp-0001'),
+  ('ast-nb-5', 'E2E-NB-005', 'Notebook Dell Latitude 5440', 'hardware', 'Dell', 'Latitude 5440', 'E2ESN0005', 'disponivel', 'Estoque T.I.', 'emp-0001'),
   ('ast-mon-1', 'E2E-MON-001', 'Monitor Dell 24', 'periferico', 'Dell', 'P2422H', 'E2ESN0101', 'disponivel', 'Estoque T.I.', 'emp-0001');
 update public.ativos set custodiante_id = 'e2e-colab' where id = 'ast-nb-3';
 
