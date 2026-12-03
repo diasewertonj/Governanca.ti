@@ -200,7 +200,7 @@ const MODULOS: { icone: React.ReactNode; titulo: string; texto: string }[] = [
 const PASSOS: { icone: React.ReactNode; titulo: string; texto: string }[] = [
   { icone: <Upload />, titulo: 'Traga o que já existe', texto: 'Importe as licenças do Microsoft 365 e do Google e cadastre fornecedores, contratos e equipamentos com atalhos.' },
   { icone: <Users />, titulo: 'Ligue às pessoas', texto: 'Entregue equipamentos, atribua licenças e linhas pela ficha de cada pessoa, com termo e histórico.' },
-  { icone: <Sparkles />, titulo: 'Deixe o sistema avisar', texto: 'Faturas, vencimentos, prazos de chamado e pendências chegam sozinhos, com o custo de cada coisa.' },
+  { icone: <Sparkles />, titulo: 'Deixe o sistema avisar', texto: 'Faturas, vencimentos, prazos de chamado e pendências aparecem como aviso no sistema, com o custo de cada coisa.' },
 ];
 
 const Contato: React.FC = () => {
@@ -471,8 +471,8 @@ export const Landing: React.FC = () => {
                 Tudo o que a T.I. entrega, paga e controla, <span className="texto-degrade">num só lugar.</span>
               </h1>
               <p className="mt-5 max-w-xl text-lg text-slate-600 dark:text-slate-300">
-                Inventário, licenças, contratos, chamados e o ciclo do colaborador ligados entre si — do pedido de compra à devolução do notebook, com o custo de
-                cada passo.
+                Para a T.I. interna e para quem presta serviço de T.I. a várias empresas: inventário, licenças, contratos, chamados e o ciclo do colaborador ligados
+                entre si, do pedido de compra à devolução do notebook, com o custo de cada passo.
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
                 <a
@@ -601,18 +601,45 @@ export const Landing: React.FC = () => {
         {/* Para quem */}
         <section className="relative border-y border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-900/50">
           <div className="textura-pontos absolute inset-0 opacity-60" aria-hidden="true" />
-          <div className="relative mx-auto grid max-w-6xl grid-cols-1 gap-5 px-4 py-16 md:grid-cols-2">
-            <div className="revelar cartao-luz rounded-2xl border border-slate-200 bg-white p-7 dark:border-slate-800 dark:bg-slate-900">
-              <Building2 className="h-7 w-7 text-blue-600 dark:text-blue-400" />
-              <h3 className="mt-4 text-xl font-semibold text-slate-900 dark:text-white">Empresas com T.I. própria</h3>
-              <p className="mt-2 text-slate-600 dark:text-slate-400">
-                Controle do que a empresa tem, paga e entrega a cada pessoa, com o RH e Compras no mesmo fluxo e cada perfil vendo só o que precisa.
-              </p>
+          <div className="relative mx-auto max-w-6xl px-4 py-16">
+            <div className="revelar">
+              <h2 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl dark:text-white">Feito para quem cuida da T.I. de verdade</h2>
+              <p className="mt-3 max-w-2xl text-lg text-slate-600 dark:text-slate-300">Da equipe de uma pessoa só à prestadora que atende dezenas de clientes.</p>
             </div>
-            <div className="revelar cartao-luz rounded-2xl border border-slate-200 bg-white p-7 dark:border-slate-800 dark:bg-slate-900">
-              <Users className="h-7 w-7 text-teal-600 dark:text-teal-400" />
-              <h3 className="mt-4 text-xl font-semibold text-slate-900 dark:text-white">Quem cuida da T.I. de várias empresas</h3>
-              <p className="mt-2 text-slate-600 dark:text-slate-400">Prestadoras de serviço de T.I. organizam cada cliente com os mesmos processos, alertas e relatórios.</p>
+            <div className="mt-10 grid grid-cols-1 gap-5 md:grid-cols-3">
+              {[
+                {
+                  icone: <Building2 className="h-7 w-7 text-blue-600 dark:text-blue-400" />,
+                  titulo: 'Empresas com T.I. própria',
+                  texto: 'De 10 a algumas centenas de pessoas. Saiba o que a empresa tem, paga e entrega a cada colaborador, com RH e Compras no mesmo fluxo e o número certo para o financeiro.',
+                  itens: ['Sai da planilha em um dia', 'Termo assinado em cada entrega', 'Custo da T.I. por setor e por pessoa'],
+                },
+                {
+                  icone: <Users className="h-7 w-7 text-teal-600 dark:text-teal-400" />,
+                  titulo: 'Prestadoras de serviço de T.I.',
+                  texto: 'Suporte terceirizado, outsourcing e consultorias que cuidam da T.I. de vários clientes. Cada cliente numa empresa separada, com o mesmo padrão de atendimento e relatório.',
+                  itens: ['Troque de cliente no topo da tela', 'Chamados com prazo para provar o atendimento', 'Relatório de inventário e custos para entregar ao cliente'],
+                },
+                {
+                  icone: <Building2 className="h-7 w-7 text-violet-600 dark:text-violet-400" />,
+                  titulo: 'Grupos e holdings',
+                  texto: 'Várias empresas do mesmo dono com uma T.I. central. Cada empresa com seus dados isolados, e a equipe de T.I. enxergando todas com um só login.',
+                  itens: ['Um login para todas as empresas', 'Dados de cada empresa separados', 'Mesmos processos em todo o grupo'],
+                },
+              ].map((c) => (
+                <div key={c.titulo} className="revelar cartao-luz rounded-2xl border border-slate-200 bg-white p-7 dark:border-slate-800 dark:bg-slate-900">
+                  {c.icone}
+                  <h3 className="mt-4 text-xl font-semibold text-slate-900 dark:text-white">{c.titulo}</h3>
+                  <p className="mt-2 text-slate-600 dark:text-slate-400">{c.texto}</p>
+                  <ul className="mt-4 space-y-2 text-sm text-slate-700 dark:text-slate-300">
+                    {c.itens.map((x) => (
+                      <li key={x} className="flex items-start gap-2">
+                        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-teal-500" /> {x}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
             </div>
           </div>
         </section>
