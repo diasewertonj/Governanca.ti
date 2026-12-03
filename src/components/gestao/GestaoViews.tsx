@@ -4,7 +4,7 @@
  * Relatórios/exportações. Tudo lê do mesmo livro (useGestao) — nada é somado à parte.
  */
 import React, { useEffect, useMemo, useState } from 'react';
-import { CircleCheck, Copy, Download, FileSpreadsheet, ListTree, Pencil, PiggyBank, Plus, Search, ShoppingCart, Split, Trash2, TrendingUp, Wallet } from 'lucide-react';
+import { Copy, Download, FileSpreadsheet, ListTree, Pencil, Plus, Search, Split, Trash2 } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import { useCompras } from '../../context/ComprasContext.tsx';
 import type { CategoriaDespesa, Orcamento, Rateio } from '../../types/index.ts';
@@ -240,20 +240,16 @@ const AcompanhamentoOrcamento: React.FC<{ abas: React.ReactNode }> = ({ abas }) 
       />
       {erro && <p role="alert" className="erro">{erro}</p>}
       <div className="grade-numeros">
-        <Numero icone={PiggyBank} rotulo="Orçado" valor={brl(total.previsto)} />
-        <Numero icone={ShoppingCart} cor="violeta" rotulo="Comprometido" valor={brl(total.comprometido)} detalhe="pedido aprovado sem nota" />
-        <Numero icone={Wallet} cor="ciano" rotulo="Gasto" valor={brl(total.realizado + total.aPagar)} detalhe={`realizado ${brl(total.realizado)}`} />
+        <Numero rotulo="Orçado" valor={brl(total.previsto)} />
+        <Numero rotulo="Comprometido" valor={brl(total.comprometido)} detalhe="pedido aprovado sem nota" />
+        <Numero rotulo="Gasto" valor={brl(total.realizado + total.aPagar)} detalhe={`realizado ${brl(total.realizado)}`} />
         <Numero
-          icone={CircleCheck}
-          cor="verde"
           rotulo="Disponível"
           valor={total.previsto ? brl(total.disponivel) : '—'}
           detalhe={total.previsto ? 'orçado − (gasto + comprometido)' : 'sem orçamento cadastrado'}
           tom={total.previsto && total.disponivel < 0 ? 'problema' : undefined}
         />
         <Numero
-          icone={TrendingUp}
-          cor="violeta"
           rotulo="Fechamento estimado"
           valor={brl(total.projecaoDezembro)}
           detalhe={passado ? 'ano encerrado: igual ao gasto' : 'gasto + recorrente que falta até 31/12'}
@@ -766,11 +762,9 @@ export const CustosMinhaAreaView: React.FC = () => {
       ) : (
         <>
           <div className="grade-numeros">
-            <Numero icone={PiggyBank} rotulo="Orçado" valor={brl(previsto)} />
-            <Numero icone={Wallet} cor="ciano" rotulo="Gasto" valor={brl(usado)} />
+            <Numero rotulo="Orçado" valor={brl(previsto)} />
+            <Numero rotulo="Gasto" valor={brl(usado)} />
             <Numero
-              icone={CircleCheck}
-              cor="verde"
               rotulo="Disponível"
               valor={previsto ? brl(previsto - usado) : '—'}
               detalhe={previsto ? undefined : 'sem orçamento cadastrado'}
