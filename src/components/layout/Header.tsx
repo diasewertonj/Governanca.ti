@@ -1,12 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useApp } from '../../context/AppContext.tsx';
-import { MeusDadosModal } from '../lgpd/MeusDadosModal.tsx';
-import { Shield, LogOut, ChevronDown, Menu, Briefcase, Check, Building2, KeyRound } from 'lucide-react';
+import { LogOut, ChevronDown, Menu, Check, Building2, KeyRound, UserRound } from 'lucide-react';
 import { TrocarSenhaModal } from '../auth/TrocarSenhaModal.tsx';
 import { RESPONSAVEL_CONTA, ROTULO_PAPEL } from '../../utils/papeis.ts';
 import { termoAberto, termoContestadoAberto } from '../../utils/termos.ts';
 import { comAba, TITULO_VISTA, type Vista } from '../../utils/navegacao.ts';
-import { SeletorDensidade, SeletorTema } from '../ui/Tela.tsx';
+import { SeletorTema } from '../ui/Tela.tsx';
 import { SinoNotificacoes } from './Notificacoes.tsx';
 
 interface HeaderProps {
@@ -16,7 +15,7 @@ interface HeaderProps {
   menuAberto: boolean;
   /** Seção 51: menu recolhido no computador (só ícones) */
   menuRecolhido?: boolean;
-  /** Seção 7: abre Meus equipamentos pelo menu da conta (T.I./admin) */
+  /** Abre Meu perfil (dados, equipamentos e termos) pelo menu da conta */
   onNavigate?: (view: string) => void;
 }
 
@@ -158,12 +157,27 @@ const SeletorEmpresa: React.FC<{ onNavigate?: (view: string) => void }> = ({ onN
  */
 export const Header: React.FC<HeaderProps> = ({ currentView, onAbrirMenu, menuAberto, menuRecolhido, onNavigate }) => {
   const { currentUser, currentRole, supabaseUser, logout, podeDescartarPendencias, settings, terms, empresas, souAdminDaConta, isSupabaseConnected } = useApp();
-  // T.I./admin não têm Minha área no menu: Meus equipamentos fica aqui, com o aviso de termo a assinar
+  // Meu perfil fica no menu da conta, com o aviso de termo a assinar
   const isTI = currentRole === 'ti_admin' || currentRole === 'ti_suporte';
   const termosParaAssinar = terms.filter((t) => t.colaboradorId === currentUser?.id && termoAberto(t) && !t.aceiteColaboradorEm && !termoContestadoAberto(t)).length;
   const [showSwitchMenu, setShowSwitchMenu] = useState(false);
-  const [showMeusDados, setShowMeusDados] = useState(false);
   const [trocarSenha, setTrocarSenha] = useState(false);
+  const caixaConta = useRef<HTMLDivElement>(null);
+
+  // Menu da conta fecha ao clicar fora ou com Esc
+  useEffect(() => {
+    if (!showSwitchMenu) return;
+    const fora = (e: MouseEvent) => {
+      if (caixaConta.current && !caixaConta.current.contains(e.target as Node)) setShowSwitchMenu(false);
+    };
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setShowSwitchMenu(false);
+    document.addEventListener('mousedown', fora);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('mousedown', fora);
+      document.removeEventListener('keydown', esc);
+    };
+  }, [showSwitchMenu]);
 
   const titulo = TITULO_VISTA[currentView as Vista] || 'Início';
   // 13.2: a aba do navegador mostra a empresa ativa
@@ -207,7 +221,7 @@ export const Header: React.FC<HeaderProps> = ({ currentView, onAbrirMenu, menuAb
 
       <div className="flex shrink-0 items-center gap-1">
       <SinoNotificacoes onNavigate={onNavigate} />
-      <div className="relative shrink-0">
+      <div ref={caixaConta} className="relative shrink-0">
         <button
           type="button"
           onClick={() => setShowSwitchMenu(!showSwitchMenu)}
@@ -249,16 +263,22 @@ export const Header: React.FC<HeaderProps> = ({ currentView, onAbrirMenu, menuAb
                 {souAdminDaConta && <span className="selo selo-ok">{RESPONSAVEL_CONTA}</span>}
               </span>
             </div>
-            {/* Seção 19: densidade das tabelas, escolha de cada pessoa (fica neste navegador) */}
-            <div className="space-y-1 border-b border-slate-100 px-4 py-2">
-              <p className="rotulo">Preferências</p>
-              <p className="texto-aux">Tamanho das linhas das tabelas</p>
-              <SeletorDensidade cheio />
-              <p className="texto-aux pt-1">Aparência</p>
-              <SeletorTema cheio />
-            </div>
             <div className="space-y-1 border-b border-slate-100 px-1 py-1">
-              <p className="rotulo px-3 pt-1">Minha conta</p>
+              {onNavigate && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setShowSwitchMenu(false);
+                    onNavigate('my_assets');
+                  }}
+                  className="nav-item px-3 py-2"
+                >
+                  <UserRound aria-hidden="true" />
+                  <span className="flex-1">Meu perfil</span>
+                  {termosParaAssinar > 0 && <span className="contador contador-atencao">{termosParaAssinar} a assinar</span>}
+                </button>
+              )}
               {isSupabaseConnected && (
                 <button
                   type="button"
@@ -273,33 +293,10 @@ export const Header: React.FC<HeaderProps> = ({ currentView, onAbrirMenu, menuAb
                   <span>Trocar minha senha</span>
                 </button>
               )}
-              {onNavigate && isTI && (
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setShowSwitchMenu(false);
-                    onNavigate('my_assets');
-                  }}
-                  className="nav-item px-3 py-2"
-                >
-                  <Briefcase aria-hidden="true" />
-                  <span className="flex-1">Meus equipamentos</span>
-                  {termosParaAssinar > 0 && <span className="contador contador-atencao">{termosParaAssinar} a assinar</span>}
-                </button>
-              )}
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setShowSwitchMenu(false);
-                  setShowMeusDados(true);
-                }}
-                className="nav-item px-3 py-2"
-              >
-                <Shield aria-hidden="true" />
-                <span>Meus dados (LGPD)</span>
-              </button>
+            </div>
+            <div className="space-y-1 border-b border-slate-100 px-4 py-2">
+              <p className="texto-aux">Aparência</p>
+              <SeletorTema cheio />
             </div>
             <div className="px-1 pt-1">
               <button
@@ -319,7 +316,6 @@ export const Header: React.FC<HeaderProps> = ({ currentView, onAbrirMenu, menuAb
         )}
       </div>
       </div>
-      {showMeusDados && <MeusDadosModal onClose={() => setShowMeusDados(false)} />}
       {trocarSenha && <TrocarSenhaModal onClose={() => setTrocarSenha(false)} />}
     </header>
   );

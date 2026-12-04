@@ -62,6 +62,7 @@ import {
   fetchEmployeesFromDb,
   insertEmployeeDb,
   updateEmployeeDb,
+  atualizarMeuContatoDb,
   deleteEmployeeDb,
   fetchAssetsFromDb,
   insertAssetDb,
@@ -245,6 +246,8 @@ interface AppContextType {
   cadastrarColaborador: (employee: Omit<Employee, 'id'>) => Promise<{ colaborador?: Employee; erro?: string }>;
   updateEmployee: (id: string, updates: Partial<Employee>) => void;
   salvarColaborador: (id: string, updates: Partial<Employee>) => Promise<string | null>;
+  /** Meu perfil: a pessoa grava o próprio telefone/ramal e a foto; devolve o erro ou null */
+  salvarMeuContato: (telefone: string, foto: string) => Promise<string | null>;
   updateEmployeeRole: (employeeId: string, role: UserRole) => void;
   deleteEmployee: (id: string) => { success: boolean; message?: string };
 
@@ -1135,6 +1138,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
     const depois: Employee = { ...antes, ...updates };
     setEmployees((prev) => trocar(prev, depois));
     persistir(updateEmployeeDb(antes, depois), () => setEmployees((prev) => trocar(prev, antes)), contexto);
+  };
+
+  /** Meu perfil: só telefone/ramal e foto da própria pessoa (função do banco atualizar_meu_contato) */
+  const salvarMeuContato = async (telefone: string, foto: string): Promise<string | null> => {
+    if (!currentUser) return 'Entre no sistema para atualizar seu perfil.';
+    try {
+      if (isProduction) await atualizarMeuContatoDb(telefone, foto);
+      const novo = { telefone: telefone.trim() || undefined, avatarUrl: foto || undefined };
+      setEmployees((prev) => prev.map((e) => (e.id === currentUser.id ? { ...e, ...novo } : e)));
+      return null;
+    } catch (err) {
+      console.error('Salvar meu perfil', err);
+      return mensagemDeErro(err);
+    }
   };
 
   /** Lote 1: edição que espera o banco confirmar (o formulário só fecha se gravou) */
@@ -3197,6 +3214,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
         cadastrarColaborador,
         updateEmployee,
         salvarColaborador,
+        salvarMeuContato,
         updateEmployeeRole,
         deleteEmployee,
         addDepartment,

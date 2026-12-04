@@ -124,6 +124,12 @@ async function checar<T>(op: PromiseLike<{ data: T; error: { message: string; co
   return data;
 }
 
+/** Meu perfil: a própria pessoa grava telefone/ramal e foto (função do banco, só a própria linha) */
+export async function atualizarMeuContatoDb(telefone: string, foto: string): Promise<void> {
+  if (!supabase) return;
+  await checar(supabase.rpc('atualizar_meu_contato' as never, { p_telefone: telefone, p_foto: foto } as never));
+}
+
 /** Só as colunas cujo valor mudou (compara por JSON; null e undefined são iguais) */
 export function camposAlterados(antes: Linha, depois: Linha): Linha {
   const diff: Linha = {};

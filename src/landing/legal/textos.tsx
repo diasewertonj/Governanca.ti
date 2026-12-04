@@ -187,7 +187,7 @@ export function secoes(doc: DocLegal, f: Fornecedor | null): Secao[] {
         titulo: '7. Seus direitos e como exercer',
         corpo: [
           'Você pode pedir confirmação de tratamento, acesso, correção, anonimização, bloqueio ou eliminação de dados desnecessários, portabilidade, informação sobre compartilhamentos, revogação de consentimento e revisão de decisões automatizadas (LGPD, art. 18).',
-          `Peça pelo e-mail do encarregado (${dpo}). Respondemos em até 15 dias. Usuários do sistema também consultam e baixam os próprios dados em "Meus dados (LGPD)", no menu do perfil. Você também pode reclamar à ANPD (gov.br/anpd).`,
+          `Peça pelo e-mail do encarregado (${dpo}). Respondemos em até 15 dias. Usuários do sistema também consultam e baixam os próprios dados em "Meus dados (LGPD)", dentro de Meu perfil. Você também pode reclamar à ANPD (gov.br/anpd).`,
         ],
       },
       {
@@ -197,7 +197,7 @@ export function secoes(doc: DocLegal, f: Fornecedor | null): Secao[] {
       {
         titulo: '9. Cookies e armazenamento no navegador',
         corpo: [
-          'Não usamos cookies de publicidade, rastreamento ou análise de audiência. O site e o sistema guardam no navegador (armazenamento local) só o necessário para funcionar: a sessão de login, o tema claro ou escuro, a densidade da tela, a empresa escolhida, os menus recolhidos e as notificações já vistas. Por serem estritamente necessários, não pedem consentimento; apagar os dados do navegador desfaz essas escolhas e encerra a sessão.',
+          'Não usamos cookies de publicidade, rastreamento ou análise de audiência. O site e o sistema guardam no navegador (armazenamento local) só o necessário para funcionar: a sessão de login, o tema claro ou escuro, a empresa escolhida, os menus recolhidos e as notificações já vistas. Por serem estritamente necessários, não pedem consentimento; apagar os dados do navegador desfaz essas escolhas e encerra a sessão.',
         ],
       },
       {

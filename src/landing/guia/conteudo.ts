@@ -101,7 +101,7 @@ export const LIGACOES: Ligacao[] = [
       { setor: 'T.I.', acao: 'Recebe o checklist: cria as contas e separa o equipamento.' },
       { setor: 'Compras', acao: 'Se faltar equipamento, compra; no recebimento ele já vai para a pessoa.' },
       { setor: 'T.I.', acao: 'Entrega e gera o termo de responsabilidade.' },
-      { setor: 'Colaborador', acao: 'Confere os itens e assina em Meus equipamentos.' },
+      { setor: 'Colaborador', acao: 'Confere os itens e assina em Meu perfil.' },
     ],
   },
   {
@@ -152,7 +152,7 @@ export const PRIMEIROS_PASSOS: { titulo: string; texto: string }[] = [
   { titulo: 'Cadastre a empresa e os setores', texto: 'Empresa e configurações › Dados e logo; depois Pessoas e acessos › Setores.' },
   { titulo: 'Dê acesso à equipe', texto: 'Pessoas e acessos › Acesso e perfis: crie o acesso de T.I., RH e Compras.' },
   { titulo: 'Cadastre o que a T.I. paga', texto: 'Fornecedores, softwares (dá para importar do Microsoft 365 ou Google) e contratos: com eles as faturas são geradas sozinhas.' },
-  { titulo: 'Entregue os equipamentos com termo', texto: 'Na ficha do colaborador: Entregar equipamento e gerar o termo. A pessoa assina em Meus equipamentos.' },
+  { titulo: 'Entregue os equipamentos com termo', texto: 'Na ficha do colaborador: Entregar equipamento e gerar o termo. A pessoa assina em Meu perfil.' },
 ];
 
 export const DIA_A_DIA: string[] = [
@@ -222,7 +222,7 @@ export const PERFIS: SecaoPerfil[] = [
     menu: [
       'Início: processos em andamento e pendências',
       'Pessoas: Admissões e desligamentos, Colaboradores, Pedidos de compra',
-      'Minha área: Meus equipamentos e Meus chamados',
+      'Minha área: Meu perfil e Meus chamados',
     ],
     primeiros: [
       'Confira os setores e o cadastro dos colaboradores.',
@@ -254,7 +254,7 @@ export const PERFIS: SecaoPerfil[] = [
       'Pedidos de compra',
       'Fornecedores',
       'Custos da T.I. (consulta): Gastos e notas fiscais, Planejamento, Relatórios',
-      'Minha área: Meus equipamentos e Meus chamados',
+      'Minha área: Meu perfil e Meus chamados',
     ],
     primeiros: ['Confira os fornecedores cadastrados.', 'Veja os pedidos que esperam por você (o número aparece no menu).'],
     rotinas: [
@@ -273,7 +273,7 @@ export const PERFIS: SecaoPerfil[] = [
     perfil: 'Colaborador',
     resumo: 'Vê os próprios equipamentos, assina os termos e pede ajuda à T.I.',
     menu: [
-      'Meus equipamentos: o que está com você e os termos para assinar',
+      'Meu perfil: seus dados, o que está com você e os termos para assinar',
       'Meus chamados: abrir e acompanhar pedidos de suporte',
       'Pedidos de compra: pedir um item',
       'Custos do meu setor: só para quem é gestor de equipe',
@@ -286,7 +286,7 @@ export const PERFIS: SecaoPerfil[] = [
       },
       {
         titulo: 'Assinar ou contestar um termo',
-        passos: ['Em Meus equipamentos, confira os itens do termo.', 'Assine se estiver tudo certo, ou conteste explicando o que está diferente.'],
+        passos: ['Em Meu perfil, confira os itens do termo.', 'Assine se estiver tudo certo, ou conteste explicando o que está diferente.'],
       },
     ],
   },
