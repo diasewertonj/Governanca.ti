@@ -70,10 +70,19 @@ export const ConversaChamado: React.FC<ConversaChamadoProps> = ({ ticket, podeVe
   const conversa = todas.filter((m) => !m.ehNotaInterna);
   const notas = todas.filter((m) => m.ehNotaInterna);
   const lista = aba === 'notas' ? notas : conversa;
-  // Seção 49: para a T.I. o passo a passo (notas internas) vem primeiro; a conversa fica ao lado
+  // Seção 49: para a T.I. o passo a passo (notas internas) vem primeiro; a conversa fica ao lado.
+  // Admissão/desligamento: quem conversa com a T.I. é o RH; chamado: a pessoa que abriu.
+  const primeiroNome = ticket.solicitanteNome?.trim().split(/\s+/)[0];
+  const rotuloConversa = !podeVerNotas
+    ? 'Conversa'
+    : ticket.tipo !== 'suporte'
+      ? 'Conversa com o RH'
+      : primeiroNome
+        ? `Conversa com ${primeiroNome}`
+        : 'Conversa';
   const itensAbas: ItemAba<AbaAtendimento>[] = [
     ...(podeVerNotas ? [{ id: 'notas' as const, rotulo: 'Passo a passo', contador: notas.length }] : []),
-    { id: 'conversa', rotulo: podeVerNotas ? 'Conversa com o solicitante' : 'Conversa', contador: conversa.length },
+    { id: 'conversa', rotulo: rotuloConversa, contador: conversa.length },
     { id: 'historico', rotulo: 'Histórico' },
   ];
   const mudarAba = (a: AbaAtendimento) => {
