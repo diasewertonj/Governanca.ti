@@ -57,7 +57,6 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
     fornecedores,
     contratos,
     licenses,
-    employees,
     departments,
     currentRole,
   } = useApp();
@@ -121,7 +120,8 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
   );
   const avisoDias = avisoManual ?? (renovacaoAutomatica ? '30' : '');
   const [centroCusto, setCentroCusto] = useState(softwareToEdit?.centroCusto || '');
-  const [responsavelId, setResponsavelId] = useState(softwareToEdit?.responsavelId || '');
+  // Responsável interno saiu do formulário (pedido do dono); o que já estava gravado é mantido
+  const responsavelId = softwareToEdit?.responsavelId || '';
   const [urlPainel, setUrlPainel] = useState(softwareToEdit?.urlPainel || '');
   const [observacoes, setObservacoes] = useState(softwareToEdit?.observacoes || '');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -348,7 +348,7 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
         tamanho="g"
         icone={<Key className="ico" />}
         titulo={isEditing ? `Editar ${softwareToEdit?.nome}` : 'Novo software / assinatura'}
-        subtitulo="Identificação, responsável, cobrança e assentos"
+        subtitulo="Identificação, acesso, cobrança e assentos"
         onFechar={onClose}
         faixa={
           <Abas
@@ -445,20 +445,11 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
               </div>
             </div>
 
-            {/* Antes era a 3ª aba: quem cuida, onde administra e observações */}
+            {/* Antes era a 3ª aba: setor que paga, onde administra e observações */}
             <div className="cartao space-y-2 p-4">
-              <h3 className={TITULO}>Responsável e acesso</h3>
+              <h3 className={TITULO}>Acesso e observações</h3>
               <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
-                <div className="lg:col-span-2">
-                  <label htmlFor="licenca-resp" className={ROTULO}><IconeDado rotulo="Responsável interno" className={ICONE_ROTULO} />Responsável interno</label>
-                  <select id="licenca-resp" value={responsavelId} onChange={(e) => setResponsavelId(e.target.value)} className={CAMPO}>
-                    <option value="">Ninguém definido</option>
-                    {employees.filter((e) => e.status !== 'desligado' || e.id === responsavelId).map((e) => (
-                      <option key={e.id} value={e.id}>{e.nome}</option>
-                    ))}
-                  </select>
-                </div>
-                <div className="lg:col-span-2">
+                <div>
                   <label htmlFor="licenca-cc" className={ROTULO}><IconeDado rotulo="Setor" className={ICONE_ROTULO} />Setor que paga</label>
                   <CampoSugestoes id="licenca-cc" value={centroCusto} onChange={setCentroCusto} sugestoes={departments.map((d) => d.nome)} placeholder="Custo geral de T.I., se vazio" className={CAMPO} />
                 </div>
@@ -466,7 +457,7 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
                   <label htmlFor="licenca-painel" className={ROTULO}><IconeDado rotulo="Painel de administração (URL)" className={ICONE_ROTULO} />Painel de administração (URL)</label>
                   <input id="licenca-painel" type="url" value={urlPainel} onChange={(e) => setUrlPainel(e.target.value)} placeholder="https://admin.microsoft.com" className={CAMPO} />
                 </div>
-                <div className="lg:col-span-2">
+                <div>
                   <label htmlFor="licenca-chave" className={ROTULO}><IconeDado rotulo="Chave / ID da assinatura" className={ICONE_ROTULO} />Chave / ID da assinatura</label>
                   <input id="licenca-chave" type="text" value={chaveContrato} onChange={(e) => setChaveContrato(e.target.value)} placeholder="Opcional" className={`${CAMPO} font-mono`} />
                 </div>

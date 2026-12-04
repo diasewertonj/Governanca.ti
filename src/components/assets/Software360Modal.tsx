@@ -173,7 +173,6 @@ export const Software360Modal: React.FC<Software360ModalProps> = ({ softwareId, 
   const pg = fonte.forma === 'contrato' ? fonte.contrato?.pagamento : license.pagamento;
   const limite = dataLimiteCancelamento(fonte.renovacao, pg?.avisoCancelamentoDias);
   const chamados = chamadosDoSoftware(tickets, license.id);
-  const responsavel = license.responsavelId ? employees.find((e) => e.id === license.responsavelId) : undefined;
 
   const onEditar = () => {
     setSoftwareToEdit(license);
@@ -493,7 +492,6 @@ export const Software360Modal: React.FC<Software360ModalProps> = ({ softwareId, 
                 {license.assentosAlocados} de {license.assentosTotais}
               </button>
             </CartaoInfo>
-            {responsavel && <CartaoInfo rotulo="Responsável">{responsavel.nome}</CartaoInfo>}
             <CartaoInfo rotulo="Fornecedor">{nomeFornecedor || license.fabricante || 'Não informado'}</CartaoInfo>
             {isTI && fonte.valor > 0 && (
               <CartaoInfo rotulo="Valor">

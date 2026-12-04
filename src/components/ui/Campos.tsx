@@ -7,7 +7,7 @@
  *  - CampoSugestoes: texto livre com lista de sugestões (fabricantes, tipos...).
  */
 import React, { useId, useState } from 'react';
-import { Search } from 'lucide-react';
+import { ChevronDown, Search } from 'lucide-react';
 import { MASCARAS, aplicarMascara, avisoMascara, digitandoMoeda, textoDaMoeda, valorDaMoeda, type TipoMascara } from '../../utils/mascaras.ts';
 import { buscarCep, buscarCnpj, type DadosCep, type DadosCnpj } from '../../services/consultas.ts';
 
@@ -250,8 +250,12 @@ export const CampoSugestoes: React.FC<PropsInput & { value: string; onChange: (v
           }
           onKeyDown?.(e);
         }}
-        className={className}
+        className={sugestoes.length > 0 ? `${className} pr-8` : className}
       />
+      {/* Setinha: indica que o campo tem opções (clicar nela cai no campo e abre a lista) */}
+      {sugestoes.length > 0 && (
+        <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+      )}
       {aberto && lista.length > 0 && (
         <ul
           id={idLista}

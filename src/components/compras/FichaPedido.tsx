@@ -42,7 +42,7 @@ import { SISTEMAS_OPERACIONAIS, ehSmartphone, fabricantesDaCategoria, garantiaSu
 import { formatDate } from '../../utils/formatters.ts';
 import { Dado, DadoLinha, Janela } from '../ui/Janela.tsx';
 import { CartaoInfo, GradeInfo } from '../ui/CartaoInfo.tsx';
-import { CampoMoeda } from '../ui/Campos.tsx';
+import { CampoMoeda, CampoSugestoes } from '../ui/Campos.tsx';
 import { confirmar, pedirTexto } from '../ui/dialogo.tsx';
 import { AbrirArquivo } from '../comum/AbrirArquivo.tsx';
 import { FormPedido } from './FormPedido.tsx';
@@ -947,12 +947,7 @@ const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: () => void }> =
                 </div>
                 <div className="sm:col-span-2">
                   <label htmlFor="rec-forn" className="rotulo">Fornecedor</label>
-                  <input id="rec-forn" list="rec-forn-lista" value={fornecedor} onChange={(e) => setFornecedor(e.target.value)} className="campo" />
-                  <datalist id="rec-forn-lista">
-                    {fornecedores.filter((f) => f.ativo).map((f) => (
-                      <option key={f.id} value={f.nome} />
-                    ))}
-                  </datalist>
+                  <CampoSugestoes id="rec-forn" value={fornecedor} onChange={setFornecedor} sugestoes={fornecedores.filter((f) => f.ativo).map((f) => f.nome)} className="campo" />
                 </div>
                 <div className="sm:col-span-2">
                   <label htmlFor="rec-local" className="rotulo">Onde ficam</label>
@@ -973,12 +968,12 @@ const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: () => void }> =
                   {d.campos.map((c) => (
                     <div key={c.chave}>
                       <label htmlFor={`rec-cfg-${d.item.id}-${c.chave}`} className="rotulo">{c.chave}</label>
-                      <input
+                      <CampoSugestoes
                         id={`rec-cfg-${d.item.id}-${c.chave}`}
-                        list={`rec-cfg-lista-${c.chave}`}
+                        sugestoes={c.sugestoes}
                         value={config[d.item.id]?.[c.chave] || ''}
                         placeholder={`Ex.: ${c.exemplo}`}
-                        onChange={(e) => setConfig({ ...config, [d.item.id]: { ...config[d.item.id], [c.chave]: e.target.value } })}
+                        onChange={(v) => setConfig({ ...config, [d.item.id]: { ...config[d.item.id], [c.chave]: v } })}
                         className="campo"
                       />
                     </div>
@@ -1000,7 +995,7 @@ const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: () => void }> =
                   {d.temSo && (
                     <div>
                       <label htmlFor={`rec-so-${d.item.id}`} className="rotulo">Sistema operacional</label>
-                      <input id={`rec-so-${d.item.id}`} list="rec-so-lista" value={d.so} onChange={(e) => setSoManual({ ...soManual, [d.item.id]: e.target.value })} className="campo" />
+                      <CampoSugestoes id={`rec-so-${d.item.id}`} sugestoes={SISTEMAS_OPERACIONAIS} value={d.so} onChange={(v) => setSoManual({ ...soManual, [d.item.id]: v })} className="campo" />
                     </div>
                   )}
                 </div>
@@ -1010,11 +1005,6 @@ const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: () => void }> =
                   </label>
                   <CampoMoeda id={`rec-val-${d.item.id}`} className="campo campo-sm" valor={valores[d.item.id]} onMudar={(v) => setValores({ ...valores, [d.item.id]: v })} />
                 </div>
-                <datalist id={`rec-marcas-${d.item.id}`}>
-                  {d.marcas.map((m) => (
-                    <option key={m} value={m} />
-                  ))}
-                </datalist>
                 <fieldset className="space-y-2">
                   <legend className="rotulo">Cada unidade</legend>
                   {d.linhas.map((l) => {
@@ -1036,7 +1026,7 @@ const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: () => void }> =
                           </div>
                           <div>
                             <label htmlFor={`rec-marca-${l.chave}`} className="texto-aux">Marca</label>
-                            <input id={`rec-marca-${l.chave}`} list={`rec-marcas-${d.item.id}`} value={l.marca} aria-invalid={faltando(l, 'marca')} onChange={(e) => mudarLinha(l.chave, 'marca', e.target.value)} className={classeCampo(faltando(l, 'marca'))} />
+                            <CampoSugestoes id={`rec-marca-${l.chave}`} sugestoes={d.marcas} value={l.marca} aria-invalid={faltando(l, 'marca')} onChange={(v) => mudarLinha(l.chave, 'marca', v)} className={classeCampo(faltando(l, 'marca'))} />
                           </div>
                           <div>
                             <label htmlFor={`rec-modelo-${l.chave}`} className="texto-aux">Modelo</label>
@@ -1063,18 +1053,6 @@ const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: () => void }> =
                 </fieldset>
               </section>
             ))}
-            {[...new Set(doItem.flatMap((d) => d.campos.map((c) => c.chave)))].map((chave) => (
-              <datalist key={chave} id={`rec-cfg-lista-${chave}`}>
-                {[...new Set(doItem.flatMap((d) => d.campos.filter((c) => c.chave === chave).flatMap((c) => c.sugestoes)))].map((s) => (
-                  <option key={s} value={s} />
-                ))}
-              </datalist>
-            ))}
-            <datalist id="rec-so-lista">
-              {SISTEMAS_OPERACIONAIS.map((s) => (
-                <option key={s} value={s} />
-              ))}
-            </datalist>
           </>
         )}
         {outros.some((i) => i.tipo === 'acessorio' && !i.estoqueItemId) && (
