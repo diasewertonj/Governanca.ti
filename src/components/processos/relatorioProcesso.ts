@@ -45,7 +45,8 @@ export function htmlRelatorioProcesso(t: Ticket, employees: Employee[], dados: D
   const nome = (id?: string) => employees.find((e) => e.id === id)?.nome || '';
   const setor = (id?: string) => dados.setores.find((s) => s.id === id)?.nome || '';
   const pessoa = employees.find((e) => e.id === (t.colaboradorId || off?.colaboradorId));
-  const itens = [...dados.itens].sort((a, b) => a.ordem - b.ordem);
+  // Itens "termo" de processos antigos ficam de fora: o termo aparece no cartão do topo
+  const itens = dados.itens.filter((i) => i.tipo !== 'termo').sort((a, b) => a.ordem - b.ordem);
   const feitos = itens.filter((i) => i.status === 'feito');
   const pendentes = itens.filter((i) => i.status === 'pendente');
   const naoAplica = itens.filter((i) => i.status === 'nao_se_aplica');
@@ -117,14 +118,11 @@ export function htmlRelatorioProcesso(t: Ticket, employees: Employee[], dados: D
         .join('')}</ul>`
     : '';
 
-  const blocoTermo = `<h2>Termo de ${admissao ? 'entrega' : 'devolução'}</h2>${
-    termo
-      ? `<div class="grade">${campo('Documento', esc(termo.codigo))}${campo('Situação', `<em class="selo ${sitTermo?.tom}">${esc(sitTermo?.rotulo || '')}</em>`)}${campo(
-          'Assinado em',
-          termo.dataAssinatura ? esc(formatDate(termo.dataAssinatura)) : undefined
-        )}</div>`
-      : '<p class="vazio">Termo ainda não gerado.</p>'
-  }`;
+  // Termo num cartão só (sem seção própria): situação + documento e data da assinatura
+  const nomeTermo = admissao ? 'Termo de entrega' : 'Recibo de devolução';
+  const detalheTermo = termo
+    ? [termo.codigo, termo.dataAssinatura ? `assinado em ${formatDate(termo.dataAssinatura)}` : ''].filter(Boolean).join(' · ')
+    : '';
 
   const titulo = admissao ? 'Resumo da admissão' : 'Resumo do desligamento';
   const nomePessoa = pessoa?.nome || ob?.nomeColaborador || '';
@@ -140,10 +138,11 @@ export function htmlRelatorioProcesso(t: Ticket, employees: Employee[], dados: D
   .emp{display:flex;align-items:center;gap:10px;font-weight:600;color:var(--suave)} .emp img{max-height:36px;max-width:140px;object-fit:contain}
   .doc{text-align:right} .doc .cod{font-size:11px;color:var(--suave)}
   h1{font-size:20px;margin:14px 0 2px;letter-spacing:-.01em} .sub{color:var(--suave);margin:0}
-  .resumo{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:10px;margin:14px 0 4px}
+  .resumo{display:grid;grid-template-columns:1.2fr .9fr 1.4fr;gap:10px;margin:14px 0 4px}
   .card{border:1px solid var(--linha);border-radius:8px;padding:8px 12px;background:var(--fundo)}
   .card span{display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--suave)}
-  .card strong{font-size:15px}
+  .card strong{display:block;font-size:14px;line-height:1.3} .card small{display:block;font-size:11px;color:var(--suave);margin-top:2px}
+  .card strong.pendente{color:#b45309} .card strong.ok{color:#047857}
   .barra{height:6px;border-radius:3px;background:var(--linha);margin-top:6px;overflow:hidden} .barra i{display:block;height:100%;background:#059669}
   h2{font-size:13px;margin:18px 0 8px;color:var(--marca);text-transform:uppercase;letter-spacing:.05em;display:flex;align-items:center;gap:6px}
   h2::after{content:"";flex:1;border-bottom:1px solid var(--linha)} h2 small{font-size:11px;color:var(--suave);font-weight:600}
@@ -151,7 +150,7 @@ export function htmlRelatorioProcesso(t: Ticket, employees: Employee[], dados: D
   .campo span{display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--suave)}
   .campo strong{font-weight:600} .campo.largo{grid-column:span 3}
   .chip{display:inline-block;font-style:normal;font-weight:500;font-size:11.5px;border:1px solid var(--linha);border-radius:10px;padding:0 7px;margin:1px 2px 1px 0;background:#fff}
-  .grupos{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+  .grupos{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;align-items:start}
   .grupo{border:1px solid var(--linha);border-radius:8px;padding:8px 12px}
   .grupo h3{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--suave);margin:0 0 4px}
   ul{list-style:none;margin:0;padding:0} .grupo li,.lista-simples li{padding:3px 0;border-top:1px dashed var(--linha)} .grupo li:first-child{border-top:0}
@@ -161,7 +160,7 @@ export function htmlRelatorioProcesso(t: Ticket, employees: Employee[], dados: D
   .selo{font-style:normal;font-size:11px;font-weight:600;padding:1px 8px;border-radius:9px;border:1px solid var(--linha)}
   .selo.ok{color:#047857;border-color:#6ee7b7;background:#ecfdf5} .selo.pendente{color:#b45309;border-color:#fcd34d;background:#fffbeb}
   .notas{border-left:3px solid var(--marca);background:var(--fundo);padding:8px 12px;border-radius:0 6px 6px 0}
-  .assinaturas{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:44px}
+  .assinaturas{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:36px;break-inside:avoid}
   .assinaturas div{border-top:1px solid var(--tinta);padding-top:4px;text-align:center;font-size:11.5px;color:var(--suave)}
   footer{margin-top:22px;padding-top:8px;border-top:1px solid var(--linha);font-size:10.5px;color:var(--suave);display:flex;justify-content:space-between}
   table.folha,table.folha>tbody>tr>td{border:0;padding:0;border-collapse:collapse;width:100%}
@@ -183,7 +182,7 @@ export function htmlRelatorioProcesso(t: Ticket, employees: Employee[], dados: D
 <div class="resumo">
   <div class="card"><span>Checklist</span><strong>${concluidos} de ${itens.length} passos concluídos</strong><div class="barra"><i style="width:${pct}%"></i></div></div>
   <div class="card"><span>Situação</span><strong>${esc(rotuloSituacao(t))}</strong></div>
-  <div class="card"><span>Termo</span><strong>${esc(sitTermo?.rotulo || 'Não gerado')}</strong></div>
+  <div class="card"><span>${nomeTermo}</span><strong class="${sitTermo?.tom || 'pendente'}">${esc(sitTermo?.rotulo || 'Não gerado')}</strong>${detalheTermo ? `<small>${esc(detalheTermo)}</small>` : ''}</div>
 </div>
 
 <h2>${admissao ? 'Pessoa admitida' : 'Pessoa desligada'}</h2>
@@ -198,7 +197,6 @@ ${pedido ? `<h2>Pedido do RH</h2><div class="grade">${pedido}</div>` : ''}
 ${blocoFeito}
 ${blocoPendente}
 ${blocoNaoAplica}
-${blocoTermo}
 ${t.anotacoesProcesso?.trim() ? `<h2>Anotações</h2><div class="notas">${texto(t.anotacoesProcesso)}</div>` : ''}
 
 <div class="assinaturas"><div>Responsável T.I.${t.tecnicoResponsavelNome ? ` — ${esc(t.tecnicoResponsavelNome)}` : ''}</div><div>${admissao ? 'Colaborador(a)' : 'RH'}${admissao && nomePessoa ? ` — ${esc(nomePessoa)}` : ''}</div></div>

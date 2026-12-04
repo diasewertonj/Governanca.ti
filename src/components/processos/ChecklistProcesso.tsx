@@ -18,6 +18,7 @@ import { BarraAlteracoes } from '../comum/BarraAlteracoes.tsx';
 import { useRegistrarPendencias } from '../../hooks/usePendencias.ts';
 import { PassoProcesso, avisoDoLogin } from './PassoProcesso.tsx';
 import { TermoProcesso, useTermoDoProcesso } from './TermoProcesso.tsx';
+import { termoVigente } from '../../utils/inventario.ts';
 import { confirmar, pedirTexto } from '../ui/dialogo.tsx';
 import { Janela } from '../ui/Janela.tsx';
 
@@ -55,6 +56,9 @@ export const ChecklistProcesso: React.FC<{ ticket: Ticket }> = ({ ticket }) => {
     concluirProcesso,
     reabrirProcesso,
     criarLembrete,
+    lembretes,
+    terms,
+    cancelarTermo,
   } = useApp();
   const { linhas } = useRecursos();
 
@@ -127,15 +131,37 @@ export const ChecklistProcesso: React.FC<{ ticket: Ticket }> = ({ ticket }) => {
       : ehOnb
         ? `\n\nO termo ainda não foi ${falta}: será criado um lembrete para resolver em 7 dias.`
         : `\n\nAtenção: o recibo ainda não foi ${falta}. Depois de concluir, ${quem} perde o acesso ao Nexus e não consegue assinar. Para assinar pelo sistema, cancele e faça isso agora; se concluir, fica um lembrete de 7 dias para anexar o recibo assinado em papel.`;
-    if (!(await confirmar(`Concluir ${acao}?\n\nO processo é encerrado e não volta a ficar aberto (as anotações continuam editáveis).${efeitos}${termo}`))) return;
+    // Contas que seguem ativas fora do Nexus (mantidas ou transferidas): confirmar de propósito
+    const contasAtivas = ehOnb
+      ? []
+      : itens
+          .filter((i) => i.tipo === 'encerrar_recurso' && i.status === 'feito' && (i.destino === 'manter' || i.destino === 'transferir'))
+          .map((i) => (i.destino === 'manter' ? `• ${i.titulo}: mantida ativa` : `• ${i.titulo}: transferida para ${nomeDe(i.destinoColaboradorId) || 'outra pessoa'}`));
+    const contas = contasAtivas.length
+      ? `\n\nContas que continuam ativas no sistema de origem:\n${contasAtivas.join('\n')}\nO Nexus não acompanha essas contas depois da conclusão; confira se é isso mesmo.`
+      : '';
+    if (!(await confirmar(`Concluir ${acao}?\n\nO processo é encerrado e não volta a ficar aberto (as anotações continuam editáveis).${efeitos}${contas}${termo}`))) return;
     setConcluindo(true);
     const erro = await concluirProcesso(ticket.id);
-    // Processos antigos (passo "termo" pendente) já ganham o lembrete no banco
-    if (!erro && termoFalta && !prog.termoPendente) {
+    // Desligamento: o termo de entrega da pessoa deixa de valer (os itens voltaram pelo checklist)
+    const entregaVigente = !erro && !ehOnb && colabId ? termoVigente(colabId, terms) : undefined;
+    if (entregaVigente) {
+      const recibo = termoDoProc.termo;
+      await cancelarTermo(
+        entregaVigente.id,
+        recibo ? `Itens devolvidos no desligamento ${ticket.codigo} (recibo ${recibo.codigo})` : `Encerrado no desligamento ${ticket.codigo}: itens recolhidos pelo checklist`,
+        recibo?.id
+      );
+    }
+    const tituloLembrete = ehOnb ? `Coletar assinatura do termo — ${ticket.codigo}` : `Anexar recibo de devolução assinado — ${ticket.codigo}`;
+    // Processos antigos (passo "termo" pendente) já ganham o lembrete no banco; reabrir e
+    // concluir de novo não repete o lembrete que ainda está aberto
+    const jaLembrado = lembretes.some((l) => l.chamadoId === ticket.id && l.status === 'aberto' && l.titulo === tituloLembrete);
+    if (!erro && termoFalta && !prog.termoPendente && !jaLembrado) {
       const d = new Date();
       d.setDate(d.getDate() + 7);
       await criarLembrete({
-        titulo: ehOnb ? `Coletar assinatura do termo — ${ticket.codigo}` : `Anexar recibo de devolução assinado — ${ticket.codigo}`,
+        titulo: tituloLembrete,
         descricao: ehOnb
           ? `Termo de entrega${colab ? ` de ${colab.nome}` : ''}: ${termoDoProc.termo ? 'falta a assinatura' : 'gerar na tela do processo e colher a assinatura'}.`
           : `${colab ? colab.nome : 'A pessoa'} já não acessa o Nexus: ${termoDoProc.termo ? 'imprima o recibo' : 'gere o recibo na tela do processo, imprima'}, colha a assinatura no papel e anexe o documento no termo.`,
@@ -249,7 +275,7 @@ export const ChecklistProcesso: React.FC<{ ticket: Ticket }> = ({ ticket }) => {
           </div>
         ))}
       </div>
-      {prog.total > 0 && mostrarTermo && <TermoProcesso ticket={ticket} podeEditar={podeEditar} />}
+      {prog.total > 0 && mostrarTermo && <TermoProcesso ticket={ticket} podeEditar={isTI} />}
       {senha && <JanelaSenha email={senha.email} senha={senha.senha} onFechar={() => setSenha(null)} />}
 
       {rascunho && (

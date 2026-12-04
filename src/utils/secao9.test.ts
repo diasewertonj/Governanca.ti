@@ -156,6 +156,19 @@ describe('Seção 9.2 e 9.4 · Precisa de atenção e patrimônio', () => {
     expect(listarVencimentos({ ...base, processoItens: [item], chamados: [{ ...chamado, status: 'resolvido' }] }, 30, hoje)).toHaveLength(0);
   });
 
+  it('admissão com início chegando e checklist incompleto entra no Precisa de atenção', () => {
+    const hoje = new Date(2026, 10, 17);
+    const base = { ativos: [], contratos: [], licencas: [], faturas: [], estoque: [], linhas: [], pessoas: [] };
+    const ch = (data: string) => ({ id: 'c2', codigo: 'CH-2', tipo: 'onboarding', status: 'aberto', onboarding: { nomeColaborador: 'Bia', dataAdmissao: data } }) as Ticket;
+    const pend = { id: 'i2', chamadoId: 'c2', tipo: 'conta', titulo: 'Slack', status: 'pendente' } as ProcessoItem;
+    const v = listarVencimentos({ ...base, processoItens: [pend], chamados: [ch('2026-11-15')] }, 30, hoje);
+    expect(v[0]).toMatchObject({ tipo: 'processo_prazo', dias: -2, titulo: 'Admissão de Bia', alvo: { tipo: 'processo', id: 'c2' } });
+    expect(v[0].detalhe).toMatch(/já passou · checklist 0%/);
+    // Longe da data, ou checklist completo: não aparece
+    expect(listarVencimentos({ ...base, processoItens: [pend], chamados: [ch('2026-12-30')] }, 30, hoje)).toHaveLength(0);
+    expect(listarVencimentos({ ...base, processoItens: [{ ...pend, status: 'feito' }], chamados: [ch('2026-11-15')] }, 30, hoje)).toHaveLength(0);
+  });
+
   it('valor do patrimônio: equipamentos sem baixa + acessórios em estoque', () => {
     const v = valorPatrimonio(
       [ativo({ fiscal: { valorCompra: 5000 } as Asset['fiscal'] }), ativo({ status: 'descartado', fiscal: { valorCompra: 900 } as Asset['fiscal'] }), ativo({})],

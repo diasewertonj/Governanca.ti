@@ -474,7 +474,7 @@ export const FichaPedido: React.FC<{ pedidoId: string; onClose: () => void }> = 
                     <li key={a.id}>
                       <button type="button" className="btn btn-sm btn-secundario" onClick={() => (ehTI ? abrirFicha({ tipo: 'ativo', id: a.id }) : undefined)} disabled={!ehTI}>
                         <span className="font-mono">{a.tag}</span> · {a.nome}
-                        {ehTI && p.colaboradorDestinoId && a.status === 'disponivel' && <span className="selo selo-info ml-1">entregar a {nome(p.colaboradorDestinoId, p.destinoNome)}</span>}
+                        {ehTI && p.colaboradorDestinoId && a.status === 'disponivel' && employees.find((e) => e.id === p.colaboradorDestinoId)?.status !== 'desligado' && <span className="selo selo-info ml-1">entregar a {nome(p.colaboradorDestinoId, p.destinoNome)}</span>}
                         {a.serialNumber.startsWith('A-PREENCHER') && ehTI && <span className="selo selo-atencao ml-1">série a preencher</span>}
                       </button>
                     </li>

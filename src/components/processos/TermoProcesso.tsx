@@ -3,6 +3,7 @@ import { FileSignature } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import type { ItemTermo, Ticket } from '../../types/index.ts';
 import { termoCancelado } from '../../utils/termos.ts';
+import { termoVigente } from '../../utils/inventario.ts';
 import { DOC_DEVOLUCAO_PADRAO, DOC_ENTREGA_PADRAO, itensDoTermo } from '../../utils/processos.ts';
 import { ConferenciaTermo } from '../terms/ConferenciaTermo.tsx';
 import { COR_ASSUNTO } from '../ui/CartaoInfo.tsx';
@@ -31,7 +32,7 @@ export function useTermoDoProcesso(ticket: Ticket) {
 }
 
 export const TermoProcesso: React.FC<{ ticket: Ticket; podeEditar: boolean }> = ({ ticket, podeEditar }) => {
-  const { employees, settings, departments, currentUser, createTerm, cancelarTermo, setSelectedTermForPrint } = useApp();
+  const { employees, terms, settings, departments, currentUser, createTerm, cancelarTermo, setSelectedTermForPrint } = useApp();
   const { termo, cancelados, ok, tipo, linhas } = useTermoDoProcesso(ticket);
   const [conferencia, setConferencia] = useState<ItemTermo[] | null>(null);
   const [gravando, setGravando] = useState(false);
@@ -100,6 +101,12 @@ export const TermoProcesso: React.FC<{ ticket: Ticket; podeEditar: boolean }> = 
         setErro(`O novo termo ${novo.codigo} foi gerado, mas o anterior (${termo.codigo}) não foi cancelado: ${falha}. Cancele-o na tela do termo.`);
         return null;
       }
+    }
+    // Recibo de devolução: o termo de entrega vigente da pessoa deixa de valer (mesmo padrão da ficha)
+    const entrega = tipo === 'devolucao' ? termoVigente(colab.id, terms) : undefined;
+    if (entrega) {
+      const falha = await cancelarTermo(entrega.id, `Itens devolvidos (recibo ${novo.codigo})`, novo.id);
+      if (falha) setErro(`Recibo ${novo.codigo} gerado, mas o termo de entrega ${entrega.codigo} não foi encerrado: ${falha}.`);
     }
     setGravando(false);
     setConferencia(null);

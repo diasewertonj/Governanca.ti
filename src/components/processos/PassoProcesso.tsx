@@ -83,7 +83,7 @@ interface Props {
 }
 
 export const PassoProcesso: React.FC<Props> = ({ item, ticket, podeEditar, aberto, onAbrir, onFechar, onLogin }) => {
-  const { employees, assets, licenses, recursos, terms, currentRole, removerItemProcesso, setSelectedTermForPrint, desfazerItemProcesso, corrigirItemProcesso } = useApp();
+  const { employees, assets, licenses, recursos, terms, currentRole, removerItemProcesso, setSelectedTermForPrint, desfazerItemProcesso, corrigirItemProcesso, abrirManutencao } = useApp();
   const { estoque, linhas, movimentos, recarregarRecursos } = useRecursos();
   const { registrar, criarLogin } = usePassoProcesso(ticket);
 
@@ -147,8 +147,14 @@ export const PassoProcesso: React.FC<Props> = ({ item, ticket, podeEditar, abert
   const { pedidos, podePedirCompra } = useCompras();
   const [pedindo, setPedindo] = useState<PedidoCompra | null>(null);
   const [pedidoAberto, setPedidoAberto] = useState<string | null>(null);
-  const pedidoDoItem = pedidos.find((p) => p.processoItemId === item.id && p.status !== 'cancelado');
+  // Pedido feito pelo passo ou, sem passo ligado, pedido deste processo ou para esta pessoa
+  const pedidoDoItem =
+    pedidos.find((p) => p.processoItemId === item.id && p.status !== 'cancelado') ||
+    pedidos.find((p) => !p.processoItemId && p.status !== 'cancelado' && (p.chamadoId === ticket.id || (!!colabId && p.colaboradorDestinoId === colabId)));
   const chegouDoPedido = (a: Asset) => !!pedidoDoItem && a.pedidoId === pedidoDoItem.id;
+  // O equipamento que chegou da compra já vem escolhido (a T.I. só confirma)
+  const doPedido = item.tipo === 'equipamento' ? ativosLivres.find(chegouDoPedido) : undefined;
+  const ativosEscolhidos = ativoIds.length ? ativoIds : doPedido ? [doPedido.id] : [];
   const pedirCompra = () =>
     setPedindo(
       pedidoVazio({
@@ -236,7 +242,7 @@ export const PassoProcesso: React.FC<Props> = ({ item, ticket, podeEditar, abert
 
   const entregarEquipamento = async () => {
     const pecas = pecasDoPasso(item.titulo);
-    const escolhidos = pecas.map((_, i) => assets.find((x) => x.id === ativoIds[i]));
+    const escolhidos = pecas.map((_, i) => assets.find((x) => x.id === ativosEscolhidos[i]));
     const faltando = pecas.find((_, i) => !escolhidos[i]);
     if (faltando) return pecas.length > 1 ? `Escolha o ${faltando.rotulo.toLowerCase()} entregue.` : 'Escolha o equipamento entregue.';
     const a = escolhidos[0]!;
@@ -375,11 +381,22 @@ export const PassoProcesso: React.FC<Props> = ({ item, ticket, podeEditar, abert
     executar(async () => {
       let observacao: string | undefined;
       if (condicao === 'avaria') {
-        const t = await pedirTexto({ titulo: 'Descrever a avaria', mensagem: 'O equipamento volta como "em manutenção".', rotulo: 'O que foi encontrado', minimo: 5, confirmar: 'Registrar' });
+        const t = await pedirTexto({ titulo: 'Descrever a avaria', mensagem: 'O equipamento volta "em manutenção", com a manutenção já aberta na ficha dele.', rotulo: 'O que foi encontrado', minimo: 5, confirmar: 'Registrar' });
         if (!t) return null;
         observacao = t;
       }
-      return registrar(item, 'feito', { dados: { condicao }, observacao });
+      const falha = await registrar(item, 'feito', { dados: { condicao }, observacao });
+      if (falha || condicao !== 'avaria' || !item.ativoId) return falha;
+      // Avaria: já abre a manutenção (o equipamento não fica parado em manutenção sem registro)
+      const r = await abrirManutencao(item.ativoId, {
+        tipo: 'corretiva',
+        descricao: `Avaria na devolução (desligamento ${ticket.codigo}): ${observacao}`,
+        chamadoId: ticket.id,
+        abertaEm: isoLocal(new Date()),
+        custo: 0,
+        cobertoGarantia: false,
+      });
+      return r.erro ? `Devolução registrada, mas a manutenção não foi aberta: ${r.erro}. Abra pela ficha do equipamento.` : null;
     });
 
   const naoSeAplica = () =>
@@ -588,7 +605,7 @@ export const PassoProcesso: React.FC<Props> = ({ item, ticket, podeEditar, abert
             <EscolhaEquipamento
               titulo={item.titulo}
               assets={assets}
-              valor={ativoIds}
+              valor={ativosEscolhidos}
               onChange={setAtivoIds}
               className={`${campoSm} w-full ${ehKit(item.titulo) ? 'sm:w-60' : 'sm:w-80'}`}
               destaque={(a) => (chegouDoPedido(a) ? 'chegou do pedido' : undefined)}

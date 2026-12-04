@@ -14,7 +14,7 @@ import { listarVencimentos } from '../../utils/financeiro.ts';
 import { licencaAtiva } from '../../utils/licencas.ts';
 import { useRecursos } from '../../context/RecursosContext.tsx';
 import { VencimentosView } from '../financeiro/FinanceiroViews.tsx';
-import { termoAberto, termoContestadoAberto } from '../../utils/termos.ts';
+import { entregaDeDesligado, termoAberto, termoContestadoAberto } from '../../utils/termos.ts';
 import { IndicadoresAtendimento } from './IndicadoresAtendimento.tsx';
 import { CabecalhoTela, Vazio } from '../ui/Tela.tsx';
 import { ArrowLeftRight, ArrowRight, Bell, CheckCircle2, ChevronRight, FileSignature, Laptop, LifeBuoy, Plus, ShoppingCart, UserCheck, UserX, type LucideIcon } from 'lucide-react';
@@ -58,14 +58,14 @@ interface Indicador {
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
 export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onAbrirChamado }) => {
-  const { assets, tickets, employees, licenses, contratos, faturas, setSelectedTicketIdForDetail, currentRole, terms, abrirFicha, currentUser, lembretes } = useApp();
+  const { assets, tickets, employees, licenses, contratos, faturas, setSelectedTicketIdForDetail, currentRole, terms, abrirFicha, currentUser, lembretes, processoItens } = useApp();
   const { pedidos } = useCompras();
   const { linhas, estoque } = useRecursos();
   const isTI = currentRole === 'ti_admin' || currentRole === 'ti_suporte';
 
   // Contestado fica à parte: quem deve a próxima ação é a T.I., não o colaborador
-  const termosContestados = terms.filter((t) => termoAberto(t) && termoContestadoAberto(t));
-  const termosAguardando = terms.filter((t) => termoAberto(t) && !termoContestadoAberto(t));
+  const termosContestados = terms.filter((t) => termoAberto(t) && termoContestadoAberto(t) && !entregaDeDesligado(t, employees));
+  const termosAguardando = terms.filter((t) => termoAberto(t) && !termoContestadoAberto(t) && !entregaDeDesligado(t, employees));
   const totalAssets = assets.filter((a) => a.status !== 'descartado').length;
   const assetsInUse = assets.filter((a) => a.status === 'em_uso').length;
   const assetsAvailable = assets.filter((a) => a.status === 'disponivel').length;
@@ -90,6 +90,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onAbri
     30
   ).filter((v) => v.tipo === 'contrato' || v.tipo === 'licenca' || v.tipo === 'cancelamento' || v.tipo === 'sem_contrato').length;
   const emManutencao = assets.filter((a) => a.status === 'manutencao').length;
+  // Admissão/desligamento com a data chegando (ou vencida) e checklist incompleto
+  const prazosProcesso = listarVencimentos(
+    { ativos: [], contratos: [], licencas: [], faturas: [], estoque: [], linhas: [], pessoas: employees, processoItens, chamados: tickets },
+    30
+  ).filter((v) => v.tipo === 'processo_prazo');
   // Seção 27: só softwares ativos contam (como em Softwares e no Painel executivo)
   const ativas = licenses.filter(licencaAtiva);
   const assentosUsados = ativas.reduce((s, l) => s + l.assentosAlocados, 0);
@@ -123,6 +128,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onAbri
       itens: vencidasEmUso.map((g) => ({ id: g.asset.id, rotulo: g.asset.tag, abrir: () => abrirFicha({ tipo: 'ativo', id: g.asset.id }) })),
       acao: 'Ver equipamentos',
       onClick: () => onNavigate('assets'),
+    });
+  if (isTI && prazosProcesso.length > 0)
+    atencao.push({
+      id: 'prazos-processo',
+      tom: prazosProcesso.some((v) => (v.dias ?? 0) < 0) ? 'problema' : 'atencao',
+      texto: plural(prazosProcesso.length, 'admissão ou desligamento com a data chegando e checklist incompleto', 'admissões e desligamentos com a data chegando e checklist incompleto'),
+      itens: prazosProcesso.map((v) => ({ id: v.id, rotulo: `${v.titulo} (${v.detalhe})`, abrir: () => setSelectedTicketIdForDetail(v.alvo.id) })),
+      acao: 'Ver processos',
+      onClick: () => onNavigate('rh_processes'),
     });
   if (faturasAPagar.vencemEmBreve > 0)
     atencao.push({
