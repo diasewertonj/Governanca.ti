@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext.tsx';
+import { IconeDado } from '../ui/iconesDado.ts';
+import { COR_ASSUNTO, TituloSecao } from '../ui/CartaoInfo.tsx';
 import type { Asset, AssetCategory } from '../../types/index.ts';
-import { Copy, Package, Plus } from 'lucide-react';
+import { Copy, Package, Plus, Laptop, Cpu, User, Receipt } from 'lucide-react';
 import { Janela } from '../ui/Janela.tsx';
 import { Abas } from '../ui/Abas.tsx';
 import { RodapeEtapas } from '../ui/RodapeEtapas.tsx';
@@ -585,7 +587,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
           {/* Etapa 1 · Identificação */}
           <div className={painel('ident')}>
             <div className="cartao space-y-3 p-4">
-              <h3 className="secao-titulo">Identificação</h3>
+              <TituloSecao icone={Laptop} cor={COR_ASSUNTO.equipamento}>Identificação</TituloSecao>
               {duplicarDe && (
                 <p className="ajuda">
                   Copiado de {duplicarDe.tag}. O patrimônio sugerido é o próximo livre; número de série, Service Tag, IMEI, MAC, BitLocker e quem está
@@ -594,7 +596,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
               )}
               <div className={grade}>
                 <div>
-                  <label htmlFor="ativo-categoria" className="rotulo">Categoria</label>
+                  <label htmlFor="ativo-categoria" className="rotulo"><IconeDado rotulo="Categoria" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Categoria</label>
                   <select id="ativo-categoria" value={categoria} onChange={(e) => setCategoria(e.target.value as AssetCategory)} className="campo">
                     <option value="hardware">Equipamentos (notebooks, desktops, servidores)</option>
                     <option value="periferico">Periféricos (mouse, teclado, fone, monitor, dock, impressora)</option>
@@ -604,7 +606,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
                 </div>
                 {tipos.length > 0 && (
                   <div>
-                    <label htmlFor="ativo-tipo" className="rotulo">Tipo</label>
+                    <label htmlFor="ativo-tipo" className="rotulo"><IconeDado rotulo="Tipo" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Tipo</label>
                     <select
                       id="ativo-tipo"
                       value={tipoOutro ? '__outro' : tipos.includes(espec.tipo || '') ? espec.tipo : ''}
@@ -632,7 +634,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
                   </div>
                 )}
                 <div>
-                  <label htmlFor="ativo-marca" className="rotulo">Marca / fabricante *</label>
+                  <label htmlFor="ativo-marca" className="rotulo"><IconeDado rotulo="Marca / fabricante *" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Marca / fabricante *</label>
                   <CampoSugestoes
                     id="ativo-marca"
                     value={marca}
@@ -642,7 +644,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
                   />
                 </div>
                 <div>
-                  <label htmlFor="ativo-modelo" className="rotulo">Modelo</label>
+                  <label htmlFor="ativo-modelo" className="rotulo"><IconeDado rotulo="Modelo" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Modelo</label>
                   <CampoSugestoes
                     id="ativo-modelo"
                     value={modelo}
@@ -653,7 +655,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
                   {modelosUsados.length > 0 && <p className="ajuda">Modelos já cadastrados desta marca aparecem ao digitar.</p>}
                 </div>
                 <div className="sm:col-span-2 xl:col-span-3">
-                  <label htmlFor="ativo-nome" className="rotulo">Nome / descrição *</label>
+                  <label htmlFor="ativo-nome" className="rotulo"><IconeDado rotulo="Nome / descrição *" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Nome / descrição *</label>
                   <input
                     id="ativo-nome"
                     type="text"
@@ -679,7 +681,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
                 </div>
                 {!emLote && (
                   <div>
-                    <label htmlFor="ativo-serie" className="rotulo">Número de série{semSerieObrig ? ' (opcional)' : ' *'}</label>
+                    <label htmlFor="ativo-serie" className="rotulo"><IconeDado rotulo="Número de série" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Número de série{semSerieObrig ? ' (opcional)' : ' *'}</label>
                     <input id="ativo-serie" type="text" value={serialNumber} onChange={(e) => setSerialNumber(e.target.value)} placeholder={semSerieObrig ? 'A tag de patrimônio já identifica' : 'Ex.: CN084920M12'} className="campo font-mono" />
                   </div>
                 )}
@@ -732,25 +734,25 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
                 )}
                 {(!semSerieObrig || serviceTag) && (
                   <div>
-                    <label htmlFor="ativo-service-tag" className="rotulo">Service Tag / código expresso (opcional)</label>
+                    <label htmlFor="ativo-service-tag" className="rotulo"><IconeDado rotulo="Service Tag / código expresso (opcional)" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Service Tag / código expresso (opcional)</label>
                     <input id="ativo-service-tag" type="text" value={serviceTag} onChange={(e) => setServiceTag(e.target.value.toUpperCase())} placeholder="Ex.: 7HQK2M3" className="campo font-mono" />
                   </div>
                 )}
                 {temImei && (
                   <div>
-                    <label htmlFor="ativo-imei" className="rotulo">IMEI</label>
+                    <label htmlFor="ativo-imei" className="rotulo"><IconeDado rotulo="IMEI" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />IMEI</label>
                     <CampoMascara id="ativo-imei" tipo="imei" value={imei} onChange={setImei} />
                   </div>
                 )}
                 {temMac && (
                   <div>
-                    <label htmlFor="ativo-mac" className="rotulo">Endereço MAC</label>
+                    <label htmlFor="ativo-mac" className="rotulo"><IconeDado rotulo="Endereço MAC" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Endereço MAC</label>
                     <CampoMascara id="ativo-mac" tipo="mac" value={mac} onChange={setMac} />
                   </div>
                 )}
                 {/* Fase 8: observações visíveis a quem vê o ativo */}
                 <div className="sm:col-span-2 xl:col-span-4">
-                  <label htmlFor="ativo-observacoes" className="rotulo">Observações</label>
+                  <label htmlFor="ativo-observacoes" className="rotulo"><IconeDado rotulo="Observações" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Observações</label>
                   <textarea
                     id="ativo-observacoes"
                     rows={2}
@@ -768,12 +770,12 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
           {/* Etapa 2 · Técnico */}
           <div className={painel('tecnico')}>
             <div className="cartao space-y-3 p-4">
-              <h3 className="secao-titulo">Especificações técnicas ({CATEGORIA_LABEL[categoria] ?? categoria})</h3>
+              <TituloSecao icone={Cpu}>Especificações técnicas ({CATEGORIA_LABEL[categoria] ?? categoria})</TituloSecao>
               {categoria === 'hardware' && (
                 <>
                   <div className={gradeTecnica}>
                     <div>
-                      <label htmlFor="ativo-mem" className="rotulo">Memória (GB)</label>
+                      <label htmlFor="ativo-mem" className="rotulo"><IconeDado rotulo="Memória (GB)" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Memória (GB)</label>
                       <CampoSugestoes
                         id="ativo-mem"
                         inputMode="numeric"
@@ -784,7 +786,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
                       />
                     </div>
                     <div>
-                      <label htmlFor="ativo-mem-tipo" className="rotulo">Tipo de memória</label>
+                      <label htmlFor="ativo-mem-tipo" className="rotulo"><IconeDado rotulo="Tipo de memória" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Tipo de memória</label>
                       <select id="ativo-mem-tipo" value={espec.memoriaTipo || ''} onChange={(e) => mudarEspec('memoriaTipo', e.target.value)} className="campo">
                         <option value="">Não informado</option>
                         {comAtual(MEMORIA_TIPOS, espec.memoriaTipo).map((t) => (
@@ -793,7 +795,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
                       </select>
                     </div>
                     <div>
-                      <label htmlFor="ativo-disco-tipo" className="rotulo">Armazenamento</label>
+                      <label htmlFor="ativo-disco-tipo" className="rotulo"><IconeDado rotulo="Armazenamento" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Armazenamento</label>
                       <select id="ativo-disco-tipo" value={espec.discoTipo || ''} onChange={(e) => mudarEspec('discoTipo', e.target.value)} className="campo">
                         <option value="">Não informado</option>
                         {comAtual(DISCO_TIPOS, espec.discoTipo).map((t) => (
@@ -802,19 +804,19 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
                       </select>
                     </div>
                     <div>
-                      <label htmlFor="ativo-disco-cap" className="rotulo">Capacidade</label>
+                      <label htmlFor="ativo-disco-cap" className="rotulo"><IconeDado rotulo="Capacidade" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Capacidade</label>
                       <CampoSugestoes id="ativo-disco-cap" value={espec.discoCapacidade || ''} onChange={(v) => mudarEspec('discoCapacidade', v)} sugestoes={DISCO_CAPACIDADES} placeholder="Ex.: 512 GB" />
                     </div>
                     <div>
-                      <label htmlFor="ativo-cpu-fab" className="rotulo">Processador</label>
+                      <label htmlFor="ativo-cpu-fab" className="rotulo"><IconeDado rotulo="Processador" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Processador</label>
                       <CampoSugestoes id="ativo-cpu-fab" value={espec.cpuFabricante || ''} onChange={mudarCpuFabricante} sugestoes={CPU_FABRICANTES} placeholder="Ex.: Intel" />
                     </div>
                     <div>
-                      <label htmlFor="ativo-cpu-linha" className="rotulo">Linha</label>
+                      <label htmlFor="ativo-cpu-linha" className="rotulo"><IconeDado rotulo="Linha" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Linha</label>
                       <CampoSugestoes id="ativo-cpu-linha" value={espec.cpuLinha || ''} onChange={mudarLinhaCpu} sugestoes={linhasCpu} placeholder={`Ex.: ${linhasCpu[0] || 'Core i7'}`} />
                     </div>
                     <div className="col-span-2 md:col-span-1">
-                      <label htmlFor="ativo-cpu-modelo" className="rotulo">Modelo / geração</label>
+                      <label htmlFor="ativo-cpu-modelo" className="rotulo"><IconeDado rotulo="Modelo / geração" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Modelo / geração</label>
                       <input
                         id="ativo-cpu-modelo"
                         type="text"
@@ -825,11 +827,11 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
                       />
                     </div>
                     <div className="col-span-2 md:col-span-1">
-                      <label htmlFor="ativo-so" className="rotulo">Sistema operacional</label>
+                      <label htmlFor="ativo-so" className="rotulo"><IconeDado rotulo="Sistema operacional" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Sistema operacional</label>
                       <CampoSugestoes id="ativo-so" value={sistemaOperacional} onChange={setSistemaOperacional} sugestoes={SISTEMAS_OPERACIONAIS} placeholder="Ex.: Windows 11 Pro 64-bit" />
                     </div>
                     <div className="col-span-2">
-                      <label htmlFor="ativo-bitlocker" className="rotulo">Chave BitLocker / FileVault (opcional)</label>
+                      <label htmlFor="ativo-bitlocker" className="rotulo"><IconeDado rotulo="Chave BitLocker / FileVault (opcional)" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Chave BitLocker / FileVault (opcional)</label>
                       <input id="ativo-bitlocker" type="text" value={bitlockerKey} onChange={(e) => setBitlockerKey(e.target.value)} placeholder="Ex.: 419204-183029-482019-582019-..." className="campo font-mono" />
                       <p className="ajuda">Para desbloquear o disco criptografado numa emergência.</p>
                     </div>
@@ -840,7 +842,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
               {smartphone && (
                 <div className={gradeTecnica}>
                   <div>
-                    <label htmlFor="ativo-cel-mem" className="rotulo">Memória (GB)</label>
+                    <label htmlFor="ativo-cel-mem" className="rotulo"><IconeDado rotulo="Memória (GB)" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Memória (GB)</label>
                     <CampoSugestoes
                       id="ativo-cel-mem"
                       inputMode="numeric"
@@ -851,7 +853,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
                     />
                   </div>
                   <div>
-                    <label htmlFor="ativo-cel-disco" className="rotulo">Armazenamento</label>
+                    <label htmlFor="ativo-cel-disco" className="rotulo"><IconeDado rotulo="Armazenamento" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Armazenamento</label>
                     <CampoSugestoes
                       id="ativo-cel-disco"
                       value={espec.discoCapacidade || ''}
@@ -861,7 +863,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
                     />
                   </div>
                   <div className="col-span-2">
-                    <label htmlFor="ativo-cel-so" className="rotulo">Sistema</label>
+                    <label htmlFor="ativo-cel-so" className="rotulo"><IconeDado rotulo="Sistema" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Sistema</label>
                     <CampoSugestoes id="ativo-cel-so" value={sistemaOperacional} onChange={setSistemaOperacional} sugestoes={['Android', 'iOS']} placeholder="Android ou iOS" />
                   </div>
                 </div>
@@ -892,11 +894,11 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
           {/* Etapa 3 · Custódia */}
           <div className={painel('custodia')}>
             <div className="cartao space-y-3 p-4">
-              <h3 className="secao-titulo">Custódia e alocação</h3>
+              <TituloSecao icone={User} cor={COR_ASSUNTO.pessoa}>Custódia e alocação</TituloSecao>
               <div className={grade}>
                 {!ativo && (
                   <div className="sm:col-span-2">
-                    <label htmlFor="ativo-alocacao" className="rotulo">Entregar para (opcional)</label>
+                    <label htmlFor="ativo-alocacao" className="rotulo"><IconeDado rotulo="Entregar para (opcional)" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Entregar para (opcional)</label>
                     <select id="ativo-alocacao" value={custodianteId} onChange={(e) => setCustodianteId(e.target.value)} className="campo">
                       <option value="">Manter disponível no estoque de T.I.</option>
                       <optgroup label="Entregar a um colaborador">
@@ -913,7 +915,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
                   </div>
                 )}
                 <div>
-                  <label htmlFor="ativo-setor" className="rotulo">Setor</label>
+                  <label htmlFor="ativo-setor" className="rotulo"><IconeDado rotulo="Setor" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Setor</label>
                   <select id="ativo-setor" value={setorId} onChange={(e) => setSetorId(e.target.value)} className="campo">
                     {departments
                       .filter((d) => d.ativo || d.id === setorId)
@@ -927,7 +929,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
                 {/* Fase 4: o campo existia no estado, mas não havia como preenchê-lo */}
                 {!custodianteId && (
                   <div className="sm:col-span-2">
-                    <label htmlFor="ativo-localizacao" className="rotulo">Localização física no estoque</label>
+                    <label htmlFor="ativo-localizacao" className="rotulo"><IconeDado rotulo="Localização física no estoque" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Localização física no estoque</label>
                     <input id="ativo-localizacao" type="text" value={localizacaoFisica} onChange={(e) => setLocalizacaoFisica(e.target.value)} placeholder={LOCAL_PADRAO} className="campo" />
                   </div>
                 )}
@@ -938,7 +940,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
           {/* Etapa 4 · Fiscal e garantia */}
           <div className={painel('fiscal')}>
             <div className="cartao space-y-3 p-4">
-              <h3 className="secao-titulo">Dados fiscais e garantia</h3>
+              <TituloSecao icone={Receipt} cor={COR_ASSUNTO.gasto}>Dados fiscais e garantia</TituloSecao>
               {ultimoIgual && (
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-900">
                   <span>
@@ -954,15 +956,15 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
               )}
               <div className={grade}>
                 <div>
-                  <label htmlFor="ativo-nf" className="rotulo">Número da nota fiscal (NF-e)</label>
+                  <label htmlFor="ativo-nf" className="rotulo"><IconeDado rotulo="Número da nota fiscal (NF-e)" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Número da nota fiscal (NF-e)</label>
                   <input id="ativo-nf" type="text" value={numeroNF} onChange={(e) => setNumeroNF(e.target.value)} placeholder="Ex.: 004821" className="campo" />
                 </div>
                 <div>
-                  <label htmlFor="ativo-valor" className="rotulo">Valor de compra</label>
+                  <label htmlFor="ativo-valor" className="rotulo"><IconeDado rotulo="Valor de compra" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Valor de compra</label>
                   <CampoMoeda id="ativo-valor" valor={valorCompra} onMudar={setValorCompra} />
                 </div>
                 <div className="sm:col-span-2">
-                  <label htmlFor="ativo-fornecedor" className="rotulo">Fornecedor</label>
+                  <label htmlFor="ativo-fornecedor" className="rotulo"><IconeDado rotulo="Fornecedor" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Fornecedor</label>
                   {/* Lote 1 (L1): fornecedor só do cadastro, com "+ Novo" na hora */}
                   <div className="flex gap-2">
                     <select id="ativo-fornecedor" value={fornecedorId} onChange={(e) => setFornecedorId(e.target.value)} className="campo">
@@ -985,25 +987,25 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
                   )}
                 </div>
                 <div>
-                  <label htmlFor="ativo-aquisicao" className="rotulo">Data de aquisição</label>
+                  <label htmlFor="ativo-aquisicao" className="rotulo"><IconeDado rotulo="Data de aquisição" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Data de aquisição</label>
                   <input id="ativo-aquisicao" type="date" value={dataAquisicao} onChange={(e) => setDataAquisicao(e.target.value)} className="campo" />
                 </div>
                 <div>
-                  <label htmlFor="ativo-garantia" className="rotulo">Fim da garantia</label>
+                  <label htmlFor="ativo-garantia" className="rotulo"><IconeDado rotulo="Fim da garantia" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Fim da garantia</label>
                   <input id="ativo-garantia" type="date" value={dataGarantia} onChange={(e) => setDataGarantia(e.target.value)} className="campo" />
                   {garantiaManual === null && dataGarantia && <p className="ajuda">Sugerida: aquisição + 12 meses. Ajuste se for diferente.</p>}
                 </div>
                 <div className="sm:col-span-2">
-                  <label htmlFor="ativo-suporte" className="rotulo">Contato de suporte do fabricante</label>
+                  <label htmlFor="ativo-suporte" className="rotulo"><IconeDado rotulo="Contato de suporte do fabricante" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Contato de suporte do fabricante</label>
                   <input id="ativo-suporte" type="text" value={suporteContato} onChange={(e) => setSuporteContato(e.target.value)} placeholder="Ex.: 0800 970 3355 (Dell ProSupport 24x7)" className="campo" />
                 </div>
                 <div className="sm:col-span-2 xl:col-span-4">
-                  <label htmlFor="ativo-chave-nfe" className="rotulo">Chave de acesso NF-e (44 dígitos)</label>
+                  <label htmlFor="ativo-chave-nfe" className="rotulo"><IconeDado rotulo="Chave de acesso NF-e (44 dígitos)" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Chave de acesso NF-e (44 dígitos)</label>
                   <CampoMascara id="ativo-chave-nfe" tipo="chave_nfe" value={chaveNfe} onChange={setChaveNfe} />
                 </div>
                 {/* Fase 8: arquivo da NF (PDF ou foto), enviado só ao salvar */}
                 <div className="sm:col-span-2 xl:col-span-4">
-                  <label htmlFor="ativo-nf-arquivo" className="rotulo">Arquivo da nota fiscal (PDF ou foto)</label>
+                  <label htmlFor="ativo-nf-arquivo" className="rotulo"><IconeDado rotulo="Arquivo da nota fiscal (PDF ou foto)" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Arquivo da nota fiscal (PDF ou foto)</label>
                   <input id="ativo-nf-arquivo" type="file" accept={TIPOS_ARQUIVO_ACEITOS.join(',')} onChange={(e) => escolherNotaFiscal(e.target.files?.[0])} className="campo" />
                   {erroArquivo ? (
                     <p className="erro" role="alert">{erroArquivo}</p>

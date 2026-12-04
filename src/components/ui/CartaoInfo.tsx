@@ -46,6 +46,8 @@ const ASSUNTOS: ({ teste: RegExp } & Assunto)[] = [
   { teste: /gast|realizad|despesa|desperd|total|custo|rateado|valor|pre[çc]o|mensal|anual/i, cor: '#0891b2', icone: Wallet }, // ciano
 ];
 const PADRAO: Assunto = { cor: '#64748b', icone: BarChart3 };
+/** Cores dos assuntos (as mesmas das regras acima), para quem escolhe o ícone à mão */
+export const COR_ASSUNTO = { pedido: '#7c3aed', prazo: '#4f46e5', pessoa: '#db2777', equipamento: '#ea580c', licenca: '#0d9488', gasto: '#0891b2', fornecedor: '#475569', local: '#ca8a04' } as const;
 export const COR_ALERTA = { problema: '#dc2626', atencao: '#d97706', ok: '#059669' } as const;
 export type TomInfo = keyof typeof COR_ALERTA;
 
@@ -86,4 +88,22 @@ export const CartaoInfo: React.FC<{
 /** Grade dos cartões: colunas pela largura disponível (janela estreita = menos colunas) */
 export const GradeInfo: React.FC<{ children: React.ReactNode; className?: string }> = ({ children, className = '' }) => (
   <div className={`grade-info ${className}`}>{children}</div>
+);
+
+/**
+ * Seção 52 · Título de seção dos formulários de "Novo": bolinha com ícone (cor do assunto
+ * ou cinza quando a seção não é de um assunto) + texto, no mesmo padrão dos cartões.
+ */
+export const TituloSecao: React.FC<{ children: React.ReactNode; icone: LucideIcon; cor?: string; className?: string }> = ({
+  children,
+  icone,
+  cor = PADRAO.cor,
+  className = '',
+}) => (
+  <h3 className={`secao-titulo flex items-center gap-2 ${className}`}>
+    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-white normal-case" style={{ background: cor }} aria-hidden="true">
+      {React.createElement(icone, { className: 'h-4 w-4' })}
+    </span>
+    <span>{children}</span>
+  </h3>
 );

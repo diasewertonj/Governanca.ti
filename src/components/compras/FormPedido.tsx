@@ -6,7 +6,9 @@
  * (sem valores, fornecedor nem cotações) — o pedido vai direto para aprovação.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Paperclip, ShoppingCart, Trash2 } from 'lucide-react';
+import { IconeDado } from '../ui/iconesDado.ts';
+import { COR_ASSUNTO, TituloSecao } from '../ui/CartaoInfo.tsx';
+import { Paperclip, ShoppingCart, Trash2, ListChecks, Wallet } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import { useCompras } from '../../context/ComprasContext.tsx';
 import type { CategoriaDespesa, CotacaoPedido, ItemPedido, PedidoCompra } from '../../types/index.ts';
@@ -155,7 +157,7 @@ export const FormPedido: React.FC<{
     >
       <div className="space-y-4">
         <section className="cartao space-y-3 p-4">
-          <h3 className="secao-titulo">O que e para quê</h3>
+          <TituloSecao icone={ShoppingCart} cor={COR_ASSUNTO.pedido}>O que e para quê</TituloSecao>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             <fieldset className="md:col-span-2">
               <legend className="rotulo">Tipo de pedido</legend>
@@ -171,15 +173,15 @@ export const FormPedido: React.FC<{
               </div>
             </fieldset>
             <div className="md:col-span-2">
-              <label htmlFor={id('titulo')} className="rotulo">O que precisa ser comprado *</label>
+              <label htmlFor={id('titulo')} className="rotulo"><IconeDado rotulo="O que precisa ser comprado *" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />O que precisa ser comprado *</label>
               <input id={id('titulo')} value={p.titulo} onChange={(e) => setP({ ...p, titulo: e.target.value })} placeholder="Ex.: Notebook para nova analista de RH" className="campo" />
             </div>
             <div className="md:col-span-2">
-              <label htmlFor={id('just')} className="rotulo">Para que é (justificativa){simples ? ' *' : ''}</label>
+              <label htmlFor={id('just')} className="rotulo"><IconeDado rotulo="Para que é (justificativa)" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Para que é (justificativa){simples ? ' *' : ''}</label>
               <textarea id={id('just')} rows={2} value={p.justificativa || ''} onChange={(e) => setP({ ...p, justificativa: e.target.value })} className="campo" />
             </div>
             <div>
-              <label htmlFor={id('cat')} className="rotulo">Categoria do gasto</label>
+              <label htmlFor={id('cat')} className="rotulo"><IconeDado rotulo="Categoria do gasto" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Categoria do gasto</label>
               <select id={id('cat')} value={p.categoria} onChange={(e) => setP({ ...p, categoria: e.target.value as CategoriaDespesa })} className="campo">
                 {CATEGORIAS.map((c) => (
                   <option key={c} value={c}>
@@ -189,7 +191,7 @@ export const FormPedido: React.FC<{
               </select>
             </div>
             <div>
-              <label htmlFor={id('area')} className="rotulo">Setor *</label>
+              <label htmlFor={id('area')} className="rotulo"><IconeDado rotulo="Setor *" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Setor *</label>
               <select id={id('area')} value={p.area} onChange={(e) => setP({ ...p, area: e.target.value })} className="campo">
                 <option value="">Escolha o setor</option>
                 {p.area && !setores.some((d) => d.nome === p.area) && <option value={p.area}>{p.area}</option>}
@@ -201,7 +203,7 @@ export const FormPedido: React.FC<{
               </select>
             </div>
             <div>
-              <label htmlFor={id('pessoa')} className="rotulo">Para quem</label>
+              <label htmlFor={id('pessoa')} className="rotulo"><IconeDado rotulo="Para quem" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Para quem</label>
               <select id={id('pessoa')} value={p.colaboradorDestinoId || ''} disabled={externo} onChange={(e) => setP({ ...p, colaboradorDestinoId: e.target.value || undefined })} className="campo">
                 {!externo && <option value="">Ninguém (vai para o estoque)</option>}
                 {pessoas.map((e) => (
@@ -212,12 +214,12 @@ export const FormPedido: React.FC<{
               </select>
             </div>
             <div>
-              <label htmlFor={id('quando')} className="rotulo">Precisa até (opcional)</label>
+              <label htmlFor={id('quando')} className="rotulo"><IconeDado rotulo="Precisa até (opcional)" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Precisa até (opcional)</label>
               <input id={id('quando')} type="date" value={p.necessarioEm || ''} onChange={(e) => setP({ ...p, necessarioEm: e.target.value || undefined })} className="campo" />
             </div>
             {admissoes.length > 0 && (
               <div className="md:col-span-2">
-                <label htmlFor={id('adm')} className="rotulo">Ligado a uma admissão (opcional)</label>
+                <label htmlFor={id('adm')} className="rotulo"><IconeDado rotulo="Ligado a uma admissão (opcional)" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Ligado a uma admissão (opcional)</label>
                 <select id={id('adm')} value={p.chamadoId || ''} onChange={(e) => setP({ ...p, chamadoId: e.target.value || undefined, processoItemId: e.target.value === inicial.chamadoId ? inicial.processoItemId : undefined })} className="campo">
                   <option value="">Nenhuma</option>
                   {admissoes.map((t) => (
@@ -234,7 +236,7 @@ export const FormPedido: React.FC<{
         {!somenteDados && (
           <section className="cartao space-y-3 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="secao-titulo">Itens ({p.itens.length})</h3>
+              <TituloSecao icone={ListChecks}>Itens ({p.itens.length})</TituloSecao>
               {!simples && <span className="texto-aux">Estimado: <span className="num font-semibold text-slate-900">{brl(estimado)}</span></span>}
             </div>
             <ItensDoPedido pedido={p} setP={setP} simples={!!simples} id={id} anexar={anexar} enviandoArquivo={enviandoArquivo} novoItem={(n) => ({ ...itemVazio(n), ...(p.tipoPedido === 'outros' ? { tipo: 'servico' as const, categoriaAtivo: undefined } : {}) })} />
@@ -244,7 +246,7 @@ export const FormPedido: React.FC<{
         {!simples && !somenteDados && p.cotacoes.some((c) => !c.itemId) && (
           <section className="cartao space-y-3 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="secao-titulo">Cotações do pedido inteiro (formato antigo)</h3>
+              <TituloSecao icone={Wallet} cor={COR_ASSUNTO.gasto}>Cotações do pedido inteiro (formato antigo)</TituloSecao>
               <p className="texto-aux">Cole o link do produto (ou use «Sem link») para incluir uma opção de preço; recomendar uma é opcional.</p>
             </div>
             {p.cotacoes.filter((c) => !c.itemId).map((c, n) => (

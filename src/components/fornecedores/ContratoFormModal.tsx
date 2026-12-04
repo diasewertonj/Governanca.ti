@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
-import { FileSignature, Plus, Trash2 } from 'lucide-react';
+import { FileSignature, Plus, Trash2, Clock, Layers, CreditCard, RefreshCw, User, Laptop, LifeBuoy, Paperclip } from 'lucide-react';
+import { IconeDado } from '../ui/iconesDado.ts';
+import { COR_ASSUNTO, TituloSecao } from '../ui/CartaoInfo.tsx';
 import { useApp } from '../../context/AppContext.tsx';
 import type { CategoriaDespesa, Contrato, FormaPagamento, Fornecedor, ItemContrato, Moeda, PeriodicidadeContrato, TipoContrato } from '../../types/index.ts';
 import { useRecursos } from '../../context/RecursosContext.tsx';
@@ -354,7 +356,7 @@ export const ContratoFormModal: React.FC<ContratoFormModalProps> = ({ contrato: 
           {etapa === 'dados' && (
             <>
               <div className="space-y-3">
-                <h3 className="secao-titulo">Contrato</h3>
+                <TituloSecao icone={FileSignature}>Contrato</TituloSecao>
                 <div className={GRADE}>
                   <div>
                     <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
@@ -381,9 +383,7 @@ export const ContratoFormModal: React.FC<ContratoFormModalProps> = ({ contrato: 
                     </select>
                   </div>
                   <div>
-                    <label htmlFor="ctr-tipo" className={CLASSE_ROTULO}>
-                      Tipo *
-                    </label>
+                    <label htmlFor="ctr-tipo" className={CLASSE_ROTULO}><IconeDado rotulo="Tipo *" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Tipo *</label>
                     <select id="ctr-tipo" value={tipo} onChange={(e) => setTipo(e.target.value as TipoContrato)} className={CLASSE_CAMPO}>
                       {(Object.keys(ROTULO_TIPO_CONTRATO) as TipoContrato[]).map((t) => (
                         <option key={t} value={t}>
@@ -393,9 +393,7 @@ export const ContratoFormModal: React.FC<ContratoFormModalProps> = ({ contrato: 
                     </select>
                   </div>
                   <div>
-                    <label htmlFor="ctr-numero" className={CLASSE_ROTULO}>
-                      Número
-                    </label>
+                    <label htmlFor="ctr-numero" className={CLASSE_ROTULO}><IconeDado rotulo="Número" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Número</label>
                     <input
                       id="ctr-numero"
                       type="text"
@@ -406,9 +404,7 @@ export const ContratoFormModal: React.FC<ContratoFormModalProps> = ({ contrato: 
                     />
                   </div>
                   <div>
-                    <label htmlFor="ctr-descricao" className={CLASSE_ROTULO}>
-                      Descrição *
-                    </label>
+                    <label htmlFor="ctr-descricao" className={CLASSE_ROTULO}><IconeDado rotulo="Descrição *" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Descrição *</label>
                     <input
                       id="ctr-descricao"
                       type="text"
@@ -422,18 +418,14 @@ export const ContratoFormModal: React.FC<ContratoFormModalProps> = ({ contrato: 
               </div>
 
               <div className={SECAO}>
-                <h3 className="secao-titulo">Vigência e valor</h3>
+                <TituloSecao icone={Clock} cor={COR_ASSUNTO.prazo}>Vigência e valor</TituloSecao>
                 <div className={GRADE}>
                   <div>
-                    <label htmlFor="ctr-inicio" className={CLASSE_ROTULO}>
-                      Início *
-                    </label>
+                    <label htmlFor="ctr-inicio" className={CLASSE_ROTULO}><IconeDado rotulo="Início *" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Início *</label>
                     <input id="ctr-inicio" type="date" value={inicio} onChange={(e) => setInicio(e.target.value)} className={CLASSE_CAMPO} />
                   </div>
                   <div>
-                    <label htmlFor="ctr-fim" className={CLASSE_ROTULO}>
-                      Fim{exigeFim ? ' *' : ''}
-                    </label>
+                    <label htmlFor="ctr-fim" className={CLASSE_ROTULO}><IconeDado rotulo="Fim" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Fim{exigeFim ? ' *' : ''}</label>
                     <div className="flex gap-2">
                       <select
                         aria-label="Prazo do contrato"
@@ -453,15 +445,11 @@ export const ContratoFormModal: React.FC<ContratoFormModalProps> = ({ contrato: 
                     </div>
                   </div>
                   <div>
-                    <label htmlFor="ctr-valor" className={CLASSE_ROTULO}>
-                      Valor
-                    </label>
+                    <label htmlFor="ctr-valor" className={CLASSE_ROTULO}><IconeDado rotulo="Valor" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Valor</label>
                     <CampoMoeda id="ctr-valor" valor={valor} onMudar={setValor} className={CLASSE_CAMPO} />
                   </div>
                   <div>
-                    <label htmlFor="ctr-periodicidade" className={CLASSE_ROTULO}>
-                      Periodicidade
-                    </label>
+                    <label htmlFor="ctr-periodicidade" className={CLASSE_ROTULO}><IconeDado rotulo="Periodicidade" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Periodicidade</label>
                     <select
                       id="ctr-periodicidade"
                       value={periodicidade}
@@ -482,13 +470,11 @@ export const ContratoFormModal: React.FC<ContratoFormModalProps> = ({ contrato: 
               {/* Seção 6: detalhes próprios do tipo */}
               {temDetalhes && (
                 <div className={SECAO}>
-                  <h3 className="secao-titulo">Detalhes · {ROTULO_TIPO_CONTRATO[tipo]}</h3>
+                  <TituloSecao icone={Layers}>Detalhes · {ROTULO_TIPO_CONTRATO[tipo]}</TituloSecao>
                   <div className={GRADE}>
                     {TIPOS_COM_UNIDADE.includes(tipo) && (
                       <div>
-                        <label htmlFor="ctr-unidade" className={CLASSE_ROTULO}>
-                          Unidade / endereço
-                        </label>
+                        <label htmlFor="ctr-unidade" className={CLASSE_ROTULO}><IconeDado rotulo="Unidade / endereço" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Unidade / endereço</label>
                         <select id="ctr-unidade" value={unidadeId} onChange={(e) => setUnidadeId(e.target.value)} className={CLASSE_CAMPO}>
                           <option value="">Sem unidade</option>
                           {unidades
@@ -526,12 +512,10 @@ export const ContratoFormModal: React.FC<ContratoFormModalProps> = ({ contrato: 
           {etapa === 'pagamento' && (
             <>
               <div className="space-y-3">
-                <h3 className="secao-titulo">Pagamento</h3>
+                <TituloSecao icone={CreditCard} cor={COR_ASSUNTO.gasto}>Pagamento</TituloSecao>
                 <div className={GRADE}>
                   <div>
-                    <label htmlFor="ctr-moeda" className={CLASSE_ROTULO}>
-                      Moeda
-                    </label>
+                    <label htmlFor="ctr-moeda" className={CLASSE_ROTULO}><IconeDado rotulo="Moeda" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Moeda</label>
                     <select id="ctr-moeda" value={moeda} onChange={(e) => setMoeda(e.target.value as Moeda)} className={CLASSE_CAMPO}>
                       <option value="BRL">Real (R$)</option>
                       <option value="USD">Dólar (US$)</option>
@@ -540,9 +524,7 @@ export const ContratoFormModal: React.FC<ContratoFormModalProps> = ({ contrato: 
                   </div>
                   {moeda !== 'BRL' && (
                     <div>
-                      <label htmlFor="ctr-vmoeda" className={CLASSE_ROTULO}>
-                        Valor em {moeda}
-                      </label>
+                      <label htmlFor="ctr-vmoeda" className={CLASSE_ROTULO}><IconeDado rotulo="Valor em" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Valor em{moeda}</label>
                       <input
                         id="ctr-vmoeda"
                         type="number"
@@ -555,9 +537,7 @@ export const ContratoFormModal: React.FC<ContratoFormModalProps> = ({ contrato: 
                     </div>
                   )}
                   <div>
-                    <label htmlFor="ctr-pgto" className={CLASSE_ROTULO}>
-                      Forma de pagamento
-                    </label>
+                    <label htmlFor="ctr-pgto" className={CLASSE_ROTULO}><IconeDado rotulo="Forma de pagamento" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Forma de pagamento</label>
                     <select id="ctr-pgto" value={formaPagamento} onChange={(e) => setFormaPagamento(e.target.value as FormaPagamento | '')} className={CLASSE_CAMPO}>
                       <option value="">Não informada</option>
                       {Object.entries(ROTULO_FORMA_PAGAMENTO).map(([k, v]) => (
@@ -569,9 +549,7 @@ export const ContratoFormModal: React.FC<ContratoFormModalProps> = ({ contrato: 
                   </div>
                   {formaPagamento === 'cartao' && currentRole !== 'ti_suporte' && (
                     <div>
-                      <label htmlFor="ctr-cartao" className={CLASSE_ROTULO}>
-                        Cartão (4 últimos dígitos)
-                      </label>
+                      <label htmlFor="ctr-cartao" className={CLASSE_ROTULO}><IconeDado rotulo="Cartão (4 últimos dígitos)" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Cartão (4 últimos dígitos)</label>
                       <input
                         id="ctr-cartao"
                         inputMode="numeric"
@@ -584,9 +562,7 @@ export const ContratoFormModal: React.FC<ContratoFormModalProps> = ({ contrato: 
                   )}
                   {currentRole !== 'ti_suporte' && (
                     <div>
-                      <label htmlFor="ctr-titular" className={CLASSE_ROTULO}>
-                        Titular do pagamento
-                      </label>
+                      <label htmlFor="ctr-titular" className={CLASSE_ROTULO}><IconeDado rotulo="Titular do pagamento" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Titular do pagamento</label>
                       <input id="ctr-titular" value={titular} onChange={(e) => setTitular(e.target.value)} className={CLASSE_CAMPO} />
                     </div>
                   )}
@@ -594,12 +570,10 @@ export const ContratoFormModal: React.FC<ContratoFormModalProps> = ({ contrato: 
               </div>
 
               <div className={SECAO}>
-                <h3 className="secao-titulo">Renovação e reajuste</h3>
+                <TituloSecao icone={RefreshCw} cor={COR_ASSUNTO.prazo}>Renovação e reajuste</TituloSecao>
                 <div className={GRADE}>
                   <div>
-                    <label htmlFor="ctr-renova" className={CLASSE_ROTULO}>
-                      Renovação
-                    </label>
+                    <label htmlFor="ctr-renova" className={CLASSE_ROTULO}><IconeDado rotulo="Renovação" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Renovação</label>
                     <select
                       id="ctr-renova"
                       value={renovacaoAutomatica ? 'auto' : 'encerra'}
@@ -616,9 +590,7 @@ export const ContratoFormModal: React.FC<ContratoFormModalProps> = ({ contrato: 
                   </div>
                   {renovacaoAutomatica && (
                     <div>
-                      <label htmlFor="ctr-aviso" className={CLASSE_ROTULO}>
-                        Aviso prévio para cancelar (dias)
-                      </label>
+                      <label htmlFor="ctr-aviso" className={CLASSE_ROTULO}><IconeDado rotulo="Aviso prévio para cancelar (dias)" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Aviso prévio para cancelar (dias)</label>
                       <input
                         id="ctr-aviso"
                         type="number"
@@ -632,15 +604,11 @@ export const ContratoFormModal: React.FC<ContratoFormModalProps> = ({ contrato: 
                     </div>
                   )}
                   <div>
-                    <label htmlFor="ctr-reajuste" className={CLASSE_ROTULO}>
-                      Reajuste (índice)
-                    </label>
+                    <label htmlFor="ctr-reajuste" className={CLASSE_ROTULO}><IconeDado rotulo="Reajuste (índice)" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Reajuste (índice)</label>
                     <input id="ctr-reajuste" value={reajusteIndice} onChange={(e) => setReajusteIndice(e.target.value)} placeholder="Ex.: IPCA" className={CLASSE_CAMPO} />
                   </div>
                   <div>
-                    <label htmlFor="ctr-reajuste-mes" className={CLASSE_ROTULO}>
-                      Mês do reajuste
-                    </label>
+                    <label htmlFor="ctr-reajuste-mes" className={CLASSE_ROTULO}><IconeDado rotulo="Mês do reajuste" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Mês do reajuste</label>
                     <select id="ctr-reajuste-mes" value={reajusteMes} onChange={(e) => setReajusteMes(e.target.value)} className={CLASSE_CAMPO}>
                       <option value="">Sem reajuste</option>
                       {MESES.map((m, i) => (
@@ -651,28 +619,22 @@ export const ContratoFormModal: React.FC<ContratoFormModalProps> = ({ contrato: 
                     </select>
                   </div>
                   <div>
-                    <label htmlFor="ctr-dia-venc" className={CLASSE_ROTULO}>
-                      Dia do vencimento
-                    </label>
+                    <label htmlFor="ctr-dia-venc" className={CLASSE_ROTULO}><IconeDado rotulo="Dia do vencimento" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Dia do vencimento</label>
                     <input id="ctr-dia-venc" type="number" min={1} max={31} value={diaVencimento} onChange={(e) => setDiaVencimento(e.target.value)} className={CLASSE_CAMPO} />
                     <p className="ajuda">A fatura é gerada sozinha 30 dias antes.</p>
                   </div>
                   <div>
-                    <label htmlFor="ctr-multa" className={CLASSE_ROTULO}>
-                      Multa por cancelamento
-                    </label>
+                    <label htmlFor="ctr-multa" className={CLASSE_ROTULO}><IconeDado rotulo="Multa por cancelamento" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Multa por cancelamento</label>
                     <input id="ctr-multa" value={multa} onChange={(e) => setMulta(e.target.value)} placeholder="Ex.: 20% do restante" className={CLASSE_CAMPO} />
                   </div>
                 </div>
               </div>
 
               <div className={SECAO}>
-                <h3 className="secao-titulo">Responsável e despesa</h3>
+                <TituloSecao icone={User} cor={COR_ASSUNTO.pessoa}>Responsável e despesa</TituloSecao>
                 <div className={GRADE}>
                   <div>
-                    <label htmlFor="ctr-resp" className={CLASSE_ROTULO}>
-                      Responsável interno
-                    </label>
+                    <label htmlFor="ctr-resp" className={CLASSE_ROTULO}><IconeDado rotulo="Responsável interno" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Responsável interno</label>
                     <select id="ctr-resp" value={responsavelId} onChange={(e) => setResponsavelId(e.target.value)} className={CLASSE_CAMPO}>
                       <option value="">Ninguém definido</option>
                       {employees
@@ -686,15 +648,11 @@ export const ContratoFormModal: React.FC<ContratoFormModalProps> = ({ contrato: 
                     <p className="ajuda">Recebe os avisos do contrato.</p>
                   </div>
                   <div>
-                    <label htmlFor="ctr-cc" className={CLASSE_ROTULO}>
-                      Setor
-                    </label>
+                    <label htmlFor="ctr-cc" className={CLASSE_ROTULO}><IconeDado rotulo="Setor" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Setor</label>
                     <input id="ctr-cc" value={centroCusto} onChange={(e) => setCentroCusto(e.target.value)} className={CLASSE_CAMPO} />
                   </div>
                   <div>
-                    <label htmlFor="ctr-cat" className={CLASSE_ROTULO}>
-                      Categoria da despesa
-                    </label>
+                    <label htmlFor="ctr-cat" className={CLASSE_ROTULO}><IconeDado rotulo="Categoria da despesa" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Categoria da despesa</label>
                     <select
                       id="ctr-cat"
                       value={categoria || CATEGORIA_DO_TIPO[tipo]}
@@ -716,7 +674,7 @@ export const ContratoFormModal: React.FC<ContratoFormModalProps> = ({ contrato: 
           {etapa === 'itens' && (
             <>
               <div className="space-y-3">
-                <h3 className="secao-titulo">Itens cobertos</h3>
+                <TituloSecao icone={Laptop} cor={COR_ASSUNTO.equipamento}>Itens cobertos</TituloSecao>
                 <SeletorItensContrato itens={itens} onChange={setItens} fornecedorId={fornecedorId} />
                 {TIPOS_COM_LINHAS.includes(tipo) && (
                   <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 texto-aux">
@@ -728,12 +686,10 @@ export const ContratoFormModal: React.FC<ContratoFormModalProps> = ({ contrato: 
               </div>
 
               <div className={SECAO}>
-                <h3 className="secao-titulo">Atendimento</h3>
+                <TituloSecao icone={LifeBuoy}>Atendimento</TituloSecao>
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                   <div>
-                    <label htmlFor="ctr-sla" className={CLASSE_ROTULO}>
-                      SLA
-                    </label>
+                    <label htmlFor="ctr-sla" className={CLASSE_ROTULO}><IconeDado rotulo="SLA" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />SLA</label>
                     <input
                       id="ctr-sla"
                       type="text"
@@ -744,9 +700,7 @@ export const ContratoFormModal: React.FC<ContratoFormModalProps> = ({ contrato: 
                     />
                   </div>
                   <div>
-                    <label htmlFor="ctr-contato" className={CLASSE_ROTULO}>
-                      Contato do suporte
-                    </label>
+                    <label htmlFor="ctr-contato" className={CLASSE_ROTULO}><IconeDado rotulo="Contato do suporte" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Contato do suporte</label>
                     <input
                       id="ctr-contato"
                       type="text"
@@ -763,11 +717,9 @@ export const ContratoFormModal: React.FC<ContratoFormModalProps> = ({ contrato: 
 
           {etapa === 'arquivo' && (
             <div className="space-y-3">
-              <h3 className="secao-titulo">Arquivo principal e observações</h3>
+              <TituloSecao icone={Paperclip}>Arquivo principal e observações</TituloSecao>
               <div>
-                <label htmlFor="ctr-arquivo" className={CLASSE_ROTULO}>
-                  Arquivo do contrato (PDF)
-                </label>
+                <label htmlFor="ctr-arquivo" className={CLASSE_ROTULO}><IconeDado rotulo="Arquivo do contrato (PDF)" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Arquivo do contrato (PDF)</label>
                 {contrato?.arquivoCaminho && (
                   <p className="mb-1 flex flex-wrap items-center gap-1 texto-aux">
                     Atual: <AbrirArquivo caminho={contrato.arquivoCaminho} />
@@ -788,9 +740,7 @@ export const ContratoFormModal: React.FC<ContratoFormModalProps> = ({ contrato: 
                 )}
               </div>
               <div>
-                <label htmlFor="ctr-obs" className={CLASSE_ROTULO}>
-                  Observações
-                </label>
+                <label htmlFor="ctr-obs" className={CLASSE_ROTULO}><IconeDado rotulo="Observações" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Observações</label>
                 <textarea
                   id="ctr-obs"
                   rows={4}
