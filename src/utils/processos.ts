@@ -168,6 +168,16 @@ export function montarOnboarding(
     if (atendidos.has(n)) continue;
     atendidos.add(n);
     const lic = licencas.find((l) => normalizar(l.nome) === n);
+    // Seção 51: licença de uma plataforma que já tem o passo "Criar conta" (ex.: Microsoft 365 E5
+    // com a conta Microsoft 365) vira um passo só — a conta já guarda qual licença ocupa
+    const contaDaPlataforma = lic
+      ? itens.find((i) => i.tipo === 'conta' && !i.licencaId && (normalizar(lic.nome) === normalizar(i.titulo) || normalizar(lic.nome).startsWith(`${normalizar(i.titulo)} `)))
+      : undefined;
+    if (lic && contaDaPlataforma) {
+      contaDaPlataforma.licencaId = lic.id;
+      contaDaPlataforma.sugeridoPor = 'rh';
+      continue;
+    }
     itens.push(
       lic
         ? item('licenca', lic.nome, { licencaId: lic.id, sugeridoPor: 'rh' })

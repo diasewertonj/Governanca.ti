@@ -114,6 +114,17 @@ export const PassoProcesso: React.FC<Props> = ({ item, ticket, podeEditar, abert
     item.tipo === 'conta'
       ? (item.licencaId ? licenses.find((l) => l.id === item.licencaId && licencaAtiva(l)) : undefined) || licencaDaConta(item.titulo, licenses.filter(licencaAtiva))
       : undefined;
+  // Seção 51: conta e licença num passo só — os planos da mesma plataforma (Microsoft 365 → E3, E5…)
+  const planosDaConta =
+    item.tipo === 'conta'
+      ? licenses.filter(
+          (l) =>
+            licencaAtiva(l) &&
+            (normalizar(l.nome) === alvo || normalizar(l.nome).startsWith(`${alvo} `) || l.id === licencaConta?.id)
+        )
+      : [];
+  const [licContaId, setLicContaId] = useState(licencaConta?.id || '');
+  const licContaEscolhida = licenses.find((l) => l.id === licContaId);
   const colabPorEmail = ob ? employees.find((e) => e.email.toLowerCase() === ob.emailColaborador.trim().toLowerCase()) : undefined;
   const termo = terms.filter((t) => t.chamadoId === ticket.id).find((t) => !termoCancelado(t));
   const termoOk = !!termo && !!termo.formaAssinatura && termo.formaAssinatura !== 'pendente';
@@ -186,7 +197,13 @@ export const PassoProcesso: React.FC<Props> = ({ item, ticket, podeEditar, abert
       case 'grupo_email': {
         const valor = ident.trim() || (item.tipo === 'conta' ? colab?.email || ob?.emailColaborador || '' : '');
         if (!valor) return Promise.resolve(item.tipo === 'conta' ? 'Informe o login ou e-mail criado.' : 'Informe o e-mail do grupo.');
-        return registrar(item, 'feito', { dados: { identificador: valor }, licencaContaId: licencaConta?.id });
+        if (item.tipo === 'grupo_email') return registrar(item, 'feito', { dados: { identificador: valor } });
+        // A licença escolhida fica anotada no passo (o item guarda a do pedido do RH)
+        return registrar(item, 'feito', {
+          dados: { identificador: valor },
+          licencaContaId: licContaEscolhida?.id,
+          observacao: licContaEscolhida && licContaEscolhida.id !== item.licencaId ? `Licença ${licContaEscolhida.nome}` : undefined,
+        });
       }
       case 'licenca':
         if (!licencaId) return Promise.resolve('Escolha a licença.');
@@ -538,6 +555,16 @@ export const PassoProcesso: React.FC<Props> = ({ item, ticket, podeEditar, abert
               placeholder={item.tipo === 'conta' ? colab?.email || ob?.emailColaborador || 'login criado' : 'grupo@empresa.com.br'}
               className={`${campoSm} w-full sm:w-52`}
             />
+            {item.tipo === 'conta' && planosDaConta.length > 0 && !(colabId && licContaEscolhida?.colaboradoresIds.includes(colabId)) && (
+              <select aria-label="Licença da conta" value={licContaId} onChange={(e) => setLicContaId(e.target.value)} className={`${campoSm} w-full sm:w-52`}>
+                <option value="">Sem licença</option>
+                {planosDaConta.map((l) => (
+                  <option key={l.id} value={l.id} disabled={assentosLivres(l) === 0 && l.id !== licContaId}>
+                    {l.nome} · {assentosLivres(l)} livre(s)
+                  </option>
+                ))}
+              </select>
+            )}
             {botao('Registrar')}
           </>
         );
@@ -689,13 +716,13 @@ export const PassoProcesso: React.FC<Props> = ({ item, ticket, podeEditar, abert
                 ? ` · ${item.detalhe}`
                 : ''}
           </span>
-          {item.tipo === 'conta' && pendente && licencaConta && (
+          {item.tipo === 'conta' && pendente && licContaEscolhida && (
             <span className="texto-aux block">
-              {colabId && licencaConta.colaboradoresIds.includes(colabId)
-                ? `${primeiroNome} já tem a licença ${licencaConta.nome}.`
-                : assentosLivres(licencaConta) > 0
-                  ? `Ao registrar, ocupa 1 assento de ${licencaConta.nome} (${licencaConta.assentosAlocados}/${licencaConta.assentosTotais} em uso).`
-                  : `${licencaConta.nome} está sem assento livre: atribua depois, na ficha do software.`}
+              {colabId && licContaEscolhida.colaboradoresIds.includes(colabId)
+                ? `${primeiroNome} já tem a licença ${licContaEscolhida.nome}.`
+                : assentosLivres(licContaEscolhida) > 0
+                  ? `E-mail e licença no mesmo passo: ao registrar, ocupa 1 assento de ${licContaEscolhida.nome} (${licContaEscolhida.assentosAlocados}/${licContaEscolhida.assentosTotais} em uso).`
+                  : `${licContaEscolhida.nome} está sem assento livre: escolha outro plano ou atribua depois, na ficha do software.`}
             </span>
           )}
           {item.status !== 'pendente' && (
