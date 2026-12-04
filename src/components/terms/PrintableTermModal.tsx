@@ -195,7 +195,9 @@ export const PrintableTermModal: React.FC<PrintableTermModalProps> = ({ term, on
   };
   const podeAceitarTI = !encerrado && isTI && !souColaborador && !t.aceiteTiEm && !contestacaoAberta;
 
-  const celula = 'border border-slate-400 px-2 py-1';
+  const celula = 'border border-slate-300 px-2 py-1';
+  // Títulos das seções no mesmo padrão do resumo do processo (cor da marca + traço)
+  const tituloSecao = 'flex items-center gap-2 text-[11px] font-bold uppercase tracking-wide text-blue-900 after:h-px after:flex-1 after:bg-slate-200';
 
   return (
     <Janela
@@ -339,9 +341,14 @@ export const PrintableTermModal: React.FC<PrintableTermModalProps> = ({ term, on
             <table className="w-full border-collapse text-[11px]">
               <tbody>
                 <tr>
-                  <td className={`${celula} w-1/2 font-bold uppercase`} rowSpan={2}>
-                    {settings.razaoSocial}
-                    <span className="block font-normal normal-case text-slate-600">CNPJ {settings.cnpj}</span>
+                  <td className={`${celula} w-1/2`} rowSpan={2}>
+                    <div className="flex items-center gap-3">
+                      {settings.logoUrl && <img src={settings.logoUrl} alt="" className="h-9 w-auto max-w-[7rem] object-contain" referrerPolicy="no-referrer" />}
+                      <div className="font-bold uppercase">
+                        {settings.razaoSocial}
+                        <span className="block font-normal normal-case text-slate-600">CNPJ {settings.cnpj}</span>
+                      </div>
+                    </div>
                   </td>
                   <td className={celula}>
                     <span className="font-semibold">Código:</span> {doc.codigo}
@@ -359,7 +366,7 @@ export const PrintableTermModal: React.FC<PrintableTermModalProps> = ({ term, on
                   </td>
                 </tr>
                 <tr>
-                  <td className={`${celula} text-center font-bold uppercase`} colSpan={2}>
+                  <td className={`${celula} bg-slate-50 text-center font-bold uppercase text-blue-900`} colSpan={2}>
                     {doc.titulo}
                   </td>
                   <td className={`${celula} text-center`}>Página 1 de 1</td>
@@ -369,7 +376,7 @@ export const PrintableTermModal: React.FC<PrintableTermModalProps> = ({ term, on
 
             {/* 1. Identificação */}
             <section className="space-y-1.5">
-              <h3 className="text-[11px] font-bold uppercase">1. Identificação</h3>
+              <h3 className={tituloSecao}>1. Identificação</h3>
               <table className="w-full border-collapse text-[11px]">
                 <tbody>
                   <tr>
@@ -399,10 +406,10 @@ export const PrintableTermModal: React.FC<PrintableTermModalProps> = ({ term, on
 
             {/* 2. Equipamentos */}
             <section className="space-y-1.5">
-              <h3 className="text-[11px] font-bold uppercase">2. Equipamentos {isEntrega ? 'entregues' : 'devolvidos'}</h3>
+              <h3 className={tituloSecao}>2. Equipamentos {isEntrega ? 'entregues' : 'devolvidos'}</h3>
               <table className="w-full border-collapse text-[11px]">
                 <thead>
-                  <tr className="bg-slate-100">
+                  <tr className="bg-slate-50">
                     <th className={`${celula} text-left`}>Equipamento</th>
                     <th className={`${celula} text-left`}>Patrimônio / Nº de série</th>
                     <th className={`${celula} text-left`}>Condição</th>
@@ -445,8 +452,8 @@ export const PrintableTermModal: React.FC<PrintableTermModalProps> = ({ term, on
 
             {/* 3. Observações */}
             <section className="space-y-1.5">
-              <h3 className="text-[11px] font-bold uppercase">3. Observações, avarias e itens pendentes</h3>
-              <div className="border border-slate-400 min-h-[3.5rem] p-2 text-[11px] space-y-0.5">
+              <h3 className={tituloSecao}>3. Observações, avarias e itens pendentes</h3>
+              <div className="border border-slate-300 min-h-[3.5rem] p-2 text-[11px] space-y-0.5">
                 {observacoesLinhas.map((o) => (
                   <p key={o}>• {o}</p>
                 ))}
@@ -457,7 +464,7 @@ export const PrintableTermModal: React.FC<PrintableTermModalProps> = ({ term, on
 
             {/* Declaração */}
             <section className="space-y-1.5">
-              <h3 className="text-[11px] font-bold uppercase">Declaração</h3>
+              <h3 className={tituloSecao}>Declaração</h3>
               <p className="text-[11px] text-justify">{textoClausula}</p>
             </section>
 
@@ -497,6 +504,12 @@ export const PrintableTermModal: React.FC<PrintableTermModalProps> = ({ term, on
                 )}
               </section>
             )}
+            <p className="flex justify-between border-t border-slate-200 pt-1.5 text-[10px] text-slate-400">
+              <span>
+                {doc.codigo} · versão {doc.versao} · registro {t.codigo}
+              </span>
+              <span>Gerado pelo Nexus</span>
+            </p>
           </div>
       </div>
     </Janela>

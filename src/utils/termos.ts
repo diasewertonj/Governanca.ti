@@ -25,6 +25,12 @@ export const termoContestadoAberto = (
 export const termoAberto = (t: TermoBase) =>
   !termoCancelado(t) && t.statusAssinatura !== 'assinado' && (t.formaAssinatura || 'pendente') === 'pendente';
 
+/** Termo de entrega de quem já foi desligado: não é pendência (os itens voltaram no desligamento) */
+export const entregaDeDesligado = (
+  t: Pick<ResponsibilityTerm, 'tipo' | 'colaboradorId'>,
+  pessoas: { id: string; status: string }[]
+) => t.tipo === 'entrega' && pessoas.some((p) => p.id === t.colaboradorId && p.status === 'desligado');
+
 /**
  * @param paraColaborador texto do ponto de vista de quem assina ("sua assinatura")
  * @param codigoSubstituto código do termo que substituiu este, quando houver

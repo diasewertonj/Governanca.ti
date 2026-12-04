@@ -1,8 +1,8 @@
 import React from 'react';
 import { ArrowLeftRight } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
-import { formatDate } from '../../utils/formatters.ts';
-import { termoAberto } from '../../utils/termos.ts';
+import { diasAte, formatDate } from '../../utils/formatters.ts';
+import { entregaDeDesligado, termoAberto } from '../../utils/termos.ts';
 import { progresso } from '../../utils/processos.ts';
 import { CabecalhoTela, Vazio } from '../ui/Tela.tsx';
 import { Numero } from '../gestao/pecas.tsx';
@@ -20,18 +20,26 @@ export const RhInicioView: React.FC<{ onNavigate: (view: string) => void }> = ({
     .sort((a, b) => a.dataCriacao.localeCompare(b.dataCriacao));
   const admissoes = emAndamento.filter((t) => t.tipo === 'onboarding');
   const desligamentos = emAndamento.filter((t) => t.tipo === 'offboarding');
-  const termosPendentes = terms.filter((t) => termoAberto(t));
+  const termosPendentes = terms.filter((t) => termoAberto(t) && !entregaDeDesligado(t, employees));
 
   const pessoa = (t: (typeof emAndamento)[number]) =>
     t.onboarding?.nomeColaborador ||
     employees.find((e) => e.id === (t.colaboradorId || t.offboarding?.colaboradorId))?.nome ||
     t.titulo;
+  // Data passou e a T.I. ainda não terminou o checklist
+  const atrasado = (t: (typeof emAndamento)[number]) => {
+    const data = t.onboarding?.dataAdmissao || t.offboarding?.dataDesligamento;
+    if (!data || diasAte(data) >= 0) return false;
+    const p = progresso(processoItens.filter((i) => i.chamadoId === t.id));
+    return !(p.total > 0 && p.pendentes === 0);
+  };
   const dataPrevista = (t: (typeof emAndamento)[number]) =>
-    t.onboarding?.dataAdmissao
+    (atrasado(t) ? 'Atrasado · ' : '') +
+    (t.onboarding?.dataAdmissao
       ? `Início em ${formatDate(t.onboarding.dataAdmissao)}`
       : t.offboarding?.dataDesligamento
         ? `Último dia ${formatDate(t.offboarding.dataDesligamento)}`
-        : '';
+        : '');
 
   return (
     <div className="space-y-4">

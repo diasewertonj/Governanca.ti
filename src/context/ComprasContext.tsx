@@ -7,6 +7,8 @@
  * mensagem de erro ou null. Modo demonstração: dados de exemplo só em memória.
  */
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { formaCobrancaDe } from '../utils/financeiro.ts';
+import { formatCurrency } from '../utils/formatters.ts';
 import { useApp } from './AppContext.tsx';
 import { chamadoEncerrado } from '../utils/atendimento.ts';
 import { useRecursos } from './RecursosContext.tsx';
@@ -707,6 +709,20 @@ export const ComprasProvider: React.FC<{ children: React.ReactNode }> = ({ child
       });
     } else {
       await Promise.all([recarregarCompras(), app.refreshSupabaseData(), recarregarRecursos()]);
+    }
+    // Licença com cobrança própria: mais assentos mudam o valor mensal, que só a T.I. sabe
+    // (o preço pode ter mudado). Fica um lembrete com o valor pelo mesmo preço por assento.
+    for (const i of p.itens.filter((x) => x.tipo === 'licenca' && x.licencaId)) {
+      const l = licenses.find((x) => x.id === i.licencaId);
+      if (!l || l.valorMensal <= 0 || formaCobrancaDe(l, app.contratos) !== 'propria' || l.assentosTotais <= 0) continue;
+      const novoTotal = l.assentosTotais + i.quantidade;
+      const sugerido = Math.round((l.valorMensal / l.assentosTotais) * novoTotal * 100) / 100;
+      await app.criarLembrete({
+        titulo: `Atualizar o valor de ${l.nome}: +${i.quantidade} assento(s) do pedido ${p.codigo}`,
+        descricao: `Eram ${l.assentosTotais} assentos a ${formatCurrency(l.valorMensal)}/mês; agora são ${novoTotal}. Pelo mesmo preço por assento, o novo valor seria ${formatCurrency(sugerido)}/mês. Confira na fatura e ajuste em Softwares › ${l.nome} › Editar software.`,
+        venceEm: hoje(),
+        licencaId: l.id,
+      });
     }
     return null;
   };

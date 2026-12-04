@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { erroCancelarTermo, erroConferenciaTermo, situacaoTermo, termoAberto } from './termos.ts';
+import { entregaDeDesligado, erroCancelarTermo, erroConferenciaTermo, situacaoTermo, termoAberto } from './termos.ts';
 
 const base = { statusAssinatura: 'gerado' as const, formaAssinatura: 'pendente' as const };
 
@@ -18,6 +18,12 @@ describe('situação do termo', () => {
     expect(situacaoTermo({ ...base, canceladoEm: 'x', substituidoPor: 't2' }, false, '#TR-2').rotulo).toBe('Substituído por #TR-2');
     expect(termoAberto({ ...base, canceladoEm: 'x' })).toBe(false);
     expect(termoAberto(base)).toBe(true);
+  });
+  it('termo de entrega de quem foi desligado não é pendência; recibo continua', () => {
+    const pessoas = [{ id: 'p1', status: 'desligado' }, { id: 'p2', status: 'ativo' }];
+    expect(entregaDeDesligado({ tipo: 'entrega', colaboradorId: 'p1' }, pessoas)).toBe(true);
+    expect(entregaDeDesligado({ tipo: 'devolucao', colaboradorId: 'p1' }, pessoas)).toBe(false);
+    expect(entregaDeDesligado({ tipo: 'entrega', colaboradorId: 'p2' }, pessoas)).toBe(false);
   });
   it('conferência: condição de cada item entregue e confirmação', () => {
     const linhas = [

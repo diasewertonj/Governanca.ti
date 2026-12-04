@@ -25,7 +25,7 @@ import type {
 } from '../types/index.ts';
 import { contratoQuePagaLicenca, contratoVigente, fimCoberturaEfetiva, nomeContrato } from './contratos.ts';
 import { diasAte, formatCurrency, isoLocal } from './formatters.ts';
-import { ACAO_DO_TIPO } from './processos.ts';
+import { ACAO_DO_TIPO, progresso } from './processos.ts';
 import { resumoPendenciaTermo, type PendenciaTermo } from './inventario.ts';
 import { depreciacao } from './patrimonio.ts';
 
@@ -267,6 +267,7 @@ export type TipoVencimento =
   | 'estoque'
   | 'desligado_com_recurso'
   | 'passo_agendado'
+  | 'processo_prazo'
   | 'termo_desatualizado'
   | 'termo_contestado'
   | 'orcamento'
@@ -292,11 +293,15 @@ export const ROTULO_VENCIMENTO: Record<TipoVencimento, string> = {
   estoque: 'Estoque baixo',
   desligado_com_recurso: 'Desligado com recurso',
   passo_agendado: 'Passo agendado',
+  processo_prazo: 'Prazo do processo',
   termo_desatualizado: 'Termo desatualizado',
   termo_contestado: 'Termo contestado',
   orcamento: 'Orçamento',
   pedido_compra: 'Pedido de compra',
 };
+
+/** Admissão/desligamento entra no Precisa de atenção a partir de 3 dias antes da data */
+export const PRAZO_PROCESSO_DIAS = 3;
 
 export function listarVencimentos(
   dados: {
@@ -436,6 +441,29 @@ export function listarVencimentos(
         dias,
         titulo: `${ACAO_DO_TIPO[i.tipo]}: ${i.titulo}`,
         detalhe: `${ch.tipo === 'onboarding' ? 'Admissão' : 'Desligamento'}${pessoa ? ` de ${pessoa}` : ''} · ${ch.codigo}`,
+        alvo: { tipo: 'processo', id: ch.id },
+      });
+    });
+
+  // Admissão/desligamento com o início ou o último dia chegando (3 dias) ou vencido e checklist incompleto
+  (dados.chamados || [])
+    .filter((ch) => (ch.tipo === 'onboarding' || ch.tipo === 'offboarding') && ch.status !== 'resolvido' && ch.status !== 'cancelado')
+    .forEach((ch) => {
+      const data = ch.tipo === 'onboarding' ? ch.onboarding?.dataAdmissao : ch.offboarding?.dataDesligamento;
+      if (!data) return;
+      const dias = diasAte(data, agora);
+      if (dias > PRAZO_PROCESSO_DIAS) return;
+      const prog = progresso((dados.processoItens || []).filter((i) => i.chamadoId === ch.id));
+      if (prog.total > 0 && prog.pendentes === 0) return;
+      const pessoa =
+        dados.pessoas.find((p) => p.id === (ch.colaboradorId || ch.offboarding?.colaboradorId))?.nome || ch.onboarding?.nomeColaborador;
+      out.push({
+        id: `pp-${ch.id}`,
+        tipo: 'processo_prazo',
+        data,
+        dias,
+        titulo: `${ch.tipo === 'onboarding' ? 'Admissão' : 'Desligamento'}${pessoa ? ` de ${pessoa}` : ''}`,
+        detalhe: `${ch.tipo === 'onboarding' ? 'início' : 'último dia'} ${dias < 0 ? 'já passou' : dias === 0 ? 'é hoje' : `em ${dias} dia(s)`} · ${prog.total ? `checklist ${prog.percentual}%` : 'checklist não montado'}`,
         alvo: { tipo: 'processo', id: ch.id },
       });
     });
