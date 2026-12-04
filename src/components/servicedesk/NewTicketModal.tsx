@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext.tsx';
+import { IconeDado } from '../ui/iconesDado.ts';
 import { TicketPriority, TicketAttachment } from '../../types/index.ts';
 import { X, Paperclip, Send } from 'lucide-react';
 import {
@@ -240,9 +241,7 @@ export const NewTicketModal: React.FC<NewTicketModalProps> = ({ onClose, ativoIn
         </div>
 
         <div>
-          <label htmlFor="novo-chamado-titulo-campo" className="rotulo">
-            Título resumido do chamado
-          </label>
+          <label htmlFor="novo-chamado-titulo-campo" className="rotulo"><IconeDado rotulo="Título resumido do chamado" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Título resumido do chamado</label>
           <input
             id="novo-chamado-titulo-campo"
             type="text"
@@ -255,9 +254,7 @@ export const NewTicketModal: React.FC<NewTicketModalProps> = ({ onClose, ativoIn
         </div>
 
         <div>
-          <label htmlFor="novo-chamado-descricao" className="rotulo">
-            Descrição detalhada do problema
-          </label>
+          <label htmlFor="novo-chamado-descricao" className="rotulo"><IconeDado rotulo="Descrição detalhada do problema" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Descrição detalhada do problema</label>
           <textarea
             id="novo-chamado-descricao"
             required
@@ -346,9 +343,7 @@ export const NewTicketModal: React.FC<NewTicketModalProps> = ({ onClose, ativoIn
           <p className="ajuda sm:col-span-2">Informar o equipamento e o software afetados ajuda a T.I. a saber do que se trata.</p>
 
           <div>
-            <label htmlFor="novo-chamado-categoria" className="rotulo">
-              Categoria do problema
-            </label>
+            <label htmlFor="novo-chamado-categoria" className="rotulo"><IconeDado rotulo="Categoria do problema" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Categoria do problema</label>
             <select id="novo-chamado-categoria" value={categoria} onChange={(e) => setCategoria(e.target.value)} className="campo">
               {CATEGORIAS_CHAMADO.map((c) => (
                 <option key={c.valor} value={c.valor}>
@@ -359,9 +354,7 @@ export const NewTicketModal: React.FC<NewTicketModalProps> = ({ onClose, ativoIn
           </div>
 
           <div>
-            <label htmlFor="novo-chamado-prioridade" className="rotulo">
-              Prioridade
-            </label>
+            <label htmlFor="novo-chamado-prioridade" className="rotulo"><IconeDado rotulo="Prioridade" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Prioridade</label>
             <select
               id="novo-chamado-prioridade"
               value={prioridade}

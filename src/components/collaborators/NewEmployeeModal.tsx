@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
+import { IconeDado } from '../ui/iconesDado.ts';
+import { COR_ASSUNTO, TituloSecao } from '../ui/CartaoInfo.tsx';
 import { useApp } from '../../context/AppContext.tsx';
 import type { Employee, EmployeeStatus, TipoVinculo, UserRole } from '../../types/index.ts';
 import { ehColaboradorDaEmpresa } from '../../types/index.ts';
 import { emailDaEmpresa, sugerirEmail } from '../../utils/emailEmpresa.ts';
-import { UserPlus } from 'lucide-react';
+import { UserPlus, UserCog, User, Briefcase } from 'lucide-react';
 import { Janela } from '../ui/Janela.tsx';
 import { confirmar } from '../ui/dialogo.tsx';
 import { CampoMascara } from '../ui/Campos.tsx';
@@ -159,7 +161,7 @@ export const NewEmployeeModal: React.FC<NewEmployeeModalProps> = ({ onClose, ini
   // Status só na edição: toda pessoa nova entra ativa
   const campoStatus = (
     <>
-      <label htmlFor="colab-status" className="rotulo">Status</label>
+      <label htmlFor="colab-status" className="rotulo"><IconeDado rotulo="Status" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Status</label>
       <select id="colab-status" value={status} disabled={!podeReativar} onChange={(e) => setStatus(e.target.value as EmployeeStatus)} className="campo">
         <option value="ativo">{desligado ? 'Ativo (reativar)' : 'Ativo'}</option>
         <option value="ferias">Férias</option>
@@ -200,7 +202,7 @@ export const NewEmployeeModal: React.FC<NewEmployeeModalProps> = ({ onClose, ini
         {/* Seção 29: colaborador da empresa ou usuário externo (só a T.I. escolhe) */}
         {podeEscolherTipo && (
           <fieldset className="cartao space-y-2 p-4">
-            <legend className="secao-titulo">Tipo de pessoa</legend>
+            <legend className="secao-titulo flex items-center gap-2"><span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-white" style={{ background: '#64748b' }} aria-hidden="true"><UserCog className="h-4 w-4" /></span>Tipo de pessoa</legend>
             <div className="flex flex-wrap gap-4">
               <label className="inline-flex items-center gap-2 text-slate-700">
                 <input type="radio" name="colab-tipo" checked={!externo} onChange={() => setTipo('colaborador')} />
@@ -225,20 +227,20 @@ export const NewEmployeeModal: React.FC<NewEmployeeModalProps> = ({ onClose, ini
           </fieldset>
         )}
         <div className="cartao space-y-2 p-4">
-          <h3 className="secao-titulo">Identificação e contato</h3>
+          <TituloSecao icone={User} cor={COR_ASSUNTO.pessoa}>Identificação e contato</TituloSecao>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             <div className="md:col-span-2">
-              <label htmlFor="colab-nome" className="rotulo">Nome completo *</label>
+              <label htmlFor="colab-nome" className="rotulo"><IconeDado rotulo="Nome completo *" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Nome completo *</label>
               <input id="colab-nome" type="text" required value={nome} onChange={(e) => mudarNome(e.target.value)} placeholder="Ex: Amanda Silva Castro" className="campo" />
             </div>
             {externo ? (
               <div>
-                <label htmlFor="colab-cargo" className="rotulo">Empresa / função</label>
+                <label htmlFor="colab-cargo" className="rotulo"><IconeDado rotulo="Empresa / função" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Empresa / função</label>
                 <input id="colab-cargo" type="text" value={cargo} onChange={(e) => setCargo(e.target.value)} placeholder="Ex: Contador — Escritório X" className="campo" />
               </div>
             ) : (
               <div>
-                <label htmlFor="colab-matricula" className="rotulo">Matrícula (opcional)</label>
+                <label htmlFor="colab-matricula" className="rotulo"><IconeDado rotulo="Matrícula (opcional)" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Matrícula (opcional)</label>
                 <input id="colab-matricula" type="text" value={matricula} disabled={editando} onChange={(e) => setMatricula(e.target.value)} placeholder={nextMatricula} className="campo font-mono" />
                 {!editando && <p className="ajuda">Deixe em branco para usar a próxima ({nextMatricula}).</p>}
               </div>
@@ -270,7 +272,7 @@ export const NewEmployeeModal: React.FC<NewEmployeeModalProps> = ({ onClose, ini
               )}
             </div>
             <div>
-              <label htmlFor="colab-telefone" className="rotulo">Telefone / ramal</label>
+              <label htmlFor="colab-telefone" className="rotulo"><IconeDado rotulo="Telefone / ramal" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Telefone / ramal</label>
               <CampoMascara id="colab-telefone" tipo="telefone" value={telefone} onChange={setTelefone} placeholder="(11) 98765-0000" />
             </div>
             {/* Externo na edição: só a situação (setor, líder e admissão não se aplicam) */}
@@ -281,14 +283,14 @@ export const NewEmployeeModal: React.FC<NewEmployeeModalProps> = ({ onClose, ini
         {/* Entradas dinâmicas estritas (setor e gestor); usuário externo não tem vínculo */}
         {!externo && (
           <div className="cartao space-y-2 p-4">
-            <h3 className="secao-titulo">Vínculo e situação</h3>
+            <TituloSecao icone={Briefcase}>Vínculo e situação</TituloSecao>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
               <div className="md:col-span-2">
-                <label htmlFor="colab-cargo" className="rotulo">Cargo / função *</label>
+                <label htmlFor="colab-cargo" className="rotulo"><IconeDado rotulo="Cargo / função *" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Cargo / função *</label>
                 <input id="colab-cargo" type="text" required value={cargo} onChange={(e) => setCargo(e.target.value)} placeholder="Ex: Engenheiro(a) de Software" className="campo" />
               </div>
               <div>
-                <label htmlFor="colab-setor" className="rotulo">Setor *</label>
+                <label htmlFor="colab-setor" className="rotulo"><IconeDado rotulo="Setor *" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Setor *</label>
                 <select id="colab-setor" value={setorId} onChange={(e) => setSetorId(e.target.value)} required className="campo">
                   <option value="" disabled>
                     Escolha o setor
@@ -304,7 +306,7 @@ export const NewEmployeeModal: React.FC<NewEmployeeModalProps> = ({ onClose, ini
               </div>
               {/* Cadastro novo sem o status (entra ativo): o líder ocupa a linha com a admissão */}
               <div className={editando ? '' : 'md:col-span-2'}>
-                <label htmlFor="colab-gestor" className="rotulo">Gestor</label>
+                <label htmlFor="colab-gestor" className="rotulo"><IconeDado rotulo="Gestor" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Gestor</label>
                 <select id="colab-gestor" value={gestorId} onChange={(e) => setGestorId(e.target.value)} className="campo">
                   <option value="">Sem gestor (diretoria)</option>
                   {activeEmployees.map((emp) => (
@@ -316,7 +318,7 @@ export const NewEmployeeModal: React.FC<NewEmployeeModalProps> = ({ onClose, ini
               </div>
               {editando && <div>{campoStatus}</div>}
               <div>
-                <label htmlFor="colab-admissao" className="rotulo">Data de admissão</label>
+                <label htmlFor="colab-admissao" className="rotulo"><IconeDado rotulo="Data de admissão" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Data de admissão</label>
                 <input id="colab-admissao" type="date" value={dataAdmissao} onChange={(e) => setDataAdmissao(e.target.value)} className="campo" />
               </div>
             </div>

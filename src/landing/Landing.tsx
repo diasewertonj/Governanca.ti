@@ -500,13 +500,6 @@ export const Landing: React.FC = () => {
                 >
                   Quero conhecer
                 </a>
-                <button
-                  type="button"
-                  onClick={() => setLogin(true)}
-                  className="inline-flex items-center gap-2 rounded-xl px-2.5 py-2.5 text-[15px] font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800/70 dark:hover:text-white"
-                >
-                  <LogIn className="h-4 w-4" /> Já sou cliente
-                </button>
               </div>
               <ul className="mt-8 flex flex-wrap gap-x-5 gap-y-2 text-sm text-slate-500 dark:text-slate-400">
                 {['Microsoft 365', 'Google Workspace', 'QR Code', 'Excel e PDF'].map((x) => (

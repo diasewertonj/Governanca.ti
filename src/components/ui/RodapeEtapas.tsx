@@ -30,20 +30,23 @@ export function RodapeEtapas<T extends string>({ etapas, atual, onMudar, editand
       <button type="button" onClick={onCancelar} className="btn btn-secundario">
         Cancelar
       </button>
-      {i > 0 && !editando && (
-        <button type="button" onClick={() => onMudar(etapas[i - 1])} className="btn btn-secundario">
-          <ArrowLeft aria-hidden="true" /> Voltar
-        </button>
-      )}
-      {editando || ultima ? (
-        <button type="submit" form={formId} disabled={salvando} className="btn btn-primario">
-          {salvando ? 'Salvando…' : rotuloFinal}
-        </button>
-      ) : (
-        <button type="button" onClick={() => onMudar(etapas[i + 1])} className="btn btn-primario">
-          Continuar <ArrowRight aria-hidden="true" />
-        </button>
-      )}
+      {/* Voltar fica junto do Continuar, à direita (antes ficava solto no meio) */}
+      <span className="ml-auto flex flex-wrap items-center justify-end gap-2">
+        {i > 0 && !editando && (
+          <button type="button" onClick={() => onMudar(etapas[i - 1])} className="btn btn-secundario">
+            <ArrowLeft aria-hidden="true" /> Voltar
+          </button>
+        )}
+        {editando || ultima ? (
+          <button type="submit" form={formId} disabled={salvando} className="btn btn-primario">
+            {salvando ? 'Salvando…' : rotuloFinal}
+          </button>
+        ) : (
+          <button type="button" onClick={() => onMudar(etapas[i + 1])} className="btn btn-primario">
+            Continuar <ArrowRight aria-hidden="true" />
+          </button>
+        )}
+      </span>
     </>
   );
 }

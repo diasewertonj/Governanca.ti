@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Copy, KeyRound, UserPlus } from 'lucide-react';
+import { IconeDado } from '../ui/iconesDado.ts';
 import { useApp } from '../../context/AppContext.tsx';
 import { useRecursos } from '../../context/RecursosContext.tsx';
 import type { DadosRegistroItem } from '../../services/supabaseDb.ts';
@@ -364,7 +365,7 @@ export const FormItemProcesso: React.FC<Props> = ({ item, ticket, onFechar, onLo
       {item.tipo === 'cadastro' && (
         <div className="space-y-2">
           <div>
-            <label className={rotulo}>Colaborador cadastrado</label>
+            <label className={rotulo}><IconeDado rotulo="Colaborador cadastrado" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Colaborador cadastrado</label>
             <select
               className={campo}
               value={colaboradorId}
@@ -500,7 +501,7 @@ export const FormItemProcesso: React.FC<Props> = ({ item, ticket, onFechar, onLo
 
       {item.tipo === 'acessorio' && acessoriosEmEstoque.length > 0 && (
         <div>
-          <label className={rotulo}>Sai do estoque (opcional)</label>
+          <label className={rotulo}><IconeDado rotulo="Sai do estoque (opcional)" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Sai do estoque (opcional)</label>
           <select className={campo} value={estoqueItemId} onChange={(e) => setEstoqueItemId(e.target.value)}>
             <option value="">Não baixar do estoque</option>
             {acessoriosEmEstoque.map((i) => (
@@ -514,7 +515,7 @@ export const FormItemProcesso: React.FC<Props> = ({ item, ticket, onFechar, onLo
 
       {item.tipo === 'entregar_linha' && (
         <div>
-          <label className={rotulo}>Linha</label>
+          <label className={rotulo}><IconeDado rotulo="Linha" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Linha</label>
           <select className={campo} value={linhaEscolhida} onChange={(e) => setLinhaEscolhida(e.target.value)}>
             <option value="">Escolha...</option>
             {linhasLivres.map((l) => (
@@ -531,7 +532,7 @@ export const FormItemProcesso: React.FC<Props> = ({ item, ticket, onFechar, onLo
       {item.tipo === 'liberar_linha' && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <div>
-            <label className={rotulo}>O que fazer com a linha {linhaDoItem?.numero}</label>
+            <label className={rotulo}><IconeDado rotulo="O que fazer com a linha" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />O que fazer com a linha{linhaDoItem?.numero}</label>
             <select className={campo} value={destinoLinha} onChange={(e) => setDestinoLinha(e.target.value as typeof destinoLinha)}>
               <option value="estoque">Devolver ao estoque (sem pessoa)</option>
               <option value="transferir">Passar para outra pessoa</option>
@@ -540,7 +541,7 @@ export const FormItemProcesso: React.FC<Props> = ({ item, ticket, onFechar, onLo
           </div>
           {destinoLinha === 'transferir' && (
             <div>
-              <label className={rotulo}>Quem fica com a linha</label>
+              <label className={rotulo}><IconeDado rotulo="Quem fica com a linha" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Quem fica com a linha</label>
               <select className={campo} value={destinoColab} onChange={(e) => setDestinoColab(e.target.value)}>
                 <option value="">Escolha...</option>
                 {pessoas.map((p) => (
@@ -554,7 +555,7 @@ export const FormItemProcesso: React.FC<Props> = ({ item, ticket, onFechar, onLo
 
       {item.tipo === 'licenca' && (
         <div>
-          <label className={rotulo}>Licença</label>
+          <label className={rotulo}><IconeDado rotulo="Licença" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Licença</label>
           <select className={campo} value={licencaId} onChange={(e) => setLicencaId(e.target.value)}>
             <option value="">Escolha...</option>
             {licencasLivres.map((l) => (
@@ -609,7 +610,7 @@ export const FormItemProcesso: React.FC<Props> = ({ item, ticket, onFechar, onLo
           </div>
           {destino === 'transferir' && (
             <div>
-              <label className={rotulo}>Quem recebe</label>
+              <label className={rotulo}><IconeDado rotulo="Quem recebe" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Quem recebe</label>
               <select className={campo} value={destinoColab} onChange={(e) => setDestinoColab(e.target.value)}>
                 <option value="">Escolha...</option>
                 {pessoas.map((p) => (
@@ -786,7 +787,7 @@ export const FormItemProcesso: React.FC<Props> = ({ item, ticket, onFechar, onLo
           />
         </div>
         <div>
-          <label className={rotulo}>Lembrete (opcional)</label>
+          <label className={rotulo}><IconeDado rotulo="Lembrete (opcional)" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Lembrete (opcional)</label>
           <input type="date" className={campo} value={lembrete} onChange={(e) => setLembrete(e.target.value)} />
         </div>
       </div>

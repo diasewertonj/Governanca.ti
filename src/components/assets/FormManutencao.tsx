@@ -1,5 +1,7 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import { CheckCircle2, Save, Wrench, XCircle } from 'lucide-react';
+import { IconeDado } from '../ui/iconesDado.ts';
+import { COR_ASSUNTO, TituloSecao } from '../ui/CartaoInfo.tsx';
 import { useApp } from '../../context/AppContext.tsx';
 import type { Asset, CategoriaAnexoAtivo, DadosManutencao, Manutencao, TipoManutencao } from '../../types/index.ts';
 import { useRegistrarPendencias } from '../../hooks/usePendencias.ts';
@@ -187,12 +189,10 @@ export const FormManutencao: React.FC<FormManutencaoProps> = ({ asset, modo, man
 
         {!encerrando && (
           <div className="cartao p-4">
-            <h3 className="secao-titulo mb-3">Dados da manutenção</h3>
+            <TituloSecao icone={Wrench} cor={COR_ASSUNTO.equipamento} className="mb-3">Dados da manutenção</TituloSecao>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
               <div>
-                <label htmlFor={id('tipo')} className="rotulo">
-                  Tipo *
-                </label>
+                <label htmlFor={id('tipo')} className="rotulo"><IconeDado rotulo="Tipo *" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Tipo *</label>
                 <select id={id('tipo')} value={tipo} onChange={(e) => mudarTipo(e.target.value as TipoManutencao)} className="campo">
                   {(Object.keys(ROTULO_TIPO_MANUTENCAO) as TipoManutencao[]).map((t) => (
                     <option key={t} value={t}>
@@ -202,9 +202,7 @@ export const FormManutencao: React.FC<FormManutencaoProps> = ({ asset, modo, man
                 </select>
               </div>
               <div>
-                <label htmlFor={id('fornecedor')} className="rotulo">
-                  Fornecedor
-                </label>
+                <label htmlFor={id('fornecedor')} className="rotulo"><IconeDado rotulo="Fornecedor" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Fornecedor</label>
                 <select id={id('fornecedor')} value={fornecedorId} onChange={(e) => setFornecedorId(e.target.value)} className="campo">
                   <option value="">T.I. interna (sem fornecedor)</option>
                   {opcoesFornecedor.map((f) => (
@@ -215,9 +213,7 @@ export const FormManutencao: React.FC<FormManutencaoProps> = ({ asset, modo, man
                 </select>
               </div>
               <div className="md:col-span-2 xl:col-span-2">
-                <label htmlFor={id('descricao')} className="rotulo">
-                  Descrição *
-                </label>
+                <label htmlFor={id('descricao')} className="rotulo"><IconeDado rotulo="Descrição *" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Descrição *</label>
                 <textarea
                   id={id('descricao')}
                   rows={2}
@@ -229,15 +225,11 @@ export const FormManutencao: React.FC<FormManutencaoProps> = ({ asset, modo, man
                 />
               </div>
               <div>
-                <label htmlFor={id('os')} className="rotulo">
-                  Nº da OS ou protocolo
-                </label>
+                <label htmlFor={id('os')} className="rotulo"><IconeDado rotulo="Nº da OS ou protocolo" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Nº da OS ou protocolo</label>
                 <input id={id('os')} type="text" value={numeroOs} onChange={(e) => setNumeroOs(e.target.value)} className="campo font-mono" />
               </div>
               <div>
-                <label htmlFor={id('contrato')} className="rotulo">
-                  Coberto por contrato
-                </label>
+                <label htmlFor={id('contrato')} className="rotulo"><IconeDado rotulo="Coberto por contrato" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Coberto por contrato</label>
                 <select
                   id={id('contrato')}
                   value={contratoId}
@@ -261,9 +253,7 @@ export const FormManutencao: React.FC<FormManutencaoProps> = ({ asset, modo, man
               </div>
               {temChamados && (
                 <div className="md:col-span-2 xl:col-span-2">
-                  <label htmlFor={id('chamado')} className="rotulo">
-                    Chamado de origem
-                  </label>
+                  <label htmlFor={id('chamado')} className="rotulo"><IconeDado rotulo="Chamado de origem" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Chamado de origem</label>
                   <select id={id('chamado')} value={chamadoId} onChange={(e) => setChamadoId(e.target.value)} className="campo">
                     <option value="">— nenhum —</option>
                     {chamadosDoEquipamento.length > 0 && (
@@ -288,16 +278,12 @@ export const FormManutencao: React.FC<FormManutencaoProps> = ({ asset, modo, man
                 </div>
               )}
               <div>
-                <label htmlFor={id('aberta')} className="rotulo">
-                  Aberta em *
-                </label>
+                <label htmlFor={id('aberta')} className="rotulo"><IconeDado rotulo="Aberta em *" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Aberta em *</label>
                 <input id={id('aberta')} type="date" required value={abertaEm} onChange={(e) => setAbertaEm(e.target.value)} className="campo" />
               </div>
               {modo === 'abrir' ? (
                 <div>
-                  <label htmlFor={id('previsao')} className="rotulo">
-                    Previsão de retorno
-                  </label>
+                  <label htmlFor={id('previsao')} className="rotulo"><IconeDado rotulo="Previsão de retorno" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Previsão de retorno</label>
                   <input
                     id={id('previsao')}
                     type="date"
@@ -309,9 +295,7 @@ export const FormManutencao: React.FC<FormManutencaoProps> = ({ asset, modo, man
                 </div>
               ) : (
                 <div>
-                  <label htmlFor={id('concluida')} className="rotulo">
-                    Concluída em *
-                  </label>
+                  <label htmlFor={id('concluida')} className="rotulo"><IconeDado rotulo="Concluída em *" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Concluída em *</label>
                   <input
                     id={id('concluida')}
                     type="date"
@@ -342,9 +326,7 @@ export const FormManutencao: React.FC<FormManutencaoProps> = ({ asset, modo, man
         {modo === 'concluir' && (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
             <div>
-              <label htmlFor={id('concluida')} className="rotulo">
-                Concluída em *
-              </label>
+              <label htmlFor={id('concluida')} className="rotulo"><IconeDado rotulo="Concluída em *" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Concluída em *</label>
               <input
                 id={id('concluida')}
                 type="date"
@@ -356,9 +338,7 @@ export const FormManutencao: React.FC<FormManutencaoProps> = ({ asset, modo, man
               />
             </div>
             <div>
-              <label htmlFor={id('custo')} className="rotulo">
-                Custo final
-              </label>
+              <label htmlFor={id('custo')} className="rotulo"><IconeDado rotulo="Custo final" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Custo final</label>
               <CampoMoeda id={id('custo')} valor={custo} onMudar={setCusto} />
             </div>
           </div>

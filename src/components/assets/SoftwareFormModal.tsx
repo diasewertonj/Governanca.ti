@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext.tsx';
+import { IconeDado } from '../ui/iconesDado.ts';
 import { CATALOGO_LICENCAS } from '../../data/catalogoLicencas.ts';
 import type { CategoriaDespesa, Contrato, FormaCobranca, FormaPagamento, Moeda, SoftwareLicense } from '../../types/index.ts';
 import { Key, AlertCircle, Plus } from 'lucide-react';
@@ -378,11 +379,11 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
               <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                 {/* Fabricante primeiro; a licença sugere os planos dele (ou aceita digitar) */}
                 <div>
-                  <label htmlFor="licenca-fabricante" className={ROTULO}>Fabricante</label>
+                  <label htmlFor="licenca-fabricante" className={ROTULO}><IconeDado rotulo="Fabricante" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Fabricante</label>
                   <CampoSugestoes id="licenca-fabricante" value={fabricante} onChange={setFabricante} sugestoes={sugestoesFabricante} placeholder="Ex.: Microsoft, Google, Adobe" className={CAMPO} />
                 </div>
                 <div className="md:col-span-2 xl:col-span-2">
-                  <label htmlFor="licenca-nome" className={ROTULO}>Licença / plano *</label>
+                  <label htmlFor="licenca-nome" className={ROTULO}><IconeDado rotulo="Licença / plano *" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Licença / plano *</label>
                   <CampoSugestoes
                     id="licenca-nome"
                     required
@@ -423,7 +424,7 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
                   )}
                 </div>
                 <div>
-                  <label htmlFor="licenca-categoria" className={ROTULO}>Categoria</label>
+                  <label htmlFor="licenca-categoria" className={ROTULO}><IconeDado rotulo="Categoria" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Categoria</label>
                   <select id="licenca-categoria" value={categoria} onChange={(e) => setCategoria(e.target.value as CategoriaDespesa)} className={CAMPO}>
                     {(['software', 'ia', 'nuvem', 'servicos', 'outros'] as CategoriaDespesa[]).map((c) => (
                       <option key={c} value={c}>{ROTULO_CATEGORIA[c]}</option>
@@ -431,7 +432,7 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
                   </select>
                 </div>
                 <div className="md:col-span-2 xl:col-span-2">
-                  <label htmlFor="licenca-chave" className={ROTULO}>Chave / ID da assinatura</label>
+                  <label htmlFor="licenca-chave" className={ROTULO}><IconeDado rotulo="Chave / ID da assinatura" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Chave / ID da assinatura</label>
                   <input id="licenca-chave" type="text" value={chaveContrato} onChange={(e) => setChaveContrato(e.target.value)} placeholder="Opcional" className={`${CAMPO} font-mono`} />
                 </div>
               </div>
@@ -447,7 +448,7 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
                 Comprado direto do fabricante {fabricante.trim() ? `(${fabricante.trim()})` : '(preencha o fabricante)'}
               </label>
               <div>
-                <label htmlFor="licenca-fornecedor" className={ROTULO}>Fornecedor {semCusto ? '(opcional)' : '*'}</label>
+                <label htmlFor="licenca-fornecedor" className={ROTULO}><IconeDado rotulo="Fornecedor" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Fornecedor{semCusto ? '(opcional)' : '*'}</label>
                 <div className="flex gap-2">
                   <select id="licenca-fornecedor" value={fornecedorId} onChange={(e) => setFornecedorId(e.target.value)} className={CAMPO}>
                     <option value="">Escolha…</option>
@@ -489,7 +490,7 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
               {/* Um campo só; abaixo aparece apenas o que a forma escolhida pede */}
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <div className="sm:col-span-2">
-                <label htmlFor="licenca-forma" className={ROTULO}>Forma de cobrança *</label>
+                <label htmlFor="licenca-forma" className={ROTULO}><IconeDado rotulo="Forma de cobrança *" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Forma de cobrança *</label>
                 <select id="licenca-forma" value={escolha} onChange={(e) => setEscolha(e.target.value as Escolha)} className={CAMPO}>
                   {(['propria', 'contrato', 'novo_contrato', 'sem_custo'] as Escolha[]).map((op) => (
                     <option key={op} value={op}>
@@ -506,7 +507,7 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
               </div>
               {/* Assentos ficam junto da cobrança: no preço por assento, o total depende deles */}
               <div>
-                <label htmlFor="licenca-assentos" className={ROTULO}>Total de assentos *</label>
+                <label htmlFor="licenca-assentos" className={ROTULO}><IconeDado rotulo="Total de assentos *" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Total de assentos *</label>
                 {isEditing ? (
                   <>
                     <input id="licenca-assentos" type="number" value={assentosTotais} readOnly aria-readonly="true" className={`${CAMPO} bg-slate-50 font-mono font-semibold`} />
@@ -521,7 +522,7 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
               </div>
               {(propria || escolha === 'novo_contrato') && (
                 <div>
-                  <label htmlFor="licenca-preco" className={ROTULO}>Preço</label>
+                  <label htmlFor="licenca-preco" className={ROTULO}><IconeDado rotulo="Preço" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Preço</label>
                   <select
                     id="licenca-preco"
                     value={porAssento ? 'assento' : 'fechado'}
@@ -543,7 +544,7 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
 
               {escolha === 'contrato' && (
                 <div>
-                  <label htmlFor="licenca-contrato" className={ROTULO}>Contrato *</label>
+                  <label htmlFor="licenca-contrato" className={ROTULO}><IconeDado rotulo="Contrato *" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Contrato *</label>
                   <select id="licenca-contrato" value={contratoId} onChange={(e) => setContratoId(e.target.value)} className={CAMPO}>
                     <option value="">Escolha…</option>
                     {contratosDoFornecedor.map((c) => (
@@ -563,7 +564,7 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                   {/* A periodicidade vem primeiro: ela preenche a próxima renovação e o dia do vencimento */}
                   <div>
-                    <label htmlFor="licenca-cobranca" className={ROTULO}>Periodicidade</label>
+                    <label htmlFor="licenca-cobranca" className={ROTULO}><IconeDado rotulo="Periodicidade" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Periodicidade</label>
                     <select id="licenca-cobranca" value={tipoCobranca} onChange={(e) => mudarPeriodicidade(e.target.value as 'mensal' | 'anual')} className={CAMPO}>
                       <option value="mensal">Mensal</option>
                       <option value="anual">Anual</option>
@@ -593,7 +594,7 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
                   </div>
                   {propria && (
                     <div>
-                      <label htmlFor="licenca-dia-venc" className={ROTULO}>Dia do vencimento</label>
+                      <label htmlFor="licenca-dia-venc" className={ROTULO}><IconeDado rotulo="Dia do vencimento" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Dia do vencimento</label>
                       <input id="licenca-dia-venc" type="number" min={1} max={31} value={diaVencimento} onChange={(e) => setDiaVencimento(e.target.value)} className={CAMPO} />
                     </div>
                   )}
@@ -608,7 +609,7 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
               {propria && (
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                   <div>
-                    <label htmlFor="licenca-moeda" className={ROTULO}>Moeda</label>
+                    <label htmlFor="licenca-moeda" className={ROTULO}><IconeDado rotulo="Moeda" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Moeda</label>
                     <select id="licenca-moeda" value={moeda} onChange={(e) => setMoeda(e.target.value as Moeda)} className={CAMPO}>
                       <option value="BRL">Real (R$)</option>
                       <option value="USD">Dólar (US$)</option>
@@ -617,12 +618,12 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
                   </div>
                   {moeda !== 'BRL' && (
                     <div>
-                      <label htmlFor="licenca-vmoeda" className={ROTULO}>Valor em {moeda}</label>
+                      <label htmlFor="licenca-vmoeda" className={ROTULO}><IconeDado rotulo="Valor em" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Valor em{moeda}</label>
                       <CampoMoeda id="licenca-vmoeda" simbolo={moeda === 'USD' ? 'US$' : moeda === 'EUR' ? '€' : 'R$'} valor={valorMoeda} onMudar={setValorMoeda} className={CAMPO} />
                     </div>
                   )}
                   <div>
-                    <label htmlFor="licenca-pgto" className={ROTULO}>Forma de pagamento</label>
+                    <label htmlFor="licenca-pgto" className={ROTULO}><IconeDado rotulo="Forma de pagamento" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Forma de pagamento</label>
                     <select id="licenca-pgto" value={formaPagamento} onChange={(e) => setFormaPagamento(e.target.value as FormaPagamento | '')} className={CAMPO}>
                       <option value="">Não informada</option>
                       {Object.entries(ROTULO_FORMA_PAGAMENTO).map(([k, v]) => (
@@ -633,13 +634,13 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
                   {/* Seção 17 (decisão 2): o suporte não vê cartão nem titular */}
                   {formaPagamento === 'cartao' && currentRole !== 'ti_suporte' && (
                     <div>
-                      <label htmlFor="licenca-cartao" className={ROTULO}>Cartão (4 últimos dígitos)</label>
+                      <label htmlFor="licenca-cartao" className={ROTULO}><IconeDado rotulo="Cartão (4 últimos dígitos)" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Cartão (4 últimos dígitos)</label>
                       <input id="licenca-cartao" inputMode="numeric" maxLength={4} value={cartaoFinal} onChange={(e) => setCartaoFinal(e.target.value.replace(/\D/g, ''))} className={`${CAMPO} font-mono`} />
                     </div>
                   )}
                   {formaPagamento && currentRole !== 'ti_suporte' && (
                     <div>
-                      <label htmlFor="licenca-titular" className={ROTULO}>Titular do pagamento</label>
+                      <label htmlFor="licenca-titular" className={ROTULO}><IconeDado rotulo="Titular do pagamento" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Titular do pagamento</label>
                       <input id="licenca-titular" value={titular} onChange={(e) => setTitular(e.target.value)} placeholder="Opcional" className={CAMPO} />
                     </div>
                   )}
@@ -649,7 +650,7 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
               {propria && (
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                   <div>
-                    <label htmlFor="licenca-renova" className={ROTULO}>Renovação</label>
+                    <label htmlFor="licenca-renova" className={ROTULO}><IconeDado rotulo="Renovação" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Renovação</label>
                     <select
                       id="licenca-renova"
                       value={renovacaoAutomatica ? 'auto' : 'manual'}
@@ -662,7 +663,7 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
                   </div>
                   {renovacaoAutomatica && (
                     <div>
-                      <label htmlFor="licenca-aviso" className={ROTULO}>Avisar para cancelar (dias antes)</label>
+                      <label htmlFor="licenca-aviso" className={ROTULO}><IconeDado rotulo="Avisar para cancelar (dias antes)" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Avisar para cancelar (dias antes)</label>
                       <input id="licenca-aviso" type="number" min={0} value={avisoDias} onChange={(e) => setAvisoDias(e.target.value)} placeholder="Ex.: 30" className={CAMPO} />
                     </div>
                   )}
@@ -677,11 +678,11 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
               <h3 className={TITULO}>Responsável e acesso</h3>
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div>
-                  <label htmlFor="licenca-cc" className={ROTULO}>Setor</label>
+                  <label htmlFor="licenca-cc" className={ROTULO}><IconeDado rotulo="Setor" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Setor</label>
                   <input id="licenca-cc" value={centroCusto} onChange={(e) => setCentroCusto(e.target.value)} className={CAMPO} />
                 </div>
                 <div>
-                  <label htmlFor="licenca-resp" className={ROTULO}>Responsável interno</label>
+                  <label htmlFor="licenca-resp" className={ROTULO}><IconeDado rotulo="Responsável interno" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Responsável interno</label>
                   <select id="licenca-resp" value={responsavelId} onChange={(e) => setResponsavelId(e.target.value)} className={CAMPO}>
                     <option value="">Ninguém definido</option>
                     {employees.filter((e) => e.status !== 'desligado').map((e) => (
@@ -690,11 +691,11 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
                   </select>
                 </div>
                 <div className="md:col-span-2">
-                  <label htmlFor="licenca-painel" className={ROTULO}>Painel de administração (URL)</label>
+                  <label htmlFor="licenca-painel" className={ROTULO}><IconeDado rotulo="Painel de administração (URL)" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Painel de administração (URL)</label>
                   <input id="licenca-painel" type="url" value={urlPainel} onChange={(e) => setUrlPainel(e.target.value)} placeholder="https://admin.microsoft.com" className={CAMPO} />
                 </div>
                 <div className="md:col-span-2">
-                  <label htmlFor="licenca-obs" className={ROTULO}>Observações</label>
+                  <label htmlFor="licenca-obs" className={ROTULO}><IconeDado rotulo="Observações" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Observações</label>
                   <textarea id="licenca-obs" rows={2} value={observacoes} onChange={(e) => setObservacoes(e.target.value)} className={`${CAMPO} p-3`} />
                 </div>
               </div>

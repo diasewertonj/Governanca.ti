@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { AlertTriangle, Archive, Info } from 'lucide-react';
+import { IconeDado } from '../ui/iconesDado.ts';
 import { Janela } from '../ui/Janela.tsx';
 import { useApp } from '../../context/AppContext.tsx';
 import type { Asset, DestinoBaixa, MotivoBaixa } from '../../types/index.ts';
@@ -149,9 +150,7 @@ export const FormBaixa: React.FC<{ asset: Asset; onClose: () => void }> = ({ ass
 
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
             <div>
-              <label htmlFor={id('motivo')} className="rotulo">
-                Motivo *
-              </label>
+              <label htmlFor={id('motivo')} className="rotulo"><IconeDado rotulo="Motivo *" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Motivo *</label>
               <select
                 id={id('motivo')}
                 required
@@ -168,9 +167,7 @@ export const FormBaixa: React.FC<{ asset: Asset; onClose: () => void }> = ({ ass
               </select>
             </div>
             <div>
-              <label htmlFor={id('destino')} className="rotulo">
-                Destino *
-              </label>
+              <label htmlFor={id('destino')} className="rotulo"><IconeDado rotulo="Destino *" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Destino *</label>
               <select
                 id={id('destino')}
                 required
@@ -187,9 +184,7 @@ export const FormBaixa: React.FC<{ asset: Asset; onClose: () => void }> = ({ ass
               </select>
             </div>
             <div>
-              <label htmlFor={id('data')} className="rotulo">
-                Data da baixa *
-              </label>
+              <label htmlFor={id('data')} className="rotulo"><IconeDado rotulo="Data da baixa *" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Data da baixa *</label>
               <input
                 id={id('data')}
                 type="date"
@@ -200,9 +195,7 @@ export const FormBaixa: React.FC<{ asset: Asset; onClose: () => void }> = ({ ass
               />
             </div>
             <div>
-              <label htmlFor={id('destinatario')} className="rotulo">
-                Destinatário
-              </label>
+              <label htmlFor={id('destinatario')} className="rotulo"><IconeDado rotulo="Destinatário" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Destinatário</label>
               <input
                 id={id('destinatario')}
                 type="text"
@@ -213,9 +206,7 @@ export const FormBaixa: React.FC<{ asset: Asset; onClose: () => void }> = ({ ass
               />
             </div>
             <div>
-              <label htmlFor={id('documento')} className="rotulo">
-                Documento
-              </label>
+              <label htmlFor={id('documento')} className="rotulo"><IconeDado rotulo="Documento" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Documento</label>
               <input
                 id={id('documento')}
                 type="text"
@@ -227,16 +218,12 @@ export const FormBaixa: React.FC<{ asset: Asset; onClose: () => void }> = ({ ass
             </div>
             {destino === 'venda' && (
               <div>
-                <label htmlFor={id('valor')} className="rotulo">
-                  Valor de venda
-                </label>
+                <label htmlFor={id('valor')} className="rotulo"><IconeDado rotulo="Valor de venda" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Valor de venda</label>
                 <CampoMoeda id={id('valor')} valor={valorVenda} onMudar={setValorVenda} />
               </div>
             )}
             <div className="md:col-span-2 xl:col-span-2">
-              <label htmlFor={id('obs')} className="rotulo">
-                Observações
-              </label>
+              <label htmlFor={id('obs')} className="rotulo"><IconeDado rotulo="Observações" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Observações</label>
               <textarea
                 id={id('obs')}
                 rows={2}
