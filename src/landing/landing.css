@@ -10,6 +10,12 @@ html {
   scroll-behavior: smooth;
 }
 
+/* Mini Manual e páginas legais: folha A4 com margem */
+@page {
+  size: A4;
+  margin: 14mm;
+}
+
 /* Textura de grade que some nas bordas */
 .textura-grade {
   background-image: linear-gradient(to right, rgb(148 163 184 / 0.14) 1px, transparent 1px),

@@ -3,7 +3,7 @@
   "redirects": [{ "source": "/app", "destination": "/app/", "permanent": true }],
   "rewrites": [
     { "source": "/app/:caminho*", "destination": "/app/index.html" },
-    { "source": "/(termos|privacidade|dpa)", "destination": "/index.html" }
+    { "source": "/(termos|privacidade|dpa|guia|manual)", "destination": "/index.html" }
   ],
   "headers": [
     {

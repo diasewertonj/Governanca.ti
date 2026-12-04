@@ -7,6 +7,7 @@ import { LogIn } from 'lucide-react';
 import { LogoNexus } from './Landing.tsx';
 
 const LINKS: [string, string][] = [
+  ['/guia', 'Guia rápido'],
   ['/termos', 'Termos de uso'],
   ['/privacidade', 'Política de privacidade'],
   ['/dpa', 'Acordo de tratamento de dados'],
