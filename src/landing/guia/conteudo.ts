@@ -3,13 +3,148 @@
  * Os nomes das telas seguem o menu do sistema (utils/navegacao.ts).
  */
 
-export const MODULOS: { titulo: string; texto: string }[] = [
-  { titulo: 'Equipamentos e termos', texto: 'Inventário com QR Code, entrega e devolução com termo de responsabilidade assinado.' },
-  { titulo: 'Chamados', texto: 'Pedidos de suporte com prazo, passo a passo do atendimento e conversa com quem abriu.' },
-  { titulo: 'Admissão e desligamento', texto: 'O RH abre o processo; a T.I. segue o checklist de acessos, equipamentos e termo.' },
-  { titulo: 'Softwares e linhas', texto: 'Licenças, assinaturas e linhas telefônicas: quem usa, quanto custa e quando vence.' },
-  { titulo: 'Compras', texto: 'Pedido, cotação, aprovação, compra com nota fiscal e recebimento, tudo registrado.' },
-  { titulo: 'Custos da T.I.', texto: 'Contratos geram as faturas, orçamento do ano, projeção e valor do inventário.' },
+// Introdução (venda) --------------------------------------------------------------
+export const VENDA = {
+  titulo: 'Tudo o que a T.I. entrega, paga e controla, num só lugar.',
+  texto:
+    'O Nexus liga a T.I., o RH, Compras e cada colaborador no mesmo sistema: inventário, licenças, contratos, chamados e o ciclo da pessoa na empresa, do pedido de compra à devolução do notebook, com o custo de cada passo.',
+};
+
+/** Antes e depois: a dor do dia a dia e o que muda com o Nexus */
+export const ANTES_DEPOIS: { antes: string; depois: string }[] = [
+  { antes: 'Planilha de inventário desatualizada e notebook que ninguém sabe com quem está.', depois: 'Cada equipamento com QR Code, responsável e histórico de quem já usou.' },
+  { antes: 'Termo de responsabilidade em papel, sem assinatura ou perdido na gaveta.', depois: 'Termo gerado na entrega e assinado pela própria pessoa no sistema.' },
+  { antes: 'Novo colaborador chega e o computador e o e-mail não estão prontos.', depois: 'O RH abre a admissão e a T.I. recebe um checklist com prazo.' },
+  { antes: 'Pessoa desligada com acesso ativo e equipamento que não voltou.', depois: 'O desligamento recolhe cada item, registra a condição e encerra os acessos.' },
+  { antes: 'Licença paga para quem já saiu e renovação que pega de surpresa.', depois: 'Assentos em uso e livres à vista, com aviso antes de vencer.' },
+  { antes: 'Fim do ano sem saber quanto a T.I. custou nem quanto vai custar.', depois: 'Gasto, orçamento por setor, projeção e valor do inventário prontos.' },
+];
+
+export const PARA_QUEM: { titulo: string; texto: string }[] = [
+  { titulo: 'T.I. interna', texto: 'Da equipe de uma pessoa só ao time que atende centenas de colaboradores.' },
+  { titulo: 'Prestadora de serviços de T.I.', texto: 'Várias empresas na mesma conta, cada uma com seus dados separados.' },
+  { titulo: 'RH e financeiro', texto: 'O RH acompanha admissões e desligamentos; o financeiro recebe os números prontos.' },
+];
+
+// Módulos (com exemplos do dia a dia) ----------------------------------------------
+export const MODULOS: { titulo: string; texto: string; exemplos: string[] }[] = [
+  {
+    titulo: 'Equipamentos e termos',
+    texto: 'Inventário com QR Code, entrega e devolução com termo de responsabilidade assinado.',
+    exemplos: [
+      'Aponte a câmera para a etiqueta e veja com quem está o notebook, a garantia e os chamados dele.',
+      'Entregue um monitor e o termo já sai com patrimônio e condição de cada item.',
+      'Faça o inventário físico e veja na hora o que não foi encontrado.',
+    ],
+  },
+  {
+    titulo: 'Chamados',
+    texto: 'Pedidos de suporte com prazo, passo a passo do atendimento e conversa com quem abriu.',
+    exemplos: [
+      'O colaborador abre o chamado escolhendo o equipamento com problema.',
+      'O prazo corre em horário comercial, com aviso quando atrasa.',
+      'Ao resolver, a causa e a solução ficam no histórico do equipamento.',
+    ],
+  },
+  {
+    titulo: 'Admissão e desligamento',
+    texto: 'O RH abre o processo; a T.I. segue o checklist de acessos, equipamentos e termo.',
+    exemplos: [
+      'Admissão: contas, notebook, linha e softwares em passos com responsável e data.',
+      'Desligamento: recolhe os itens, registra avarias e gera o recibo de devolução.',
+      'No fim, um resumo do processo pronto para imprimir e arquivar.',
+    ],
+  },
+  {
+    titulo: 'Softwares e linhas',
+    texto: 'Licenças, assinaturas e linhas telefônicas: quem usa, quanto custa e quando vence.',
+    exemplos: [
+      'Importe os usuários do Microsoft 365 ou do Google Workspace.',
+      'Veja quantos assentos estão livres antes de comprar mais.',
+      'Saiba o custo mensal de cada software e de cada pessoa.',
+    ],
+  },
+  {
+    titulo: 'Compras',
+    texto: 'Pedido, cotação, aprovação, compra com nota fiscal e recebimento, tudo registrado.',
+    exemplos: [
+      'Qualquer pessoa pede um item; a T.I. cota e o gestor aprova.',
+      'Compras registra a compra com a nota fiscal.',
+      'No recebimento o equipamento já entra no inventário e pode ir direto para a pessoa.',
+    ],
+  },
+  {
+    titulo: 'Custos da T.I.',
+    texto: 'Contratos geram as faturas, orçamento do ano, projeção e valor do inventário.',
+    exemplos: [
+      'Internet, telefonia e suporte geram as faturas do mês sozinhos.',
+      'Orçamento por setor, comparado com o que já foi gasto.',
+      'Valor do inventário, adquiridos e baixados no ano, para a contabilidade.',
+    ],
+  },
+];
+
+// Como os setores se conectam --------------------------------------------------------
+export type Setor = 'RH' | 'T.I.' | 'Compras' | 'Gestor' | 'Colaborador';
+export interface Ligacao {
+  titulo: string;
+  resultado: string;
+  etapas: { setor: Setor; acao: string }[];
+}
+
+export const LIGACOES: Ligacao[] = [
+  {
+    titulo: 'Admissão',
+    resultado: 'A pessoa chega no primeiro dia com tudo pronto e o termo assinado.',
+    etapas: [
+      { setor: 'RH', acao: 'Abre a admissão com o cargo, o setor e a data de início.' },
+      { setor: 'T.I.', acao: 'Recebe o checklist: cria as contas e separa o equipamento.' },
+      { setor: 'Compras', acao: 'Se faltar equipamento, compra; no recebimento ele já vai para a pessoa.' },
+      { setor: 'T.I.', acao: 'Entrega e gera o termo de responsabilidade.' },
+      { setor: 'Colaborador', acao: 'Confere os itens e assina em Meus equipamentos.' },
+    ],
+  },
+  {
+    titulo: 'Desligamento',
+    resultado: 'Nada fica perdido e nenhum acesso fica aberto.',
+    etapas: [
+      { setor: 'RH', acao: 'Abre o desligamento com o último dia de trabalho.' },
+      { setor: 'T.I.', acao: 'Recolhe cada item e registra a condição; avaria abre manutenção.' },
+      { setor: 'T.I.', acao: 'Encerra ou transfere as contas e gera o recibo de devolução.' },
+      { setor: 'RH', acao: 'Vê o processo concluído e o recibo no histórico da pessoa.' },
+    ],
+  },
+  {
+    titulo: 'Compra',
+    resultado: 'Cada compra tem aprovação, nota fiscal e destino registrados.',
+    etapas: [
+      { setor: 'Colaborador', acao: 'Pede o item e explica para que precisa.' },
+      { setor: 'T.I.', acao: 'Cota com os fornecedores quando é item de T.I.' },
+      { setor: 'Gestor', acao: 'Aprova o pedido da sua equipe.' },
+      { setor: 'Compras', acao: 'Aprova e registra a compra com a nota fiscal.' },
+      { setor: 'T.I.', acao: 'Recebe: o item entra no inventário e vai para quem pediu.' },
+    ],
+  },
+  {
+    titulo: 'Chamado',
+    resultado: 'Atendimento com prazo e histórico em cada equipamento.',
+    etapas: [
+      { setor: 'Colaborador', acao: 'Abre o chamado e escolhe o equipamento com problema.' },
+      { setor: 'T.I.', acao: 'Assume, conversa com a pessoa e anota o passo a passo.' },
+      { setor: 'T.I.', acao: 'Resolve com a causa e a solução; se for defeito, registra a manutenção.' },
+      { setor: 'Colaborador', acao: 'É avisado e avalia o atendimento.' },
+    ],
+  },
+  {
+    titulo: 'Custos',
+    resultado: 'O financeiro recebe os números sem pedir planilha à T.I.',
+    etapas: [
+      { setor: 'T.I.', acao: 'Cadastra contratos, licenças e linhas com o valor mensal.' },
+      { setor: 'Compras', acao: 'Registra a nota fiscal de cada compra e confere as faturas do mês.' },
+      { setor: 'Gestor', acao: 'Acompanha os custos do seu setor.' },
+      { setor: 'T.I.', acao: 'Vê o orçamento, a projeção do ano e exporta os relatórios.' },
+    ],
+  },
 ];
 
 export const PRIMEIROS_PASSOS: { titulo: string; texto: string }[] = [

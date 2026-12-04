@@ -21,7 +21,7 @@ await pagina.pdf({
   displayHeaderFooter: true,
   headerTemplate: '<span></span>',
   footerTemplate:
-    '<div style="width:100%;font-size:8px;color:#64748b;padding:0 14mm;display:flex;justify-content:space-between"><span>Nexus · Manual de uso por perfil</span><span><span class="pageNumber"></span>/<span class="totalPages"></span></span></div>',
+    '<div style="width:100%;font-size:8px;color:#64748b;padding:0 14mm;display:flex;justify-content:space-between"><span>Manual do Nexus</span><span><span class="pageNumber"></span>/<span class="totalPages"></span></span></div>',
 });
 await navegador.close();
 console.log(`PDF gerado em ${destino}`);
