@@ -94,10 +94,17 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
   // Preço: por assento (total = assentos × valor do assento) ou valor fechado do plano
   const [porAssento, setPorAssento] = useState(!!pg?.precoPorAssento);
   const [valorAssento, setValorAssento] = useState<number | undefined>(pg?.valorAssento ?? undefined);
+  // Por assento: dá para digitar o valor de cada assento OU o total da fatura (o assento sai da divisão)
+  const [informarTotal, setInformarTotal] = useState(false);
+  const nAssentos = Number(assentosTotais) || 0;
+  const valorAssentoFinal =
+    porAssento && informarTotal ? (valorMensal !== undefined && nAssentos > 0 ? Math.round((valorMensal / nAssentos) * 100) / 100 : undefined) : valorAssento;
   const valorTotal = porAssento
-    ? valorAssento === undefined
-      ? undefined
-      : Math.round(valorAssento * (Number(assentosTotais) || 0) * 100) / 100
+    ? informarTotal
+      ? valorMensal
+      : valorAssento === undefined
+        ? undefined
+        : Math.round(valorAssento * nAssentos * 100) / 100
     : valorMensal;
   const [moeda, setMoeda] = useState<Moeda>(pg?.moeda || 'BRL');
   const [valorMoeda, setValorMoeda] = useState<number | undefined>(pg?.valorMoeda ?? undefined);
@@ -257,7 +264,7 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
             avisoCancelamentoDias: avisoDias === '' ? undefined : Number(avisoDias),
             // Preço por assento: o total segue o número de assentos (ajuste na ficha recalcula)
             precoPorAssento: porAssento || undefined,
-            valorAssento: porAssento ? valorAssento : undefined,
+            valorAssento: porAssento ? valorAssentoFinal : undefined,
           }
         : undefined,
       categoriaDespesa: categoria,
@@ -573,11 +580,50 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
                   <div>
                     {porAssento ? (
                       <>
-                        <label htmlFor="licenca-valor" className={ROTULO}>{tipoCobranca === 'anual' ? 'Valor por assento/ano *' : 'Valor por assento/mês *'}</label>
-                        <CampoMoeda id="licenca-valor" required valor={valorAssento} onMudar={setValorAssento} className={CAMPO} />
+                        <div className="flex flex-wrap items-center justify-between gap-x-2">
+                          <label htmlFor="licenca-valor" className={ROTULO}>
+                            {informarTotal ? 'Valor total' : 'Valor por assento'}/{tipoCobranca === 'anual' ? 'ano' : 'mês'} *
+                          </label>
+                          <span className="mb-1 inline-flex rounded-md bg-slate-100 p-0.5 text-xs" role="group" aria-label="O que digitar">
+                            {[
+                              { v: false, r: 'Por assento' },
+                              { v: true, r: 'Total' },
+                            ].map((o) => (
+                              <button
+                                key={o.r}
+                                type="button"
+                                aria-pressed={informarTotal === o.v}
+                                onClick={() => {
+                                  if (o.v === informarTotal) return;
+                                  // Troca preservando a conta: o que estava calculado vira o valor digitado
+                                  if (o.v) setValorMensal(valorTotal);
+                                  else setValorAssento(valorAssentoFinal);
+                                  setInformarTotal(o.v);
+                                }}
+                                className={`rounded px-2 py-0.5 font-medium ${informarTotal === o.v ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+                              >
+                                {o.r}
+                              </button>
+                            ))}
+                          </span>
+                        </div>
+                        {informarTotal ? (
+                          <CampoMoeda key="total" id="licenca-valor" required valor={valorMensal} onMudar={setValorMensal} className={CAMPO} />
+                        ) : (
+                          <CampoMoeda key="assento" id="licenca-valor" required valor={valorAssento} onMudar={setValorAssento} className={CAMPO} />
+                        )}
                         {valorTotal !== undefined && (
                           <p className="ajuda">
-                            Total: {Number(assentosTotais) || 0} × {brlFmt(valorAssento || 0)} = <strong>{brlFmt(valorTotal)}</strong> por {tipoCobranca === 'anual' ? 'ano' : 'mês'}
+                            {informarTotal ? (
+                              <>
+                                {brlFmt(valorTotal)} ÷ {nAssentos} = <strong>{brlFmt(valorAssentoFinal || 0)}</strong> por assento
+                                {valorAssentoFinal !== undefined && Math.round(valorAssentoFinal * nAssentos * 100) / 100 !== valorTotal ? ' (arredondado)' : ''}
+                              </>
+                            ) : (
+                              <>
+                                Total: {nAssentos} × {brlFmt(valorAssento || 0)} = <strong>{brlFmt(valorTotal)}</strong> por {tipoCobranca === 'anual' ? 'ano' : 'mês'}
+                              </>
+                            )}
                           </p>
                         )}
                       </>
