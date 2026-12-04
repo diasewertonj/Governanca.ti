@@ -1,45 +1,27 @@
-import { ROTULO_GRUPO_DEPRECIACAO, VIDA_UTIL_PADRAO } from '../../utils/patrimonio.ts';
-import { confirmar } from '../ui/dialogo.tsx';
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext.tsx';
-import { AssetCategory, ModeloDocumento, PadraoEmail, VidaUtil } from '../../types/index.ts';
+import { ModeloDocumento, PadraoEmail } from '../../types/index.ts';
 import { dominioDe } from '../../utils/emailEmpresa.ts';
 import { logoParaDataUrl } from '../../utils/logoArquivo.ts';
 import { BarraAlteracoes } from '../comum/BarraAlteracoes.tsx';
 import { CatalogoSettings } from './CatalogoSettings.tsx';
 import { PrazosSettings } from './PrazosSettings.tsx';
-import { FinanceiroSettings } from './FinanceiroSettings.tsx';
-import { IniciarUsoReal } from './IniciarUsoReal.tsx';
 import { UnidadesLista } from '../fornecedores/UnidadesLista.tsx';
-import { Janela } from '../ui/Janela.tsx';
 import { NavLateral, type GrupoNav } from '../ui/Abas.tsx';
 import { CabecalhoTela } from '../ui/Tela.tsx';
 import { DOC_DEVOLUCAO_PADRAO, DOC_ENTREGA_PADRAO } from '../../utils/processos.ts';
 import { useRegistrarPendencias } from '../../hooks/usePendencias.ts';
-import { mensagemDeErro } from '../../services/supabaseDb.ts';
 import { CampoCep, CampoCnpj, CampoMascara } from '../ui/Campos.tsx';
 import { formatarCep } from '../../utils/mascaras.ts';
 import type { DadosCep, DadosCnpj } from '../../services/consultas.ts';
 import {
   CheckCircle2,
   AlertTriangle,
-  Plus,
-  Trash2,
-  Database,
-  RotateCcw,
-  RefreshCw,
   ChevronUp,
   Pencil,
 } from 'lucide-react';
 
 
-
-const ROTULO_CATEGORIA: Record<AssetCategory, string> = {
-  hardware: 'Equipamentos',
-  periferico: 'Periférico',
-  telefonia: 'Telefonia',
-  software: 'Software',
-};
 
 const ROTULO_CAMPO_EMPRESA = {
   razaoSocial: 'razão social',
@@ -55,53 +37,32 @@ const ROTULO_CAMPO_EMPRESA = {
 } as const;
 
 // Fase 7: abas com nomes do glossário (a chave interna não muda)
-// Administração enxuta: setores e usuários foram para Pessoas e acessos
-type Aba = 'empresa' | 'documentos' | 'unidades' | 'catalogo' | 'prazos' | 'campos' | 'financeiro' | 'banco';
-const ABAS: Aba[] = ['empresa', 'documentos', 'unidades', 'catalogo', 'prazos', 'campos', 'financeiro', 'banco'];
+// Administração enxuta: setores e usuários foram para Pessoas e acessos. Limpeza (04/12):
+// campos dos ativos, custos e conexão saíram (regras fixas); "Iniciar uso real" foi para a Implantação
+type Aba = 'empresa' | 'documentos' | 'unidades' | 'catalogo' | 'prazos';
+const ABAS: Aba[] = ['empresa', 'documentos', 'unidades', 'catalogo', 'prazos'];
 const GRUPOS: GrupoNav<Aba>[] = [
   {
     titulo: 'Empresa',
     itens: [
       { id: 'empresa', rotulo: 'Dados e logo' },
-      { id: 'documentos', rotulo: 'Documentos e termos' },
       { id: 'unidades', rotulo: 'Unidades' },
+      { id: 'documentos', rotulo: 'Documentos e termos' },
     ],
   },
   {
-    titulo: 'Atendimento',
+    titulo: 'Processos',
     itens: [
       { id: 'catalogo', rotulo: 'Catálogo de admissão' },
       { id: 'prazos', rotulo: 'Prazos de atendimento' },
     ],
   },
-  {
-    titulo: 'Inventário',
-    itens: [
-      { id: 'campos', rotulo: 'Campos dos ativos' },
-    ],
-  },
-  // Seção 17: premissas da Gestão de T.I. e mapa de áreas
-  { titulo: 'Custos', itens: [{ id: 'financeiro', rotulo: 'Custos' }] },
-  // 13.4: Contatos do site foram para o painel da Plataforma
-  { titulo: 'Sistema', itens: [{ id: 'banco', rotulo: 'Conexão' }] },
 ];
 
 export const SettingsView: React.FC<{ abaInicial?: string }> = ({ abaInicial }) => {
-  const {
-    settings,
-    updateSettings,
-    resetToInitialData,
-    clearAllDataToProduction,
-    isSupabaseConnected,
-    supabaseHealth,
-    refreshSupabaseData,
-  } = useApp();
+  const { settings, updateSettings } = useApp();
 
   const [activeTab, setActiveTab] = useState<Aba>(() => (ABAS.includes(abaInicial as Aba) ? (abaInicial as Aba) : 'empresa'));
-  const [resetConfirmText, setResetConfirmText] = useState('');
-  const [showResetModal, setShowResetModal] = useState(false);
-  const [isResetting, setIsResetting] = useState(false);
-  const [isRefreshing, setIsRefreshing] = useState(false);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -151,17 +112,6 @@ export const SettingsView: React.FC<{ abaInicial?: string }> = ({ abaInicial }) 
       setErroLogo(e instanceof Error ? e.message : String(e));
     }
   };
-  // 9.5: o que exige termo de responsabilidade (vazio = tudo marcado)
-  const termoExigeSalvo = settings.termoExige || { computador: true, celular: true, monitor: true };
-  const [termoExige, setTermoExige] = useState(termoExigeSalvo);
-  const termoExigeAlterado = JSON.stringify(termoExige) !== JSON.stringify(termoExigeSalvo);
-  // Tempo de troca (anos) por tipo de equipamento
-  const vidaUtilSalva: VidaUtil = { ...VIDA_UTIL_PADRAO, residualPct: 0, ...(settings.vidaUtil || {}) };
-  const [vidaUtil, setVidaUtil] = useState<VidaUtil>(vidaUtilSalva);
-  const vidaUtilAlterada = JSON.stringify(vidaUtil) !== JSON.stringify(vidaUtilSalva);
-  const vidaUtilInvalida =
-    (Object.keys(VIDA_UTIL_PADRAO) as (keyof typeof VIDA_UTIL_PADRAO)[]).some((k) => !(Number(vidaUtil[k]) >= 1 && Number(vidaUtil[k]) <= 50));
-
   // 9.3: CNPJ/CEP achados preenchem só os campos vazios
   const cidadeUfDe = (cidade?: string, uf?: string) => [cidade, uf].filter(Boolean).join(' - ');
   const preencherDoCnpj = (d: DadosCnpj) => {
@@ -175,11 +125,6 @@ export const SettingsView: React.FC<{ abaInicial?: string }> = ({ abaInicial }) 
     setEndereco((v) => (v.trim() ? v : [d.endereco, d.bairro].filter(Boolean).join(' - ')));
     setCidadeUF((v) => (v.trim() ? v : cidadeUfDe(d.cidade, d.uf)));
   };
-
-  // Estados para Novo Campo Customizado
-  const [novoCampoCategoria, setNovoCampoCategoria] = useState<AssetCategory>('hardware');
-  const [novoCampoLabel, setNovoCampoLabel] = useState('');
-  const [novoCampoTipo, setNovoCampoTipo] = useState<'text' | 'number' | 'date'>('text');
 
   // ---------------------------------------------------------------------------
   // Fase 5: dados da empresa ficam em rascunho (papéis e setores: Pessoas e acessos).
@@ -208,8 +153,6 @@ export const SettingsView: React.FC<{ abaInicial?: string }> = ({ abaInicial }) 
     ...(docsAlterados ? ['Documentos da Qualidade (código/versão dos termos)'] : []),
     ...(logoAlterado ? ['Logo da empresa'] : []),
     ...(emailEmpresaAlterado ? ['Site, domínios e padrão do e-mail'] : []),
-    ...(termoExigeAlterado ? ['O que exige termo de responsabilidade'] : []),
-    ...(vidaUtilAlterada ? ['Tempo de troca dos equipamentos'] : []),
   ];
   useRegistrarPendencias('configuracoes', itensPendentes);
 
@@ -230,8 +173,6 @@ export const SettingsView: React.FC<{ abaInicial?: string }> = ({ abaInicial }) 
     setDocEntrega(docEntregaSalvo);
     setDocDevolucao(docDevolucaoSalvo);
     setLogoUrl(settings.logoUrl || '');
-    setTermoExige(termoExigeSalvo);
-    setVidaUtil(vidaUtilSalva);
   };
 
   const salvarTudo = async () => {
@@ -241,12 +182,7 @@ export const SettingsView: React.FC<{ abaInicial?: string }> = ({ abaInicial }) 
       setErrorMsg('O logo precisa ser um link que começa com https://');
       return;
     }
-    if (vidaUtilInvalida) {
-      setActiveTab('financeiro');
-      setErrorMsg('Tempo de troca entre 1 e 50 anos em cada tipo.');
-      return;
-    }
-    if (camposEmpresaAlterados.length > 0 || docsAlterados || logoAlterado || termoExigeAlterado || vidaUtilAlterada || emailEmpresaAlterado) {
+    if (camposEmpresaAlterados.length > 0 || docsAlterados || logoAlterado || emailEmpresaAlterado) {
       updateSettings({
         ...empresaRascunho,
         docEntrega,
@@ -257,8 +193,6 @@ export const SettingsView: React.FC<{ abaInicial?: string }> = ({ abaInicial }) 
         padraoEmail,
         // 13.4b: salvar as Configurações confirma o domínio sugerido pelo e-mail de quem assinou
         ...(settings.dominiosConfirmados === false ? { dominiosConfirmados: true } : {}),
-        ...(termoExigeAlterado ? { termoExige } : {}),
-        ...(vidaUtilAlterada ? { vidaUtil } : {}),
       });
     }
     setSuccessMsg('Alterações salvas.');
@@ -270,55 +204,12 @@ export const SettingsView: React.FC<{ abaInicial?: string }> = ({ abaInicial }) 
     salvarTudo();
   };
 
-  const handleAddCustomField = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!novoCampoLabel.trim()) return;
-
-    const key = novoCampoLabel
-      .toLowerCase()
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/[^a-z0-9]/g, '_');
-
-    const novo = {
-      id: `cf-${Date.now()}`,
-      categoria: novoCampoCategoria,
-      key,
-      label: novoCampoLabel.trim(),
-      tipo: novoCampoTipo,
-    };
-
-    updateSettings({
-      camposPersonalizados: [...settings.camposPersonalizados, novo],
-    });
-
-    setNovoCampoLabel('');
-    setSuccessMsg('Campo personalizado adicionado com sucesso!');
-    setTimeout(() => setSuccessMsg(null), 3000);
-  };
-
-  const handleRemoveCustomField = async (cfId: string) => {
-    const campo = settings.camposPersonalizados.find((cf) => cf.id === cfId);
-    if (
-      !(await confirmar(
-        `Remover o campo personalizado "${campo?.label}"?\n\nO campo sai dos ativos na hora e os valores já preenchidos deixam de aparecer na ficha. Não dá para desfazer.`
-      ))
-    ) {
-      return;
-    }
-    updateSettings({
-      camposPersonalizados: settings.camposPersonalizados.filter((cf) => cf.id !== cfId),
-    });
-  };
-
   const secao = (titulo: string, descricao?: string) => (
     <div className="mb-3">
       <h3 className="secao-titulo">{titulo}</h3>
       {descricao && <p className="ajuda">{descricao}</p>}
     </div>
   );
-
-  const conexaoOk = isSupabaseConnected && supabaseHealth?.tablesExist;
 
   return (
     <div className="space-y-4">
@@ -565,56 +456,16 @@ export const SettingsView: React.FC<{ abaInicial?: string }> = ({ abaInicial }) 
                     </div>
                   ))}
 
-                  {/* 9.5: quais itens geram "Termo desatualizado" ao entregar ou devolver */}
-                  <div className="cartao p-3 sm:p-4">
-                    {secao(
-                      'O que exige termo de responsabilidade',
-                      "Ao entregar ou devolver um desses itens fora de uma admissão/desligamento, a ficha da pessoa e o Precisa de atenção mostram 'Termo desatualizado'. Acessórios (mouse, cabo) não geram pendência."
-                    )}
-                    <div role="group" aria-label="Itens que exigem termo de responsabilidade" className="flex flex-wrap gap-x-6 gap-y-2">
-                      {(
-                        [
-                          ['computador', 'Computadores'],
-                          ['celular', 'Celulares'],
-                          ['monitor', 'Monitores'],
-                        ] as const
-                      ).map(([chave, rotulo]) => (
-                        <label key={chave} className="inline-flex items-center gap-2 font-semibold text-slate-700">
-                          <input
-                            type="checkbox"
-                            checked={termoExige[chave]}
-                            onChange={(e) => setTermoExige({ ...termoExige, [chave]: e.target.checked })}
-                            className="h-4 w-4 rounded border-slate-300"
-                          />
-                          {rotulo}
-                        </label>
-                      ))}
-                    </div>
-                  </div>
+                  {/* 9.5: regra fixa (antes configurável): computadores, celulares e monitores exigem termo */}
+                  <p className="ajuda px-1">
+                    Exigem termo de responsabilidade: computadores, celulares e monitores. Entregar ou devolver um deles fora de uma admissão ou desligamento
+                    mostra "Termo desatualizado" na ficha da pessoa e no Precisa de atenção. Acessórios (mouse, cabo) não geram pendência.
+                  </p>
                 </>
               )}
             </form>
           )}
 
-          {/* Custos: reajuste e limite (FinanceiroSettings) + tempo de troca por tipo */}
-          {activeTab === 'financeiro' && (
-            <div className="space-y-4">
-              <FinanceiroSettings />
-              <div className="cartao p-3 sm:p-4">
-                {secao('Tempo de troca', 'Anos até o equipamento entrar na previsão de troca, por tipo. Vale para a ficha do equipamento, a previsão do ano seguinte e o valor do inventário. Salve pela barra de alterações.')}
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                  {(Object.keys(VIDA_UTIL_PADRAO) as (keyof typeof VIDA_UTIL_PADRAO)[]).map((g) => (
-                    <div key={g}>
-                      <label htmlFor={`vida-${g}`} className="rotulo">{ROTULO_GRUPO_DEPRECIACAO[g]} (anos)</label>
-                      <input id={`vida-${g}`} type="number" min={1} max={50} step={1} value={vidaUtil[g] ?? ''} onChange={(e) => setVidaUtil({ ...vidaUtil, [g]: e.target.value === '' ? undefined : Number(e.target.value) })} className="campo" />
-                      <p className="ajuda">Padrão: {VIDA_UTIL_PADRAO[g]} anos</p>
-                    </div>
-                  ))}
-                </div>
-                {vidaUtilInvalida && <p className="erro">Use de 1 a 50 anos em cada tipo.</p>}
-              </div>
-            </div>
-          )}
           {/* UNIDADES */}
           {activeTab === 'unidades' && (
             <div className="space-y-3">
@@ -623,230 +474,11 @@ export const SettingsView: React.FC<{ abaInicial?: string }> = ({ abaInicial }) 
             </div>
           )}
 
-          {/* CAMPOS PERSONALIZADOS POR CATEGORIA */}
-          {activeTab === 'campos' && (
-            <>
-              <form onSubmit={handleAddCustomField} className="cartao p-3 sm:p-4">
-                {secao('Novo campo')}
-                <div className="grid grid-cols-1 items-end gap-4 md:grid-cols-4">
-                  <div>
-                    <label htmlFor="campo-categoria" className="rotulo">Categoria de ativo</label>
-                    <select id="campo-categoria" value={novoCampoCategoria} onChange={(e) => setNovoCampoCategoria(e.target.value as AssetCategory)} className="campo">
-                      <option value="hardware">Equipamentos</option>
-                      <option value="periferico">Periféricos</option>
-                      <option value="telefonia">Telefonia</option>
-                      <option value="software">Software</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label htmlFor="campo-nome" className="rotulo">Nome do campo</label>
-                    <input id="campo-nome" type="text" required value={novoCampoLabel} onChange={(e) => setNovoCampoLabel(e.target.value)} placeholder="Ex: Versão do Firmware, Voltagem..." className="campo" />
-                  </div>
-                  <div>
-                    <label htmlFor="campo-tipo" className="rotulo">Tipo de dado</label>
-                    <select id="campo-tipo" value={novoCampoTipo} onChange={(e) => setNovoCampoTipo(e.target.value as 'text' | 'number' | 'date')} className="campo">
-                      <option value="text">Texto livre</option>
-                      <option value="number">Numérico</option>
-                      <option value="date">Data</option>
-                    </select>
-                  </div>
-                  <button type="submit" className="btn btn-primario">
-                    <Plus />
-                    <span>Adicionar campo</span>
-                  </button>
-                </div>
-              </form>
-
-              <div className="cartao space-y-3 p-3 sm:space-y-4 sm:p-4">
-                <h3 className="secao-titulo">Campos criados</h3>
-                {settings.camposPersonalizados.length === 0 && <p className="texto-aux">Nenhum campo criado.</p>}
-                {(Object.keys(ROTULO_CATEGORIA) as AssetCategory[]).map((cat) => {
-                  const doGrupo = settings.camposPersonalizados.filter((cf) => cf.categoria === cat);
-                  if (doGrupo.length === 0) return null;
-                  return (
-                    <div key={cat} className="space-y-2">
-                      <h4 className="rotulo">{ROTULO_CATEGORIA[cat]}</h4>
-                      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-                        {doGrupo.map((cf) => (
-                          <div key={cf.id} className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 p-3">
-                            <div>
-                              <span className="block font-semibold text-slate-900">{cf.label}</span>
-                              <span className="font-mono texto-aux uppercase">
-                                {cf.categoria} · {cf.tipo}
-                              </span>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => handleRemoveCustomField(cf.id)}
-                              title="Remover campo"
-                              aria-label={`Remover campo ${cf.label}`}
-                              className="btn-icone btn-icone-perigo"
-                            >
-                              <Trash2 />
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </>
-          )}
-
           {activeTab === 'catalogo' && <CatalogoSettings />}
           {activeTab === 'prazos' && <PrazosSettings />}
 
-          {/* CONEXÃO COM O BANCO DE DADOS */}
-          {activeTab === 'banco' && (
-            <div className="cartao space-y-3 p-3 sm:space-y-4 sm:p-4">
-              <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-                <h3 className="secao-titulo flex items-center gap-2">
-                  <Database className="ico text-emerald-600" />
-                  Conexão com o banco de dados
-                </h3>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={isRefreshing}
-                    onClick={async () => {
-                      setIsRefreshing(true);
-                      await refreshSupabaseData();
-                      setIsRefreshing(false);
-                      setSuccessMsg('Verificação com o Supabase concluída.');
-                      setTimeout(() => setSuccessMsg(null), 3000);
-                    }}
-                    className="btn btn-secundario btn-sm"
-                    title="Testar conexão e recarregar dados do banco"
-                  >
-                    <RefreshCw className={isRefreshing ? 'animate-spin' : ''} />
-                    <span>{isRefreshing ? 'Verificando...' : 'Atualizar status'}</span>
-                  </button>
-                  <span className={`selo ${conexaoOk ? 'selo-ok' : isSupabaseConnected ? 'selo-atencao' : 'selo-neutro'}`}>
-                    {conexaoOk ? 'Conectado' : isSupabaseConnected ? 'Conectado, mas sem as tabelas' : 'Sem conexão (modo demonstração)'}
-                  </span>
-                </div>
-              </div>
-
-              {/* Seção 28: em produção, a virada segura para uso real (prévia + nome da empresa) */}
-              {isSupabaseConnected && conexaoOk && <IniciarUsoReal />}
-
-              {/* Fase 0: com Supabase conectado (produção), "Zerar" e "Restaurar demo" nem aparecem */}
-              {!isSupabaseConnected && (
-                <div className="space-y-3 rounded-lg border border-red-200 bg-red-50/40 p-4">
-                  <div className="flex items-center gap-2">
-                    <AlertTriangle className="ico-lg text-red-600" />
-                    <div>
-                      <h4 className="secao-titulo text-red-900">Zona de produção: zerar dados de exemplo</h4>
-                      <p className="mt-0.5 text-red-700">
-                        Utilize esta opção para iniciar a operação real da sua empresa, limpando ativos fictícios, licenças e chamados de demonstração.
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-3 pt-1">
-                    <button type="button" onClick={() => setShowResetModal(true)} className="btn btn-perigo">
-                      <Trash2 />
-                      <span>Zerar dados de exemplo (reset de fábrica)</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        if (await confirmar('Restaurar a base completa de demonstração fictícia?\n\nOs dados deste navegador são trocados pelos de exemplo. Não dá para desfazer.')) {
-                          resetToInitialData();
-                          setSuccessMsg('Base de demonstração restaurada no navegador.');
-                          setTimeout(() => setSuccessMsg(null), 3000);
-                        }
-                      }}
-                      className="btn btn-secundario"
-                    >
-                      <RotateCcw />
-                      <span>Restaurar base de demonstração</span>
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
         </div>
       </div>
-
-      {/* Confirmação segura para zerar os dados */}
-      {showResetModal && !isSupabaseConnected && (
-        <Janela
-          tamanho="p"
-          icone={<AlertTriangle className="ico" />}
-          titulo="Confirmar limpeza completa da base"
-          onFechar={() => {
-            if (isResetting) return;
-            setShowResetModal(false);
-            setResetConfirmText('');
-          }}
-          rodape={
-            <>
-              <button
-                type="button"
-                disabled={isResetting}
-                onClick={() => {
-                  setShowResetModal(false);
-                  setResetConfirmText('');
-                }}
-                className="btn btn-secundario"
-              >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                disabled={resetConfirmText.trim().toUpperCase() !== 'ZERAR' || isResetting}
-                onClick={async () => {
-                  setIsResetting(true);
-                  try {
-                    await clearAllDataToProduction();
-                    setShowResetModal(false);
-                    setResetConfirmText('');
-                    setSuccessMsg('Base zerada com sucesso! O sistema está limpo e pronto para produção.');
-                    setTimeout(() => setSuccessMsg(null), 4000);
-                  } catch (err) {
-                    console.error('Erro ao zerar base:', err);
-                    setErrorMsg(`Não foi possível limpar o banco: ${mensagemDeErro(err)}.`);
-                  } finally {
-                    setIsResetting(false);
-                  }
-                }}
-                className="btn btn-perigo-cheio"
-              >
-                {isResetting ? (
-                  <>
-                    <RefreshCw className="animate-spin" />
-                    <span>Limpando banco...</span>
-                  </>
-                ) : (
-                  <span>Confirmar e limpar base</span>
-                )}
-              </button>
-            </>
-          }
-        >
-          <div className="space-y-3">
-            <p className="texto-aux">
-              Esta ação apagará todos os ativos, licenças e chamados de teste tanto do sistema quanto do Supabase (se conectado), deixando a plataforma zerada e pronta para seus dados reais.
-            </p>
-            <div>
-              <label htmlFor="reset-confirmacao" className="rotulo">
-                Digite <span className="font-mono font-semibold text-red-600">ZERAR</span> para liberar a limpeza
-              </label>
-              <input
-                id="reset-confirmacao"
-                type="text"
-                autoFocus
-                value={resetConfirmText}
-                onChange={(e) => setResetConfirmText(e.target.value)}
-                placeholder="Digite ZERAR"
-                className="campo text-center font-mono font-semibold tracking-wider"
-              />
-            </div>
-          </div>
-        </Janela>
-      )}
 
       {/* Fase 5: papéis, setores e dados da empresa só são gravados aqui */}
       <BarraAlteracoes itens={itensPendentes} onCancelar={descartarTudo} onSalvar={salvarTudo} />

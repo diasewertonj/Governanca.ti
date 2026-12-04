@@ -95,7 +95,6 @@ import {
   insertTermDb,
   updateTermDb,
   fetchSettingsFromDb,
-  fetchPremissasFromDb,
   saveSettingsDb,
   checkSupabaseHealth,
   clearAllDatabaseTables,
@@ -955,19 +954,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
     return 'colaborador';
   })();
 
-  // Custos da T.I.: premissas financeiras e vida útil só para quem o banco libera (T.I. e Compras)
-  const lePremissas = !!supabaseUser && (currentRole === 'ti_admin' || currentRole === 'ti_suporte' || currentRole === 'compras');
-  const faltamPremissas = !settings.premissasFinanceiras && !settings.vidaUtil;
-  useEffect(() => {
-    if (!isSupabaseConfigured || !lePremissas || !faltamPremissas) return;
-    let ativo = true;
-    void fetchPremissasFromDb().then((p) => {
-      if (ativo && p) setSettings((s) => ({ ...s, ...p }));
-    });
-    return () => {
-      ativo = false;
-    };
-  }, [lePremissas, faltamPremissas]);
+  // Limpeza (04/12): premissas financeiras e tempo de troca são regras fixas (padrões legais); não há mais leitura do banco
 
   const loginWithGoogle = async (): Promise<{ success: boolean; error?: string }> => {
     if (!isSupabaseConfigured) {

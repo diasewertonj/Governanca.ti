@@ -1,5 +1,5 @@
 /**
- * Tempo de troca na ficha do equipamento: anos do tipo (Configurações › Custos) e o mês
+ * Tempo de troca na ficha do equipamento: anos do tipo (regra fixa: padrão da Receita Federal) e o mês
  * em que a troca está prevista (data de compra + tempo de troca). A T.I. pode trocar o
  * tipo do equipamento (ex.: um servidor cadastrado como hardware).
  */
@@ -59,7 +59,7 @@ export const DepreciacaoAtivo: React.FC<{ asset: Asset; podeEditar: boolean }> =
             ))}
           </select>
         </div>
-        <p className="ajuda">Os anos de cada tipo ficam em Configurações › Custos.</p>
+        <p className="ajuda">Anos por tipo pelo padrão da Receita Federal: computadores, celulares, servidores e periféricos 5 anos; móveis 10 anos.</p>
       </div>
       {erro && (
         <p role="alert" className="erro">

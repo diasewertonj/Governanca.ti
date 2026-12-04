@@ -59,8 +59,8 @@ export const IniciarUsoReal: React.FC = () => {
         <div>
           <h4 className="secao-titulo text-red-900">Iniciar uso real</h4>
           <p className="mt-0.5 text-red-700">
-            Apaga os dados de teste (pessoas, equipamentos, softwares, contratos, faturas, chamados, logins e arquivos) e mantém você, os dados da empresa,
-            prazos, premissas e o catálogo de processos. Antes de apagar, mostra o que sai e o que fica.
+            Apaga os dados de teste (pessoas, equipamentos, softwares, contratos, faturas, chamados, logins e arquivos) e mantém você, os dados da empresa, os modelos de termo,
+            os prazos e o catálogo de processos. Antes de apagar, mostra o que sai e o que fica.
           </p>
         </div>
       </div>

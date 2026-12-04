@@ -14,10 +14,10 @@ export const ROTULO_PAPEL: Record<UserRole, string> = {
 
 /** O que cada papel vê e faz (Pessoas e acessos › Acesso e perfis) */
 export const DESCRICAO_PAPEL: Record<UserRole, string> = {
-  ti_admin: 'Tudo: inventário, chamados, financeiro, gestão, configurações e Pessoas e acessos.',
+  ti_admin: 'Tudo: inventário, chamados, custos, configurações e Pessoas e acessos.',
   ti_suporte: 'Chamados, inventário, entregas e devoluções, termos e admissões.',
   rh: 'Admissões, desligamentos e colaboradores.',
-  compras: 'Pedidos de compra, contas a pagar, fornecedores, orçamento e relatórios.',
+  compras: 'Pedidos de compra, fornecedores, gastos e notas fiscais (consulta), planejamento e relatórios.',
   colaborador: 'Só os próprios equipamentos e chamados.',
 };
 

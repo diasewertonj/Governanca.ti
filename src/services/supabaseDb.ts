@@ -1878,33 +1878,6 @@ const COLUNAS_CONFIG =
   'id, razao_social, nome_fantasia, cnpj, endereco, cidade_uf, cep, email_ti, telefone_ti, texto_termo_entrega, texto_termo_devolucao, ' +
   'campos_personalizados, doc_entrega, doc_devolucao, logo_url, sla, termo_exige';
 
-/**
- * Premissas financeiras e vida útil (Custos da T.I.). O banco só libera para
- * T.I. e Compras: chamar para outros perfis gerava 403 no console a cada carga.
- */
-export async function fetchPremissasFromDb(): Promise<Pick<CompanySettings, 'premissasFinanceiras' | 'vidaUtil'> | null> {
-  if (!supabase) return null;
-  const r = await supabase.rpc('premissas_financeiras_ler' as never);
-  let premissas: unknown;
-  let vida: unknown;
-  if (!r.error) {
-    const l = (Array.isArray(r.data) ? r.data[0] : r.data) as { premissas_financeiras?: unknown; vida_util?: unknown } | null | undefined;
-    premissas = l?.premissas_financeiras;
-    vida = l?.vida_util;
-  } else if (/premissas_financeiras_ler|PGRST202/i.test(`${r.error.code} ${r.error.message}`)) {
-    // Antes da migration as colunas ainda são legíveis direto
-    const antigo = await supabase.from('configuracoes_empresa').select('premissas_financeiras, vida_util').limit(1).maybeSingle();
-    premissas = antigo.data?.premissas_financeiras;
-    vida = antigo.data?.vida_util;
-  } else {
-    return null;
-  }
-  return {
-    vidaUtil: (vida || undefined) as CompanySettings['vidaUtil'],
-    premissasFinanceiras: (premissas || undefined) as CompanySettings['premissasFinanceiras'],
-  };
-}
-
 export async function fetchSettingsFromDb(): Promise<CompanySettings | null> {
   if (!supabase) return null;
   const { data: sessao } = await supabase.auth.getSession();
@@ -1918,7 +1891,7 @@ export async function fetchSettingsFromDb(): Promise<CompanySettings | null> {
     return null;
   }
   const data = linha as unknown as Tables<'configuracoes_empresa'>;
-  // Premissas financeiras e vida útil vêm de fetchPremissasFromDb (só T.I. e Compras podem ler)
+  // Limpeza (04/12): premissas financeiras e vida útil são regras fixas (padrões legais)
   const premissas: unknown = undefined;
   const vida: unknown = undefined;
   return {
@@ -1937,7 +1910,7 @@ export async function fetchSettingsFromDb(): Promise<CompanySettings | null> {
     docDevolucao: (data.doc_devolucao || undefined) as unknown as ModeloDocumento | undefined,
     logoUrl: data.logo_url || undefined,
     sla: (data.sla || undefined) as CompanySettings['sla'],
-    termoExige: (data.termo_exige || undefined) as CompanySettings['termoExige'],
+    // Limpeza (04/12): o que exige termo virou regra fixa (computador, celular e monitor); termo_exige não é lido
     vidaUtil: (vida || undefined) as CompanySettings['vidaUtil'],
     premissasFinanceiras: (premissas || undefined) as CompanySettings['premissasFinanceiras'],
     ...(logado ? await lerDominiosEmpresa() : {}),
