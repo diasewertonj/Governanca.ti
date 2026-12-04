@@ -33,10 +33,12 @@ interface SoftwareFormModalProps {
 const CAMPO = 'campo';
 const ROTULO = 'rotulo';
 const TITULO = 'secao-titulo';
+const ICONE_ROTULO = 'mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400';
 
 type Escolha = FormaCobranca | 'novo_contrato';
-type AbaSoft = 'ident' | 'pagto' | 'assentos';
-const ABAS_SOFT: AbaSoft[] = ['ident', 'pagto', 'assentos'];
+// Duas etapas: o que é (com responsável e acesso) e como é pago
+type AbaSoft = 'ident' | 'pagto';
+const ABAS_SOFT: AbaSoft[] = ['ident', 'pagto'];
 
 /**
  * Seção 6 · Cadastro de software/assinatura com fonte única do custo.
@@ -55,7 +57,7 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
     fornecedores,
     contratos,
     licenses,
-    employees,
+    departments,
     currentRole,
   } = useApp();
 
@@ -94,10 +96,17 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
   // Preço: por assento (total = assentos × valor do assento) ou valor fechado do plano
   const [porAssento, setPorAssento] = useState(!!pg?.precoPorAssento);
   const [valorAssento, setValorAssento] = useState<number | undefined>(pg?.valorAssento ?? undefined);
+  // Por assento: dá para digitar o valor de cada assento OU o total da fatura (o assento sai da divisão)
+  const [informarTotal, setInformarTotal] = useState(false);
+  const nAssentos = Number(assentosTotais) || 0;
+  const valorAssentoFinal =
+    porAssento && informarTotal ? (valorMensal !== undefined && nAssentos > 0 ? Math.round((valorMensal / nAssentos) * 100) / 100 : undefined) : valorAssento;
   const valorTotal = porAssento
-    ? valorAssento === undefined
-      ? undefined
-      : Math.round(valorAssento * (Number(assentosTotais) || 0) * 100) / 100
+    ? informarTotal
+      ? valorMensal
+      : valorAssento === undefined
+        ? undefined
+        : Math.round(valorAssento * nAssentos * 100) / 100
     : valorMensal;
   const [moeda, setMoeda] = useState<Moeda>(pg?.moeda || 'BRL');
   const [valorMoeda, setValorMoeda] = useState<number | undefined>(pg?.valorMoeda ?? undefined);
@@ -111,7 +120,8 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
   );
   const avisoDias = avisoManual ?? (renovacaoAutomatica ? '30' : '');
   const [centroCusto, setCentroCusto] = useState(softwareToEdit?.centroCusto || '');
-  const [responsavelId, setResponsavelId] = useState(softwareToEdit?.responsavelId || '');
+  // Responsável interno saiu do formulário (pedido do dono); o que já estava gravado é mantido
+  const responsavelId = softwareToEdit?.responsavelId || '';
   const [urlPainel, setUrlPainel] = useState(softwareToEdit?.urlPainel || '');
   const [observacoes, setObservacoes] = useState(softwareToEdit?.observacoes || '');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -163,6 +173,7 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
   );
   const semCusto = escolha === 'sem_custo';
   const propria = escolha === 'propria';
+  const comValor = propria || escolha === 'novo_contrato';
   const dataRenovacao = renovacaoManual ?? (propria ? renovacaoSugerida(tipoCobranca) : '');
   // Dia do vencimento = dia da renovação (em mês mais curto, o banco usa o último dia)
   const diaVencimento = diaManual ?? (dataRenovacao ? String(Number(dataRenovacao.slice(8, 10)) || 10) : '10');
@@ -203,7 +214,7 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
     if (problema) return falha(problema, /nome/.test(problema) ? 'ident' : 'pagto');
     if (escolha === 'contrato' && !contratoId) return falha('Escolha o contrato que paga este software (ou "Criar contrato agora").', 'pagto');
     if (formaPagamento === 'cartao' && cartaoFinal && !/^\d{4}$/.test(cartaoFinal)) return falha('Do cartão, informe só os 4 últimos dígitos.', 'pagto');
-    if (urlPainel.trim() && !/^https?:\/\/\S+$/i.test(urlPainel.trim())) return falha('O endereço do painel deve começar com http:// ou https://.', 'assentos');
+    if (urlPainel.trim() && !/^https?:\/\/\S+$/i.test(urlPainel.trim())) return falha('O endereço do painel deve começar com http:// ou https://.', 'ident');
     if ((propria || escolha === 'novo_contrato') && (valorTotal === undefined || valorTotal < 0)) return falha(porAssento ? 'Informe o valor por assento (R$).' : 'Informe o valor (R$).', 'pagto');
     // Fornecedor da licença diferente do fornecedor do contrato escolhido
     const contratoEscolhido = contratos.find((c) => c.id === contratoId);
@@ -257,7 +268,7 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
             avisoCancelamentoDias: avisoDias === '' ? undefined : Number(avisoDias),
             // Preço por assento: o total segue o número de assentos (ajuste na ficha recalcula)
             precoPorAssento: porAssento || undefined,
-            valorAssento: porAssento ? valorAssento : undefined,
+            valorAssento: porAssento ? valorAssentoFinal : undefined,
           }
         : undefined,
       categoriaDespesa: categoria,
@@ -337,7 +348,7 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
         tamanho="g"
         icone={<Key className="ico" />}
         titulo={isEditing ? `Editar ${softwareToEdit?.nome}` : 'Novo software / assinatura'}
-        subtitulo="Identificação, cobrança e assentos, responsável"
+        subtitulo="Identificação, acesso, cobrança e assentos"
         onFechar={onClose}
         faixa={
           <Abas
@@ -346,7 +357,7 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
             onMudar={setAba}
             itens={ABAS_SOFT.map((id) => ({
               id,
-              rotulo: id === 'ident' ? 'Identificação' : id === 'pagto' ? 'Cobrança e assentos' : 'Responsável e acesso',
+              rotulo: id === 'ident' ? 'Identificação' : 'Cobrança e assentos',
               icone: abasComErro.includes(id) ? <span role="img" aria-label="com erro" className="h-2 w-2 rounded-full bg-red-600" /> : undefined,
             }))}
           />
@@ -376,13 +387,13 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
           <div className={painel('ident')}>
             <div className="cartao space-y-2 p-4">
               <h3 className={TITULO}>Identificação</h3>
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+              <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
                 {/* Fabricante primeiro; a licença sugere os planos dele (ou aceita digitar) */}
                 <div>
                   <label htmlFor="licenca-fabricante" className={ROTULO}><IconeDado rotulo="Fabricante" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Fabricante</label>
                   <CampoSugestoes id="licenca-fabricante" value={fabricante} onChange={setFabricante} sugestoes={sugestoesFabricante} placeholder="Ex.: Microsoft, Google, Adobe" className={CAMPO} />
                 </div>
-                <div className="md:col-span-2 xl:col-span-2">
+                <div className="sm:col-span-2">
                   <label htmlFor="licenca-nome" className={ROTULO}><IconeDado rotulo="Licença / plano *" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Licença / plano *</label>
                   <CampoSugestoes
                     id="licenca-nome"
@@ -424,21 +435,39 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
                   )}
                 </div>
                 <div>
-                  <label htmlFor="licenca-categoria" className={ROTULO}><IconeDado rotulo="Categoria" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Categoria</label>
+                  <label htmlFor="licenca-categoria" className={ROTULO}><IconeDado rotulo="Categoria" className={ICONE_ROTULO} />Categoria</label>
                   <select id="licenca-categoria" value={categoria} onChange={(e) => setCategoria(e.target.value as CategoriaDespesa)} className={CAMPO}>
                     {(['software', 'ia', 'nuvem', 'servicos', 'outros'] as CategoriaDespesa[]).map((c) => (
                       <option key={c} value={c}>{ROTULO_CATEGORIA[c]}</option>
                     ))}
                   </select>
                 </div>
-                <div className="md:col-span-2 xl:col-span-2">
-                  <label htmlFor="licenca-chave" className={ROTULO}><IconeDado rotulo="Chave / ID da assinatura" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Chave / ID da assinatura</label>
+              </div>
+            </div>
+
+            {/* Antes era a 3ª aba: setor que paga, onde administra e observações */}
+            <div className="cartao space-y-2 p-4">
+              <h3 className={TITULO}>Acesso e observações</h3>
+              <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div>
+                  <label htmlFor="licenca-cc" className={ROTULO}><IconeDado rotulo="Setor" className={ICONE_ROTULO} />Setor que paga</label>
+                  <CampoSugestoes id="licenca-cc" value={centroCusto} onChange={setCentroCusto} sugestoes={departments.map((d) => d.nome)} placeholder="Custo geral de T.I., se vazio" className={CAMPO} />
+                </div>
+                <div className="lg:col-span-2">
+                  <label htmlFor="licenca-painel" className={ROTULO}><IconeDado rotulo="Painel de administração (URL)" className={ICONE_ROTULO} />Painel de administração (URL)</label>
+                  <input id="licenca-painel" type="url" value={urlPainel} onChange={(e) => setUrlPainel(e.target.value)} placeholder="https://admin.microsoft.com" className={CAMPO} />
+                </div>
+                <div>
+                  <label htmlFor="licenca-chave" className={ROTULO}><IconeDado rotulo="Chave / ID da assinatura" className={ICONE_ROTULO} />Chave / ID da assinatura</label>
                   <input id="licenca-chave" type="text" value={chaveContrato} onChange={(e) => setChaveContrato(e.target.value)} placeholder="Opcional" className={`${CAMPO} font-mono`} />
+                </div>
+                <div className="sm:col-span-2 lg:col-span-4">
+                  <label htmlFor="licenca-obs" className={ROTULO}><IconeDado rotulo="Observações" className={ICONE_ROTULO} />Observações</label>
+                  <textarea id="licenca-obs" rows={2} value={observacoes} onChange={(e) => setObservacoes(e.target.value)} className={`${CAMPO} p-3`} />
                 </div>
               </div>
             </div>
           </div>
-
           {/* Etapa 2 · Quem cobra e como é pago */}
           <div className={painel('pagto')}>
             <div className="cartao space-y-2 p-4">
@@ -487,129 +516,185 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
 
             <div className="cartao space-y-3 p-4">
               <h3 className={TITULO}>Cobrança</h3>
-              {/* Um campo só; abaixo aparece apenas o que a forma escolhida pede */}
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <div className="sm:col-span-2">
-                <label htmlFor="licenca-forma" className={ROTULO}><IconeDado rotulo="Forma de cobrança *" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Forma de cobrança *</label>
-                <select id="licenca-forma" value={escolha} onChange={(e) => setEscolha(e.target.value as Escolha)} className={CAMPO}>
-                  {(['propria', 'contrato', 'novo_contrato', 'sem_custo'] as Escolha[]).map((op) => (
-                    <option key={op} value={op}>
-                      {op === 'novo_contrato' ? 'Criar contrato agora' : op === 'contrato' ? 'Por um contrato existente' : ROTULO_FORMA_COBRANCA[op]}
-                    </option>
-                  ))}
-                </select>
-                <p className="ajuda">
-                  {escolha === 'sem_custo' && 'Gratuito: sem valor nem faturas.'}
-                  {escolha === 'propria' && 'Valor, renovação e faturas ficam no próprio software.'}
-                  {escolha === 'contrato' && 'Valor, renovação e faturas vêm do contrato escolhido.'}
-                  {escolha === 'novo_contrato' && 'Ao salvar, abre o contrato já preenchido com este software.'}
-                </p>
-              </div>
-              {/* Assentos ficam junto da cobrança: no preço por assento, o total depende deles */}
-              <div>
-                <label htmlFor="licenca-assentos" className={ROTULO}><IconeDado rotulo="Total de assentos *" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Total de assentos *</label>
-                {isEditing ? (
-                  <>
-                    <input id="licenca-assentos" type="number" value={assentosTotais} readOnly aria-readonly="true" className={`${CAMPO} bg-slate-50 font-mono font-semibold`} />
-                    <p className="ajuda">{emUso} em uso. Para mudar, use "Ajustar total de assentos" na ficha do software.</p>
-                  </>
-                ) : (
-                  <>
-                    <input id="licenca-assentos" type="number" min={Math.max(1, emUso)} required value={assentosTotais} onChange={(e) => setAssentosTotais(Number(e.target.value))} className={`${CAMPO} font-mono font-semibold`} />
-                    <p className="ajuda">Quantas pessoas podem usar.</p>
-                  </>
-                )}
-              </div>
-              {(propria || escolha === 'novo_contrato') && (
-                <div>
-                  <label htmlFor="licenca-preco" className={ROTULO}><IconeDado rotulo="Preço" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Preço</label>
-                  <select
-                    id="licenca-preco"
-                    value={porAssento ? 'assento' : 'fechado'}
-                    onChange={(e) => {
-                      const novo = e.target.value === 'assento';
-                      // Troca preservando o total: fechado → por assento divide; por assento → fechado mantém o total
-                      if (novo && valorMensal !== undefined && Number(assentosTotais) > 0) setValorAssento(Math.round((valorMensal / Number(assentosTotais)) * 100) / 100);
-                      if (!novo && valorTotal !== undefined) setValorMensal(valorTotal);
-                      setPorAssento(novo);
-                    }}
-                    className={CAMPO}
-                  >
-                    <option value="fechado">Valor fechado (total do plano)</option>
-                    <option value="assento">Por assento</option>
-                  </select>
-                </div>
-              )}
-              </div>
-
-              {escolha === 'contrato' && (
-                <div>
-                  <label htmlFor="licenca-contrato" className={ROTULO}><IconeDado rotulo="Contrato *" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Contrato *</label>
-                  <select id="licenca-contrato" value={contratoId} onChange={(e) => setContratoId(e.target.value)} className={CAMPO}>
-                    <option value="">Escolha…</option>
-                    {contratosDoFornecedor.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {nomeContrato(c)}
-                        {c.fim ? ` (até ${formatDate(c.fim)})` : ''}
+              {/* Ordem de preenchimento, em linhas de 4 colunas: 1) como é pago 2) quanto 3) quando 4) como se paga */}
+              <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="sm:col-span-2">
+                  <label htmlFor="licenca-forma" className={ROTULO}><IconeDado rotulo="Forma de cobrança *" className={ICONE_ROTULO} />Forma de cobrança *</label>
+                  <select id="licenca-forma" value={escolha} onChange={(e) => setEscolha(e.target.value as Escolha)} className={CAMPO}>
+                    {(['propria', 'contrato', 'novo_contrato', 'sem_custo'] as Escolha[]).map((op) => (
+                      <option key={op} value={op}>
+                        {op === 'novo_contrato' ? 'Criar contrato agora' : op === 'contrato' ? 'Por um contrato existente' : ROTULO_FORMA_COBRANCA[op]}
                       </option>
                     ))}
                   </select>
-                  {fornecedorId && contratosDoFornecedor.length === 0 && (
-                    <p className="ajuda">Nenhum contrato vigente deste fornecedor. Use "Criar contrato agora".</p>
-                  )}
+                  <p className="ajuda">
+                    {escolha === 'sem_custo' && 'Gratuito: sem valor nem faturas.'}
+                    {escolha === 'propria' && 'Valor, renovação e faturas ficam no próprio software.'}
+                    {escolha === 'contrato' && 'Valor, renovação e faturas vêm do contrato escolhido.'}
+                    {escolha === 'novo_contrato' && 'Ao salvar, abre o contrato já preenchido com este software.'}
+                  </p>
                 </div>
-              )}
+                {escolha === 'contrato' && (
+                  <div className="sm:col-span-2">
+                    <label htmlFor="licenca-contrato" className={ROTULO}><IconeDado rotulo="Contrato *" className={ICONE_ROTULO} />Contrato *</label>
+                    <select id="licenca-contrato" value={contratoId} onChange={(e) => setContratoId(e.target.value)} className={CAMPO}>
+                      <option value="">Escolha…</option>
+                      {contratosDoFornecedor.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {nomeContrato(c)}
+                          {c.fim ? ` (até ${formatDate(c.fim)})` : ''}
+                        </option>
+                      ))}
+                    </select>
+                    {fornecedorId && contratosDoFornecedor.length === 0 && <p className="ajuda">Nenhum contrato vigente deste fornecedor. Use "Criar contrato agora".</p>}
+                  </div>
+                )}
+              </div>
 
-              {(propria || escolha === 'novo_contrato') && (
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                  {/* A periodicidade vem primeiro: ela preenche a próxima renovação e o dia do vencimento */}
+              {/* 2) Quanto: periodicidade → assentos → tipo de preço → valor (o valor depende dos três) */}
+              <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
+                {comValor && (
                   <div>
-                    <label htmlFor="licenca-cobranca" className={ROTULO}><IconeDado rotulo="Periodicidade" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Periodicidade</label>
+                    <label htmlFor="licenca-cobranca" className={ROTULO}><IconeDado rotulo="Periodicidade" className={ICONE_ROTULO} />Periodicidade</label>
                     <select id="licenca-cobranca" value={tipoCobranca} onChange={(e) => mudarPeriodicidade(e.target.value as 'mensal' | 'anual')} className={CAMPO}>
                       <option value="mensal">Mensal</option>
                       <option value="anual">Anual</option>
                     </select>
                   </div>
+                )}
+                <div>
+                  <label htmlFor="licenca-assentos" className={ROTULO}><IconeDado rotulo="Total de assentos *" className={ICONE_ROTULO} />Total de assentos *</label>
+                  {isEditing ? (
+                    <>
+                      <input id="licenca-assentos" type="number" value={assentosTotais} readOnly aria-readonly="true" className={`${CAMPO} bg-slate-50 font-mono font-semibold`} />
+                      <p className="ajuda">{emUso} em uso. Para mudar, use "Ajustar total de assentos" na ficha.</p>
+                    </>
+                  ) : (
+                    <>
+                      <input id="licenca-assentos" type="number" min={Math.max(1, emUso)} required value={assentosTotais} onChange={(e) => setAssentosTotais(Number(e.target.value))} className={`${CAMPO} font-mono font-semibold`} />
+                      <p className="ajuda">Quantas pessoas podem usar.</p>
+                    </>
+                  )}
+                </div>
+                {comValor && (
                   <div>
-                    {porAssento ? (
-                      <>
-                        <label htmlFor="licenca-valor" className={ROTULO}>{tipoCobranca === 'anual' ? 'Valor por assento/ano *' : 'Valor por assento/mês *'}</label>
-                        <CampoMoeda id="licenca-valor" required valor={valorAssento} onMudar={setValorAssento} className={CAMPO} />
-                        {valorTotal !== undefined && (
-                          <p className="ajuda">
-                            Total: {Number(assentosTotais) || 0} × {brlFmt(valorAssento || 0)} = <strong>{brlFmt(valorTotal)}</strong> por {tipoCobranca === 'anual' ? 'ano' : 'mês'}
-                          </p>
-                        )}
-                      </>
+                    <label htmlFor="licenca-preco" className={ROTULO}><IconeDado rotulo="Preço" className={ICONE_ROTULO} />Preço</label>
+                    <select
+                      id="licenca-preco"
+                      value={porAssento ? 'assento' : 'fechado'}
+                      onChange={(e) => {
+                        const novo = e.target.value === 'assento';
+                        // Troca preservando o total: fechado → por assento divide; por assento → fechado mantém o total
+                        if (novo && valorMensal !== undefined && Number(assentosTotais) > 0) setValorAssento(Math.round((valorMensal / Number(assentosTotais)) * 100) / 100);
+                        if (!novo && valorTotal !== undefined) setValorMensal(valorTotal);
+                        setInformarTotal(false);
+                        setPorAssento(novo);
+                      }}
+                      className={CAMPO}
+                    >
+                      <option value="fechado">Valor fechado (total do plano)</option>
+                      <option value="assento">Por assento</option>
+                    </select>
+                  </div>
+                )}
+                {comValor && (
+                  <div>
+                    {/* O seletor fica na linha do rótulo: o campo de valor alinha com os vizinhos */}
+                    <div className="flex items-center justify-between gap-2">
+                      <label htmlFor="licenca-valor" className={` whitespace-nowrap`}>
+                        <IconeDado rotulo="Valor" className={ICONE_ROTULO} />
+                        Valor/{tipoCobranca === 'anual' ? 'ano' : 'mês'} *
+                      </label>
+                      {porAssento && (
+                        <span className="mb-1 inline-flex shrink-0 rounded-md bg-slate-100 p-0.5 text-xs leading-4" role="group" aria-label="O que digitar">
+                          {[
+                            { v: false, r: 'Assento' },
+                            { v: true, r: 'Total' },
+                          ].map((o) => (
+                            <button
+                              key={o.r}
+                              type="button"
+                              aria-pressed={informarTotal === o.v}
+                              onClick={() => {
+                                if (o.v === informarTotal) return;
+                                // Troca preservando a conta: o que estava calculado vira o valor digitado
+                                if (o.v) setValorMensal(valorTotal);
+                                else setValorAssento(valorAssentoFinal);
+                                setInformarTotal(o.v);
+                              }}
+                              className={`rounded px-1.5 py-px font-medium ${informarTotal === o.v ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+                            >
+                              {o.r}
+                            </button>
+                          ))}
+                        </span>
+                      )}
+                    </div>
+                    {porAssento && !informarTotal ? (
+                      <CampoMoeda key="assento" id="licenca-valor" required valor={valorAssento} onMudar={setValorAssento} className={CAMPO} />
                     ) : (
-                      <>
-                        <label htmlFor="licenca-valor" className={ROTULO}>{tipoCobranca === 'anual' ? 'Valor total por ano *' : 'Valor total por mês *'}</label>
-                        <CampoMoeda id="licenca-valor" required valor={valorMensal} onMudar={setValorMensal} className={CAMPO} />
-                      </>
+                      <CampoMoeda key="total" id="licenca-valor" required valor={valorMensal} onMudar={setValorMensal} className={CAMPO} />
+                    )}
+                    {porAssento && valorTotal !== undefined && (
+                      <p className="ajuda">
+                        {informarTotal ? (
+                          <>
+                            Total: ÷ {nAssentos} = <strong>{brlFmt(valorAssentoFinal || 0)}</strong> por assento
+                            {valorAssentoFinal !== undefined && Math.round(valorAssentoFinal * nAssentos * 100) / 100 !== valorTotal ? ' (arredondado)' : ''}
+                          </>
+                        ) : (
+                          <>
+                            Por assento: × {nAssentos} = <strong>{brlFmt(valorTotal)}</strong> no total
+                          </>
+                        )}
+                      </p>
                     )}
                   </div>
+                )}
+              </div>
+
+              {/* 3) Quando: datas e renovação */}
+              {comValor && (
+                <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
                   <div>
-                    <label htmlFor="licenca-renovacao" className={ROTULO}>{escolha === 'novo_contrato' ? 'Fim do contrato' : 'Próxima renovação *'}</label>
+                    <label htmlFor="licenca-renovacao" className={ROTULO}>
+                      <IconeDado rotulo="Data" className={ICONE_ROTULO} />
+                      {escolha === 'novo_contrato' ? 'Fim do contrato' : 'Próxima renovação *'}
+                    </label>
                     <input id="licenca-renovacao" type="date" required={propria} value={dataRenovacao} onChange={(e) => setDataRenovacao(e.target.value)} className={CAMPO} />
                   </div>
                   {propria && (
-                    <div>
-                      <label htmlFor="licenca-dia-venc" className={ROTULO}><IconeDado rotulo="Dia do vencimento" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Dia do vencimento</label>
-                      <input id="licenca-dia-venc" type="number" min={1} max={31} value={diaVencimento} onChange={(e) => setDiaVencimento(e.target.value)} className={CAMPO} />
-                    </div>
-                  )}
-                  {propria && (
-                    <p className="ajuda sm:col-span-2 lg:col-span-4">
-                      {renovacaoManual === null ? 'Datas preenchidas pela periodicidade (ajuste se precisar). ' : ''}A fatura é gerada sozinha 30 dias antes de cada vencimento.
-                    </p>
+                    <>
+                      <div>
+                        <label htmlFor="licenca-dia-venc" className={ROTULO}><IconeDado rotulo="Dia do vencimento" className={ICONE_ROTULO} />Dia do vencimento</label>
+                        <input id="licenca-dia-venc" type="number" min={1} max={31} value={diaVencimento} onChange={(e) => setDiaVencimento(e.target.value)} className={CAMPO} />
+                      </div>
+                      <div>
+                        <label htmlFor="licenca-renova" className={ROTULO}><IconeDado rotulo="Renovação" className={ICONE_ROTULO} />Renovação</label>
+                        <select id="licenca-renova" value={renovacaoAutomatica ? 'auto' : 'manual'} onChange={(e) => setRenovacaoAutomatica(e.target.value === 'auto')} className={CAMPO}>
+                          <option value="auto">Automática (renova sozinha)</option>
+                          <option value="manual">Manual (precisa renovar)</option>
+                        </select>
+                      </div>
+                      {renovacaoAutomatica && (
+                        <div>
+                          <label htmlFor="licenca-aviso" className={ROTULO}><IconeDado rotulo="Avisar para cancelar" className={ICONE_ROTULO} />Avisar para cancelar (dias antes)</label>
+                          <input id="licenca-aviso" type="number" min={0} value={avisoDias} onChange={(e) => setAvisoDias(e.target.value)} placeholder="Ex.: 30" className={CAMPO} />
+                        </div>
+                      )}
+                      <p className="ajuda !mt-0 sm:col-span-2 lg:col-span-4">
+                        {renovacaoManual === null ? 'Datas preenchidas pela periodicidade (ajuste se precisar). ' : ''}A fatura é gerada sozinha 30 dias antes de cada vencimento.
+                      </p>
+                    </>
                   )}
                 </div>
               )}
 
+              {/* 4) Como se paga */}
               {propria && (
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
                   <div>
-                    <label htmlFor="licenca-moeda" className={ROTULO}><IconeDado rotulo="Moeda" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Moeda</label>
+                    <label htmlFor="licenca-moeda" className={ROTULO}><IconeDado rotulo="Moeda" className={ICONE_ROTULO} />Moeda</label>
                     <select id="licenca-moeda" value={moeda} onChange={(e) => setMoeda(e.target.value as Moeda)} className={CAMPO}>
                       <option value="BRL">Real (R$)</option>
                       <option value="USD">Dólar (US$)</option>
@@ -618,12 +703,12 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
                   </div>
                   {moeda !== 'BRL' && (
                     <div>
-                      <label htmlFor="licenca-vmoeda" className={ROTULO}><IconeDado rotulo="Valor em" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Valor em{moeda}</label>
+                      <label htmlFor="licenca-vmoeda" className={ROTULO}><IconeDado rotulo="Moeda" className={ICONE_ROTULO} />Valor em {moeda}</label>
                       <CampoMoeda id="licenca-vmoeda" simbolo={moeda === 'USD' ? 'US$' : moeda === 'EUR' ? '€' : 'R$'} valor={valorMoeda} onMudar={setValorMoeda} className={CAMPO} />
                     </div>
                   )}
                   <div>
-                    <label htmlFor="licenca-pgto" className={ROTULO}><IconeDado rotulo="Forma de pagamento" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Forma de pagamento</label>
+                    <label htmlFor="licenca-pgto" className={ROTULO}><IconeDado rotulo="Forma de pagamento" className={ICONE_ROTULO} />Forma de pagamento</label>
                     <select id="licenca-pgto" value={formaPagamento} onChange={(e) => setFormaPagamento(e.target.value as FormaPagamento | '')} className={CAMPO}>
                       <option value="">Não informada</option>
                       {Object.entries(ROTULO_FORMA_PAGAMENTO).map(([k, v]) => (
@@ -634,73 +719,21 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
                   {/* Seção 17 (decisão 2): o suporte não vê cartão nem titular */}
                   {formaPagamento === 'cartao' && currentRole !== 'ti_suporte' && (
                     <div>
-                      <label htmlFor="licenca-cartao" className={ROTULO}><IconeDado rotulo="Cartão (4 últimos dígitos)" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Cartão (4 últimos dígitos)</label>
+                      <label htmlFor="licenca-cartao" className={ROTULO}><IconeDado rotulo="Cartão (4 últimos dígitos)" className={ICONE_ROTULO} />Cartão (4 últimos dígitos)</label>
                       <input id="licenca-cartao" inputMode="numeric" maxLength={4} value={cartaoFinal} onChange={(e) => setCartaoFinal(e.target.value.replace(/\D/g, ''))} className={`${CAMPO} font-mono`} />
                     </div>
                   )}
                   {formaPagamento && currentRole !== 'ti_suporte' && (
                     <div>
-                      <label htmlFor="licenca-titular" className={ROTULO}><IconeDado rotulo="Titular do pagamento" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Titular do pagamento</label>
+                      <label htmlFor="licenca-titular" className={ROTULO}><IconeDado rotulo="Titular do pagamento" className={ICONE_ROTULO} />Titular do pagamento</label>
                       <input id="licenca-titular" value={titular} onChange={(e) => setTitular(e.target.value)} placeholder="Opcional" className={CAMPO} />
                     </div>
                   )}
                 </div>
               )}
-
-              {propria && (
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                  <div>
-                    <label htmlFor="licenca-renova" className={ROTULO}><IconeDado rotulo="Renovação" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Renovação</label>
-                    <select
-                      id="licenca-renova"
-                      value={renovacaoAutomatica ? 'auto' : 'manual'}
-                      onChange={(e) => setRenovacaoAutomatica(e.target.value === 'auto')}
-                      className={CAMPO}
-                    >
-                      <option value="auto">Automática (renova sozinha)</option>
-                      <option value="manual">Manual (precisa renovar)</option>
-                    </select>
-                  </div>
-                  {renovacaoAutomatica && (
-                    <div>
-                      <label htmlFor="licenca-aviso" className={ROTULO}><IconeDado rotulo="Avisar para cancelar (dias antes)" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Avisar para cancelar (dias antes)</label>
-                      <input id="licenca-aviso" type="number" min={0} value={avisoDias} onChange={(e) => setAvisoDias(e.target.value)} placeholder="Ex.: 30" className={CAMPO} />
-                    </div>
-                  )}
-                </div>
-              )}
             </div>
           </div>
 
-          {/* Etapa 3 · Responsável e acesso */}
-          <div className={painel('assentos')}>
-            <div className="cartao space-y-3 p-4">
-              <h3 className={TITULO}>Responsável e acesso</h3>
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                <div>
-                  <label htmlFor="licenca-cc" className={ROTULO}><IconeDado rotulo="Setor" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Setor</label>
-                  <input id="licenca-cc" value={centroCusto} onChange={(e) => setCentroCusto(e.target.value)} className={CAMPO} />
-                </div>
-                <div>
-                  <label htmlFor="licenca-resp" className={ROTULO}><IconeDado rotulo="Responsável interno" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Responsável interno</label>
-                  <select id="licenca-resp" value={responsavelId} onChange={(e) => setResponsavelId(e.target.value)} className={CAMPO}>
-                    <option value="">Ninguém definido</option>
-                    {employees.filter((e) => e.status !== 'desligado').map((e) => (
-                      <option key={e.id} value={e.id}>{e.nome}</option>
-                    ))}
-                  </select>
-                </div>
-                <div className="md:col-span-2">
-                  <label htmlFor="licenca-painel" className={ROTULO}><IconeDado rotulo="Painel de administração (URL)" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Painel de administração (URL)</label>
-                  <input id="licenca-painel" type="url" value={urlPainel} onChange={(e) => setUrlPainel(e.target.value)} placeholder="https://admin.microsoft.com" className={CAMPO} />
-                </div>
-                <div className="md:col-span-2">
-                  <label htmlFor="licenca-obs" className={ROTULO}><IconeDado rotulo="Observações" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Observações</label>
-                  <textarea id="licenca-obs" rows={2} value={observacoes} onChange={(e) => setObservacoes(e.target.value)} className={`${CAMPO} p-3`} />
-                </div>
-              </div>
-            </div>
-          </div>
         </form>
       </Janela>
 

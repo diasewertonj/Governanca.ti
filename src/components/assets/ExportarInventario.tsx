@@ -86,6 +86,7 @@ export const ExportarInventario: React.FC<{
     pessoas: employees,
     areas: departments,
     contratos,
+    licencas: licenses,
     vida: settings.vidaUtil,
     limite: settings.premissasFinanceiras?.limiteCapitalizacao ?? LIMITE_CAPITALIZACAO_PADRAO,
     veValores,

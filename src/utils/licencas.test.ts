@@ -59,7 +59,7 @@ describe('ajuste do total de assentos', () => {
   });
   it('cobrança própria pede o novo valor', () => {
     const propria = { ...lic, formaCobranca: 'propria' as const };
-    expect(erroAjusteAssentos({ ...d, licenca: propria })).toMatch(/valor mensal/);
+    expect(erroAjusteAssentos({ ...d, licenca: propria })).toMatch(/novo valor/);
     expect(erroAjusteAssentos({ ...d, licenca: propria, valorMensal: 120 })).toBeNull();
   });
   it('sugere o valor proporcional em centavos', () => {

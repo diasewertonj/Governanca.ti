@@ -18,9 +18,9 @@ const linhaVigente = (l: LinhaTelefonica) => l.status !== 'cancelada';
 const licencaVigente = (l: SoftwareLicense) => l.status !== 'inativa';
 
 /** Custo mensal de um assento (a licença ou a parte dela no contrato, dividida pelos assentos) */
-export function mensalPorAssento(l: SoftwareLicense, contratos: Contrato[], agora?: Date): number {
+export function mensalPorAssento(l: SoftwareLicense, contratos: Contrato[], agora?: Date, licencas?: SoftwareLicense[]): number {
   if (!licencaVigente(l) || !l.assentosTotais) return 0;
-  return fonteCustoLicenca(l, contratos, agora).mensalDaLicenca / l.assentosTotais;
+  return fonteCustoLicenca(l, contratos, agora, licencas).mensalDaLicenca / l.assentosTotais;
 }
 
 /** Área de um equipamento: a de quem está com ele; sem ninguém, a do cadastro */
@@ -45,7 +45,7 @@ export function custoPorPessoa(
   pessoas: Employee[],
   d: { ativos: Asset[]; licencas: SoftwareLicense[]; linhas: LinhaTelefonica[]; contratos: Contrato[]; agora?: Date }
 ): CustoPessoa[] {
-  const porAssento = new Map(d.licencas.map((l) => [l.id, mensalPorAssento(l, d.contratos, d.agora)]));
+  const porAssento = new Map(d.licencas.map((l) => [l.id, mensalPorAssento(l, d.contratos, d.agora, d.licencas)]));
   return pessoas.map((p) => {
     const equipamentos = d.ativos.filter((a) => equipamentoVigente(a) && a.custodianteId === p.id);
     const licencas = d.licencas

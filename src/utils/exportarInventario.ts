@@ -37,6 +37,8 @@ export interface Contexto {
   pessoas: Employee[];
   areas: Department[];
   contratos: Contrato[];
+  /** Para dividir o contrato pelos assentos de cada software */
+  licencas?: SoftwareLicense[];
   vida?: VidaUtil;
   limite: number;
   /** false = colunas financeiras vazias */
@@ -99,8 +101,8 @@ export const COLUNAS_SOFTWARE: Coluna<SoftwareLicense>[] = [
   { chave: 'status', rotulo: 'Situação', nivel: 'basico', valor: (l) => (licencaAtiva(l) ? 'Ativa' : 'Inativa') },
   { chave: 'assentos', rotulo: 'Assentos', nivel: 'basico', valor: (l) => l.assentosTotais },
   { chave: 'emUso', rotulo: 'Em uso', nivel: 'basico', valor: (l) => l.assentosAlocados },
-  { chave: 'mensal', rotulo: 'Custo mensal (R$)', nivel: 'financeiro', financeira: true, valor: (l, c) => fonteCustoLicenca(l, c.contratos, c.agora).mensalDaLicenca || undefined },
-  { chave: 'anual', rotulo: 'Custo anual (R$)', nivel: 'financeiro', financeira: true, valor: (l, c) => fonteCustoLicenca(l, c.contratos, c.agora).mensalDaLicenca * 12 || undefined },
+  { chave: 'mensal', rotulo: 'Custo mensal (R$)', nivel: 'financeiro', financeira: true, valor: (l, c) => fonteCustoLicenca(l, c.contratos, c.agora, c.licencas).mensalDaLicenca || undefined },
+  { chave: 'anual', rotulo: 'Custo anual (R$)', nivel: 'financeiro', financeira: true, valor: (l, c) => fonteCustoLicenca(l, c.contratos, c.agora, c.licencas).mensalDaLicenca * 12 || undefined },
   { chave: 'forma', rotulo: 'Cobrança', nivel: 'financeiro', valor: (l, c) => fonteCustoLicenca(l, c.contratos, c.agora).origem },
   { chave: 'renovacao', rotulo: 'Renovação', nivel: 'financeiro', valor: (l, c) => dia(fonteCustoLicenca(l, c.contratos, c.agora).renovacao) },
   { chave: 'contrato', rotulo: 'Contrato ou chave', nivel: 'completo', valor: (l) => l.chaveContrato || '' },

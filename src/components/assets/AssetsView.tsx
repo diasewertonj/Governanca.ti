@@ -107,7 +107,7 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo
   // Faixa de custo total da lista (com os filtros aplicados) — valores só para a T.I.
   const totEquip = totaisEquipamentos(filteredAssets, settings.vidaUtil);
   const ativasDaLista = licencasFiltradas.filter(licencaAtiva);
-  const mensalSoftwares = ativasDaLista.reduce((s, l) => s + fonteCustoLicenca(l, contratos).mensalDaLicenca, 0);
+  const mensalSoftwares = ativasDaLista.reduce((s, l) => s + fonteCustoLicenca(l, contratos, undefined, licenses).mensalDaLicenca, 0);
   const ociosoMensal = assentosOciosos(ativasDaLista, contratos).reduce((s, x) => s + x.custoMensal, 0);
 
   const getCustodian = (colabId?: string) => employees.find((e) => e.id === colabId);
@@ -275,7 +275,7 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo
                       <div className="shrink-0 text-right">
                         <span className="num block font-semibold text-slate-900">
                           {(() => {
-                            const fonte = fonteCustoLicenca(lic, contratos);
+                            const fonte = fonteCustoLicenca(lic, contratos, undefined, licenses);
                             if (fonte.forma === 'sem_custo') return 'Sem custo';
                             if (fonte.semContratoVigente) return 'Sem contrato';
                             return `${formatCurrency(fonte.mensalDaLicenca)}/mês`;

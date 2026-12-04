@@ -64,7 +64,7 @@ export function erroAjusteAssentos(d: {
     return `Acima do contratado (${d.quantidadeContratada}). Faça um aditivo/renovação do contrato com a nova quantidade ou um pedido de compra.`;
   }
   if (mudou && (d.licenca.formaCobranca || 'propria') === 'propria' && (d.valorMensal == null || !(d.valorMensal >= 0))) {
-    return 'Informe o novo valor mensal da licença.';
+    return 'Informe o novo valor da licença.';
   }
   return null;
 }
