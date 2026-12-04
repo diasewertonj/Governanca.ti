@@ -2,7 +2,7 @@
 // e limite do plano (bloqueio no banco). Só no Supabase local (docker exec no container do banco).
 import { execFileSync } from 'node:child_process';
 import { expect, test } from '@playwright/test';
-import { ambiente, clienteDe, entrar, menu } from '../apoio/comum';
+import { ambiente, clienteDe, entrar } from '../apoio/comum';
 
 const container = (ambiente as unknown as { container: string }).container;
 const psql = (sql: string) =>
