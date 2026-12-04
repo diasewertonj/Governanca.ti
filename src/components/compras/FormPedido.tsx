@@ -51,7 +51,7 @@ export const FormPedido: React.FC<{
   onClose: () => void;
   onSalvo?: (p: PedidoCompra) => void;
 }> = ({ inicial, simples, somenteDados, onClose, onSalvo }) => {
-  const { employees, departments, fornecedores, tickets, currentUser } = useApp();
+  const { employees, departments, fornecedores, tickets, currentUser, currentRole } = useApp();
   const { salvarPedido, solicitarCompra, anexarCotacao } = useCompras();
   // Revisão de usabilidade: o setor vem da lista e já começa com o de quem pede; consultor externo pede só para si
   const externo = currentUser?.tipoVinculo === 'externo';
@@ -74,8 +74,14 @@ export const FormPedido: React.FC<{
   useRegistrarPendencias(`pedido:${p.id}`, alterado ? ['Pedido de compra não salvo'] : []);
 
   const setores = useMemo(() => [...departments].sort((a, b) => a.nome.localeCompare(b.nome)), [departments]);
-  const pessoas = externo && currentUser ? [currentUser] : employees.filter((e) => e.status !== 'desligado').sort((a, b) => a.nome.localeCompare(b.nome));
-  const admissoes = tickets.filter((t) => t.tipo === 'onboarding' && t.status !== 'resolvido' && t.status !== 'cancelado');
+  // Revisão 04/12: RH, T.I. e Compras escolhem qualquer pessoa (ou o estoque) e ligam a uma admissão;
+  // o colaborador pede para si e, se for gestor, também para a própria equipe
+  const escolheQualquer = !externo && ['rh', 'ti_admin', 'ti_suporte', 'compras'].includes(currentRole);
+  const ativos = employees.filter((e) => e.status !== 'desligado');
+  const pessoas = (
+    escolheQualquer ? ativos : ativos.filter((e) => e.id === currentUser?.id || (!externo && !!currentUser && e.gestorId === currentUser.id))
+  ).sort((a, b) => a.nome.localeCompare(b.nome));
+  const admissoes = escolheQualquer ? tickets.filter((t) => t.tipo === 'onboarding' && t.status !== 'resolvido' && t.status !== 'cancelado') : [];
   const estimado = p.itens.reduce((s, i) => s + i.quantidade * (i.valorUnitario || 0), 0);
 
   const mudarCot = (id: string, mud: Partial<CotacaoPedido>) => setP((x) => ({ ...x, cotacoes: x.cotacoes.map((c) => (c.id === id ? { ...c, ...mud } : c)) }));
@@ -122,7 +128,7 @@ export const FormPedido: React.FC<{
   return (
     <Janela
       titulo={novo ? (simples ? 'Pedir compra' : 'Novo pedido de compra') : `Editar ${p.codigo}`}
-      subtitulo={simples ? 'A T.I. cota, o seu gestor ou Compras aprova e Compras compra' : 'Cotação → aprovação (gestor ou Compras) → compra → recebimento'}
+      subtitulo={`${p.tipoPedido === 'outros' ? 'Compras cota' : 'A T.I. cota'}, a aprovação é do gestor, de Compras ou do admin da T.I., e Compras compra`}
       icone={<ShoppingCart className="ico" />}
       tamanho="g"
       onFechar={fechar}
@@ -204,8 +210,8 @@ export const FormPedido: React.FC<{
             </div>
             <div>
               <label htmlFor={id('pessoa')} className="rotulo"><IconeDado rotulo="Para quem" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Para quem</label>
-              <select id={id('pessoa')} value={p.colaboradorDestinoId || ''} disabled={externo} onChange={(e) => setP({ ...p, colaboradorDestinoId: e.target.value || undefined })} className="campo">
-                {!externo && <option value="">Ninguém (vai para o estoque)</option>}
+              <select id={id('pessoa')} value={p.colaboradorDestinoId || ''} disabled={pessoas.length <= 1 && !escolheQualquer} onChange={(e) => setP({ ...p, colaboradorDestinoId: e.target.value || undefined })} className="campo">
+                {escolheQualquer && <option value="">Ninguém (vai para o estoque)</option>}
                 {pessoas.map((e) => (
                   <option key={e.id} value={e.id}>
                     {e.nome}

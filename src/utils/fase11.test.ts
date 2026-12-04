@@ -194,15 +194,19 @@ describe('Fase 11 · Precisa de atenção', () => {
       pedido({ id: 'p6', status: 'comprado', tipoPedido: 'outros' }),
     ];
     const ids = (papel: string, eu?: string) => pedidos.filter((p) => esperaPorMim(p, papel, eu)).map((p) => p.id);
-    // Seção 15: quem cota registra a aprovação; Compras compra; T.I. recebe (Compras, o pedido Outros)
-    expect(ids('ti_suporte')).toEqual(['p1', 'p2', 'p4', 'p5', 'p6']);
-    expect(ids('compras')).toEqual(['p6']);
+    // Revisão 04/12: a T.I. (suporte incluso) inclui as opções; cotação pronta → admin, Compras ou o gestor
+    // de quem pediu registram a aprovação; Compras compra; T.I. recebe (Compras, o pedido Outros)
+    expect(ids('ti_suporte')).toEqual(['p2', 'p4']);
+    expect(ids('compras')).toEqual(['p1', 'p5', 'p6']);
     expect(ids('ti_admin')).toEqual(['p1', 'p2', 'p4', 'p5', 'p6']);
-    expect(ids('colaborador', 'g1')).toEqual([]);
+    expect(ids('colaborador', 'g1')).toEqual(['p5']);
+    // Quem pediu nunca aprova o próprio pedido, mesmo sendo o gestor
+    expect(esperaPorMim(pedido({ gestorId: 'g1', solicitanteId: 'g1' }), 'colaborador', 'g1')).toBe(false);
     expect(vezDoPedido(pedido({ tipoPedido: 'outros', status: 'em_cotacao' }))).toBe('compras_cotacao');
+    expect(vezDoPedido(pedido({ status: 'em_cotacao', cotacoes: [{ id: 'o1', itemId: 'i1', fornecedorId: '', valor: 10, vencedora: false }] }))).toBe('aprovacao');
     expect(vezDoPedido(pedido({ status: 'aprovado' }))).toBe('compras_compra');
     const v = listarVencimentos({ ...base, pedidos: pedidos.filter((p) => esperaPorMim(p, 'compras')) }, 30);
-    expect(v.filter((x) => x.tipo === 'pedido_compra')).toHaveLength(1);
+    expect(v.filter((x) => x.tipo === 'pedido_compra')).toHaveLength(3);
   });
   it('orçamento estourado entra como pendência', () => {
     const v = listarVencimentos({ ...base, alertasOrcamento: [{ id: 'orc-x', nivel: 'estourado', titulo: 'Hardware · TI', detalhe: '105%' }] }, 30);

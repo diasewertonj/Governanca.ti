@@ -9,7 +9,9 @@ import { useApp } from '../../context/AppContext.tsx';
 import { useCompras } from '../../context/ComprasContext.tsx';
 import type { PedidoCompra, StatusPedido } from '../../types/index.ts';
 import { ROTULO_CATEGORIA, baixarCsv, brl, paraCsv } from '../../utils/financeiro.ts';
-import { ROTULO_STATUS_PEDIDO, SELO_STATUS_PEDIDO, esperaPorMim, proximoPasso, valorDoPedido } from '../../utils/compras.ts';
+import { ROTULO_STATUS_PEDIDO, SELO_STATUS_PEDIDO, cotacaoPronta, esperaPorMim, proximoPasso, valorDoPedido } from '../../utils/compras.ts';
+
+const emCotacao = (p: PedidoCompra) => p.status === 'em_cotacao' || p.status === 'aguardando';
 import { normalizar } from '../../utils/processos.ts';
 import { formatDate } from '../../utils/formatters.ts';
 import { Busca, CabecalhoTela, Vazio } from '../ui/Tela.tsx';
@@ -19,13 +21,14 @@ import { FormPedido, pedidoVazio } from './FormPedido.tsx';
 type Filtro = 'andamento' | 'aguardando' | 'cotacao' | 'meus' | 'encerrados' | 'todos';
 const EM_ANDAMENTO: StatusPedido[] = ['rascunho', 'em_cotacao', 'aguardando', 'aprovado', 'comprado', 'recusado'];
 
-export const PedidosCompraView: React.FC<{ abas?: React.ReactNode }> = ({ abas }) => {
+export const PedidosCompraView: React.FC<{ abas?: React.ReactNode; abaInicial?: string }> = ({ abas, abaInicial }) => {
   const { currentRole, employees, currentUser, abrirFicha } = useApp();
   const { pedidos, podePedirCompra, equipeCompras } = useCompras();
   // T.I. e Compras veem valores e usam o formulário completo
   const isTI = equipeCompras;
   const ehCompras = currentRole === 'compras';
-  const [filtro, setFiltro] = useState<Filtro>('andamento');
+  // Início › Pedidos para mim abre já em "Esperando por mim"
+  const [filtro, setFiltro] = useState<Filtro>(abaInicial === 'meus' ? 'meus' : 'andamento');
   const [busca, setBusca] = useState('');
   const [novo, setNovo] = useState<PedidoCompra | null>(null);
   // Período: pela data do pedido (padrão) ou da aprovação final
@@ -35,15 +38,14 @@ export const PedidosCompraView: React.FC<{ abas?: React.ReactNode }> = ({ abas }
   const termo = normalizar(busca.trim());
   // Revisão de usabilidade: o RH vê na lista só os pedidos que ele mesmo fez
   const base = currentRole === 'rh' ? pedidos.filter((p) => p.solicitanteId === currentUser?.id) : pedidos;
-  const esperandoMinhaAprovacao = base.filter((p) => p.status === 'aguardando' && esperaPorMim(p, currentRole, currentUser?.id));
   const lista = base
     .filter((p) => dentroDoPeriodo(dataBase === 'pedido' ? p.criadoEm : p.aprovadoEm, periodo))
     .filter((p) =>
       filtro === 'meus'
         ? esperaPorMim(p, currentRole, currentUser?.id)
         : filtro === 'cotacao'
-          ? p.status === 'em_cotacao'
-          : filtro === 'todos' ? true : filtro === 'encerrados' ? !EM_ANDAMENTO.includes(p.status) : filtro === 'aguardando' ? p.status === 'aguardando' : EM_ANDAMENTO.includes(p.status)
+          ? emCotacao(p) && !cotacaoPronta(p)
+          : filtro === 'todos' ? true : filtro === 'encerrados' ? !EM_ANDAMENTO.includes(p.status) : filtro === 'aguardando' ? emCotacao(p) && cotacaoPronta(p) : EM_ANDAMENTO.includes(p.status)
     )
     .filter((p) => !termo || normalizar(`${p.codigo} ${p.titulo} ${p.area} ${p.itens.map((i) => i.descricao).join(' ')}`).includes(termo));
   const nome = (id?: string, reserva?: string) => employees.find((e) => e.id === id)?.nome || reserva || '—';
@@ -64,8 +66,8 @@ export const PedidosCompraView: React.FC<{ abas?: React.ReactNode }> = ({ abas }
         titulo={abas ? 'Financeiro' : 'Pedidos de compra'}
         subtitulo={
           isTI
-            ? 'Cotação (T.I.) → aprovação (gestor ou Compras) → compra com NF (gera a fatura) → recebimento (entra no inventário)'
-            : 'Peça o que precisa e acompanhe aqui: a T.I. cota, o seu gestor ou Compras aprova e Compras compra. Os valores ficam com a T.I. e Compras.'
+            ? 'Cotação (T.I.; no "Outros", Compras) → aprovação registrada (admin da T.I., Compras ou o gestor) → compra com NF (gera a fatura) → recebimento'
+            : 'Peça o que precisa e acompanhe aqui: a T.I. cota, a aprovação é do seu gestor, de Compras ou do admin da T.I., e Compras compra.'
         }
         acoes={
           <>
@@ -85,8 +87,8 @@ export const PedidosCompraView: React.FC<{ abas?: React.ReactNode }> = ({ abas }
             <Busca id="pedidos-busca" valor={busca} onMudar={setBusca} placeholder="Buscar por código, pedido ou item" />
             <select aria-label="Situação" value={filtro} onChange={(e) => setFiltro(e.target.value as Filtro)} className="campo campo-sm">
               <option value="andamento">Em andamento</option>
-              <option value="aguardando">Aguardando aprovação</option>
-              <option value="cotacao">Em cotação (T.I.)</option>
+              <option value="cotacao">Montando a cotação</option>
+              <option value="aguardando">Cotação pronta (aprovar)</option>
               <option value="meus">Esperando por mim</option>
               <option value="encerrados">Recebidos e cancelados</option>
               <option value="todos">Todos</option>
@@ -106,22 +108,6 @@ export const PedidosCompraView: React.FC<{ abas?: React.ReactNode }> = ({ abas }
           </>
         }
       />
-      {esperandoMinhaAprovacao.length > 0 && filtro !== 'meus' && (
-        <section className="cartao space-y-2 border-amber-300 bg-amber-50/60 p-4" aria-label="Esperando sua aprovação">
-          <h3 className="secao-titulo">Esperando sua aprovação ({esperandoMinhaAprovacao.length})</h3>
-          <ul className="space-y-1">
-            {esperandoMinhaAprovacao.map((p) => (
-              <li key={p.id}>
-                <button type="button" onClick={() => abrirFicha({ tipo: 'pedido', id: p.id })} className="text-left hover:text-blue-700">
-                  <span className="mr-2 font-mono texto-aux">{p.codigo}</span>
-                  <span className="font-semibold">{p.titulo}</span>
-                  <span className="texto-aux"> · {nome(p.solicitanteId, p.solicitanteNome)}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
       {lista.length === 0 ? (
         <Vazio>
           {base.length === 0 ? (podePedirCompra ? 'Nenhum pedido de compra ainda. Use "Pedir compra" para pedir o que precisa.' : 'Nenhum pedido de compra ainda.') : 'Nenhum pedido com estes filtros.'}

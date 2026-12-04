@@ -490,16 +490,18 @@ export function listarVencimentos(
   (dados.pedidos || [])
     .filter((p) => !['recebido', 'cancelado'].includes(p.status))
     .forEach((p) => {
+      // Mesma regra de utils/compras.ts (cotacaoPronta), sem importar de lá (evita dependência circular)
+      const pronta = p.status === 'aguardando' || (p.itens.length > 0 && p.itens.every((i) => p.cotacoes.some((c) => c.itemId === i.id)));
       const espera =
-        p.status === 'em_cotacao'
-          ? 'cotar e enviar para aprovação'
-          : p.status === 'aguardando'
-            ? 'aguardando sua aprovação'
-            : p.status === 'aprovado'
-              ? 'aprovado: registrar a compra'
-              : p.status === 'recusado'
-                ? `recusado: ${p.motivo || 'ajustar e reenviar, ou cancelar'}`
-                : 'comprado: registrar o recebimento';
+        p.status === 'em_cotacao' || p.status === 'aguardando'
+          ? pronta
+            ? 'cotação pronta: registrar a aprovação'
+            : 'incluir as opções de compra'
+          : p.status === 'aprovado'
+            ? 'aprovado: registrar a compra'
+            : p.status === 'recusado'
+              ? `devolvido: ${p.motivo || 'responder e reenviar, ou cancelar'}`
+              : 'comprado: registrar o recebimento';
       out.push({ id: `pc-${p.id}`, tipo: 'pedido_compra', titulo: `${p.codigo} · ${p.titulo}`, detalhe: espera, alvo: { tipo: 'pedido', id: p.id } });
     });
 

@@ -373,7 +373,7 @@ function MainApp() {
           )}
           {currentView === 'plataforma' && <PlataformaView />}
           {currentView === 'assinatura' && <MinhaAssinaturaView />}
-          {currentView === 'pedidos_compra' && <PedidosCompraView />}
+          {currentView === 'pedidos_compra' && <PedidosCompraView key={abaPedida} abaInicial={abaPedida} />}
           {currentView === 'conferencia' && <ConferenciaView />}
           {currentView === 'my_assets' && (
             <MyAssetsView

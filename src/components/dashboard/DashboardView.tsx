@@ -6,7 +6,8 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext.tsx';
 import { formatDate, isoLocal, rotuloStatus } from '../../utils/formatters.ts';
-import { esperaPorMim } from '../../utils/compras.ts';
+import { esperaPorMim, proximoPasso } from '../../utils/compras.ts';
+import { comAba } from '../../utils/navegacao.ts';
 import { useCompras } from '../../context/ComprasContext.tsx';
 import { DIAS_ALERTA_CONTRATO, garantiaEfetiva, situacaoContrato } from '../../utils/contratos.ts';
 import { DIAS_ALERTA_FATURA, resumoFaturasAPagar } from '../../utils/faturas.ts';
@@ -188,6 +189,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onAbri
     atencao.push({ id: 'renovacoes', tom: 'info', texto: `${plural(renovacoes30, 'renovação ou prazo de cancelamento', 'renovações e prazos de cancelamento')} em 30 dias`, acao: 'Ver prazos', onClick: verVencimentos });
   if (emManutencao > 0)
     atencao.push({ id: 'manutencao', tom: 'info', texto: plural(emManutencao, 'equipamento em manutenção', 'equipamentos em manutenção'), acao: 'Ver equipamentos', onClick: () => onNavigate('assets') });
+  // Revisão 04/12: pedidos de compra que esperam uma ação desta pessoa
+  const pedidosEsperando = pedidos.filter((p) => esperaPorMim(p, currentRole, currentUser?.id));
+  if (pedidosEsperando.length > 0)
+    atencao.push({
+      id: 'pedidos',
+      tom: 'atencao',
+      texto: plural(pedidosEsperando.length, 'pedido de compra esperando por você', 'pedidos de compra esperando por você'),
+      itens: pedidosEsperando.map((p) => ({ id: p.id, rotulo: `${p.codigo} (${proximoPasso(p)})`, abrir: () => abrirFicha({ tipo: 'pedido', id: p.id }) })),
+      acao: 'Ver pedidos',
+      onClick: () => onNavigate(comAba('pedidos_compra', 'meus')),
+    });
   atencao.sort((a, b) => ORDEM_TOM[a.tom] - ORDEM_TOM[b.tom]);
   const urgentesAtencao = atencao.filter((a) => a.tom === 'problema').length;
 
@@ -208,7 +220,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onAbri
         ]
       : []),
     ...(pedidosParaMim.length || veContas
-      ? [{ rotulo: 'Pedidos para mim', valor: String(pedidosParaMim.length), detalhe: 'cotar, aprovar, comprar ou receber', cor: '#7c3aed', icone: ShoppingCart, vista: 'pedidos_compra' }]
+      ? [{ rotulo: 'Pedidos para mim', valor: String(pedidosParaMim.length), detalhe: 'cotar, aprovar, comprar ou receber', cor: '#7c3aed', icone: ShoppingCart, vista: comAba('pedidos_compra', 'meus') }]
       : []),
     {
       rotulo: 'Chamados em aberto',
