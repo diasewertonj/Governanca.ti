@@ -164,6 +164,20 @@ describe('números do Financeiro (seção 10.3)', () => {
     expect(f.licencasNoContrato).toBe(3);
   });
 
+  it('contrato que cobre 2 softwares: divide pela quantidade contratada de cada um', () => {
+    const c = ctr({ valor: 6000, itens: [{ licencaId: 'l1', quantidadeContratada: 50 }, { licencaId: 'l2', quantidadeContratada: 10 }] });
+    expect(fonteCustoLicenca(lic({ id: 'l1', formaCobranca: 'contrato' }), [c], agora).mensalDaLicenca).toBe(5000);
+    expect(fonteCustoLicenca(lic({ id: 'l2', formaCobranca: 'contrato' }), [c], agora).mensalDaLicenca).toBe(1000);
+  });
+
+  it('sem quantidade no contrato: usa os assentos de cada software; sem saber de todos, partes iguais', () => {
+    const c = ctr({ valor: 6000, itens: [{ licencaId: 'l1' }, { licencaId: 'l2' }] });
+    const l1 = lic({ id: 'l1', formaCobranca: 'contrato', assentosTotais: 20 });
+    const l2 = lic({ id: 'l2', formaCobranca: 'contrato', assentosTotais: 40 });
+    expect(fonteCustoLicenca(l1, [c], agora, [l1, l2]).mensalDaLicenca).toBe(2000);
+    expect(fonteCustoLicenca(l1, [c], agora).mensalDaLicenca).toBe(3000);
+  });
+
   it('custo ocioso usa a parte do software no contrato', () => {
     const c = ctr({ valor: 3000, itens: [{ licencaId: 'l1' }, { licencaId: 'l2' }, { licencaId: 'l3' }] });
     const [o] = assentosOciosos([lic({ formaCobranca: 'contrato', assentosTotais: 10, assentosAlocados: 5 })], [c]);

@@ -144,7 +144,26 @@ export interface FonteCusto {
 }
 
 /** De onde vêm o custo e a renovação mostrados na ficha (seção 6.2) */
-export function fonteCustoLicenca(l: SoftwareLicense, contratos: Contrato[], agora: Date = new Date()): FonteCusto {
+/**
+ * Parte do contrato que cabe ao software: proporcional aos assentos de cada software coberto
+ * (quantidade contratada do item ou, sem ela, o total de assentos do software). Sem dar para
+ * saber a quantidade de todos, divide em partes iguais.
+ */
+export function parteDoContrato(contrato: Contrato, l: SoftwareLicense, licencas?: SoftwareLicense[]): number {
+  const itens = contrato.itens.filter((i) => i.licencaId);
+  if (itens.length <= 1) return 1;
+  const qtd = itens.map((i) => {
+    if (i.quantidadeContratada != null && i.quantidadeContratada > 0) return i.quantidadeContratada;
+    const sw = i.licencaId === l.id ? l : licencas?.find((x) => x.id === i.licencaId);
+    return sw && sw.assentosTotais > 0 ? sw.assentosTotais : undefined;
+  });
+  const minha = qtd[itens.findIndex((i) => i.licencaId === l.id)];
+  const soma = qtd.reduce<number>((s, q) => s + (q ?? 0), 0);
+  if (minha == null || qtd.some((q) => q == null) || !(soma > 0)) return 1 / itens.length;
+  return minha / soma;
+}
+
+export function fonteCustoLicenca(l: SoftwareLicense, contratos: Contrato[], agora: Date = new Date(), licencas?: SoftwareLicense[]): FonteCusto {
   const forma = formaCobrancaDe(l, contratos);
   if (forma === 'sem_custo') return { forma, valor: 0, mensal: 0, mensalDaLicenca: 0, origem: 'sem custo', renovacao: l.dataRenovacao || undefined };
   if (forma === 'contrato') {
@@ -159,7 +178,7 @@ export function fonteCustoLicenca(l: SoftwareLicense, contratos: Contrato[], ago
       valor: contrato.valor,
       periodicidade: contrato.periodicidade,
       mensal: mensalDoContrato(contrato),
-      mensalDaLicenca: mensalDoContrato(contrato) / licencasNoContrato,
+      mensalDaLicenca: Math.round(mensalDoContrato(contrato) * parteDoContrato(contrato, l, licencas) * 100) / 100,
       licencasNoContrato,
       renovacao: contrato.fim,
       origem: `do contrato ${nomeContrato(contrato)}`,
@@ -528,7 +547,7 @@ export function assentosOciosos(licencas: SoftwareLicense[], contratos: Contrato
     .filter((l) => l.status !== 'inativa' && l.assentosTotais > l.assentosAlocados && formaCobrancaDe(l, contratos) !== 'sem_custo')
     .map((l) => {
       const livres = l.assentosTotais - l.assentosAlocados;
-      const fonte = fonteCustoLicenca(l, contratos);
+      const fonte = fonteCustoLicenca(l, contratos, undefined, licencas);
       const porAssento = l.assentosTotais ? fonte.mensalDaLicenca / l.assentosTotais : 0;
       return { licenca: l, livres, custoMensal: livres * porAssento };
     })

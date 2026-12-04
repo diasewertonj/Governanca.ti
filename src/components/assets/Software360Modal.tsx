@@ -89,7 +89,7 @@ const ValoresCusto: React.FC<{ fonte: FonteCusto; license: SoftwareLicense; pg?:
       <span className="num">{formatCurrency(license.assentosTotais > 0 ? fonte.mensalDaLicenca / license.assentosTotais : 0)}/mês</span>
       {(fonte.licencasNoContrato || 0) > 1 && (
         <span className="block font-normal text-slate-500">
-          {formatCurrency(fonte.mensalDaLicenca)}/mês deste software (contrato dividido entre {fonte.licencasNoContrato} softwares)
+          {formatCurrency(fonte.mensalDaLicenca)}/mês deste software (contrato dividido entre {fonte.licencasNoContrato} softwares, pelos assentos de cada um)
         </span>
       )}
     </Dado>
@@ -169,7 +169,7 @@ export const Software360Modal: React.FC<Software360ModalProps> = ({ softwareId, 
     .filter((c) => c.itens.some((i) => i.licencaId === license.id))
     .sort((a, b) => (b.fim || '9999').localeCompare(a.fim || '9999'))[0];
   // Seção 6: custo e renovação vêm da fonte única (contrato, licença ou sem custo)
-  const fonte = fonteCustoLicenca(license, contratos);
+  const fonte = fonteCustoLicenca(license, contratos, undefined, licenses);
   const pg = fonte.forma === 'contrato' ? fonte.contrato?.pagamento : license.pagamento;
   const limite = dataLimiteCancelamento(fonte.renovacao, pg?.avisoCancelamentoDias);
   const chamados = chamadosDoSoftware(tickets, license.id);
