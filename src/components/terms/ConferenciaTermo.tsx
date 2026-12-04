@@ -142,7 +142,13 @@ export const ConferenciaTermo: React.FC<Props> = ({
           onClick={confirmar}
           className="btn btn-primario btn-sm"
         >
-          {gravando ? 'Gerando…' : termoAnterior ? 'Gerar novo termo e substituir' : 'Gerar termo'}
+          {gravando
+            ? 'Gerando…'
+            : termoAnterior
+              ? `Gerar ${tipo === 'entrega' ? 'novo termo' : 'novo recibo'} e substituir`
+              : tipo === 'entrega'
+                ? 'Gerar termo'
+                : 'Gerar recibo'}
         </button>
       </div>
     </div>

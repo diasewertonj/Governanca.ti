@@ -118,11 +118,15 @@ export const ChecklistProcesso: React.FC<{ ticket: Ticket }> = ({ ticket }) => {
   const concluir = async () => {
     const acao = ehOnb ? 'a admissão' : `o desligamento${colab ? ` de ${colab.nome}` : ''}`;
     const efeitos = ehOnb ? '' : '\nO colaborador será marcado como desligado.';
-    const doc = ehOnb ? 'O termo' : 'O recibo';
-    const termo =
-      termoFalta || prog.termoPendente
-        ? `\n\n${doc} ainda não foi ${termoDoProc.termo ? 'assinado' : 'gerado'}: será criado um lembrete para resolver em 7 dias.`
-        : '';
+    const falta = termoDoProc.termo ? 'assinado' : 'gerado';
+    const quem = colab?.nome.split(' ')[0] || 'a pessoa';
+    // Desligamento: depois de concluir o login é bloqueado e a assinatura eletrônica
+    // deixa de ser possível; o que sobra é anexar o recibo assinado em papel.
+    const termo = !(termoFalta || prog.termoPendente)
+      ? ''
+      : ehOnb
+        ? `\n\nO termo ainda não foi ${falta}: será criado um lembrete para resolver em 7 dias.`
+        : `\n\nAtenção: o recibo ainda não foi ${falta}. Depois de concluir, ${quem} perde o acesso ao Nexus e não consegue assinar. Para assinar pelo sistema, cancele e faça isso agora; se concluir, fica um lembrete de 7 dias para anexar o recibo assinado em papel.`;
     if (!(await confirmar(`Concluir ${acao}?\n\nO processo é encerrado e não volta a ficar aberto (as anotações continuam editáveis).${efeitos}${termo}`))) return;
     setConcluindo(true);
     const erro = await concluirProcesso(ticket.id);
@@ -131,8 +135,10 @@ export const ChecklistProcesso: React.FC<{ ticket: Ticket }> = ({ ticket }) => {
       const d = new Date();
       d.setDate(d.getDate() + 7);
       await criarLembrete({
-        titulo: `Coletar assinatura do termo — ${ticket.codigo}`,
-        descricao: `${ehOnb ? 'Termo de entrega' : 'Recibo de devolução'}${colab ? ` de ${colab.nome}` : ''}: ${termoDoProc.termo ? 'falta a assinatura' : 'gerar na tela do processo e colher a assinatura'}.`,
+        titulo: ehOnb ? `Coletar assinatura do termo — ${ticket.codigo}` : `Anexar recibo de devolução assinado — ${ticket.codigo}`,
+        descricao: ehOnb
+          ? `Termo de entrega${colab ? ` de ${colab.nome}` : ''}: ${termoDoProc.termo ? 'falta a assinatura' : 'gerar na tela do processo e colher a assinatura'}.`
+          : `${colab ? colab.nome : 'A pessoa'} já não acessa o Nexus: ${termoDoProc.termo ? 'imprima o recibo' : 'gere o recibo na tela do processo, imprima'}, colha a assinatura no papel e anexe o documento no termo.`,
         venceEm: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`,
         chamadoId: ticket.id,
         colaboradorId: colabId,

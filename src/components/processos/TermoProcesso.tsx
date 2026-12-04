@@ -38,6 +38,15 @@ export const TermoProcesso: React.FC<{ ticket: Ticket; podeEditar: boolean }> = 
   const [erro, setErro] = useState<string | null>(null);
 
   const nomeDoc = tipo === 'entrega' ? 'Termo de entrega' : 'Recibo de devolução';
+  // Desligamento: o recibo só depois de recolher tudo (a condição vem do recolhimento)
+  const faltamRecolher = tipo === 'devolucao' ? linhas.filter((l) => l.situacao === 'pendente').length : 0;
+  const situacao = faltamRecolher
+    ? `Recolha os equipamentos primeiro (${faltamRecolher === 1 ? 'falta 1' : `faltam ${faltamRecolher}`})`
+    : termo
+      ? `${termo.codigo} · ${ROTULO_FORMA[termo.formaAssinatura || 'pendente']}${!ok && tipo === 'devolucao' ? ' · colha antes de concluir' : ''}`
+      : tipo === 'devolucao'
+        ? 'Ainda não gerado · gere e colha a assinatura antes de concluir: depois a pessoa perde o acesso'
+        : 'Ainda não gerado · pode ficar para depois da conclusão (vira lembrete)';
   const colab = employees.find((e) => e.id === (ticket.colaboradorId || ticket.offboarding?.colaboradorId));
 
   const abrirConferencia = () => {
@@ -107,9 +116,7 @@ export const TermoProcesso: React.FC<{ ticket: Ticket; podeEditar: boolean }> = 
           </span>
           <div className="min-w-0">
             <p className="font-semibold text-slate-900">{nomeDoc}</p>
-            <p className={ok ? 'text-emerald-700' : 'text-slate-500'}>
-              {termo ? `${termo.codigo} · ${ROTULO_FORMA[termo.formaAssinatura || 'pendente']}` : 'Ainda não gerado · pode ficar para depois da conclusão (vira lembrete)'}
-            </p>
+            <p className={ok ? 'text-emerald-700' : 'text-slate-500'}>{situacao}</p>
           </div>
         </div>
         {!conferencia && (
@@ -120,7 +127,7 @@ export const TermoProcesso: React.FC<{ ticket: Ticket; podeEditar: boolean }> = 
               </button>
             )}
             {podeEditar && (
-              <button type="button" disabled={gravando} onClick={abrirConferencia} className={`btn btn-sm ${termo ? 'btn-secundario' : 'btn-primario'}`}>
+              <button type="button" disabled={gravando || faltamRecolher > 0} onClick={abrirConferencia} className={`btn btn-sm ${termo ? 'btn-secundario' : 'btn-primario'}`}>
                 {termo ? 'Substituir' : tipo === 'entrega' ? 'Conferir itens e gerar termo' : 'Conferir itens e gerar recibo'}
               </button>
             )}
