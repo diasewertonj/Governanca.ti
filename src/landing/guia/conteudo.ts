@@ -120,9 +120,9 @@ export const LIGACOES: Ligacao[] = [
     etapas: [
       { setor: 'Colaborador', acao: 'Pede o item e explica para que precisa.' },
       { setor: 'T.I.', acao: 'Cota com os fornecedores quando é item de T.I.' },
-      { setor: 'Gestor', acao: 'Aprova o pedido da sua equipe.' },
-      { setor: 'Compras', acao: 'Aprova e registra a compra com a nota fiscal.' },
-      { setor: 'T.I.', acao: 'Recebe: o item entra no inventário e vai para quem pediu.' },
+      { setor: 'Gestor', acao: 'Aprova o pedido da sua equipe, já vendo os valores.' },
+      { setor: 'Compras', acao: 'Ou registra a aprovação; depois compra com a nota fiscal.' },
+      { setor: 'T.I.', acao: 'Recebe: o item entra no inventário, pronto para entregar a quem pediu.' },
     ],
   },
   {
@@ -262,7 +262,7 @@ export const PERFIS: SecaoPerfil[] = [
         titulo: 'Do pedido à compra',
         passos: [
           'Quem precisa abre o pedido; a T.I. cota quando é item de T.I.',
-          'O gestor de quem pediu aprova (quando houver) e Compras aprova.',
+          'A aprovação é do gestor de quem pediu, de Compras ou do admin da T.I. (uma basta).',
           'Registre a compra com a nota fiscal; a T.I. confirma o recebimento.',
         ],
       },

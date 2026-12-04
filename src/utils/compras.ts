@@ -70,10 +70,11 @@ export function alertasOrcamento(linhas: LinhaOrcamento[], ano: number): AlertaO
 // -----------------------------------------------------------------------------
 export const ROTULO_STATUS_PEDIDO: Record<StatusPedido, string> = {
   rascunho: 'Rascunho',
-  em_cotacao: 'Em cotação (T.I.)',
-  aguardando: 'Aguardando aprovação',
+  em_cotacao: 'Em cotação',
+  // Fluxo antigo: aguardando = cotação pronta esperando a aprovação (aparece como "Em cotação")
+  aguardando: 'Em cotação',
   aprovado: 'Aprovado',
-  recusado: 'Recusado',
+  recusado: 'Devolvido',
   comprado: 'Comprado',
   recebido: 'Recebido',
   cancelado: 'Cancelado',
@@ -106,20 +107,33 @@ export const ROTULO_FORMA_APROVACAO: Record<FormaAprovacao, string> = {
   pessoalmente: 'pessoalmente',
   email: 'por e-mail',
   mensagem: 'por mensagem',
-  sistema: 'pelo sistema',
+  sistema: 'no sistema',
   outro: 'outra forma',
 };
 
-/** De quem é a vez (seção 13): T.I. cota, gestor aprova, Compras aprova e compra, T.I. recebe */
-export type VezPedido = 'solicitante' | 'ti_cotacao' | 'compras_cotacao' | 'gestor' | 'compras_aprovacao' | 'compras_compra' | 'recebimento' | null;
-export function vezDoPedido(p: Pick<PedidoCompra, 'status' | 'gestorId' | 'aprovadoGestorEm' | 'tipoPedido'>): VezPedido {
+/**
+ * De quem é a vez (revisão 04/12): a T.I. (ou Compras, no pedido "Outros") inclui as opções de compra;
+ * com a cotação pronta, a aprovação é registrada pelo administrador da T.I. ou por Compras, ou o
+ * gestor de quem pediu aprova ele mesmo; Compras compra; a T.I. recebe (Compras, no "Outros").
+ */
+export type VezPedido = 'solicitante' | 'ti_cotacao' | 'compras_cotacao' | 'aprovacao' | 'compras_compra' | 'recebimento' | null;
+type DadosVez = Pick<PedidoCompra, 'status' | 'gestorId' | 'tipoPedido' | 'cotacoes' | 'itens'>;
+
+/** Cotação pronta: cada item tem pelo menos uma opção de compra (no fluxo antigo, "aguardando") */
+export function cotacaoPronta(p: Pick<PedidoCompra, 'status' | 'cotacoes' | 'itens'>): boolean {
+  if (p.status === 'aguardando') return true;
+  if (p.cotacoes.some((c) => !c.itemId)) return true;
+  return p.itens.length > 0 && p.itens.every((i) => p.cotacoes.some((c) => c.itemId === i.id));
+}
+
+export function vezDoPedido(p: DadosVez): VezPedido {
   switch (p.status) {
     case 'rascunho':
     case 'recusado':
       return 'solicitante';
-    // Em cotação (ou aguardando, do fluxo antigo): quem cota registra a aprovação
     case 'em_cotacao':
     case 'aguardando':
+      if (cotacaoPronta(p)) return 'aprovacao';
       return p.tipoPedido === 'outros' ? 'compras_cotacao' : 'ti_cotacao';
     case 'aprovado':
       return 'compras_compra';
@@ -130,37 +144,46 @@ export function vezDoPedido(p: Pick<PedidoCompra, 'status' | 'gestorId' | 'aprov
   }
 }
 
-/** O pedido espera uma ação desta pessoa? (contador do menu e Precisa de atenção) */
+/** O pedido espera uma ação desta pessoa? (contador do menu, "sua vez", Início e notificações) */
 export function esperaPorMim(p: PedidoCompra, papel: string, eu?: string): boolean {
   const ti = papel === 'ti_admin' || papel === 'ti_suporte';
-  const vez = vezDoPedido(p);
-  switch (vez) {
+  const compraOuAdmin = papel === 'compras' || papel === 'ti_admin';
+  switch (vezDoPedido(p)) {
     case 'solicitante':
       return p.status === 'recusado' && !!eu && p.solicitanteId === eu;
     case 'ti_cotacao':
       return ti;
     case 'compras_cotacao':
-      return papel === 'compras' || papel === 'ti_admin';
-    case 'gestor':
-      return !!eu && p.gestorId === eu;
-    case 'compras_aprovacao':
+      return compraOuAdmin;
+    case 'aprovacao':
+      // Quem pediu nunca aprova o próprio pedido
+      if (eu && p.solicitanteId === eu) return false;
+      return compraOuAdmin || (!!eu && p.gestorId === eu);
     case 'compras_compra':
-      return papel === 'compras' || papel === 'ti_admin';
+      return compraOuAdmin;
     case 'recebimento':
-      return ti || (papel === 'compras' && p.tipoPedido === 'outros');
+      return p.tipoPedido === 'outros' ? compraOuAdmin : ti;
     default:
       return false;
   }
 }
-
 /** Valor do pedido: o final (comprado), a cotação vencedora ou a soma estimada dos itens */
 export function valorDoPedido(p: Pick<PedidoCompra, 'valorFinal' | 'cotacoes' | 'itens'>): number {
   if (p.valorFinal != null) return p.valorFinal;
   // Cotação antiga (do pedido inteiro): valor total
   const geral = p.cotacoes.find((c) => c.vencedora && !c.itemId);
   if (geral) return geral.valor;
-  // Seção 14: por item, a opção escolhida (valor unitário) ou o estimado do item
-  return centavos(p.itens.reduce((s, i) => s + i.quantidade * (opcaoEscolhida(p, i.id)?.valor || i.valorUnitario || 0), 0));
+  // Seção 14: por item, a opção escolhida (valor unitário), o estimado do item ou, sem nenhum dos dois, a opção mais barata
+  return centavos(p.itens.reduce((s, i) => s + i.quantidade * (unitarioDoItem(p, i) || 0), 0));
+}
+
+/** Unitário do item para o valor do pedido: a opção escolhida, o estimado ou a opção mais barata */
+export function unitarioDoItem(p: Pick<PedidoCompra, 'cotacoes'>, i: Pick<PedidoCompra['itens'][number], 'id' | 'valorUnitario'>): number | undefined {
+  const escolhida = opcaoEscolhida(p, i.id)?.valor;
+  if (escolhida) return escolhida;
+  if (i.valorUnitario) return i.valorUnitario;
+  const valores = opcoesDoItem(p, i.id).map((o) => o.valor).filter((v) => v > 0);
+  return valores.length ? Math.min(...valores) : undefined;
 }
 
 /** Opções de um item (seção 14) e a escolhida */
@@ -222,23 +245,43 @@ export function impactoNoOrcamento(
   };
 }
 
-/** O que falta para cada situação andar (texto curto para a lista e o Precisa de atenção) */
-export function proximoPasso(p: Pick<PedidoCompra, 'status' | 'gestorId' | 'aprovadoGestorEm' | 'tipoPedido' | 'gestorNome'>): string {
+/** O que falta para o pedido andar (texto curto da lista, da ficha e do Precisa de atenção) */
+export function proximoPasso(p: DadosVez & Pick<PedidoCompra, 'gestorNome'>): string {
   switch (vezDoPedido(p)) {
     case 'solicitante':
-      return p.status === 'recusado' ? 'ajustar e reenviar, ou cancelar' : 'enviar o pedido';
+      return p.status === 'recusado' ? 'quem pediu responde e reenvia, ou cancela' : 'enviar para cotação';
     case 'ti_cotacao':
-      return 'a T.I. cota e registra a aprovação';
+      return 'a T.I. inclui as opções de compra';
     case 'compras_cotacao':
-      return 'Compras cota e registra a aprovação';
-    case 'gestor':
-      return `aprovação do gestor${p.gestorNome ? ` (${p.gestorNome})` : ''}`;
-    case 'compras_aprovacao':
-      return 'aprovação de Compras';
+      return 'Compras inclui as opções de compra';
+    case 'aprovacao':
+      return `aprovação (admin da T.I., Compras${p.gestorId ? ` ou o gestor${p.gestorNome ? ` ${p.gestorNome}` : ''}` : ''})`;
     case 'compras_compra':
-      return 'Compras registrar a compra';
+      return 'Compras registra a compra';
     case 'recebimento':
-      return p.tipoPedido === 'outros' ? 'registrar o recebimento' : 'a T.I. registrar o recebimento';
+      return p.tipoPedido === 'outros' ? 'Compras registra o recebimento' : 'a T.I. registra o recebimento';
+    default:
+      return '';
+  }
+}
+
+/** A ação desta pessoa no pedido (faixa "Sua vez" da ficha) */
+export function minhaVez(p: PedidoCompra, papel: string, eu?: string): string {
+  if (!esperaPorMim(p, papel, eu)) return '';
+  switch (vezDoPedido(p)) {
+    case 'solicitante':
+      return 'o pedido foi devolvido. Responda o que foi pedido e reenvie, ou cancele.';
+    case 'ti_cotacao':
+    case 'compras_cotacao':
+      return 'inclua as opções de compra de cada item em "Editar cotação".';
+    case 'aprovacao':
+      return p.gestorId === eu && papel !== 'ti_admin' && papel !== 'compras'
+        ? 'você é o gestor de quem pediu: confira os valores e aprove, ou peça ajuste na conversa.'
+        : 'a cotação está pronta. Registre quem aprovou (ou devolva).';
+    case 'compras_compra':
+      return 'registre a compra com a nota fiscal (gera a fatura).';
+    case 'recebimento':
+      return 'confira o que chegou e registre o recebimento.';
     default:
       return '';
   }

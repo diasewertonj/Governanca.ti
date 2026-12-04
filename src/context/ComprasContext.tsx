@@ -309,7 +309,8 @@ export const ComprasProvider: React.FC<{ children: React.ReactNode }> = ({ child
     if (equipe || !demo) return comNomes;
     return comNomes
       .filter((p) => p.solicitanteId === eu || (!!eu && p.gestorId === eu) || (currentRole === 'rh' && p.status !== 'rascunho'))
-      .map((p) => ({
+      // Revisão 04/12: o gestor de quem pediu vê os valores para aprovar (como a função pedidos_visiveis)
+      .map((p) => (!!eu && p.gestorId === eu ? { ...p, fornecedorId: undefined, semValores: false } : {
         ...p,
         semValores: true,
         // Opções de quem pediu (valor só para ele) e a escolhida
@@ -333,7 +334,9 @@ export const ComprasProvider: React.FC<{ children: React.ReactNode }> = ({ child
       });
       return { o, p: comNomes || null, i };
     }
-    return { o: null, p: await fetchPedidosVisiveisDb(), i: null };
+    // O gestor de quem pediu recebe os valores (função do banco): a ficha mostra preços e total
+    const visiveis = await fetchPedidosVisiveisDb();
+    return { o: null, p: visiveis?.map((x) => (x.gestorId && x.gestorId === currentUser.id ? { ...x, semValores: false } : x)) || null, i: null };
   }, [demo, equipe, isTI, currentUser]);
 
   const aplicar = useCallback((r: Awaited<ReturnType<typeof buscar>>) => {

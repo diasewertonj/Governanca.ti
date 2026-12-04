@@ -88,7 +88,7 @@ export const ConversaPedido: React.FC<{ pedido: PedidoCompra }> = ({ pedido: p }
             rows={2}
             value={texto}
             onChange={(e) => setTexto(e.target.value)}
-            placeholder={equipeCompras ? 'Escreva para quem pediu (ou marque nota interna)' : 'Escreva para a T.I. e Compras'}
+            placeholder={equipeCompras && p.solicitanteId !== currentUser?.id ? 'Escreva para quem pediu (ou marque nota interna)' : equipeCompras ? 'Escreva uma mensagem (ou marque nota interna)' : 'Escreva para a T.I. e Compras'}
             className="campo"
           />
           <div className="flex flex-wrap items-center gap-3">
