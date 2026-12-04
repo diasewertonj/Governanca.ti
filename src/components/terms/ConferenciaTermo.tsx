@@ -117,16 +117,17 @@ export const ConferenciaTermo: React.FC<Props> = ({
           <p className="ajuda">O termo atual fica no histórico como substituído e perde a validade.</p>
         </div>
       )}
-      <label className="flex items-start gap-2 cursor-pointer">
-        <input type="checkbox" checked={conferido} onChange={(e) => setConferido(e.target.checked)} className="mt-0.5" />
-        <span>Conferi os itens, a condição e a situação de cada um.</span>
-      </label>
       {erro && (
         <p role="alert" className="erro">
           {erro}
         </p>
       )}
-      <div className="flex justify-end gap-2">
+      {/* Check junto do botão: confirma a conferência no mesmo gesto de gerar */}
+      <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2">
+        <label className="mr-auto flex cursor-pointer items-center gap-2 sm:mr-0">
+          <input type="checkbox" checked={conferido} onChange={(e) => setConferido(e.target.checked)} />
+          <span>Conferi os itens, a condição e a situação de cada um.</span>
+        </label>
         <button
           type="button"
           disabled={gravando}

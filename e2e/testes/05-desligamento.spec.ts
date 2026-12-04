@@ -43,9 +43,8 @@ test('desligamento: devolução do equipamento e o login deixa de entrar', async
 
   await page.reload();
   const pop = await abrirProcessoDe(page, 'Diego');
-  await pop.getByRole('button', { name: 'Montar checklist sugerido' }).click();
-  await pop.getByRole('button', { name: 'Salvar checklist' }).click();
-  await expect(pop.getByText('0 de 4')).toBeVisible();
+  await pop.getByRole('button', { name: 'Montar checklist' }).click();
+  await expect(pop.getByText('0 de 3')).toBeVisible();
 
   // Antes de sair, o Diego entra normalmente
   const antes = await browser.newContext();
