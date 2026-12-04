@@ -40,7 +40,7 @@ test('limite do plano: ao chegar no limite de equipamentos o banco recusa o pró
 
 test('sessão expirada com o formulário aberto: o texto digitado não se perde', async ({ page }) => {
   await entrar(page, 'colaborador');
-  await menu(page).getByRole('button', { name: 'Abrir chamado' }).click();
+  await page.getByRole('main').getByRole('button', { name: 'Abrir chamado' }).first().click();
   const novo = page.getByRole('dialog', { name: 'Abrir chamado' });
   const titulo = `Chamado com sessão vencida ${Date.now()}`;
   await novo.getByPlaceholder(/Teclado falhando/).fill(titulo);

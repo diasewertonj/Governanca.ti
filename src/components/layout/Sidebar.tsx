@@ -30,7 +30,6 @@ import {
   House,
   Laptop,
   LifeBuoy,
-  PlusCircle,
   Settings,
   Ticket,
   Users,
@@ -84,7 +83,8 @@ const ICONES: Record<Icone, LucideIcon> = {
 interface SidebarProps {
   currentView: string;
   onNavigate: (view: string) => void;
-  onOpenNewTicketModal: () => void;
+  /** Seção 51: no computador, o menu recolhido mostra só os ícones */
+  recolhido?: boolean;
   /** Fase 7: no celular/tablet o menu é uma gaveta */
   aberto: boolean;
   onFechar: () => void;
@@ -94,7 +94,7 @@ interface SidebarProps {
  * Fase 7: menu único por perfil (utils/navegacao.ts). No computador fica fixo
  * à esquerda; abaixo de 1024px vira gaveta aberta pelo botão do cabeçalho.
  */
-export const Sidebar: React.FC<SidebarProps> = ({ currentView, onNavigate, onOpenNewTicketModal, aberto, onFechar }) => {
+export const Sidebar: React.FC<SidebarProps> = ({ currentView, onNavigate, recolhido = false, aberto, onFechar }) => {
   const { currentRole, tickets, currentUser, lembretes, terms, assets, contratos, licenses, faturas, employees, processoItens, settings, souAdminDaConta, souPlataforma } = useApp();
   const { estoque, linhas } = useRecursos();
   const { podePedirCompra, ehGestor, pedidos } = useCompras();
@@ -175,6 +175,17 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentView, onNavigate, onOpe
       return novo;
     });
 
+  // Seção 51: recolhido só vale na tela larga (no celular o menu é gaveta)
+  const [largo, setLargo] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.('(min-width: 1024px)').matches);
+  useEffect(() => {
+    const m = window.matchMedia?.('(min-width: 1024px)');
+    if (!m) return;
+    const mudou = () => setLargo(m.matches);
+    m.addEventListener('change', mudou);
+    return () => m.removeEventListener('change', mudou);
+  }, []);
+  const estreito = recolhido && largo;
+
   const ir = (vista: string) => {
     onNavigate(vista);
     onFechar();
@@ -186,7 +197,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentView, onNavigate, onOpe
       <aside
         id="menu-principal"
         aria-label="Menu principal"
-        className={`fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] transform transition-transform duration-200 lg:sticky lg:top-16 lg:z-auto lg:h-[calc(100vh-4rem)] lg:w-64 lg:max-w-none lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] transform transition-transform duration-200 lg:sticky lg:top-16 lg:z-auto lg:h-[calc(100vh-4rem)] ${estreito ? 'lg:w-16' : 'lg:w-60'} lg:max-w-none lg:translate-x-0 ${
           aberto ? 'translate-x-0' : '-translate-x-full'
         } shrink-0 bg-white border-r border-slate-200 flex flex-col overflow-y-auto`}
       >
@@ -197,40 +208,28 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentView, onNavigate, onOpe
           </button>
         </div>
 
-        <div className="p-3 space-y-3 flex-1">
-          <button
-            type="button"
-            onClick={() => {
-              onOpenNewTicketModal();
-              onFechar();
-            }}
-            className="btn btn-primario w-full"
-          >
-            <PlusCircle aria-hidden="true" />
-            <span>Abrir chamado</span>
-          </button>
-
-          <nav className="space-y-3">
+        <div className={`flex-1 ${estreito ? 'px-2 py-3' : 'p-3'}`}>
+          <nav className={estreito ? 'space-y-2' : 'space-y-2.5'}>
             {menuDoPapel(currentRole, { pedeCompra: podePedirCompra, gestor: ehGestor, adminConta: souAdminDaConta, plataforma: souPlataforma }).map((grupo, gi) => {
               // Grupos recolhíveis: o do item atual fica sempre aberto; recolhido mostra a soma dos contadores
               const temAtual = grupo.itens.some((it) => it.vista === itemDoMenu(currentView));
-              const recolhido = !!grupo.titulo && !temAtual && recolhidos.includes(grupo.titulo);
+              const fechado = !estreito && !!grupo.titulo && !temAtual && recolhidos.includes(grupo.titulo);
               const somaGrupo = grupo.itens.reduce((s, it) => s + (it.contador ? contadores[it.contador] : 0), 0);
               return (
-              <div key={grupo.titulo || gi} className="space-y-1">
-                {grupo.titulo && (
+              <div key={grupo.titulo || gi} className={estreito && gi > 0 ? 'space-y-0.5 border-t border-slate-100 pt-2' : 'space-y-0.5'}>
+                {grupo.titulo && !estreito && (
                   <button
                     type="button"
                     onClick={() => alternarGrupo(grupo.titulo as string)}
-                    aria-expanded={!recolhido}
-                    className="secao-titulo flex w-full items-center gap-1 rounded-md px-3 py-1 hover:text-slate-900"
+                    aria-expanded={!fechado}
+                    className="secao-titulo flex w-full items-center gap-1 rounded-md px-3 pt-1 pb-0.5 hover:text-slate-900"
                   >
-                    <ChevronDown className={`ico-sm transition-transform ${recolhido ? "-rotate-90" : ""}`} aria-hidden="true" />
+                    <ChevronDown className={`ico-sm transition-transform ${fechado ? "-rotate-90" : ""}`} aria-hidden="true" />
                     <span className="flex-1 text-left">{grupo.titulo}</span>
-                    {recolhido && somaGrupo > 0 && <span className="contador normal-case tracking-normal">{somaGrupo}</span>}
+                    {fechado && somaGrupo > 0 && <span className="contador normal-case tracking-normal">{somaGrupo}</span>}
                   </button>
                 )}
-                {!recolhido && grupo.itens.map((it) => {
+                {!fechado && grupo.itens.map((it) => {
                   const Icon = ICONES[it.icone];
                   const ativo = itemDoMenu(currentView) === it.vista;
                   const n = it.contador ? contadores[it.contador] : 0;
@@ -240,11 +239,16 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentView, onNavigate, onOpe
                       type="button"
                       onClick={() => ir(it.vista)}
                       aria-current={ativo ? 'page' : undefined}
-                      className="nav-item gap-3 px-3 py-2"
+                      aria-label={estreito ? it.rotulo : undefined}
+                      title={estreito ? it.rotulo : undefined}
+                      className={`nav-item relative ${estreito ? 'justify-center px-0 py-2' : 'gap-3 px-3 py-1.5'}`}
                     >
                       <Icon aria-hidden="true" />
-                      <span className="flex-1 text-left truncate">{it.rotulo}</span>
-                      {it.contador && n > 0 && (
+                      {!estreito && <span className="flex-1 text-left truncate">{it.rotulo}</span>}
+                      {estreito && it.contador && n > 0 && (
+                        <span className={`absolute right-1.5 top-1 h-2 w-2 rounded-full ${corContador[it.contador] === 'contador-alerta' ? 'bg-red-500' : corContador[it.contador] ? 'bg-amber-500' : 'bg-blue-500'}`} aria-hidden="true" />
+                      )}
+                      {!estreito && it.contador && n > 0 && (
                         <span
                           className={`contador ${corContador[it.contador]}`}
                           title={`${n} ${dicaContador[it.contador]}`}

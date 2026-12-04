@@ -12,7 +12,7 @@ async function sessao(browser: Browser, perfil: Perfil) {
 test('chamado: abertura, atendimento e conversa ao vivo entre dois navegadores', async ({ browser }) => {
   const titulo = `Teclado falhando ${Date.now()}`;
   const colab = await sessao(browser, 'colaborador');
-  await menu(colab.page).getByRole('button', { name: 'Abrir chamado' }).click();
+  await colab.page.getByRole('main').getByRole('button', { name: 'Abrir chamado' }).first().click();
   const novo = colab.page.getByRole('dialog', { name: 'Abrir chamado' });
   await novo.getByPlaceholder(/Teclado falhando/).fill(titulo);
   await novo.getByPlaceholder(/Descreva quando o problema/).fill('Algumas teclas não respondem desde ontem.');

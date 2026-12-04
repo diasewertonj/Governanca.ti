@@ -22,7 +22,7 @@ test('login: rótulos ligados aos campos e entrada só pelo teclado', async ({ p
 test('teclado: abrir chamado, preencher e enviar sem o mouse', async ({ page }) => {
   const titulo = `Chamado pelo teclado ${Date.now()}`;
   await entrar(page, 'colaborador');
-  await menu(page).getByRole('button', { name: 'Abrir chamado' }).focus();
+  await page.getByRole('main').getByRole('button', { name: 'Abrir chamado' }).first().focus();
   await page.keyboard.press('Enter');
   const novo = page.getByRole('dialog', { name: 'Abrir chamado' });
   await expect(novo).toBeVisible();
@@ -44,7 +44,7 @@ test('teclado: abrir chamado, preencher e enviar sem o mouse', async ({ page }) 
   await page.keyboard.press('Escape');
   await page.getByRole('alertdialog').getByRole('button', { name: 'Descartar e continuar' }).click();
   await expect(novo).toBeHidden();
-  await expect(menu(page).getByRole('button', { name: 'Abrir chamado' })).toBeFocused();
+  await expect(page.getByRole('main').getByRole('button', { name: 'Abrir chamado' }).first()).toBeFocused();
 });
 
 test('rótulos: campos das telas principais têm nome acessível', async ({ page }) => {

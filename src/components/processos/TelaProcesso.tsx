@@ -19,6 +19,7 @@ import { BlocoCancelamento, FormCancelamento } from '../servicedesk/AtendimentoC
 import { SELO_STATUS_CHAMADO } from '../servicedesk/SeloSla.tsx';
 import { imprimirRelatorio } from '../servicedesk/relatorioChamado.ts';
 import { Vazio } from '../ui/Tela.tsx';
+import { processoDestaJanela } from '../../utils/janelaProcesso.ts';
 import { CartaoInfo, GradeInfo } from '../ui/CartaoInfo.tsx';
 import { IconeDado } from '../ui/iconesDado.ts';
 import { confirmar } from '../ui/dialogo.tsx';
@@ -77,7 +78,8 @@ export const TelaProcesso: React.FC<{ chamadoId: string; onVoltar: () => void; e
   const voltar = () =>
     void podeDescartarPendencias().then((ok) => {
       if (!ok) return;
-      if (!emJanela) return onVoltar();
+      // Seção 51: na janela por cima da tela, fecha só ela; na janela antiga do navegador, fecha a janela
+      if (!processoDestaJanela()) return onVoltar();
       window.close();
       // Se o navegador não deixar fechar (janela não aberta pelo sistema), volta para o sistema
       setTimeout(() => window.location.assign(window.location.pathname), 300);
@@ -153,8 +155,8 @@ export const TelaProcesso: React.FC<{ chamadoId: string; onVoltar: () => void; e
             <span className="hidden sm:inline">Relatório</span>
           </button>
           {emJanela && (
-            <button type="button" onClick={voltar} className="btn btn-sm btn-secundario" title="Fechar esta janela (o sistema continua aberto na outra)">
-              <X aria-hidden="true" /> Fechar janela
+            <button type="button" onClick={voltar} className="btn-icone p-2" aria-label="Fechar processo" title="Fechar">
+              <X className="ico-lg" aria-hidden="true" />
             </button>
           )}
         </div>
