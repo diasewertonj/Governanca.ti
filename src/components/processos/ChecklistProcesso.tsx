@@ -17,6 +17,7 @@ import {
 import { BarraAlteracoes } from '../comum/BarraAlteracoes.tsx';
 import { useRegistrarPendencias } from '../../hooks/usePendencias.ts';
 import { PassoProcesso, avisoDoLogin } from './PassoProcesso.tsx';
+import { TermoProcesso, useTermoDoProcesso } from './TermoProcesso.tsx';
 import { confirmar, pedirTexto } from '../ui/dialogo.tsx';
 import { Janela } from '../ui/Janela.tsx';
 
@@ -53,6 +54,7 @@ export const ChecklistProcesso: React.FC<{ ticket: Ticket }> = ({ ticket }) => {
     salvarChecklist,
     concluirProcesso,
     reabrirProcesso,
+    criarLembrete,
   } = useApp();
   const { linhas } = useRecursos();
 
@@ -69,6 +71,10 @@ export const ChecklistProcesso: React.FC<{ ticket: Ticket }> = ({ ticket }) => {
     [processoItens, ticket.id]
   );
   const prog = progresso(itens);
+  const termoDoProc = useTermoDoProcesso(ticket);
+  // O termo aparece quando há o que constar nele (ou já foi gerado)
+  const mostrarTermo = termoDoProc.linhas.length > 0 || !!termoDoProc.termo;
+  const termoFalta = mostrarTermo && !termoDoProc.ok;
 
   const [rascunho, setRascunho] = useState<ProcessoItemRascunho[] | null>(null);
   const [salvando, setSalvando] = useState(false);
@@ -82,37 +88,56 @@ export const ChecklistProcesso: React.FC<{ ticket: Ticket }> = ({ ticket }) => {
     rascunho && rascunho.length > 0 ? [`Checklist: ${rascunho.length} passo(s) não salvos`] : []
   );
 
-  const montarSugestao = () =>
-    setRascunho(
-      ehOnb
-        ? montarOnboarding(ticket, catalogo, licenses)
-        : montarOffboarding(ticket, { recursos, ativos: assets, licencas: licenses, linhas }, nomeDe)
-    );
-
   // Trava síncrona: dois cliques seguidos antes de o estado atualizar não salvam duas vezes
   const salvandoRef = useRef(false);
-  const salvarRascunho = async () => {
-    if (!rascunho || salvandoRef.current) return;
+  const gravar = async (passos: ProcessoItemRascunho[]) => {
+    if (salvandoRef.current) return false;
     salvandoRef.current = true;
     setSalvando(true);
     try {
-      const ok = await salvarChecklist(ticket.id, rascunho);
-      if (ok) setRascunho(null);
+      return await salvarChecklist(ticket.id, passos);
     } finally {
       salvandoRef.current = false;
       setSalvando(false);
     }
   };
 
+  // Sem etapa de revisão: a sugestão já vira o checklist; o que não servir fica
+  // como "não se aplica" e o que faltar entra por "Adicionar passos".
+  const montarSugestao = () =>
+    void gravar(
+      ehOnb
+        ? montarOnboarding(ticket, catalogo, licenses)
+        : montarOffboarding(ticket, { recursos, ativos: assets, licencas: licenses, linhas }, nomeDe)
+    );
+
+  const salvarRascunho = async () => {
+    if (rascunho && (await gravar(rascunho))) setRascunho(null);
+  };
+
   const concluir = async () => {
     const acao = ehOnb ? 'a admissão' : `o desligamento${colab ? ` de ${colab.nome}` : ''}`;
     const efeitos = ehOnb ? '' : '\nO colaborador será marcado como desligado.';
-    const termo = prog.termoPendente
-      ? '\n\nO termo ainda não foi assinado: será criado um lembrete para coletar a assinatura.'
-      : '';
+    const doc = ehOnb ? 'O termo' : 'O recibo';
+    const termo =
+      termoFalta || prog.termoPendente
+        ? `\n\n${doc} ainda não foi ${termoDoProc.termo ? 'assinado' : 'gerado'}: será criado um lembrete para resolver em 7 dias.`
+        : '';
     if (!(await confirmar(`Concluir ${acao}?\n\nO processo é encerrado e não volta a ficar aberto (as anotações continuam editáveis).${efeitos}${termo}`))) return;
     setConcluindo(true);
     const erro = await concluirProcesso(ticket.id);
+    // Processos antigos (passo "termo" pendente) já ganham o lembrete no banco
+    if (!erro && termoFalta && !prog.termoPendente) {
+      const d = new Date();
+      d.setDate(d.getDate() + 7);
+      await criarLembrete({
+        titulo: `Coletar assinatura do termo — ${ticket.codigo}`,
+        descricao: `${ehOnb ? 'Termo de entrega' : 'Recibo de devolução'}${colab ? ` de ${colab.nome}` : ''}: ${termoDoProc.termo ? 'falta a assinatura' : 'gerar na tela do processo e colher a assinatura'}.`,
+        venceEm: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`,
+        chamadoId: ticket.id,
+        colaboradorId: colabId,
+      });
+    }
     setConcluindo(false);
     setMensagem(erro ? { ok: false, texto: erro } : { ok: true, texto: 'Processo concluído e chamado encerrado.' });
   };
@@ -131,7 +156,8 @@ export const ChecklistProcesso: React.FC<{ ticket: Ticket }> = ({ ticket }) => {
 
   const grupos = ORDEM_ETAPAS.map((etapa) => ({
     etapa,
-    itens: itens.filter((i) => etapaDoItem(i, recursos) === etapa),
+    // Itens "termo" de processos antigos não aparecem: o termo tem faixa própria
+    itens: itens.filter((i) => i.tipo !== 'termo' && etapaDoItem(i, recursos) === etapa),
   })).filter((g) => g.itens.length > 0);
 
   return (
@@ -173,10 +199,10 @@ export const ChecklistProcesso: React.FC<{ ticket: Ticket }> = ({ ticket }) => {
             <div className="space-y-2 text-slate-600">
               <p>
                 A sugestão vem {ehOnb ? 'do catálogo e do que o RH pediu' : 'de tudo que está vinculado ao colaborador (contas, grupos, equipamentos, acessórios e licenças)'}.
-                Revise antes de salvar: nada é obrigatório.
+                O que não servir, marque como "não se aplica".
               </p>
-              <button type="button" onClick={montarSugestao} className="btn btn-primario">
-                <ClipboardList aria-hidden="true" /> Montar checklist sugerido
+              <button type="button" onClick={montarSugestao} disabled={salvando} className="btn btn-primario">
+                <ClipboardList aria-hidden="true" /> {salvando ? 'Montando...' : 'Montar checklist'}
               </button>
             </div>
           )
@@ -217,6 +243,7 @@ export const ChecklistProcesso: React.FC<{ ticket: Ticket }> = ({ ticket }) => {
           </div>
         ))}
       </div>
+      {prog.total > 0 && mostrarTermo && <TermoProcesso ticket={ticket} podeEditar={podeEditar} />}
       {senha && <JanelaSenha email={senha.email} senha={senha.senha} onFechar={() => setSenha(null)} />}
 
       {rascunho && (
@@ -249,7 +276,7 @@ export const ChecklistProcesso: React.FC<{ ticket: Ticket }> = ({ ticket }) => {
           </div>
           {!prog.podeConcluir && (
             <p className="texto-aux text-right">
-              Para concluir, cada passo precisa estar feito ou como "não se aplica" (o termo pode ficar para depois).
+              Para concluir, cada passo precisa estar feito ou como "não se aplica".
             </p>
           )}
         </div>

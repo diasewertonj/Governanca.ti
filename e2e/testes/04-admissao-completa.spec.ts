@@ -16,9 +16,8 @@ test('admissão completa: checklist, entregas, termo, assinatura do colaborador 
   const pop = await abrirProcessoDe(tiPage, nome);
 
   // Checklist sugerido a partir do pedido do RH
-  await pop.getByRole('button', { name: 'Montar checklist sugerido' }).click();
-  await pop.getByRole('button', { name: 'Salvar checklist' }).click();
-  await expect(pop.getByText('0 de 9')).toBeVisible();
+  await pop.getByRole('button', { name: 'Montar checklist' }).click();
+  await expect(pop.getByText('0 de 8')).toBeVisible();
 
   // Cadastro da pessoa: cria também o login com senha provisória
   await pop.getByRole('button', { name: /^Cadastrar Elisa/ }).click();
@@ -60,19 +59,15 @@ test('admissão completa: checklist, entregas, termo, assinatura do colaborador 
   await passo(pop, 'Suporte para notebook').getByRole('button', { name: 'Registrar' }).click();
   await expect(passo(pop, 'Suporte para notebook').getByRole('button', { name: 'Desfazer' })).toBeVisible();
 
-  // Termo de entrega: confere os itens e gera
-  await pop.getByRole('button', { name: 'Conferir e gerar' }).click();
+  // Termo de entrega (faixa no fim do checklist): o botão abre a conferência direto
   await pop.getByRole('button', { name: /^Conferir itens e gerar/ }).click();
   const condicoes = pop.getByRole('combobox', { name: /^Condição de/ });
   for (let i = 0; i < (await condicoes.count()); i++) await condicoes.nth(i).selectOption('bom');
   await pop.getByRole('checkbox', { name: /Conferi os itens/ }).check();
   await pop.getByRole('button', { name: 'Gerar termo', exact: true }).click();
   await expect(pop.getByRole('button', { name: 'Abrir termo' }).first()).toBeVisible();
-  // O "Registrar" do termo só habilita depois da assinatura: a admissão conclui com o termo pendente
-  // Achado 15 (corrigido): o botão desabilitado explica por quê
-  const motivoTermo = 'Disponível quando o termo estiver assinado ou dispensado; dá para concluir com o termo pendente.';
-  await expect(pop.locator(`button[disabled][title="${motivoTermo}"]`)).toBeVisible();
-  await expect(pop.getByText(/O processo pode ser concluído com o termo pendente/)).toBeVisible();
+  // A admissão conclui com o termo aguardando assinatura (vira lembrete)
+  await expect(pop.getByText(/aguardando assinatura/).first()).toBeVisible();
 
   await pop.getByRole('button', { name: 'Concluir admissão' }).click();
   await pop.getByRole('alertdialog').getByRole('button', { name: /Concluir/ }).click();

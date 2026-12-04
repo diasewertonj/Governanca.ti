@@ -71,7 +71,8 @@ describe('montarOnboarding', () => {
     // Fone tem patrimônio (equipamento); fonte do notebook está desativada (vai com o notebook)
     expect(titulos(itens, 'equipamento')).toEqual(['Notebook', 'Fone de ouvido']);
     expect(titulos(itens, 'acessorio')).toEqual(['Suporte para notebook', 'Monitor 27"']);
-    expect(itens.at(-1)?.tipo).toBe('termo');
+    // O termo saiu dos passos: tem faixa própria no fim do checklist
+    expect(itens.some((i) => i.tipo === 'termo')).toBe(false);
     expect(itens.some((i) => i.tipo === 'acesso_nexus')).toBe(true);
   });
 
@@ -121,7 +122,6 @@ describe('montarOffboarding', () => {
       'email:Caixa de e-mail',
       'devolver_equipamento:Notebook Dell',
       'encerrar_recurso:Fone de ouvido',
-      'termo:Recibo de devolução de equipamentos',
     ]);
     expect(itens.find((i) => i.tipo === 'devolver_equipamento')).toMatchObject({ ativoId: 'a1', identificador: '#PAT-1' });
   });
@@ -153,14 +153,14 @@ describe('montarOffboarding', () => {
 });
 
 describe('progresso e regras', () => {
-  it('só o termo pode ficar pendente na conclusão', () => {
+  it('itens termo antigos não contam no andamento, só avisam', () => {
     expect(progresso([])).toMatchObject({ total: 0, podeConcluir: false });
     const p = progresso([
       { tipo: 'conta', status: 'feito' },
       { tipo: 'tarefa', status: 'nao_se_aplica' },
       { tipo: 'termo', status: 'pendente' },
     ]);
-    expect(p).toMatchObject({ feitos: 1, naoSeAplica: 1, pendentes: 1, percentual: 67, podeConcluir: true, termoPendente: true });
+    expect(p).toMatchObject({ total: 2, feitos: 1, naoSeAplica: 1, pendentes: 0, percentual: 100, podeConcluir: true, termoPendente: true });
     expect(progresso([{ tipo: 'conta', status: 'pendente' }]).podeConcluir).toBe(false);
   });
 

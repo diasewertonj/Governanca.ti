@@ -6,18 +6,11 @@ import { useRecursos } from '../../context/RecursosContext.tsx';
 import type { DadosRegistroItem } from '../../services/supabaseDb.ts';
 import { assentosLivres, licencaDaConta } from '../../utils/admissao.ts';
 import { NewEmployeeModal } from '../collaborators/NewEmployeeModal.tsx';
-import type { CondicaoItem, DestinoRecurso, ItemTermo, ProcessoItem, Ticket } from '../../types/index.ts';
-import { termoCancelado } from '../../utils/termos.ts';
-import { ConferenciaTermo } from '../terms/ConferenciaTermo.tsx';
+import type { CondicaoItem, DestinoRecurso, ProcessoItem, Ticket } from '../../types/index.ts';
 import { usePassoProcesso, type ResultadoLogin } from './usePassoProcesso.ts';
 import { licencaAtiva } from '../../utils/licencas.ts';
 import { ehKit, pecasDoPasso } from '../../utils/perifericos.ts';
 import { EscolhaEquipamento } from './EscolhaEquipamento.tsx';
-import {
-  DOC_DEVOLUCAO_PADRAO,
-  DOC_ENTREGA_PADRAO,
-  itensDoTermo,
-} from '../../utils/processos.ts';
 
 const ROTULO_DESTINO: Record<DestinoRecurso, string> = {
   suspender: 'Suspender',
@@ -25,13 +18,6 @@ const ROTULO_DESTINO: Record<DestinoRecurso, string> = {
   manter: 'Manter ativa',
   transferir: 'Transferir para outra pessoa',
   outro: 'Outro (descrever)',
-};
-
-const ROTULO_FORMA: Record<string, string> = {
-  pendente: 'aguardando assinaturas',
-  eletronica: 'assinado eletronicamente',
-  documento: 'assinado (documento anexado)',
-  dispensada: 'assinatura dispensada',
 };
 
 const campo = 'campo';
@@ -58,18 +44,10 @@ export const FormItemProcesso: React.FC<Props> = ({ item, ticket, onFechar, onLo
     assets,
     licenses,
     recursos,
-    terms,
-    settings,
-    departments,
-    currentUser,
     currentRole,
-    processoItens,
     registrarItemProcesso,
     acessoNexus,
     allocateLicense,
-    createTerm,
-    cancelarTermo,
-    setSelectedTermForPrint,
   } = useApp();
 
   const ob = ticket.onboarding;
@@ -274,84 +252,6 @@ export const FormItemProcesso: React.FC<Props> = ({ item, ticket, onFechar, onLo
       {}
     );
     if (falha) setErro(falha);
-  };
-
-  // Termo do processo (entrega no onboarding, devolução no offboarding).
-  // Lote 1: o válido é o que não foi cancelado; os cancelados ficam no histórico.
-  const termosDoProcesso = terms.filter((t) => t.chamadoId === ticket.id);
-  const termo = termosDoProcesso.find((t) => !termoCancelado(t));
-  const termosCancelados = termosDoProcesso.filter((t) => termoCancelado(t));
-  const termoOk = termo && termo.formaAssinatura && termo.formaAssinatura !== 'pendente';
-  const tipoTermo = ticket.tipo === 'onboarding' ? 'entrega' : 'devolucao';
-  // Conferência item a item antes de gerar (null = fechada)
-  const [conferencia, setConferencia] = useState<ItemTermo[] | null>(null);
-
-  const abrirConferencia = () => {
-    setErro(null);
-    if (!colab) return setErro('Faça primeiro o passo "Cadastrar colaborador".');
-    const linhas = itensDoTermo(
-      tipoTermo,
-      processoItens.filter((i) => i.chamadoId === ticket.id),
-      assets,
-      recursos
-    );
-    if (linhas.length === 0) {
-      return setErro(
-        tipoTermo === 'entrega'
-          ? 'Registre primeiro a entrega dos equipamentos/acessórios: eles formam as linhas do termo.'
-          : 'Não há equipamentos ou acessórios neste desligamento para constar no recibo.'
-      );
-    }
-    setConferencia(linhas);
-  };
-
-  const gerarTermo = async (linhas: ItemTermo[], motivoSubstituicao: string): Promise<string | null> => {
-    if (!colab) return 'Faça primeiro o passo "Cadastrar colaborador".';
-    const tipo = tipoTermo;
-    const doc = (tipo === 'entrega' ? settings.docEntrega : settings.docDevolucao) ||
-      (tipo === 'entrega' ? DOC_ENTREGA_PADRAO : DOC_DEVOLUCAO_PADRAO);
-    setGravando(true);
-    const novo = await createTerm({
-      tipo,
-      colaboradorId: colab.id,
-      colaboradorNome: colab.nome,
-      colaboradorMatricula: colab.matricula,
-      colaboradorCargo: colab.cargo,
-      colaboradorSetorNome: departments.find((d) => d.id === colab.setorId)?.nome || '—',
-      ativoIds: linhas.map((l) => l.ativoId).filter((x): x is string => Boolean(x)),
-      statusAssinatura: 'gerado',
-      responsavelTIId: currentUser?.id || '',
-      responsavelTINome: currentUser?.nome || 'Responsável T.I.',
-      chamadoId: ticket.id,
-      itens: linhas,
-      localUnidade: settings.cidadeUF,
-      docCodigo: doc.codigo,
-      docVersao: doc.versao,
-      docReferencia: doc.referencia,
-      docTitulo: doc.titulo,
-      textoClausula: tipo === 'entrega' ? settings.textoTermoEntrega : settings.textoTermoDevolucao,
-      formaAssinatura: 'pendente',
-    });
-    if (!novo) {
-      setGravando(false);
-      return 'O termo não foi gerado. Os itens conferidos continuam aqui; tente de novo.';
-    }
-    // Substituição: o anterior vira "substituído" (fica no histórico, sem validade)
-    if (termo) {
-      const falha = await cancelarTermo(termo.id, motivoSubstituicao, novo.id);
-      if (falha) {
-        setGravando(false);
-        setConferencia(null);
-        setErro(
-          `O novo termo ${novo.codigo} foi gerado, mas o anterior (${termo.codigo}) não foi cancelado: ${falha}. Cancele-o na tela do termo.`
-        );
-        return null;
-      }
-    }
-    setGravando(false);
-    setConferencia(null);
-    setSelectedTermForPrint(novo);
-    return null;
   };
 
   const obsObrigatoria =
@@ -693,77 +593,6 @@ export const FormItemProcesso: React.FC<Props> = ({ item, ticket, onFechar, onLo
         </div>
       )}
 
-      {item.tipo === 'termo' && (
-        <div className="space-y-2">
-          {termo ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <span>
-                {termo.docCodigo || termo.codigo} · {termo.codigo} —{' '}
-                <span className="font-semibold">{ROTULO_FORMA[termo.formaAssinatura || 'pendente']}</span>
-              </span>
-              <button
-                type="button"
-                onClick={() => setSelectedTermForPrint(termo)}
-                className="btn btn-sm btn-secundario"
-              >
-                Abrir termo
-              </button>
-              {!conferencia && (
-                <button
-                  type="button"
-                  disabled={gravando}
-                  onClick={abrirConferencia}
-                  className="btn btn-sm btn-perigo"
-                >
-                  Substituir termo
-                </button>
-              )}
-            </div>
-          ) : (
-            !conferencia && (
-              <button
-                type="button"
-                disabled={gravando}
-                onClick={abrirConferencia}
-                className="btn btn-sm btn-primario"
-              >
-                Conferir itens e gerar {ticket.tipo === 'onboarding' ? 'termo de entrega' : 'recibo de devolução'}
-              </button>
-            )
-          )}
-          {termosCancelados.length > 0 && (
-            <p className="text-slate-500">
-              Histórico:{' '}
-              {termosCancelados.map((t, i) => (
-                <React.Fragment key={t.id}>
-                  {i > 0 && ', '}
-                  <button type="button" onClick={() => setSelectedTermForPrint(t)} className="link">
-                    {t.codigo}
-                  </button>{' '}
-                  ({t.substituidoPor ? 'substituído' : 'cancelado'}: {t.cancelamentoMotivo})
-                </React.Fragment>
-              ))}
-            </p>
-          )}
-          {conferencia && (
-            <ConferenciaTermo
-              tipo={tipoTermo}
-              linhasIniciais={conferencia}
-              nomePessoa={colab?.nome.split(' ')[0]}
-              termoAnterior={termo}
-              gravando={gravando}
-              onConfirmar={gerarTermo}
-              onVoltar={() => setConferencia(null)}
-            />
-          )}
-          {!termoOk && (
-            <p className="ajuda">
-              O processo pode ser concluído com o termo pendente: o sistema cria um lembrete para coletar a assinatura.
-            </p>
-          )}
-        </div>
-      )}
-
       {/* Comuns */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
         <div className="sm:col-span-2">
@@ -817,8 +646,7 @@ export const FormItemProcesso: React.FC<Props> = ({ item, ticket, onFechar, onLo
                   pedeDestino && destino === 'transferir' ? `Transferido para ${nomeDe(destinoColab)}` : undefined
                 )
               }
-              disabled={gravando || (item.tipo === 'termo' && !termoOk)}
-              title={item.tipo === 'termo' && !termoOk ? 'Disponível quando o termo estiver assinado ou dispensado; dá para concluir com o termo pendente.' : undefined}
+              disabled={gravando}
               className="btn btn-sm btn-primario"
             >
               {gravando ? 'Registrando...' : 'Registrar'}

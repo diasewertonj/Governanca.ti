@@ -220,7 +220,6 @@ export function montarOnboarding(
     itens.push(item('tarefa', t.nome, { catalogoId: t.id, detalhe: t.descricao }));
   }
 
-  itens.push(item('termo', 'Termo de responsabilidade e entrega'));
   return itens;
 }
 
@@ -278,7 +277,6 @@ export function montarOffboarding(
     itens.push(item('encerrar_recurso', r.nome, { recursoId: r.id, catalogoId: r.catalogoId }));
   }
 
-  itens.push(item('termo', 'Recibo de devolução de equipamentos'));
   return itens;
 }
 
@@ -296,20 +294,22 @@ export interface Progresso {
   termoPendente: boolean;
 }
 
-export function progresso(itens: Pick<ProcessoItem, 'tipo' | 'status'>[]): Progresso {
+export function progresso(todos: Pick<ProcessoItem, 'tipo' | 'status'>[]): Progresso {
+  // O termo saiu dos passos (faixa própria no fim do checklist); itens "termo" de
+  // processos antigos não contam no andamento, só avisam que o termo ficou pendente.
+  const itens = todos.filter((i) => i.tipo !== 'termo');
   const total = itens.length;
   const feitos = itens.filter((i) => i.status === 'feito').length;
   const naoSeAplica = itens.filter((i) => i.status === 'nao_se_aplica').length;
   const pendentes = total - feitos - naoSeAplica;
-  const bloqueiam = itens.filter((i) => i.status === 'pendente' && i.tipo !== 'termo').length;
   return {
     total,
     feitos,
     naoSeAplica,
     pendentes,
     percentual: total ? Math.round(((feitos + naoSeAplica) / total) * 100) : 0,
-    podeConcluir: total > 0 && bloqueiam === 0,
-    termoPendente: itens.some((i) => i.tipo === 'termo' && i.status === 'pendente'),
+    podeConcluir: total > 0 && pendentes === 0,
+    termoPendente: todos.some((i) => i.tipo === 'termo' && i.status === 'pendente'),
   };
 }
 
