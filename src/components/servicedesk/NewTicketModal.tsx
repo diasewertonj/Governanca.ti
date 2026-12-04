@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext.tsx';
 import { IconeDado } from '../ui/iconesDado.ts';
 import { TicketPriority, TicketAttachment } from '../../types/index.ts';
-import { X, Paperclip, Send } from 'lucide-react';
+import { X, Paperclip, Send, Laptop, KeyRound, MessageSquareText, Upload } from 'lucide-react';
+import { COR_ASSUNTO, TituloSecao } from '../ui/CartaoInfo.tsx';
 import {
   enviarAnexoDb,
   formatarTamanho,
@@ -204,10 +205,10 @@ export const NewTicketModal: React.FC<NewTicketModalProps> = ({ onClose, ativoIn
     >
       <form id={idForm} onSubmit={handleSubmit} className="space-y-4">
         {/* Preenchimento automático do solicitante */}
-        <div className="cartao flex flex-wrap items-center justify-between gap-2 p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 px-3 py-2.5">
           <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-100 font-semibold text-blue-800">
-              {solicitante.nome.charAt(0)}
+            <div className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-sm font-semibold text-white" style={{ background: COR_ASSUNTO.pessoa }} aria-hidden="true">
+              {solicitante.nome.trim().split(/\s+/).filter(Boolean).map((p, i, a) => (i === 0 || i === a.length - 1 ? p[0] : '')).join('').toUpperCase()}
             </div>
             <div className="min-w-0">
               <p className="font-semibold text-slate-900">
@@ -240,6 +241,7 @@ export const NewTicketModal: React.FC<NewTicketModalProps> = ({ onClose, ativoIn
           )}
         </div>
 
+        <TituloSecao icone={MessageSquareText} cor={COR_ASSUNTO.prazo}>O problema</TituloSecao>
         <div>
           <label htmlFor="novo-chamado-titulo-campo" className="rotulo"><IconeDado rotulo="Título resumido do chamado" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Título resumido do chamado</label>
           <input
@@ -267,10 +269,11 @@ export const NewTicketModal: React.FC<NewTicketModalProps> = ({ onClose, ativoIn
         </div>
 
         {/* Fase 9: equipamento e software afetados (opcionais; dá para informar os dois) */}
+        <TituloSecao icone={Laptop} cor={COR_ASSUNTO.equipamento} className="!mt-6">O que foi afetado</TituloSecao>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <label htmlFor="novo-chamado-ativo" className="rotulo">
-              Equipamento afetado <span className="font-normal text-slate-500">(se houver)</span>
+              <Laptop className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" aria-hidden="true" />Equipamento afetado <span className="font-normal text-slate-500">(se houver)</span>
             </label>
             {/* Fase 10: vindo do painel do equipamento, ele já está escolhido (dá para trocar) */}
             {!trocandoAtivo && ativoEscolhido ? (
@@ -308,7 +311,7 @@ export const NewTicketModal: React.FC<NewTicketModalProps> = ({ onClose, ativoIn
           </div>
           <div>
             <label htmlFor="novo-chamado-software" className="rotulo">
-              Software / licença afetado <span className="font-normal text-slate-500">(se houver)</span>
+              <KeyRound className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" aria-hidden="true" />Software / licença afetado <span className="font-normal text-slate-500">(se houver)</span>
             </label>
             <select
               id="novo-chamado-software"
@@ -371,8 +374,10 @@ export const NewTicketModal: React.FC<NewTicketModalProps> = ({ onClose, ativoIn
 
         {/* Anexos de arquivos / prints de erro */}
         <div className="space-y-2">
-          <p className="rotulo">Anexos (prints de erro, fotos do estado físico, logs)</p>
-          <div className="flex flex-wrap items-center gap-3">
+          <TituloSecao icone={Paperclip} className="!mt-6">Anexos</TituloSecao>
+          <div className="flex flex-wrap items-center gap-3 rounded-xl border border-dashed border-slate-300 bg-slate-50/60 px-4 py-3">
+            <Upload className="h-5 w-5 shrink-0 text-slate-400" aria-hidden="true" />
+            <span className="min-w-0 flex-1 text-sm text-slate-600">Prints de erro, fotos do estado físico ou logs</span>
             <label className={`btn btn-sm btn-secundario cursor-pointer ${enviandoAnexo ? 'pointer-events-none opacity-50' : ''}`}>
               <Paperclip aria-hidden="true" />
               Escolher arquivos
