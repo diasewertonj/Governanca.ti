@@ -33,7 +33,7 @@ test('"Meus dados (LGPD)": o arquivo baixado é JSON legível com os dados da pe
 test('relatório do chamado abre numa janela com título, código e acentos corretos', async ({ page }) => {
   const titulo = `Relatório de impressão ${Date.now()}`;
   await entrar(page, 'colaborador');
-  await menu(page).getByRole('button', { name: 'Abrir chamado' }).click();
+  await page.getByRole('main').getByRole('button', { name: 'Abrir chamado' }).first().click();
   const novo = page.getByRole('dialog', { name: 'Abrir chamado' });
   await novo.getByPlaceholder(/Teclado falhando/).fill(titulo);
   await novo.getByPlaceholder(/Descreva quando o problema/).fill('A impressora não imprime acentuação: ação, coração, pão.');

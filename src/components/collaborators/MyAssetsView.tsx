@@ -2,7 +2,7 @@ import React from 'react';
 import { useApp } from '../../context/AppContext.tsx';
 import { formatDate } from '../../utils/formatters.ts';
 import { situacaoTermo, termoAberto, termoContestadoAberto } from '../../utils/termos.ts';
-import { Laptop, Key, FileText, LifeBuoy, QrCode } from 'lucide-react';
+import { Laptop, Key, FileText, LifeBuoy, Plus, QrCode } from 'lucide-react';
 import { CabecalhoTela, Vazio } from '../ui/Tela.tsx';
 
 interface MyAssetsViewProps {
@@ -24,7 +24,15 @@ export const MyAssetsView: React.FC<MyAssetsViewProps> = ({ onOpenNewTicketForAs
 
   return (
     <div className="space-y-4">
-      <CabecalhoTela titulo="Meus equipamentos" subtitulo="Equipamentos, softwares liberados e termos de responsabilidade em seu nome" />
+      <CabecalhoTela
+        titulo="Meus equipamentos"
+        subtitulo="Equipamentos, softwares liberados e termos de responsabilidade em seu nome"
+        acoes={
+          <button type="button" onClick={() => window.dispatchEvent(new CustomEvent('nexus:novo-chamado', { detail: {} }))} className="btn btn-primario">
+            <Plus aria-hidden="true" /> Abrir chamado
+          </button>
+        }
+      />
 
       {termosParaAssinar.length > 0 && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 space-y-2">

@@ -14,6 +14,8 @@ interface HeaderProps {
   /** Fase 7: abre o menu (gaveta) no celular/tablet */
   onAbrirMenu: () => void;
   menuAberto: boolean;
+  /** Seção 51: menu recolhido no computador (só ícones) */
+  menuRecolhido?: boolean;
   /** Seção 7: abre Meus equipamentos pelo menu da conta (T.I./admin) */
   onNavigate?: (view: string) => void;
 }
@@ -154,7 +156,7 @@ const SeletorEmpresa: React.FC<{ onNavigate?: (view: string) => void }> = ({ onN
  * Cabeçalho do sistema (seção 19): altura fixa de 64px (o cabeçalho das tabelas
  * gruda logo abaixo), ícones de 16px, avatar e contadores por classe.
  */
-export const Header: React.FC<HeaderProps> = ({ currentView, onAbrirMenu, menuAberto, onNavigate }) => {
+export const Header: React.FC<HeaderProps> = ({ currentView, onAbrirMenu, menuAberto, menuRecolhido, onNavigate }) => {
   const { currentUser, currentRole, supabaseUser, logout, podeDescartarPendencias, settings, terms, empresas, souAdminDaConta, isSupabaseConnected } = useApp();
   // T.I./admin não têm Minha área no menu: Meus equipamentos fica aqui, com o aviso de termo a assinar
   const isTI = currentRole === 'ti_admin' || currentRole === 'ti_suporte';
@@ -180,9 +182,10 @@ export const Header: React.FC<HeaderProps> = ({ currentView, onAbrirMenu, menuAb
           type="button"
           onClick={onAbrirMenu}
           aria-label="Abrir menu"
+          title={menuRecolhido ? 'Mostrar o menu' : 'Recolher o menu'}
           aria-controls="menu-principal"
           aria-expanded={menuAberto}
-          className="btn-icone -ml-1 p-2 lg:hidden"
+          className="btn-icone -ml-1 p-2"
         >
           <Menu className="ico-lg" />
         </button>

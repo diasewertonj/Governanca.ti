@@ -129,6 +129,25 @@ function MainApp() {
   // Fase 7: menu em gaveta no celular/tablet
   const [menuAberto, setMenuAberto] = useState(false);
   const fecharMenu = useCallback(() => setMenuAberto(false), []);
+  // Seção 51: no computador o botão do cabeçalho recolhe o menu (só ícones); a escolha fica neste navegador
+  const [menuRecolhido, setMenuRecolhido] = useState(() => {
+    try {
+      return localStorage.getItem('nexus_menu_recolhido') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const alternarMenu = () => {
+    if (!window.matchMedia?.('(min-width: 1024px)').matches) return setMenuAberto(true);
+    setMenuRecolhido((r) => {
+      try {
+        localStorage.setItem('nexus_menu_recolhido', r ? '0' : '1');
+      } catch {
+        /* sem armazenamento: vale só nesta visita */
+      }
+      return !r;
+    });
+  };
 
   // Padrão: Esc fecha a janela de cima (pelo botão Fechar dela, que já avisa alterações não salvas)
   useEffect(() => {
@@ -238,7 +257,7 @@ function MainApp() {
     <div className="min-h-screen bg-slate-50 flex flex-col font-sans text-slate-900 selection:bg-blue-600 selection:text-white">
       {/* Barra Superior Corporativa (Zone Contract) */}
       {!JANELA_DO_PROCESSO && (
-        <Header currentView={currentView} onAbrirMenu={() => setMenuAberto(true)} menuAberto={menuAberto} onNavigate={navegar} />
+        <Header currentView={currentView} onAbrirMenu={alternarMenu} menuAberto={menuAberto} menuRecolhido={menuRecolhido} onNavigate={navegar} />
       )}
 
       {/* Fase 2 (CRIT-04): falha de gravação no banco nunca mais passa em silêncio */}
@@ -297,7 +316,7 @@ function MainApp() {
           <Sidebar
             currentView={currentView}
             onNavigate={navegar}
-            onOpenNewTicketModal={() => setShowNewTicketModal(true)}
+            recolhido={menuRecolhido}
             aberto={menuAberto}
             onFechar={fecharMenu}
           />
@@ -305,9 +324,17 @@ function MainApp() {
 
         <main className="flex-1 min-w-0 p-3 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full overflow-x-clip">
           <Suspense fallback={<Carregando />}>
-          {mostrarProcesso ? (
-            <TelaProcesso key={processoAberto} chamadoId={processoAberto} onVoltar={fecharProcesso} emJanela={Boolean(JANELA_DO_PROCESSO)} />
-          ) : (
+          {/* Seção 51: o processo abre numa janela por cima da tela atual (sem trocar de tela) */}
+          {mostrarProcesso && (
+            <div className="janela-fundo" role="presentation">
+              <div role="dialog" aria-modal="true" aria-labelledby="processo-titulo" className="janela modal-tela sm:h-[calc(100dvh-2rem)] sm:max-w-7xl">
+                <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4" style={{ background: 'var(--cor-fundo)' }}>
+                  <TelaProcesso key={processoAberto} chamadoId={processoAberto} onVoltar={fecharProcesso} emJanela />
+                </div>
+              </div>
+            </div>
+          )}
+          {!(mostrarProcesso && JANELA_DO_PROCESSO) && (
           <>
           {currentView === 'dashboard' &&
             (currentRole === 'rh' ? <RhInicioView onNavigate={navegar} /> : <DashboardView onNavigate={navegar} onAbrirChamado={() => setShowNewTicketModal(true)} />)}

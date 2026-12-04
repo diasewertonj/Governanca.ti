@@ -30,6 +30,16 @@ const titulos = (itens: { tipo: string; titulo: string }[], tipo: string) =>
   itens.filter((i) => i.tipo === tipo).map((i) => i.titulo);
 
 describe('montarOnboarding', () => {
+  it('licença de uma plataforma com conta no checklist vira um passo só (conta já com a licença)', () => {
+    const itens = montarOnboarding(onb([], ['Microsoft 365', 'Microsoft 365 E5 Enterprise', 'GitHub Enterprise']), CATALOGO_PADRAO, [
+      { id: 'lic-e5', nome: 'Microsoft 365 E5 Enterprise' },
+      { id: 'lic-gh', nome: 'GitHub Enterprise' },
+    ]);
+    const conta = itens.find((i) => i.tipo === 'conta' && i.titulo === 'Microsoft 365');
+    expect(conta?.licencaId).toBe('lic-e5');
+    expect(titulos(itens, 'licenca')).toEqual(['GitHub Enterprise']);
+  });
+
   it('celular pedido pelo RH: aparelho como equipamento + passo de entregar a linha', () => {
     const itens = montarOnboarding(onb(['Celular corporativo'], []), [], []);
     expect(titulos(itens, 'equipamento')).toContain('Celular corporativo');
