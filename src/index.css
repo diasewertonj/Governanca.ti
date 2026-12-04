@@ -705,11 +705,12 @@
     @apply space-y-4 p-4 sm:min-h-0 sm:flex-1 sm:overflow-y-auto sm:p-6;
   }
   /* Altura (pedidos do dono): janelas pequenas e médias acompanham o conteúdo; fichas
-     e formulários em etapas (que têm abas) ficam com uma altura MÉDIA fixa, para a
-     janela não mudar de tamanho a cada aba — o corpo rola quando passa disso */
+     e formulários em etapas (que têm abas) têm uma altura MÍNIMA média, para a janela
+     não encolher a cada aba, e crescem até a altura da tela — só rolam quando o conteúdo
+     não cabe na tela (antes a altura era fixa e rolava mesmo em telas grandes) */
   .janela-ficha,
   .janela-g {
-    @apply sm:h-[min(40rem,calc(100dvh-2rem))];
+    @apply sm:min-h-[min(40rem,calc(100dvh-2rem))];
   }
   .janela-rodape {
     @apply flex flex-wrap items-center justify-between gap-2 border-t px-4 py-3 sm:px-6;
