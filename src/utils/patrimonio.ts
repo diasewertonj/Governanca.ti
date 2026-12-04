@@ -86,7 +86,7 @@ export const ROTULO_GRUPO_DEPRECIACAO: Record<GrupoDepreciacao, string> = {
   nao_deprecia: 'Não deprecia',
 };
 
-/** Vida útil padrão (anos), referência fiscal; ajustável em Configurações */
+/** Vida útil (anos) por tipo: referência fiscal da Receita Federal (regra fixa desde 04/12) */
 export const VIDA_UTIL_PADRAO: Required<Omit<VidaUtil, 'residualPct'>> = {
   computadores: 5,
   celulares: 5,

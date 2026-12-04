@@ -452,7 +452,7 @@ export const ValorInventarioView: React.FC<{ abas?: React.ReactNode }> = ({ abas
       <CabecalhoTela
         titulo={abasTela ? 'Relatórios' : 'Valor do inventário'}
         abas={abasTela}
-        subtitulo={`Quanto a T.I. tem investido em equipamentos e o que entrou e saiu em ${ano} · imobilizado a partir de ${brl(limite)} (Configurações › Custos)`}
+        subtitulo={`Quanto a T.I. tem investido em equipamentos e o que entrou e saiu em ${ano} · imobilizado a partir de ${brl(limite)} (limite da legislação do IR)`}
         acoes={
           <>
             <button type="button" onClick={excel} className="btn btn-secundario"><FileSpreadsheet /> Excel</button>

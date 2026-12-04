@@ -12,7 +12,7 @@ import { comAba } from '../../utils/navegacao.ts';
 const CHAVE = 'nexus_primeiros_passos_oculto';
 
 export const PrimeirosPassos: React.FC<{ onNavigate: (v: string) => void; naTela?: boolean }> = ({ onNavigate, naTela }) => {
-  const { settings, departments, employees, fornecedores, contratos, licenses, assets, currentRole } = useApp();
+  const { settings, departments, employees, fornecedores, contratos, licenses, assets, currentRole, catalogo } = useApp();
   const { unidades, linhas } = useRecursos();
   const [oculto, setOculto] = useState(() => {
     try {
@@ -25,7 +25,6 @@ export const PrimeirosPassos: React.FC<{ onNavigate: (v: string) => void; naTela
 
   const ativos = employees.filter((e) => e.status !== 'desligado');
   const temPapel = (p: string) => ativos.some((e) => e.role === p);
-  const premissas = settings.premissasFinanceiras || {};
   const passos: { titulo: string; detalhe: string; feito: boolean; ir: string }[] = [
     // Pente fino (30/11): o logo é opcional; o passo conclui com o nome da empresa
     {
@@ -41,7 +40,19 @@ export const PrimeirosPassos: React.FC<{ onNavigate: (v: string) => void; naTela
       feito: departments.length > 0,
       ir: comAba('pessoas_acessos', 'setores'),
     },
-    { titulo: 'Premissas financeiras', detalhe: 'Limite entre imobilizado e despesa e reajuste estimado', feito: Object.keys(premissas).length > 0, ir: comAba('settings', 'financeiro') },
+    // Limpeza (04/12): premissas financeiras viraram regra fixa; entram termos e catálogo
+    {
+      titulo: 'Documentos e termos',
+      detalhe: 'Empresa e configurações › Documentos e termos: código, versão e texto iguais ao POP da empresa',
+      feito: !!settings.docEntrega,
+      ir: comAba('settings', 'documentos'),
+    },
+    {
+      titulo: 'Catálogo de admissão',
+      detalhe: 'O que o RH pode pedir e o que o checklist sugere (contas, equipamentos, acessórios)',
+      feito: catalogo.some((c) => c.ativo),
+      ir: comAba('settings', 'catalogo'),
+    },
     {
       titulo: 'Usuários de T.I., RH e Compras',
       detalhe: 'Pessoas e acessos › Acesso e perfis: escolha o perfil de acesso e use "Criar acesso" (senha provisória na tela)',

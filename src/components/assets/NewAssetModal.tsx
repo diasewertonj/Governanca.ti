@@ -17,7 +17,6 @@ import { erroDuplicadoAtivo, proximaTag } from '../../utils/patrimonio.ts';
 import { MASCARAS, aplicarMascara, soDigitos } from '../../utils/mascaras.ts';
 import {
   CHAVE,
-  CHAVES_ESTRUTURADAS,
   CPU_FABRICANTES,
   CPU_LINHAS,
   DICA_CPU_MODELO,
@@ -210,16 +209,14 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
   const [bitlockerKey, setBitlockerKey] = useState(origem.bitlockerKey ?? '');
 
   // Campos personalizados (os estruturados acima não aparecem de novo aqui)
-  const [customFields, setCustomFields] = useState<Record<string, string>>(() => ({ ...cfOrigem }));
+  // Limpeza (04/12): sem campos configuráveis; valores antigos são mantidos ao salvar
+  const [customFields] = useState<Record<string, string>>(() => ({ ...cfOrigem }));
 
   // Fase 8: observações e nota fiscal (o arquivo só sobe ao salvar)
   const [observacoes, setObservacoes] = useState(origem.observacoes ?? '');
   const [notaFiscal, setNotaFiscal] = useState<File | null>(null);
   const [erroArquivo, setErroArquivo] = useState('');
 
-  const availableCustomFields = settings.camposPersonalizados.filter(
-    (cf) => cf.categoria === categoria && !CHAVES_ESTRUTURADAS.has(cf.key)
-  );
   const tipos = TIPOS_EQUIPAMENTO[categoria] || [];
   // Periférico simples (mouse, teclado, kit, fone, webcam): a tag identifica; série opcional
   const tipoAtual = espec.tipo || '';
@@ -275,8 +272,8 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
     if (ultimoIgual.meses) setDataGarantia(garantiaSugerida(dataAquisicao, ultimoIgual.meses));
   };
   const brlCurto = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-  // Técnico só aparece quando há o que preencher (hardware, celular ou campos personalizados)
-  const temTecnico = categoria === 'hardware' || smartphone || availableCustomFields.length > 0;
+  // Técnico só aparece quando há o que preencher (hardware ou celular)
+  const temTecnico = categoria === 'hardware' || smartphone;
   const linhasCpu = CPU_LINHAS[espec.cpuFabricante || ''] || Object.values(CPU_LINHAS).flat();
 
   // Aviso ao fechar com alterações não salvas
@@ -868,25 +865,8 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
                   </div>
                 </div>
               )}
-              {availableCustomFields.length === 0 && categoria !== 'hardware' && !smartphone && (
+              {categoria !== 'hardware' && !smartphone && (
                 <p className="texto-aux">Esta categoria não tem especificações técnicas para preencher.</p>
-              )}
-              {availableCustomFields.length > 0 && (
-                <div className={`${gradeTecnica} ${categoria === 'hardware' ? 'border-t border-slate-100 pt-3' : ''}`}>
-                  {availableCustomFields.map((cf) => (
-                    <div key={cf.id} className="col-span-2 md:col-span-1">
-                      <label htmlFor={`ativo-cf-${cf.id}`} className="rotulo">{cf.label}</label>
-                      <input
-                        id={`ativo-cf-${cf.id}`}
-                        type="text"
-                        value={customFields[cf.key] || ''}
-                        onChange={(e) => setCustomFields({ ...customFields, [cf.key]: e.target.value })}
-                        placeholder={`Informe ${cf.label.toLowerCase()}...`}
-                        className="campo"
-                      />
-                    </div>
-                  ))}
-                </div>
               )}
             </div>
           </div>

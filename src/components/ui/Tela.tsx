@@ -1,12 +1,10 @@
 /**
  * Modelo de tela de lista (seção 8): Cabeçalho (título, subtítulo, ações à direita)
  * → Barra de filtros (busca à esquerda, filtros, total/CSV à direita) → conteúdo.
- * Seção 19: estados padrão `Carregando` (esqueleto) e `Vazio` (com ação sugerida)
- * e o seletor de densidade das tabelas.
+ * Seção 19: estados padrão `Carregando` (esqueleto) e `Vazio` (com ação sugerida).
  */
 import React, { useState } from 'react';
-import { Inbox, Monitor, Moon, Rows3, Rows4, Search, Sun } from 'lucide-react';
-import { lerDensidade, salvarDensidade, type Densidade } from '../../utils/densidade.ts';
+import { Inbox, Monitor, Moon, Search, Sun } from 'lucide-react';
 import { lerTema, salvarTema, type Tema } from '../../utils/tema.ts';
 
 export const CabecalhoTela: React.FC<{
@@ -172,23 +170,3 @@ export const SeletorTema: React.FC<{ cheio?: boolean }> = ({ cheio }) => {
   );
 };
 
-/** Densidade das tabelas (confortável / compacta), salva no navegador */
-export const SeletorDensidade: React.FC<{ cheio?: boolean }> = ({ cheio }) => {
-  const [d, setD] = useState<Densidade>(lerDensidade);
-  const mudar = (nova: Densidade) => {
-    setD(nova);
-    salvarDensidade(nova);
-  };
-  return (
-    <div role="radiogroup" aria-label="Densidade das tabelas" className={`abas ${cheio ? 'flex w-full' : ''}`}>
-      <button type="button" role="radio" aria-checked={d === 'confortavel'} onClick={() => mudar('confortavel')} className={`aba ${cheio ? 'flex-1 justify-center px-2' : ''}`}>
-        <Rows3 aria-hidden="true" />
-        Confortável
-      </button>
-      <button type="button" role="radio" aria-checked={d === 'compacta'} onClick={() => mudar('compacta')} className={`aba ${cheio ? 'flex-1 justify-center px-2' : ''}`}>
-        <Rows4 aria-hidden="true" />
-        Compacta
-      </button>
-    </div>
-  );
-};

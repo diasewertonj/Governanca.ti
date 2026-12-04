@@ -60,7 +60,7 @@ export const TITULO_VISTA: Record<Vista, string> = {
   terms: 'Termos',
   lembretes: 'Lembretes',
   settings: 'Empresa e configurações',
-  my_assets: 'Meus equipamentos',
+  my_assets: 'Meu perfil',
   my_tickets: 'Meus chamados',
   pedidos_compra: 'Pedidos de compra',
   conferencia: 'Inventário físico',
@@ -206,7 +206,7 @@ function menuDoPerfil(papel: UserRole, opcoes: OpcoesMenu): GrupoMenu[] {
     },
     // Seção 15: pedidos de compra com item próprio (não é mais aba do Financeiro)
     { titulo: 'Compras', itens: [item('pedidos_compra', 'compras', 'pedidos')] },
-    // T.I./admin: sem Minha área — Meus equipamentos fica no menu da conta; os próprios chamados, em Chamados
+    // T.I./admin: sem Minha área — Meu perfil fica no menu da conta; os próprios chamados, em Chamados
   ];
   // Pente fino (30/11): Financeiro e Gestão de T.I. só para o admin; o suporte fica com o operacional
   if (papel === 'ti_admin')
@@ -258,6 +258,6 @@ export function vistasDoPapel(papel: UserRole, opcoes: OpcoesMenu = {}): Vista[]
   // Telas que são aba de um item do menu valem para quem tem o item
   const abas = (Object.keys(VISTA_NO_MENU) as Vista[]).filter((v) => doMenu.includes(VISTA_NO_MENU[v] as Vista));
   const todas = [...doMenu, ...abas];
-  // Meus equipamentos abre pelo menu da conta (cabeçalho) para quem não tem Minha área no menu
+  // Meu perfil abre pelo menu da conta (cabeçalho) para quem não tem Minha área no menu
   return todas.includes('my_assets') ? todas : [...todas, 'my_assets'];
 }

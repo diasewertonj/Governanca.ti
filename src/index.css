@@ -63,15 +63,12 @@
   --fs-kpi: 26px;
   --lh-corpo: 1.45;
 
-  /* Tabela: densidade confortável (padrão) ou compacta (escolha do usuário) */
+  /* Tabela: espaçamento das linhas */
   --tabela-py: 0.625rem;
   --tabela-px: 0.75rem;
 
   /* Altura do cabeçalho do sistema (o cabeçalho das tabelas gruda logo abaixo) */
   --altura-topo: 4rem;
-}
-:root[data-densidade='compacta'] {
-  --tabela-py: 0.3125rem;
 }
 /* =============================================================================
    Seção 22 — Tema escuro (classe `dark` no <html>, posta por src/utils/tema.ts e
