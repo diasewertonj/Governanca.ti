@@ -36,8 +36,9 @@ const TITULO = 'secao-titulo';
 const ICONE_ROTULO = 'mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400';
 
 type Escolha = FormaCobranca | 'novo_contrato';
-type AbaSoft = 'ident' | 'pagto' | 'assentos';
-const ABAS_SOFT: AbaSoft[] = ['ident', 'pagto', 'assentos'];
+// Duas etapas: o que é (com responsável e acesso) e como é pago
+type AbaSoft = 'ident' | 'pagto';
+const ABAS_SOFT: AbaSoft[] = ['ident', 'pagto'];
 
 /**
  * Seção 6 · Cadastro de software/assinatura com fonte única do custo.
@@ -57,6 +58,7 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
     contratos,
     licenses,
     employees,
+    departments,
     currentRole,
   } = useApp();
 
@@ -212,7 +214,7 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
     if (problema) return falha(problema, /nome/.test(problema) ? 'ident' : 'pagto');
     if (escolha === 'contrato' && !contratoId) return falha('Escolha o contrato que paga este software (ou "Criar contrato agora").', 'pagto');
     if (formaPagamento === 'cartao' && cartaoFinal && !/^\d{4}$/.test(cartaoFinal)) return falha('Do cartão, informe só os 4 últimos dígitos.', 'pagto');
-    if (urlPainel.trim() && !/^https?:\/\/\S+$/i.test(urlPainel.trim())) return falha('O endereço do painel deve começar com http:// ou https://.', 'assentos');
+    if (urlPainel.trim() && !/^https?:\/\/\S+$/i.test(urlPainel.trim())) return falha('O endereço do painel deve começar com http:// ou https://.', 'ident');
     if ((propria || escolha === 'novo_contrato') && (valorTotal === undefined || valorTotal < 0)) return falha(porAssento ? 'Informe o valor por assento (R$).' : 'Informe o valor (R$).', 'pagto');
     // Fornecedor da licença diferente do fornecedor do contrato escolhido
     const contratoEscolhido = contratos.find((c) => c.id === contratoId);
@@ -346,7 +348,7 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
         tamanho="g"
         icone={<Key className="ico" />}
         titulo={isEditing ? `Editar ${softwareToEdit?.nome}` : 'Novo software / assinatura'}
-        subtitulo="Identificação, cobrança e assentos, responsável"
+        subtitulo="Identificação, responsável, cobrança e assentos"
         onFechar={onClose}
         faixa={
           <Abas
@@ -355,7 +357,7 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
             onMudar={setAba}
             itens={ABAS_SOFT.map((id) => ({
               id,
-              rotulo: id === 'ident' ? 'Identificação' : id === 'pagto' ? 'Cobrança e assentos' : 'Responsável e acesso',
+              rotulo: id === 'ident' ? 'Identificação' : 'Cobrança e assentos',
               icone: abasComErro.includes(id) ? <span role="img" aria-label="com erro" className="h-2 w-2 rounded-full bg-red-600" /> : undefined,
             }))}
           />
@@ -385,13 +387,13 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
           <div className={painel('ident')}>
             <div className="cartao space-y-2 p-4">
               <h3 className={TITULO}>Identificação</h3>
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+              <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
                 {/* Fabricante primeiro; a licença sugere os planos dele (ou aceita digitar) */}
                 <div>
                   <label htmlFor="licenca-fabricante" className={ROTULO}><IconeDado rotulo="Fabricante" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Fabricante</label>
                   <CampoSugestoes id="licenca-fabricante" value={fabricante} onChange={setFabricante} sugestoes={sugestoesFabricante} placeholder="Ex.: Microsoft, Google, Adobe" className={CAMPO} />
                 </div>
-                <div className="md:col-span-2 xl:col-span-2">
+                <div className="sm:col-span-2">
                   <label htmlFor="licenca-nome" className={ROTULO}><IconeDado rotulo="Licença / plano *" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Licença / plano *</label>
                   <CampoSugestoes
                     id="licenca-nome"
@@ -433,21 +435,48 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
                   )}
                 </div>
                 <div>
-                  <label htmlFor="licenca-categoria" className={ROTULO}><IconeDado rotulo="Categoria" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Categoria</label>
+                  <label htmlFor="licenca-categoria" className={ROTULO}><IconeDado rotulo="Categoria" className={ICONE_ROTULO} />Categoria</label>
                   <select id="licenca-categoria" value={categoria} onChange={(e) => setCategoria(e.target.value as CategoriaDespesa)} className={CAMPO}>
                     {(['software', 'ia', 'nuvem', 'servicos', 'outros'] as CategoriaDespesa[]).map((c) => (
                       <option key={c} value={c}>{ROTULO_CATEGORIA[c]}</option>
                     ))}
                   </select>
                 </div>
-                <div className="md:col-span-2 xl:col-span-2">
-                  <label htmlFor="licenca-chave" className={ROTULO}><IconeDado rotulo="Chave / ID da assinatura" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Chave / ID da assinatura</label>
+              </div>
+            </div>
+
+            {/* Antes era a 3ª aba: quem cuida, onde administra e observações */}
+            <div className="cartao space-y-2 p-4">
+              <h3 className={TITULO}>Responsável e acesso</h3>
+              <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="lg:col-span-2">
+                  <label htmlFor="licenca-resp" className={ROTULO}><IconeDado rotulo="Responsável interno" className={ICONE_ROTULO} />Responsável interno</label>
+                  <select id="licenca-resp" value={responsavelId} onChange={(e) => setResponsavelId(e.target.value)} className={CAMPO}>
+                    <option value="">Ninguém definido</option>
+                    {employees.filter((e) => e.status !== 'desligado' || e.id === responsavelId).map((e) => (
+                      <option key={e.id} value={e.id}>{e.nome}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="lg:col-span-2">
+                  <label htmlFor="licenca-cc" className={ROTULO}><IconeDado rotulo="Setor" className={ICONE_ROTULO} />Setor que paga</label>
+                  <CampoSugestoes id="licenca-cc" value={centroCusto} onChange={setCentroCusto} sugestoes={departments.map((d) => d.nome)} placeholder="Custo geral de T.I., se vazio" className={CAMPO} />
+                </div>
+                <div className="lg:col-span-2">
+                  <label htmlFor="licenca-painel" className={ROTULO}><IconeDado rotulo="Painel de administração (URL)" className={ICONE_ROTULO} />Painel de administração (URL)</label>
+                  <input id="licenca-painel" type="url" value={urlPainel} onChange={(e) => setUrlPainel(e.target.value)} placeholder="https://admin.microsoft.com" className={CAMPO} />
+                </div>
+                <div className="lg:col-span-2">
+                  <label htmlFor="licenca-chave" className={ROTULO}><IconeDado rotulo="Chave / ID da assinatura" className={ICONE_ROTULO} />Chave / ID da assinatura</label>
                   <input id="licenca-chave" type="text" value={chaveContrato} onChange={(e) => setChaveContrato(e.target.value)} placeholder="Opcional" className={`${CAMPO} font-mono`} />
+                </div>
+                <div className="sm:col-span-2 lg:col-span-4">
+                  <label htmlFor="licenca-obs" className={ROTULO}><IconeDado rotulo="Observações" className={ICONE_ROTULO} />Observações</label>
+                  <textarea id="licenca-obs" rows={2} value={observacoes} onChange={(e) => setObservacoes(e.target.value)} className={`${CAMPO} p-3`} />
                 </div>
               </div>
             </div>
           </div>
-
           {/* Etapa 2 · Quem cobra e como é pago */}
           <div className={painel('pagto')}>
             <div className="cartao space-y-2 p-4">
@@ -714,35 +743,6 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
             </div>
           </div>
 
-          {/* Etapa 3 · Responsável e acesso */}
-          <div className={painel('assentos')}>
-            <div className="cartao space-y-3 p-4">
-              <h3 className={TITULO}>Responsável e acesso</h3>
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                <div>
-                  <label htmlFor="licenca-cc" className={ROTULO}><IconeDado rotulo="Setor" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Setor</label>
-                  <input id="licenca-cc" value={centroCusto} onChange={(e) => setCentroCusto(e.target.value)} className={CAMPO} />
-                </div>
-                <div>
-                  <label htmlFor="licenca-resp" className={ROTULO}><IconeDado rotulo="Responsável interno" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Responsável interno</label>
-                  <select id="licenca-resp" value={responsavelId} onChange={(e) => setResponsavelId(e.target.value)} className={CAMPO}>
-                    <option value="">Ninguém definido</option>
-                    {employees.filter((e) => e.status !== 'desligado').map((e) => (
-                      <option key={e.id} value={e.id}>{e.nome}</option>
-                    ))}
-                  </select>
-                </div>
-                <div className="md:col-span-2">
-                  <label htmlFor="licenca-painel" className={ROTULO}><IconeDado rotulo="Painel de administração (URL)" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Painel de administração (URL)</label>
-                  <input id="licenca-painel" type="url" value={urlPainel} onChange={(e) => setUrlPainel(e.target.value)} placeholder="https://admin.microsoft.com" className={CAMPO} />
-                </div>
-                <div className="md:col-span-2">
-                  <label htmlFor="licenca-obs" className={ROTULO}><IconeDado rotulo="Observações" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Observações</label>
-                  <textarea id="licenca-obs" rows={2} value={observacoes} onChange={(e) => setObservacoes(e.target.value)} className={`${CAMPO} p-3`} />
-                </div>
-              </div>
-            </div>
-          </div>
         </form>
       </Janela>
 
