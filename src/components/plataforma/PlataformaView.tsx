@@ -1225,20 +1225,22 @@ const FichaDaConta: React.FC<{
             </form>
           </div>
         )}
-        {assumindo && (
-          <EscolherQuemAssume
-            empresa={assumindo}
-            onFechar={() => setAssumindo(null)}
-            onFeito={(r) => {
-              setAssumindo(null);
-              if (r.senha && r.email) setSenha({ email: r.email, senha: r.senha });
-              void ler().then(onMudou);
-              if (r.aviso) setErro(r.aviso);
-              else setAviso(`${r.nome} assumiu ${assumindo.nome}.`);
-            }}
-          />
-        )}
       </Janela>
+      {/* Fora da ficha: no caminho, a ficha fica escondida enquanto esta janela está aberta
+          (dentro dela, a janela sumia junto e o botão parecia não fazer nada) */}
+      {assumindo && (
+        <EscolherQuemAssume
+          empresa={assumindo}
+          onFechar={() => setAssumindo(null)}
+          onFeito={(r) => {
+            setAssumindo(null);
+            if (r.senha && r.email) setSenha({ email: r.email, senha: r.senha });
+            void ler().then(onMudou);
+            if (r.aviso) setErro(r.aviso);
+            else setAviso(`${r.nome} assumiu ${assumindo.nome}.`);
+          }}
+        />
+      )}
       {/* Fora da ficha: no caminho, a ficha fica escondida enquanto o pagamento está aberto */}
       {pagando && f && (
         <FormPagamento
