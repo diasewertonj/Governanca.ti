@@ -444,6 +444,9 @@ export const Landing: React.FC = () => {
             <a href="#como-funciona" className="hidden rounded-lg px-3 py-2 text-slate-600 hover:bg-slate-100 hover:text-slate-900 md:inline dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white">
               Como funciona
             </a>
+            <a href="/guia" className="hidden rounded-lg px-3 py-2 text-slate-600 hover:bg-slate-100 hover:text-slate-900 lg:inline dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white">
+              Guia rápido
+            </a>
             <a href="#planos" className="hidden rounded-lg px-3 py-2 text-slate-600 hover:bg-slate-100 hover:text-slate-900 sm:inline dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white">
               Planos
             </a>
