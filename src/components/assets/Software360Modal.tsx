@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext.tsx';
 import { formatCurrency, formatDate } from '../../utils/formatters.ts';
-import { Key, ExternalLink, Pencil, UserPlus, UserMinus, CheckCircle2, AlertCircle, Ban, ChevronRight } from 'lucide-react';
+import { Key, ExternalLink, Pencil, UserPlus, UserMinus, CheckCircle2, AlertCircle, Ban, ChevronRight, Minus, Plus } from 'lucide-react';
+import { CampoMoeda } from '../ui/Campos.tsx';
 import { FaturasSecao } from '../financeiro/FaturasSecao.tsx';
 import { chamadosDoSoftware } from '../../utils/vinculos.ts';
 import { ChamadosVinculados } from '../servicedesk/ChamadosVinculados.tsx';
@@ -132,7 +133,7 @@ export const Software360Modal: React.FC<Software360ModalProps> = ({ softwareId, 
   const [isEditingSeats, setIsEditingSeats] = useState(false);
   const [newTotalSeats, setNewTotalSeats] = useState<number>(0);
   const [motivoAjuste, setMotivoAjuste] = useState('');
-  const [novoValor, setNovoValor] = useState('');
+  const [novoValor, setNovoValor] = useState<number | undefined>(undefined);
   const [erroAjuste, setErroAjuste] = useState<string | null>(null);
   const [salvandoAjuste, setSalvandoAjuste] = useState(false);
   const [eventos, setEventos] = useState<EventoLicenca[]>([]);
@@ -302,13 +303,14 @@ export const Software360Modal: React.FC<Software360ModalProps> = ({ softwareId, 
     setTimeout(() => setFeedbackMsg(null), 3000);
   };
 
-  const formaCobranca = license.formaCobranca || 'propria';
+  // Mesma fonte do custo mostrado na lista e na ficha (licença antiga sem forma gravada, mas paga por contrato, é 'contrato')
+  const formaCobranca = fonte.forma;
   const contratada = formaCobranca === 'contrato' ? quantidadeContratadaDaLicenca(license.id, contratos) : null;
   const nomeQuem = (id?: string) => (id ? employees.find((e) => e.id === id)?.nome || 'Pessoa removida' : 'Sistema');
 
   const abrirAjuste = () => {
     setNewTotalSeats(license.assentosTotais);
-    setNovoValor(String(license.valorMensal ?? 0));
+    setNovoValor(license.valorMensal ?? 0);
     setMotivoAjuste('');
     setErroAjuste(null);
     setIsEditingSeats(true);
@@ -319,16 +321,20 @@ export const Software360Modal: React.FC<Software360ModalProps> = ({ softwareId, 
   const valorDoAssento =
     license.pagamento?.valorAssento ?? (license.assentosTotais > 0 ? (license.valorMensal || 0) / license.assentosTotais : 0);
   const totalPorAssento = (n: number) => Math.round(valorDoAssento * n * 100) / 100;
+  // O valor guardado é do período da cobrança (mensal ou anual): mostrar sempre a unidade
+  const sufixoPeriodo = license.tipoCobranca === 'anual' ? '/ano' : '/mês';
+  const difAssentos = newTotalSeats - license.assentosTotais;
+  const difValor = formaCobranca === 'propria' ? Math.round(((novoValor ?? 0) - (license.valorMensal || 0)) * 100) / 100 : 0;
   const mudarTotalAjuste = (v: number) => {
     setNewTotalSeats(v);
-    if (formaCobranca === 'propria' && porAssentoLic && Number.isFinite(v) && v >= 0) setNovoValor(String(totalPorAssento(v)));
+    if (formaCobranca === 'propria' && porAssentoLic && Number.isFinite(v) && v >= 0) setNovoValor(totalPorAssento(v));
   };
 
   const handleSaveTotalSeats = async () => {
     if (salvandoAjuste) return;
     setErroAjuste(null);
     setSalvandoAjuste(true);
-    const valor = formaCobranca === 'propria' ? Number(novoValor.replace(',', '.')) : undefined;
+    const valor = formaCobranca === 'propria' ? novoValor : undefined;
     const falha = await ajustarAssentosLicenca(license.id, newTotalSeats, valor, motivoAjuste);
     setSalvandoAjuste(false);
     if (falha) return setErroAjuste(falha);
@@ -578,47 +584,71 @@ export const Software360Modal: React.FC<Software360ModalProps> = ({ softwareId, 
                 }}
                 className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-3"
               >
-                <div className="flex flex-wrap items-end gap-3">
+                {/* Ajuste em uma linha: assentos de → para, e o valor no mesmo período da cobrança (mês ou ano) */}
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
                     <label htmlFor={`total-assentos-${license.id}`} className="rotulo">
-                      Novo total de assentos
+                      Total de assentos
                     </label>
-                    <input
-                      id={`total-assentos-${license.id}`}
-                      type="number"
-                      min={license.assentosAlocados}
-                      value={newTotalSeats}
-                      onChange={(e) => mudarTotalAjuste(Number(e.target.value))}
-                      className="campo campo-sm w-28 font-mono"
-                    />
+                    <div className="flex items-center gap-2">
+                      <button type="button" onClick={() => mudarTotalAjuste(Math.max(license.assentosAlocados, newTotalSeats - 1))} disabled={newTotalSeats <= license.assentosAlocados} aria-label="Um assento a menos" className="btn btn-sm btn-secundario !px-2.5">
+                        <Minus />
+                      </button>
+                      <input
+                        id={`total-assentos-${license.id}`}
+                        type="number"
+                        min={license.assentosAlocados}
+                        value={Number.isFinite(newTotalSeats) ? newTotalSeats : ''}
+                        onChange={(e) => mudarTotalAjuste(e.target.value === '' ? NaN : Math.trunc(Number(e.target.value)))}
+                        className="campo campo-sm w-20 text-center font-mono"
+                      />
+                      <button type="button" onClick={() => mudarTotalAjuste((Number.isFinite(newTotalSeats) ? newTotalSeats : license.assentosTotais) + 1)} aria-label="Um assento a mais" className="btn btn-sm btn-secundario !px-2.5">
+                        <Plus />
+                      </button>
+                      <span className="texto-aux">
+                        hoje {license.assentosTotais}
+                        {difAssentos !== 0 && Number.isFinite(difAssentos) && (
+                          <strong className={difAssentos > 0 ? 'text-emerald-700' : 'text-amber-700'}> ({difAssentos > 0 ? '+' : ''}{difAssentos})</strong>
+                        )}
+                      </span>
+                    </div>
+                    <p className="ajuda">Mínimo: os {license.assentosAlocados} em uso.{formaCobranca === 'contrato' && contratada != null ? ` Máximo: o contratado (${contratada}).` : ''}</p>
                   </div>
                   {formaCobranca === 'propria' && (
                     <div>
-                      <label htmlFor={`valor-assentos-${license.id}`} className="rotulo">
-                        {porAssentoLic ? 'Novo total' : 'Valor total'}
-                      </label>
-                      <input
-                        id={`valor-assentos-${license.id}`}
-                        inputMode="decimal"
-                        value={novoValor}
-                        readOnly={porAssentoLic}
-                        onChange={(e) => setNovoValor(e.target.value)}
-                        className={`campo campo-sm w-32 font-mono ${porAssentoLic ? 'bg-slate-50' : ''}`}
-                      />
+                      {porAssentoLic ? (
+                        <>
+                          <p className="rotulo">Valor da licença</p>
+                          <p className="font-mono text-slate-900">
+                            {Number.isFinite(newTotalSeats) ? newTotalSeats : 0} × {formatCurrency(valorDoAssento)} = <strong>{formatCurrency(novoValor ?? 0)}</strong>
+                            {sufixoPeriodo}
+                          </p>
+                          <p className="ajuda">Preço por assento: o valor acompanha os assentos. Para mudar o preço do assento, edite o software.</p>
+                        </>
+                      ) : (
+                        <>
+                          <label htmlFor={`valor-assentos-${license.id}`} className="rotulo">
+                            Valor do plano ({sufixoPeriodo === '/ano' ? 'por ano' : 'por mês'})
+                          </label>
+                          <CampoMoeda id={`valor-assentos-${license.id}`} valor={novoValor} onMudar={setNovoValor} className="campo campo-sm w-40 font-mono" />
+                          <p className="ajuda">Valor fechado: não muda com os assentos. Altere só se o preço do plano mudou.</p>
+                        </>
+                      )}
                     </div>
                   )}
                 </div>
-                {formaCobranca === 'propria' && (
-                  <p className="ajuda">
-                    {porAssentoLic
-                      ? `Preço por assento: ${newTotalSeats} × ${formatCurrency(valorDoAssento)} = ${formatCurrency(totalPorAssento(newTotalSeats))}. Para mudar o valor do assento, edite o software.`
-                      : `Valor fechado (hoje ${formatCurrency(license.valorMensal || 0)}): não muda com os assentos. Altere só se o plano mudou de preço.`}
+                {(difAssentos !== 0 || difValor !== 0) && Number.isFinite(difAssentos) && (
+                  <p className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-700">
+                    De <strong>{license.assentosTotais}</strong> para <strong>{newTotalSeats}</strong> assento(s)
+                    {formaCobranca === 'propria' && (
+                      <>
+                        {' '}· valor de <strong>{formatCurrency(license.valorMensal || 0)}</strong> para <strong>{formatCurrency(novoValor ?? 0)}</strong>
+                        {sufixoPeriodo}
+                        {difValor !== 0 && <span className={difValor > 0 ? 'text-amber-700' : 'text-emerald-700'}> ({difValor > 0 ? '+' : '−'}{formatCurrency(Math.abs(difValor))})</span>}
+                      </>
+                    )}
                   </p>
-                )}
-                {formaCobranca === 'contrato' && contratada != null && (
-                  <p className="ajuda">Não pode passar do contratado ({contratada}). Para mais, faça um aditivo/renovação do contrato ou um pedido de compra.</p>
-                )}
-                <div>
+                )}                <div>
                   <label htmlFor={`motivo-assentos-${license.id}`} className="rotulo">
                     Motivo do ajuste *
                   </label>
@@ -630,7 +660,7 @@ export const Software360Modal: React.FC<Software360ModalProps> = ({ softwareId, 
                     className="campo"
                   />
                 </div>
-                <p className="ajuda">Não pode ser menor que os assentos em uso ({license.assentosAlocados}). Fica registrado no histórico.</p>
+                <p className="ajuda">Fica registrado no histórico.</p>
                 {erroAjuste && (
                   <div role="alert" className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-red-800">
                     <AlertCircle className="ico text-red-600" />
@@ -677,6 +707,7 @@ export const Software360Modal: React.FC<Software360ModalProps> = ({ softwareId, 
                               <span className="font-mono">
                                 {ev.valorAntes != null ? `${formatCurrency(ev.valorAntes)} → ` : ''}
                                 {formatCurrency(ev.valorDepois)}
+                                {sufixoPeriodo}
                               </span>
                             </>
                           )}

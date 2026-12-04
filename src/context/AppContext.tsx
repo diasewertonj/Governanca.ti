@@ -167,6 +167,7 @@ import {
 import { notaDaManutencao } from '../utils/vinculos.ts';
 import type { AguardandoMotivo, AtribuicaoLicenca, DadosResolucao, EventoChamado, EventoLicenca, MotivoCancelamento } from '../types/index.ts';
 import { erroAjusteAssentos, quantidadeContratadaDaLicenca } from '../utils/licencas.ts';
+import { formaCobrancaDe } from '../utils/financeiro.ts';
 import { ehProcesso, erroCancelamento, erroResolucao, passosAReverter, podeCancelar } from '../utils/atendimento.ts';
 import { prazosEfetivos, type PrazosSla } from '../utils/sla.ts';
 import { isoLocal } from '../utils/formatters.ts';
@@ -1844,8 +1845,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
   const ajustarAssentosLicenca: AppContextType['ajustarAssentosLicenca'] = async (id, total, valorMensal, motivo) => {
     const antes = licenses.find((l) => l.id === id);
     if (!antes) return 'Licença não encontrada.';
+    const forma = formaCobrancaDe(antes, contratos);
     const falha = erroAjusteAssentos({
-      licenca: antes,
+      licenca: { ...antes, formaCobranca: forma },
       total,
       valorMensal,
       motivo,
@@ -1854,10 +1856,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
     });
     if (falha) return falha;
     if (total === antes.assentosTotais && (valorMensal == null || valorMensal === antes.valorMensal)) return 'Nada mudou: o total e o valor são os mesmos.';
+    // O banco só grava o valor junto com a mudança de assentos; trocar só o preço é na edição do software
+    if (total === antes.assentosTotais) return 'O total de assentos não mudou. Para trocar só o preço do plano, use Editar software.';
     const depois: SoftwareLicense = {
       ...antes,
       assentosTotais: total,
-      valorMensal: (antes.formaCobranca || 'propria') === 'propria' && valorMensal != null ? valorMensal : antes.valorMensal,
+      valorMensal: forma === 'propria' && valorMensal != null ? valorMensal : antes.valorMensal,
     };
     const erro = await confirmarNoBanco(() => ajustarAssentosLicencaDb(id, total, valorMensal, motivo), 'Ajustar assentos');
     if (erro) return erro;
