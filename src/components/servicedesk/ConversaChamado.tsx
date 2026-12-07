@@ -111,7 +111,7 @@ export const ConversaChamado: React.FC<ConversaChamadoProps> = ({ ticket, podeVe
   };
 
   return (
-    <section aria-labelledby={idTitulo} className="space-y-3">
+    <section aria-labelledby={idTitulo} className={parte === 'conversa' ? 'flex min-h-0 flex-col gap-3 lg:flex-1' : 'space-y-3'}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 id={idTitulo} className="secao-titulo">
           {titulo}
@@ -127,7 +127,7 @@ export const ConversaChamado: React.FC<ConversaChamadoProps> = ({ ticket, podeVe
           {aba === 'notas' ? 'Nenhum passo anotado. Anote abaixo o que foi verificado e feito.' : 'Ainda sem respostas.'}
         </p>
       ) : (
-        <ol ref={rolagem} className={parte === 'conversa' ? 'max-h-[45vh] space-y-3 overflow-y-auto pr-1' : 'space-y-3'}>
+        <ol ref={rolagem} className={parte === 'conversa' ? 'max-h-[45vh] space-y-3 overflow-y-auto pr-1 lg:max-h-none lg:min-h-0 lg:flex-1' : 'space-y-3'}>
           {lista.map((msg) => {
             const minha = msg.autorId === meuId;
             return (

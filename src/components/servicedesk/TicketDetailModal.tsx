@@ -50,7 +50,11 @@ const COR_PRAZO: Record<EstadoSla, string> = {
 import { confirmar } from '../ui/dialogo.tsx';
 import { BotaoVoltar, Caminho, useNivelNavegacao } from '../ui/navegacao.tsx';
 import { useFocoJanela } from '../ui/foco.ts';
-import { CartaoInfo, type TomInfo } from '../ui/CartaoInfo.tsx';
+import { CartaoInfo, COR_ALERTA, assuntoDe, type TomInfo } from '../ui/CartaoInfo.tsx';
+import { Activity, Flag, Tag, type LucideIcon } from 'lucide-react';
+
+/** 07/12: ícone das células da faixa que o rótulo não define (técnico e prazo vêm do assunto) */
+const ICONE_CAMPO: Record<string, LucideIcon> = { Situação: Activity, Prioridade: Flag, Categoria: Tag };
 
 /** 07/12: as duas caixas de escrita do chamado */
 type Caixa = 'passo' | 'resposta';
@@ -624,18 +628,32 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
           <dl
             className={`mt-2 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 max-lg:[&>div:last-child:nth-child(odd)]:col-span-2 ${campos.length === 5 ? 'lg:grid-cols-5' : 'lg:grid-cols-4'}`}
           >
-            {campos.map((c) => (
-              <div key={c.rotulo} className={`min-w-0 px-3 py-2 ${c.tom ? FUNDO_TOM[c.tom] : 'bg-white'}`}>
-                <dt className="text-xs text-slate-500">{c.rotulo}</dt>
-                <dd className="mt-0.5 min-w-0">{c.conteudo}</dd>
-              </div>
-            ))}
+            {campos.map((c) => {
+              // Bolha com o ícone do assunto (técnico azul, prazo índigo…); o alerta pinta a bolha
+              const assunto = assuntoDe(c.rotulo);
+              const Icone = ICONE_CAMPO[c.rotulo] || assunto.icone;
+              return (
+                <div key={c.rotulo} className={`flex min-w-0 items-start gap-2.5 px-3 py-2 ${c.tom ? FUNDO_TOM[c.tom] : 'bg-white'}`}>
+                  <span
+                    className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg text-white"
+                    style={{ background: c.tom ? COR_ALERTA[c.tom] : assunto.cor }}
+                    aria-hidden="true"
+                  >
+                    <Icone className="h-4 w-4" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <dt className="text-xs text-slate-500">{c.rotulo}</dt>
+                    <dd className="mt-0.5 min-w-0">{c.conteudo}</dd>
+                  </span>
+                </div>
+              );
+            })}
           </dl>
         </div>
 
         <div className="sm:min-h-0 sm:flex-1 sm:overflow-y-auto">
           {/* 07/12 (modelo A): o pedido, a solução e o passo a passo em 2/3; vínculos e conversa na lateral (1/3) */}
-          <div className="grid grid-cols-1 items-start gap-0 divide-y divide-slate-200 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:divide-x lg:divide-y-0">
+          <div className="grid grid-cols-1 items-start gap-0 lg:items-stretch divide-y divide-slate-200 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:divide-x lg:divide-y-0">
             <div className="min-w-0 space-y-3 p-4 sm:p-6">
               <div>
                 <h2 id={`chamado-titulo-${ticket.id}`} className="tela-titulo break-words">
@@ -880,7 +898,8 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
             </div>
 
             {/* Lateral: vínculos, anexos e a conversa com quem abriu */}
-            <aside className="min-w-0 space-y-4 p-4 sm:p-6 lg:sticky lg:top-0" aria-label="Vínculos e conversa">
+            {/* A lateral vai até o fim do chamado: vínculos em cima, a conversa ocupa o resto e rola por dentro */}
+            <aside className="flex min-w-0 flex-col gap-4 p-4 sm:p-6" aria-label="Vínculos e conversa">
               <VinculosChamado
                 key={salvamentos}
                 ticket={ticket}
@@ -904,9 +923,12 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
                   </ul>
                 </section>
               )}
-              <div className="space-y-3 border-t border-slate-200 pt-4">
+              {/* No computador, a caixa interna fica solta (absolute): a conversa não estica a página, só preenche a altura */}
+              <div className="border-t border-slate-200 pt-4 lg:relative lg:min-h-80 lg:flex-1 lg:pt-0">
+                <div className="flex flex-col gap-3 lg:absolute lg:inset-x-0 lg:top-4 lg:bottom-0">
                 <ConversaChamado ticket={ticket} parte="conversa" podeVerNotas={isTI} meuId={currentUser?.id} onAbrirAnexo={abrirAnexo} />
-                {!encerrado && caixa('resposta')}
+                {!encerrado && <div className="shrink-0">{caixa('resposta')}</div>}
+                </div>
               </div>
             </aside>
           </div>
