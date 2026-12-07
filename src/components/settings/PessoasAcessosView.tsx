@@ -45,6 +45,7 @@ export const PessoasAcessosView: React.FC<{ abaInicial?: string }> = ({ abaInici
     updateEmployeeRole,
     acessoNexus,
     abrirFicha,
+    empresas,
   } = useApp();
   const ehAdmin = currentRole === 'ti_admin';
 
@@ -69,6 +70,8 @@ export const PessoasAcessosView: React.FC<{ abaInicial?: string }> = ({ abaInici
   const [busca, setBusca] = useState('');
   const [filtro, setFiltro] = useState<Filtro>('todos');
   const [acessoDe, setAcessoDe] = useState<Employee | null>(null);
+  // Login novo de alguém da T.I. numa conta com várias empresas: já pergunta quais ele também atende
+  const [aposCriar, setAposCriar] = useState(false);
   const [gerandoPara, setGerandoPara] = useState<string | null>(null);
   const [senha, setSenha] = useState<{ nome: string; email: string; senha: string } | { erro: string } | null>(null);
   const [aviso, setAviso] = useState<{ texto: string; erro?: boolean } | null>(null);
@@ -147,6 +150,11 @@ export const PessoasAcessosView: React.FC<{ abaInicial?: string }> = ({ abaInici
     if ('erro' in r && !criar && /ainda não tem acesso/i.test(r.erro)) r = await acessoNexus(emp.id, 'criar');
     setGerandoPara(null);
     setSenha('erro' in r ? { erro: r.erro } : { nome: emp.nome, ...r });
+    const papel = papeisPendentes[emp.id] ?? papelAtual(emp);
+    if (criar && !('erro' in r) && souAdminDaConta && empresas.length > 1 && (papel === 'ti_admin' || papel === 'ti_suporte')) {
+      setAposCriar(true);
+      setAcessoDe(emp);
+    }
   };
 
   // ---------------- Setores ----------------
@@ -342,7 +350,10 @@ export const PessoasAcessosView: React.FC<{ abaInicial?: string }> = ({ abaInici
                         {souAdminDaConta && (
                           <td data-label="Outras empresas" className="num whitespace-nowrap">
                             {emp.temLogin ? (
-                              <button type="button" onClick={() => setAcessoDe(emp)} className="btn btn-sm btn-secundario">
+                              <button type="button" onClick={() => {
+                                setAposCriar(false);
+                                setAcessoDe(emp);
+                              }} className="btn btn-sm btn-secundario">
                                 <Building2 />
                                 Acesso a empresas
                               </button>
@@ -448,8 +459,24 @@ export const PessoasAcessosView: React.FC<{ abaInicial?: string }> = ({ abaInici
       {abaAtiva === 'equipe' && <EquipeAcessos />}
 
       {acessoDe && (
-        <Janela titulo={`Acesso a empresas · ${acessoDe.nome}`} subtitulo="Empresas da conta em que a pessoa entra com o mesmo login" icone={<Building2 />} onFechar={() => setAcessoDe(null)}>
+        <Janela
+          titulo={aposCriar ? `Quais empresas ${acessoDe.nome} também atende?` : `Acesso a empresas · ${acessoDe.nome}`}
+          subtitulo={
+            aposCriar
+              ? 'Login criado. Escolha as outras empresas da conta e o perfil em cada uma; dá para mudar depois em "Acesso a empresas". A senha provisória continua na tela ao fechar.'
+              : 'Empresas da conta em que a pessoa entra com o mesmo login'
+          }
+          icone={<Building2 />}
+          onFechar={() => setAcessoDe(null)}
+        >
           <AcessoOutrasEmpresas colaboradorId={acessoDe.id} nome={acessoDe.nome} semTitulo />
+          {aposCriar && (
+            <div className="mt-4 flex justify-end">
+              <button type="button" onClick={() => setAcessoDe(null)} className="btn btn-sm btn-secundario">
+                Concluir
+              </button>
+            </div>
+          )}
         </Janela>
       )}
 
