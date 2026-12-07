@@ -17,7 +17,7 @@ import { useRecursos } from '../../context/RecursosContext.tsx';
 import { VencimentosView } from '../financeiro/FinanceiroViews.tsx';
 import { entregaDeDesligado, termoAberto, termoContestadoAberto } from '../../utils/termos.ts';
 import { IndicadoresAtendimento } from './IndicadoresAtendimento.tsx';
-import { CabecalhoTela, Vazio } from '../ui/Tela.tsx';
+import { Vazio } from '../ui/Tela.tsx';
 import { ArrowLeftRight, ArrowRight, Bell, CheckCircle2, ChevronRight, FileSignature, Laptop, LifeBuoy, Plus, ShoppingCart, UserCheck, UserX, type LucideIcon } from 'lucide-react';
 
 interface DashboardViewProps {
@@ -242,24 +242,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onAbri
     { rotulo: 'Equipamentos em uso', valor: `${assetsInUse}/${totalAssets}`, detalhe: `${assetsAvailable} em estoque · ${assentosTotais - assentosUsados} assentos livres`, cor: '#ea580c', icone: Laptop, vista: 'assets' },
   ];
 
-  const hoje = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
   // Fila de hoje: críticos, depois sem responsável, depois os mais antigos
   const peso = (t: (typeof tickets)[number]) => (t.prioridade === 'critica' ? 0 : !t.tecnicoResponsavelId ? 1 : 2);
   const fila = [...abertos].sort((a, b) => peso(a) - peso(b) || new Date(a.dataCriacao).getTime() - new Date(b.dataCriacao).getTime()).slice(0, 6);
 
   return (
     <div className="space-y-4">
-      <CabecalhoTela
-        titulo="Início"
-        subtitulo={hoje.charAt(0).toUpperCase() + hoje.slice(1)}
-        acoes={
-          onAbrirChamado && (
-            <button type="button" onClick={onAbrirChamado} className="btn btn-primario">
-              <Plus aria-hidden="true" /> Abrir chamado
-            </button>
-          )
-        }
-      />
+      {/* 07/12: sem a barra de título; a data fica no topo do sistema */}
 
       {/* Indicadores compactos: cada um leva à tela do assunto */}
       <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
