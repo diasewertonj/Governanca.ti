@@ -4,6 +4,8 @@ import type { TicketPriority } from '../../types/index.ts';
 import { rotuloPrioridade } from '../../utils/formatters.ts';
 import { HORA_FIM, HORA_INICIO, MINUTOS_DIA_UTIL, PRAZOS_PADRAO, prazosEfetivos, type PrazosSla } from '../../utils/sla.ts';
 import { useRegistrarPendencias } from '../../hooks/usePendencias.ts';
+import { Timer } from 'lucide-react';
+import { COR_ASSUNTO, TituloSecao } from '../ui/CartaoInfo.tsx';
 
 const PRIORIDADES: TicketPriority[] = ['critica', 'alta', 'media', 'baixa'];
 
@@ -76,7 +78,9 @@ export const PrazosSettings: React.FC = () => {
   return (
     <div className="cartao p-4 space-y-4">
       <div>
-        <h3 className="secao-titulo">Prazos de atendimento</h3>
+        <TituloSecao icone={Timer} cor={COR_ASSUNTO.prazo}>
+          Prazos de atendimento
+        </TituloSecao>
         <p className="ajuda">
           Em horas úteis: segunda a sexta, das {HORA_INICIO}h às {HORA_FIM}h ({MINUTOS_DIA_UTIL / 60} horas = 1 dia útil). "Aguardando"
           pausa o prazo de solução. Valem para chamados de suporte.

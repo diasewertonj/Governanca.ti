@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Plus } from 'lucide-react';
+import { ListChecks, Plus } from 'lucide-react';
+import { COR_ASSUNTO, TituloSecao } from '../ui/CartaoInfo.tsx';
 import { useApp } from '../../context/AppContext.tsx';
 import type { CatalogoItem, TipoCatalogo } from '../../types/index.ts';
 import { normalizar } from '../../utils/processos.ts';
@@ -72,7 +73,9 @@ export const CatalogoSettings: React.FC = () => {
     <div className="cartao">
       <div className="p-4 space-y-4">
         <div className="border-b border-slate-100 pb-3">
-          <h3 className="secao-titulo">Catálogo de admissão</h3>
+          <TituloSecao icone={ListChecks} cor={COR_ASSUNTO.pessoa}>
+            Catálogo de admissão
+          </TituloSecao>
           <p className="ajuda">
             O que o RH pode pedir e o que o checklist sugere. Itens <strong>sugeridos</strong> já vêm marcados; nada é
             obrigatório. Para tirar um item de uso, desmarque <strong>ativo</strong> (o histórico é mantido).
