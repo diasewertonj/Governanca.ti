@@ -1,8 +1,13 @@
 /* Material de apoio · estilo do texto (editor e visualização) */
-.material-texto { font-size: 16px; line-height: 1.65; color: #374151; }
-.material-texto h2 { font-size: 20px; margin: 22px 0 8px; font-weight: 700; color: #111827; }
+/* Cores pelas variáveis do tema (o tema escuro troca os slate), nunca cor fixa */
+.material-texto { font-size: 16px; line-height: 1.65; color: var(--color-slate-700); }
+.material-texto h2 { font-size: 20px; margin: 22px 0 8px; font-weight: 700; color: var(--color-slate-900); }
 .material-texto p { margin: 0 0 12px; }
-.material-texto ul, .material-texto ol { padding-left: 22px; margin: 0 0 12px; }
+/* O reset do Tailwind tira as bolinhas e os números: devolvo aqui */
+.material-texto ul { list-style: disc outside; padding-left: 22px; margin: 0 0 12px; }
+.material-texto ol { list-style: decimal outside; padding-left: 22px; margin: 0 0 12px; }
+.material-texto li { display: list-item; margin: 2px 0; }
+.material-texto li > p { margin: 0; }
 .material-texto img { max-width: 100%; border-radius: 8px; margin: 12px 0; display: block; }
 .material-texto p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);
