@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Paperclip } from 'lucide-react';
 import type { Ticket } from '../../types/index.ts';
 import { NomePessoa } from './NomeFicha.tsx';
@@ -58,18 +58,31 @@ interface ConversaChamadoProps {
   onAbrirAnexo?: (caminhoOuUrl: string) => void;
   /** Seção 49: avisa a aba aberta (a caixa de escrita segue a aba) */
   onMudarAba?: (aba: 'conversa' | 'notas' | 'historico') => void;
+  /**
+   * 07/12 (modelo A): "trabalho" = passo a passo (T.I.) e histórico, no corpo;
+   * "conversa" = só a conversa com quem abriu, na lateral. Sem parte: tudo em abas.
+   */
+  parte?: 'trabalho' | 'conversa';
 }
 
 /**
  * Atendimento: a conversa com quem abriu e, para a T.I., as notas internas em
  * aba separada. A descrição não se repete aqui (fica em "Problema relatado").
  */
-export const ConversaChamado: React.FC<ConversaChamadoProps> = ({ ticket, podeVerNotas, meuId, abaInicial, onAbrirAnexo, onMudarAba }) => {
-  const [aba, setAba] = useState<AbaAtendimento>(podeVerNotas && abaInicial === 'notas' ? 'notas' : 'conversa');
+export const ConversaChamado: React.FC<ConversaChamadoProps> = ({ ticket, podeVerNotas, meuId, abaInicial, onAbrirAnexo, onMudarAba, parte }) => {
+  const [abaEscolhida, setAba] = useState<AbaAtendimento>(
+    parte === 'conversa' ? 'conversa' : parte === 'trabalho' ? (podeVerNotas ? 'notas' : 'historico') : podeVerNotas && abaInicial === 'notas' ? 'notas' : 'conversa'
+  );
+  const aba: AbaAtendimento = parte === 'conversa' ? 'conversa' : parte === 'trabalho' && abaEscolhida === 'conversa' ? 'historico' : abaEscolhida;
   const todas = mensagensDaConversa(ticket, podeVerNotas);
   const conversa = todas.filter((m) => !m.ehNotaInterna);
   const notas = todas.filter((m) => m.ehNotaInterna);
   const lista = aba === 'notas' ? notas : conversa;
+  // 07/12: na lateral, a conversa rola sozinha (a caixa de resposta fica parada) e abre na última mensagem
+  const rolagem = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    if (parte === 'conversa' && rolagem.current) rolagem.current.scrollTop = rolagem.current.scrollHeight;
+  }, [parte, lista.length]);
   // Seção 49: para a T.I. o passo a passo (notas internas) vem primeiro; a conversa fica ao lado.
   // Admissão/desligamento: quem conversa com a T.I. é o RH; chamado: a pessoa que abriu.
   const primeiroNome = ticket.solicitanteNome?.trim().split(/\s+/)[0];
@@ -82,21 +95,28 @@ export const ConversaChamado: React.FC<ConversaChamadoProps> = ({ ticket, podeVe
         : 'Conversa';
   const itensAbas: ItemAba<AbaAtendimento>[] = [
     ...(podeVerNotas ? [{ id: 'notas' as const, rotulo: 'Passo a passo', contador: notas.length }] : []),
-    { id: 'conversa', rotulo: rotuloConversa, contador: conversa.length },
+    ...(parte === 'trabalho' ? [] : [{ id: 'conversa' as const, rotulo: rotuloConversa, contador: conversa.length }]),
     { id: 'historico', rotulo: 'Histórico' },
   ];
+  const titulo =
+    parte === 'conversa'
+      ? `${rotuloConversa}${conversa.length ? ` (${conversa.length})` : ''}`
+      : parte === 'trabalho' && !podeVerNotas
+        ? 'Histórico'
+        : 'Atendimento';
+  const idTitulo = `atendimento-${ticket.id}-${parte || 'tudo'}`;
   const mudarAba = (a: AbaAtendimento) => {
     setAba(a);
     onMudarAba?.(a);
   };
 
   return (
-    <section aria-labelledby={`atendimento-${ticket.id}`} className="space-y-3">
+    <section aria-labelledby={idTitulo} className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 id={`atendimento-${ticket.id}`} className="secao-titulo">
-          Atendimento
+        <h3 id={idTitulo} className="secao-titulo">
+          {titulo}
         </h3>
-        <Abas<AbaAtendimento> rotulo="Atendimento" ativa={aba} onMudar={mudarAba} itens={itensAbas} />
+        {parte !== 'conversa' && itensAbas.length > 1 && <Abas<AbaAtendimento> rotulo={titulo} ativa={aba} onMudar={mudarAba} itens={itensAbas} />}
       </div>
 
       {/* Fase 10: histórico automático de cada mudança */}
@@ -107,7 +127,7 @@ export const ConversaChamado: React.FC<ConversaChamadoProps> = ({ ticket, podeVe
           {aba === 'notas' ? 'Nenhum passo anotado. Anote abaixo o que foi verificado e feito.' : 'Ainda sem respostas.'}
         </p>
       ) : (
-        <ol className="space-y-3">
+        <ol ref={rolagem} className={parte === 'conversa' ? 'max-h-[45vh] space-y-3 overflow-y-auto pr-1' : 'space-y-3'}>
           {lista.map((msg) => {
             const minha = msg.autorId === meuId;
             return (

@@ -6,6 +6,7 @@ import React, { useState } from 'react';
 import { ClipboardCheck } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import { pendenciasDeCadastro } from '../../utils/pendenciasCadastro.ts';
+import { assuntoDe } from '../ui/CartaoInfo.tsx';
 
 const MOSTRAR = 5;
 
@@ -36,8 +37,20 @@ export const CompletarCadastros: React.FC<{ naTela?: boolean }> = ({ naTela }) =
           const lista = todos ? g.itens : g.itens.slice(0, MOSTRAR);
           return (
             <div key={g.grupo} className="rounded-lg border border-slate-200 p-3 space-y-1">
-              <p className="font-semibold text-slate-900">
-                {g.grupo} <span className="num text-slate-500">({g.itens.length})</span>
+              <p className="flex items-center gap-2 font-semibold text-slate-900">
+                {(() => {
+                  // 07/12: bolha com o ícone do assunto (mesmo padrão dos cartões do sistema)
+                  const a = assuntoDe(g.grupo);
+                  const Icone = a.icone;
+                  return (
+                    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-white" style={{ background: a.cor }} aria-hidden="true">
+                      <Icone className="h-4 w-4" />
+                    </span>
+                  );
+                })()}
+                <span>
+                  {g.grupo} <span className="num text-slate-500">({g.itens.length})</span>
+                </span>
               </p>
               <p className="texto-aux">{g.acao}</p>
               <ul className="space-y-0.5">

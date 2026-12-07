@@ -21,7 +21,7 @@ import { CATEGORIAS_CHAMADO, chamadoEncerrado, podeCancelar, rotuloSituacao, ROT
 import type { AguardandoMotivo } from '../../types/index.ts';
 import { ConversaChamado } from './ConversaChamado.tsx';
 import { mensagensDaConversa } from '../../utils/conversa.ts';
-import { RASCUNHO_VAZIO, ROTULO_VINCULO, mudancasVinculos, podeAbrirFicha, type RascunhoVinculos } from '../../utils/vinculos.ts';
+import { RASCUNHO_VAZIO, ROTULO_VINCULO, mudancasVinculos, type RascunhoVinculos } from '../../utils/vinculos.ts';
 import { tempoRelativo } from '../../utils/notificacoes.ts';
 import { NomePessoa } from './NomeFicha.tsx';
 import {
@@ -33,7 +33,6 @@ import {
   FileCheck,
   MoreHorizontal,
   Printer,
-  UserCheck,
   UserPlus,
   ShieldCheck,
   Paperclip,
@@ -51,7 +50,10 @@ const COR_PRAZO: Record<EstadoSla, string> = {
 import { confirmar } from '../ui/dialogo.tsx';
 import { BotaoVoltar, Caminho, useNivelNavegacao } from '../ui/navegacao.tsx';
 import { useFocoJanela } from '../ui/foco.ts';
-import { CartaoInfo, GradeInfo } from '../ui/CartaoInfo.tsx';
+import { CartaoInfo, type TomInfo } from '../ui/CartaoInfo.tsx';
+
+/** 07/12: as duas caixas de escrita do chamado */
+type Caixa = 'passo' | 'resposta';
 
 /** Seção 49: ícone e cor de cada cartão do topo (alerta manda na cor) */
 
@@ -71,7 +73,6 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
     processoItens,
     addTicketMessage,
     salvarAlteracoesChamado,
-    abrirFicha,
     concluirOffboarding,
     licenses,
     eventosSla,
@@ -80,12 +81,11 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
     settings,
   } = useApp();
 
-  const [newMessageText, setNewMessageText] = useState('');
-  // T.I.: a caixa ao lado é, por padrão, o caderno de anotações do atendimento (nota interna)
-  // Seção 49: a caixa segue a aba aberta (Passo a passo = nota interna; Conversa = resposta)
-  const [modoResposta, setModoResposta] = useState<'passo' | 'resposta' | null>(null);
-  const [anexosNovos, setAnexosNovos] = useState<File[]>([]);
-  const [enviando, setEnviando] = useState(false);
+  // 07/12 (modelo A): duas caixas de escrita, cada uma com o seu texto e os seus anexos
+  // (passo a passo da T.I. à esquerda; conversa com o solicitante na lateral)
+  const [textos, setTextos] = useState<Record<Caixa, string>>({ passo: '', resposta: '' });
+  const [anexosNovos, setAnexosNovos] = useState<Record<Caixa, File[]>>({ passo: [], resposta: [] });
+  const [enviando, setEnviando] = useState<Caixa | null>(null);
   const [erroArquivo, setErroArquivo] = useState<string | null>(null);
   const [concluindoOffboarding, setConcluindoOffboarding] = useState(false);
   const [resumoOffboarding, setResumoOffboarding] = useState<string | null>(null);
@@ -261,8 +261,7 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
   const usaChecklistLegado =
     ticket.tipo === 'offboarding' && !temChecklistGuiado && (ticket.offboarding?.checklist.length || 0) > 0;
 
-  const isInternalNote = isTI && (modoResposta ?? 'passo') === 'passo';
-  const escolherArquivos = (lista: FileList | null) => {
+  const escolherArquivos = (caixa: Caixa, lista: FileList | null) => {
     if (!lista) return;
     const validos: File[] = [];
     const erros: string[] = [];
@@ -272,27 +271,29 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
       else validos.push(arq);
     }
     setErroArquivo(erros.length ? erros.join(' ') : null);
-    setAnexosNovos((a) => [...a, ...validos]);
+    setAnexosNovos((a) => ({ ...a, [caixa]: [...a[caixa], ...validos] }));
   };
-  const handleSendMessage = async (e: React.FormEvent) => {
+  const enviarMensagem = async (caixa: Caixa, e: React.FormEvent) => {
     e.preventDefault();
-    if ((!newMessageText.trim() && anexosNovos.length === 0) || enviando) return;
-    setEnviando(true);
+    const texto = textos[caixa].trim();
+    const arquivos = anexosNovos[caixa];
+    if ((!texto && arquivos.length === 0) || enviando) return;
+    setEnviando(caixa);
     const enviados: TicketAttachment[] = [];
-    for (const arq of anexosNovos) {
+    for (const arq of arquivos) {
       try {
         enviados.push(await enviarAnexoDb(arq, currentUser?.id));
       } catch (err) {
         setErroArquivo(`Não foi possível enviar "${arq.name}": ${mensagemDeErro(err)}.`);
         await removerArquivosDb(enviados.flatMap((x) => (x.caminho ? [x.caminho] : []))).catch(() => undefined);
-        setEnviando(false);
+        setEnviando(null);
         return;
       }
     }
-    addTicketMessage(ticket.id, newMessageText.trim() || (enviados.length === 1 ? 'Anexo' : 'Anexos'), isInternalNote, enviados.length ? enviados : undefined);
-    setNewMessageText('');
-    setAnexosNovos([]);
-    setEnviando(false);
+    addTicketMessage(ticket.id, texto || (enviados.length === 1 ? 'Anexo' : 'Anexos'), caixa === 'passo', enviados.length ? enviados : undefined);
+    setTextos((t) => ({ ...t, [caixa]: '' }));
+    setAnexosNovos((a) => ({ ...a, [caixa]: [] }));
+    setEnviando(null);
   };
 
   const handleStatusChange = (newStatus: TicketStatus) => setRascStatus(newStatus);
@@ -311,13 +312,7 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
   // Cabeçalho (modelo A): faixa de 4 informações, cada uma num lugar só
   const sla = situacaoSla(ticket, eventosSla[ticket.id] || [], prazosSla);
   const souSolicitante = ticket.solicitanteId === currentUser?.id;
-  const ativoDoChamado = assets.find((a) => a.id === ticket.ativoId);
-  const softwareDoChamado = licenses.find((l) => l.id === ticket.softwareId);
-  const nomeSoftware = softwareDoChamado?.nome || ticket.softwareNome;
   const meuId = currentUser?.id;
-  const podeAbrirAtivo =
-    !!ativoDoChamado && podeAbrirFicha(currentRole, 'ativo', { meuId, custodianteId: ativoDoChamado.custodianteId });
-  const podeAbrirSoftware = !!softwareDoChamado && podeAbrirFicha(currentRole, 'software', { meuId });
   // Assumir grava na hora; com troca de técnico pendente, vale o rascunho
   const podeAssumir = isTI && !encerrado && !tecnicoExibido && rascTecnico === null && !!meuId;
   const assumir = () => meuId && salvarAlteracoesChamado(ticket.id, { tecnicoId: meuId });
@@ -355,174 +350,173 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
   const todosAnexos = [...(ticket.anexos || []), ...mensagensVisiveis.flatMap((m) => m.anexos || [])];
   const chamadosDoSolicitante = tickets.filter((t) => t.solicitanteId === ticket.solicitanteId).length;
   const equipamentosDoSolicitante = assets.filter((a) => a.custodianteId === ticket.solicitanteId && a.status === 'em_uso').length;
-  // Seção 49: a célula ganha a cor do alerta (prazo estourado, ninguém atendendo)
-  const celulas: { rotulo: string; conteudo: React.ReactNode; tom?: 'problema' | 'atencao' | 'ok' }[] = [];
-  if (!souSolicitante) {
-    celulas.push({
-      rotulo: 'Solicitante',
-      conteudo: (
-        <>
-          <NomePessoa id={ticket.solicitanteId} nome={ticket.solicitanteNome} title={ticket.solicitanteEmail} />
-          {ticket.solicitanteSetorNome && <span className="block text-xs text-slate-500">{ticket.solicitanteSetorNome}</span>}
-          {isTI && ticket.tipo === 'suporte' && (
-            <span className="block text-xs text-slate-500">
-              {chamadosDoSolicitante} chamado(s) · {equipamentosDoSolicitante} equipamento(s) com ele(a)
-            </span>
+  // 07/12 (modelo A): faixa de campos — situação, prioridade, técnico, prazo e categoria numa linha.
+  // As ações da T.I. ficam no próprio campo (trocar situação, assumir, transferir).
+  const editavel = isTI && !encerrado;
+  const tomPrazo: TomInfo | undefined =
+    !isTI || !sla ? undefined
+      : sla.solucao.estado === 'atrasado' || sla.solucao.estado === 'fora_do_prazo' ? 'problema'
+        : sla.solucao.estado === 'vence_logo' ? 'atencao'
+          : sla.solucao.estado === 'cumprido' ? 'ok' : undefined;
+  const FUNDO_TOM: Record<TomInfo, string> = { problema: 'bg-red-50', atencao: 'bg-amber-50', ok: 'bg-emerald-50' };
+  const campos: { rotulo: string; conteudo: React.ReactNode; tom?: TomInfo }[] = [
+    {
+      rotulo: 'Situação',
+      conteudo: editavel ? (
+        <span className="flex flex-col gap-1">
+          <select aria-label="Situação" value={statusExibido} onChange={(e) => handleStatusChange(e.target.value as TicketStatus)} className="campo campo-sm">
+            <option value="aberto">Aberto (na fila)</option>
+            <option value="em_andamento">Em atendimento</option>
+            <option value="aguardando_terceiro">Aguardando</option>
+          </select>
+          {statusExibido === 'aguardando_terceiro' && (
+            <select
+              aria-label="Motivo da espera"
+              value={rascAguardando ?? (ticket.aguardandoMotivo || '')}
+              onChange={(e) => setRascAguardando(e.target.value as AguardandoMotivo | '')}
+              className="campo campo-sm"
+            >
+              <option value="">Motivo da espera</option>
+              <option value="peca">Peça</option>
+              <option value="fornecedor">Fornecedor</option>
+              <option value="solicitante">Resposta do solicitante</option>
+            </select>
           )}
-        </>
-      ),
-    });
-  }
-  celulas.push({
-    rotulo: 'Técnico',
-    tom: podeAssumir ? 'atencao' : undefined,
-    conteudo: tecnicoExibido ? (
-      <>
-        {rascTecnico !== null ? (
-          <span className="font-semibold text-slate-900">{nomeTecnico(tecnicoExibido)}</span>
-        ) : (
-          <NomePessoa id={ticket.tecnicoResponsavelId} nome={ticket.tecnicoResponsavelNome || nomeTecnico(tecnicoExibido)} />
-        )}
-        {rascTecnico !== null && <span className="block text-xs text-slate-500">ao salvar</span>}
-      </>
-    ) : podeAssumir ? (
-      <span className="flex flex-wrap items-center gap-x-2">
-        <span className="font-semibold">Ninguém ainda</span>
-        <button type="button" onClick={assumir} className="link font-semibold">
-          Assumir para mim
-        </button>
-      </span>
-    ) : (
-      <span className="text-slate-600">{encerrado ? 'Sem técnico' : 'Aguardando técnico'}</span>
-    ),
-  });
-  if (sla && textoPrazo) {
-    celulas.push({
-      rotulo: isTI ? 'Prazo' : 'Previsão',
-      tom: !isTI ? undefined : sla.solucao.estado === 'atrasado' || sla.solucao.estado === 'fora_do_prazo' ? 'problema' : sla.solucao.estado === 'vence_logo' ? 'atencao' : sla.solucao.estado === 'cumprido' ? 'ok' : undefined,
-      conteudo: (
-        <span
-          title={
-            isTI
-              ? `1ª resposta ${sla.resposta.respondidaEm ? (sla.resposta.atrasada ? 'fora do prazo' : 'no prazo') : `até ${formatDateTime(sla.resposta.vence.toISOString())}`} · horário comercial; aguardando pausa o prazo`
-              : 'Horário comercial'
-          }
-        >
-          <span className={`font-semibold ${isTI ? COR_PRAZO[sla.solucao.estado] : 'text-slate-900'}`}>{textoPrazo}</span>
-          {isTI && <span className="block text-xs text-slate-500">{formatDateTime(sla.solucao.vence.toISOString())}</span>}
-          {!isTI && textoPrazo !== 'resolvido' && <span className="block text-xs text-slate-500">resposta prevista</span>}
         </span>
-      ),
-    });
-  }
-  if (ativoDoChamado || nomeSoftware) {
-    const linhaSoftware = nomeSoftware &&
-      (podeAbrirSoftware ? (
-        <button type="button" onClick={() => abrirFicha({ tipo: 'software', id: softwareDoChamado!.id })} className="link text-left">
-          {nomeSoftware}
-        </button>
       ) : (
-        <span className="font-semibold text-slate-900">{nomeSoftware}</span>
-      ));
-    celulas.push({
-      rotulo: 'Item',
-      conteudo: ativoDoChamado ? (
-        <>
-          {podeAbrirAtivo ? (
-            <button type="button" onClick={() => abrirFicha({ tipo: 'ativo', id: ativoDoChamado.id })} className="link text-left font-mono">
-              {ativoDoChamado.tag}
+        <span className={SELO_STATUS_CHAMADO[ticket.status]}>{rotuloSituacao(ticket)}</span>
+      ),
+    },
+    { rotulo: 'Prioridade', conteudo: <span className={SELO_PRIORIDADE_CHAMADO[ticket.prioridade]}>{rotuloPrioridade(ticket.prioridade)}</span> },
+    {
+      rotulo: 'Técnico',
+      tom: podeAssumir ? 'atencao' : undefined,
+      conteudo: podeAssumir ? (
+        <span className="flex flex-wrap items-center gap-x-2">
+          <span className="font-semibold">Ninguém ainda</span>
+          <button type="button" onClick={assumir} className="link font-semibold">
+            Assumir para mim
+          </button>
+        </span>
+      ) : editavel && (transferindo || rascTecnico !== null) ? (
+        <span className="flex flex-col gap-1">
+          <select aria-label="Transferir para" value={tecnicoExibido} onChange={(e) => handleTechnicianChange(e.target.value)} className="campo campo-sm">
+            <option value="">Sem técnico</option>
+            {tecnicosTI.map((tech) => (
+              <option key={tech.id} value={tech.id}>
+                {tech.nome}
+              </option>
+            ))}
+          </select>
+          {rascTecnico !== null && <span className="text-xs text-slate-500">muda ao salvar</span>}
+        </span>
+      ) : tecnicoExibido ? (
+        <span className="block">
+          <NomePessoa id={ticket.tecnicoResponsavelId} nome={ticket.tecnicoResponsavelNome || nomeTecnico(tecnicoExibido)} />
+          {editavel && (
+            <button type="button" onClick={() => setTransferindo(true)} className="link block text-xs">
+              Transferir
             </button>
-          ) : (
-            <span className="font-mono font-semibold text-slate-900">{ativoDoChamado.tag}</span>
           )}
-          <span className="block truncate text-xs text-slate-500" title={ativoDoChamado.nome}>
-            {ativoDoChamado.nome}
-            {nomeSoftware && ` · ${nomeSoftware}`}
-          </span>
-        </>
+        </span>
       ) : (
-        linhaSoftware
+        <span className="text-slate-600">{encerrado ? 'Sem técnico' : 'Aguardando técnico'}</span>
       ),
-    });
-  }
-  
-  // Seção 49 (modelo C): o trabalho em primeiro plano. Para a T.I., o passo a passo (nota interna)
-  // é a aba e a caixa padrão; anexar e fechar com solução ficam na mesma linha da caixa.
-  const podeFecharAqui = isTI && !encerrado && ticket.tipo === 'suporte';
-  const atendimento = (
-    <div className="flex min-w-0 flex-col gap-4">
-      <ConversaChamado
-        ticket={ticket}
-        podeVerNotas={isTI}
-        meuId={currentUser?.id}
-        abaInicial={isTI ? 'notas' : 'conversa'}
-        onAbrirAnexo={abrirAnexo}
-        onMudarAba={(a) => a !== 'historico' && setModoResposta(a === 'notas' ? 'passo' : 'resposta')}
-      />
+    },
+    ...(sla && textoPrazo
+      ? [
+          {
+            rotulo: isTI ? 'Prazo' : 'Previsão',
+            tom: tomPrazo,
+            conteudo: (
+              <span
+                title={
+                  isTI
+                    ? `1ª resposta ${sla.resposta.respondidaEm ? (sla.resposta.atrasada ? 'fora do prazo' : 'no prazo') : `até ${formatDateTime(sla.resposta.vence.toISOString())}`} · horário comercial; aguardando pausa o prazo`
+                    : 'Horário comercial'
+                }
+              >
+                <span className={`font-semibold ${isTI ? COR_PRAZO[sla.solucao.estado] : 'text-slate-900'}`}>{textoPrazo}</span>
+                {isTI && <span className="block text-xs text-slate-500">{formatDateTime(sla.solucao.vence.toISOString())}</span>}
+                {!isTI && textoPrazo !== 'resolvido' && <span className="block text-xs text-slate-500">resposta prevista</span>}
+              </span>
+            ),
+          },
+        ]
+      : []),
+    { rotulo: 'Categoria', conteudo: <span className="break-words text-slate-900">{ticket.categoria}</span> },
+  ];
 
-      {encerrado ? (
-        <p className="ajuda border-t border-slate-200 pt-4">
-          {ticket.tipo === 'suporte' ? 'Chamado' : 'Processo'} {ticket.status === 'cancelado' ? 'cancelado' : 'encerrado'}: o atendimento fica registrado como está.
-          {ticket.tipo !== 'suporte' && ' Se faltou algo, abra um chamado novo.'}
-        </p>
-      ) : (
-        <form onSubmit={handleSendMessage} className="space-y-2 rounded-xl border border-slate-200 p-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <label htmlFor={`resposta-${ticket.id}`} className="rotulo !mb-0 flex items-center gap-1.5">
-              {isInternalNote ? (
-                <>
-                  <Lock className="ico-sm" aria-hidden="true" /> Anotar passo <span className="texto-aux font-normal">· só a T.I. vê</span>
-                </>
-              ) : (
-                isTI ? 'Responder ao solicitante' : 'Responder'
-              )}
-            </label>
-            {isTI && (
-              <button type="button" onClick={() => setModoResposta(isInternalNote ? 'resposta' : 'passo')} className="btn btn-sm btn-discreto">
-                {isInternalNote ? 'Responder ao solicitante' : 'Anotar passo interno'}
-              </button>
-            )}
-          </div>
-          <textarea
-            id={`resposta-${ticket.id}`}
-            rows={3}
-            value={newMessageText}
-            onChange={(e) => setNewMessageText(e.target.value)}
-            placeholder={isInternalNote ? 'O que foi verificado, testado ou feito…' : 'Escreva uma resposta…'}
-            className="campo"
-          />
-          {anexosNovos.length > 0 && (
-            <div className="flex flex-wrap gap-2">
-              {anexosNovos.map((arq, i) => (
-                <span key={`${arq.name}-${i}`} className="selo selo-neutro">
-                  <Paperclip aria-hidden="true" /> {arq.name}
-                  <button type="button" aria-label={`Tirar ${arq.name}`} onClick={() => setAnexosNovos((l) => l.filter((_, j) => j !== i))} className="ml-1">
-                    <X className="ico-sm" aria-hidden="true" />
-                  </button>
-                </span>
-              ))}
-            </div>
+  const podeFecharAqui = isTI && !encerrado && ticket.tipo === 'suporte';
+  const rotuloResposta = !isTI ? 'Responder' : ticket.tipo !== 'suporte' ? 'Responder ao RH' : 'Responder ao solicitante';
+  const caixa = (tipo: Caixa) => {
+    const interna = tipo === 'passo';
+    const id = `${tipo}-${ticket.id}`;
+    const lista = anexosNovos[tipo];
+    return (
+      <form onSubmit={(e) => void enviarMensagem(tipo, e)} className="space-y-2 rounded-xl border border-slate-200 p-3">
+        <label htmlFor={id} className="rotulo !mb-0 flex items-center gap-1.5">
+          {interna ? (
+            <>
+              <Lock className="ico-sm" aria-hidden="true" /> Anotar passo <span className="texto-aux font-normal">· só a T.I. vê</span>
+            </>
+          ) : (
+            rotuloResposta
           )}
-          {erroArquivo && <p className="erro">{erroArquivo}</p>}
-          <div className="flex flex-wrap items-center gap-2">
-            <label className="btn btn-sm btn-secundario cursor-pointer">
-              <Paperclip aria-hidden="true" /> Anexar arquivo
-              <input type="file" multiple accept={TIPOS_ARQUIVO_ACEITOS.join(',')} className="sr-only" onChange={(e) => { escolherArquivos(e.target.files); e.target.value = ''; }} />
-            </label>
-            <span className="flex-1" />
-            <button type="submit" disabled={(!newMessageText.trim() && anexosNovos.length === 0) || enviando} className="btn btn-sm btn-secundario">
-              <Send aria-hidden="true" />
-              {enviando ? 'Enviando…' : isInternalNote ? 'Anotar passo' : 'Enviar'}
-            </button>
-            {podeFecharAqui && (
-              <button type="button" onClick={() => setResolvendo(true)} className="btn btn-sm btn-primario">
-                <CheckCircle2 aria-hidden="true" /> Fechar com solução
-              </button>
-            )}
+        </label>
+        <textarea
+          id={id}
+          rows={interna ? 3 : 2}
+          value={textos[tipo]}
+          onChange={(e) => setTextos((t) => ({ ...t, [tipo]: e.target.value }))}
+          placeholder={interna ? 'O que foi verificado, testado ou feito…' : 'Escreva uma resposta…'}
+          className="campo"
+        />
+        {lista.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {lista.map((arq, i) => (
+              <span key={`${arq.name}-${i}`} className="selo selo-neutro">
+                <Paperclip aria-hidden="true" /> {arq.name}
+                <button
+                  type="button"
+                  aria-label={`Tirar ${arq.name}`}
+                  onClick={() => setAnexosNovos((a) => ({ ...a, [tipo]: a[tipo].filter((_, j) => j !== i) }))}
+                  className="ml-1"
+                >
+                  <X className="ico-sm" aria-hidden="true" />
+                </button>
+              </span>
+            ))}
           </div>
-        </form>
-      )}
-    </div>
+        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="btn btn-sm btn-secundario cursor-pointer">
+            <Paperclip aria-hidden="true" /> Anexar
+            <input
+              type="file"
+              multiple
+              accept={TIPOS_ARQUIVO_ACEITOS.join(',')}
+              className="sr-only"
+              onChange={(e) => {
+                escolherArquivos(tipo, e.target.files);
+                e.target.value = '';
+              }}
+            />
+          </label>
+          <span className="flex-1" />
+          <button type="submit" disabled={(!textos[tipo].trim() && lista.length === 0) || enviando !== null} className="btn btn-sm btn-secundario">
+            <Send aria-hidden="true" />
+            {enviando === tipo ? 'Enviando…' : interna ? 'Anotar passo' : 'Enviar'}
+          </button>
+        </div>
+      </form>
+    );
+  };
+  const avisoEncerrado = (
+    <p className="ajuda">
+      {ticket.tipo === 'suporte' ? 'Chamado' : 'Processo'} {ticket.status === 'cancelado' ? 'cancelado' : 'encerrado'}: o atendimento fica registrado como está.
+      {ticket.tipo !== 'suporte' && ' Se faltou algo, abra um chamado novo.'}
+    </p>
   );
 
 
@@ -612,137 +606,113 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
               <Caminho niveis={nav.niveis} indice={nav.indice} voltarAte={nav.voltarAte} />
             </div>
           )}
-          <h2 id={`chamado-titulo-${ticket.id}`} className="tela-titulo mt-1 break-words">
-            {ticket.titulo}
-          </h2>
-          {/* Seção 49: a descrição logo abaixo do título (era o cartão "Problema relatado") */}
-          {ticket.tipo === 'suporte' && ticket.descricao.trim() && (
-            <p className="mt-1 max-h-32 overflow-y-auto whitespace-pre-wrap break-words leading-relaxed text-slate-700">{ticket.descricao}</p>
+          {/* 07/12 (modelo A): o solicitante na caixinha de sempre, no topo */}
+          {!souSolicitante && (
+            <CartaoInfo rotulo="Solicitante" className="mt-2">
+              <NomePessoa id={ticket.solicitanteId} nome={ticket.solicitanteNome} title={ticket.solicitanteEmail} />
+              <span className="block text-xs text-slate-500">
+                {[
+                  ticket.solicitanteSetorNome,
+                  isTI && ticket.tipo === 'suporte' ? `${chamadosDoSolicitante} chamado(s) · ${equipamentosDoSolicitante} equipamento(s) com ele(a)` : '',
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </span>
+            </CartaoInfo>
           )}
-          <div className="mt-1.5 flex flex-wrap items-center gap-2">
-            <span className={SELO_STATUS_CHAMADO[ticket.status]}>{rotuloSituacao(ticket)}</span>
-            <span className={SELO_PRIORIDADE_CHAMADO[ticket.prioridade]}>{rotuloPrioridade(ticket.prioridade)}</span>
-            <span className="selo selo-neutro">{ticket.categoria}</span>
-          </div>
-          {rascDados && (
-            <div className="mt-2 grid gap-2 rounded-lg border border-slate-200 bg-white p-3 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
-              <div>
-                <label htmlFor={`chamado-${ticket.id}-titulo`} className="rotulo">
-                  Título
-                </label>
-                <input
-                  id={`chamado-${ticket.id}-titulo`}
-                  value={rascDados.titulo}
-                  onChange={(e) => setRascDados({ ...rascDados, titulo: e.target.value })}
-                  maxLength={150}
-                  className="campo campo-sm"
-                />
+          {/* Faixa de campos: cada informação num lugar só; o alerta pinta o campo */}
+          <dl
+            className={`mt-2 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 max-lg:[&>div:last-child:nth-child(odd)]:col-span-2 ${campos.length === 5 ? 'lg:grid-cols-5' : 'lg:grid-cols-4'}`}
+          >
+            {campos.map((c) => (
+              <div key={c.rotulo} className={`min-w-0 px-3 py-2 ${c.tom ? FUNDO_TOM[c.tom] : 'bg-white'}`}>
+                <dt className="text-xs text-slate-500">{c.rotulo}</dt>
+                <dd className="mt-0.5 min-w-0">{c.conteudo}</dd>
               </div>
-              <div>
-                <label htmlFor={`chamado-${ticket.id}-categoria`} className="rotulo">
-                  Categoria
-                </label>
-                <select
-                  id={`chamado-${ticket.id}-categoria`}
-                  value={rascDados.categoria}
-                  onChange={(e) => setRascDados({ ...rascDados, categoria: e.target.value })}
-                  className="campo campo-sm"
-                >
-                  {!CATEGORIAS_CHAMADO.some((c) => c.valor === ticket.categoria) && <option value={ticket.categoria}>{ticket.categoria}</option>}
-                  {CATEGORIAS_CHAMADO.map((c) => (
-                    <option key={c.valor} value={c.valor}>
-                      {c.rotulo}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label htmlFor={`chamado-${ticket.id}-prioridade`} className="rotulo" title="Mudar a prioridade muda o prazo">
-                  Prioridade
-                </label>
-                <select
-                  id={`chamado-${ticket.id}-prioridade`}
-                  value={rascDados.prioridade}
-                  onChange={(e) => setRascDados({ ...rascDados, prioridade: e.target.value as TicketPriority })}
-                  className="campo campo-sm"
-                >
-                  <option value="baixa">Baixa</option>
-                  <option value="media">Média</option>
-                  <option value="alta">Alta</option>
-                  <option value="critica">Urgente</option>
-                </select>
-              </div>
-              {!rascDados.titulo.trim() && <p className="erro md:col-span-3">O título não pode ficar vazio.</p>}
-            </div>
-          )}
-          {/* Seção 49: solicitante, técnico, prazo e item em cartões separados (mesmo padrão do Início) */}
-          <GradeInfo className="mt-3">
-            {celulas.map((c) => (
-              <CartaoInfo key={c.rotulo} rotulo={c.rotulo} tom={c.tom}>
-                {c.conteudo}
-              </CartaoInfo>
             ))}
-          </GradeInfo>
-          {/* Ações da T.I. numa linha: assumir/transferir, situação e registrar solução */}
-          {isTI && !encerrado && (
-            <div className="mt-2 flex flex-wrap items-center gap-2">
-              {podeAssumir ? null : transferindo || rascTecnico !== null ? (
-                <select
-                  aria-label="Transferir para"
-                  value={tecnicoExibido}
-                  onChange={(e) => handleTechnicianChange(e.target.value)}
-                  className="campo campo-sm w-auto max-w-56"
-                >
-                  <option value="">Sem técnico</option>
-                  {tecnicosTI.map((tech) => (
-                    <option key={tech.id} value={tech.id}>
-                      {tech.nome}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <button type="button" onClick={() => setTransferindo(true)} className="btn btn-sm btn-secundario">
-                  <UserCheck aria-hidden="true" />
-                  Transferir
-                </button>
-              )}
-              <select
-                aria-label="Situação"
-                title="Situação"
-                value={statusExibido}
-                onChange={(e) => handleStatusChange(e.target.value as TicketStatus)}
-                className="campo campo-sm w-auto"
-              >
-                <option value="aberto">Aberto (na fila)</option>
-                <option value="em_andamento">Em atendimento</option>
-                <option value="aguardando_terceiro">Aguardando</option>
-              </select>
-              {statusExibido === 'aguardando_terceiro' && (
-                <select
-                  aria-label="Motivo da espera"
-                  value={rascAguardando ?? (ticket.aguardandoMotivo || '')}
-                  onChange={(e) => setRascAguardando(e.target.value as AguardandoMotivo | '')}
-                  className="campo campo-sm w-auto"
-                >
-                  <option value="">Motivo da espera</option>
-                  <option value="peca">Peça</option>
-                  <option value="fornecedor">Fornecedor</option>
-                  <option value="solicitante">Resposta do solicitante</option>
-                </select>
-              )}
-            </div>
-          )}
+          </dl>
         </div>
 
         <div className="sm:min-h-0 sm:flex-1 sm:overflow-y-auto">
-          {/* O pedido, o checklist e a solução ocupam 2/3; anotações e conversa ficam ao lado (1/3) */}
+          {/* 07/12 (modelo A): o pedido, a solução e o passo a passo em 2/3; vínculos e conversa na lateral (1/3) */}
           <div className="grid grid-cols-1 items-start gap-0 divide-y divide-slate-200 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:divide-x lg:divide-y-0">
             <div className="min-w-0 space-y-3 p-4 sm:p-6">
+              <div>
+                <h2 id={`chamado-titulo-${ticket.id}`} className="tela-titulo break-words">
+                  {ticket.titulo}
+                </h2>
+                {ticket.tipo === 'suporte' && ticket.descricao.trim() && (
+                  <p className="mt-1 whitespace-pre-wrap break-words leading-relaxed text-slate-700">{ticket.descricao}</p>
+                )}
+              </div>
+              {rascDados && (
+                <div className="grid gap-2 rounded-lg border border-slate-200 bg-white p-3 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
+                  <div>
+                    <label htmlFor={`chamado-${ticket.id}-titulo`} className="rotulo">
+                      Título
+                    </label>
+                    <input
+                      id={`chamado-${ticket.id}-titulo`}
+                      value={rascDados.titulo}
+                      onChange={(e) => setRascDados({ ...rascDados, titulo: e.target.value })}
+                      maxLength={150}
+                      className="campo campo-sm"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor={`chamado-${ticket.id}-categoria`} className="rotulo">
+                      Categoria
+                    </label>
+                    <select
+                      id={`chamado-${ticket.id}-categoria`}
+                      value={rascDados.categoria}
+                      onChange={(e) => setRascDados({ ...rascDados, categoria: e.target.value })}
+                      className="campo campo-sm"
+                    >
+                      {!CATEGORIAS_CHAMADO.some((c) => c.valor === ticket.categoria) && <option value={ticket.categoria}>{ticket.categoria}</option>}
+                      {CATEGORIAS_CHAMADO.map((c) => (
+                        <option key={c.valor} value={c.valor}>
+                          {c.rotulo}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label htmlFor={`chamado-${ticket.id}-prioridade`} className="rotulo" title="Mudar a prioridade muda o prazo">
+                      Prioridade
+                    </label>
+                    <select
+                      id={`chamado-${ticket.id}-prioridade`}
+                      value={rascDados.prioridade}
+                      onChange={(e) => setRascDados({ ...rascDados, prioridade: e.target.value as TicketPriority })}
+                      className="campo campo-sm"
+                    >
+                      <option value="baixa">Baixa</option>
+                      <option value="media">Média</option>
+                      <option value="alta">Alta</option>
+                      <option value="critica">Urgente</option>
+                    </select>
+                  </div>
+                  {!rascDados.titulo.trim() && <p className="erro md:col-span-3">O título não pode ficar vazio.</p>}
+                </div>
+              )}
+              {erroArquivo && <p className="erro">{erroArquivo}</p>}
               {/* Desligamento: o pedido organizado, com o que está com a pessoa (só leitura) */}
               {ticket.tipo === 'offboarding' && ticket.offboarding && <PedidoDesligamento ticket={ticket} />}
               {/* A solução (ou o cancelamento) logo depois do problema */}
               {ticket.status === 'resolvido' && ticket.resolucao && <BlocoResolucao ticket={ticket} />}
               {ticket.status === 'cancelado' && ticket.cancelamento && <BlocoCancelamento ticket={ticket} />}
+              {podeFecharAqui && (
+                <div className="flex flex-wrap items-center gap-2 rounded-xl border border-dashed border-slate-300 p-3">
+                  <CheckCircle2 className="ico text-emerald-600" aria-hidden="true" />
+                  <span className="font-semibold text-slate-900">Solução</span>
+                  <span className="texto-aux">ainda não registrada</span>
+                  <span className="flex-1" />
+                  <button type="button" onClick={() => setResolvendo(true)} className="btn btn-sm btn-primario">
+                    <CheckCircle2 aria-hidden="true" /> Registrar solução
+                  </button>
+                </div>
+              )}
 
               {/* Checklist interativo (chamados antigos de desligamento) */}
               {usaChecklistLegado && ticket.offboarding && (
@@ -901,35 +871,44 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
               {(ticket.tipo === 'onboarding' || (ticket.tipo === 'offboarding' && !usaChecklistLegado)) && (
                 <ChecklistProcesso ticket={ticket} />
               )}
-              <div className="border-t border-slate-200 pt-4">{atendimento}</div>
+              {/* Passo a passo (só a T.I.) e histórico */}
+              <div className="space-y-3 border-t border-slate-200 pt-4">
+                <ConversaChamado ticket={ticket} parte="trabalho" podeVerNotas={isTI} meuId={currentUser?.id} onAbrirAnexo={abrirAnexo} />
+                {isTI && !encerrado && caixa('passo')}
+                {encerrado && avisoEncerrado}
+              </div>
             </div>
 
-              {/* Vínculos montados uma vez só: no celular vêm antes do problema; no computador, ao lado */}
-              <aside className="order-first min-w-0 p-4 empty:hidden sm:p-6 lg:sticky lg:top-0 lg:order-none" aria-label="Vínculos">
-                <VinculosChamado
-                  key={salvamentos}
-                  ticket={ticket}
-                  rascunho={rascVinculos}
-                  onMudar={(campo, valor) => setRascVinculos((r) => ({ ...r, [campo]: valor }))}
-                  embutido
-                />
-                {/* Seção 49: todos os anexos do chamado (abertura e passos) num lugar só */}
-                {todosAnexos.length > 0 && (
-                  <section aria-label="Anexos do chamado" className="mt-4 space-y-2 border-t border-slate-200 pt-4">
-                    <h3 className="secao-titulo">Anexos ({todosAnexos.length})</h3>
-                    <ul className="space-y-1">
-                      {todosAnexos.map((att) => (
-                        <li key={att.id}>
-                          <button type="button" onClick={() => void abrirAnexo(att.caminho || att.url)} className="link flex max-w-full items-center gap-1.5 text-left">
-                            <Paperclip className="ico-sm shrink-0" aria-hidden="true" />
-                            <span className="truncate">{att.nome}</span>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
-                )}
-              </aside>
+            {/* Lateral: vínculos, anexos e a conversa com quem abriu */}
+            <aside className="min-w-0 space-y-4 p-4 sm:p-6 lg:sticky lg:top-0" aria-label="Vínculos e conversa">
+              <VinculosChamado
+                key={salvamentos}
+                ticket={ticket}
+                rascunho={rascVinculos}
+                onMudar={(campo, valor) => setRascVinculos((r) => ({ ...r, [campo]: valor }))}
+                embutido
+              />
+              {/* Seção 49: todos os anexos do chamado (abertura e passos) num lugar só */}
+              {todosAnexos.length > 0 && (
+                <section aria-label="Anexos do chamado" className="space-y-2 border-t border-slate-200 pt-4">
+                  <h3 className="secao-titulo">Anexos ({todosAnexos.length})</h3>
+                  <ul className="space-y-1">
+                    {todosAnexos.map((att) => (
+                      <li key={att.id}>
+                        <button type="button" onClick={() => void abrirAnexo(att.caminho || att.url)} className="link flex max-w-full items-center gap-1.5 text-left">
+                          <Paperclip className="ico-sm shrink-0" aria-hidden="true" />
+                          <span className="truncate">{att.nome}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+              <div className="space-y-3 border-t border-slate-200 pt-4">
+                <ConversaChamado ticket={ticket} parte="conversa" podeVerNotas={isTI} meuId={currentUser?.id} onAbrirAnexo={abrirAnexo} />
+                {!encerrado && caixa('resposta')}
+              </div>
+            </aside>
           </div>
         </div>
         <BarraAlteracoes itens={itensPendentes} onCancelar={descartarRascunho} onSalvar={salvarRascunho} />
