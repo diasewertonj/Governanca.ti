@@ -35,6 +35,8 @@ import {
   Users,
   UserCog,
   X,
+  ChevronsLeft,
+  ChevronsRight,
   type LucideIcon,
 } from 'lucide-react';
 import { itemDoMenu, menuDoPapel, type Contador, type Icone } from '../../utils/navegacao.ts';
@@ -85,6 +87,8 @@ interface SidebarProps {
   onNavigate: (view: string) => void;
   /** Seção 51: no computador, o menu recolhido mostra só os ícones */
   recolhido?: boolean;
+  /** Setinha no rodapé do menu: recolhe ou mostra (só no computador) */
+  onAlternarRecolhido?: () => void;
   /** Fase 7: no celular/tablet o menu é uma gaveta */
   aberto: boolean;
   onFechar: () => void;
@@ -94,7 +98,7 @@ interface SidebarProps {
  * Fase 7: menu único por perfil (utils/navegacao.ts). No computador fica fixo
  * à esquerda; abaixo de 1024px vira gaveta aberta pelo botão do cabeçalho.
  */
-export const Sidebar: React.FC<SidebarProps> = ({ currentView, onNavigate, recolhido = false, aberto, onFechar }) => {
+export const Sidebar: React.FC<SidebarProps> = ({ currentView, onNavigate, recolhido = false, onAlternarRecolhido, aberto, onFechar }) => {
   const { currentRole, tickets, currentUser, lembretes, terms, assets, contratos, licenses, faturas, employees, processoItens, settings, souAdminDaConta, souPlataforma } = useApp();
   const { estoque, linhas } = useRecursos();
   const { podePedirCompra, ehGestor, pedidos } = useCompras();
@@ -265,6 +269,22 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentView, onNavigate, recol
             })}
           </nav>
         </div>
+        {/* Setinha para recolher/mostrar o menu (só no computador; no celular o menu é gaveta) */}
+        {onAlternarRecolhido && (
+          <div className={`sticky bottom-0 hidden border-t border-slate-200 bg-white lg:block ${estreito ? 'px-2 py-2' : 'px-3 py-2'}`}>
+            <button
+              type="button"
+              onClick={onAlternarRecolhido}
+              aria-controls="menu-principal"
+              aria-expanded={!estreito}
+              title={estreito ? 'Mostrar o menu' : 'Recolher o menu'}
+              className={`flex w-full items-center gap-2 rounded-lg px-2 py-2 text-sm text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 ${estreito ? 'justify-center' : ''}`}
+            >
+              {estreito ? <ChevronsRight className="ico" aria-hidden="true" /> : <ChevronsLeft className="ico" aria-hidden="true" />}
+              {estreito ? <span className="sr-only">Mostrar o menu</span> : <span>Recolher menu</span>}
+            </button>
+          </div>
+        )}
       </aside>
     </>
   );

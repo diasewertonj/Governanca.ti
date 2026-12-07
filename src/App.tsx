@@ -318,6 +318,7 @@ function MainApp() {
             currentView={currentView}
             onNavigate={navegar}
             recolhido={menuRecolhido}
+            onAlternarRecolhido={alternarMenu}
             aberto={menuAberto}
             onFechar={fecharMenu}
           />
