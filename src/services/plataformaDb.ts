@@ -122,7 +122,7 @@ export interface PagamentoConta {
 }
 export interface PedidoAssinatura {
   id: number;
-  tipo: 'assinar' | 'cancelar';
+  tipo: 'assinar' | 'cancelar' | 'trocar_plano';
   observacao: string | null;
   criado_em: string;
   atendido_em: string | null;
@@ -167,6 +167,9 @@ export const minhaAssinatura = async (): Promise<MinhaAssinatura> => {
 export const pedirAssinatura = (tipo: 'assinar' | 'cancelar', observacao?: string, termos?: string) =>
   chamar<number>('pedir_assinatura', { p_tipo: tipo, p_observacao: observacao?.trim() || null, p_termos: termos || null });
 
+/** 07/12: troca de plano pelo responsável. "trocado" = na hora (sem preço travado); "pedido" = vai ao suporte */
+export const trocarMeuPlano = (plano: string) => chamar<'trocado' | 'pedido'>('trocar_meu_plano', { p_plano: plano });
+
 export interface DadosExportados {
   gerado_em: string;
   conta: { id: string; nome: string; cnpj: string | null };
@@ -209,7 +212,7 @@ export interface ResumoPlataforma {
     id: number;
     conta_id: string;
     conta_nome: string;
-    tipo: 'assinar' | 'cancelar';
+    tipo: 'assinar' | 'cancelar' | 'trocar_plano';
     observacao: string | null;
     criado_em: string;
     situacao: SituacaoConta;
@@ -679,7 +682,8 @@ export function textoEvento(acao: string, d: Record<string, unknown>): string {
     case 'desconto_mudou': return `Desconto: ${s('de') || '0'}% → ${s('para')}%`;
     case 'pedido_assinar': return 'Pedido do cliente: quero assinar';
     case 'pedido_cancelar': return `Pedido do cliente: cancelamento${s('observacao') ? ` (${s('observacao')})` : ''}`;
-    case 'pedido_atendido': return `Pedido atendido: ${s('tipo') === 'cancelar' ? 'cancelamento' : 'assinatura'}`;
+    case 'pedido_trocar_plano': return `Pedido do cliente: trocar de plano (${s('de')} → ${s('para')})`;
+    case 'pedido_atendido': return `Pedido atendido: ${s('tipo') === 'cancelar' ? 'cancelamento' : s('tipo') === 'trocar_plano' ? 'troca de plano' : 'assinatura'}`;
     default: return acao;
   }
 }

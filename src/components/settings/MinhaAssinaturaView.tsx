@@ -5,7 +5,7 @@
  * O pagamento é registrado pelo suporte do Nexus no painel; aqui o cliente pede e acompanha.
  */
 import React, { useEffect, useState } from 'react';
-import { Ban, CalendarClock, CheckCircle2, CreditCard, Download, Send, Tag, Users, Wallet, type LucideIcon } from 'lucide-react';
+import { ArrowLeftRight, Ban, CalendarClock, CheckCircle2, CreditCard, Download, Send, Tag, Users, Wallet, type LucideIcon } from 'lucide-react';
 import { Numero } from '../gestao/pecas.tsx';
 import { CabecalhoTela, Carregando } from '../ui/Tela.tsx';
 import { confirmar, pedirTexto } from '../ui/dialogo.tsx';
@@ -21,6 +21,7 @@ import {
   exportarDadosConta,
   minhaAssinatura,
   pedirAssinatura,
+  trocarMeuPlano,
   type MinhaAssinatura,
   type SituacaoConta,
 } from '../../services/plataformaDb.ts';
@@ -60,7 +61,7 @@ export const MinhaAssinaturaView: React.FC = () => {
   const [m, setM] = useState<MinhaAssinatura | null>(null);
   const [erro, setErro] = useState('');
   const [aviso, setAviso] = useState('');
-  const [ocupado, setOcupado] = useState<'' | 'assinar' | 'exportar' | 'cancelar'>('');
+  const [ocupado, setOcupado] = useState<'' | 'assinar' | 'exportar' | 'cancelar' | 'plano'>('');
   const [aceite, setAceite] = useState(false);
 
   useEffect(() => {
@@ -83,13 +84,13 @@ export const MinhaAssinaturaView: React.FC = () => {
   const podeAssinar = s === 'teste' || s === 'teste_vencido' || regularizar;
 
   const recarregar = async () => setM(await minhaAssinatura());
-  const fazer = async (qual: typeof ocupado, fn: () => Promise<unknown>, texto: string) => {
+  const fazer = async (qual: typeof ocupado, fn: () => Promise<unknown>, texto: string | (() => string)) => {
     setOcupado(qual);
     setErro('');
     setAviso('');
     try {
       await fn();
-      setAviso(texto);
+      setAviso(typeof texto === 'function' ? texto() : texto);
     } catch (err) {
       setErro(mensagemDeErro(err));
     } finally {
@@ -105,6 +106,29 @@ export const MinhaAssinaturaView: React.FC = () => {
       cancelar: 'Voltar',
     });
     if (ok) void fazer('assinar', async () => { await pedirAssinatura('assinar', undefined, VERSAO_TERMOS); await recarregar(); }, 'Pedido enviado ao suporte do Nexus.');
+  };
+
+  // 07/12: troca de plano (na hora sem preço travado; com preço travado, pedido ao suporte)
+  const trocaAberta = m.pedidos.find((p) => p.tipo === 'trocar_plano' && !p.atendido_em);
+  const trocarPlano = async (plano: string, nome: string) => {
+    const ok = await confirmar({
+      titulo: `Mudar para o plano ${nome}`,
+      mensagem: v.preco_travado
+        ? `O suporte do Nexus recebe o pedido, confirma o novo preço com você e aplica a troca. Até lá, nada muda na conta.`
+        : `A conta passa para o plano ${nome} agora. Você pode voltar ao plano anterior quando quiser, enquanto a assinatura não começar.`,
+      confirmar: v.preco_travado ? 'Enviar pedido' : `Mudar para o ${nome}`,
+      cancelar: 'Voltar',
+    });
+    if (!ok) return;
+    let resultado: 'trocado' | 'pedido' = 'pedido';
+    await fazer(
+      'plano',
+      async () => {
+        resultado = await trocarMeuPlano(plano);
+        await recarregar();
+      },
+      () => (resultado === 'trocado' ? `Pronto: a conta agora está no plano ${nome}.` : `Pedido de troca para o plano ${nome} enviado ao suporte do Nexus.`)
+    );
   };
 
   const exportar = () =>
@@ -242,15 +266,41 @@ export const MinhaAssinaturaView: React.FC = () => {
           {m.planos.length > 0 && (
             <section className="cartao p-4">
               <h3 className="secao-titulo">Planos</h3>
-              <div className="mt-4 grid grid-cols-1 gap-5 md:grid-cols-2">
+              {trocaAberta && (
+                <p role="status" className="mt-2 flex items-start gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-900">
+                  <CheckCircle2 className="ico-sm mt-0.5 shrink-0" />
+                  <span>
+                    {trocaAberta.observacao || 'Troca de plano pedida'} em {formatDateTime(trocaAberta.criado_em)}. O suporte do Nexus confirma o novo preço e aplica a troca.
+                  </span>
+                </p>
+              )}
+              <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
                 {m.planos.map((p) => (
-                  <CartaoPlano key={p.id} plano={p} atual={p.id === m.plano} />
+                  <CartaoPlano
+                    key={p.id}
+                    compacto
+                    plano={p}
+                    atual={p.id === m.plano}
+                    acao={
+                      p.id !== m.plano &&
+                      s !== 'cancelada' && (
+                        <button
+                          type="button"
+                          disabled={!!ocupado || trocaAberta?.observacao?.endsWith(` ${p.nome}`)}
+                          onClick={() => void trocarPlano(p.id, p.nome)}
+                          className={`btn btn-sm w-full justify-center ${p.destaque ? 'btn-primario' : 'btn-secundario'}`}
+                        >
+                          <ArrowLeftRight /> {ocupado === 'plano' ? 'Enviando…' : v.preco_travado ? `Pedir troca para o ${p.nome}` : `Mudar para o ${p.nome}`}
+                        </button>
+                      )
+                    }
+                  />
                 ))}
               </div>
               <p className="texto-aux mt-3">
                 {v.preco_travado
-                  ? `Seu preço está travado desde a assinatura: ${formatCurrency(v.preco_assento)} por pessoa, mínimo de ${v.minimo}. Reajustes da tabela valem só para novas assinaturas.`
-                  : 'O preço por pessoa fica travado na conta quando a assinatura começa. Para mudar de plano, fale com o suporte do Nexus.'}
+                  ? `Seu preço está travado desde a assinatura: ${formatCurrency(v.preco_assento)} por pessoa, mínimo de ${v.minimo}. Reajustes da tabela valem só para novas assinaturas. Trocar de plano passa ao preço de hoje do plano novo, com confirmação do suporte do Nexus.`
+                  : 'Enquanto a assinatura não começa, você troca de plano na hora. O preço por pessoa fica travado na conta quando a assinatura começa.'}
                 {m.termos_aceitos_em && ` Termos aceitos: versão ${m.termos_versao} em ${formatDateTime(m.termos_aceitos_em)}.`}
               </p>
             </section>

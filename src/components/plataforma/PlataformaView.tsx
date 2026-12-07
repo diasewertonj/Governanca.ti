@@ -891,10 +891,14 @@ const FichaDaConta: React.FC<{
             {f.pedidos.map((pd) => (
               <div key={pd.id} role="alert" className="flex flex-wrap items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-blue-900">
                 <span className="flex-1">
-                  {pd.tipo === 'assinar' ? 'O cliente pediu para assinar' : `O cliente pediu o cancelamento${pd.observacao ? `: ${pd.observacao}` : ''}`} ·{' '}
-                  {formatDateTime(pd.criado_em)}
+                  {pd.tipo === 'assinar'
+                    ? 'O cliente pediu para assinar'
+                    : pd.tipo === 'trocar_plano'
+                      ? `O cliente pediu para trocar de plano${pd.observacao ? `: ${pd.observacao}` : ''}`
+                      : `O cliente pediu o cancelamento${pd.observacao ? `: ${pd.observacao}` : ''}`}{' '}
+                  · {formatDateTime(pd.criado_em)}
                 </span>
-                {pd.tipo === 'assinar' ? (
+                {pd.tipo === 'trocar_plano' ? null : pd.tipo === 'assinar' ? (
                   <button type="button" disabled={ocupado} onClick={() => setPagando(true)} className="btn btn-sm btn-primario">
                     <CreditCard /> Registrar pagamento
                   </button>
@@ -906,10 +910,10 @@ const FichaDaConta: React.FC<{
                 <button
                   type="button"
                   disabled={ocupado}
-                  onClick={() => void fazer(() => atenderPedido(pd.id), 'Pedido marcado como atendido.')}
-                  className="btn btn-sm btn-secundario"
+                  onClick={() => void fazer(() => atenderPedido(pd.id), pd.tipo === 'trocar_plano' ? 'Plano trocado e pedido atendido.' : 'Pedido marcado como atendido.')}
+                  className={`btn btn-sm ${pd.tipo === 'trocar_plano' ? 'btn-primario' : 'btn-secundario'}`}
                 >
-                  <Check /> Marcar como atendido
+                  <Check /> {pd.tipo === 'trocar_plano' ? 'Aplicar a troca' : 'Marcar como atendido'}
                 </button>
               </div>
             ))}
@@ -1918,7 +1922,13 @@ export const PlataformaView: React.FC = () => {
                           <span>
                             {p.conta_nome}{' '}
                             <span className="texto-aux">
-                              · {p.tipo === 'assinar' ? `quer assinar · ${p.assentos} ${p.assentos === 1 ? 'assento em uso' : 'assentos em uso'}` : 'pediu cancelamento'} ·{' '}
+                              ·{' '}
+                              {p.tipo === 'assinar'
+                                ? `quer assinar · ${p.assentos} ${p.assentos === 1 ? 'assento em uso' : 'assentos em uso'}`
+                                : p.tipo === 'trocar_plano'
+                                  ? (p.observacao || 'quer trocar de plano').replace(/^Trocar/, 'quer trocar')
+                                  : 'pediu cancelamento'}{' '}
+                              ·{' '}
                               {formatDate(p.criado_em)}
                             </span>
                           </span>
