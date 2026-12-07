@@ -345,7 +345,12 @@ export const fichaConta = async (id: string): Promise<FichaConta> => {
 };
 
 /** 07/12: a empresa que gerencia as outras da conta (uma por conta) */
-export const definirPrincipal = (empresaId: string) => chamar<void>('plataforma_definir_principal', { p_empresa: empresaId });
+/** 07/12: gerenciada que sai do contrato da MSP (a principal não se desativa) */
+export const definirSituacaoEmpresa = (empresaId: string, ativa: boolean, motivo?: string) =>
+  chamar<void>('plataforma_definir_situacao_empresa', { p_empresa: empresaId, p_ativa: ativa, p_motivo: motivo ?? null });
+/** 07/12: a gerenciada vira conta própria (cliente direto); devolve o id da conta nova */
+export const separarEmpresa = (empresaId: string, motivo: string) =>
+  chamar<string>('plataforma_separar_empresa', { p_empresa: empresaId, p_motivo: motivo });
 
 /** 13.5: ponto de entrada do painel (o webhook do Asaas usará registrar_pagamento_conta no banco) */
 export const registrarPagamento = (conta: string, p: { valor: number; forma: FormaPagamento; de: string; ate: string; observacao?: string }) =>
@@ -649,6 +654,10 @@ export function textoEvento(acao: string, d: Record<string, unknown>): string {
   switch (acao) {
     case 'conta_criada': return `Conta criada (${s('origem') === 'site' ? 'pelo site' : 'pelo painel'})`;
     case 'empresa_criada': return `Empresa criada: ${s('nome')}`;
+    case 'empresa_desativada': return `Empresa desativada: ${s('nome')}${d.motivo ? ` (${s('motivo')})` : ''}`;
+    case 'empresa_reativada': return `Empresa reativada: ${s('nome')}`;
+    case 'empresa_separada': return `Empresa separada em conta própria: ${s('nome')} (${s('nova_conta')})${d.motivo ? ` · ${s('motivo')}` : ''}`;
+    case 'conta_de_separacao': return `Conta criada ao separar ${s('empresa')} de ${s('nome_origem')}${d.motivo ? ` · ${s('motivo')}` : ''}`;
     case 'plano_mudou': return `Plano: ${s('de')} → ${s('para')}`;
     case 'situacao_mudou': return `Situação: ${s('de')} → ${s('para')}${s('motivo') ? ` (${s('motivo')})` : ''}`;
     case 'teste_prorrogado': return `Teste prorrogado até ${s('ate')}`;
