@@ -102,7 +102,9 @@ export function grupoDoAtivo(a: AtivoDepreciavel): GrupoDepreciacao {
   if (a.grupoDepreciacao) return a.grupoDepreciacao;
   if (a.categoria === 'software') return 'nao_deprecia';
   if (a.categoria === 'telefonia') return 'celulares';
-  if (a.categoria === 'periferico') return 'perifericos';
+  if (a.categoria === 'periferico' || a.categoria === 'audiovisual' || a.categoria === 'impressao') return 'perifericos';
+  // 07/12: rede e infraestrutura (switch, firewall, nobreak, rack) deprecia como servidores e rede
+  if (a.categoria === 'rede') return 'servidores';
   const texto = `${a.nome || ''} ${a.modelo || ''}`;
   if (/servidor|server|switch|roteador|router|firewall|storage|\bnas\b|access point|rack|nobreak/i.test(texto)) return 'servidores';
   if (/cadeira|mesa|arm[aá]rio|gaveteiro|estante|m[oó]vel/i.test(texto)) return 'moveis';

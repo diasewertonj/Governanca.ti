@@ -14,6 +14,7 @@ import {
   lerEspecificacoes,
 } from './especificacoes.ts';
 import { normalizar } from './processos.ts';
+import { CATEGORIAS_ATIVO } from './categoriasAtivo.ts';
 
 export interface OpcaoTipoItem {
   valor: string;
@@ -25,15 +26,13 @@ export interface OpcaoTipoItem {
   tipoEquip?: string;
 }
 
-const GRUPO_CAT: Record<Exclude<AssetCategory, 'software'>, string> = {
-  hardware: 'Computadores',
-  periferico: 'Periféricos',
-  telefonia: 'Celulares e redes',
-};
+const GRUPO_CAT: Record<Exclude<AssetCategory, 'software'>, string> = Object.fromEntries(
+  CATEGORIAS_ATIVO.map((c) => [c.id, c.rotulo])
+) as Record<Exclude<AssetCategory, 'software'>, string>;
 
 /** Opções do campo "Tipo" do item (agrupadas) */
 export function opcoesTipoItem(simples: boolean): OpcaoTipoItem[] {
-  const equip: OpcaoTipoItem[] = (['periferico', 'hardware', 'telefonia'] as const).flatMap((c) => [
+  const equip: OpcaoTipoItem[] = (['periferico', 'hardware', 'telefonia', 'rede', 'audiovisual', 'impressao'] as const).flatMap((c) => [
     ...TIPOS_EQUIPAMENTO[c]
       .filter((t) => t !== 'Outro')
       .map((t) => ({ valor: `eq:${c}:${t}`, rotulo: t, grupo: GRUPO_CAT[c], tipo: 'equipamento' as const, categoria: c, tipoEquip: t })),

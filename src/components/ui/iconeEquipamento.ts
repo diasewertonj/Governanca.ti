@@ -42,7 +42,7 @@ const POR_NOME: [RegExp, LucideIcon][] = [
   [/projetor/i, Projector],
   [/c[âa]mera|webcam/i, Camera],
 ];
-const POR_CATEGORIA: Record<AssetCategory, LucideIcon> = { hardware: Laptop, periferico: Mouse, telefonia: Smartphone, software: Package };
+const POR_CATEGORIA: Record<AssetCategory, LucideIcon> = { hardware: Laptop, periferico: Mouse, telefonia: Smartphone, rede: Router, audiovisual: Projector, impressao: Printer, software: Package };
 
 export const iconeDoEquipamento = (nome: string, categoria?: AssetCategory): LucideIcon =>
   POR_NOME.find(([r]) => r.test(nome))?.[1] || (categoria && POR_CATEGORIA[categoria]) || Package;

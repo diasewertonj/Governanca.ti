@@ -50,6 +50,9 @@ export function iconeDoAtivo(a: Pick<Asset, 'nome' | 'categoria'> & { modelo?: s
   const achado = PALAVRAS.find(([re]) => re.test(texto));
   if (achado) return achado[1];
   if (a.categoria === 'telefonia') return Smartphone;
+  if (a.categoria === 'rede') return Router;
+  if (a.categoria === 'impressao') return Printer;
+  if (a.categoria === 'audiovisual') return Monitor;
   if (a.categoria === 'periferico') return Keyboard;
   return Laptop;
 }

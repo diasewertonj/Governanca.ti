@@ -22,6 +22,7 @@ import { soDigitos } from '../../utils/mascaras.ts';
 import { Abas } from '../ui/Abas.tsx';
 import { Busca, CabecalhoTela, Vazio } from '../ui/Tela.tsx';
 import { MarcadorEquipamento } from '../ui/iconeEquipamento.ts';
+import { CATEGORIAS_ATIVO, type CategoriaEquipamento } from '../../utils/categoriasAtivo.ts';
 
 /** Seção 6: Inventário › Hardware (equipamentos e acessórios) ou Softwares e licenças */
 const origemCurta = (lic: SoftwareLicense, contratos: Contrato[]) => {
@@ -36,17 +37,15 @@ const SELO_STATUS_ATIVO: Record<string, string> = {
   manutencao: 'selo-atencao',
 };
 
-type Categoria = 'todos' | 'uso_geral' | 'hardware' | 'periferico' | 'telefonia' | 'acessorios_tab';
+type Categoria = 'todos' | CategoriaEquipamento | 'acessorios_tab';
 
+// 07/12 (modelo A): uma aba por categoria; "com pessoa / uso geral" e "por local / lista" viram filtros de qualquer aba
 const ABAS_HARDWARE: { id: Categoria; rotulo: string }[] = [
-  { id: 'todos', rotulo: 'Todos os equipamentos' },
-  // 07/12: impressoras, projetores, TVs, caixas de som, switches: ficam num local, não com uma pessoa
-  { id: 'uso_geral', rotulo: 'Uso geral e salas' },
-  { id: 'hardware', rotulo: 'Computadores e servidores' },
-  { id: 'periferico', rotulo: 'Periféricos com patrimônio' },
-  { id: 'telefonia', rotulo: 'Celulares' },
+  { id: 'todos', rotulo: 'Todos' },
+  ...CATEGORIAS_ATIVO.map((c) => ({ id: c.id, rotulo: c.rotulo })),
   { id: 'acessorios_tab', rotulo: 'Acessórios (estoque)' },
 ];
+const infoAba = (id: Categoria) => CATEGORIAS_ATIVO.find((c) => c.id === id);
 
 export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo = 'hardware' }) => {
   const {
@@ -70,9 +69,9 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo
 
   const [categoryFilter, setCategoryFilter] = useState<Categoria>('todos');
   const [statusFilter, setStatusFilter] = useState<string>('ativos');
-  // 07/12: com pessoa x uso geral (na aba "Uso geral" a lista já é só deles) e visão por local ou lista
+  // 07/12: com pessoa x uso geral e visão por local ou lista, em qualquer aba
   const [vinculoFilter, setVinculoFilter] = useState<'todos' | 'pessoa' | 'uso_geral'>('todos');
-  const [visaoUsoGeral, setVisaoUsoGeral] = useState<'local' | 'lista'>('local');
+  const [visaoUsoGeral, setVisaoUsoGeral] = useState<'local' | 'lista'>('lista');
   const { unidades } = useRecursos();
   const [garantiaFilter, setGarantiaFilter] = useState<string>('todas');
   const [searchTerm, setSearchTerm] = useState('');
@@ -86,15 +85,20 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo
   const { periodo: periodoRenovacao, seletor: seletorRenovacao } = usePeriodo('todos', ['todos', ...ATALHOS_FUTURO]);
 
   const acessorios = !softwares && categoryFilter === 'acessorios_tab';
-  const abaUsoGeral = !softwares && categoryFilter === 'uso_geral';
+  // Rede, salas e impressão: a aba abre por local e com os números do uso geral
+  const abaCat = softwares ? undefined : infoAba(categoryFilter);
+  const abaUsoGeral = Boolean(abaCat?.usoGeral);
+  const mudarAba = (id: Categoria) => {
+    setCategoryFilter(id);
+    setVisaoUsoGeral(infoAba(id)?.usoGeral ? 'local' : 'lista');
+  };
   const termo = searchTerm.toLowerCase();
   const termoDigitos = soDigitos(searchTerm);
 
   // Filtro de ativos
   const filteredAssets = assets.filter((asset) => {
-    const matchesCategory =
-      categoryFilter === 'todos' || (categoryFilter === 'uso_geral' ? Boolean(asset.usoGeral) : asset.categoria === categoryFilter);
-    const matchesVinculo = abaUsoGeral || vinculoFilter === 'todos' || (vinculoFilter === 'uso_geral') === Boolean(asset.usoGeral);
+    const matchesCategory = categoryFilter === 'todos' || asset.categoria === categoryFilter;
+    const matchesVinculo = vinculoFilter === 'todos' || (vinculoFilter === 'uso_geral') === Boolean(asset.usoGeral);
     const matchesStatus = statusFilter === 'ativos' ? asset.status !== 'descartado' : asset.status === statusFilter;
     // Fase 8: garantia efetiva (fábrica ou contrato de suporte/garantia estendida, a maior)
     const matchesGarantia = garantiaFilter === 'todas' || garantiaEfetiva(asset, contratos).status === garantiaFilter;
@@ -126,11 +130,13 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo
 
   const getCustodian = (colabId?: string) => employees.find((e) => e.id === colabId);
 
-  // 07/12: números e grupos por local da aba "Uso geral" (sem os baixados)
-  const usoGeralVigentes = assets.filter((a) => a.usoGeral && a.status !== 'descartado');
+  // 07/12: números da aba (sem os baixados), grupos por local e contador de cada categoria
+  const vigentes = assets.filter((a) => a.status !== 'descartado');
+  const vigentesDaAba = vigentes.filter((a) => a.categoria === categoryFilter);
   const gruposLocal = agruparPorLocal(filteredAssets, unidades);
-  const abasHardware = ABAS_HARDWARE.map((a) => (a.id === 'uso_geral' ? { ...a, contador: usoGeralVigentes.length } : a));
-  const [novoUsoGeral, setNovoUsoGeral] = useState(false);
+  const abasHardware = ABAS_HARDWARE.map((a) =>
+    infoAba(a.id) ? { ...a, contador: vigentes.filter((x) => x.categoria === a.id).length } : a
+  );
 
   const novaLicenca = () => {
     setSoftwareToEdit(null);
@@ -150,10 +156,6 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo
   ) : acessorios ? (
     <button type="button" onClick={() => setNovoAcessorio(true)} className="btn btn-primario">
       <Plus /> Novo acessório
-    </button>
-  ) : abaUsoGeral ? (
-    <button type="button" onClick={() => setNovoUsoGeral(true)} className="btn btn-primario">
-      <Plus /> Novo equipamento de uso geral
     </button>
   ) : (
     <button type="button" onClick={() => setShowNewAssetModal(true)} className="btn btn-primario">
@@ -180,7 +182,7 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo
         }
         abas={
           softwares ? undefined : (
-            <Abas rotulo="Categorias de hardware" itens={abasHardware} ativa={categoryFilter} onMudar={setCategoryFilter} />
+            <Abas rotulo="Categorias de equipamento" itens={abasHardware} ativa={categoryFilter} onMudar={mudarAba} />
           )
         }
         filtros={
@@ -201,13 +203,11 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo
           ) : (
             <>
               <Busca id="inventario-busca" valor={searchTerm} onMudar={setSearchTerm} placeholder="Buscar patrimônio, modelo, série, Service Tag, IMEI ou NF..." />
-              {!abaUsoGeral && (
-                <select value={vinculoFilter} onChange={(e) => setVinculoFilter(e.target.value as typeof vinculoFilter)} aria-label="Filtrar por com quem fica" className="campo campo-sm">
-                  <option value="todos">Com pessoa e uso geral</option>
-                  <option value="pessoa">Só com pessoa / estoque</option>
-                  <option value="uso_geral">Só uso geral</option>
-                </select>
-              )}
+              <select value={vinculoFilter} onChange={(e) => setVinculoFilter(e.target.value as typeof vinculoFilter)} aria-label="Filtrar por com quem fica" className="campo campo-sm">
+                <option value="todos">Com pessoa e uso geral</option>
+                <option value="pessoa">Só com pessoa / estoque</option>
+                <option value="uso_geral">Só uso geral (local)</option>
+              </select>
               <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label="Filtrar por status" className="campo campo-sm">
                 <option value="ativos">Todos (exceto baixados)</option>
                 <option value="em_uso">{abaUsoGeral ? 'Em operação' : 'Em uso (alocado / em operação)'}</option>
@@ -221,7 +221,7 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo
                 <option value="expirada">Vencida</option>
                 <option value="sem_data">Sem data</option>
               </select>
-              {abaUsoGeral && (
+              {(
                 <span className="inline-flex overflow-hidden rounded-lg border border-slate-200" role="group" aria-label="Como mostrar">
                   {(
                     [
@@ -284,20 +284,20 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo
         </p>
       )}
 
-      {/* 07/12: aba Uso geral — números clicáveis (filtram a lista) */}
-      {abaUsoGeral && (
+      {/* 07/12: rede, salas e impressão — números clicáveis (filtram a lista) */}
+      {abaCat?.usoGeral && (
         <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
           <Numero
-            rotulo="Equipamentos de uso geral"
-            valor={String(usoGeralVigentes.length)}
+            rotulo={abaCat.rotulo}
+            valor={String(vigentesDaAba.length)}
             icone={Building2}
             cor={COR_ASSUNTO.equipamento}
-            detalhe="Impressoras, projetores, TVs, rede"
-            onAbrir={() => { setStatusFilter('ativos'); setSearchTerm(''); }}
+            detalhe={abaCat.exemplos}
+            onAbrir={() => { setStatusFilter('ativos'); setSearchTerm(''); setVinculoFilter('todos'); }}
           />
           <Numero
             rotulo="Locais"
-            valor={String(agruparPorLocal(usoGeralVigentes, unidades).length)}
+            valor={String(agruparPorLocal(vigentesDaAba, unidades).length)}
             icone={MapPin}
             cor={COR_ASSUNTO.local}
             detalhe="Salas, racks e recepções"
@@ -305,15 +305,15 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo
           />
           <Numero
             rotulo="Em manutenção"
-            valor={String(usoGeralVigentes.filter((a) => a.status === 'manutencao').length)}
+            valor={String(vigentesDaAba.filter((a) => a.status === 'manutencao').length)}
             icone={Wrench}
-            tom={usoGeralVigentes.some((a) => a.status === 'manutencao') ? 'atencao' : undefined}
+            tom={vigentesDaAba.some((a) => a.status === 'manutencao') ? 'atencao' : undefined}
             detalhe="Fora de operação agora"
             onAbrir={() => { setVisaoUsoGeral('lista'); setStatusFilter('manutencao'); }}
           />
           <Numero
             rotulo="Guardados (reserva)"
-            valor={String(usoGeralVigentes.filter((a) => a.status === 'disponivel').length)}
+            valor={String(vigentesDaAba.filter((a) => a.status === 'disponivel').length)}
             icone={Archive}
             cor={COR_ASSUNTO.equipamento}
             detalhe="Prontos para instalar"
@@ -416,20 +416,20 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo
               })}
           </div>
         )
-      ) : abaUsoGeral && visaoUsoGeral === 'local' ? (
+      ) : visaoUsoGeral === 'local' ? (
         /* 07/12: um cartão por local (sala, rack, recepção); cada item abre a ficha */
         gruposLocal.length === 0 ? (
           <Vazio
-            titulo={usoGeralVigentes.length ? 'Nenhum equipamento com os filtros aplicados' : 'Nenhum equipamento de uso geral'}
+            titulo="Nenhum equipamento com os filtros aplicados"
             acao={
-              isTI && !usoGeralVigentes.length ? (
-                <button type="button" onClick={() => setNovoUsoGeral(true)} className="btn btn-sm btn-primario">
-                  <Plus /> Novo equipamento de uso geral
+              isTI ? (
+                <button type="button" onClick={() => setShowNewAssetModal(true)} className="btn btn-sm btn-primario">
+                  <Plus /> Novo equipamento
                 </button>
               ) : undefined
             }
           >
-            Impressoras, projetores, TVs, caixas de som, switches e roteadores ficam num local, não com uma pessoa.
+            {abaCat ? `Cadastre ${abaCat.exemplos} e indique o local (sala, rack, recepção).` : 'Confira a busca e os filtros.'}
           </Vazio>
         ) : (
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
@@ -614,8 +614,10 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo
         </div>
       )}
 
-      {showNewAssetModal && <NewAssetModal onClose={() => setShowNewAssetModal(false)} />}
-      {novoUsoGeral && <NewAssetModal inicial={{ usoGeral: true, categoria: 'periferico' }} onClose={() => setNovoUsoGeral(false)} />}
+      {/* Na aba de uma categoria o cadastro já vem nela (rede, salas e impressão já como uso geral) */}
+      {showNewAssetModal && (
+        <NewAssetModal inicial={abaCat ? { categoria: abaCat.id, usoGeral: abaCat.usoGeral || undefined } : undefined} onClose={() => setShowNewAssetModal(false)} />
+      )}
       {duplicarDe && <NewAssetModal duplicarDe={duplicarDe} onClose={() => setDuplicarDe(null)} />}
     </div>
   );

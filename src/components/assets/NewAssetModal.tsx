@@ -42,6 +42,8 @@ import {
 import { avisoSegundoAtivo, classeDoAtivo, exigeTermo } from '../../utils/inventario.ts';
 import { tagsEmSequencia } from '../../utils/perifericos.ts';
 import { FornecedorFormModal } from '../fornecedores/FornecedorFormModal.tsx';
+import { CAMPOS_POR_CHAVE, CATEGORIAS_ATIVO, camposDoTipo, infoCategoria, rotuloCategoria, temMacDoTipo } from '../../utils/categoriasAtivo.ts';
+import { CampoTecnicoForm } from './CampoTecnicoForm.tsx';
 
 interface NewAssetModalProps {
   onClose: () => void;
@@ -64,12 +66,8 @@ type ModoLote = 'um' | 'varios' | 'kit';
 const PECAS_KIT = ['Teclado', 'Mouse'];
 const MAX_LOTE = 50;
 
-const CATEGORIA_LABEL: Record<string, string> = {
-  hardware: 'Equipamentos',
-  software: 'Software',
-  periferico: 'Periférico',
-  telefonia: 'Telefonia',
-};
+/** Campos técnicos do tipo que já estão no ativo (para editar) */
+const tecnicosDe = (cf: Record<string, string>) => Object.fromEntries(Object.entries(cf).filter(([k]) => CAMPOS_POR_CHAVE[k]));
 
 const LOCAL_PADRAO = 'Estoque de T.I.';
 
@@ -242,14 +240,20 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
   // Celular: IMEI, memória, armazenamento e sistema; roteador/switch/telefone IP não têm IMEI
   const smartphone = ehSmartphone(categoria, tipoAtual);
   const temImei = smartphone || (categoria === 'telefonia' && !!imei);
-  const temMac = categoria === 'hardware' || categoria === 'telefonia';
+  // 07/12: MAC só em quem vai para a rede (computador, celular, switch, impressora de rede...)
+  const temMac = temMacDoTipo(categoria, tipoAtual) || !!mac.trim();
   const temSo = categoria === 'hardware' || smartphone;
+  // Campos técnicos do tipo (switch: portas, PoE, IP; projetor: lumens, resolução...)
+  const camposTipo = camposDoTipo(categoria, tipoAtual);
+  const [tecnicos, setTecnicos] = useState<Record<string, string>>(() => tecnicosDe(cfOrigem));
+  const mudarTecnico = (k: string, v: string) => setTecnicos((x) => ({ ...x, [k]: v }));
   const semSerieObrig = serieOpcional(categoria, tipoAtual);
   // Sugestões que aprendem com o inventário: marcas e modelos já cadastrados do mesmo tipo
   const mesmoTipo = (a: Asset) =>
     a.categoria === categoria && (!tipoAtual || (a.customFields?.[CHAVE.tipo] || a.nome).toLowerCase().includes(tipoAtual.toLowerCase().split(' ')[0]));
   const marcasUsadas = assets.filter(mesmoTipo).map((a) => a.marca.trim()).filter(Boolean);
-  const sugestoesMarca = [...new Set([...marcasUsadas, ...fabricantesDaCategoria(categoria, tipoAtual)])];
+  // 07/12: só fabricantes do tipo (switch → marcas de rede) e as já usadas nesse mesmo tipo
+  const sugestoesMarca = [...new Set([...fabricantesDaCategoria(categoria, tipoAtual), ...marcasUsadas])];
   const modelosUsados = [
     ...new Set(
       assets
@@ -267,6 +271,15 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
     }
     setTipoOutro(false);
     mudarEspec('tipo', v === 'Outro' ? '' : v);
+  };
+  // Trocar a categoria limpa o tipo de outra categoria; no cadastro novo, rede/salas/impressão já vêm como uso geral
+  const mudarCategoria = (c: AssetCategory) => {
+    setCategoria(c);
+    if (espec.tipo && !(TIPOS_EQUIPAMENTO[c] || []).includes(espec.tipo)) {
+      setTipoOutro(false);
+      mudarEspec('tipo', '');
+    }
+    if (!ativo && c !== 'software') mudarUsoGeral(Boolean(infoCategoria(c)?.usoGeral));
   };
   // Mesmo marca e modelo de um ativo anterior: oferece fornecedor, valor e prazo de garantia dele
   const ultimoIgual = (() => {
@@ -291,13 +304,13 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
     if (ultimoIgual.meses) setDataGarantia(garantiaSugerida(dataAquisicao, ultimoIgual.meses));
   };
   const brlCurto = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-  // Técnico só aparece quando há o que preencher (hardware ou celular)
-  const temTecnico = categoria === 'hardware' || smartphone;
+  // Técnico só aparece quando há o que preencher (computador, celular ou um tipo com campos)
+  const temTecnico = categoria === 'hardware' || smartphone || camposTipo.length > 0;
   const linhasCpu = CPU_LINHAS[espec.cpuFabricante || ''] || Object.values(CPU_LINHAS).flat();
 
   // Aviso ao fechar com alterações não salvas
   const valores = JSON.stringify([tag, nome, categoria, marca, modelo, serialNumber, serviceTag, imei, mac, espec,
-    localizacaoFisica, setorId, custodianteId, usoGeral, unidadeId, guardado, numeroNF, chaveNfe, valorCompra, fornecedorId, fornecedor, dataAquisicao,
+    localizacaoFisica, setorId, custodianteId, usoGeral, unidadeId, guardado, tecnicos, numeroNF, chaveNfe, valorCompra, fornecedorId, fornecedor, dataAquisicao,
     dataGarantia, suporteContato, sistemaOperacional, bitlockerKey, customFields, observacoes]);
   const [valoresIniciais] = useState(valores);
   const itensPendentes =
@@ -334,6 +347,8 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
     } else {
       por(CHAVE.tipo, espec.tipo || '');
     }
+    // Só os campos do tipo escolhido (os de outro tipo, já gravados, ficam como estavam)
+    for (const c of camposTipo) por(c.chave, tecnicos[c.chave] || '');
     return Object.fromEntries(Object.entries(cf).filter(([, v]) => v && v.trim()));
   };
 
@@ -627,10 +642,12 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
               <div className={grade}>
                 <div>
                   <label htmlFor="ativo-categoria" className="rotulo"><IconeDado rotulo="Categoria" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Categoria</label>
-                  <select id="ativo-categoria" value={categoria} onChange={(e) => setCategoria(e.target.value as AssetCategory)} className="campo">
-                    <option value="hardware">Equipamentos (notebooks, desktops, servidores)</option>
-                    <option value="periferico">Periféricos (mouse, teclado, fone, monitor, dock, impressora)</option>
-                    <option value="telefonia">Telefonia e redes (celulares, roteadores)</option>
+                  <select id="ativo-categoria" value={categoria} onChange={(e) => mudarCategoria(e.target.value as AssetCategory)} className="campo">
+                    {CATEGORIAS_ATIVO.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.rotulo} ({c.exemplos})
+                      </option>
+                    ))}
                     {categoria === 'software' && <option value="software">Software / licença contratada</option>}
                   </select>
                 </div>
@@ -670,7 +687,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
                     value={marca}
                     onChange={setMarca}
                     sugestoes={sugestoesMarca}
-                    placeholder={categoria === 'periferico' ? `Ex.: ${sugestoesMarca.slice(0, 3).join(', ')}` : 'Ex.: Dell, Lenovo, Apple'}
+                    placeholder={`Ex.: ${fabricantesDaCategoria(categoria, tipoAtual).slice(0, 3).join(', ')}`}
                   />
                 </div>
                 <div>
@@ -680,7 +697,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
                     value={modelo}
                     onChange={setModelo}
                     sugestoes={modelosUsados}
-                    placeholder={modelosUsados[0] ? `Ex.: ${modelosUsados[0]}` : categoria === 'periferico' ? 'Ex.: MK120, M90' : 'Ex.: Latitude 5430'}
+                    placeholder={modelosUsados[0] ? `Ex.: ${modelosUsados[0]}` : categoria === 'periferico' ? 'Ex.: MK120, M90' : categoria === 'hardware' ? 'Ex.: Latitude 5430' : 'Modelo do fabricante (como na etiqueta)'}
                   />
                   {modelosUsados.length > 0 && <p className="ajuda">Modelos já cadastrados desta marca aparecem ao digitar.</p>}
                 </div>
@@ -800,7 +817,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
           {/* Etapa 2 · Técnico */}
           <div className={painel('tecnico')}>
             <div className="cartao space-y-3 p-4">
-              <TituloSecao icone={Cpu}>Especificações técnicas ({CATEGORIA_LABEL[categoria] ?? categoria})</TituloSecao>
+              <TituloSecao icone={Cpu}>Especificações técnicas ({tipoAtual || rotuloCategoria(categoria)})</TituloSecao>
               {categoria === 'hardware' && (
                 <>
                   <div className={gradeTecnica}>
@@ -898,8 +915,18 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
                   </div>
                 </div>
               )}
-              {categoria !== 'hardware' && !smartphone && (
-                <p className="texto-aux">Esta categoria não tem especificações técnicas para preencher.</p>
+              {camposTipo.length > 0 && (
+                <>
+                  <div className={gradeTecnica}>
+                    {camposTipo.map((c) => (
+                      <CampoTecnicoForm key={c.chave} campo={c} valor={tecnicos[c.chave] || ''} onMudar={(v) => mudarTecnico(c.chave, v)} />
+                    ))}
+                  </div>
+                  <p className="ajuda">Só os dados que importam para {tipoAtual.toLowerCase()}. Sugestões ao digitar; qualquer outro valor é aceito.</p>
+                </>
+              )}
+              {categoria !== 'hardware' && !smartphone && camposTipo.length === 0 && (
+                <p className="texto-aux">Escolha o tipo na identificação para ver as especificações dele.</p>
               )}
             </div>
           </div>

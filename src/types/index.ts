@@ -38,7 +38,8 @@ export interface Department {
   responsavelId?: string;
 }
 
-export type AssetCategory = 'hardware' | 'software' | 'periferico' | 'telefonia';
+/** 07/12: rede, audiovisual (salas) e impressão saíram de telefonia/periférico */
+export type AssetCategory = 'hardware' | 'software' | 'periferico' | 'telefonia' | 'rede' | 'audiovisual' | 'impressao';
 
 export type AssetStatus = 'disponivel' | 'em_uso' | 'manutencao' | 'descartado';
 

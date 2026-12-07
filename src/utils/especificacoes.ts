@@ -6,6 +6,7 @@
 // já lê esses campos; as novas guardam as partes para editar depois.
 // =============================================================================
 import type { AssetCategory, CustomFieldDefinition } from '../types/index.ts';
+import { CAMPOS_POR_CHAVE, TIPOS_EQUIPAMENTO, fabricantesDoTipo, valorCampo } from './categoriasAtivo.ts';
 
 /** Fabricantes sugeridos (a lista aceita qualquer outro nome digitado) */
 export const FABRICANTES: Record<'equipamento' | 'telefonia' | 'acessorio' | 'software', string[]> = {
@@ -15,32 +16,8 @@ export const FABRICANTES: Record<'equipamento' | 'telefonia' | 'acessorio' | 'so
   software: ['Microsoft', 'Google', 'Adobe', 'Autodesk', 'Atlassian', 'Salesforce', 'Oracle', 'SAP', 'TOTVS', 'Slack', 'Zoom', 'OpenAI', 'Anthropic', 'Figma', 'Notion', 'GitHub', 'AWS', 'Kaspersky', 'ESET', 'Sophos', 'Fortinet', 'Bitdefender', 'TeamViewer', 'AnyDesk'],
 };
 
-/** Marcas mais comuns de cada tipo de periférico (aparecem primeiro nas sugestões) */
-const FABRICANTES_DO_TIPO: [RegExp, string[]][] = [
-  [/mouse|teclado|kit/i, ['Logitech', 'Microsoft', 'Dell', 'HP', 'Lenovo', 'Multilaser', 'C3Tech', 'Redragon']],
-  [/fone|headset/i, ['JBL', 'Jabra', 'Logitech', 'Plantronics (Poly)', 'HyperX', 'Multilaser', 'Sony']],
-  [/monitor/i, ['Dell', 'LG', 'Samsung', 'AOC', 'Philips', 'HP', 'Lenovo', 'BenQ']],
-  [/webcam|camera/i, ['Logitech', 'Microsoft', 'Razer', 'Intelbras']],
-  [/dock|hub/i, ['Dell', 'Lenovo', 'HP', 'Anker', 'Ugreen', 'Baseus']],
-  [/impressora|scanner/i, ['HP', 'Epson', 'Brother', 'Canon', 'Ricoh', 'Samsung']],
-  [/nobreak/i, ['SMS', 'APC', 'Intelbras', 'Ragtech']],
-  [/projetor/i, ['Epson', 'BenQ', 'Optoma', 'LG']],
-  // Hardware e telefonia
-  [/smartphone|celular|iphone/i, ['Apple', 'Samsung', 'Motorola', 'Xiaomi', 'Realme', 'Asus']],
-  [/roteador|switch|access point|firewall|modem/i, ['TP-Link', 'Cisco', 'Ubiquiti', 'Mikrotik', 'Intelbras', 'Fortinet', 'Huawei']],
-  [/telefone ip/i, ['Grandstream', 'Yealink', 'Intelbras', 'Cisco']],
-  [/servidor/i, ['Dell', 'HP', 'Lenovo', 'Supermicro']],
-  [/tablet/i, ['Apple', 'Samsung', 'Lenovo', 'Multilaser']],
-  [/notebook|desktop|all-in-one|mini pc|workstation/i, ['Dell', 'Lenovo', 'HP', 'Apple', 'Acer', 'Asus', 'Positivo', 'Samsung']],
-];
-
-/** Lista de sugestões de fabricante por categoria do ativo e pelo tipo (as marcas do tipo vêm primeiro) */
-export const fabricantesDaCategoria = (c: AssetCategory, tipo = '') => {
-  const base = c === 'telefonia' ? FABRICANTES.telefonia : c === 'software' ? FABRICANTES.software : FABRICANTES.equipamento;
-  const doTipo = tipo ? FABRICANTES_DO_TIPO.find(([re]) => re.test(tipo))?.[1] || [] : [];
-  return [...new Set([...doTipo, ...(c === 'periferico' ? FABRICANTES.acessorio : []), ...base])];
-};
-
+/** Só os fabricantes do tipo (switch → marcas de rede; projetor → marcas de projetor). Sem tipo: os da categoria */
+export const fabricantesDaCategoria = (c: AssetCategory, tipo = '') => (c === 'software' ? FABRICANTES.software : fabricantesDoTipo(c, tipo));
 /** Celular/smartphone: tem IMEI, memória, armazenamento e sistema (Android/iOS) */
 export const ehSmartphone = (c: AssetCategory, tipo = '') => c === 'telefonia' && (!tipo || /smartphone|celular|iphone/i.test(tipo));
 
@@ -76,14 +53,8 @@ export const serieOpcional = (c: AssetCategory, tipo = '') => c === 'periferico'
 /** Tipo de periférico que é o kit teclado + mouse */
 export const ehTipoKit = (tipo = '') => /\bkit\b/i.test(tipo) && /teclado/i.test(tipo) && /mouse/i.test(tipo);
 
-/** Tipo do equipamento (primeira palavra do nome sugerido) */
-export const TIPOS_EQUIPAMENTO: Record<AssetCategory, string[]> = {
-  hardware: ['Notebook', 'Desktop', 'All-in-one', 'Mini PC', 'Workstation', 'Servidor', 'Tablet'],
-  // Do mais comum para o menos comum (fone, teclado e mouse têm patrimônio)
-  periferico: ['Mouse', 'Teclado', 'Kit teclado + mouse', 'Fone de ouvido', 'Monitor', 'Webcam', 'Dock station', 'Impressora', 'Scanner', 'Projetor', 'TV', 'Caixa de som', 'Câmera de videoconferência', 'Nobreak', 'Outro'],
-  telefonia: ['Smartphone', 'Telefone IP', 'Roteador', 'Switch', 'Access point', 'Modem', 'Firewall'],
-  software: [],
-};
+/** Tipo do equipamento (primeira palavra do nome sugerido): catálogo em categoriasAtivo.ts */
+export { TIPOS_EQUIPAMENTO };
 
 export const MEMORIA_TAMANHOS = ['4', '8', '12', '16', '24', '32', '36', '48', '64', '128'];
 export const MEMORIA_TIPOS = ['DDR3', 'DDR4', 'DDR5', 'LPDDR4X', 'LPDDR5', 'LPDDR5X', 'Unificada'];
@@ -164,7 +135,7 @@ export const ROTULO_CHAVE: Record<string, string> = {
 
 /** Rótulo para exibir uma chave de customFields */
 export function rotuloDaChave(chave: string, definicoes: CustomFieldDefinition[] = []): string {
-  return ROTULO_CHAVE[chave] || definicoes.find((d) => d.key === chave)?.label || chave;
+  return ROTULO_CHAVE[chave] || CAMPOS_POR_CHAVE[chave]?.rotulo || definicoes.find((d) => d.key === chave)?.label || chave;
 }
 
 /** Processador em uma linha ("Intel Core i7-1265U", "Apple M3 Pro", "AMD Ryzen 7 7840U") */
@@ -277,7 +248,7 @@ export function resumoEspecificacoes(cf: Record<string, string> = {}, definicoes
   if (disco) itens.push({ rotulo: 'Armazenamento', valor: disco });
   for (const [k, v] of Object.entries(cf)) {
     if (!v || (CHAVES_ESTRUTURADAS.has(k) && !['serviceTag', 'imei', 'macAddress'].includes(k))) continue;
-    itens.push({ rotulo: rotuloDaChave(k, definicoes), valor: v });
+    itens.push({ rotulo: rotuloDaChave(k, definicoes), valor: valorCampo(k, v) });
   }
   return itens;
 }

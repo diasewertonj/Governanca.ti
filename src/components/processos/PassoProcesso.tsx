@@ -67,7 +67,15 @@ export function tipoAcessorioDoNome(nome: string): TipoAcessorio {
 
 /** Categoria do equipamento pelo nome do passo ("Monitor extra" → periférico) */
 const categoriaDoNome = (nome: string): AssetCategory =>
-  /monitor|dock|impressora|webcam|headset|fone|teclado|mouse|projetor/i.test(nome) ? 'periferico' : /celular|smartphone|iphone|telefone/i.test(nome) ? 'telefonia' : 'hardware';
+  /impressora|scanner/i.test(nome)
+    ? 'impressao'
+    : /projetor|\btv\b|caixa de som/i.test(nome)
+      ? 'audiovisual'
+      : /monitor|dock|webcam|headset|fone|teclado|mouse/i.test(nome)
+        ? 'periferico'
+        : /celular|smartphone|iphone|telefone/i.test(nome)
+          ? 'telefonia'
+          : 'hardware';
 
 const dataCurta = (iso: string) => iso.split('-').reverse().slice(0, 2).join('/');
 
