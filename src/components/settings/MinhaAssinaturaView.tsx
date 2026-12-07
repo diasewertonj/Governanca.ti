@@ -5,7 +5,8 @@
  * O pagamento é registrado pelo suporte do Nexus no painel; aqui o cliente pede e acompanha.
  */
 import React, { useEffect, useState } from 'react';
-import { Ban, CheckCircle2, CreditCard, Download, Send } from 'lucide-react';
+import { Ban, CalendarClock, CheckCircle2, CreditCard, Download, Send, Tag, Users, Wallet, type LucideIcon } from 'lucide-react';
+import { Numero } from '../gestao/pecas.tsx';
 import { CabecalhoTela, Carregando } from '../ui/Tela.tsx';
 import { confirmar, pedirTexto } from '../ui/dialogo.tsx';
 import { useApp } from '../../context/AppContext.tsx';
@@ -38,12 +39,9 @@ const ETAPA_DA_SITUACAO: Record<SituacaoConta, number> = {
   cancelada: 3,
 };
 
-const Card: React.FC<{ rotulo: string; valor: React.ReactNode; aux?: React.ReactNode; tom?: string }> = ({ rotulo, valor, aux, tom = '' }) => (
-  <div className={`cartao p-4 ${tom}`}>
-    <span className="texto-aux block">{rotulo}</span>
-    <span className="num block text-2xl font-bold text-slate-900">{valor}</span>
-    {aux && <span className="texto-aux block">{aux}</span>}
-  </div>
+// 07/12: mesmo cartão com ícone das outras telas; a borda de alerta vira o tom do cartão
+const Card: React.FC<{ rotulo: string; valor: string; aux?: React.ReactNode; tom?: string; icone?: LucideIcon }> = ({ rotulo, valor, aux, tom = '', icone }) => (
+  <Numero rotulo={rotulo} valor={valor} detalhe={aux} icone={icone} tom={tom.includes('red') ? 'problema' : tom.includes('amber') ? 'atencao' : undefined} />
 );
 
 function baixar(bytes: Uint8Array, nome: string) {
@@ -190,10 +188,10 @@ export const MinhaAssinaturaView: React.FC = () => {
 
       {/* Cards de resumo */}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Card rotulo={sc.rotulo} valor={sc.valor} aux={sc.aux} tom={sc.tom} />
-        <Card rotulo="Assentos em uso" valor={v.assentos.toLocaleString('pt-BR')} aux={v.cobrados > v.assentos ? `Mínimo cobrado: ${v.minimo}` : 'Pessoas gerenciadas'} />
-        <Card rotulo="Preço da faixa" valor={formatCurrency(v.preco_faixa)} aux={v.desconto_volume ? `Com ${v.desconto_volume}% por volume` : 'Por assento/mês'} />
-        <Card rotulo="Estimado do mês" valor={formatCurrency(v.valor)} aux={v.desconto_conta ? `Com ${v.desconto_conta}% de desconto` : undefined} />
+        <Card rotulo={sc.rotulo} valor={String(sc.valor)} aux={sc.aux} tom={sc.tom} icone={CalendarClock} />
+        <Card icone={Users} rotulo="Assentos em uso" valor={v.assentos.toLocaleString('pt-BR')} aux={v.cobrados > v.assentos ? `Mínimo cobrado: ${v.minimo}` : 'Pessoas gerenciadas'} />
+        <Card icone={Tag} rotulo="Preço da faixa" valor={formatCurrency(v.preco_faixa)} aux={v.desconto_volume ? `Com ${v.desconto_volume}% por volume` : 'Por assento/mês'} />
+        <Card icone={Wallet} rotulo="Estimado do mês" valor={formatCurrency(v.valor)} aux={v.desconto_conta ? `Com ${v.desconto_conta}% de desconto` : undefined} />
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">

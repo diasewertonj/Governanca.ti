@@ -8,6 +8,7 @@ import { CheckCircle2, Circle, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import { useRecursos } from '../../context/RecursosContext.tsx';
 import { comAba } from '../../utils/navegacao.ts';
+import { assuntoDe } from '../ui/CartaoInfo.tsx';
 
 const CHAVE = 'nexus_primeiros_passos_oculto';
 
@@ -107,23 +108,39 @@ export const PrimeirosPassos: React.FC<{ onNavigate: (v: string) => void; naTela
         <div className="h-full rounded-full bg-blue-600" style={{ width: `${(feitos / passos.length) * 100}%` }} />
       </div>
       <ol className="grid grid-cols-1 gap-2 md:grid-cols-2">
-        {passos.map((p, i) => (
-          <li key={p.titulo}>
-            <button
-              type="button"
-              onClick={() => onNavigate(p.ir)}
-              className="flex w-full items-start gap-2 rounded-lg border border-slate-200 p-2 text-left hover:border-blue-300 hover:bg-slate-50"
-            >
-              {p.feito ? <CheckCircle2 className="ico mt-0.5 shrink-0 text-emerald-600" /> : <Circle className="ico mt-0.5 shrink-0 text-slate-400" />}
-              <span className="min-w-0">
-                <span className={`block font-semibold ${p.feito ? 'text-slate-500 line-through' : 'text-slate-900'}`}>
-                  {i + 1}. {p.titulo}
+        {passos.map((p, i) => {
+          // 07/12: bolha com o ícone do assunto (mesmo padrão dos cartões do sistema)
+          const assunto = assuntoDe(p.titulo);
+          const Icone = assunto.icone;
+          return (
+            <li key={p.titulo}>
+              <button
+                type="button"
+                onClick={() => onNavigate(p.ir)}
+                className="flex w-full items-start gap-2.5 rounded-lg border border-slate-200 p-2 text-left hover:border-blue-300 hover:bg-slate-50"
+              >
+                <span
+                  className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg text-white ${p.feito ? 'opacity-50' : ''}`}
+                  style={{ background: assunto.cor }}
+                  aria-hidden="true"
+                >
+                  <Icone className="h-4 w-4" />
                 </span>
-                <span className="block texto-aux">{p.detalhe}</span>
-              </span>
-            </button>
-          </li>
-        ))}
+                <span className="min-w-0 flex-1">
+                  <span className={`block font-semibold ${p.feito ? 'text-slate-500 line-through' : 'text-slate-900'}`}>
+                    {i + 1}. {p.titulo}
+                  </span>
+                  <span className="block texto-aux">{p.detalhe}</span>
+                </span>
+                {p.feito ? (
+                  <CheckCircle2 className="ico mt-0.5 shrink-0 text-emerald-600" aria-label="Feito" />
+                ) : (
+                  <Circle className="ico mt-0.5 shrink-0 text-slate-400" aria-label="A fazer" />
+                )}
+              </button>
+            </li>
+          );
+        })}
       </ol>
     </section>
   );

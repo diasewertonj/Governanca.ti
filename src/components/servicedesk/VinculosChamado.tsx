@@ -232,11 +232,11 @@ export const VinculosChamado: React.FC<VinculosChamadoProps & { embutido?: boole
         </div>
       )}
 
-      <div className={embutido ? 'flex flex-wrap items-start gap-x-8 gap-y-2' : 'space-y-3'}>
+      <div className={embutido ? 'space-y-1.5' : 'space-y-3'}>
 
       {(ativosEntregues.length > 0 || licencasEntregues.length > 0) && (
-        <div className="space-y-2">
-          <span className="texto-aux block">Entregue pelo checklist</span>
+        <div className={embutido ? 'space-y-1.5' : 'space-y-2'}>
+          <span className="texto-aux block">{embutido ? 'Entregues' : 'Entregue pelo checklist'}</span>
           {ativosEntregues.map((a) => (
             <div key={a.id} className="flex items-center gap-2">
               <Laptop className="ico text-slate-500" aria-hidden="true" />
@@ -267,12 +267,17 @@ export const VinculosChamado: React.FC<VinculosChamadoProps & { embutido?: boole
       )}
 
       {colaborador && (
-        <div className="flex items-start gap-2">
+        <div
+          className="flex items-start gap-2"
+          title={processo ? (ticket.tipo === 'onboarding' ? 'Pessoa admitida' : 'Pessoa desligada') : 'Colaborador relacionado'}
+        >
           <User className="ico text-slate-500 mt-0.5" aria-hidden="true" />
           <div className="min-w-0">
-            <span className="texto-aux block">
-              {processo ? (ticket.tipo === 'onboarding' ? 'Pessoa admitida' : 'Pessoa desligada') : 'Colaborador relacionado'}
-            </span>
+            {!embutido && (
+              <span className="texto-aux block">
+                {processo ? (ticket.tipo === 'onboarding' ? 'Pessoa admitida' : 'Pessoa desligada') : 'Colaborador relacionado'}
+              </span>
+            )}
             {pode('colaborador', { colaboradorId: colaborador.id }) ? (
               <button type="button" onClick={() => abrirFicha({ tipo: 'colaborador', id: colaborador.id })} className={LINK}>
                 {colaborador.nome}
@@ -281,16 +286,16 @@ export const VinculosChamado: React.FC<VinculosChamadoProps & { embutido?: boole
             ) : (
               <span className="font-semibold text-slate-900">{colaborador.nome}</span>
             )}
-            <p className="texto-aux">{colaborador.cargo}</p>
+            {!embutido && <p className="texto-aux">{colaborador.cargo}</p>}
           </div>
         </div>
       )}
 
       {ativo && (
-        <div className="flex items-start gap-2">
+        <div className="flex items-start gap-2" title="Equipamento">
           <Laptop className="ico text-slate-500 mt-0.5" aria-hidden="true" />
-          <div className="min-w-0 flex-1">
-            <span className="texto-aux block">Equipamento</span>
+          <div className={embutido ? 'flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1' : 'min-w-0 flex-1'}>
+            {!embutido && <span className="texto-aux block">Equipamento</span>}
             {pode('ativo', { custodianteId: ativo.custodianteId }) ? (
               <button type="button" onClick={() => abrirFicha({ tipo: 'ativo', id: ativo.id })} className={LINK}>
                 <span className="font-mono">{ativo.tag}</span> · {ativo.nome}
@@ -301,11 +306,13 @@ export const VinculosChamado: React.FC<VinculosChamadoProps & { embutido?: boole
                 <span className="font-mono">{ativo.tag}</span> · {ativo.nome}
               </span>
             )}
-            <p className="texto-aux break-words">
-              {ativo.marca} {ativo.modelo} · S/N: <span className="font-mono">{ativo.serialNumber}</span>
-            </p>
+            {!embutido && (
+              <p className="texto-aux break-words">
+                {ativo.marca} {ativo.modelo} · S/N: <span className="font-mono">{ativo.serialNumber}</span>
+              </p>
+            )}
             {ativo.status === 'manutencao' && (
-              <span className="selo selo-atencao mt-1">
+              <span className={embutido ? 'selo selo-atencao' : 'selo selo-atencao mt-1'}>
                 Em manutenção
               </span>
             )}
@@ -313,7 +320,7 @@ export const VinculosChamado: React.FC<VinculosChamadoProps & { embutido?: boole
               <button
                 type="button"
                 onClick={() => abrirFicha({ tipo: 'ativo', id: ativo.id, manutencaoDoChamado: ticket.id })}
-                className="btn btn-sm btn-secundario mt-2"
+                className={embutido ? 'link inline-flex items-center gap-1 text-xs' : 'btn btn-sm btn-secundario mt-2'}
               >
                 <Wrench className="ico-sm" aria-hidden="true" />
                 {ativo.status === 'manutencao' ? 'Registrar manutenção' : 'Enviar para manutenção'}
@@ -324,10 +331,10 @@ export const VinculosChamado: React.FC<VinculosChamadoProps & { embutido?: boole
       )}
 
       {nomeSoftware && (
-        <div className="flex items-start gap-2">
+        <div className="flex items-start gap-2" title="Software / licença">
           <Key className="ico text-slate-500 mt-0.5" aria-hidden="true" />
           <div className="min-w-0">
-            <span className="texto-aux block">Software / licença</span>
+            {!embutido && <span className="texto-aux block">Software / licença</span>}
             {licenca && pode('software') ? (
               <button type="button" onClick={() => abrirFicha({ tipo: 'software', id: licenca.id })} className={LINK}>
                 {licenca.nome}
@@ -336,8 +343,8 @@ export const VinculosChamado: React.FC<VinculosChamadoProps & { embutido?: boole
             ) : (
               <span className="font-semibold text-slate-900">{nomeSoftware}</span>
             )}
-            {isTI && fornecedorSoftware && <p className="texto-aux">Fornecedor: {fornecedorSoftware}</p>}
-            {isTI && licenca && (
+            {!embutido && isTI && fornecedorSoftware && <p className="texto-aux">Fornecedor: {fornecedorSoftware}</p>}
+            {!embutido && isTI && licenca && (
               <p className="texto-aux break-words">
                 {contrato ? (
                   <>
@@ -355,12 +362,12 @@ export const VinculosChamado: React.FC<VinculosChamadoProps & { embutido?: boole
       )}
 
       {linhaId && (
-        <div className="flex items-start gap-2">
+        <div className="flex items-start gap-2" title="Linha telefônica">
           <Phone className="ico text-slate-500 mt-0.5" aria-hidden="true" />
           <div className="min-w-0">
-            <span className="texto-aux block">Linha telefônica</span>
+            {!embutido && <span className="texto-aux block">Linha telefônica</span>}
             <span className="font-semibold text-slate-900">{linha?.numero || 'Linha vinculada'}</span>
-            {isTI && linha && (
+            {!embutido && isTI && linha && (
               <p className="texto-aux">
                 {[linha.plano, linha.tipo === 'fixa' ? 'fixa' : 'móvel', linha.status !== 'ativa' ? linha.status : '']
                   .filter(Boolean)
@@ -373,7 +380,7 @@ export const VinculosChamado: React.FC<VinculosChamadoProps & { embutido?: boole
 
       {manutencoes.length > 0 && (
         <div className="pt-2 border-t border-slate-100 space-y-2">
-          <span className="texto-aux block">Manutenções abertas por este chamado</span>
+          <span className="texto-aux block">{embutido ? 'Manutenções' : 'Manutenções abertas por este chamado'}</span>
           {manutencoes.map(({ m, a }) => (
             <button
               key={m.id}

@@ -25,11 +25,13 @@ export const Numero: React.FC<{
   tom?: 'atencao' | 'problema';
   /** Troca só o ícone (a cor continua a do assunto) */
   icone?: LucideIcon;
+  /** Troca a cor da bolha (quando o rótulo não diz o assunto) */
+  cor?: string;
   onAbrir?: () => void;
-}> = ({ rotulo, valor, detalhe, tom, icone, onAbrir }) => {
+}> = ({ rotulo, valor, detalhe, tom, icone, cor, onAbrir }) => {
   const assunto = assuntoDe(rotulo);
   const Icone = icone || assunto.icone;
-  const bolha = tom ? ALERTA[tom] : assunto.cor;  const estilo: React.CSSProperties | undefined = tom
+  const bolha = tom ? ALERTA[tom] : cor || assunto.cor;  const estilo: React.CSSProperties | undefined = tom
     ? { background: `var(--${tom}-fundo)`, borderColor: `var(--${tom}-borda)` }
     : undefined;
   const conteudo = (

@@ -5,7 +5,7 @@
  * Papéis e situação dos setores ficam em rascunho até "Salvar alterações".
  */
 import React, { useState } from 'react';
-import { Building2, Copy, KeyRound, Plus, Trash2 } from 'lucide-react';
+import { Building2, Copy, Headset, KeyRound, MapPin, Plus, ShieldCheck, ShoppingCart, Trash2, User, Users, type LucideIcon } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import type { Employee, UserRole } from '../../types/index.ts';
 import { ehColaboradorDaEmpresa } from '../../types/index.ts';
@@ -19,16 +19,28 @@ import { Janela } from '../ui/Janela.tsx';
 import { AcessoOutrasEmpresas } from './AcessoOutrasEmpresas.tsx';
 import { EmpresasDaConta } from './EmpresasView.tsx';
 import { EquipeAcessos } from './EquipeAcessos.tsx';
+import { Numero } from '../gestao/pecas.tsx';
+import { COR_ASSUNTO, assuntoDe } from '../ui/CartaoInfo.tsx';
+
+const COR_ASSUNTO_TECNICO = assuntoDe('Técnico').cor;
 
 type Aba = 'usuarios' | 'setores' | 'empresas' | 'equipe';
 type Filtro = 'todos' | 'com_login' | 'sem_login' | 'gestao';
 
-const SELO_PAPEL: Record<UserRole, string> = {
-  ti_admin: 'selo-info',
-  ti_suporte: 'selo-ok',
-  rh: 'selo-atencao',
-  compras: 'selo-atencao',
-  colaborador: 'selo-neutro',
+/** 07/12: ícone e cor (do assunto) por perfil nos cartões do topo */
+const COR_PAPEL: Record<UserRole, string> = {
+  ti_admin: COR_ASSUNTO_TECNICO,
+  ti_suporte: COR_ASSUNTO_TECNICO,
+  rh: COR_ASSUNTO.pessoa,
+  compras: COR_ASSUNTO.pedido,
+  colaborador: COR_ASSUNTO.pessoa,
+};
+const ICONE_PAPEL: Record<UserRole, LucideIcon> = {
+  ti_admin: ShieldCheck,
+  ti_suporte: Headset,
+  rh: Users,
+  compras: ShoppingCart,
+  colaborador: User,
 };
 
 const papelAtual = (emp: Employee): UserRole => emp.role || 'colaborador';
@@ -246,18 +258,21 @@ export const PessoasAcessosView: React.FC<{ abaInicial?: string }> = ({ abaInici
       {abaAtiva === 'usuarios' && (
         <>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
-            {PAPEIS.map((p) => (
-              <button
-                key={p}
-                type="button"
-                onClick={() => setFiltro(p === 'colaborador' ? 'todos' : 'gestao')}
-                className="space-y-1 rounded-lg border border-slate-200 bg-slate-50 p-3 text-left hover:border-blue-300"
-              >
-                <span className={`selo ${SELO_PAPEL[p]}`}>{ROTULO_PAPEL[p]}</span>
-                <span className="texto-aux block leading-tight">{DESCRICAO_PAPEL[p]}</span>
-                <span className="texto-aux block">{employees.filter((e) => e.status !== 'desligado' && papelAtual(e) === p).length} {employees.filter((e) => e.status !== 'desligado' && papelAtual(e) === p).length === 1 ? 'pessoa' : 'pessoas'}</span>
-              </button>
-            ))}
+            {PAPEIS.map((p) => {
+              const qtd = employees.filter((e) => e.status !== 'desligado' && papelAtual(e) === p).length;
+              // 07/12: mesmo cartão com ícone das outras telas (um ícone por perfil)
+              return (
+                <Numero
+                  key={p}
+                  rotulo={ROTULO_PAPEL[p]}
+                  valor={`${qtd} ${qtd === 1 ? 'pessoa' : 'pessoas'}`}
+                  detalhe={DESCRICAO_PAPEL[p]}
+                  icone={ICONE_PAPEL[p]}
+                  cor={COR_PAPEL[p]}
+                  onAbrir={() => setFiltro(p === 'colaborador' ? 'todos' : 'gestao')}
+                />
+              );
+            })}
           </div>
 
           {senha && (
@@ -374,6 +389,17 @@ export const PessoasAcessosView: React.FC<{ abaInicial?: string }> = ({ abaInici
 
       {abaAtiva === 'setores' && (
         <>
+          {/* 07/12: resumo com ícone, como nas outras telas */}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <Numero rotulo="Setores ativos" valor={String(departments.filter((d) => d.ativo).length)} detalhe="Aparecem no cadastro de pessoas" icone={MapPin} />
+            <Numero rotulo="Setores inativos" valor={String(departments.filter((d) => !d.ativo).length)} detalhe="Fora das listas; histórico mantido" icone={MapPin} />
+            <Numero
+              rotulo="Pessoas sem setor"
+              valor={String(employees.filter((e) => e.status !== 'desligado' && !e.setorId).length)}
+              detalhe="Ativas, sem setor no cadastro"
+              tom={employees.some((e) => e.status !== 'desligado' && !e.setorId) ? 'atencao' : undefined}
+            />
+          </div>
           <form onSubmit={adicionarSetor} className="cartao p-4">
             <h3 className="secao-titulo mb-3">Novo setor</h3>
             <div className="grid grid-cols-1 items-end gap-4 md:grid-cols-4 xl:grid-cols-6">
