@@ -213,6 +213,8 @@ export const Header: React.FC<HeaderProps> = ({ currentView, onAbrirMenu, menuAb
     document.title = [titulo, nomeEmpresa, 'Nexus'].filter(Boolean).join(' · ');
   }, [titulo, nomeEmpresa]);
 
+  const hoje = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+  const dataHoje = hoje.charAt(0).toUpperCase() + hoje.slice(1);
   const userAvatar = currentUser?.avatarUrl || supabaseUser?.avatarUrl;
   const papel = nomePapel(currentRole);
 
@@ -241,6 +243,8 @@ export const Header: React.FC<HeaderProps> = ({ currentView, onAbrirMenu, menuAb
         )}
         {/* O título já aparece no topo de cada tela; aqui fica só para leitores de tela */}
         <h1 className="sr-only">{titulo}</h1>
+        {/* 07/12: a data do dia fica no topo (saiu da barra do Início) */}
+        <span className="hidden whitespace-nowrap text-sm text-slate-500 md:inline">{dataHoje}</span>
       </div>
 
       <div className="flex shrink-0 items-center gap-1">
