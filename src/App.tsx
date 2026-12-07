@@ -45,6 +45,7 @@ const RhProcessesView = lazy(() => import('./components/rh/RhProcessesView.tsx')
 const TermsView = lazy(() => import('./components/terms/TermsView.tsx').then((m) => ({ default: m.TermsView })));
 const RhInicioView = lazy(() => import('./components/rh/RhInicioView.tsx').then((m) => ({ default: m.RhInicioView })));
 const RelatorioChamadosView = lazy(() => import('./components/servicedesk/RelatorioChamadosView.tsx').then((m) => ({ default: m.RelatorioChamadosView })));
+const MateriaisView = lazy(() => import('./components/materiais/MateriaisView.tsx').then((m) => ({ default: m.MateriaisView })));
 const LembretesView = lazy(() => import('./components/lembretes/LembretesView.tsx').then((m) => ({ default: m.LembretesView })));
 const PessoasAcessosView = lazy(() => import('./components/settings/PessoasAcessosView.tsx').then((m) => ({ default: m.PessoasAcessosView })));
 const PlataformaShell = lazy(() => import('./components/plataforma/PlataformaShell.tsx').then((m) => ({ default: m.PlataformaShell })));
@@ -369,6 +370,7 @@ function MainApp() {
           {currentView === 'terms' && <TermsView />}
           {currentView === 'lembretes' && <LembretesView />}
           {currentView === 'relatorio_chamados' && <RelatorioChamadosView />}
+          {currentView === 'materiais' && <MateriaisView />}
           {currentView === 'settings' && <SettingsView key={abaPedida} abaInicial={abaPedida} />}
           {/* Administração enxuta: "empresas" (nome antigo) abre Pessoas e acessos na aba Empresas da conta */}
           {(currentView === 'pessoas_acessos' || currentView === 'empresas') && (
