@@ -181,7 +181,7 @@ const OpcaoEmpresa: React.FC<{ e: EmpresaDoLogin; principal?: boolean; onEscolhe
  * Cabeçalho do sistema (seção 19): altura fixa de 64px (o cabeçalho das tabelas
  * gruda logo abaixo), ícones de 16px, avatar e contadores por classe.
  */
-export const Header: React.FC<HeaderProps> = ({ currentView, onAbrirMenu, menuAberto, menuRecolhido, onNavigate }) => {
+export const Header: React.FC<HeaderProps> = ({ currentView, onAbrirMenu, menuAberto, onNavigate }) => {
   const { currentUser, currentRole, supabaseUser, logout, podeDescartarPendencias, settings, terms, empresas, souAdminDaConta, isSupabaseConnected } = useApp();
   // Meu perfil fica no menu da conta, com o aviso de termo a assinar
   const isTI = currentRole === 'ti_admin' || currentRole === 'ti_suporte';
@@ -222,10 +222,9 @@ export const Header: React.FC<HeaderProps> = ({ currentView, onAbrirMenu, menuAb
           type="button"
           onClick={onAbrirMenu}
           aria-label="Abrir menu"
-          title={menuRecolhido ? 'Mostrar o menu' : 'Recolher o menu'}
           aria-controls="menu-principal"
           aria-expanded={menuAberto}
-          className="btn-icone -ml-1 p-2"
+          className="btn-icone -ml-1 p-2 lg:hidden"
         >
           <Menu className="ico-lg" />
         </button>
@@ -239,10 +238,8 @@ export const Header: React.FC<HeaderProps> = ({ currentView, onAbrirMenu, menuAb
             </span>
           </div>
         )}
-        <span className="hidden text-slate-300 sm:inline" aria-hidden="true">
-          /
-        </span>
-        <h1 className="truncate font-semibold text-slate-900">{titulo}</h1>
+        {/* O título já aparece no topo de cada tela; aqui fica só para leitores de tela */}
+        <h1 className="sr-only">{titulo}</h1>
       </div>
 
       <div className="flex shrink-0 items-center gap-1">
