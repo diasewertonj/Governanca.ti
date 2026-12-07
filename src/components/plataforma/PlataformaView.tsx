@@ -24,7 +24,6 @@ import {
   Power,
   ShieldCheck,
   UserPlus,
-  Landmark,
 } from 'lucide-react';
 import { CabecalhoTela, Busca, Carregando, Vazio } from '../ui/Tela.tsx';
 import { Abas } from '../ui/Abas.tsx';
@@ -61,7 +60,8 @@ import {
   criarLoginAdmin,
   definirSituacaoConta,
   fichaConta,
-  definirPrincipal,
+  definirSituacaoEmpresa,
+  separarEmpresa,
   listarContas,
   listarPlanos,
   mudarPlano,
@@ -631,7 +631,8 @@ const FichaDaConta: React.FC<{
   planos: Plano[];
   onFechar: () => void;
   onMudou: () => void;
-}> = ({ contaId, planos, onFechar, onMudou }) => {
+  onAbrirConta: (id: string) => void;
+}> = ({ contaId, planos, onFechar, onMudou, onAbrirConta }) => {
   const [f, setF] = useState<Ficha | null>(null);
   const [erro, setErro] = useState('');
   const [aviso, setAviso] = useState('');
@@ -749,16 +750,49 @@ const FichaDaConta: React.FC<{
 
   // 07/12 (modelo A): a principal no topo; as gerenciadas abaixo dela
   const arvore = arvoreEmpresas(f?.empresas || []);
-  const tornarPrincipal = async (e: EmpresaDaFicha) => {
+  // 07/12: gerenciada que sai do contrato da MSP (desativar) ou vira cliente direto (separar)
+  const desativarEmpresa = async (e: EmpresaDaFicha) => {
+    const motivo = await pedirTexto({
+      titulo: `Desativar ${e.nome}`,
+      mensagem: `Ninguém entra mais em ${e.nome} e ela sai do seletor de empresas. Os dados ficam guardados e dá para reativar depois.`,
+      rotulo: 'Motivo (ex.: saiu do contrato da MSP)',
+      minimo: 5,
+      confirmar: 'Desativar empresa',
+      cancelar: 'Voltar',
+      perigo: true,
+    });
+    if (motivo) void fazer(() => definirSituacaoEmpresa(e.id, false, motivo), `${e.nome} desativada.`);
+  };
+  const reativarEmpresa = async (e: EmpresaDaFicha) => {
     const ok = await confirmar({
-      titulo: `Tornar ${e.nome} a empresa principal`,
-      mensagem: `${e.nome} passa a aparecer como a empresa que gerencia as outras da conta${arvore.principal ? `; ${arvore.principal.nome} vira gerenciada` : ''}. Acessos e dados não mudam.`,
-      confirmar: 'Tornar principal',
+      titulo: `Reativar ${e.nome}`,
+      mensagem: 'A empresa volta ao seletor e quem tem acesso a ela volta a entrar.',
+      confirmar: 'Reativar',
       cancelar: 'Voltar',
     });
-    if (ok) void fazer(() => definirPrincipal(e.id), `${e.nome} agora é a empresa principal.`);
+    if (ok) void fazer(() => definirSituacaoEmpresa(e.id, true), `${e.nome} reativada.`);
   };
-
+  const separar = async (e: EmpresaDaFicha) => {
+    const msp = arvore.principal?.nome || f?.nome || 'a conta';
+    const motivo = await pedirTexto({
+      titulo: `Separar ${e.nome} em conta própria`,
+      mensagem:
+        `${e.nome} deixa de ser gerenciada por ${msp} e vira uma conta nova, cliente direto da plataforma, em teste de 14 dias no mesmo plano (ou no plano à venda mais barato). ` +
+        `A equipe de ${msp} perde o acesso a ela, e as pessoas de ${e.nome} perdem o acesso às empresas de ${msp}. ` +
+        `O histórico (chamados, equipamentos, termos) fica com ${e.nome}. Os Administradores da T.I. de ${e.nome} viram os responsáveis da conta nova. Não dá para desfazer por aqui.`,
+      rotulo: 'Motivo',
+      minimo: 5,
+      confirmar: 'Separar empresa',
+      cancelar: 'Voltar',
+      perigo: true,
+    });
+    if (!motivo) return;
+    let nova = '';
+    await fazer(async () => {
+      nova = await separarEmpresa(e.id, motivo);
+    }, `${e.nome} agora é uma conta própria.`);
+    if (nova) onAbrirConta(nova);
+  };
   const novaEmpresa = async () => {
     const nome = await pedirTexto({
       titulo: `Nova empresa em ${f?.nome}`,
@@ -1133,18 +1167,22 @@ const FichaDaConta: React.FC<{
                           em {formatDate(e.criada_em)}
                         </span>
                       </span>
-                      {ativa && (
-                        <span className="flex flex-wrap gap-1">
-                          {gerenciada && (
-                            <button type="button" disabled={ocupado} onClick={() => void tornarPrincipal(e)} className="btn btn-sm btn-discreto">
-                              <Landmark /> Tornar principal
-                            </button>
-                          )}
+                      <span className="flex flex-wrap items-center gap-1">
+                        {ativa && (
                           <button type="button" disabled={ocupado} onClick={() => setAssumindo(e)} className={`btn btn-sm ${semAdmin ? 'btn-primario' : 'btn-secundario'}`}>
                             <UserPlus /> {semAdmin ? 'Escolher quem assume' : 'Adicionar administrador'}
                           </button>
-                        </span>
-                      )}
+                        )}
+                        {gerenciada && (
+                          <MenuAcoes
+                            acoes={[
+                              { rotulo: 'Desativar empresa (saiu do contrato)', icone: <Power />, onClick: () => void desativarEmpresa(e), oculto: !ativa, perigo: true },
+                              { rotulo: 'Reativar empresa', icone: <Power />, onClick: () => void reativarEmpresa(e), oculto: ativa },
+                              { rotulo: 'Separar em conta própria', icone: <LogOut />, onClick: () => void separar(e), perigo: true },
+                            ]}
+                          />
+                        )}
+                      </span>
                     </div>
                     {semAdmin ? (
                       <p className="mt-2 flex items-center gap-2 font-semibold text-amber-900">
@@ -1199,7 +1237,8 @@ const FichaDaConta: React.FC<{
                                     rotulo: a.responsavel ? 'Deixar de ser responsável pela conta' : 'Tornar responsável pela conta',
                                     icone: <ShieldCheck />,
                                     onClick: () => responsavel(a),
-                                    oculto: !a.tem_login,
+                                    // A conta é da principal: quem é só da gerenciada nunca vira responsável
+                                    oculto: !a.tem_login || (gerenciada && !a.responsavel),
                                   },
                                 ]}
                               />
@@ -2081,7 +2120,7 @@ export const PlataformaView: React.FC = () => {
           }}
         />
       )}
-      {aberta && <FichaDaConta contaId={aberta} planos={planos} onFechar={() => setAberta(null)} onMudou={() => void carregar()} />}
+      {aberta && <FichaDaConta key={aberta} contaId={aberta} planos={planos} onFechar={() => setAberta(null)} onMudou={() => void carregar()} onAbrirConta={setAberta} />}
       {editandoPlano && (
         <FormPlano
           plano={editandoPlano === 'novo' ? null : editandoPlano}

@@ -396,7 +396,8 @@ export const EmpresasDaConta: React.FC = () => {
                         <Pencil />
                         <span className="sr-only">Editar</span>
                       </button>
-                      {!e.atual && (
+                      {/* A principal é a conta: não se desativa */}
+                      {!e.atual && !e.principal && (
                         <button
                           type="button"
                           onClick={() => void mudarSituacao(e)}
