@@ -262,9 +262,10 @@ export const RelatorioChamadosView: React.FC = () => {
             <Numero rotulo="Nota média" valor={fmtNota(total.nota)} detalhe={total.avaliados ? `${total.avaliados} avaliações` : 'sem avaliação no período'} />
           </div>
 
-          {/* No celular a tabela rola de lado (as colunas de números não somem) */}
-          <div className="cartao-tabela overflow-x-auto">
-            <table className="tabela min-w-[44rem]">
+          {/* No celular a tabela rola de lado (as colunas de números não somem). No computador
+              não pode haver rolagem aqui: o cabeçalho fixo se perderia e cairia no meio das linhas */}
+          <div className="cartao-tabela max-md:overflow-x-auto">
+            <table className="tabela max-md:min-w-[44rem] max-md:[&_th]:static">
               <thead>
                 <tr>
                   <th>{ROTULO_AGRUPAR[por]}</th>

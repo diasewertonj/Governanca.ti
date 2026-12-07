@@ -37,7 +37,7 @@ import { EscolherQuemAssume } from './EscolherQuemAssume.tsx';
 import { arvoreEmpresas } from '../../utils/empresas.ts';
 import { mensagemDeErro } from '../../services/supabaseDb.ts';
 import type { Fornecedor } from '../../landing/publico.ts';
-import { formatCurrency, formatDate, formatDateTime } from '../../utils/formatters.ts';
+import { diasAte, formatCurrency, formatDate, formatDateTime } from '../../utils/formatters.ts';
 import { cnpjValido, formatarCep, formatarTelefone } from '../../utils/mascaras.ts';
 import type { DadosCep, DadosCnpj } from '../../services/consultas.ts';
 import {
@@ -659,6 +659,9 @@ const FichaDaConta: React.FC<{
   const [plano, setPlano] = useState('');
   const [senha, setSenha] = useState<{ email: string; senha: string } | null>(null);
   const [assumindo, setAssumindo] = useState<EmpresaDaFicha | null>(null);
+  // Ficha no modelo mesclado (07/12): resumo e pendências no topo, assuntos em abas, cadastro em janela
+  const [aba, setAba] = useState<'empresas' | 'cobranca' | 'historico'>('empresas');
+  const [editandoCad, setEditandoCad] = useState(false);
 
   const aplicar = (x: Ficha) => {
     setF(x);
@@ -812,6 +815,8 @@ const FichaDaConta: React.FC<{
     );
 
   const interna = f?.origem === 'interno';
+  const semAdminLista = (f?.empresas || []).filter((e) => e.situacao === 'ativa' && e.administradores.length === 0);
+  const diasTeste = f?.situacao === 'teste' && f.teste_ate ? diasAte(f.teste_ate) : undefined;
   return (
     <>
       <Janela
@@ -871,11 +876,64 @@ const FichaDaConta: React.FC<{
               </div>
             ))}
 
-            {/* Situação e assinatura */}
-            {!interna && (
-              <section className="cartao space-y-3 p-4">
-                <h3 className="secao-titulo">Situação e assinatura</h3>
-                <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+            {/* Pendente (modelo B): o que espera o dono, com o botão que resolve */}
+            {(semAdminLista.length > 0 || (diasTeste !== undefined && diasTeste <= 7)) && (
+              <div role="status" className="space-y-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900">
+                <p className="font-semibold">Pendente</p>
+                {semAdminLista.map((e) => (
+                  <p key={e.id} className="flex flex-wrap items-center gap-2">
+                    <AlertTriangle className="ico-sm shrink-0" aria-hidden="true" />
+                    <span className="flex-1">{e.nome} está sem administrador.</span>
+                    <button type="button" disabled={ocupado} onClick={() => setAssumindo(e)} className="btn btn-sm btn-primario">
+                      <UserPlus /> Escolher quem assume
+                    </button>
+                  </p>
+                ))}
+                {diasTeste !== undefined && diasTeste <= 7 && (
+                  <p className="flex flex-wrap items-center gap-2">
+                    <CalendarPlus className="ico-sm shrink-0" aria-hidden="true" />
+                    <span className="flex-1">
+                      {diasTeste < 0 ? 'O teste terminou' : diasTeste === 0 ? 'O teste termina hoje' : `O teste termina em ${diasTeste} ${diasTeste === 1 ? 'dia' : 'dias'}`} ({formatDate(f.teste_ate!)}).
+                    </span>
+                    <button type="button" disabled={ocupado} onClick={() => void fazer(() => prorrogarTeste(contaId, 14), 'Teste estendido por 14 dias.')} className="btn btn-sm btn-secundario">
+                      Estender 14 dias
+                    </button>
+                  </p>
+                )}
+              </div>
+            )}
+
+            {/* Ações da conta: as do dia a dia à vista; suspender e cancelar no menu */}
+            <div className="flex flex-wrap items-center gap-2">
+              {!interna && (
+                <button type="button" disabled={ocupado || f.situacao === 'cancelada'} onClick={() => setPagando(true)} className="btn btn-primario">
+                  <CreditCard /> Registrar pagamento
+                </button>
+              )}
+              <button type="button" disabled={ocupado} onClick={() => setEditandoCad(true)} className="btn btn-secundario">
+                <Pencil /> Editar cadastro
+              </button>
+              {!interna && (
+                <MenuAcoes
+                  rotulo="Mais ações da conta"
+                  acoes={[
+                    ...[7, 14, 30].map((dias) => ({
+                      rotulo: `Estender teste ${dias} dias`,
+                      icone: <CalendarPlus />,
+                      onClick: () => void fazer(() => prorrogarTeste(contaId, dias), `Teste estendido por ${dias} dias.`),
+                      oculto: f.situacao !== 'teste',
+                    })),
+                    { rotulo: 'Reativar', icone: <Power />, onClick: () => void reativar(), oculto: f.situacao !== 'suspensa' && f.situacao !== 'cancelada' },
+                    { rotulo: 'Suspender', icone: <Ban />, onClick: () => void suspenderOuCancelar('suspensa'), oculto: f.situacao === 'suspensa' || f.situacao === 'cancelada', perigo: true },
+                    { rotulo: 'Cancelar conta', icone: <Ban />, onClick: () => void suspenderOuCancelar('cancelada'), oculto: f.situacao === 'cancelada', perigo: true },
+                  ]}
+                />
+              )}
+            </div>
+
+            {/* Resumo (modelo B) */}
+            {!interna ? (
+              <div className="grid grid-cols-2 gap-2 md:grid-cols-5">
                   <Numero
                     rotulo={f.situacao === 'teste' ? 'Teste até' : 'Pago até'}
                     valor={f.situacao === 'teste' ? (f.teste_ate ? formatDate(f.teste_ate) : 'Sem prazo') : f.pago_ate ? formatDate(f.pago_ate) : 'Sem pagamento'}
@@ -892,40 +950,35 @@ const FichaDaConta: React.FC<{
                     aux={f.valor.desconto_volume ? `${f.valor.desconto_volume}% por volume` : 'por assento/mês'}
                   />
                   <Numero rotulo="Estimado do mês" valor={formatCurrency(f.valor.valor)} aux={f.valor.desconto_conta ? `com ${f.valor.desconto_conta}% de desconto` : undefined} />
+                  <Numero
+                    rotulo="Empresas"
+                    valor={String(f.uso_empresas)}
+                    aux={`${f.uso_usuarios} ${f.uso_usuarios === 1 ? 'usuário' : 'usuários'} com login · ${f.uso_ativos.toLocaleString('pt-BR')} ativos`}
+                  />
                 </div>
-                <div className="flex flex-wrap gap-2">
-                  <button type="button" disabled={ocupado || f.situacao === 'cancelada'} onClick={() => setPagando(true)} className="btn btn-sm btn-primario">
-                    <CreditCard /> Registrar pagamento
-                  </button>
-                  {f.situacao === 'teste' &&
-                    [7, 14, 30].map((dias) => (
-                      <button
-                        key={dias}
-                        type="button"
-                        disabled={ocupado}
-                        onClick={() => void fazer(() => prorrogarTeste(contaId, dias), `Teste estendido por ${dias} dias.`)}
-                        className="btn btn-sm btn-secundario"
-                      >
-                        <CalendarPlus /> Estender teste {dias} dias
-                      </button>
-                    ))}
-                  {(f.situacao === 'suspensa' || f.situacao === 'cancelada') && (
-                    <button type="button" disabled={ocupado} onClick={() => void reativar()} className="btn btn-sm btn-secundario">
-                      <Power /> Reativar
-                    </button>
-                  )}
-                  {f.situacao !== 'suspensa' && f.situacao !== 'cancelada' && (
-                    <button type="button" disabled={ocupado} onClick={() => void suspenderOuCancelar('suspensa')} className="btn btn-sm btn-perigo">
-                      Suspender
-                    </button>
-                  )}
-                  {f.situacao !== 'cancelada' && (
-                    <button type="button" disabled={ocupado} onClick={() => void suspenderOuCancelar('cancelada')} className="btn btn-sm btn-perigo">
-                      Cancelar conta
-                    </button>
-                  )}
-                </div>
-                <div className="flex flex-wrap items-end gap-2 border-t border-slate-100 pt-3">
+            ) : (
+              <p className="texto-aux">
+                {f.uso_empresas} {f.uso_empresas === 1 ? 'empresa ativa' : 'empresas ativas'} · {f.uso_usuarios} {f.uso_usuarios === 1 ? 'usuário' : 'usuários'} com login
+              </p>
+            )}
+
+            {/* Assuntos em abas (modelo A) */}
+            <Abas
+              rotulo="Assuntos da conta"
+              ativa={aba}
+              onMudar={setAba}
+              itens={[
+                { id: 'empresas' as const, rotulo: `Empresas (${f.empresas.length})` },
+                ...(!interna ? [{ id: 'cobranca' as const, rotulo: 'Cobrança e pagamentos' }] : []),
+                { id: 'historico' as const, rotulo: 'Histórico' },
+              ]}
+            />
+
+            {aba === 'cobranca' && !interna && (
+              <div className="space-y-4">
+                <section className="cartao space-y-3 p-4">
+                  <h3 className="secao-titulo">Plano e preço</h3>
+                  <div className="flex flex-wrap items-end gap-2">
                   <div>
                     <label htmlFor="fc-plano" className="rotulo">
                       Plano
@@ -971,7 +1024,7 @@ const FichaDaConta: React.FC<{
                     </button>
                   )}
                 </div>
-                {/* Seção 47: preço travado na assinatura; reajuste manual desta conta */}
+                  {/* Seção 47: preço travado na assinatura; reajuste manual desta conta */}
                 {f.origem !== 'interno' && (
                   <div className="flex flex-wrap items-end gap-2 border-t border-slate-100 pt-3">
                     <div>
@@ -1015,13 +1068,11 @@ const FichaDaConta: React.FC<{
                     </p>
                   </div>
                 )}
-                <p className="texto-aux">
+                  <p className="texto-aux">
                   {f.uso_empresas} {f.uso_empresas === 1 ? 'empresa ativa' : 'empresas ativas'} · {f.uso_usuarios} {f.uso_usuarios === 1 ? 'usuário' : 'usuários'} com login ·{' '}
                   {f.uso_ativos.toLocaleString('pt-BR')} ativos. Assento é a pessoa gerenciada (colaborador não desligado, sem contar externos).
                 </p>
-              </section>
-            )}
-
+                </section>
             {/* Pagamentos */}
             {!interna && (
               <section className="cartao space-y-2 p-4">
@@ -1051,7 +1102,11 @@ const FichaDaConta: React.FC<{
                 )}
               </section>
             )}
+              </div>
+            )}
 
+            {aba === 'empresas' && (
+              <>
             {/* Empresas e administradores */}
             <section className="cartao space-y-3 p-4">
               <div className="flex items-center justify-between gap-2">
@@ -1159,7 +1214,11 @@ const FichaDaConta: React.FC<{
               })}
               <p className="texto-aux">Aqui ficam só os Administradores da T.I. de cada empresa; os demais usuários quem cuida é o próprio cliente, em Pessoas e acessos.</p>
             </section>
+              </>
+            )}
 
+            {aba === 'historico' && (
+              <>
             {/* Histórico */}
             <section className="cartao space-y-2 p-4">
               <h3 className="secao-titulo">Histórico da conta</h3>
@@ -1178,16 +1237,21 @@ const FichaDaConta: React.FC<{
                 </ul>
               )}
             </section>
-
-            {/* Cadastro */}
+              </>
+            )}
+          </div>
+        )}
+      </Janela>
+      {/* Cadastro em janela própria (modelo B), fora da ficha pelo mesmo motivo das outras janelas */}
+      {editandoCad && f && (
+        <Janela titulo={`Cadastro de ${f.nome}`} icone={<Pencil />} tamanho="g" onFechar={() => setEditandoCad(false)}>
             <form
-              className="cartao space-y-3 p-4"
+              className="space-y-3"
               onSubmit={(e) => {
                 e.preventDefault();
-                void fazer(() => salvarConta(contaId, cad), 'Cadastro salvo.');
+                void fazer(() => salvarConta(contaId, cad), 'Cadastro salvo.').then(() => setEditandoCad(false));
               }}
             >
-              <h3 className="secao-titulo">Cadastro da conta</h3>
               {linhaEndereco(f) && (
                 <p className="flex items-start gap-2 text-slate-700">
                   <MapPin className="ico-sm mt-0.5 shrink-0" /> {linhaEndereco(f)}
@@ -1250,9 +1314,8 @@ const FichaDaConta: React.FC<{
                 <Pencil /> Salvar cadastro
               </button>
             </form>
-          </div>
-        )}
-      </Janela>
+        </Janela>
+      )}
       {/* Fora da ficha: no caminho, a ficha fica escondida enquanto esta janela está aberta
           (dentro dela, a janela sumia junto e o botão parecia não fazer nada) */}
       {assumindo && (
