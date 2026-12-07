@@ -16,6 +16,8 @@ export type Vista =
   | 'financeiro'
   | 'collaborators'
   | 'servicedesk'
+  // 07/12: relatório de chamados (todas as empresas em que o login é da T.I.)
+  | 'relatorio_chamados'
   | 'rh_processes'
   | 'terms'
   | 'lembretes'
@@ -56,6 +58,7 @@ export const TITULO_VISTA: Record<Vista, string> = {
   financeiro: 'Gastos e notas fiscais',
   collaborators: 'Colaboradores',
   servicedesk: 'Chamados',
+  relatorio_chamados: 'Relatório de chamados',
   rh_processes: 'Admissões e desligamentos',
   terms: 'Termos',
   lembretes: 'Lembretes',
@@ -196,7 +199,7 @@ function menuDoPerfil(papel: UserRole, opcoes: OpcoesMenu): GrupoMenu[] {
   const grupos: GrupoMenu[] = [
     // Início traz o Precisa de atenção (vencimentos, termos a assinar): o contador fica aqui
     { itens: [item('dashboard', 'inicio', 'vencimentos')] },
-    { titulo: 'Atendimento', itens: [item('servicedesk', 'chamados', 'chamados'), item('lembretes', 'lembretes', 'lembretes')] },
+    { titulo: 'Atendimento', itens: [item('servicedesk', 'chamados', 'chamados'), item('lembretes', 'lembretes', 'lembretes'), item('relatorio_chamados', 'relatorios')] },
     { titulo: 'Pessoas', itens: [item('collaborators', 'colaboradores'), item('rh_processes', 'admissoes', 'processos')] },
     // Seção 6: inventário separado de fornecedores/contratos; Financeiro centraliza as despesas
     { titulo: 'Inventário', itens: [item('assets', 'ativos'), item('softwares', 'softwares'), item('linhas', 'linhas'), item('conferencia', 'conferencia')] },

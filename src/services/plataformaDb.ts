@@ -5,6 +5,7 @@
  */
 import { supabase } from './supabase.ts';
 import { DbError } from './supabaseDb.ts';
+import { idsPrincipais } from './empresasDb.ts';
 import { normalizarPlano, type Fornecedor, type PlanoSite } from '../landing/publico.ts';
 
 type Rpc = (fn: string, args?: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message: string; code?: string } | null }>;
@@ -332,16 +333,19 @@ export interface ContaParecida {
 }
 
 export const fichaConta = async (id: string): Promise<FichaConta> => {
-  const f = await chamar<FichaConta>('plataforma_conta', { p_conta: id });
+  const [f, principais] = await Promise.all([chamar<FichaConta>('plataforma_conta', { p_conta: id }), idsPrincipais()]);
   return {
     ...f,
     desconto_pct: Number(f.desconto_pct) || 0,
     valor: numeros(f.valor),
     pagamentos: (f.pagamentos || []).map((p) => ({ ...p, valor: Number(p.valor) || 0 })),
     pedidos: f.pedidos || [],
-    empresas: (f.empresas || []).map((e) => ({ ...e, assentos: Number(e.assentos) || 0 })),
+    empresas: (f.empresas || []).map((e) => ({ ...e, assentos: Number(e.assentos) || 0, principal: principais.has(e.id) })),
   };
 };
+
+/** 07/12: a empresa que gerencia as outras da conta (uma por conta) */
+export const definirPrincipal = (empresaId: string) => chamar<void>('plataforma_definir_principal', { p_empresa: empresaId });
 
 /** 13.5: ponto de entrada do painel (o webhook do Asaas usará registrar_pagamento_conta no banco) */
 export const registrarPagamento = (conta: string, p: { valor: number; forma: FormaPagamento; de: string; ate: string; observacao?: string }) =>
@@ -693,6 +697,8 @@ export interface EmpresaDaFicha {
   /** 13.5: pessoas gerenciadas da empresa */
   assentos: number;
   administradores: AdminDaEmpresa[];
+  /** 07/12: empresa principal da conta (gerencia as outras) */
+  principal?: boolean;
 }
 
 export interface Candidato {
