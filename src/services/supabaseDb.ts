@@ -286,6 +286,9 @@ const linhaAtivo = (a: Asset): TablesInsert<'ativos'> => ({
   fornecedor_id: a.fornecedorId || null,
   // Fase 11: só vai quando informado (antes da migration a coluna não existe); '' = automático
   ...(a.grupoDepreciacao !== undefined ? { grupo_depreciacao: a.grupoDepreciacao || null } : {}),
+  // 07/12: idem para o uso geral e a unidade (antes da migration as colunas não existem)
+  ...(a.usoGeral !== undefined ? { uso_geral: a.usoGeral } : {}),
+  ...(a.unidadeId !== undefined ? { unidade_id: a.unidadeId || null } : {}),
 });
 
 const linhaCustodia = (ativoId: string, c: CustodyHistoryEntry): TablesInsert<'historico_custodia'> => ({
@@ -602,6 +605,8 @@ export async function fetchAssetsFromDb(): Promise<Asset[] | null> {
     localizacaoFisica: a.localizacao_fisica,
     setorId: a.setor_id || undefined,
     custodianteId: a.custodiante_id || undefined,
+    usoGeral: a.uso_geral ?? undefined,
+    unidadeId: a.unidade_id || undefined,
     dataEntregaAtual: a.data_entrega_atual || undefined,
     sistemaOperacional: a.sistema_operacional || undefined,
     bitlockerKey: bitlockerByAssetId[a.id] || undefined,

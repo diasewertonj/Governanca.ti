@@ -96,9 +96,9 @@ export function erroAoAbrirManutencao(asset: ComManutencoes & Pick<Asset, 'statu
   return null;
 }
 
-/** Status ao sair da manutenção: em uso se está com alguém, senão disponível */
-export const statusAposManutencao = (asset: Pick<Asset, 'custodianteId'>): 'em_uso' | 'disponivel' =>
-  asset.custodianteId ? 'em_uso' : 'disponivel';
+/** Status ao sair da manutenção: em uso se está com alguém ou é de uso geral (volta a operar), senão disponível */
+export const statusAposManutencao = (asset: Pick<Asset, 'custodianteId' | 'usoGeral'>): 'em_uso' | 'disponivel' =>
+  asset.custodianteId || asset.usoGeral ? 'em_uso' : 'disponivel';
 
 /**
  * Status ao mudar a custódia (transferência, devolução): com manutenção em

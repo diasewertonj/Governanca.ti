@@ -88,7 +88,7 @@ export const FormItemProcesso: React.FC<Props> = ({ item, ticket, onFechar, onLo
   const [senha, setSenha] = useState<{ email: string; senha: string } | null>(null);
   const [podeRedefinir, setPodeRedefinir] = useState(false);
 
-  const ativosLivres = assets.filter((a) => a.status === 'disponivel' && !a.custodianteId);
+  const ativosLivres = assets.filter((a) => a.status === 'disponivel' && !a.custodianteId && !a.usoGeral);
   // Lote 1 (L3): licença inativa sai das listas de atribuição
   const licencasLivres = licenses.filter(
     (l) => (licencaAtiva(l) && l.assentosAlocados < l.assentosTotais) || l.id === item.licencaId

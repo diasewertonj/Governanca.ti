@@ -10,7 +10,11 @@ import { ImportarLicencas } from './ImportarLicencas.tsx';
 import { ATALHOS_FUTURO, dentroDoPeriodo, usePeriodo } from '../ui/FiltroPeriodo.tsx';
 import type { Asset, Contrato, SoftwareLicense } from '../../types/index.ts';
 import { EstoqueAcessorios } from './EstoqueAcessorios.tsx';
-import { Copy, Download, Upload, Key, Pencil, Plus, QrCode, ShieldAlert, ShieldCheck, User } from 'lucide-react';
+import { Building2, Copy, Download, LayoutGrid, List, MapPin, Upload, Key, Pencil, Plus, QrCode, ShieldAlert, ShieldCheck, User, Wrench, Archive } from 'lucide-react';
+import { useRecursos } from '../../context/RecursosContext.tsx';
+import { agruparPorLocal, ondeFica, rotuloSituacao } from '../../utils/usoGeral.ts';
+import { Numero } from '../gestao/pecas.tsx';
+import { COR_ASSUNTO } from '../ui/CartaoInfo.tsx';
 import { NewAssetModal } from './NewAssetModal.tsx';
 import { MenuAcoes } from '../ui/MenuAcoes.tsx';
 import { CHAVE } from '../../utils/especificacoes.ts';
@@ -32,10 +36,12 @@ const SELO_STATUS_ATIVO: Record<string, string> = {
   manutencao: 'selo-atencao',
 };
 
-type Categoria = 'todos' | 'hardware' | 'periferico' | 'telefonia' | 'acessorios_tab';
+type Categoria = 'todos' | 'uso_geral' | 'hardware' | 'periferico' | 'telefonia' | 'acessorios_tab';
 
 const ABAS_HARDWARE: { id: Categoria; rotulo: string }[] = [
   { id: 'todos', rotulo: 'Todos os equipamentos' },
+  // 07/12: impressoras, projetores, TVs, caixas de som, switches: ficam num local, não com uma pessoa
+  { id: 'uso_geral', rotulo: 'Uso geral e salas' },
   { id: 'hardware', rotulo: 'Computadores e servidores' },
   { id: 'periferico', rotulo: 'Periféricos com patrimônio' },
   { id: 'telefonia', rotulo: 'Celulares' },
@@ -64,6 +70,10 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo
 
   const [categoryFilter, setCategoryFilter] = useState<Categoria>('todos');
   const [statusFilter, setStatusFilter] = useState<string>('ativos');
+  // 07/12: com pessoa x uso geral (na aba "Uso geral" a lista já é só deles) e visão por local ou lista
+  const [vinculoFilter, setVinculoFilter] = useState<'todos' | 'pessoa' | 'uso_geral'>('todos');
+  const [visaoUsoGeral, setVisaoUsoGeral] = useState<'local' | 'lista'>('local');
+  const { unidades } = useRecursos();
   const [garantiaFilter, setGarantiaFilter] = useState<string>('todas');
   const [searchTerm, setSearchTerm] = useState('');
   const [showNewAssetModal, setShowNewAssetModal] = useState(false);
@@ -76,12 +86,15 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo
   const { periodo: periodoRenovacao, seletor: seletorRenovacao } = usePeriodo('todos', ['todos', ...ATALHOS_FUTURO]);
 
   const acessorios = !softwares && categoryFilter === 'acessorios_tab';
+  const abaUsoGeral = !softwares && categoryFilter === 'uso_geral';
   const termo = searchTerm.toLowerCase();
   const termoDigitos = soDigitos(searchTerm);
 
   // Filtro de ativos
   const filteredAssets = assets.filter((asset) => {
-    const matchesCategory = categoryFilter === 'todos' || asset.categoria === categoryFilter;
+    const matchesCategory =
+      categoryFilter === 'todos' || (categoryFilter === 'uso_geral' ? Boolean(asset.usoGeral) : asset.categoria === categoryFilter);
+    const matchesVinculo = abaUsoGeral || vinculoFilter === 'todos' || (vinculoFilter === 'uso_geral') === Boolean(asset.usoGeral);
     const matchesStatus = statusFilter === 'ativos' ? asset.status !== 'descartado' : asset.status === statusFilter;
     // Fase 8: garantia efetiva (fábrica ou contrato de suporte/garantia estendida, a maior)
     const matchesGarantia = garantiaFilter === 'todas' || garantiaEfetiva(asset, contratos).status === garantiaFilter;
@@ -93,11 +106,12 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo
       asset.tag.toLowerCase().includes(termo) ||
       asset.marca.toLowerCase().includes(termo) ||
       asset.serialNumber.toLowerCase().includes(termo) ||
+      (asset.usoGeral && ondeFica(asset, unidades).toLowerCase().includes(termo)) ||
       (serviceTag !== '' && serviceTag.includes(termo)) ||
       (imei !== '' && termoDigitos.length >= 4 && imei.includes(termoDigitos)) ||
       (asset.fiscal?.numeroNF && asset.fiscal.numeroNF.includes(searchTerm));
 
-    return matchesCategory && matchesStatus && matchesGarantia && matchesSearch;
+    return matchesCategory && matchesVinculo && matchesStatus && matchesGarantia && matchesSearch;
   });
 
   const licencasFiltradas = licenses
@@ -111,6 +125,12 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo
   const ociosoMensal = assentosOciosos(ativasDaLista, contratos).reduce((s, x) => s + x.custoMensal, 0);
 
   const getCustodian = (colabId?: string) => employees.find((e) => e.id === colabId);
+
+  // 07/12: números e grupos por local da aba "Uso geral" (sem os baixados)
+  const usoGeralVigentes = assets.filter((a) => a.usoGeral && a.status !== 'descartado');
+  const gruposLocal = agruparPorLocal(filteredAssets, unidades);
+  const abasHardware = ABAS_HARDWARE.map((a) => (a.id === 'uso_geral' ? { ...a, contador: usoGeralVigentes.length } : a));
+  const [novoUsoGeral, setNovoUsoGeral] = useState(false);
 
   const novaLicenca = () => {
     setSoftwareToEdit(null);
@@ -130,6 +150,10 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo
   ) : acessorios ? (
     <button type="button" onClick={() => setNovoAcessorio(true)} className="btn btn-primario">
       <Plus /> Novo acessório
+    </button>
+  ) : abaUsoGeral ? (
+    <button type="button" onClick={() => setNovoUsoGeral(true)} className="btn btn-primario">
+      <Plus /> Novo equipamento de uso geral
     </button>
   ) : (
     <button type="button" onClick={() => setShowNewAssetModal(true)} className="btn btn-primario">
@@ -156,7 +180,7 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo
         }
         abas={
           softwares ? undefined : (
-            <Abas rotulo="Categorias de hardware" itens={ABAS_HARDWARE} ativa={categoryFilter} onMudar={setCategoryFilter} />
+            <Abas rotulo="Categorias de hardware" itens={abasHardware} ativa={categoryFilter} onMudar={setCategoryFilter} />
           )
         }
         filtros={
@@ -177,10 +201,17 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo
           ) : (
             <>
               <Busca id="inventario-busca" valor={searchTerm} onMudar={setSearchTerm} placeholder="Buscar patrimônio, modelo, série, Service Tag, IMEI ou NF..." />
+              {!abaUsoGeral && (
+                <select value={vinculoFilter} onChange={(e) => setVinculoFilter(e.target.value as typeof vinculoFilter)} aria-label="Filtrar por com quem fica" className="campo campo-sm">
+                  <option value="todos">Com pessoa e uso geral</option>
+                  <option value="pessoa">Só com pessoa / estoque</option>
+                  <option value="uso_geral">Só uso geral</option>
+                </select>
+              )}
               <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label="Filtrar por status" className="campo campo-sm">
                 <option value="ativos">Todos (exceto baixados)</option>
-                <option value="em_uso">Em uso (alocado)</option>
-                <option value="disponivel">Disponível em estoque</option>
+                <option value="em_uso">{abaUsoGeral ? 'Em operação' : 'Em uso (alocado / em operação)'}</option>
+                <option value="disponivel">{abaUsoGeral ? 'Guardado (reserva)' : 'Disponível em estoque'}</option>
                 <option value="manutencao">Em manutenção</option>
                 <option value="descartado">Baixados</option>
               </select>
@@ -190,6 +221,27 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo
                 <option value="expirada">Vencida</option>
                 <option value="sem_data">Sem data</option>
               </select>
+              {abaUsoGeral && (
+                <span className="inline-flex overflow-hidden rounded-lg border border-slate-200" role="group" aria-label="Como mostrar">
+                  {(
+                    [
+                      ['local', 'Por local', LayoutGrid],
+                      ['lista', 'Lista', List],
+                    ] as const
+                  ).map(([id, rotulo, Icone]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      aria-pressed={visaoUsoGeral === id}
+                      onClick={() => setVisaoUsoGeral(id)}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-sm ${visaoUsoGeral === id ? 'bg-blue-50 font-semibold text-blue-800' : 'text-slate-600 hover:bg-slate-50'}`}
+                    >
+                      <Icone className="ico-sm" aria-hidden="true" />
+                      {rotulo}
+                    </button>
+                  ))}
+                </span>
+              )}
             </>
           )
         }
@@ -230,6 +282,44 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo
             </>
           )}
         </p>
+      )}
+
+      {/* 07/12: aba Uso geral — números clicáveis (filtram a lista) */}
+      {abaUsoGeral && (
+        <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+          <Numero
+            rotulo="Equipamentos de uso geral"
+            valor={String(usoGeralVigentes.length)}
+            icone={Building2}
+            cor={COR_ASSUNTO.equipamento}
+            detalhe="Impressoras, projetores, TVs, rede"
+            onAbrir={() => { setStatusFilter('ativos'); setSearchTerm(''); }}
+          />
+          <Numero
+            rotulo="Locais"
+            valor={String(agruparPorLocal(usoGeralVigentes, unidades).length)}
+            icone={MapPin}
+            cor={COR_ASSUNTO.local}
+            detalhe="Salas, racks e recepções"
+            onAbrir={() => { setVisaoUsoGeral('local'); setStatusFilter('ativos'); }}
+          />
+          <Numero
+            rotulo="Em manutenção"
+            valor={String(usoGeralVigentes.filter((a) => a.status === 'manutencao').length)}
+            icone={Wrench}
+            tom={usoGeralVigentes.some((a) => a.status === 'manutencao') ? 'atencao' : undefined}
+            detalhe="Fora de operação agora"
+            onAbrir={() => { setVisaoUsoGeral('lista'); setStatusFilter('manutencao'); }}
+          />
+          <Numero
+            rotulo="Guardados (reserva)"
+            valor={String(usoGeralVigentes.filter((a) => a.status === 'disponivel').length)}
+            icone={Archive}
+            cor={COR_ASSUNTO.equipamento}
+            detalhe="Prontos para instalar"
+            onAbrir={() => { setVisaoUsoGeral('lista'); setStatusFilter('disponivel'); }}
+          />
+        </div>
       )}
 
       {importando && <ImportarLicencas onFechar={() => setImportando(false)} />}
@@ -326,6 +416,66 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo
               })}
           </div>
         )
+      ) : abaUsoGeral && visaoUsoGeral === 'local' ? (
+        /* 07/12: um cartão por local (sala, rack, recepção); cada item abre a ficha */
+        gruposLocal.length === 0 ? (
+          <Vazio
+            titulo={usoGeralVigentes.length ? 'Nenhum equipamento com os filtros aplicados' : 'Nenhum equipamento de uso geral'}
+            acao={
+              isTI && !usoGeralVigentes.length ? (
+                <button type="button" onClick={() => setNovoUsoGeral(true)} className="btn btn-sm btn-primario">
+                  <Plus /> Novo equipamento de uso geral
+                </button>
+              ) : undefined
+            }
+          >
+            Impressoras, projetores, TVs, caixas de som, switches e roteadores ficam num local, não com uma pessoa.
+          </Vazio>
+        ) : (
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {gruposLocal.map((g) => (
+              <section key={g.chave} className="cartao space-y-2 p-3" aria-label={`Local ${g.local}`}>
+                <div className="flex items-center gap-2.5">
+                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-white" style={{ background: COR_ASSUNTO.local }} aria-hidden="true">
+                    <MapPin className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <button
+                      type="button"
+                      onClick={() => { setSearchTerm(g.local); setVisaoUsoGeral('lista'); }}
+                      title="Ver só este local em lista"
+                      className="block max-w-full truncate text-left font-semibold text-slate-900 hover:text-blue-700"
+                    >
+                      {g.local}
+                    </button>
+                    <p className="texto-aux truncate">
+                      {[g.unidade, `${g.itens.length} ${g.itens.length === 1 ? 'equipamento' : 'equipamentos'}`].filter(Boolean).join(' · ')}
+                    </p>
+                  </div>
+                  {g.emManutencao > 0 && <span className="selo selo-atencao shrink-0">{g.emManutencao} em manutenção</span>}
+                </div>
+                <ul className="divide-y divide-slate-100">
+                  {g.itens.map((a) => (
+                    <li key={a.id}>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedAssetIdFor360(a.id)}
+                        className="flex w-full items-center gap-2.5 rounded-md px-1 py-1.5 text-left hover:bg-slate-50"
+                      >
+                        <MarcadorEquipamento nome={a.nome} categoria={a.categoria} />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate font-medium text-slate-900">{a.nome}</span>
+                          <span className="texto-aux font-mono">{a.tag}</span>
+                        </span>
+                        <span className={`selo ${SELO_STATUS_ATIVO[a.status] || 'selo-neutro'} shrink-0`}>{rotuloSituacao(a)}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
+        )
       ) : (
         /* Tabela de ativos físicos (hardware, periféricos, telefonia) */
         <div className="cartao-tabela">
@@ -335,7 +485,7 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo
                 <th>Patrimônio</th>
                 <th>Equipamento / modelo</th>
                 <th className="hidden xl:table-cell">Número de série</th>
-                <th>Custodiante atual</th>
+                <th>Com quem / onde</th>
                 <th>Situação</th>
                 <th className="hidden xl:table-cell">Garantia</th>
                 <th className="col-acoes">Ações</th>
@@ -371,8 +521,13 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo
                       </td>
 
                       {/* Custodiante com link contextual 360° */}
-                      <td data-label="Custodiante atual">
-                        {custodian ? (
+                      <td data-label="Com quem / onde">
+                        {asset.usoGeral ? (
+                          <span className="flex items-center gap-1 text-slate-700" title="Uso geral">
+                            <MapPin className="ico-sm text-slate-400" aria-hidden="true" />
+                            <span>{ondeFica(asset, unidades) || 'Uso geral'}</span>
+                          </span>
+                        ) : custodian ? (
                           <button type="button" onClick={() => setSelectedEmployeeIdFor360(custodian.id)} className="link flex items-center gap-1">
                             <User className="ico-sm" />
                             <span>{custodian.nome}</span>
@@ -385,7 +540,7 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo
                       <td data-label="Situação">
                         <span className={`selo ${SELO_STATUS_ATIVO[asset.status] || 'selo-neutro'}`}>
                           {/* Fase 8: o status "descartado" é a baixa patrimonial (como na ficha e no filtro) */}
-                          {asset.status === 'descartado' ? 'Baixado' : asset.status === 'em_uso' ? 'Em uso' : asset.status === 'disponivel' ? 'Disponível' : 'Em manutenção'}
+                          {rotuloSituacao(asset)}
                         </span>
                       </td>
 
@@ -444,7 +599,7 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo
                     <Vazio
                       titulo="Nenhum equipamento encontrado"
                       acao={
-                        <button type="button" onClick={() => { setCategoryFilter('todos'); setStatusFilter('ativos'); setGarantiaFilter('todas'); setSearchTerm(''); }} className="btn btn-sm btn-secundario">
+                        <button type="button" onClick={() => { setCategoryFilter('todos'); setVinculoFilter('todos'); setStatusFilter('ativos'); setGarantiaFilter('todas'); setSearchTerm(''); }} className="btn btn-sm btn-secundario">
                           Limpar filtros
                         </button>
                       }
@@ -460,6 +615,7 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo
       )}
 
       {showNewAssetModal && <NewAssetModal onClose={() => setShowNewAssetModal(false)} />}
+      {novoUsoGeral && <NewAssetModal inicial={{ usoGeral: true, categoria: 'periferico' }} onClose={() => setNovoUsoGeral(false)} />}
       {duplicarDe && <NewAssetModal duplicarDe={duplicarDe} onClose={() => setDuplicarDe(null)} />}
     </div>
   );

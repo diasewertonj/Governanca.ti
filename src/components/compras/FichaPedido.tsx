@@ -520,7 +520,7 @@ export const FichaPedido: React.FC<{ pedidoId: string; onClose: () => void }> = 
                   {ativosRecebidos.length > 0 ? (
                     <ul className="flex flex-wrap gap-2">
                       {ativosRecebidos.map((a) => {
-                        const entregar = ehTI && p.colaboradorDestinoId && a.status === 'disponivel' && employees.find((e) => e.id === p.colaboradorDestinoId)?.status !== 'desligado';
+                        const entregar = ehTI && p.colaboradorDestinoId && a.status === 'disponivel' && !a.usoGeral && employees.find((e) => e.id === p.colaboradorDestinoId)?.status !== 'desligado';
                         return (
                           <li key={a.id}>
                             <button type="button" className="btn btn-sm btn-secundario" onClick={() => (ehTI ? abrirFicha({ tipo: 'ativo', id: a.id }) : undefined)} disabled={!ehTI}>

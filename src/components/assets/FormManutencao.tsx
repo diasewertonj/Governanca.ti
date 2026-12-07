@@ -84,7 +84,7 @@ export const FormManutencao: React.FC<FormManutencaoProps> = ({ asset, modo, man
     ? chamadosDaPessoa(tickets, asset.custodianteId).filter((t) => t.ativoId !== asset.id && chamadoEmAberto(t))
     : [];
   const temChamados = chamadosDoEquipamento.length + chamadosDoCustodiante.length > 0;
-  const retorno = ROTULO_RETORNO[statusAposManutencao(asset)];
+  const retorno = asset.usoGeral ? 'Em operação' : ROTULO_RETORNO[statusAposManutencao(asset)];
 
   const valores = JSON.stringify([tipo, fornecedorId, descricao, numeroOs, contratoId, chamadoId, abertaEm, previsao,
     custo, cobertoGarantia, concluidaEm, observacoes]);

@@ -962,8 +962,41 @@ const TERMS_BASE: ResponsibilityTerm[] = [
 // -----------------------------------------------------------------------------
 const EXTRA = montarDemoExtra({ pessoas: EMPLOYEES_BASE, setores: INITIAL_DEPARTMENTS, licencas: LICENSES_BASE });
 
+// 07/12 · Uso geral (salas, rack, recepção): fica num local, não com uma pessoa
+const USO_GERAL: Asset[] = (
+  [
+    ['ug-1', '#PAT-2101', 'Projetor Epson PowerLite', 'periferico', 'Epson', 'PowerLite E20', 'Projetor', 'Sala de reunião 2', 'dep-4', 'em_uso', 3890],
+    ['ug-2', '#PAT-2102', 'TV LG 55" Sala de reunião', 'periferico', 'LG', '55UR8750', 'TV', 'Sala de reunião 2', 'dep-4', 'em_uso', 3290],
+    ['ug-3', '#PAT-2103', 'Caixa de som JBL Charge 5', 'periferico', 'JBL', 'Charge 5', 'Caixa de som', 'Sala de reunião 2', 'dep-4', 'em_uso', 990],
+    ['ug-4', '#PAT-2104', 'Switch Ubiquiti 24 portas', 'telefonia', 'Ubiquiti', 'USW-24-POE', 'Switch', 'Rack do CPD', 'dep-1', 'manutencao', 2750],
+    ['ug-5', '#PAT-2105', 'Roteador Mikrotik', 'telefonia', 'Mikrotik', 'hEX S', 'Roteador', 'Rack do CPD', 'dep-1', 'em_uso', 640],
+    ['ug-6', '#PAT-2106', 'Impressora HP LaserJet', 'periferico', 'HP', 'LaserJet Pro M428fdw', 'Impressora', 'Recepção', 'dep-2', 'em_uso', 3150],
+    ['ug-7', '#PAT-2107', 'Projetor Epson reserva', 'periferico', 'Epson', 'PowerLite E20', 'Projetor', 'Armário da T.I.', 'dep-1', 'disponivel', 3890],
+  ] as const
+).map(([id, tag, nome, categoria, marca, modelo, tipo, local, setorId, status, valor]) => ({
+  id,
+  tag,
+  nome,
+  categoria,
+  marca,
+  modelo,
+  serialNumber: `UG-${tag.slice(5)}`,
+  localizacaoFisica: local,
+  setorId,
+  unidadeId: 'uni-1',
+  usoGeral: true,
+  status,
+  fiscal: { numeroNF: `0${tag.slice(5)}`, chaveAcesso44: '', valorCompra: valor, fornecedor: 'Kabum Comércio Eletrônico S/A', dataAquisicao: '2025-03-10', dataGarantia: '2027-03-10' },
+  customFields: { tipoEquipamento: tipo },
+  historicoCustodia: [],
+  historicoManutencao:
+    status === 'manutencao'
+      ? [{ id: 'man-ug-4', ativoId: id, tipo: 'corretiva', descricao: 'Portas 13 a 16 sem link', abertaEm: '2026-12-02', custo: 0, cobertoGarantia: true, status: 'em_andamento', criadoEm: '2026-12-02' }]
+      : [],
+}));
+
 export const INITIAL_EMPLOYEES: Employee[] = [...EMPLOYEES_BASE, ...EXTRA_EMPLOYEES];
-export const INITIAL_ASSETS: Asset[] = [...ASSETS_BASE, ...EXTRA.assets];
+export const INITIAL_ASSETS: Asset[] = [...ASSETS_BASE, ...USO_GERAL, ...EXTRA.assets];
 export const INITIAL_LICENSES: SoftwareLicense[] = ampliarLicencas(LICENSES_BASE);
 export const INITIAL_FORNECEDORES: Fornecedor[] = [...FORNECEDORES_BASE, ...EXTRA_FORNECEDORES];
 export const INITIAL_CONTRATOS: Contrato[] = [...CONTRATOS_BASE, ...EXTRA_CONTRATOS];

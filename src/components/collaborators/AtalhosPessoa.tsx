@@ -21,7 +21,7 @@ export const AtalhosPessoa: React.FC<{ pessoaId: string; pessoaNome: string }> =
   const [itemId, setItemId] = useState('');
   const [linhaAberta, setLinhaAberta] = useState<string | null>(null);
 
-  const equipamentos = assets.filter((a) => a.status === 'disponivel').sort((a, b) => a.tag.localeCompare(b.tag));
+  const equipamentos = assets.filter((a) => a.status === 'disponivel' && !a.custodianteId && !a.usoGeral).sort((a, b) => a.tag.localeCompare(b.tag));
   const softwares = licenses
     .filter((l) => licencaAtiva(l) && !l.colaboradoresIds.includes(pessoaId))
     .sort((a, b) => a.nome.localeCompare(b.nome));

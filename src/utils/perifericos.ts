@@ -36,11 +36,11 @@ export const ehKit = (titulo: string) => pecasDoPasso(titulo).length > 1;
 const textoDoAtivo = (a: Pick<Asset, 'nome' | 'modelo' | 'categoria'>) => normalizar(`${a.nome} ${a.modelo || ''} ${a.categoria}`);
 
 /** Ativos livres separados em "do tipo certo" e "outros", cada grupo em ordem de tag */
-export function ativosParaPeca<T extends Pick<Asset, 'id' | 'tag' | 'nome' | 'modelo' | 'categoria' | 'status' | 'custodianteId'>>(
+export function ativosParaPeca<T extends Pick<Asset, 'id' | 'tag' | 'nome' | 'modelo' | 'categoria' | 'status' | 'custodianteId' | 'usoGeral'>>(
   ativos: T[],
   peca: PecaDoPasso
 ): { sugeridos: T[]; outros: T[] } {
-  const livres = ativos.filter((a) => a.status === 'disponivel' && !a.custodianteId).sort((a, b) => a.tag.localeCompare(b.tag, 'pt-BR', { numeric: true }));
+  const livres = ativos.filter((a) => a.status === 'disponivel' && !a.custodianteId && !a.usoGeral).sort((a, b) => a.tag.localeCompare(b.tag, 'pt-BR', { numeric: true }));
   if (!peca.padrao) return { sugeridos: livres, outros: [] };
   return {
     sugeridos: livres.filter((a) => peca.padrao!.test(textoDoAtivo(a))),
