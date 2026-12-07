@@ -15,7 +15,7 @@ export const PlataformaShell: React.FC = () => {
   const [trocarSenha, setTrocarSenha] = useState(false);
   return (
     <div className="min-h-screen bg-slate-50 font-sans text-slate-900">
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur">
+      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-3 px-3 py-2 sm:px-6">
           <LogoNexus className="h-8 w-auto" />
           <span className="selo selo-info">Plataforma</span>
