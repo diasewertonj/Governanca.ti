@@ -10,6 +10,23 @@ html {
   scroll-behavior: smooth;
 }
 
+/* Mãozinha em tudo o que é clicável (o Tailwind 4 deixa botões com a seta) */
+@layer base {
+  button:not(:disabled),
+  [role='button'],
+  a[href],
+  summary,
+  select:not(:disabled),
+  label[for],
+  input[type='checkbox']:not(:disabled),
+  input[type='radio']:not(:disabled) {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+}
+
 /* Mini Manual e páginas legais: folha A4 com margem */
 @page {
   size: A4;
