@@ -269,7 +269,7 @@ const ASSETS_BASE: Asset[] = [
     id: 'ast-2',
     tag: '#PAT-1043',
     nome: 'Monitor Dell 27" 4K USB-C Hub',
-    categoria: 'hardware',
+    categoria: 'periferico',
     marca: 'Dell Technologies',
     modelo: 'P2723DE QHD Hub Monitor',
     serialNumber: 'CN08392M74201',
