@@ -19,7 +19,28 @@ import {
   AlertTriangle,
   ChevronUp,
   Pencil,
+  Building2,
+  MapPin,
+  FileSignature,
+  ListChecks,
+  Timer,
+  Mail,
+  Image as ImageIcon,
+  FileText,
+  type LucideIcon,
 } from 'lucide-react';
+import { COR_ASSUNTO, TituloSecao } from '../ui/CartaoInfo.tsx';
+
+// Ícone e cor de cada seção (bolha no título, mesmo padrão das fichas)
+const ICONE_SECAO: Record<string, [LucideIcon, string]> = {
+  'Identificação jurídica': [Building2, COR_ASSUNTO.fornecedor],
+  Endereço: [MapPin, COR_ASSUNTO.local],
+  'Contatos da T.I.': [Mail, COR_ASSUNTO.prazo],
+  Logo: [ImageIcon, COR_ASSUNTO.pessoa],
+  'Termo de entrega': [FileSignature, COR_ASSUNTO.licenca],
+  'Recibo de devolução': [FileText, COR_ASSUNTO.equipamento],
+  Unidades: [MapPin, COR_ASSUNTO.local],
+};
 
 
 
@@ -45,16 +66,16 @@ const GRUPOS: GrupoNav<Aba>[] = [
   {
     titulo: 'Empresa',
     itens: [
-      { id: 'empresa', rotulo: 'Dados e logo' },
-      { id: 'unidades', rotulo: 'Unidades' },
-      { id: 'documentos', rotulo: 'Documentos e termos' },
+      { id: 'empresa', rotulo: 'Dados e logo', icone: <Building2 className="ico" aria-hidden="true" /> },
+      { id: 'unidades', rotulo: 'Unidades', icone: <MapPin className="ico" aria-hidden="true" /> },
+      { id: 'documentos', rotulo: 'Documentos e termos', icone: <FileSignature className="ico" aria-hidden="true" /> },
     ],
   },
   {
     titulo: 'Processos',
     itens: [
-      { id: 'catalogo', rotulo: 'Catálogo de admissão' },
-      { id: 'prazos', rotulo: 'Prazos de atendimento' },
+      { id: 'catalogo', rotulo: 'Catálogo de admissão', icone: <ListChecks className="ico" aria-hidden="true" /> },
+      { id: 'prazos', rotulo: 'Prazos de atendimento', icone: <Timer className="ico" aria-hidden="true" /> },
     ],
   },
 ];
@@ -206,8 +227,10 @@ export const SettingsView: React.FC<{ abaInicial?: string }> = ({ abaInicial }) 
 
   const secao = (titulo: string, descricao?: string) => (
     <div className="mb-3">
-      <h3 className="secao-titulo">{titulo}</h3>
-      {descricao && <p className="ajuda">{descricao}</p>}
+      <TituloSecao icone={ICONE_SECAO[titulo]?.[0] || FileText} cor={ICONE_SECAO[titulo]?.[1]}>
+        {titulo}
+      </TituloSecao>
+      {descricao && <p className="ajuda mt-1">{descricao}</p>}
     </div>
   );
 
