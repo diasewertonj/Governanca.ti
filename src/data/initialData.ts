@@ -962,16 +962,31 @@ const TERMS_BASE: ResponsibilityTerm[] = [
 // -----------------------------------------------------------------------------
 const EXTRA = montarDemoExtra({ pessoas: EMPLOYEES_BASE, setores: INITIAL_DEPARTMENTS, licencas: LICENSES_BASE });
 
+// 07/12 · Campos técnicos de cada tipo (switch: portas e PoE; projetor: lumens...)
+const TECNICOS_DEMO: Record<string, Record<string, string>> = {
+  'ug-1': { lumens: '3400', resolucao: 'Full HD (1920×1080)', conexoes: 'HDMI e VGA', horasLampada: '1850' },
+  'ug-2': { tela: '55', resolucao: '4K (3840×2160)', smartTv: 'Sim' },
+  'ug-3': { conexao: 'Bluetooth' },
+  'ug-4': { portas: '24', velocidadePortas: 'Gigabit (1 Gbps)', poe: 'Sim', gerenciavel: 'Sim', ipGerencia: '10.0.0.2', firmware: '7.1.26', macAddress: '74:AC:B9:12:34:56' },
+  'ug-5': { portas: '5', ipGerencia: '10.0.0.1', firmware: 'RouterOS 7.16', macAddress: '48:A9:8A:21:43:65' },
+  'ug-6': { tecnologiaImpressao: 'Laser', corImpressao: 'Monocromática', duplex: 'Sim', conexaoImpressora: 'Rede e Wi-Fi', ipGerencia: '10.0.0.50', suprimento: 'HP 58A (CF258A)' },
+  'ug-7': { lumens: '3400', resolucao: 'Full HD (1920×1080)', conexoes: 'HDMI e VGA', horasLampada: '120' },
+  'ug-8': { padraoWifi: 'Wi-Fi 6 (802.11ax)', poe: 'Sim', ipGerencia: '10.0.0.20', firmware: '6.6.65', macAddress: '74:AC:B9:65:43:21' },
+  'ug-9': { potenciaVa: '3000', autonomiaMin: '25', trocaBateria: '2026-03-15' },
+};
+
 // 07/12 · Uso geral (salas, rack, recepção): fica num local, não com uma pessoa
 const USO_GERAL: Asset[] = (
   [
-    ['ug-1', '#PAT-2101', 'Projetor Epson PowerLite', 'periferico', 'Epson', 'PowerLite E20', 'Projetor', 'Sala de reunião 2', 'dep-4', 'em_uso', 3890],
-    ['ug-2', '#PAT-2102', 'TV LG 55" Sala de reunião', 'periferico', 'LG', '55UR8750', 'TV', 'Sala de reunião 2', 'dep-4', 'em_uso', 3290],
-    ['ug-3', '#PAT-2103', 'Caixa de som JBL Charge 5', 'periferico', 'JBL', 'Charge 5', 'Caixa de som', 'Sala de reunião 2', 'dep-4', 'em_uso', 990],
-    ['ug-4', '#PAT-2104', 'Switch Ubiquiti 24 portas', 'telefonia', 'Ubiquiti', 'USW-24-POE', 'Switch', 'Rack do CPD', 'dep-1', 'manutencao', 2750],
-    ['ug-5', '#PAT-2105', 'Roteador Mikrotik', 'telefonia', 'Mikrotik', 'hEX S', 'Roteador', 'Rack do CPD', 'dep-1', 'em_uso', 640],
-    ['ug-6', '#PAT-2106', 'Impressora HP LaserJet', 'periferico', 'HP', 'LaserJet Pro M428fdw', 'Impressora', 'Recepção', 'dep-2', 'em_uso', 3150],
-    ['ug-7', '#PAT-2107', 'Projetor Epson reserva', 'periferico', 'Epson', 'PowerLite E20', 'Projetor', 'Armário da T.I.', 'dep-1', 'disponivel', 3890],
+    ['ug-1', '#PAT-2101', 'Projetor Epson PowerLite', 'audiovisual', 'Epson', 'PowerLite E20', 'Projetor', 'Sala de reunião 2', 'dep-4', 'em_uso', 3890],
+    ['ug-2', '#PAT-2102', 'TV LG 55" Sala de reunião', 'audiovisual', 'LG', '55UR8750', 'TV', 'Sala de reunião 2', 'dep-4', 'em_uso', 3290],
+    ['ug-3', '#PAT-2103', 'Caixa de som JBL Charge 5', 'audiovisual', 'JBL', 'Charge 5', 'Caixa de som', 'Sala de reunião 2', 'dep-4', 'em_uso', 990],
+    ['ug-4', '#PAT-2104', 'Switch Ubiquiti 24 portas', 'rede', 'Ubiquiti', 'USW-24-POE', 'Switch', 'Rack do CPD', 'dep-1', 'manutencao', 2750],
+    ['ug-5', '#PAT-2105', 'Roteador Mikrotik', 'rede', 'Mikrotik', 'hEX S', 'Roteador', 'Rack do CPD', 'dep-1', 'em_uso', 640],
+    ['ug-6', '#PAT-2106', 'Impressora HP LaserJet', 'impressao', 'HP', 'LaserJet Pro M428fdw', 'Impressora', 'Recepção', 'dep-2', 'em_uso', 3150],
+    ['ug-7', '#PAT-2107', 'Projetor Epson reserva', 'audiovisual', 'Epson', 'PowerLite E20', 'Projetor', 'Armário da T.I.', 'dep-1', 'disponivel', 3890],
+    ['ug-8', '#PAT-2108', 'Access point Ubiquiti U6 Lite', 'rede', 'Ubiquiti', 'U6 Lite', 'Access point', 'Corredor do 2º andar', 'dep-1', 'em_uso', 890],
+    ['ug-9', '#PAT-2109', 'Nobreak SMS 3000 VA', 'rede', 'SMS', 'Sinus Senoidal 3000', 'Nobreak', 'Rack do CPD', 'dep-1', 'em_uso', 4200],
   ] as const
 ).map(([id, tag, nome, categoria, marca, modelo, tipo, local, setorId, status, valor]) => ({
   id,
@@ -987,7 +1002,7 @@ const USO_GERAL: Asset[] = (
   usoGeral: true,
   status,
   fiscal: { numeroNF: `0${tag.slice(5)}`, chaveAcesso44: '', valorCompra: valor, fornecedor: 'Kabum Comércio Eletrônico S/A', dataAquisicao: '2025-03-10', dataGarantia: '2027-03-10' },
-  customFields: { tipoEquipamento: tipo },
+  customFields: { tipoEquipamento: tipo, ...(TECNICOS_DEMO[id] || {}) },
   historicoCustodia: [],
   historicoManutencao:
     status === 'manutencao'

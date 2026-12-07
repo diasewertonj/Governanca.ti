@@ -27,6 +27,9 @@ import {
   ChevronRight,
   Building2,
   MapPin,
+  Router,
+  Projector,
+  Printer,
 } from 'lucide-react';
 import { useRecursos } from '../../context/RecursosContext.tsx';
 import { ondeFica, rotuloSituacao } from '../../utils/usoGeral.ts';
@@ -71,6 +74,9 @@ const ICONE_CATEGORIA: Record<AssetCategory, React.ReactNode> = {
   hardware: <Laptop className="ico" />,
   periferico: <Mouse className="ico" />,
   telefonia: <Smartphone className="ico" />,
+  rede: <Router className="ico" />,
+  audiovisual: <Projector className="ico" />,
+  impressao: <Printer className="ico" />,
   software: <Package className="ico" />,
 };
 

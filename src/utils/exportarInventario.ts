@@ -4,6 +4,8 @@
  * Fora da T.I. (admin/suporte) as colunas financeiras saem vazias.
  */
 import type { Asset, Contrato, Department, Employee, ItemEstoque, LinhaTelefonica, SoftwareLicense, VidaUtil } from '../types/index.ts';
+import { rotuloCategoria } from './categoriasAtivo.ts';
+import { CHAVE, resumoEspecificacoes } from './especificacoes.ts';
 import { garantiaEfetiva } from './contratos.ts';
 import { fonteCustoLicenca } from './financeiro.ts';
 import { depreciacao, grupoDoAtivo, ROTULO_GRUPO_DEPRECIACAO } from './patrimonio.ts';
@@ -26,12 +28,6 @@ export const ROTULO_STATUS_ATIVO: Record<string, string> = {
   disponivel: 'Em estoque',
   manutencao: 'Em manutenção',
   descartado: 'Baixado',
-};
-const ROTULO_CATEGORIA_ATIVO: Record<string, string> = {
-  hardware: 'Computador ou servidor',
-  periferico: 'Periférico',
-  telefonia: 'Celular',
-  software: 'Software',
 };
 
 export interface Contexto {
@@ -64,7 +60,8 @@ const n = (v: unknown) => (Number(v) > 0 ? Number(v) : undefined);
 export const COLUNAS_EQUIPAMENTO: Coluna<Asset>[] = [
   { chave: 'tag', rotulo: 'Patrimônio', nivel: 'basico', valor: (a) => a.tag },
   { chave: 'nome', rotulo: 'Nome', nivel: 'basico', valor: (a) => a.nome },
-  { chave: 'categoria', rotulo: 'Categoria', nivel: 'basico', valor: (a) => ROTULO_CATEGORIA_ATIVO[a.categoria] || a.categoria },
+  { chave: 'categoria', rotulo: 'Categoria', nivel: 'basico', valor: (a) => rotuloCategoria(a.categoria) },
+  { chave: 'tipo', rotulo: 'Tipo', nivel: 'basico', valor: (a) => a.customFields?.[CHAVE.tipo] || '' },
   { chave: 'marca', rotulo: 'Marca e modelo', nivel: 'basico', valor: (a) => [a.marca, a.modelo].filter(Boolean).join(' ') },
   { chave: 'serie', rotulo: 'Número de série', nivel: 'basico', valor: (a) => a.serialNumber },
   { chave: 'status', rotulo: 'Situação', nivel: 'basico', valor: (a) => (a.usoGeral ? rotuloSituacao(a) : ROTULO_STATUS_ATIVO[a.status] || a.status) },
@@ -82,6 +79,8 @@ export const COLUNAS_EQUIPAMENTO: Coluna<Asset>[] = [
   { chave: 'garantia', rotulo: 'Garantia até', nivel: 'completo', valor: (a, c) => dia(garantiaEfetiva(a, c.contratos, c.agora).fim || a.fiscal?.dataGarantia) },
   { chave: 'local', rotulo: 'Localização', nivel: 'completo', valor: (a) => a.localizacaoFisica },
   { chave: 'so', rotulo: 'Sistema operacional', nivel: 'completo', valor: (a) => a.sistemaOperacional || '' },
+  // 07/12: especificações do tipo (portas, PoE, IP, lumens, toner...) numa coluna só
+  { chave: 'espec', rotulo: 'Especificações', nivel: 'completo', valor: (a) => resumoEspecificacoes(a.customFields).filter((e) => e.rotulo !== 'Tipo').map((e) => `${e.rotulo}: ${e.valor}`).join(' · ') },
   { chave: 'obs', rotulo: 'Observações', nivel: 'completo', valor: (a) => a.observacoes || '' },
 ];
 
