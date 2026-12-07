@@ -13,6 +13,8 @@ export interface EmpresaDoLogin {
   nome: string;
   papel: UserRole;
   atual: boolean;
+  /** 07/12: a empresa que gerencia as outras da conta */
+  principal?: boolean;
 }
 
 export interface EmpresaDaConta {
@@ -27,6 +29,7 @@ export interface EmpresaDaConta {
   acessos: number;
   tenhoAcesso: boolean;
   atual: boolean;
+  principal?: boolean;
 }
 
 export interface AcessoEmpresa {
@@ -60,14 +63,25 @@ async function chamar<T>(fn: string, args?: Record<string, unknown>): Promise<T>
 }
 
 /** Empresas ativas a que o login tem acesso (o seletor aparece com 2 ou mais) */
+/** 07/12: ids das empresas principais das contas do login (o dono da plataforma recebe todas) */
+export async function idsPrincipais(): Promise<Set<string>> {
+  if (!supabase) return new Set();
+  const { data, error } = await (supabase.rpc as unknown as Rpc)('empresas_principais');
+  if (error) {
+    if (!funcaoAusente(error)) console.warn('Empresas principais não lidas:', error.message);
+    return new Set();
+  }
+  return new Set(((data as { empresa_id: string }[]) || []).map((l) => l.empresa_id));
+}
+
 export async function minhasEmpresas(): Promise<EmpresaDoLogin[]> {
   if (!supabase) return [];
-  const { data, error } = await (supabase.rpc as unknown as Rpc)('minhas_empresas');
+  const [{ data, error }, principais] = await Promise.all([(supabase.rpc as unknown as Rpc)('minhas_empresas'), idsPrincipais()]);
   if (error) {
     if (!funcaoAusente(error)) console.warn('Empresas do login não lidas:', error.message);
     return [];
   }
-  return ((data as { id: string; nome: string; papel: UserRole; atual: boolean }[]) || []).map((e) => ({ ...e }));
+  return ((data as { id: string; nome: string; papel: UserRole; atual: boolean }[]) || []).map((e) => ({ ...e, principal: principais.has(e.id) }));
 }
 
 /** Administrador da conta (vê Administração › Empresas e concede acesso a outras empresas) */
@@ -80,6 +94,7 @@ export async function souAdminConta(): Promise<boolean> {
 export const trocarEmpresaDb = (empresaId: string) => chamar<string>('trocar_empresa', { p_empresa: empresaId });
 
 export async function listarEmpresasConta(): Promise<EmpresaDaConta[]> {
+  const principais = idsPrincipais();
   const linhas = await chamar<
     {
       id: string;
@@ -95,6 +110,7 @@ export async function listarEmpresasConta(): Promise<EmpresaDaConta[]> {
       atual: boolean;
     }[]
   >('listar_empresas_conta');
+  const marcadas = await principais;
   return (linhas || []).map((e) => ({
     id: e.id,
     nome: e.nome,
@@ -107,6 +123,7 @@ export async function listarEmpresasConta(): Promise<EmpresaDaConta[]> {
     acessos: Number(e.acessos) || 0,
     tenhoAcesso: e.tenho_acesso,
     atual: e.atual,
+    principal: marcadas.has(e.id),
   }));
 }
 

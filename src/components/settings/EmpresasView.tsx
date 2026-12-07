@@ -14,6 +14,7 @@ import { confirmar } from '../ui/dialogo.tsx';
 import { logoParaDataUrl } from '../../utils/logoArquivo.ts';
 import { formatarCep } from '../../utils/mascaras.ts';
 import { mensagemDeErro } from '../../services/supabaseDb.ts';
+import { arvoreEmpresas } from '../../utils/empresas.ts';
 import type { DadosCep, DadosCnpj } from '../../services/consultas.ts';
 import {
   concederAcessoDb,
@@ -287,6 +288,9 @@ export const EmpresasDaConta: React.FC = () => {
   };
 
   const ativas = (lista || []).filter((e) => e.ativa).length;
+  // 07/12 (modelo A): a principal no topo; as gerenciadas abaixo, recuadas
+  const arvore = arvoreEmpresas(lista || []);
+  const ordenada = arvore.principal ? [arvore.principal, ...arvore.gerenciadas] : lista || [];
 
   return (
     <div className="space-y-4">
@@ -337,13 +341,26 @@ export const EmpresasDaConta: React.FC = () => {
               </tr>
             </thead>
             <tbody>
-              {lista.map((e) => (
-                <tr key={e.id} className={e.ativa ? 'cursor-pointer' : 'cursor-pointer opacity-70'} onClick={() => setEditando(e)}>
+              {ordenada.map((e) => (
+                <React.Fragment key={e.id}>
+                {arvore.principal && e === arvore.gerenciadas[0] && (
+                  <tr aria-hidden="true">
+                    <td colSpan={6} className="texto-aux bg-slate-50 py-1.5">
+                      Gerenciadas por {arvore.principal.nome}
+                    </td>
+                  </tr>
+                )}
+                <tr className={e.ativa ? 'cursor-pointer' : 'cursor-pointer opacity-70'} onClick={() => setEditando(e)}>
                   <td data-label="Empresa">
-                    <span className="flex items-center gap-3">
+                    <span className={`flex items-center gap-3 ${arvore.principal && !e.principal ? 'ml-3 border-l-2 border-slate-200 pl-3' : ''}`}>
                       <Logo url={e.logoUrl} nome={e.nome} />
                       <span className="min-w-0">
-                        <span className="block truncate font-semibold text-slate-900">{e.nome}</span>
+                        <span className="flex min-w-0 items-center gap-1.5">
+                          <span className="truncate font-semibold text-slate-900">{e.nome}</span>
+                          {arvore.principal && (
+                            <span className={`selo shrink-0 ${e.principal ? 'selo-info' : 'selo-neutro'}`}>{e.principal ? 'Principal' : 'Gerenciada'}</span>
+                          )}
+                        </span>
                         {e.razaoSocial && e.razaoSocial !== e.nome && <span className="texto-aux block truncate">{e.razaoSocial}</span>}
                       </span>
                     </span>
@@ -394,6 +411,7 @@ export const EmpresasDaConta: React.FC = () => {
                     </span>
                   </td>
                 </tr>
+                </React.Fragment>
               ))}
             </tbody>
           </table>

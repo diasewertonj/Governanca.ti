@@ -1,12 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useApp } from '../../context/AppContext.tsx';
-import { LogOut, ChevronDown, Menu, Check, Building2, KeyRound, UserRound } from 'lucide-react';
+import { LogOut, ChevronDown, Menu, Check, Building2, KeyRound, Landmark, UserRound } from 'lucide-react';
 import { TrocarSenhaModal } from '../auth/TrocarSenhaModal.tsx';
 import { RESPONSAVEL_CONTA, ROTULO_PAPEL } from '../../utils/papeis.ts';
 import { termoAberto, termoContestadoAberto } from '../../utils/termos.ts';
 import { comAba, TITULO_VISTA, type Vista } from '../../utils/navegacao.ts';
 import { SeletorTema } from '../ui/Tela.tsx';
 import { SinoNotificacoes } from './Notificacoes.tsx';
+import { arvoreEmpresas } from '../../utils/empresas.ts';
+import type { EmpresaDoLogin } from '../../services/empresasDb.ts';
 
 interface HeaderProps {
   currentView: string;
@@ -63,6 +65,9 @@ const SeletorEmpresa: React.FC<{ onNavigate?: (view: string) => void }> = ({ onN
   const caixa = useRef<HTMLDivElement>(null);
   const atual = empresas.find((e) => e.atual);
   const nome = atual?.nome || settings.nomeFantasia || 'Empresa';
+  // 07/12 (modelo A): a principal no topo, as gerenciadas abaixo dela
+  const arvore = arvoreEmpresas(empresas);
+  const principal = arvore.principal;
 
   useEffect(() => {
     if (!aberto) return;
@@ -99,7 +104,9 @@ const SeletorEmpresa: React.FC<{ onNavigate?: (view: string) => void }> = ({ onN
       >
         <LogoEmpresa tamanho="w-7 h-7" />
         <span className="min-w-0 text-left">
-          <span className="texto-aux hidden leading-tight sm:block">Empresa</span>
+          <span className="texto-aux hidden max-w-[14rem] truncate leading-tight sm:block">
+            {principal && atual && !atual.principal ? `Gerenciada por ${principal.nome}` : principal && atual?.principal ? 'Empresa principal' : 'Empresa'}
+          </span>
           <span className="block max-w-[9rem] truncate leading-tight font-semibold text-slate-900 sm:max-w-[14rem]">
             {trocando ? 'Trocando…' : nome}
           </span>
@@ -111,23 +118,21 @@ const SeletorEmpresa: React.FC<{ onNavigate?: (view: string) => void }> = ({ onN
         <div role="menu" className="cartao absolute left-0 z-50 mt-2 w-72 max-w-[calc(100vw-1.5rem)] py-2 shadow-lg">
           <p className="texto-aux px-4 pb-1">Trocar de empresa</p>
           <div className="max-h-80 space-y-1 overflow-y-auto px-1">
-            {empresas.map((e) => (
-              <button
-                key={e.id}
-                type="button"
-                role="menuitemradio"
-                aria-checked={e.atual}
-                onClick={() => void escolher(e.id)}
-                className={`nav-item px-3 py-2 ${e.atual ? 'nav-item-ativo' : ''}`}
-              >
-                <Building2 aria-hidden="true" />
-                <span className="min-w-0 flex-1 text-left">
-                  <span className="block truncate">{e.nome}</span>
-                  <span className="texto-aux block">{nomePapel(e.papel)}</span>
-                </span>
-                {e.atual && <Check className="text-blue-600" aria-hidden="true" />}
-              </button>
-            ))}
+            {principal ? (
+              <>
+                <OpcaoEmpresa e={principal} onEscolher={escolher} principal />
+                {arvore.gerenciadas.length > 0 && (
+                  <div className="ml-4 border-l border-slate-200 pl-2">
+                    <p className="texto-aux px-2 pt-1 pb-0.5">Gerenciadas por {principal.nome}</p>
+                    {arvore.gerenciadas.map((e) => (
+                      <OpcaoEmpresa key={e.id} e={e} onEscolher={escolher} />
+                    ))}
+                  </div>
+                )}
+              </>
+            ) : (
+              empresas.map((e) => <OpcaoEmpresa key={e.id} e={e} onEscolher={escolher} />)
+            )}
           </div>
           {souAdminDaConta && onNavigate && (
             <div className="mt-1 border-t border-slate-100 px-1 pt-1">
@@ -150,6 +155,27 @@ const SeletorEmpresa: React.FC<{ onNavigate?: (view: string) => void }> = ({ onN
     </div>
   );
 };
+
+/** Uma empresa no seletor: a principal com ícone de sede e selo; as gerenciadas, com selo cinza */
+const OpcaoEmpresa: React.FC<{ e: EmpresaDoLogin; principal?: boolean; onEscolher: (id: string) => void }> = ({ e, principal, onEscolher }) => (
+  <button
+    type="button"
+    role="menuitemradio"
+    aria-checked={e.atual}
+    onClick={() => onEscolher(e.id)}
+    className={`nav-item px-3 py-2 ${e.atual ? 'nav-item-ativo' : ''}`}
+  >
+    {principal ? <Landmark aria-hidden="true" /> : <Building2 aria-hidden="true" />}
+    <span className="min-w-0 flex-1 text-left">
+      <span className="flex min-w-0 items-center gap-1.5">
+        <span className="truncate">{e.nome}</span>
+        {principal ? <span className="selo selo-info shrink-0">Principal</span> : e.principal === false && <span className="selo selo-neutro shrink-0">Gerenciada</span>}
+      </span>
+      <span className="texto-aux block">{nomePapel(e.papel)}</span>
+    </span>
+    {e.atual && <Check className="text-blue-600" aria-hidden="true" />}
+  </button>
+);
 
 /**
  * Cabeçalho do sistema (seção 19): altura fixa de 64px (o cabeçalho das tabelas

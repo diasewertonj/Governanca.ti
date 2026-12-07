@@ -24,6 +24,7 @@ import {
   Power,
   ShieldCheck,
   UserPlus,
+  Landmark,
 } from 'lucide-react';
 import { CabecalhoTela, Busca, Carregando, Vazio } from '../ui/Tela.tsx';
 import { Abas } from '../ui/Abas.tsx';
@@ -33,6 +34,7 @@ import { confirmar, pedirTexto } from '../ui/dialogo.tsx';
 import { ContatosSite, type ContatoSite } from '../settings/ContatosSite.tsx';
 import { MenuAcoes } from '../ui/MenuAcoes.tsx';
 import { EscolherQuemAssume } from './EscolherQuemAssume.tsx';
+import { arvoreEmpresas } from '../../utils/empresas.ts';
 import { mensagemDeErro } from '../../services/supabaseDb.ts';
 import type { Fornecedor } from '../../landing/publico.ts';
 import { formatCurrency, formatDate, formatDateTime } from '../../utils/formatters.ts';
@@ -59,6 +61,7 @@ import {
   criarLoginAdmin,
   definirSituacaoConta,
   fichaConta,
+  definirPrincipal,
   listarContas,
   listarPlanos,
   mudarPlano,
@@ -741,6 +744,18 @@ const FichaDaConta: React.FC<{
   const [desconto, setDesconto] = useState<number | null>(null);
   const [precoConta, setPrecoConta] = useState<{ preco: number; minimo: number } | null>(null);
 
+  // 07/12 (modelo A): a principal no topo; as gerenciadas abaixo dela
+  const arvore = arvoreEmpresas(f?.empresas || []);
+  const tornarPrincipal = async (e: EmpresaDaFicha) => {
+    const ok = await confirmar({
+      titulo: `Tornar ${e.nome} a empresa principal`,
+      mensagem: `${e.nome} passa a aparecer como a empresa que gerencia as outras da conta${arvore.principal ? `; ${arvore.principal.nome} vira gerenciada` : ''}. Acessos e dados não mudam.`,
+      confirmar: 'Tornar principal',
+      cancelar: 'Voltar',
+    });
+    if (ok) void fazer(() => definirPrincipal(e.id), `${e.nome} agora é a empresa principal.`);
+  };
+
   const novaEmpresa = async () => {
     const nome = await pedirTexto({
       titulo: `Nova empresa em ${f?.nome}`,
@@ -1045,14 +1060,18 @@ const FichaDaConta: React.FC<{
                   <Plus /> Nova empresa
                 </button>
               </div>
-              {f.empresas.map((e) => {
+              {(arvore.principal ? [arvore.principal, ...arvore.gerenciadas] : f.empresas).map((e) => {
                 const ativa = e.situacao === 'ativa';
                 const semAdmin = e.administradores.length === 0;
+                const gerenciada = !!arvore.principal && !e.principal;
                 return (
-                  <div key={e.id} className={`rounded-lg border p-3 ${ativa && semAdmin ? 'border-amber-300 bg-amber-50' : 'border-slate-200'} ${ativa ? '' : 'opacity-60'}`}>
+                  <React.Fragment key={e.id}>
+                  {arvore.principal && e === arvore.gerenciadas[0] && <p className="texto-aux pt-1">Gerenciadas por {arvore.principal.nome}</p>}
+                  <div className={`rounded-lg border p-3 ${gerenciada ? 'ml-4' : ''} ${ativa && semAdmin ? 'border-amber-300 bg-amber-50' : 'border-slate-200'} ${ativa ? '' : 'opacity-60'}`}>
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span>
                         <span className="font-semibold text-slate-900">{e.nome}</span>
+                        {arvore.principal && <span className={`selo ml-1 ${e.principal ? 'selo-info' : 'selo-neutro'}`}>{e.principal ? 'Principal' : 'Gerenciada'}</span>}
                         {!ativa && <span className="selo selo-neutro ml-1">Desativada</span>}
                         <span className="texto-aux block">
                           {e.assentos} {e.assentos === 1 ? 'assento' : 'assentos'} · {e.usuarios} {e.usuarios === 1 ? 'usuário' : 'usuários'} com login · {e.ativos} ativos · criada
@@ -1060,9 +1079,16 @@ const FichaDaConta: React.FC<{
                         </span>
                       </span>
                       {ativa && (
-                        <button type="button" disabled={ocupado} onClick={() => setAssumindo(e)} className={`btn btn-sm ${semAdmin ? 'btn-primario' : 'btn-secundario'}`}>
-                          <UserPlus /> {semAdmin ? 'Escolher quem assume' : 'Adicionar administrador'}
-                        </button>
+                        <span className="flex flex-wrap gap-1">
+                          {gerenciada && (
+                            <button type="button" disabled={ocupado} onClick={() => void tornarPrincipal(e)} className="btn btn-sm btn-discreto">
+                              <Landmark /> Tornar principal
+                            </button>
+                          )}
+                          <button type="button" disabled={ocupado} onClick={() => setAssumindo(e)} className={`btn btn-sm ${semAdmin ? 'btn-primario' : 'btn-secundario'}`}>
+                            <UserPlus /> {semAdmin ? 'Escolher quem assume' : 'Adicionar administrador'}
+                          </button>
+                        </span>
                       )}
                     </div>
                     {semAdmin ? (
@@ -1128,6 +1154,7 @@ const FichaDaConta: React.FC<{
                       </ul>
                     )}
                   </div>
+                  </React.Fragment>
                 );
               })}
               <p className="texto-aux">Aqui ficam só os Administradores da T.I. de cada empresa; os demais usuários quem cuida é o próprio cliente, em Pessoas e acessos.</p>
