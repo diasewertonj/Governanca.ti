@@ -58,7 +58,7 @@ export const LogoEmpresa: React.FC<{ tamanho?: string }> = ({ tamanho = 'w-8 h-8
  * 13.2 · Seletor de empresa (modelo A): no topo, ao lado do logo, para quem tem acesso a 2 ou mais
  * empresas. Trocar grava a empresa ativa no banco e relê tudo; alteração não salva pede confirmação.
  */
-const SeletorEmpresa: React.FC<{ onNavigate?: (view: string) => void }> = ({ onNavigate }) => {
+const SeletorEmpresa: React.FC<{ onNavigate?: (view: string) => void; alinhado?: boolean }> = ({ onNavigate, alinhado }) => {
   const { empresas, trocarEmpresa, souAdminDaConta, settings } = useApp();
   const [aberto, setAberto] = useState(false);
   const [trocando, setTrocando] = useState<string | null>(null);
@@ -92,7 +92,8 @@ const SeletorEmpresa: React.FC<{ onNavigate?: (view: string) => void }> = ({ onN
   };
 
   return (
-    <div ref={caixa} className="relative min-w-0 shrink">
+    // Com o menu aberto no computador, o quadro tem a largura dos itens do menu (alinhado com eles)
+    <div ref={caixa} className={`relative min-w-0 shrink ${alinhado ? 'lg:w-[215px] lg:shrink-0' : ''}`}>
       <button
         type="button"
         onClick={() => setAberto(!aberto)}
@@ -100,10 +101,10 @@ const SeletorEmpresa: React.FC<{ onNavigate?: (view: string) => void }> = ({ onN
         aria-expanded={aberto}
         disabled={!!trocando}
         title={`Empresa: ${nome}`}
-        className="flex min-w-0 items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 py-1 pr-2 pl-1 transition-colors hover:bg-slate-100"
+        className="flex w-full min-w-0 items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 py-1 pr-2 pl-1 transition-colors hover:bg-slate-100"
       >
         <LogoEmpresa tamanho="w-7 h-7" />
-        <span className="min-w-0 text-left">
+        <span className="min-w-0 flex-1 text-left">
           <span className="texto-aux hidden max-w-[14rem] truncate leading-tight sm:block">
             {principal && atual && !atual.principal ? `Gerenciada por ${principal.nome}` : principal && atual?.principal ? 'Empresa principal' : 'Empresa'}
           </span>
@@ -181,7 +182,7 @@ const OpcaoEmpresa: React.FC<{ e: EmpresaDoLogin; principal?: boolean; onEscolhe
  * Cabeçalho do sistema (seção 19): altura fixa de 64px (o cabeçalho das tabelas
  * gruda logo abaixo), ícones de 16px, avatar e contadores por classe.
  */
-export const Header: React.FC<HeaderProps> = ({ currentView, onAbrirMenu, menuAberto, onNavigate }) => {
+export const Header: React.FC<HeaderProps> = ({ currentView, onAbrirMenu, menuAberto, menuRecolhido, onNavigate }) => {
   const { currentUser, currentRole, supabaseUser, logout, podeDescartarPendencias, settings, terms, empresas, souAdminDaConta, isSupabaseConnected } = useApp();
   // Meu perfil fica no menu da conta, com o aviso de termo a assinar
   const isTI = currentRole === 'ti_admin' || currentRole === 'ti_suporte';
@@ -216,7 +217,7 @@ export const Header: React.FC<HeaderProps> = ({ currentView, onAbrirMenu, menuAb
   const papel = nomePapel(currentRole);
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-slate-200 bg-white px-3 sm:px-6">
+    <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-slate-200 bg-white px-3 sm:px-6 lg:pl-3">
       <div className="flex min-w-0 items-center gap-2 sm:gap-3">
         <button
           type="button"
@@ -229,9 +230,9 @@ export const Header: React.FC<HeaderProps> = ({ currentView, onAbrirMenu, menuAb
           <Menu className="ico-lg" />
         </button>
         {empresas.length >= 2 ? (
-          <SeletorEmpresa onNavigate={onNavigate} />
+          <SeletorEmpresa onNavigate={onNavigate} alinhado={!menuRecolhido} />
         ) : (
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2 lg:pl-3">
             <LogoEmpresa />
             <span className="hidden font-semibold tracking-tight whitespace-nowrap text-slate-900 sm:inline">
               {settings.nomeFantasia ? 'Nexus' : 'Nexus IT & HR'}
