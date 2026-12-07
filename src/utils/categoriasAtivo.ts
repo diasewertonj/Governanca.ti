@@ -9,8 +9,10 @@ export type CategoriaEquipamento = Exclude<AssetCategory, 'software'>;
 
 export interface InfoCategoria {
   id: CategoriaEquipamento;
-  /** Nome da aba (plural) */
+  /** Nome completo (plural): cadastro e números */
   rotulo: string;
+  /** Nome curto da aba (cabe tudo numa linha) */
+  curto: string;
   /** Nome no singular (exportação, ficha) */
   singular: string;
   /** Exemplos (cadastro) */
@@ -21,12 +23,12 @@ export interface InfoCategoria {
 
 /** Na ordem das abas do inventário */
 export const CATEGORIAS_ATIVO: InfoCategoria[] = [
-  { id: 'hardware', rotulo: 'Computadores', singular: 'Computador ou servidor', exemplos: 'notebook, desktop, servidor, tablet', usoGeral: false },
-  { id: 'telefonia', rotulo: 'Celulares e telefones', singular: 'Celular ou telefone', exemplos: 'smartphone, telefone IP', usoGeral: false },
-  { id: 'periferico', rotulo: 'Periféricos', singular: 'Periférico', exemplos: 'mouse, teclado, fone, monitor, dock', usoGeral: false },
-  { id: 'rede', rotulo: 'Rede e infraestrutura', singular: 'Rede e infraestrutura', exemplos: 'switch, roteador, access point, firewall, nobreak', usoGeral: true },
-  { id: 'audiovisual', rotulo: 'Salas e audiovisual', singular: 'Salas e audiovisual', exemplos: 'projetor, TV, caixa de som, videoconferência', usoGeral: true },
-  { id: 'impressao', rotulo: 'Impressão', singular: 'Impressão', exemplos: 'impressora, multifuncional, scanner', usoGeral: true },
+  { id: 'hardware', rotulo: 'Computadores', curto: 'Computadores', singular: 'Computador ou servidor', exemplos: 'notebook, desktop, servidor, tablet', usoGeral: false },
+  { id: 'telefonia', rotulo: 'Celulares e telefones', curto: 'Celulares', singular: 'Celular ou telefone', exemplos: 'smartphone, telefone IP', usoGeral: false },
+  { id: 'periferico', rotulo: 'Periféricos', curto: 'Periféricos', singular: 'Periférico', exemplos: 'mouse, teclado, fone, monitor, dock', usoGeral: false },
+  { id: 'rede', rotulo: 'Rede e infraestrutura', curto: 'Rede', singular: 'Rede e infraestrutura', exemplos: 'switch, roteador, access point, firewall, nobreak', usoGeral: true },
+  { id: 'audiovisual', rotulo: 'Salas e audiovisual', curto: 'Salas e TVs', singular: 'Salas e audiovisual', exemplos: 'projetor, TV, caixa de som, videoconferência', usoGeral: true },
+  { id: 'impressao', rotulo: 'Impressão', curto: 'Impressão', singular: 'Impressão', exemplos: 'impressora, multifuncional, scanner', usoGeral: true },
 ];
 
 export const infoCategoria = (c: AssetCategory): InfoCategoria | undefined => CATEGORIAS_ATIVO.find((x) => x.id === c);

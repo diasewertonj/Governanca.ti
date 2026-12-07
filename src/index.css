@@ -471,6 +471,11 @@
   .abas::-webkit-scrollbar {
     display: none;
   }
+  /* 07/12: telas com muitas abas (ex.: Equipamentos) quebram linha em vez de esconder as do fim */
+  .abas.abas-quebra {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
   /* Celular: as abas quebram em linhas (nada cortado nem escondido atrás de rolagem lateral) */
   @media (max-width: 639px) {
     .abas {

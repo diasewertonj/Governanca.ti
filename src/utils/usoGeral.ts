@@ -26,16 +26,15 @@ export interface GrupoLocal<T> {
   emManutencao: number;
 }
 
-/** Visão "por local": um grupo por local + unidade, do que tem mais itens para o que tem menos */
-export function agruparPorLocal<T extends Pick<Asset, 'localizacaoFisica' | 'unidadeId' | 'status' | 'tag'>>(
+/** Visão em cartões: um grupo por chave (local, setor ou pessoa), do que tem mais itens para o que tem menos */
+export function agruparAtivos<T extends Pick<Asset, 'status' | 'tag'>>(
   ativos: T[],
-  unidades: Pick<Unidade, 'id' | 'nome'>[]
+  grupoDe: (a: T) => { chave: string; titulo: string; sub?: string }
 ): GrupoLocal<T>[] {
   const grupos = new Map<string, GrupoLocal<T>>();
   for (const a of ativos) {
-    const local = a.localizacaoFisica?.trim() || 'Sem local';
-    const chave = `${local.toLowerCase()}|${a.unidadeId || ''}`;
-    const g = grupos.get(chave) ?? { chave, local, unidade: unidades.find((u) => u.id === a.unidadeId)?.nome, itens: [], emManutencao: 0 };
+    const { chave, titulo, sub } = grupoDe(a);
+    const g = grupos.get(chave) ?? { chave, local: titulo, unidade: sub, itens: [], emManutencao: 0 };
     g.itens.push(a);
     if (a.status === 'manutencao') g.emManutencao++;
     grupos.set(chave, g);
@@ -43,4 +42,18 @@ export function agruparPorLocal<T extends Pick<Asset, 'localizacaoFisica' | 'uni
   return [...grupos.values()]
     .map((g) => ({ ...g, itens: [...g.itens].sort((x, y) => x.tag.localeCompare(y.tag, 'pt-BR', { numeric: true })) }))
     .sort((x, y) => y.itens.length - x.itens.length || x.local.localeCompare(y.local, 'pt-BR'));
+}
+
+/** Chave do grupo "por local": local + unidade */
+export function grupoPorLocal(a: Pick<Asset, 'localizacaoFisica' | 'unidadeId'>, unidades: Pick<Unidade, 'id' | 'nome'>[]) {
+  const local = a.localizacaoFisica?.trim() || 'Sem local';
+  return { chave: `${local.toLowerCase()}|${a.unidadeId || ''}`, titulo: local, sub: unidades.find((u) => u.id === a.unidadeId)?.nome };
+}
+
+/** Visão "por local": um grupo por local + unidade */
+export function agruparPorLocal<T extends Pick<Asset, 'localizacaoFisica' | 'unidadeId' | 'status' | 'tag'>>(
+  ativos: T[],
+  unidades: Pick<Unidade, 'id' | 'nome'>[]
+): GrupoLocal<T>[] {
+  return agruparAtivos(ativos, (a) => grupoPorLocal(a, unidades));
 }
