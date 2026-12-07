@@ -67,9 +67,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onAbri
   // Contestado fica à parte: quem deve a próxima ação é a T.I., não o colaborador
   const termosContestados = terms.filter((t) => termoAberto(t) && termoContestadoAberto(t) && !entregaDeDesligado(t, employees));
   const termosAguardando = terms.filter((t) => termoAberto(t) && !termoContestadoAberto(t) && !entregaDeDesligado(t, employees));
-  const totalAssets = assets.filter((a) => a.status !== 'descartado').length;
-  const assetsInUse = assets.filter((a) => a.status === 'em_uso').length;
-  const assetsAvailable = assets.filter((a) => a.status === 'disponivel').length;
+  // 07/12: os de uso geral (sala, rack, recepção) contam à parte: não são "em uso" por pessoas nem estoque
+  const totalAssets = assets.filter((a) => a.status !== 'descartado' && !a.usoGeral).length;
+  const assetsInUse = assets.filter((a) => a.status === 'em_uso' && !a.usoGeral).length;
+  const assetsAvailable = assets.filter((a) => a.status === 'disponivel' && !a.usoGeral).length;
+  const assetsUsoGeral = assets.filter((a) => a.status !== 'descartado' && a.usoGeral).length;
   // Mesma regra do contador do menu: só suporte (processos têm tela própria), incluindo "aguardando"
   const emAbertoSuporte = (t: (typeof tickets)[number]) =>
     t.tipo === 'suporte' && (t.status === 'aberto' || t.status === 'em_andamento' || t.status === 'aguardando_terceiro');
@@ -239,7 +241,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onAbri
       icone: FileSignature,
       vista: 'collaborators',
     },
-    { rotulo: 'Equipamentos em uso', valor: `${assetsInUse}/${totalAssets}`, detalhe: `${assetsAvailable} em estoque · ${assentosTotais - assentosUsados} assentos livres`, cor: '#ea580c', icone: Laptop, vista: 'assets' },
+    { rotulo: 'Equipamentos em uso', valor: `${assetsInUse}/${totalAssets}`, detalhe: `${assetsAvailable} em estoque${assetsUsoGeral ? ` · ${assetsUsoGeral} de uso geral` : ''} · ${assentosTotais - assentosUsados} assentos livres`, cor: '#ea580c', icone: Laptop, vista: 'assets' },
   ];
 
   const hoje = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });

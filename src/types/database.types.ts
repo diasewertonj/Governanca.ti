@@ -575,12 +575,16 @@ export type Database = {
           sistema_operacional: string | null
           status: string
           tag: string
+          uso_geral?: boolean
+          unidade_id?: string | null
         }
         Insert: {
           empresa_id?: string
           categoria: string
           created_at?: string
           custodiante_id?: string | null
+          uso_geral?: boolean
+          unidade_id?: string | null
           custom_fields?: Json | null
           data_entrega_atual?: string | null
           fiscal?: Json | null
@@ -604,6 +608,8 @@ export type Database = {
           categoria?: string
           created_at?: string
           custodiante_id?: string | null
+          uso_geral?: boolean
+          unidade_id?: string | null
           custom_fields?: Json | null
           data_entrega_atual?: string | null
           fiscal?: Json | null

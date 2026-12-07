@@ -1,9 +1,10 @@
 import React, { useId, useState } from 'react';
-import { ExternalLink, Key, Laptop, Phone, User, Wrench } from 'lucide-react';
+import { ExternalLink, Key, Laptop, MapPin, Phone, User, Wrench } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import { useRecursos } from '../../context/RecursosContext.tsx';
 import type { Ticket } from '../../types/index.ts';
 import { formatDate } from '../../utils/formatters.ts';
+import { ondeFica } from '../../utils/usoGeral.ts';
 import { nomeContrato } from '../../utils/contratos.ts';
 import { ROTULO_STATUS_MANUTENCAO, ROTULO_TIPO_MANUTENCAO, podeEnviarParaManutencao } from '../../utils/cicloVida.ts';
 import {
@@ -42,7 +43,7 @@ export const VinculosChamado: React.FC<VinculosChamadoProps & { embutido?: boole
   const linhaId = rascunho.linhaId ?? (ticket.linhaId || '');
   const mexeu = rascunho.ativoId !== null || rascunho.softwareId !== null || rascunho.colaboradorId !== null || rascunho.linhaId !== null;
   // Linhas telefônicas: só a T.I. tem a lista (as demais pessoas veem o número guardado no vínculo)
-  const { linhas } = useRecursos();
+  const { linhas, unidades } = useRecursos();
   const linha = linhas.find((l) => l.id === linhaId);
   const opcoesLinha = linhas
     .filter((l) => l.status !== 'cancelada' || l.id === linhaId)
@@ -96,7 +97,9 @@ export const VinculosChamado: React.FC<VinculosChamadoProps & { embutido?: boole
   const nomeCurto = (id?: string) => employees.find((e) => e.id === id)?.nome.split(' ')[0];
   const rotuloOpcaoAtivo = (a: (typeof assets)[number]) =>
     `${a.tag} · ${a.nome}${a.custodianteId && a.custodianteId !== pessoaRef ? ` (com ${nomeCurto(a.custodianteId) || 'outra pessoa'})` : ''}`;
-  const demaisEstoque = opcoesAtivo.demais.filter((a) => !a.custodianteId);
+  // 07/12: uso geral (impressora, projetor, TV da sala) num grupo próprio, com o local
+  const demaisEstoque = opcoesAtivo.demais.filter((a) => !a.custodianteId && !a.usoGeral);
+  const demaisUsoGeral = opcoesAtivo.demais.filter((a) => a.usoGeral);
   const demaisComOutros = opcoesAtivo.demais.filter((a) => a.custodianteId);
 
   const vazio =
@@ -160,6 +163,15 @@ export const VinculosChamado: React.FC<VinculosChamadoProps & { embutido?: boole
                   {opcoesAtivo.daPessoa.map((a) => (
                     <option key={a.id} value={a.id}>
                       {a.tag} · {a.nome}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              {demaisUsoGeral.length > 0 && (
+                <optgroup label="Uso geral (salas, impressoras, rede)">
+                  {demaisUsoGeral.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.tag} · {a.nome}{ondeFica(a, unidades) ? ` (${ondeFica(a, unidades)})` : ''}
                     </option>
                   ))}
                 </optgroup>
@@ -310,6 +322,12 @@ export const VinculosChamado: React.FC<VinculosChamadoProps & { embutido?: boole
               <p className="texto-aux break-words">
                 {ativo.marca} {ativo.modelo} · S/N: <span className="font-mono">{ativo.serialNumber}</span>
               </p>
+            )}
+            {ativo.usoGeral && ondeFica(ativo, unidades) && (
+              <span className="texto-aux inline-flex items-center gap-1">
+                <MapPin className="ico-sm" aria-hidden="true" />
+                {ondeFica(ativo, unidades)}
+              </span>
             )}
             {ativo.status === 'manutencao' && (
               <span className={embutido ? 'selo selo-atencao' : 'selo selo-atencao mt-1'}>

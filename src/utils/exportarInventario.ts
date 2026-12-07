@@ -9,6 +9,7 @@ import { fonteCustoLicenca } from './financeiro.ts';
 import { depreciacao, grupoDoAtivo, ROTULO_GRUPO_DEPRECIACAO } from './patrimonio.ts';
 import { naturezaDoAtivo } from './gestaoFinanceira.ts';
 import { licencaAtiva } from './licencas.ts';
+import { rotuloSituacao } from './usoGeral.ts';
 
 export type TipoInventario = 'equipamentos' | 'acessorios' | 'softwares' | 'linhas';
 export type NivelColuna = 'basico' | 'financeiro' | 'completo';
@@ -66,8 +67,9 @@ export const COLUNAS_EQUIPAMENTO: Coluna<Asset>[] = [
   { chave: 'categoria', rotulo: 'Categoria', nivel: 'basico', valor: (a) => ROTULO_CATEGORIA_ATIVO[a.categoria] || a.categoria },
   { chave: 'marca', rotulo: 'Marca e modelo', nivel: 'basico', valor: (a) => [a.marca, a.modelo].filter(Boolean).join(' ') },
   { chave: 'serie', rotulo: 'Número de série', nivel: 'basico', valor: (a) => a.serialNumber },
-  { chave: 'status', rotulo: 'Situação', nivel: 'basico', valor: (a) => ROTULO_STATUS_ATIVO[a.status] || a.status },
-  { chave: 'pessoa', rotulo: 'Com quem está', nivel: 'basico', valor: (a, c) => nomePessoa(c, a.custodianteId) },
+  { chave: 'status', rotulo: 'Situação', nivel: 'basico', valor: (a) => (a.usoGeral ? rotuloSituacao(a) : ROTULO_STATUS_ATIVO[a.status] || a.status) },
+  // 07/12: uso geral (sala, rack, recepção) não fica com pessoa: sai "Uso geral · local"
+  { chave: 'pessoa', rotulo: 'Com quem está', nivel: 'basico', valor: (a, c) => (a.usoGeral ? ['Uso geral', a.localizacaoFisica].filter(Boolean).join(' · ') : nomePessoa(c, a.custodianteId)) },
   { chave: 'area', rotulo: 'Setor', nivel: 'basico', valor: (a, c) => nomeArea(c, a.setorId) },
   { chave: 'compra', rotulo: 'Data de compra', nivel: 'financeiro', valor: (a) => dia(a.fiscal?.dataAquisicao) },
   { chave: 'valor', rotulo: 'Valor de compra (R$)', nivel: 'financeiro', financeira: true, valor: (a) => n(a.fiscal?.valorCompra) },

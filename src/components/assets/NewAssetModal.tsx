@@ -3,7 +3,8 @@ import { useApp } from '../../context/AppContext.tsx';
 import { IconeDado } from '../ui/iconesDado.ts';
 import { COR_ASSUNTO, TituloSecao } from '../ui/CartaoInfo.tsx';
 import type { Asset, AssetCategory } from '../../types/index.ts';
-import { Copy, Package, Plus, Laptop, Cpu, User, Receipt } from 'lucide-react';
+import { Building2, Copy, Package, Plus, Laptop, Cpu, User, Receipt } from 'lucide-react';
+import { useRecursos } from '../../context/RecursosContext.tsx';
 import { Janela } from '../ui/Janela.tsx';
 import { Abas } from '../ui/Abas.tsx';
 import { RodapeEtapas } from '../ui/RodapeEtapas.tsx';
@@ -76,7 +77,7 @@ type AbaAtivo = 'ident' | 'tecnico' | 'custodia' | 'fiscal';
 const ABAS_ATIVO: [AbaAtivo, string][] = [
   ['ident', 'Identificação'],
   ['tecnico', 'Técnico'],
-  ['custodia', 'Custódia'],
+  ['custodia', 'Com quem / onde'],
   ['fiscal', 'Fiscal e garantia'],
 ];
 
@@ -96,6 +97,9 @@ function copiaDoLote(a: Asset): Partial<Asset> {
     setorId: a.setorId,
     // Em uso, a localização é "Em posse de…": não serve para o novo, que entra no estoque
     localizacaoFisica: a.custodianteId ? undefined : a.localizacaoFisica,
+    // 07/12: o do mesmo lote de uso geral (ex.: outra TV) também é de uso geral, na mesma unidade
+    usoGeral: a.usoGeral || undefined,
+    unidadeId: a.unidadeId,
     observacoes: a.observacoes,
   };
 }
@@ -136,12 +140,27 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
   const [serviceTag, setServiceTag] = useState(cfOrigem[CHAVE.serviceTag] ?? '');
   const [imei, setImei] = useState(() => aplicarMascara('imei', cfOrigem[CHAVE.imei] ?? ''));
   const [mac, setMac] = useState(() => aplicarMascara('mac', cfOrigem[CHAVE.mac] ?? ''));
-  const [localizacaoFisica, setLocalizacaoFisica] = useState(origem.localizacaoFisica ?? LOCAL_PADRAO);
+  const [localizacaoFisica, setLocalizacaoFisica] = useState(origem.localizacaoFisica ?? (origem.usoGeral ? '' : LOCAL_PADRAO));
   // Setor padrão: o da T.I. (pelo nome) ou o primeiro cadastrado
   const [setorId, setSetorId] = useState(
     () => origem.setorId ?? (departments.find((d) => /^(t\.?\s?i\.?|tecnologia)/i.test(d.nome.trim()))?.id || departments[0]?.id || '')
   );
   const [custodianteId, setCustodianteId] = useState(origem.custodianteId ?? '');
+  // 07/12: uso geral (sala, rack, recepção): fica num local, nunca com uma pessoa
+  const { unidades } = useRecursos();
+  const [usoGeral, setUsoGeral] = useState(Boolean(origem.usoGeral));
+  const [unidadeId, setUnidadeId] = useState(origem.unidadeId ?? '');
+  // Uso geral novo: em operação (instalado) ou guardado (reserva)
+  const [guardado, setGuardado] = useState(false);
+  const mudarUsoGeral = (sim: boolean) => {
+    setUsoGeral(sim);
+    if (sim) {
+      setCustodianteId('');
+      if (localizacaoFisica.trim() === LOCAL_PADRAO) setLocalizacaoFisica('');
+    } else if (!localizacaoFisica.trim()) setLocalizacaoFisica(LOCAL_PADRAO);
+  };
+  // Na edição, quem está com uma pessoa precisa voltar ao estoque antes de virar uso geral
+  const travaUsoGeral = Boolean(ativo?.custodianteId);
 
   // Especificações estruturadas (as partes ficam em customFields)
   const [especInicial] = useState<Especificacoes>(() => lerEspecificacoes(cfOrigem));
@@ -278,7 +297,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
 
   // Aviso ao fechar com alterações não salvas
   const valores = JSON.stringify([tag, nome, categoria, marca, modelo, serialNumber, serviceTag, imei, mac, espec,
-    localizacaoFisica, setorId, custodianteId, numeroNF, chaveNfe, valorCompra, fornecedorId, fornecedor, dataAquisicao,
+    localizacaoFisica, setorId, custodianteId, usoGeral, unidadeId, guardado, numeroNF, chaveNfe, valorCompra, fornecedorId, fornecedor, dataAquisicao,
     dataGarantia, suporteContato, sistemaOperacional, bitlockerKey, customFields, observacoes]);
   const [valoresIniciais] = useState(valores);
   const itensPendentes =
@@ -330,6 +349,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
     const faltas: AbaAtivo[] = [];
     // Em lote, o número de série vem de cada linha e o kit dá nome às peças
     if ((modoLote !== 'kit' && !nome.trim()) || !tag.trim() || !marca.trim() || (!emLote && !semSerieObrig && !serialNumber.trim())) faltas.push('ident');
+    if (usoGeral && !localizacaoFisica.trim()) faltas.push('custodia');
     if (faltas.length) {
       setAbasComErro(faltas);
       setAba(faltas[0]);
@@ -389,9 +409,20 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
       suporteContato: suporteContato.trim(),
     };
 
+    // 07/12: campos do uso geral só vão ao banco quando usados (antes da migration as colunas não existem)
+    const camposUsoGeral = {
+      usoGeral: usoGeral || ativo?.usoGeral !== undefined ? usoGeral : undefined,
+      unidadeId: unidadeId || (ativo?.unidadeId ? '' : undefined),
+    };
+    const statusUsoGeral = guardado ? 'disponivel' : 'em_uso';
+
     if (ativo) {
+      // Mudou para uso geral: passa a "em operação"; voltou para pessoa: fica no estoque (exceto manutenção/baixa)
+      const mudouTipo = usoGeral !== Boolean(ativo.usoGeral) && (ativo.status === 'em_uso' || ativo.status === 'disponivel');
       setSalvando(true);
       const falha = await editarAtivo(ativo.id, {
+        ...camposUsoGeral,
+        ...(mudouTipo ? { status: usoGeral ? ('em_uso' as const) : ('disponivel' as const) } : {}),
         tag: tag.trim(),
         nome: nome.trim(),
         categoria,
@@ -431,7 +462,8 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
           serialNumber: serieDe(tagsLote[i], seriesLote[i] || ''),
           localizacaoFisica: localizacaoFisica.trim() || LOCAL_PADRAO,
           setorId,
-          status: 'disponivel',
+          ...camposUsoGeral,
+          status: usoGeral ? statusUsoGeral : 'disponivel',
           fiscal,
           customFields: cfFinal,
           observacoes: [observacoes.trim(), modoLote === 'kit' ? `Kit com ${tagsLote[i - (i % 2)]} e ${tagsLote[i - (i % 2) + 1]}` : ''].filter(Boolean).join(' — ') || undefined,
@@ -500,7 +532,8 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
       localizacaoFisica: custodian ? `Home Office / Em posse de ${custodian.nome}` : localizacaoFisica.trim() || LOCAL_PADRAO,
       setorId,
       custodianteId: custodian?.id,
-      status: isEmUso ? 'em_uso' : 'disponivel',
+      ...camposUsoGeral,
+      status: usoGeral ? statusUsoGeral : isEmUso ? 'em_uso' : 'disponivel',
       dataEntregaAtual: isEmUso ? today : undefined,
       sistemaOperacional: temSo ? sistemaOperacional.trim() || undefined : undefined,
       bitlockerKey: categoria === 'hardware' && bitlockerKey.trim() ? bitlockerKey.trim() : undefined,
@@ -874,9 +907,72 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
           {/* Etapa 3 · Custódia */}
           <div className={painel('custodia')}>
             <div className="cartao space-y-3 p-4">
-              <TituloSecao icone={User} cor={COR_ASSUNTO.pessoa}>Custódia e alocação</TituloSecao>
+              <TituloSecao icone={usoGeral ? Building2 : User} cor={COR_ASSUNTO.pessoa}>{usoGeral ? 'Onde fica' : 'Custódia e alocação'}</TituloSecao>
+              {/* 07/12: equipamento de pessoa ou de uso geral (sala de reunião, rack, recepção) */}
+              <fieldset className="space-y-1.5">
+                <legend className="rotulo">Fica com</legend>
+                <div className="flex flex-wrap gap-2" role="radiogroup">
+                  <label className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 ${!usoGeral ? 'border-blue-400 bg-blue-50' : 'border-slate-200'}`}>
+                    <input type="radio" name="ativo-fica-com" checked={!usoGeral} onChange={() => mudarUsoGeral(false)} />
+                    <User className="ico-sm text-slate-500" aria-hidden="true" />
+                    Uma pessoa
+                  </label>
+                  <label
+                    className={`flex items-center gap-2 rounded-lg border px-3 py-2 ${usoGeral ? 'border-blue-400 bg-blue-50' : 'border-slate-200'} ${travaUsoGeral ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
+                  >
+                    <input type="radio" name="ativo-fica-com" checked={usoGeral} disabled={travaUsoGeral} onChange={() => mudarUsoGeral(true)} />
+                    <Building2 className="ico-sm text-slate-500" aria-hidden="true" />
+                    Uso geral (sala, rack, recepção)
+                  </label>
+                </div>
+                <p className="ajuda">
+                  {travaUsoGeral
+                    ? 'Está com uma pessoa: devolva ao estoque (Transferir custódia) para torná-lo de uso geral.'
+                    : usoGeral
+                      ? 'Impressora, projetor, TV, caixa de som, switch, roteador: fica num local e todos podem abrir chamado dele.'
+                      : 'Notebook, celular, monitor: entregue a uma pessoa, com termo e histórico de custódia.'}
+                </p>
+              </fieldset>
               <div className={grade}>
-                {!ativo && (
+                {usoGeral && (
+                  <>
+                    <div className="sm:col-span-2">
+                      <label htmlFor="ativo-local-uso" className="rotulo"><IconeDado rotulo="Local" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Local *</label>
+                      <CampoSugestoes
+                        id="ativo-local-uso"
+                        value={localizacaoFisica}
+                        onChange={setLocalizacaoFisica}
+                        sugestoes={[...new Set(assets.filter((a) => a.usoGeral && a.localizacaoFisica).map((a) => a.localizacaoFisica.trim()))]}
+                        placeholder="Ex.: Sala de reunião 2, Rack do CPD, Recepção"
+                      />
+                    </div>
+                    {unidades.length > 0 && (
+                      <div>
+                        <label htmlFor="ativo-unidade" className="rotulo"><IconeDado rotulo="Unidade" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Unidade</label>
+                        <select id="ativo-unidade" value={unidadeId} onChange={(e) => setUnidadeId(e.target.value)} className="campo">
+                          <option value="">Sem unidade</option>
+                          {unidades
+                            .filter((u) => u.ativo || u.id === unidadeId)
+                            .map((u) => (
+                              <option key={u.id} value={u.id}>
+                                {u.nome}
+                              </option>
+                            ))}
+                        </select>
+                      </div>
+                    )}
+                    {!ativo && (
+                      <div>
+                        <label htmlFor="ativo-situacao-uso" className="rotulo"><IconeDado rotulo="Situação" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Situação</label>
+                        <select id="ativo-situacao-uso" value={guardado ? 'guardado' : 'operacao'} onChange={(e) => setGuardado(e.target.value === 'guardado')} className="campo">
+                          <option value="operacao">Em operação (instalado)</option>
+                          <option value="guardado">Guardado (reserva)</option>
+                        </select>
+                      </div>
+                    )}
+                  </>
+                )}
+                {!ativo && !usoGeral && (
                   <div className="sm:col-span-2">
                     <label htmlFor="ativo-alocacao" className="rotulo"><IconeDado rotulo="Entregar para (opcional)" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Entregar para (opcional)</label>
                     <select id="ativo-alocacao" value={custodianteId} onChange={(e) => setCustodianteId(e.target.value)} className="campo">
@@ -907,7 +1003,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
                   </select>
                 </div>
                 {/* Fase 4: o campo existia no estado, mas não havia como preenchê-lo */}
-                {!custodianteId && (
+                {!custodianteId && !usoGeral && (
                   <div className="sm:col-span-2">
                     <label htmlFor="ativo-localizacao" className="rotulo"><IconeDado rotulo="Localização física no estoque" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Localização física no estoque</label>
                     <input id="ativo-localizacao" type="text" value={localizacaoFisica} onChange={(e) => setLocalizacaoFisica(e.target.value)} placeholder={LOCAL_PADRAO} className="campo" />

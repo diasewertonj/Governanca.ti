@@ -25,7 +25,11 @@ import {
   Smartphone,
   Package,
   ChevronRight,
+  Building2,
+  MapPin,
 } from 'lucide-react';
+import { useRecursos } from '../../context/RecursosContext.tsx';
+import { ondeFica, rotuloSituacao } from '../../utils/usoGeral.ts';
 import { NewAssetModal } from './NewAssetModal.tsx';
 import { AnexosAtivo } from './AnexosAtivo.tsx';
 import { DepreciacaoAtivo } from './DepreciacaoAtivo.tsx';
@@ -166,6 +170,7 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
   const [tempSO, setTempSO] = useState('');
   const [tempBitlocker, setTempBitlocker] = useState('');
 
+  const { unidades } = useRecursos();
   const asset = assets.find((a) => a.id === assetId);
 
   if (!asset) return null;
@@ -178,7 +183,10 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
   const nomeFornecedor = fornecedores.find((f) => f.id === asset.fornecedorId)?.nome || asset.fiscal?.fornecedor;
   const isTI = currentRole === 'ti_admin' || currentRole === 'ti_suporte';
   const descartado = asset.status === 'descartado';
-  const situacao = SITUACAO[asset.status];
+  // 07/12: no uso geral, "em uso" é "em operação" e "disponível" é "guardado"
+  const situacao = asset.usoGeral ? { ...SITUACAO[asset.status], rotulo: rotuloSituacao(asset) } : SITUACAO[asset.status];
+  const usoGeral = Boolean(asset.usoGeral);
+  const localCompleto = ondeFica(asset, unidades);
   const baixa = baixaVigente(asset);
   const chamados = chamadosDoAtivo(tickets, asset.id);
   const seloGarantia =
@@ -307,7 +315,7 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
 
   const abas: ItemAba<AbaAtivo>[] = [
     { id: 'resumo', rotulo: 'Resumo' },
-    { id: 'custodia', rotulo: 'Custódia e histórico' },
+    { id: 'custodia', rotulo: usoGeral ? 'Local e histórico' : 'Custódia e histórico' },
     {
       id: 'atendimento',
       rotulo: 'Atendimento',
@@ -383,7 +391,7 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
                 <Rotulo texto="Duplicar" />
               </button>
             )}
-            {isTI && !descartado && (
+            {isTI && !descartado && !usoGeral && (
               <button
                 type="button"
                 title="Transferir custódia"
@@ -443,12 +451,19 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
 
           {/* Seção 50: o principal em cartões (mesmo padrão do topo do chamado) */}
           <GradeInfo>
-            <CartaoInfo rotulo="Com quem está" icone={currentCustodian ? undefined : Package}>
-              {currentCustodian ? pessoa(currentCustodian.id, currentCustodian.nome) : 'Em estoque'}
-              {currentCustodian?.cargo && <span className="block texto-aux font-normal">{currentCustodian.cargo}</span>}
-            </CartaoInfo>
-            <CartaoInfo rotulo="Local">
-              {[department?.nome, asset.localizacaoFisica].filter(Boolean).join(' · ') || 'Sem local informado'}
+            {usoGeral ? (
+              <CartaoInfo rotulo="Uso geral" icone={Building2}>
+                De uso de todos
+                <span className="block texto-aux font-normal">{department ? `Setor ${department.nome}` : 'Não fica com uma pessoa'}</span>
+              </CartaoInfo>
+            ) : (
+              <CartaoInfo rotulo="Com quem está" icone={currentCustodian ? undefined : Package}>
+                {currentCustodian ? pessoa(currentCustodian.id, currentCustodian.nome) : 'Em estoque'}
+                {currentCustodian?.cargo && <span className="block texto-aux font-normal">{currentCustodian.cargo}</span>}
+              </CartaoInfo>
+            )}
+            <CartaoInfo rotulo="Local" icone={usoGeral ? MapPin : undefined}>
+              {(usoGeral ? localCompleto : [department?.nome, localCompleto].filter(Boolean).join(' · ')) || 'Sem local informado'}
             </CartaoInfo>
             <CartaoInfo rotulo="Garantia até" tom={warranty.status === 'expirada' ? 'problema' : warranty.status === 'expirando' ? 'atencao' : undefined}>
               {warranty.fim || asset.fiscal?.dataGarantia ? formatDate(warranty.fim || asset.fiscal?.dataGarantia) : 'Sem garantia informada'}
@@ -648,15 +663,25 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
         <div role="tabpanel" aria-label="Custódia" className={painel('custodia')}>
           <section className="cartao space-y-3 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="secao-titulo">Com quem está</h3>
-              {isTI && !descartado && !showTransferModal && (
+              <h3 className="secao-titulo">{usoGeral ? 'Onde fica' : 'Com quem está'}</h3>
+              {isTI && !descartado && !showTransferModal && !usoGeral && (
                 <button type="button" onClick={() => setShowTransferModal(true)} className="btn btn-sm btn-secundario">
                   <ArrowRightLeft />
                   Transferir custódia
                 </button>
               )}
             </div>
-            {currentCustodian ? (
+            {usoGeral ? (
+              <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <Dado rotulo="Local">{asset.localizacaoFisica || '—'}</Dado>
+                <Dado rotulo="Unidade">{unidades.find((u) => u.id === asset.unidadeId)?.nome || '—'}</Dado>
+                <Dado rotulo="Setor">{department?.nome || '—'}</Dado>
+                <Dado rotulo="Situação">{situacao.rotulo}</Dado>
+                <p className="texto-aux col-span-2 lg:col-span-4">
+                  Equipamento de uso geral: não fica com uma pessoa. Para mudar o local, use Editar.
+                </p>
+              </dl>
+            ) : currentCustodian ? (
               <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                 <Dado rotulo="Pessoa">{pessoa(currentCustodian.id, currentCustodian.nome)}</Dado>
                 <Dado rotulo="Cargo">{currentCustodian.cargo || '—'}</Dado>
@@ -670,7 +695,7 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
             )}
 
             {/* Transferência / devolução de custódia 1:1 */}
-            {showTransferModal && (
+            {showTransferModal && !usoGeral && (
               <form onSubmit={handleExecuteTransfer} className="space-y-3 border-t border-slate-100 pt-3">
                 <h4 className="font-semibold text-slate-900">{currentCustodian ? 'Transferir ou devolver o equipamento' : 'Entregar equipamento'}</h4>
                 {textoProcesso && processoDoCustodiante && (

@@ -80,7 +80,7 @@ export const ehTipoKit = (tipo = '') => /\bkit\b/i.test(tipo) && /teclado/i.test
 export const TIPOS_EQUIPAMENTO: Record<AssetCategory, string[]> = {
   hardware: ['Notebook', 'Desktop', 'All-in-one', 'Mini PC', 'Workstation', 'Servidor', 'Tablet'],
   // Do mais comum para o menos comum (fone, teclado e mouse têm patrimônio)
-  periferico: ['Mouse', 'Teclado', 'Kit teclado + mouse', 'Fone de ouvido', 'Monitor', 'Webcam', 'Dock station', 'Impressora', 'Scanner', 'Projetor', 'Nobreak', 'Outro'],
+  periferico: ['Mouse', 'Teclado', 'Kit teclado + mouse', 'Fone de ouvido', 'Monitor', 'Webcam', 'Dock station', 'Impressora', 'Scanner', 'Projetor', 'TV', 'Caixa de som', 'Câmera de videoconferência', 'Nobreak', 'Outro'],
   telefonia: ['Smartphone', 'Telefone IP', 'Roteador', 'Switch', 'Access point', 'Modem', 'Firewall'],
   software: [],
 };

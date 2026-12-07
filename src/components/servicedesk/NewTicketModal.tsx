@@ -16,6 +16,8 @@ import { confirmarDescarte } from '../comum/BarraAlteracoes.tsx';
 import { useRegistrarPendencias } from '../../hooks/usePendencias.ts';
 import { Janela } from '../ui/Janela.tsx';
 import { CATEGORIAS_CHAMADO } from '../../utils/atendimento.ts';
+import { useRecursos } from '../../context/RecursosContext.tsx';
+import { ondeFica } from '../../utils/usoGeral.ts';
 
 // Anexo escolhido, ainda só no navegador (Fase 5: sobe apenas ao enviar o chamado)
 interface AnexoPendente {
@@ -43,6 +45,7 @@ export const NewTicketModal: React.FC<NewTicketModalProps> = ({ onClose, ativoIn
     createTicket,
     setSelectedTicketIdForDetail,
   } = useApp();
+  const { unidades } = useRecursos();
   const isTI = currentRole === 'ti_admin' || currentRole === 'ti_suporte';
   // Fase 10: a T.I. pode registrar o chamado em nome de outra pessoa (telefone, presencial)
   const [solicitanteId, setSolicitanteId] = useState(currentUser?.id ?? '');
@@ -82,8 +85,12 @@ export const NewTicketModal: React.FC<NewTicketModalProps> = ({ onClose, ativoIn
 
   // Equipamentos em posse do solicitante (o vindo do painel entra mesmo se a lista mudar)
   const myCustodyAssets = assets.filter(
-    (a) => (a.custodianteId === solicitante.id && a.status !== 'descartado') || a.id === ativoInicial
+    (a) => (a.custodianteId === solicitante.id && a.status !== 'descartado') || (a.id === ativoInicial && !a.usoGeral)
   );
+  // 07/12: equipamentos de uso geral (impressora, projetor, TV da sala): qualquer pessoa abre chamado deles
+  const ativosUsoGeral = assets
+    .filter((a) => a.usoGeral && a.status !== 'descartado')
+    .sort((a, b) => ondeFica(a, unidades).localeCompare(ondeFica(b, unidades), 'pt-BR') || a.nome.localeCompare(b.nome, 'pt-BR'));
   const ativoEscolhido = assets.find((a) => a.id === ativoSel);
 
   // Softwares alocados para o solicitante
@@ -296,14 +303,27 @@ export const NewTicketModal: React.FC<NewTicketModalProps> = ({ onClose, ativoIn
                 className="campo"
               >
                 <option value="">— nenhum —</option>
-                {myCustodyAssets.map((asset) => (
-                  <option key={asset.id} value={asset.id}>
-                    {asset.tag} · {asset.nome} ({asset.marca})
-                  </option>
-                ))}
+                {myCustodyAssets.length > 0 && (
+                  <optgroup label={emNomeDeOutro ? 'Com esta pessoa' : 'Com você'}>
+                    {myCustodyAssets.map((asset) => (
+                      <option key={asset.id} value={asset.id}>
+                        {asset.tag} · {asset.nome} ({asset.marca})
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+                {ativosUsoGeral.length > 0 && (
+                  <optgroup label="Uso geral (salas, impressoras, rede)">
+                    {ativosUsoGeral.map((asset) => (
+                      <option key={asset.id} value={asset.id}>
+                        {asset.nome} · {ondeFica(asset, unidades) || 'uso geral'} ({asset.tag})
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
               </select>
             )}
-            {trocandoAtivo && myCustodyAssets.length === 0 && (
+            {trocandoAtivo && myCustodyAssets.length === 0 && ativosUsoGeral.length === 0 && (
               <p className="ajuda">
                 {emNomeDeOutro ? 'Nenhum equipamento com esta pessoa.' : 'Nenhum equipamento sob sua responsabilidade.'}
               </p>

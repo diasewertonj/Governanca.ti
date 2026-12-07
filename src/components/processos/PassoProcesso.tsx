@@ -102,7 +102,7 @@ export const PassoProcesso: React.FC<Props> = ({ item, ticket, podeEditar, abert
   const alvo = normalizar(item.titulo);
   const casa = (texto: string) => normalizar(texto).includes(alvo) || alvo.includes(normalizar(texto));
   const ativosLivres = assets
-    .filter((a) => a.status === 'disponivel' && !a.custodianteId)
+    .filter((a) => a.status === 'disponivel' && !a.custodianteId && !a.usoGeral)
     .sort((a, b) => (casa(`${a.nome} ${a.categoria}`) ? 0 : 1) - (casa(`${b.nome} ${b.categoria}`) ? 0 : 1) || a.tag.localeCompare(b.tag));
   const tipoAcessorio = tipoAcessorioDoNome(item.titulo);
   const casaEstoque = (i: ItemEstoque) => casa(i.nome) || (tipoAcessorio !== 'outro' && i.tipo === tipoAcessorio);

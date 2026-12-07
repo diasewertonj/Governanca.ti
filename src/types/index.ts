@@ -163,6 +163,10 @@ export interface Asset {
   localizacaoFisica: string;
   setorId?: string;
   custodianteId?: string; // Colaborador em posse
+  /** 07/12: uso geral (sala, rack, recepção) — fica num local, nunca com uma pessoa. Ausente = coluna ainda não existe no banco */
+  usoGeral?: boolean;
+  /** 07/12: unidade onde o equipamento fica (o local exato está em localizacaoFisica) */
+  unidadeId?: string;
   status: AssetStatus;
   dataEntregaAtual?: string;
   fiscal: FiscalData;
