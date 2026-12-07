@@ -24,7 +24,22 @@ import {
   Power,
   ShieldCheck,
   UserPlus,
+  CalendarClock,
+  CheckCircle2,
+  Clock,
+  FlaskConical,
+  Hourglass,
+  Inbox,
+  Lock,
+  MessageSquare,
+  Tag,
+  Users,
+  Wallet,
+  XCircle,
+  type LucideIcon,
 } from 'lucide-react';
+import { Numero as NumeroPainel } from '../gestao/pecas.tsx';
+import { COR_ALERTA, COR_ASSUNTO } from '../ui/CartaoInfo.tsx';
 import { CabecalhoTela, Busca, Carregando, Vazio } from '../ui/Tela.tsx';
 import { Abas } from '../ui/Abas.tsx';
 import { Janela } from '../ui/Janela.tsx';
@@ -487,17 +502,6 @@ const FormNovaConta: React.FC<{
 // ---------------------------------------------------------------------------------------------
 // Ficha da conta
 // ---------------------------------------------------------------------------------------------
-const Numero: React.FC<{
-  rotulo: string;
-  valor: React.ReactNode;
-  aux?: React.ReactNode;
-}> = ({ rotulo, valor, aux }) => (
-  <div className="rounded-lg bg-slate-50 px-3 py-2">
-    <span className="texto-aux block">{rotulo}</span>
-    <span className="num text-lg font-bold text-slate-900">{valor}</span>
-    {aux && <span className="texto-aux block">{aux}</span>}
-  </div>
-);
 
 /** "Hoje" no fuso do navegador, para os campos de data */
 const hojeIso = () => {
@@ -968,26 +972,41 @@ const FichaDaConta: React.FC<{
             {/* Resumo (modelo B) */}
             {!interna ? (
               <div className="grid grid-cols-2 gap-2 md:grid-cols-5">
-                  <Numero
+                  <NumeroPainel
                     rotulo={f.situacao === 'teste' ? 'Teste até' : 'Pago até'}
                     valor={f.situacao === 'teste' ? (f.teste_ate ? formatDate(f.teste_ate) : 'Sem prazo') : f.pago_ate ? formatDate(f.pago_ate) : 'Sem pagamento'}
-                    aux={f.exclusao_prevista ? `Exclusão prevista: ${formatDate(f.exclusao_prevista)}` : undefined}
+                    detalhe={f.exclusao_prevista ? `Exclusão prevista: ${formatDate(f.exclusao_prevista)}` : undefined}
+                    icone={CalendarClock}
+                    cor={COR_ASSUNTO.prazo}
+                    tom={f.exclusao_prevista ? 'problema' : undefined}
                   />
-                  <Numero
+                  <NumeroPainel
                     rotulo="Assentos em uso"
                     valor={f.valor.assentos.toLocaleString('pt-BR')}
-                    aux={`Cobrados: ${f.valor.cobrados.toLocaleString('pt-BR')} (mínimo ${f.valor.minimo})`}
+                    detalhe={`Cobrados: ${f.valor.cobrados.toLocaleString('pt-BR')} (mínimo ${f.valor.minimo})`}
+                    icone={Users}
+                    cor={COR_ASSUNTO.pessoa}
                   />
-                  <Numero
+                  <NumeroPainel
                     rotulo="Preço da faixa"
                     valor={formatCurrency(f.valor.preco_faixa)}
-                    aux={f.valor.desconto_volume ? `${f.valor.desconto_volume}% por volume` : 'por assento/mês'}
+                    detalhe={f.valor.desconto_volume ? `${f.valor.desconto_volume}% por volume` : 'por assento/mês'}
+                    icone={Tag}
+                    cor={COR_ASSUNTO.licenca}
                   />
-                  <Numero rotulo="Estimado do mês" valor={formatCurrency(f.valor.valor)} aux={f.valor.desconto_conta ? `com ${f.valor.desconto_conta}% de desconto` : undefined} />
-                  <Numero
+                  <NumeroPainel
+                    rotulo="Estimado do mês"
+                    valor={formatCurrency(f.valor.valor)}
+                    detalhe={f.valor.desconto_conta ? `com ${f.valor.desconto_conta}% de desconto` : undefined}
+                    icone={Wallet}
+                    cor={COR_ASSUNTO.gasto}
+                  />
+                  <NumeroPainel
                     rotulo="Empresas"
                     valor={String(f.uso_empresas)}
-                    aux={`${f.uso_usuarios} ${f.uso_usuarios === 1 ? 'usuário' : 'usuários'} com login · ${f.uso_ativos.toLocaleString('pt-BR')} ativos`}
+                    detalhe={`${f.uso_usuarios} ${f.uso_usuarios === 1 ? 'usuário' : 'usuários'} com login · ${f.uso_ativos.toLocaleString('pt-BR')} ativos`}
+                    icone={Building2}
+                    cor={COR_ASSUNTO.fornecedor}
                   />
                 </div>
             ) : (
@@ -1774,13 +1793,6 @@ export const PlataformaView: React.FC = () => {
     return (contas || []).filter((c) => (filtro === 'todas' || c.situacao === filtro) && (!t || [c.nome, c.responsavel, c.email, c.id].some((x) => x?.toLowerCase().includes(t))));
   }, [contas, filtro, busca]);
 
-  const numero = (rotulo: string, valor: number, acao: () => void, tom = '') => (
-    <button type="button" onClick={acao} className={`cartao p-4 text-left transition hover:border-blue-300 hover:shadow ${tom}`}>
-      <span className="texto-aux block">{rotulo}</span>
-      <span className="num text-2xl font-bold text-slate-900">{valor.toLocaleString('pt-BR')}</span>
-    </button>
-  );
-
   const clientes = (contas || []).filter((c) => c.origem !== 'interno').length;
   return (
     <div className="space-y-4">
@@ -1841,42 +1853,54 @@ export const PlataformaView: React.FC = () => {
           <div className="space-y-4">
             {/* 13.5 (modelo A + B): resumo da receita por assento e contas por situação */}
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-              <button type="button" onClick={() => verContas('ativa')} className="cartao p-4 text-left transition hover:border-blue-300 hover:shadow">
-                <span className="texto-aux block">Receita estimada/mês</span>
-                <span className="num text-2xl font-bold text-slate-900">{formatCurrency(resumo.receita_estimada)}</span>
-                <span className="texto-aux block">Ativas e em atraso, por assento</span>
-              </button>
-              <button type="button" onClick={() => verContas('ativa')} className="cartao p-4 text-left transition hover:border-blue-300 hover:shadow">
-                <span className="texto-aux block">Assentos cobrados</span>
-                <span className="num text-2xl font-bold text-slate-900">{resumo.assentos_cobrados.toLocaleString('pt-BR')}</span>
-                <span className="texto-aux block">Em teste: {formatCurrency(resumo.receita_potencial)}/mês possíveis</span>
-              </button>
-              <a
-                href="#pedidos-assinatura"
-                className={`cartao block p-4 text-left transition hover:border-blue-300 hover:shadow ${resumo.pedidos.length ? 'border-blue-300' : ''}`}
-              >
-                <span className="texto-aux block">Pedidos dos clientes</span>
-                <span className="num text-2xl font-bold text-slate-900">{resumo.pedidos.length}</span>
-                <span className="texto-aux block">Quero assinar e cancelamentos</span>
-              </a>
-              {numero('Contatos sem atendimento', resumo.contatos_pendentes, () => setAba('contatos'), resumo.contatos_pendentes ? 'border-blue-300' : '')}
+              <NumeroPainel
+                rotulo="Receita estimada/mês"
+                valor={formatCurrency(resumo.receita_estimada)}
+                detalhe="Ativas e em atraso, por assento"
+                icone={Wallet}
+                cor={COR_ASSUNTO.gasto}
+                onAbrir={() => verContas('ativa')}
+              />
+              <NumeroPainel
+                rotulo="Assentos cobrados"
+                valor={resumo.assentos_cobrados.toLocaleString('pt-BR')}
+                detalhe={`Em teste: ${formatCurrency(resumo.receita_potencial)}/mês possíveis`}
+                icone={Users}
+                cor={COR_ASSUNTO.pessoa}
+                onAbrir={() => verContas('ativa')}
+              />
+              <NumeroPainel
+                rotulo="Pedidos dos clientes"
+                valor={String(resumo.pedidos.length)}
+                detalhe="Quero assinar e cancelamentos"
+                icone={Inbox}
+                cor={COR_ASSUNTO.pedido}
+                tom={resumo.pedidos.length ? 'atencao' : undefined}
+                onAbrir={() => document.getElementById('pedidos-assinatura')?.scrollIntoView({ behavior: 'smooth' })}
+              />
+              <NumeroPainel
+                rotulo="Contatos sem atendimento"
+                valor={resumo.contatos_pendentes.toLocaleString('pt-BR')}
+                detalhe="Mensagens do site"
+                icone={MessageSquare}
+                cor={COR_ASSUNTO.prazo}
+                tom={resumo.contatos_pendentes ? 'atencao' : undefined}
+                onAbrir={() => setAba('contatos')}
+              />
             </div>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
               {(
                 [
-                  ['teste', resumo.contas_teste, ''],
-                  ['teste_vencido', resumo.contas_teste_vencido, 'border-amber-300'],
-                  ['ativa', resumo.contas_ativas, ''],
-                  ['em_atraso', resumo.contas_em_atraso, 'border-amber-300'],
-                  ['atraso_so_leitura', resumo.contas_atraso_so_leitura, 'border-red-300'],
-                  ['suspensa', resumo.contas_suspensas, 'border-red-300'],
-                  ['cancelada', resumo.contas_canceladas, ''],
-                ] as [SituacaoConta, number, string][]
-              ).map(([s, n, tom]) => (
-                <button key={s} type="button" onClick={() => verContas(s)} className={`cartao px-3 py-2 text-left transition hover:border-blue-300 ${n ? tom : ''}`}>
-                  <span className="texto-aux block">{ROTULO_SITUACAO[s]}</span>
-                  <span className="num text-xl font-bold text-slate-900">{n}</span>
-                </button>
+                  ['teste', resumo.contas_teste, undefined, FlaskConical, COR_ASSUNTO.prazo],
+                  ['teste_vencido', resumo.contas_teste_vencido, 'atencao', Hourglass, COR_ASSUNTO.fornecedor],
+                  ['ativa', resumo.contas_ativas, undefined, CheckCircle2, COR_ALERTA.ok],
+                  ['em_atraso', resumo.contas_em_atraso, 'atencao', Clock, COR_ASSUNTO.fornecedor],
+                  ['atraso_so_leitura', resumo.contas_atraso_so_leitura, 'problema', Lock, COR_ASSUNTO.fornecedor],
+                  ['suspensa', resumo.contas_suspensas, 'problema', Ban, COR_ASSUNTO.fornecedor],
+                  ['cancelada', resumo.contas_canceladas, undefined, XCircle, COR_ASSUNTO.fornecedor],
+                ] as [SituacaoConta, number, 'atencao' | 'problema' | undefined, LucideIcon, string][]
+              ).map(([s, n, tom, icone, cor]) => (
+                <NumeroPainel key={s} rotulo={ROTULO_SITUACAO[s]} valor={String(n)} icone={icone} cor={cor} tom={n ? tom : undefined} onAbrir={() => verContas(s)} />
               ))}
             </div>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
