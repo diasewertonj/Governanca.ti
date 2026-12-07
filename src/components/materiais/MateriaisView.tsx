@@ -1,0 +1,215 @@
+// Tela "Material de apoio": lista, visualização (modelo A, documento) e edição.
+import { useCallback, useEffect, useState } from 'react';
+import { EditorContent, useEditor } from '@tiptap/react';
+import { Link2, Pencil, Plus, Archive } from 'lucide-react';
+import { useApp } from '../../context/AppContext.tsx';
+import { extensoesMaterial } from './extensoesMaterial.ts';
+import { aplicarImagens, extrairVinculos, lerHrefInterno, dominioDe, type TipoVinculo, type VinculoExtraido } from '../../utils/materiaisConteudo.ts';
+import { arquivarMaterial, listarMateriais, lerMaterial, podeEditar, resolverImagens, type MaterialCompleto, type MaterialResumo } from '../../services/materiaisDb.ts';
+import type { TipoFicha } from '../../utils/fichas.ts';
+import { EditorMaterial } from './EditorMaterial.tsx';
+import './materiais.css';
+
+/** Tipo do vínculo no banco → tipo da ficha que abre */
+const FICHA_DO_VINCULO: Record<Exclude<TipoVinculo, 'link'>, TipoFicha> = { equipamento: 'ativo', colaborador: 'colaborador', licenca: 'software' };
+const ROTULO: Record<TipoVinculo, string> = { equipamento: 'Equipamento', colaborador: 'Colaborador', licenca: 'Licença', link: 'Link' };
+
+type Modo = { tipo: 'lista' } | { tipo: 'ver'; material: MaterialCompleto; podeEditar: boolean } | { tipo: 'editar'; material: MaterialCompleto | null };
+
+/** Carrega o material com os links das imagens já assinados para mostrar */
+async function carregarCompleto(id: string): Promise<MaterialCompleto> {
+  const m = await lerMaterial(id);
+  const mapa = await resolverImagens(m.conteudo);
+  return { ...m, conteudo: aplicarImagens(m.conteudo, mapa) };
+}
+
+export const MateriaisView: React.FC = () => {
+  const { abrirFicha } = useApp();
+  const [modo, setModo] = useState<Modo>({ tipo: 'lista' });
+  const [lista, setLista] = useState<MaterialResumo[] | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+
+  // Trocar "versao" pede a lista de novo (depois de salvar, arquivar ou voltar)
+  const [versao, setVersao] = useState(0);
+  const recarregar = useCallback(() => setVersao((v) => v + 1), []);
+
+  useEffect(() => {
+    let cancelado = false;
+    listarMateriais()
+      .then((l) => {
+        if (!cancelado) {
+          setErro(null);
+          setLista(l);
+        }
+      })
+      .catch((e: unknown) => {
+        if (!cancelado) {
+          setErro(e instanceof Error ? e.message : 'Não foi possível carregar os materiais.');
+          setLista([]);
+        }
+      });
+    return () => {
+      cancelado = true;
+    };
+  }, [versao]);
+
+  const abrir = async (id: string) => {
+    try {
+      const [material, editavel] = await Promise.all([carregarCompleto(id), podeEditar(id)]);
+      setModo({ tipo: 'ver', material, podeEditar: editavel });
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : 'Não foi possível abrir o material.');
+    }
+  };
+
+  const abrirEdicao = async (id: string | null) => {
+    if (!id) return setModo({ tipo: 'editar', material: null });
+    try {
+      setModo({ tipo: 'editar', material: await carregarCompleto(id) });
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : 'Não foi possível abrir o material.');
+    }
+  };
+
+  if (modo.tipo === 'editar')
+    return (
+      <div className="h-[calc(100vh-7rem)]">
+        <EditorMaterial
+          inicial={modo.material}
+          onVoltar={() => { setModo({ tipo: 'lista' }); recarregar(); }}
+          onSalvo={async (id) => { await abrir(id); recarregar(); }}
+        />
+      </div>
+    );
+
+  if (modo.tipo === 'ver')
+    return (
+      <VisualizarMaterial
+        material={modo.material}
+        podeEditar={modo.podeEditar}
+        onVoltar={() => { setModo({ tipo: 'lista' }); recarregar(); }}
+        onEditar={() => abrirEdicao(modo.material.id)}
+        onAbrirFicha={(tipo, id) => abrirFicha({ tipo, id })}
+        onArquivar={async () => {
+          if (!window.confirm('Arquivar este material? Ele sai da lista, mas não é apagado.')) return;
+          await arquivarMaterial(modo.material.id);
+          setModo({ tipo: 'lista' });
+          recarregar();
+        }}
+      />
+    );
+
+  return (
+    <div className="space-y-4 p-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">Material de apoio</h1>
+          <p className="text-sm text-slate-500">Passo a passo e documentação. Quem criou e a T.I. podem editar.</p>
+        </div>
+        <button type="button" onClick={() => abrirEdicao(null)} className="inline-flex items-center gap-2 rounded-md bg-blue-700 px-3 py-2 text-sm font-medium text-white hover:bg-blue-800">
+          <Plus size={16} /> Novo material
+        </button>
+      </div>
+      {erro && <div role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{erro}</div>}
+      {lista === null && <p className="text-sm text-slate-400">Carregando…</p>}
+      {lista?.length === 0 && <p className="rounded-lg border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">Nenhum material ainda.</p>}
+      <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {lista?.map((m) => (
+          <li key={m.id}>
+            <button type="button" onClick={() => abrir(m.id)} className="w-full rounded-lg border border-slate-200 bg-white p-4 text-left hover:border-blue-300">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs uppercase tracking-wide text-slate-500">{m.categoria}</span>
+                {!m.publicado && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] text-amber-800">Rascunho</span>}
+              </div>
+              <div className="mt-1 font-semibold text-slate-900">{m.titulo}</div>
+              <div className="mt-1 text-xs text-slate-400">Atualizado em {new Date(m.atualizadoEm).toLocaleDateString('pt-BR')}</div>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+};
+
+interface VisualizarProps {
+  material: MaterialCompleto;
+  podeEditar: boolean;
+  onVoltar: () => void;
+  onEditar: () => void;
+  onArquivar: () => void;
+  onAbrirFicha: (tipo: TipoFicha, id: string) => void;
+}
+
+/** Modelo A (documento): texto de leitura, vínculos ao lado. Links internos abrem a ficha. */
+const VisualizarMaterial: React.FC<VisualizarProps> = ({ material, podeEditar: editavel, onVoltar, onEditar, onArquivar, onAbrirFicha }) => {
+  const editor = useEditor({
+    extensions: extensoesMaterial('', false),
+    content: material.conteudo,
+    editable: false,
+    immediatelyRender: false,
+    editorProps: { attributes: { class: 'material-texto outline-none' } },
+  });
+  const vinculos: VinculoExtraido[] = extrairVinculos(material.conteudo);
+
+  // Links internos (nexus:...) abrem a ficha em vez de navegar
+  const cliqueNoTexto = (evento: React.MouseEvent<HTMLDivElement>) => {
+    const link = (evento.target as HTMLElement).closest('a');
+    const href = link?.getAttribute('href') ?? '';
+    const interno = lerHrefInterno(href);
+    if (!interno) return;
+    evento.preventDefault();
+    onAbrirFicha(FICHA_DO_VINCULO[interno.tipo as Exclude<TipoVinculo, 'link'>], interno.alvoId);
+  };
+
+  return (
+    <div className="flex h-[calc(100vh-7rem)] flex-col gap-4 p-6">
+      <div className="flex items-center justify-between">
+        <button type="button" onClick={onVoltar} className="text-sm text-slate-500 hover:text-slate-800">← Materiais de apoio</button>
+        <div className="flex gap-2">
+          {editavel && (
+            <button type="button" onClick={onArquivar} className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-50">
+              <Archive size={15} /> Arquivar
+            </button>
+          )}
+          {editavel && (
+            <button type="button" onClick={onEditar} className="inline-flex items-center gap-1 rounded-md bg-blue-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-800">
+              <Pencil size={15} /> Editar
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className="flex min-h-0 flex-1 gap-4">
+        <article className="min-w-0 flex-1 overflow-auto rounded-lg border border-slate-200 bg-white p-10">
+          <div className="mb-1 text-xs uppercase tracking-wide text-slate-500">{material.categoria}{material.publicado ? '' : ' · Rascunho'}</div>
+          <h1 className="mb-2 text-3xl font-bold text-slate-900">{material.titulo}</h1>
+          <div className="mb-6 border-b border-slate-200 pb-4 text-sm text-slate-500">Atualizado em {new Date(material.atualizadoEm).toLocaleDateString('pt-BR')}</div>
+          <div onClick={cliqueNoTexto}>
+            <EditorContent editor={editor} />
+          </div>
+        </article>
+
+        <aside className="w-72 shrink-0 overflow-auto rounded-lg border border-slate-200 bg-white p-4">
+          <div className="mb-3 text-xs uppercase tracking-wide text-slate-500">Vinculado a</div>
+          {vinculos.length === 0 && <p className="text-sm text-slate-400">Nenhum vínculo.</p>}
+          <ul className="space-y-3">
+            {vinculos.map((v) => (
+              <li key={`${v.tipo}:${v.alvoId ?? v.url}`}>
+                <div className="mb-1 text-[11px] uppercase tracking-wide text-slate-400">{ROTULO[v.tipo]}</div>
+                {v.tipo === 'link' ? (
+                  <a href={v.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm text-blue-700 underline">
+                    <Link2 size={14} /> {v.rotulo || dominioDe(v.url ?? '')}
+                  </a>
+                ) : (
+                  <button type="button" onClick={() => onAbrirFicha(FICHA_DO_VINCULO[v.tipo as Exclude<TipoVinculo, 'link'>], v.alvoId ?? '')} className="rounded-full border border-blue-200 bg-blue-50 px-3 py-0.5 text-sm text-blue-800 hover:bg-blue-100">
+                    {v.rotulo || ROTULO[v.tipo]}
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </aside>
+      </div>
+    </div>
+  );
+};

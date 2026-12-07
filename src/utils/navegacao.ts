@@ -43,7 +43,9 @@ export type Vista =
   // 13.4: painel da plataforma (só o dono)
   | 'plataforma'
   // 13.5: assinatura por assento (só o responsável pela conta)
-  | 'assinatura';
+  | 'assinatura'
+  // Material de apoio: passo a passo e documentação editáveis pelo autor e pela T.I.
+  | 'materiais';
 
 /** Título da tela (cabeçalho e aba do navegador) */
 export const TITULO_VISTA: Record<Vista, string> = {
@@ -79,6 +81,7 @@ export const TITULO_VISTA: Record<Vista, string> = {
   pessoas_acessos: 'Pessoas e acessos',
   plataforma: 'Plataforma',
   assinatura: 'Minha assinatura',
+  materiais: 'Material de apoio',
 };
 
 export type Contador = 'chamados' | 'lembretes' | 'meus_chamados' | 'termos_para_assinar' | 'vencimentos' | 'processos' | 'pedidos';
@@ -114,7 +117,8 @@ export type Icone =
   | 'empresas'
   | 'acessos'
   | 'plataforma'
-  | 'assinatura';
+  | 'assinatura'
+  | 'materiais';
 
 export interface ItemMenu {
   vista: Vista;
@@ -200,6 +204,8 @@ function menuDoPerfil(papel: UserRole, opcoes: OpcoesMenu): GrupoMenu[] {
     // Início traz o Precisa de atenção (vencimentos, termos a assinar): o contador fica aqui
     { itens: [item('dashboard', 'inicio', 'vencimentos')] },
     { titulo: 'Atendimento', itens: [item('servicedesk', 'chamados', 'chamados'), item('lembretes', 'lembretes', 'lembretes'), item('relatorio_chamados', 'relatorios')] },
+    // Material de apoio: passo a passo e documentação (autor e T.I. editam)
+    { titulo: 'Conhecimento', itens: [item('materiais', 'materiais')] },
     { titulo: 'Pessoas', itens: [item('collaborators', 'colaboradores'), item('rh_processes', 'admissoes', 'processos')] },
     // Seção 6: inventário separado de fornecedores/contratos; Financeiro centraliza as despesas
     { titulo: 'Inventário', itens: [item('assets', 'ativos'), item('softwares', 'softwares'), item('linhas', 'linhas'), item('conferencia', 'conferencia')] },

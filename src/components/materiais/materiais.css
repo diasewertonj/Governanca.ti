@@ -1,0 +1,35 @@
+/* Material de apoio · estilo do texto (editor e visualização) */
+.material-texto { font-size: 16px; line-height: 1.65; color: #374151; }
+.material-texto h2 { font-size: 20px; margin: 22px 0 8px; font-weight: 700; color: #111827; }
+.material-texto p { margin: 0 0 12px; }
+.material-texto ul, .material-texto ol { padding-left: 22px; margin: 0 0 12px; }
+.material-texto img { max-width: 100%; border-radius: 8px; margin: 12px 0; display: block; }
+.material-texto p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  color: #9ca3af;
+  float: left;
+  height: 0;
+  pointer-events: none;
+}
+
+/* Vínculo em forma de pílula (padrão) */
+.material-texto a.material-link[data-exibicao='pilula'] {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid #bfdbfe;
+  background: #eff6ff;
+  color: #1e40af;
+  border-radius: 999px;
+  padding: 1px 10px;
+  text-decoration: none;
+  font-size: 15px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+/* Link simples */
+.material-texto a.material-link[data-exibicao='simples'] {
+  color: #1d4ed8;
+  text-decoration: underline;
+  cursor: pointer;
+}
