@@ -34,7 +34,7 @@ export const PERGUNTAS: { p: string; r: React.ReactNode }[] = [
   },
   {
     p: 'Posso cancelar quando quiser',
-    r: 'Sim. O responsável pela conta pede o cancelamento em Administração › Minha assinatura. Não há multa: o acesso vale até o fim do período já pago.',
+    r: 'Sim. O responsável pela conta pede o cancelamento em Administração › Minha conta. Não há multa: o acesso vale até o fim do período já pago.',
   },
   {
     p: 'O que acontece com meus dados se eu cancelar ou atrasar',
@@ -42,7 +42,7 @@ export const PERGUNTAS: { p: string; r: React.ReactNode }[] = [
       <>
         Com o pagamento atrasado, o sistema grava normalmente por até 7 dias; de 8 a 29 dias fica só para leitura; com 30 dias ou mais a conta é suspensa (sem acesso, dados
         guardados). Depois do cancelamento os dados ficam guardados por 90 dias, período em que você pode pedir a exportação, e então são excluídos de forma definitiva. Antes
-        de cancelar, o responsável exporta tudo em Minha assinatura (um arquivo com JSON e um CSV por tabela).
+        de cancelar, o responsável exporta tudo em Minha conta (um arquivo com JSON e um CSV por tabela).
       </>
     ),
   },

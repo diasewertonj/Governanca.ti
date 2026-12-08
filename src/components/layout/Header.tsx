@@ -142,7 +142,7 @@ const SeletorEmpresa: React.FC<{ onNavigate?: (view: string) => void; alinhado?:
                 role="menuitem"
                 onClick={() => {
                   setAberto(false);
-                  onNavigate(comAba('pessoas_acessos', 'empresas'));
+                  onNavigate(comAba('assinatura', 'empresas'));
                 }}
                 className="nav-item px-3 py-2"
               >

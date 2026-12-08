@@ -1912,7 +1912,7 @@ export const PlataformaView: React.FC = () => {
                 <h3 className="secao-titulo">Pedidos dos clientes</h3>
                 {resumo.pedidos.length === 0 ? (
                   <p className="texto-aux mt-2">
-                    Nenhum pedido aberto. Quando um cliente clica em "Quero assinar" ou pede o cancelamento em Minha assinatura, o pedido aparece aqui.
+                    Nenhum pedido aberto. Quando um cliente clica em "Quero assinar" ou pede o cancelamento em Minha conta, o pedido aparece aqui.
                   </p>
                 ) : (
                   <ul className="mt-2 divide-y divide-slate-100">

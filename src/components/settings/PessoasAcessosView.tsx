@@ -1,32 +1,31 @@
 /**
  * Administração › Pessoas e acessos: a equipe do sistema (08/12: só perfis acima de Colaborador,
  * prestadores e o dono; o perfil também muda na ficha da pessoa).
- * Junta os usuários do sistema (papel, Criar acesso, nova senha provisória e acesso a outras
- * empresas), os setores e, para o responsável pela conta, as empresas da conta e a equipe.
- * Papéis e situação dos setores ficam em rascunho até "Salvar alterações".
+ * Uma tela só (seção 64): os usuários do sistema (papel, Criar acesso, nova senha provisória e
+ * acesso a outras empresas) e, para o responsável pela conta, "Tornar responsável pela conta"
+ * em cada pessoa. Setores foram para Empresa e configurações; empresas da conta, para Minha conta.
+ * Papéis ficam em rascunho até "Salvar alterações".
  */
-import React, { useEffect, useState } from 'react';
-import { Building2, Copy, Headset, KeyRound, MapPin, Plus, ShieldCheck, ShoppingCart, Trash2, User, Users, type LucideIcon } from 'lucide-react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Building2, Copy, Headset, KeyRound, Plus, ShieldCheck, ShieldOff, ShoppingCart, User, Users, type LucideIcon } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import type { Employee, UserRole } from '../../types/index.ts';
 import { ehColaboradorDaEmpresa } from '../../types/index.ts';
-import { DESCRICAO_PAPEL, NIVEL_DONO, NIVEL_PAPEL, PAPEIS, RESPONSAVEL_CONTA, ROTULO_PAPEL, papeisQueDou } from '../../utils/papeis.ts';
-import { usuariosDaEmpresa, type UsuarioDaEmpresa } from '../../services/empresasDb.ts';
+import { NIVEL_DONO, NIVEL_PAPEL, PAPEIS, RESPONSAVEL_CONTA, ROTULO_PAPEL, nomeCurtoEmpresa, papeisQueDou } from '../../utils/papeis.ts';
+import { definirAdminContaDb, equipeDaConta, usuariosDaEmpresa, type UsuarioDaEmpresa } from '../../services/empresasDb.ts';
+import { mensagemDeErro } from '../../services/supabaseDb.ts';
+import type { AcessosDaPessoaNaConta } from '../../utils/equipe.ts';
 import { BarraAlteracoes } from '../comum/BarraAlteracoes.tsx';
 import { useRegistrarPendencias } from '../../hooks/usePendencias.ts';
 import { confirmar } from '../ui/dialogo.tsx';
-import { Abas } from '../ui/Abas.tsx';
 import { Busca, CabecalhoTela, Vazio } from '../ui/Tela.tsx';
 import { Janela } from '../ui/Janela.tsx';
 import { AcessoOutrasEmpresas } from './AcessoOutrasEmpresas.tsx';
-import { EmpresasDaConta } from './EmpresasView.tsx';
-import { EquipeAcessos } from './EquipeAcessos.tsx';
 import { Numero } from '../gestao/pecas.tsx';
 import { COR_ASSUNTO, assuntoDe } from '../ui/CartaoInfo.tsx';
 
 const COR_ASSUNTO_TECNICO = assuntoDe('Técnico').cor;
 
-type Aba = 'usuarios' | 'setores' | 'empresas' | 'equipe';
 type Filtro = 'todos' | 'com_login' | 'sem_login';
 
 /** 07/12: ícone e cor (do assunto) por perfil nos cartões do topo */
@@ -47,20 +46,8 @@ const ICONE_PAPEL: Record<UserRole, LucideIcon> = {
 
 const papelAtual = (emp: Employee): UserRole => emp.role || 'colaborador';
 
-export const PessoasAcessosView: React.FC<{ abaInicial?: string }> = ({ abaInicial }) => {
-  const {
-    currentRole,
-    souAdminDaConta,
-    employees,
-    departments,
-    addDepartment,
-    updateDepartment,
-    deleteDepartment,
-    updateEmployeeRole,
-    acessoNexus,
-    abrirFicha,
-    empresas,
-  } = useApp();
+export const PessoasAcessosView: React.FC = () => {
+  const { currentRole, souAdminDaConta, currentUser, employees, departments, updateEmployeeRole, acessoNexus, abrirFicha, empresas, pilhaFichas } = useApp();
   const ehAdmin = currentRole === 'ti_admin';
   // 08/12: marcas (dono, prestador, várias empresas) e o que dá para fazer com cada pessoa (regra do banco)
   const meuNivel = souAdminDaConta ? NIVEL_DONO : NIVEL_PAPEL[currentRole] || 1;
@@ -74,23 +61,33 @@ export const PessoasAcessosView: React.FC<{ abaInicial?: string }> = ({ abaInici
     };
   }, [chaveEquipe]);
 
-  // Usuários e setores: Administrador da T.I.; empresas e equipe: responsável pela conta
-  const abasVisiveis: { id: Aba; rotulo: string }[] = [
-    ...(ehAdmin
-      ? [
-          { id: 'usuarios' as const, rotulo: 'Acesso e perfis' },
-          { id: 'setores' as const, rotulo: 'Setores' },
-        ]
-      : []),
-    ...(souAdminDaConta
-      ? [
-          { id: 'empresas' as const, rotulo: 'Empresas da conta' },
-          { id: 'equipe' as const, rotulo: 'Responsáveis pela conta' },
-        ]
-      : []),
-  ];
-  const [aba, setAba] = useState<Aba>(() => abasVisiveis.find((a) => a.id === abaInicial)?.id || abasVisiveis[0]?.id || 'usuarios');
-  const abaAtiva = abasVisiveis.some((a) => a.id === aba) ? aba : abasVisiveis[0]?.id;
+  const [aviso, setAviso] = useState<{ texto: string; erro?: boolean } | null>(null);
+  // Seção 64: responsáveis pela conta viram uma ação por pessoa (só o responsável vê e usa)
+  const [equipeConta, setEquipeConta] = useState<Map<string, AcessosDaPessoaNaConta> | null>(null);
+  const [ocupado, setOcupado] = useState<string | null>(null);
+  const fichaAberta = pilhaFichas.length > 0;
+  const lerEquipe = useCallback(
+    () =>
+      equipeDaConta().then(
+        (m) => ({ m, erro: '' }),
+        (err: unknown) => ({ m: new Map<string, AcessosDaPessoaNaConta>(), erro: mensagemDeErro(err) })
+      ),
+    []
+  );
+  useEffect(() => {
+    if (!souAdminDaConta || fichaAberta) return;
+    let vivo = true;
+    void lerEquipe().then((r) => {
+      if (!vivo) return;
+      setEquipeConta(r.m);
+      if (r.erro) setAviso({ texto: r.erro, erro: true });
+    });
+    return () => {
+      vivo = false;
+    };
+  }, [souAdminDaConta, fichaAberta, lerEquipe, chaveEquipe]);
+
+  const podeVer = ehAdmin || souAdminDaConta;
 
   const [busca, setBusca] = useState('');
   const [filtro, setFiltro] = useState<Filtro>('todos');
@@ -101,21 +98,13 @@ export const PessoasAcessosView: React.FC<{ abaInicial?: string }> = ({ abaInici
   const [aposCriar, setAposCriar] = useState(false);
   const [gerandoPara, setGerandoPara] = useState<string | null>(null);
   const [senha, setSenha] = useState<{ nome: string; email: string; senha: string } | { erro: string } | null>(null);
-  const [aviso, setAviso] = useState<{ texto: string; erro?: boolean } | null>(null);
 
   // Rascunho (Fase 5): nada grava até "Salvar alterações"
   const [papeisPendentes, setPapeisPendentes] = useState<Record<string, UserRole>>({});
-  const [setoresPendentes, setSetoresPendentes] = useState<Record<string, boolean>>({});
-  const itensPendentes: string[] = [
-    ...Object.entries(papeisPendentes).flatMap(([id, papel]) => {
-      const emp = employees.find((e) => e.id === id);
-      return emp ? [`Perfil de acesso de ${emp.nome}: ${ROTULO_PAPEL[papelAtual(emp)]} → ${ROTULO_PAPEL[papel]}`] : [];
-    }),
-    ...Object.entries(setoresPendentes).flatMap(([id, ativo]) => {
-      const dep = departments.find((d) => d.id === id);
-      return dep ? [`Setor ${dep.nome}: ${ativo ? 'reativar' : 'inativar'}`] : [];
-    }),
-  ];
+  const itensPendentes: string[] = Object.entries(papeisPendentes).flatMap(([id, papel]) => {
+    const emp = employees.find((e) => e.id === id);
+    return emp ? [`Perfil de acesso de ${emp.nome}: ${ROTULO_PAPEL[papelAtual(emp)]} → ${ROTULO_PAPEL[papel]}`] : [];
+  });
   useRegistrarPendencias('pessoas_acessos', itensPendentes);
 
   const avisar = (texto: string, erro = false) => {
@@ -123,9 +112,38 @@ export const PessoasAcessosView: React.FC<{ abaInicial?: string }> = ({ abaInici
     if (!erro) setTimeout(() => setAviso(null), 3000);
   };
 
-  const descartar = () => {
-    setPapeisPendentes({});
-    setSetoresPendentes({});
+  const descartar = () => setPapeisPendentes({});
+
+  // Mesmas regras da antiga aba "Responsáveis pela conta" (o banco confere login e perfil)
+  const mudarResponsavel = async (e: Employee, admin: boolean) => {
+    const ok = await confirmar(
+      admin
+        ? {
+            titulo: `Tornar ${e.nome} ${RESPONSAVEL_CONTA.toLowerCase()}`,
+            mensagem: 'A pessoa passa a ver Minha conta: assinatura, empresas da conta (cria, edita e desativa), acesso de outras pessoas às empresas e os responsáveis.',
+            confirmar: 'Tornar responsável',
+            cancelar: 'Voltar',
+          }
+        : {
+            titulo: `Tirar ${e.nome} dos responsáveis pela conta`,
+            mensagem: 'A pessoa continua com os acessos às empresas, mas deixa de ver Minha conta e de mudar os responsáveis.',
+            confirmar: 'Tirar responsável',
+            cancelar: 'Voltar',
+            perigo: true,
+          }
+    );
+    if (!ok) return;
+    setOcupado(e.id);
+    try {
+      await definirAdminContaDb(e.id, admin);
+      const r = await lerEquipe();
+      setEquipeConta(r.m);
+      avisar(admin ? `${e.nome} agora é ${RESPONSAVEL_CONTA.toLowerCase()}.` : `${e.nome} saiu dos responsáveis pela conta.`);
+    } catch (err) {
+      avisar(mensagemDeErro(err), true);
+    } finally {
+      setOcupado(null);
+    }
   };
 
   const salvar = async () => {
@@ -146,7 +164,6 @@ export const PessoasAcessosView: React.FC<{ abaInicial?: string }> = ({ abaInici
     )
       return;
     Object.entries(papeisPendentes).forEach(([id, papel]) => updateEmployeeRole(id, papel));
-    Object.entries(setoresPendentes).forEach(([id, ativo]) => updateDepartment(id, { ativo }));
     descartar();
     avisar('Alterações salvas.');
   };
@@ -184,38 +201,6 @@ export const PessoasAcessosView: React.FC<{ abaInicial?: string }> = ({ abaInici
     }
   };
 
-  // ---------------- Setores ----------------
-  const [novoSetor, setNovoSetor] = useState({ nome: '', codigo: '', descricao: '' });
-  const adicionarSetor = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!novoSetor.nome.trim() || !novoSetor.codigo.trim()) return;
-    addDepartment({ nome: novoSetor.nome.trim(), codigo: novoSetor.codigo.trim().toUpperCase(), descricao: novoSetor.descricao.trim(), ativo: true });
-    setNovoSetor({ nome: '', codigo: '', descricao: '' });
-    avisar('Setor cadastrado.');
-  };
-  const excluirSetor = async (depId: string) => {
-    const dep = departments.find((d) => d.id === depId);
-    const vinculados = employees.filter((e) => e.setorId === depId).length;
-    if (vinculados === 0 && !(await confirmar(`Excluir o setor "${dep?.nome}"?\n\nO setor sai das listas. Não dá para desfazer: para só tirar das listas, inative em vez de excluir.`))) return;
-    setSetoresPendentes((p) => {
-      const resto = { ...p };
-      delete resto[depId];
-      return resto;
-    });
-    const r = deleteDepartment(depId);
-    if (!r.success) avisar(r.message || 'Não foi possível excluir o setor.', true);
-    else avisar('Setor excluído.');
-  };
-  const alternarSetor = (depId: string, ativoExibido: boolean) => {
-    const original = departments.find((d) => d.id === depId)?.ativo;
-    setSetoresPendentes((p) => {
-      const resto = { ...p };
-      if (!ativoExibido === original) delete resto[depId];
-      else resto[depId] = !ativoExibido;
-      return resto;
-    });
-  };
-
   const termo = busca.trim().toLowerCase();
   // 08/12: aqui só a equipe do sistema (perfil acima de Colaborador, prestadores e o dono);
   // os demais funcionários ficam em Colaboradores e o acesso deles muda na ficha
@@ -230,7 +215,7 @@ export const PessoasAcessosView: React.FC<{ abaInicial?: string }> = ({ abaInici
       return !termo || [e.nome, e.email, e.matricula || '', e.cargo || ''].some((v) => v.toLowerCase().includes(termo));
     });
 
-  if (!abaAtiva) {
+  if (!podeVer) {
     return (
       <div className="space-y-4">
         <CabecalhoTela titulo="Pessoas e acessos" />
@@ -243,27 +228,16 @@ export const PessoasAcessosView: React.FC<{ abaInicial?: string }> = ({ abaInici
     <div className="space-y-4">
       <CabecalhoTela
         titulo="Pessoas e acessos"
-        subtitulo={
-          abaAtiva === 'usuarios'
-            ? 'A equipe do sistema: T.I., RH, Compras, prestadores e o dono da conta. O perfil define o que cada um vê e faz.'
-            : abaAtiva === 'setores'
-              ? 'Setores usados no cadastro de pessoas, nos custos por setor e nos relatórios'
-              : abaAtiva === 'empresas'
-                ? 'Empresas atendidas pela conta: criar, editar, desativar e entrar'
-                : 'A equipe técnica e as empresas em que cada um atua. Clique na pessoa para abrir a ficha.'
-        }
-        abas={abasVisiveis.length > 1 ? <Abas rotulo="Pessoas e acessos" ativa={abaAtiva} onMudar={setAba} itens={abasVisiveis} /> : undefined}
+        subtitulo="Quem usa o sistema e o que cada um faz."
         filtros={
-          abaAtiva === 'usuarios' ? (
-            <>
-              <Busca id="acessos-busca" valor={busca} onMudar={setBusca} placeholder="Buscar por nome, e-mail, matrícula ou cargo..." />
-              <select value={filtro} onChange={(e) => setFiltro(e.target.value as Filtro)} aria-label="Filtrar usuários" className="campo campo-sm">
-                <option value="todos">Todas as pessoas ativas</option>
-                <option value="com_login">Com login</option>
-                <option value="sem_login">Sem login</option>
-              </select>
-            </>
-          ) : undefined
+          <>
+            <Busca id="acessos-busca" valor={busca} onMudar={setBusca} placeholder="Buscar por nome, e-mail, matrícula ou cargo..." />
+            <select value={filtro} onChange={(e) => setFiltro(e.target.value as Filtro)} aria-label="Filtrar usuários" className="campo campo-sm">
+              <option value="todos">Todas as pessoas ativas</option>
+              <option value="com_login">Com login</option>
+              <option value="sem_login">Sem login</option>
+            </select>
+          </>
         }
       />
 
@@ -273,7 +247,7 @@ export const PessoasAcessosView: React.FC<{ abaInicial?: string }> = ({ abaInici
         </p>
       )}
 
-      {abaAtiva === 'usuarios' && (
+      {
         <>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {PAPEIS.filter((p) => p !== 'colaborador').map((p) => {
@@ -284,7 +258,6 @@ export const PessoasAcessosView: React.FC<{ abaInicial?: string }> = ({ abaInici
                   key={p}
                   rotulo={ROTULO_PAPEL[p]}
                   valor={`${qtd} ${qtd === 1 ? 'pessoa' : 'pessoas'}`}
-                  detalhe={DESCRICAO_PAPEL[p]}
                   icone={ICONE_PAPEL[p]}
                   cor={COR_PAPEL[p]}
                   onAbrir={() => {
@@ -300,7 +273,7 @@ export const PessoasAcessosView: React.FC<{ abaInicial?: string }> = ({ abaInici
           <div className="cartao flex flex-wrap items-end gap-3 p-3">
             <div className="min-w-[14rem] flex-1">
               <label htmlFor="equipe-pessoa" className="rotulo">Adicionar à equipe do sistema</label>
-              <select id="equipe-pessoa" value={novoMembro} onChange={(e) => setNovoMembro(e.target.value)} className="campo campo-sm">
+              <select id="equipe-pessoa" title="Os demais funcionários ficam em Colaboradores" value={novoMembro} onChange={(e) => setNovoMembro(e.target.value)} className="campo campo-sm">
                 <option value="">Escolha um colaborador da empresa</option>
                 {employees
                   .filter((e) => e.status !== 'desligado' && !daEquipe(e))
@@ -336,7 +309,6 @@ export const PessoasAcessosView: React.FC<{ abaInicial?: string }> = ({ abaInici
             >
               <Plus /> Adicionar
             </button>
-            <p className="ajuda w-full">Os demais funcionários ficam em Colaboradores; o acesso de cada um também se muda na ficha da pessoa.</p>
           </div>
 
           {senha && (
@@ -372,7 +344,7 @@ export const PessoasAcessosView: React.FC<{ abaInicial?: string }> = ({ abaInici
                   <th>Setor / cargo</th>
                   <th>Acesso ao Nexus</th>
                   <th className="num">Perfil de acesso</th>
-                  {souAdminDaConta && <th className="num">Outras empresas</th>}
+                  {souAdminDaConta && <th className="num">Empresas e conta</th>}
                 </tr>
               </thead>
               <tbody>
@@ -396,9 +368,16 @@ export const PessoasAcessosView: React.FC<{ abaInicial?: string }> = ({ abaInici
                     const atual = papelAtual(emp);
                     const pendente = papeisPendentes[emp.id];
                     const marca = marcas[emp.id];
+                    // Seção 64: o login pode vir pelo vínculo com outra empresa (a ficha daqui não tem auth_user_id)
+                    const temLogin = !!emp.temLogin || (marca?.empresas ?? 0) > 0;
+                    const loginDeFora = temLogin && !emp.temLogin;
+                    const souEu = emp.id === currentUser?.id || (!!currentUser?.email && emp.email?.toLowerCase() === currentUser.email.toLowerCase());
                     // Sem a regra do banco carregada, a tela segue o perfil (o banco barra o resto)
-                    const podeAlterar = marca ? marca.podeAlterar : NIVEL_PAPEL[atual] < meuNivel;
-                    const travaSenha = emp.temLogin ? marca?.motivoSenha : undefined;
+                    const podeAlterar = !souEu && (marca ? marca.podeAlterar : NIVEL_PAPEL[atual] < meuNivel);
+                    const travaSenha = temLogin ? marca?.motivoSenha : undefined;
+                    const responsavel = !!equipeConta?.get(emp.id)?.adminConta;
+                    const origemCurta = nomeCurtoEmpresa(marca?.origem);
+                    const setor = departments.find((d) => d.id === emp.setorId)?.nome;
                     return (
                       <tr key={emp.id} className={pendente ? 'bg-amber-50' : ''}>
                         <td data-label="Pessoa">
@@ -407,58 +386,100 @@ export const PessoasAcessosView: React.FC<{ abaInicial?: string }> = ({ abaInici
                           </button>
                           <span className="texto-aux block break-all">{emp.email}</span>
                           <span className="mt-1 flex flex-wrap gap-1">
-                            {marca?.ehDono && <span className="selo selo-info">Dono da conta</span>}
+                            {souEu && <span className="selo selo-info">Você</span>}
+                            {marca?.ehDono && <span className="selo selo-info">Dono</span>}
+                            {responsavel && !marca?.ehDono && <span className="selo selo-ok" title={RESPONSAVEL_CONTA}>Responsável</span>}
                             {!ehColaboradorDaEmpresa(emp) && (
-                              <span className="selo selo-neutro">{marca?.origem ? `Prestador · ${marca.origem}` : 'Usuário externo'}</span>
+                              <span className="selo selo-neutro" title={marca?.origem}>{origemCurta ? `Prestador · ${origemCurta}` : 'Externo'}</span>
                             )}
-                            {(marca?.empresas ?? 0) > 1 && <span className="selo selo-neutro">Entra em {marca?.empresas} empresas</span>}
+                            {(marca?.empresas ?? 0) > 1 && <span className="selo selo-neutro" title={`Entra em ${marca?.empresas} empresas da conta`}>{marca?.empresas} empresas</span>}
                           </span>
                         </td>
-                        <td data-label="Setor / cargo">
-                          <span className="block text-slate-800">{emp.cargo || 'Sem cargo'}</span>
-                          <span className="texto-aux">{departments.find((d) => d.id === emp.setorId)?.nome || 'Sem setor'}</span>
+                        <td data-label="Setor / cargo" title={[emp.cargo, setor].filter(Boolean).join(' · ') || undefined}>
+                          <span className="block max-w-[12rem] truncate text-slate-800">{emp.cargo || '—'}</span>
+                          <span className="texto-aux block max-w-[12rem] truncate">{setor || '—'}</span>
                         </td>
                         <td data-label="Acesso ao Nexus" className="whitespace-nowrap">
                           <span className="inline-flex flex-wrap items-center gap-2">
-                            <span className={`selo ${emp.temLogin ? 'selo-ok' : 'selo-neutro'}`}>{emp.temLogin ? 'Tem login' : 'Sem login'}</span>
-                            {travaSenha ? (
-                              <span className="texto-aux max-w-[16rem] whitespace-normal">{travaSenha}</span>
+                            {loginDeFora ? (
+                              <span className="selo selo-ok" title={marca?.motivoSenha || marca?.origem}>
+                                {origemCurta ? `Login da ${origemCurta}` : 'Login de outra empresa'}
+                              </span>
+                            ) : (
+                              <span className={`selo ${temLogin ? 'selo-ok' : 'selo-neutro'}`}>{temLogin ? 'Tem login' : 'Sem login'}</span>
+                            )}
+                            {souEu ? (
+                              <span className="selo selo-neutro" title="Troque a sua senha em Meu perfil">Pelo Meu perfil</span>
+                            ) : loginDeFora ? null : travaSenha ? (
+                              <span className="selo selo-neutro" title={travaSenha}>Só pelo Esqueci a senha</span>
                             ) : (
                               <button type="button" onClick={() => void criarOuRedefinir(emp)} disabled={!!gerandoPara} className="btn btn-sm btn-secundario">
                                 <KeyRound />
-                                {gerandoPara === emp.id ? 'Gerando…' : emp.temLogin ? 'Nova senha provisória' : 'Criar acesso'}
+                                {gerandoPara === emp.id ? 'Gerando…' : temLogin ? 'Nova senha' : 'Criar acesso'}
                               </button>
                             )}
                           </span>
                         </td>
                         <td data-label="Perfil de acesso" className="num whitespace-nowrap">
-                          <select
-                            value={pendente ?? atual}
-                            onChange={(e) => alterarPapel(emp, e.target.value as UserRole)}
-                            aria-label={`Perfil de acesso de ${emp.nome}`}
-                            disabled={!podeAlterar}
-                            title={podeAlterar ? undefined : 'Só quem está acima desta pessoa muda o perfil dela'}
-                            className="campo campo-sm"
-                          >
-                            {papeisQueDou(meuNivel, atual).map((p) => (
-                              <option key={p} value={p}>
-                                {ROTULO_PAPEL[p]}
-                              </option>
-                            ))}
-                          </select>
+                          {souEu ? (
+                            <span className="text-slate-800" title="O seu próprio perfil não muda por aqui">{ROTULO_PAPEL[atual]}</span>
+                          ) : (
+                            <select
+                              value={pendente ?? atual}
+                              onChange={(e) => alterarPapel(emp, e.target.value as UserRole)}
+                              aria-label={`Perfil de acesso de ${emp.nome}`}
+                              disabled={!podeAlterar}
+                              title={podeAlterar ? undefined : 'Só quem está acima desta pessoa muda o perfil dela'}
+                              className="campo campo-sm"
+                            >
+                              {papeisQueDou(meuNivel, atual).map((p) => (
+                                <option key={p} value={p}>
+                                  {ROTULO_PAPEL[p]}
+                                </option>
+                              ))}
+                            </select>
+                          )}
                         </td>
                         {souAdminDaConta && (
-                          <td data-label="Outras empresas" className="num whitespace-nowrap">
-                            {emp.temLogin ? (
-                              <button type="button" onClick={() => {
-                                setAposCriar(false);
-                                setAcessoDe(emp);
-                              }} className="btn btn-sm btn-secundario">
-                                <Building2 />
-                                Acesso a empresas
-                              </button>
+                          <td data-label="Empresas e conta" className="num">
+                            {temLogin ? (
+                              <span className="inline-flex flex-col items-end gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setAposCriar(false);
+                                    setAcessoDe(emp);
+                                  }}
+                                  className="btn btn-sm btn-secundario whitespace-nowrap"
+                                >
+                                  <Building2 />
+                                  Empresas
+                                </button>
+                                {souEu ? null : responsavel ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => void mudarResponsavel(emp, false)}
+                                    disabled={!!ocupado}
+                                    className="btn btn-sm btn-discreto whitespace-nowrap"
+                                  >
+                                    <ShieldOff />
+                                    {ocupado === emp.id ? 'Salvando…' : 'Tirar responsável'}
+                                  </button>
+                                ) : atual === 'ti_admin' ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => void mudarResponsavel(emp, true)}
+                                    title={`Tornar ${emp.nome} ${RESPONSAVEL_CONTA.toLowerCase()}: vê Minha conta (assinatura e empresas) e escolhe os responsáveis`}
+                                    disabled={!!ocupado}
+                                    className="btn btn-sm btn-discreto whitespace-nowrap"
+                                  >
+                                    <ShieldCheck />
+                                    {ocupado === emp.id ? 'Salvando…' : 'Tornar responsável'}
+                                  </button>
+                                ) : null}
+                              </span>
                             ) : (
-                              <span className="texto-aux">Disponível depois de criar o acesso</span>
+                              <span className="texto-aux" title="Disponível depois de criar o acesso">—</span>
                             )}
                           </td>
                         )}
@@ -470,112 +491,15 @@ export const PessoasAcessosView: React.FC<{ abaInicial?: string }> = ({ abaInici
             </table>
           </div>
         </>
-      )}
-
-      {abaAtiva === 'setores' && (
-        <>
-          {/* 07/12: resumo com ícone, como nas outras telas */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <Numero rotulo="Setores ativos" valor={String(departments.filter((d) => d.ativo).length)} detalhe="Aparecem no cadastro de pessoas" icone={MapPin} />
-            <Numero rotulo="Setores inativos" valor={String(departments.filter((d) => !d.ativo).length)} detalhe="Fora das listas; histórico mantido" icone={MapPin} />
-            <Numero
-              rotulo="Pessoas sem setor"
-              valor={String(employees.filter((e) => e.status !== 'desligado' && !e.setorId).length)}
-              detalhe="Ativas, sem setor no cadastro"
-              tom={employees.some((e) => e.status !== 'desligado' && !e.setorId) ? 'atencao' : undefined}
-            />
-          </div>
-          <form onSubmit={adicionarSetor} className="cartao p-4">
-            <h3 className="secao-titulo mb-3">Novo setor</h3>
-            <div className="grid grid-cols-1 items-end gap-4 md:grid-cols-4 xl:grid-cols-6">
-              <div className="md:col-span-2">
-                <label htmlFor="setor-nome" className="rotulo">Nome do setor *</label>
-                <input id="setor-nome" required value={novoSetor.nome} onChange={(e) => setNovoSetor({ ...novoSetor, nome: e.target.value })} placeholder="Ex: Operações e logística" className="campo" />
-              </div>
-              <div>
-                <label htmlFor="setor-codigo" className="rotulo">Sigla *</label>
-                <input id="setor-codigo" required maxLength={5} value={novoSetor.codigo} onChange={(e) => setNovoSetor({ ...novoSetor, codigo: e.target.value })} placeholder="Ex: OPR" className="campo font-mono" />
-              </div>
-              <div className="md:col-span-2">
-                <label htmlFor="setor-desc" className="rotulo">Finalidade</label>
-                <input id="setor-desc" value={novoSetor.descricao} onChange={(e) => setNovoSetor({ ...novoSetor, descricao: e.target.value })} placeholder="Ex: Centro de distribuição e fretes" className="campo" />
-              </div>
-              <button type="submit" className="btn btn-primario">
-                <Plus />
-                Adicionar setor
-              </button>
-            </div>
-          </form>
-
-          <div className="cartao-tabela">
-            <div className="border-b border-slate-100 p-4">
-              <h3 className="secao-titulo">Setores cadastrados ({departments.length})</h3>
-              <p className="ajuda">Setor com pessoas vinculadas não pode ser excluído, só inativado</p>
-            </div>
-            <table className="tabela tabela-cartoes">
-              <thead>
-                <tr>
-                  <th>Sigla</th>
-                  <th>Setor</th>
-                  <th>Finalidade</th>
-                  <th className="num">Pessoas</th>
-                  <th>Situação</th>
-                  <th className="col-acoes">Ações</th>
-                </tr>
-              </thead>
-              <tbody>
-                {departments.map((dep) => {
-                  const vinculados = employees.filter((e) => e.setorId === dep.id).length;
-                  const ativoExibido = setoresPendentes[dep.id] ?? dep.ativo;
-                  return (
-                    <tr key={dep.id}>
-                      <td data-label="Sigla" className="font-mono font-semibold text-slate-900">{dep.codigo}</td>
-                      <td data-label="Setor" className="font-semibold text-slate-900">{dep.nome}</td>
-                      <td data-label="Finalidade" className="text-slate-500">{dep.descricao || 'Sem descrição'}</td>
-                      <td data-label="Pessoas" className="num">{vinculados}</td>
-                      <td data-label="Situação">
-                        <button
-                          type="button"
-                          onClick={() => alternarSetor(dep.id, ativoExibido)}
-                          title="Ativar ou inativar (salvo pela barra de alterações)"
-                          className={`selo cursor-pointer ${ativoExibido ? 'selo-ok' : 'selo-neutro'} ${dep.id in setoresPendentes ? 'ring-2 ring-amber-400' : ''}`}
-                        >
-                          {ativoExibido ? 'Ativo' : 'Inativo'}
-                          {dep.id in setoresPendentes && ' (não salvo)'}
-                        </button>
-                      </td>
-                      <td data-label="Ações" className="col-acoes">
-                        <span className="acoes-linha">
-                          <button
-                            type="button"
-                            onClick={() => void excluirSetor(dep.id)}
-                            title={vinculados > 0 ? 'Tem pessoas vinculadas: inative em vez de excluir' : 'Excluir setor'}
-                            aria-label={`Excluir setor ${dep.nome}`}
-                            className={`btn-icone btn-icone-perigo ${vinculados > 0 ? 'opacity-40' : ''}`}
-                          >
-                            <Trash2 />
-                          </button>
-                        </span>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </>
-      )}
-
-      {abaAtiva === 'empresas' && <EmpresasDaConta />}
-      {abaAtiva === 'equipe' && <EquipeAcessos />}
+      }
 
       {acessoDe && (
         <Janela
           titulo={aposCriar ? `Quais empresas ${acessoDe.nome} também atende?` : `Acesso a empresas · ${acessoDe.nome}`}
           subtitulo={
             aposCriar
-              ? 'Login criado. Escolha as outras empresas da conta e o perfil em cada uma; dá para mudar depois em "Acesso a empresas". A senha provisória continua na tela ao fechar.'
-              : 'Empresas da conta em que a pessoa entra com o mesmo login'
+              ? 'Login criado. Escolha as empresas e o perfil em cada uma.'
+              : 'Mesmo login, outras empresas da conta'
           }
           icone={<Building2 />}
           onFechar={() => setAcessoDe(null)}

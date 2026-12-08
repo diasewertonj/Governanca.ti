@@ -35,3 +35,9 @@ export const papeisQueDou = (meuNivel: number, atual?: UserRole) =>
 
 /** Quem gerencia as empresas da conta (antes: "administrador da conta") */
 export const RESPONSAVEL_CONTA = 'Responsável pela conta';
+
+/** Seção 64: nome curto da empresa de origem no selo ("DUNKER SOLUCOES LTDA" → "Dunker"); o completo vai no title */
+export const nomeCurtoEmpresa = (nome?: string) => {
+  const primeira = (nome || '').trim().split(/\s+/)[0] || '';
+  return primeira ? primeira.charAt(0).toUpperCase() + primeira.slice(1).toLowerCase() : '';
+};

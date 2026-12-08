@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { supabase } from '../../services/supabase.ts';
-import { comAba, pedirNavegacao } from '../../utils/navegacao.ts';
+import { pedirNavegacao } from '../../utils/navegacao.ts';
 import { useApp } from '../../context/AppContext.tsx';
 import { useRecursos } from '../../context/RecursosContext.tsx';
 import { AtalhosPessoa } from './AtalhosPessoa.tsx';
@@ -18,7 +18,7 @@ import { FileText, FilePlus, Pencil, KeyRound, CheckCircle2, AlertCircle, Copy, 
 import { custoPorPessoa } from '../../utils/analises.ts';
 import { brl } from '../../utils/financeiro.ts';
 import { ROTULO_PAPEL } from '../../utils/conversa.ts';
-import { NIVEL_DONO, NIVEL_PAPEL, ROTULO_PAPEL as ROTULO_PERFIL, papeisQueDou } from '../../utils/papeis.ts';
+import { NIVEL_DONO, NIVEL_PAPEL, ROTULO_PAPEL as ROTULO_PERFIL, nomeCurtoEmpresa, papeisQueDou } from '../../utils/papeis.ts';
 import { usuariosDaEmpresa, type UsuarioDaEmpresa } from '../../services/empresasDb.ts';
 import type { UserRole } from '../../types/index.ts';
 import { baixarExcelColaborador, imprimirRelatorioColaborador, type DadosRelatorioColaborador } from './relatorioColaborador.ts';
@@ -140,6 +140,9 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
     };
   }, [employeeId, currentRole, papelDaPessoa]);
   const marcaPessoa = marca?.id === employeeId ? marca.m : undefined;
+  // Seção 64: login pelo vínculo com outra empresa (a ficha daqui não tem auth_user_id): sem Criar acesso
+  const loginDeFora = (perfilDaConta || (marcaPessoa?.empresas ?? 0) > 0) && !employees.find((e) => e.id === employeeId)?.temLogin;
+  const origemCurta = nomeCurtoEmpresa(marcaPessoa?.origem);
   const mudarPerfil = async (novo: UserRole) => {
     const emp = employees.find((e) => e.id === employeeId);
     if (!emp || novo === (emp.role || 'colaborador')) return;
@@ -746,36 +749,42 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="secao-titulo flex items-center gap-2">
                   Acesso ao Nexus
-                  {perfilDaConta && !employee.temLogin ? (
-                    <span className="selo selo-info normal-case tracking-normal">Acesso pela conta</span>
+                  {loginDeFora ? (
+                    <span className="selo selo-info normal-case tracking-normal" title={marcaPessoa?.motivoSenha || marcaPessoa?.origem}>
+                      {origemCurta ? `Login da ${origemCurta}` : 'Login de outra empresa'}
+                    </span>
                   ) : employee.temLogin !== undefined && (
                     <span className={`selo normal-case tracking-normal ${employee.temLogin ? 'selo-ok' : 'selo-neutro'}`}>
-                      {employee.temLogin ? 'Tem login' : 'Ainda sem login'}
+                      {employee.temLogin ? 'Tem login' : 'Sem login'}
                     </span>
                   )}
                 </h3>
-                {employee.status !== 'desligado' && !(perfilDaConta && !employee.temLogin) && !(employee.temLogin && marcaPessoa?.motivoSenha) && (
+                {employee.status !== 'desligado' && !loginDeFora && employee.id !== currentUser?.id && !(employee.temLogin && marcaPessoa?.motivoSenha) && (
                   <button type="button" onClick={handleSenhaProvisoria} disabled={gerandoSenha} className="btn btn-sm btn-secundario">
                     <KeyRound />
-                    {gerandoSenha ? 'Gerando...' : employee.temLogin === false ? 'Criar acesso' : 'Nova senha provisória'}
+                    {gerandoSenha ? 'Gerando...' : employee.temLogin === false ? 'Criar acesso' : 'Nova senha'}
                   </button>
                 )}
               </div>
               <p className="texto-aux">
                 Login: <span className="break-all text-slate-900">{employee.email}</span>
-                {perfilDaConta && !employee.temLogin && ' (o mesmo da empresa de origem; a senha se troca por lá)'}
+                {loginDeFora && ' (da empresa de origem)'}
               </p>
               {(marcaPessoa?.ehDono || marcaPessoa?.origem || (marcaPessoa?.empresas ?? 0) > 1) && (
                 <p className="flex flex-wrap gap-1">
-                  {marcaPessoa?.ehDono && <span className="selo selo-info">Dono da conta</span>}
-                  {marcaPessoa?.origem && <span className="selo selo-neutro">Prestador · {marcaPessoa.origem}</span>}
-                  {(marcaPessoa?.empresas ?? 0) > 1 && <span className="selo selo-neutro">Entra em {marcaPessoa?.empresas} empresas</span>}
+                  {marcaPessoa?.ehDono && <span className="selo selo-info">Dono</span>}
+                  {marcaPessoa?.origem && <span className="selo selo-neutro" title={marcaPessoa.origem}>Prestador · {origemCurta}</span>}
+                  {(marcaPessoa?.empresas ?? 0) > 1 && <span className="selo selo-neutro" title={`Entra em ${marcaPessoa?.empresas} empresas da conta`}>{marcaPessoa?.empresas} empresas</span>}
                 </p>
               )}
-              {employee.temLogin && marcaPessoa?.motivoSenha && <p className="texto-aux">{marcaPessoa.motivoSenha}</p>}
+              {employee.temLogin && marcaPessoa?.motivoSenha && (
+                <p>
+                  <span className="selo selo-neutro" title={marcaPessoa.motivoSenha}>Só pelo Esqueci a senha</span>
+                </p>
+              )}
               {employee.status !== 'desligado' && (
                 <div className="max-w-xs">
-                  <label htmlFor="ficha-perfil" className="rotulo">Perfil de acesso (o que a pessoa faz no sistema)</label>
+                  <label htmlFor="ficha-perfil" className="rotulo">Perfil de acesso</label>
                   {currentRole === 'ti_admin' && (marcaPessoa ? marcaPessoa.podeAlterar : NIVEL_PAPEL[employee.role || 'colaborador'] < meuNivel) ? (
                     <select
                       id="ficha-perfil"
@@ -790,9 +799,9 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
                       ))}
                     </select>
                   ) : (
-                    <p id="ficha-perfil" className="text-slate-800">
+                    <p id="ficha-perfil" className="text-slate-800" title={currentRole === 'ti_admin' ? 'Só quem está acima desta pessoa muda o perfil dela' : undefined}>
                       {ROTULO_PERFIL[employee.role || 'colaborador']}
-                      {currentRole === 'ti_admin' && <span className="texto-aux block">Só quem está acima desta pessoa muda o perfil dela.</span>}
+                      
                     </p>
                   )}
                 </div>
@@ -808,7 +817,7 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
                   {senhaGerada ? (
                     <>
                       <span>
-                        Login <span className="font-mono">{senhaGerada.email}</span> · senha provisória (aparece só agora):
+                        Login <span className="font-mono">{senhaGerada.email}</span> · senha provisória (só agora):
                       </span>
                       <code className="rounded-md border border-emerald-300 bg-white px-2 py-0.5 font-mono tracking-wider select-all">
                         {senhaGerada.senha}
@@ -817,7 +826,6 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
                         <Copy />
                         Copiar
                       </button>
-                      <span className="w-full">No primeiro login o sistema pede uma senha nova.</span>
                     </>
                   ) : (
                     <span>{erroSenha}</span>
@@ -840,8 +848,8 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
           {/* Administração enxuta: papel e acesso a outras empresas mudam só em Pessoas e acessos */}
           {(currentRole === 'ti_admin' || souAdminDaConta) && employee.status !== 'desligado' && (
             <p className="texto-aux">
-              Perfil de acesso em outras empresas:{' '}
-              <button type="button" onClick={() => pedirNavegacao(comAba('pessoas_acessos', 'usuarios'))} className="link">
+              Outras empresas:{' '}
+              <button type="button" onClick={() => pedirNavegacao('pessoas_acessos')} className="link">
                 Pessoas e acessos
               </button>
             </p>

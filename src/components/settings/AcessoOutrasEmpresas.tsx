@@ -1,5 +1,5 @@
 /**
- * 13.2 · Acesso a outras empresas da conta (só em Pessoas e acessos › Acesso e perfis).
+ * 13.2 · Acesso a outras empresas da conta (só em Pessoas e acessos).
  * Só o responsável pela conta vê. Dar acesso cria, na outra empresa, um cadastro da pessoa
  * com o papel escolhido (o login continua o mesmo); remover tira o vínculo e guarda o histórico.
  */
@@ -92,13 +92,13 @@ export const AcessoOutrasEmpresas: React.FC<{ colaboradorId: string; nome: strin
       {!semTitulo && (
         <h3 className="secao-titulo flex items-center gap-2">
           <Building2 className="ico text-blue-600" aria-hidden="true" />
-          Acesso a outras empresas
+          Outras empresas
         </h3>
       )}
       {acessos === null ? (
         <p className="texto-aux">Carregando…</p>
       ) : semLogin ? (
-        <p className="texto-aux">Esta pessoa ainda não tem login. Crie o acesso dela ao Nexus primeiro.</p>
+        <p className="texto-aux">Sem login: crie o acesso primeiro.</p>
       ) : (
         <>
           <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
@@ -106,7 +106,7 @@ export const AcessoOutrasEmpresas: React.FC<{ colaboradorId: string; nome: strin
               <li key={a.empresaId} className="flex flex-wrap items-center gap-2 px-3 py-2">
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-semibold text-slate-900">{a.empresaNome}</span>
-                  {a.propria && <span className="texto-aux">Empresa do cadastro da pessoa</span>}
+                  {a.propria && <span className="texto-aux">Empresa de origem</span>}
                 </span>
                 {a.propria ? (
                   <span className="selo selo-neutro">{ROTULO_PAPEL_EMPRESA[a.papel] || a.papel}</span>
@@ -151,7 +151,7 @@ export const AcessoOutrasEmpresas: React.FC<{ colaboradorId: string; nome: strin
               </div>
               <div>
                 <label htmlFor={`acesso-papel-${colaboradorId}`} className="rotulo">
-                  Perfil de acesso nessa empresa
+                  Perfil
                 </label>
                 <select id={`acesso-papel-${colaboradorId}`} value={papelNovo} onChange={(e) => setPapelNovo(e.target.value as UserRole)} className="campo campo-sm">
                   {PAPEIS.map((p) => (
@@ -169,8 +169,8 @@ export const AcessoOutrasEmpresas: React.FC<{ colaboradorId: string; nome: strin
           ) : (
             <p className="ajuda">
               {empresasConta.length > 1
-                ? 'A pessoa já tem acesso a todas as empresas ativas da conta.'
-                : 'A conta tem uma empresa só. Cadastre outras em Pessoas e acessos › Empresas da conta.'}
+                ? 'Já entra em todas as empresas.'
+                : 'A conta tem uma empresa só.'}
             </p>
           )}
         </>

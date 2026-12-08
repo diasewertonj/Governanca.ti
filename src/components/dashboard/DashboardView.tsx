@@ -15,6 +15,7 @@ import { licencaAtiva } from '../../utils/licencas.ts';
 import { useRecursos } from '../../context/RecursosContext.tsx';
 import { entregaDeDesligado, termoAberto, termoContestadoAberto } from '../../utils/termos.ts';
 import { IndicadoresAtendimento } from './IndicadoresAtendimento.tsx';
+import { ConfiguracaoInicial } from './ConfiguracaoInicial.tsx';
 import { useAgendaInicio, type ItemAgenda, type QuandoAgir, type TipoAgenda } from './agendaInicio.ts';
 import { Vazio } from '../ui/Tela.tsx';
 import {
@@ -232,6 +233,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onAbri
             ))}
         </nav>
       )}
+
+      {/* Seção 64: o que falta da configuração inicial (some quando tudo feito) */}
+      <ConfiguracaoInicial onNavigate={onNavigate} />
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         {/* Agenda de prazos: o único "precisa de atenção"; cada linha abre o item */}

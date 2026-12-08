@@ -878,6 +878,8 @@ export interface CompanySettings {
   padraoEmail?: PadraoEmail;
   /** 08/12: padrão da tag de patrimônio (prefixo + dígitos) e séries próprias por tipo; vazio = segue a maior tag + 1 */
   padraoTag?: { prefixo: string; digitos: number; porTipo?: { tipo: string; prefixo: string; digitos: number }[] } | null;
+  /** Seção 64: quando as boas-vindas do 1º acesso foram fechadas/concluídas (null = mostrar; ausente = coluna ainda não existe) */
+  boasVindasEm?: string | null;
   /** Fase 10 C1: prazos por prioridade em minutos úteis (vazio = padrão) */
   sla?: Partial<Record<TicketPriority, { resposta?: number; solucao?: number }>>;
   textoTermoEntrega: string;
