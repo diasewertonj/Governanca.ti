@@ -18,6 +18,9 @@ import { FileText, FilePlus, Pencil, KeyRound, CheckCircle2, AlertCircle, Copy, 
 import { custoPorPessoa } from '../../utils/analises.ts';
 import { brl } from '../../utils/financeiro.ts';
 import { ROTULO_PAPEL } from '../../utils/conversa.ts';
+import { NIVEL_DONO, NIVEL_PAPEL, ROTULO_PAPEL as ROTULO_PERFIL, papeisQueDou } from '../../utils/papeis.ts';
+import { usuariosDaEmpresa, type UsuarioDaEmpresa } from '../../services/empresasDb.ts';
+import type { UserRole } from '../../types/index.ts';
 import { baixarExcelColaborador, imprimirRelatorioColaborador, type DadosRelatorioColaborador } from './relatorioColaborador.ts';
 import { avisar, confirmar } from '../ui/dialogo.tsx';
 import { Janela, DadoLinha } from '../ui/Janela.tsx';
@@ -94,6 +97,7 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
     fornecedores,
     contratos,
     souAdminDaConta,
+    updateEmployeeRole,
   } = useApp();
   const { linhas, atribuicoesLinha, movimentos, estoque } = useRecursos();
 
@@ -123,6 +127,26 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
     };
   }, [employeeId, currentRole]);
   const perfilDaConta = vinculoConta?.id === employeeId && vinculoConta.tem;
+  // 08/12: perfil de acesso na ficha, com as travas da hierarquia (regra do banco: usuarios_da_empresa)
+  const meuNivel = souAdminDaConta ? NIVEL_DONO : NIVEL_PAPEL[currentRole] || 1;
+  const [marca, setMarca] = useState<{ id: string; m?: UsuarioDaEmpresa } | null>(null);
+  const papelDaPessoa = employees.find((e) => e.id === employeeId)?.role;
+  useEffect(() => {
+    if (!supabase || (currentRole !== 'ti_admin' && currentRole !== 'ti_suporte')) return;
+    let vivo = true;
+    void usuariosDaEmpresa().then((todos) => vivo && setMarca({ id: employeeId, m: todos[employeeId] }));
+    return () => {
+      vivo = false;
+    };
+  }, [employeeId, currentRole, papelDaPessoa]);
+  const marcaPessoa = marca?.id === employeeId ? marca.m : undefined;
+  const mudarPerfil = async (novo: UserRole) => {
+    const emp = employees.find((e) => e.id === employeeId);
+    if (!emp || novo === (emp.role || 'colaborador')) return;
+    const total = novo === 'ti_admin' ? ' Acesso total: muda perfis, setores e configurações.' : '';
+    if (!(await confirmar(`Mudar o perfil de acesso de ${emp.nome} para ${ROTULO_PERFIL[novo]}?${total}`))) return;
+    updateEmployeeRole(emp.id, novo);
+  };
   const [editandoDados, setEditandoDados] = useState(false);
   const [senhaGerada, setSenhaGerada] = useState<{ email: string; senha: string } | null>(null);
   const [erroSenha, setErroSenha] = useState<string | null>(null);
@@ -730,7 +754,7 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
                     </span>
                   )}
                 </h3>
-                {employee.status !== 'desligado' && !(perfilDaConta && !employee.temLogin) && (
+                {employee.status !== 'desligado' && !(perfilDaConta && !employee.temLogin) && !(employee.temLogin && marcaPessoa?.motivoSenha) && (
                   <button type="button" onClick={handleSenhaProvisoria} disabled={gerandoSenha} className="btn btn-sm btn-secundario">
                     <KeyRound />
                     {gerandoSenha ? 'Gerando...' : employee.temLogin === false ? 'Criar acesso' : 'Nova senha provisória'}
@@ -741,6 +765,38 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
                 Login: <span className="break-all text-slate-900">{employee.email}</span>
                 {perfilDaConta && !employee.temLogin && ' (o mesmo da empresa de origem; a senha se troca por lá)'}
               </p>
+              {(marcaPessoa?.ehDono || marcaPessoa?.origem || (marcaPessoa?.empresas ?? 0) > 1) && (
+                <p className="flex flex-wrap gap-1">
+                  {marcaPessoa?.ehDono && <span className="selo selo-info">Dono da conta</span>}
+                  {marcaPessoa?.origem && <span className="selo selo-neutro">Prestador · {marcaPessoa.origem}</span>}
+                  {(marcaPessoa?.empresas ?? 0) > 1 && <span className="selo selo-neutro">Entra em {marcaPessoa?.empresas} empresas</span>}
+                </p>
+              )}
+              {employee.temLogin && marcaPessoa?.motivoSenha && <p className="texto-aux">{marcaPessoa.motivoSenha}</p>}
+              {employee.status !== 'desligado' && (
+                <div className="max-w-xs">
+                  <label htmlFor="ficha-perfil" className="rotulo">Perfil de acesso (o que a pessoa faz no sistema)</label>
+                  {currentRole === 'ti_admin' && (marcaPessoa ? marcaPessoa.podeAlterar : NIVEL_PAPEL[employee.role || 'colaborador'] < meuNivel) ? (
+                    <select
+                      id="ficha-perfil"
+                      value={employee.role || 'colaborador'}
+                      onChange={(e) => void mudarPerfil(e.target.value as UserRole)}
+                      className="campo campo-sm"
+                    >
+                      {papeisQueDou(meuNivel, employee.role || 'colaborador').map((p) => (
+                        <option key={p} value={p}>
+                          {ROTULO_PERFIL[p]}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <p id="ficha-perfil" className="text-slate-800">
+                      {ROTULO_PERFIL[employee.role || 'colaborador']}
+                      {currentRole === 'ti_admin' && <span className="texto-aux block">Só quem está acima desta pessoa muda o perfil dela.</span>}
+                    </p>
+                  )}
+                </div>
+              )}
 
               {(senhaGerada || erroSenha) && (
                 <div
