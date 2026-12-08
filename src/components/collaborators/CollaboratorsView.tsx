@@ -62,7 +62,7 @@ export const CollaboratorsView: React.FC = () => {
             <Busca id="colaboradores-busca" valor={searchTerm} onMudar={setSearchTerm} placeholder="Buscar por nome, matrícula, cargo ou e-mail..." />
             <select value={tipo} onChange={(e) => setTipo(e.target.value as Tipo)} aria-label="Filtrar por tipo" className="campo campo-sm">
               <option value="colaborador">Colaboradores da empresa</option>
-              <option value="externo">Usuários externos</option>
+              <option value="externo">Prestadores e externos</option>
               <option value="com_login">Com login</option>
               <option value="todos">Todas as pessoas</option>
             </select>
@@ -118,7 +118,7 @@ export const CollaboratorsView: React.FC = () => {
                           {(emp.role && emp.role !== 'colaborador') || !ehColaboradorDaEmpresa(emp) || tipo === 'com_login' ? (
                             <span className="mt-1 flex flex-wrap gap-1">
                               {emp.role && emp.role !== 'colaborador' && <span className="selo selo-info">{ROTULO_PAPEL[emp.role]}</span>}
-                              {!ehColaboradorDaEmpresa(emp) && <span className="selo selo-neutro">Usuário externo</span>}
+                              {!ehColaboradorDaEmpresa(emp) && <span className="selo selo-neutro">Prestador / externo</span>}
                               {tipo === 'com_login' && <span className="selo selo-ok">Tem login</span>}
                             </span>
                           ) : null}

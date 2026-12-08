@@ -94,6 +94,15 @@ Deno.serve(async (req) => {
   if (erroColab || !colab) return responder(404, { erro: 'Colaborador não encontrado' });
   if (colab.status === 'desligado') return responder(409, { erro: 'Colaborador desligado não recebe acesso' });
 
+  // 08/12: hierarquia e senha protegida (dono, quem entra em mais de uma empresa, perfil igual ou acima).
+  // A regra mora no banco; sem ela (SQL não aplicado), não libera nada.
+  const { data: motivo, error: erroMotivo } = await comoUsuario.rpc('motivo_sem_senha', {
+    p_colaborador: colab.id,
+    p_acao: acao,
+  });
+  if (erroMotivo) return responder(500, { erro: 'Não foi possível conferir a permissão. Tente de novo.' });
+  if (motivo) return responder(403, { erro: String(motivo) });
+
   const admin = createClient(url, servico, { auth: { persistSession: false, autoRefreshToken: false } });
   const senha = gerarSenha();
   const metadados = { full_name: colab.nome, precisa_trocar_senha: true };

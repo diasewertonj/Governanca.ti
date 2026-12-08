@@ -23,5 +23,15 @@ export const DESCRICAO_PAPEL: Record<UserRole, string> = {
 
 export const PAPEIS: UserRole[] = ['ti_admin', 'ti_suporte', 'rh', 'compras', 'colaborador'];
 
+/**
+ * 08/12: hierarquia (igual ao banco, nivel_papel): dono 5 > administrador 4 > suporte 3 > compras/RH 2 > colaborador 1.
+ * Só se muda o perfil, a senha ou a situação de quem está abaixo; só o dono dá um perfil igual ou acima do seu.
+ */
+export const NIVEL_PAPEL: Record<UserRole, number> = { ti_admin: 4, ti_suporte: 3, compras: 2, rh: 2, colaborador: 1 };
+export const NIVEL_DONO = 5;
+/** Perfis que quem tem este nível pode dar (o atual da pessoa sempre aparece) */
+export const papeisQueDou = (meuNivel: number, atual?: UserRole) =>
+  PAPEIS.filter((p) => NIVEL_PAPEL[p] < meuNivel || p === atual);
+
 /** Quem gerencia as empresas da conta (antes: "administrador da conta") */
 export const RESPONSAVEL_CONTA = 'Responsável pela conta';
