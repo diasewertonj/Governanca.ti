@@ -15,22 +15,19 @@ const iniciais = (nome: string) => {
 const SELO_STATUS: Record<string, string> = { ativo: 'selo-ok', ferias: 'selo-atencao', desligado: 'selo-neutro' };
 const ROTULO_STATUS: Record<string, string> = { ativo: 'Ativo', ferias: 'Férias', desligado: 'Desligado' };
 
-// Administração enxuta: uma lista só; o papel muda em Administração › Pessoas e acessos
-type Tipo = 'todos' | 'colaborador' | 'externo' | 'com_login';
+// 08/12: só funcionários da empresa selecionada. Prestadores, externos e a equipe do sistema ficam em
+// Administração › Pessoas e acessos; o perfil de acesso de cada pessoa muda na ficha.
 
 export const CollaboratorsView: React.FC = () => {
   const { employees, departments, assets, licenses, setSelectedEmployeeIdFor360 } = useApp();
 
-  const [tipo, setTipo] = useState<Tipo>('colaborador');
   const [searchTerm, setSearchTerm] = useState('');
   const [departmentFilter, setDepartmentFilter] = useState('todos');
   const [statusFilter, setStatusFilter] = useState('todos');
   const [showNewEmployeeModal, setShowNewEmployeeModal] = useState(false);
 
   const filteredEmployees = employees.filter((emp) => {
-    if (tipo === 'colaborador' && !ehColaboradorDaEmpresa(emp)) return false;
-    if (tipo === 'externo' && ehColaboradorDaEmpresa(emp)) return false;
-    if (tipo === 'com_login' && !emp.temLogin) return false;
+    if (!ehColaboradorDaEmpresa(emp)) return false;
     const matchesDept = departmentFilter === 'todos' || emp.setorId === departmentFilter;
     const matchesStatus = statusFilter === 'todos' || emp.status === statusFilter;
     const matchesSearch =
@@ -60,12 +57,6 @@ export const CollaboratorsView: React.FC = () => {
         filtros={
           <>
             <Busca id="colaboradores-busca" valor={searchTerm} onMudar={setSearchTerm} placeholder="Buscar por nome, matrícula, cargo ou e-mail..." />
-            <select value={tipo} onChange={(e) => setTipo(e.target.value as Tipo)} aria-label="Filtrar por tipo" className="campo campo-sm">
-              <option value="colaborador">Colaboradores da empresa</option>
-              <option value="externo">Prestadores e externos</option>
-              <option value="com_login">Com login</option>
-              <option value="todos">Todas as pessoas</option>
-            </select>
             <select value={departmentFilter} onChange={(e) => setDepartmentFilter(e.target.value)} aria-label="Filtrar por setor" className="campo campo-sm">
               <option value="todos">Todos os setores</option>
               {departments.map((d) => (
@@ -114,14 +105,12 @@ export const CollaboratorsView: React.FC = () => {
                         </div>
                         <div>
                           <span className="font-semibold text-slate-900 block">{emp.nome}</span>
-                          <span className="text-slate-500">{tipo === 'com_login' || tipo === 'externo' ? emp.email : emp.cargo}</span>
-                          {(emp.role && emp.role !== 'colaborador') || !ehColaboradorDaEmpresa(emp) || tipo === 'com_login' ? (
+                          <span className="text-slate-500">{emp.cargo}</span>
+                          {emp.role && emp.role !== 'colaborador' && (
                             <span className="mt-1 flex flex-wrap gap-1">
-                              {emp.role && emp.role !== 'colaborador' && <span className="selo selo-info">{ROTULO_PAPEL[emp.role]}</span>}
-                              {!ehColaboradorDaEmpresa(emp) && <span className="selo selo-neutro">Prestador / externo</span>}
-                              {tipo === 'com_login' && <span className="selo selo-ok">Tem login</span>}
+                              <span className="selo selo-info">{ROTULO_PAPEL[emp.role]}</span>
                             </span>
-                          ) : null}
+                          )}
                         </div>
                       </div>
                     </td>
@@ -181,7 +170,7 @@ export const CollaboratorsView: React.FC = () => {
                   <Vazio
                     titulo="Nenhum colaborador encontrado"
                     acao={
-                      <button type="button" onClick={() => { setSearchTerm(''); setTipo('todos'); setDepartmentFilter('todos'); setStatusFilter('todos'); }} className="btn btn-sm btn-secundario">
+                      <button type="button" onClick={() => { setSearchTerm('');setDepartmentFilter('todos'); setStatusFilter('todos'); }} className="btn btn-sm btn-secundario">
                         Limpar filtros
                       </button>
                     }

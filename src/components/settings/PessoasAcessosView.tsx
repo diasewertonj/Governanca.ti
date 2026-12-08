@@ -1,5 +1,6 @@
 /**
- * Administração › Pessoas e acessos: o único lugar onde se muda o papel de alguém.
+ * Administração › Pessoas e acessos: a equipe do sistema (08/12: só perfis acima de Colaborador,
+ * prestadores e o dono; o perfil também muda na ficha da pessoa).
  * Junta os usuários do sistema (papel, Criar acesso, nova senha provisória e acesso a outras
  * empresas), os setores e, para o responsável pela conta, as empresas da conta e a equipe.
  * Papéis e situação dos setores ficam em rascunho até "Salvar alterações".
@@ -26,7 +27,7 @@ import { COR_ASSUNTO, assuntoDe } from '../ui/CartaoInfo.tsx';
 const COR_ASSUNTO_TECNICO = assuntoDe('Técnico').cor;
 
 type Aba = 'usuarios' | 'setores' | 'empresas' | 'equipe';
-type Filtro = 'todos' | 'com_login' | 'sem_login' | 'gestao';
+type Filtro = 'todos' | 'com_login' | 'sem_login';
 
 /** 07/12: ícone e cor (do assunto) por perfil nos cartões do topo */
 const COR_PAPEL: Record<UserRole, string> = {
@@ -94,6 +95,8 @@ export const PessoasAcessosView: React.FC<{ abaInicial?: string }> = ({ abaInici
   const [busca, setBusca] = useState('');
   const [filtro, setFiltro] = useState<Filtro>('todos');
   const [acessoDe, setAcessoDe] = useState<Employee | null>(null);
+  const [novoMembro, setNovoMembro] = useState('');
+  const [novoPerfil, setNovoPerfil] = useState<UserRole>('ti_suporte');
   // Login novo de alguém da T.I. numa conta com várias empresas: já pergunta quais ele também atende
   const [aposCriar, setAposCriar] = useState(false);
   const [gerandoPara, setGerandoPara] = useState<string | null>(null);
@@ -214,12 +217,16 @@ export const PessoasAcessosView: React.FC<{ abaInicial?: string }> = ({ abaInici
   };
 
   const termo = busca.trim().toLowerCase();
+  // 08/12: aqui só a equipe do sistema (perfil acima de Colaborador, prestadores e o dono);
+  // os demais funcionários ficam em Colaboradores e o acesso deles muda na ficha
+  const daEquipe = (e: Employee) =>
+    papelAtual(e) !== 'colaborador' || !ehColaboradorDaEmpresa(e) || !!marcas[e.id]?.ehDono || !!papeisPendentes[e.id];
   const usuarios = employees
     .filter((e) => e.status !== 'desligado')
+    .filter(daEquipe)
     .filter((e) => {
       if (filtro === 'com_login' && !e.temLogin) return false;
       if (filtro === 'sem_login' && e.temLogin) return false;
-      if (filtro === 'gestao' && papelAtual(e) === 'colaborador') return false;
       return !termo || [e.nome, e.email, e.matricula || '', e.cargo || ''].some((v) => v.toLowerCase().includes(termo));
     });
 
@@ -238,7 +245,7 @@ export const PessoasAcessosView: React.FC<{ abaInicial?: string }> = ({ abaInici
         titulo="Pessoas e acessos"
         subtitulo={
           abaAtiva === 'usuarios'
-            ? 'O perfil de acesso define o que cada pessoa vê e faz. É o único lugar onde ele muda.'
+            ? 'A equipe do sistema: T.I., RH, Compras, prestadores e o dono da conta. O perfil define o que cada um vê e faz.'
             : abaAtiva === 'setores'
               ? 'Setores usados no cadastro de pessoas, nos custos por setor e nos relatórios'
               : abaAtiva === 'empresas'
@@ -254,7 +261,6 @@ export const PessoasAcessosView: React.FC<{ abaInicial?: string }> = ({ abaInici
                 <option value="todos">Todas as pessoas ativas</option>
                 <option value="com_login">Com login</option>
                 <option value="sem_login">Sem login</option>
-                <option value="gestao">Com perfil de gestão (T.I., RH e Compras)</option>
               </select>
             </>
           ) : undefined
@@ -269,8 +275,8 @@ export const PessoasAcessosView: React.FC<{ abaInicial?: string }> = ({ abaInici
 
       {abaAtiva === 'usuarios' && (
         <>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
-            {PAPEIS.map((p) => {
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {PAPEIS.filter((p) => p !== 'colaborador').map((p) => {
               const qtd = employees.filter((e) => e.status !== 'desligado' && papelAtual(e) === p).length;
               // 07/12: mesmo cartão com ícone das outras telas (um ícone por perfil)
               return (
@@ -281,10 +287,56 @@ export const PessoasAcessosView: React.FC<{ abaInicial?: string }> = ({ abaInici
                   detalhe={DESCRICAO_PAPEL[p]}
                   icone={ICONE_PAPEL[p]}
                   cor={COR_PAPEL[p]}
-                  onAbrir={() => setFiltro(p === 'colaborador' ? 'todos' : 'gestao')}
+                  onAbrir={() => {
+                    setFiltro('todos');
+                    setBusca('');
+                  }}
                 />
               );
             })}
+          </div>
+
+          {/* 08/12: dar um perfil do sistema a um funcionário (fica pendente até Salvar alterações) */}
+          <div className="cartao flex flex-wrap items-end gap-3 p-3">
+            <div className="min-w-[14rem] flex-1">
+              <label htmlFor="equipe-pessoa" className="rotulo">Adicionar à equipe do sistema</label>
+              <select id="equipe-pessoa" value={novoMembro} onChange={(e) => setNovoMembro(e.target.value)} className="campo campo-sm">
+                <option value="">Escolha um colaborador da empresa</option>
+                {employees
+                  .filter((e) => e.status !== 'desligado' && !daEquipe(e))
+                  .sort((a, b) => a.nome.localeCompare(b.nome))
+                  .map((e) => (
+                    <option key={e.id} value={e.id}>
+                      {e.nome}
+                    </option>
+                  ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="equipe-perfil" className="rotulo">Perfil</label>
+              <select id="equipe-perfil" value={novoPerfil} onChange={(e) => setNovoPerfil(e.target.value as UserRole)} className="campo campo-sm">
+                {papeisQueDou(meuNivel)
+                  .filter((p) => p !== 'colaborador')
+                  .map((p) => (
+                    <option key={p} value={p}>
+                      {ROTULO_PAPEL[p]}
+                    </option>
+                  ))}
+              </select>
+            </div>
+            <button
+              type="button"
+              disabled={!novoMembro}
+              onClick={() => {
+                const emp = employees.find((e) => e.id === novoMembro);
+                if (emp) alterarPapel(emp, novoPerfil);
+                setNovoMembro('');
+              }}
+              className="btn btn-sm btn-secundario"
+            >
+              <Plus /> Adicionar
+            </button>
+            <p className="ajuda w-full">Os demais funcionários ficam em Colaboradores; o acesso de cada um também se muda na ficha da pessoa.</p>
           </div>
 
           {senha && (
