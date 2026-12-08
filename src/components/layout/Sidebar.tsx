@@ -42,12 +42,9 @@ import {
 } from 'lucide-react';
 import { itemDoMenu, menuDoPapel, type Contador, type Icone } from '../../utils/navegacao.ts';
 import { termoAberto, termoContestadoAberto } from '../../utils/termos.ts';
-import { useRecursos } from '../../context/RecursosContext.tsx';
 import { useCompras } from '../../context/ComprasContext.tsx';
-import { useOrcamentoAtual } from '../gestao/useGestao.ts';
-import { listarVencimentos } from '../../utils/financeiro.ts';
+import { useAgendaInicio } from '../dashboard/agendaInicio.ts';
 import { esperaPorMim } from '../../utils/compras.ts';
-import { pendenciasTermo } from '../../utils/inventario.ts';
 
 const ICONES: Record<Icone, LucideIcon> = {
   inicio: House,
@@ -101,23 +98,13 @@ interface SidebarProps {
  * à esquerda; abaixo de 1024px vira gaveta aberta pelo botão do cabeçalho.
  */
 export const Sidebar: React.FC<SidebarProps> = ({ currentView, onNavigate, recolhido = false, onAlternarRecolhido, aberto, onFechar }) => {
-  const { currentRole, tickets, currentUser, lembretes, terms, assets, contratos, licenses, faturas, employees, processoItens, settings, souAdminDaConta, souPlataforma } = useApp();
-  const { estoque, linhas } = useRecursos();
+  const { currentRole, tickets, currentUser, lembretes, terms, souAdminDaConta, souPlataforma } = useApp();
   const { podePedirCompra, ehGestor, pedidos } = useCompras();
-  const { alertas: alertasOrcamento } = useOrcamentoAtual();
   // Seção 13: pedidos que esperam uma ação desta pessoa (cotar, aprovar, comprar, receber)
   const pedidosParaMim = useMemo(() => pedidos.filter((p) => esperaPorMim(p, currentRole, currentUser?.id)), [pedidos, currentRole, currentUser?.id]);
-  const isTI = currentRole === 'ti_admin' || currentRole === 'ti_suporte';
-  // Seção 6: o que vence em 30 dias (e pendências sem data), só para a T.I. — os mesmos
-  // dados do "Precisa de atenção" (inclui passos agendados e termos desatualizados)
-  const qtdVencimentos = useMemo(() => {
-    if (!isTI) return 0;
-    const termosDesatualizados = pendenciasTermo(employees, { ativos: assets, termos: terms, chamados: tickets, cfg: settings.termoExige });
-    return listarVencimentos(
-      { ativos: assets, contratos, licencas: licenses, faturas, estoque, linhas, pessoas: employees, processoItens, chamados: tickets, termosDesatualizados, termos: terms, pedidos: pedidosParaMim, alertasOrcamento, papel: currentRole },
-      30
-    ).length;
-  }, [isTI, assets, contratos, licenses, faturas, estoque, linhas, employees, processoItens, tickets, terms, settings.termoExige, pedidosParaMim, alertasOrcamento, currentRole]);
+  // 08/12: o contador do Início é a aba "Agora" da Agenda de prazos (a mesma lista da tela)
+  const agenda = useAgendaInicio();
+  const qtdVencimentos = agenda.filter((i) => i.quando === 'agora').length;
 
   // Fecha a gaveta com Esc
   useEffect(() => {

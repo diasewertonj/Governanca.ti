@@ -1,24 +1,49 @@
 /**
- * Seção 19 — Início como painel: indicadores no topo, "Precisa de atenção" com
- * semáforo (só o que pede ação; o que está zerado não aparece), atalhos e, para a
- * T.I., os números do atendimento. Embaixo, os vencimentos e prazos em detalhe.
+ * Início (08/12, modelo Mix A+B escolhido pelo dono): 4 indicadores no topo, uma faixa discreta
+ * com os números do inventário e, lado a lado e sempre da mesma altura (rolam por dentro), a
+ * Agenda de prazos (o único "precisa de atenção", em abas Agora / Esta semana / Próximas) e a
+ * Fila de hoje. No fim, recolhidas, as médias do atendimento. Sem lista repetida.
  */
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext.tsx';
 import { formatDate, isoLocal, rotuloStatus } from '../../utils/formatters.ts';
-import { esperaPorMim, proximoPasso } from '../../utils/compras.ts';
+import { esperaPorMim } from '../../utils/compras.ts';
 import { comAba } from '../../utils/navegacao.ts';
 import { useCompras } from '../../context/ComprasContext.tsx';
-import { DIAS_ALERTA_CONTRATO, garantiaEfetiva, situacaoContrato } from '../../utils/contratos.ts';
-import { DIAS_ALERTA_FATURA, resumoFaturasAPagar } from '../../utils/faturas.ts';
-import { listarVencimentos } from '../../utils/financeiro.ts';
+import { garantiaEfetiva } from '../../utils/contratos.ts';
 import { licencaAtiva } from '../../utils/licencas.ts';
 import { useRecursos } from '../../context/RecursosContext.tsx';
-import { VencimentosView } from '../financeiro/FinanceiroViews.tsx';
 import { entregaDeDesligado, termoAberto, termoContestadoAberto } from '../../utils/termos.ts';
 import { IndicadoresAtendimento } from './IndicadoresAtendimento.tsx';
+import { useAgendaInicio, type ItemAgenda, type QuandoAgir, type TipoAgenda } from './agendaInicio.ts';
 import { Vazio } from '../ui/Tela.tsx';
-import { ArrowLeftRight, ArrowRight, Bell, CheckCircle2, ChevronRight, FileSignature, Laptop, LifeBuoy, Plus, ShoppingCart, UserCheck, UserX, type LucideIcon } from 'lucide-react';
+import {
+  ArrowLeftRight,
+  ArrowRight,
+  Bell,
+  Boxes,
+  CalendarX,
+  CheckCircle2,
+  ChevronRight,
+  FileSignature,
+  FileText,
+  FileWarning,
+  KeyRound,
+  Laptop,
+  LifeBuoy,
+  ListChecks,
+  MonitorSpeaker,
+  PackageMinus,
+  Plus,
+  ShieldAlert,
+  ShoppingCart,
+  UserCheck,
+  UserMinus,
+  UserX,
+  Wallet,
+  Wrench,
+  type LucideIcon,
+} from 'lucide-react';
 
 interface DashboardViewProps {
   onNavigate: (view: string) => void;
@@ -26,20 +51,6 @@ interface DashboardViewProps {
   onAbrirChamado?: () => void;
 }
 
-type Tom = 'problema' | 'atencao' | 'info';
-interface Atencao {
-  id: string;
-  tom: Tom;
-  texto: string;
-  detalhe?: string;
-  acao: string;
-  onClick: () => void;
-  /** Seção 19: cada item citado abre direto a ficha dele */
-  itens?: { id: string; rotulo: string; abrir: () => void }[];
-}
-
-const ORDEM_TOM: Record<Tom, number> = { problema: 0, atencao: 1, info: 2 };
-const ROTULO_TOM: Record<Tom, string> = { problema: 'Urgente', atencao: 'Atenção', info: 'Para acompanhar' };
 const SELO_STATUS: Record<string, string> = {
   aberto: 'selo-info',
   em_andamento: 'selo-atencao',
@@ -56,197 +67,130 @@ interface Indicador {
   vista: string;
 }
 
-const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+/** Ícone pequeno de cada assunto da agenda (sem bolha: visual médio) */
+const ICONE_AGENDA: Record<TipoAgenda, LucideIcon> = {
+  processo_prazo: ArrowLeftRight,
+  passo_agendado: ListChecks,
+  desligado_com_recurso: UserMinus,
+  termo_contestado: FileWarning,
+  termo_desatualizado: FileSignature,
+  cancelamento: CalendarX,
+  contrato: FileText,
+  licenca: KeyRound,
+  sem_contrato: KeyRound,
+  garantia: ShieldAlert,
+  garantia_vencida: ShieldAlert,
+  pedido_compra: ShoppingCart,
+  orcamento: Wallet,
+  lembrete: Bell,
+  fatura: FileText,
+  estoque: PackageMinus,
+};
+
+const ABAS_AGENDA: { id: QuandoAgir; rotulo: string; vazio: string }[] = [
+  { id: 'agora', rotulo: 'Agora', vazio: 'Nada atrasado ou para hoje.' },
+  { id: 'semana', rotulo: 'Esta semana', vazio: 'Nenhum prazo nos próximos 7 dias.' },
+  { id: 'proximas', rotulo: 'Próximas', vazio: 'Nenhum prazo entre 8 e 30 dias.' },
+];
+
+/** Quando: "Atrasado 3 d", "Hoje", "Sem data" ou a data */
+const quandoTexto = (i: ItemAgenda) =>
+  i.dias === undefined ? 'Sem data' : i.dias < 0 ? `Atrasado ${-i.dias} d` : i.dias === 0 ? 'Hoje' : formatDate(i.data!).slice(0, 5);
+
+/** As duas listas lado a lado têm sempre a mesma altura e rolam por dentro */
+const ALTURA_LISTAS = 'h-[24rem]';
 
 export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onAbrirChamado }) => {
-  const { assets, tickets, employees, licenses, contratos, faturas, setSelectedTicketIdForDetail, currentRole, terms, abrirFicha, currentUser, lembretes, processoItens } = useApp();
+  const { assets, tickets, licenses, contratos, setSelectedTicketIdForDetail, currentRole, terms, employees, abrirFicha, currentUser, lembretes } = useApp();
   const { pedidos } = useCompras();
-  const { linhas, estoque } = useRecursos();
+  const { estoque } = useRecursos();
   const isTI = currentRole === 'ti_admin' || currentRole === 'ti_suporte';
+  const agenda = useAgendaInicio();
 
-  // Contestado fica à parte: quem deve a próxima ação é a T.I., não o colaborador
-  const termosContestados = terms.filter((t) => termoAberto(t) && termoContestadoAberto(t) && !entregaDeDesligado(t, employees));
-  const termosAguardando = terms.filter((t) => termoAberto(t) && !termoContestadoAberto(t) && !entregaDeDesligado(t, employees));
-  // 07/12: os de uso geral (sala, rack, recepção) contam à parte: não são "em uso" por pessoas nem estoque
-  const totalAssets = assets.filter((a) => a.status !== 'descartado' && !a.usoGeral).length;
-  const assetsInUse = assets.filter((a) => a.status === 'em_uso' && !a.usoGeral).length;
-  const assetsAvailable = assets.filter((a) => a.status === 'disponivel' && !a.usoGeral).length;
-  const assetsUsoGeral = assets.filter((a) => a.status !== 'descartado' && a.usoGeral).length;
   // Mesma regra do contador do menu: só suporte (processos têm tela própria), incluindo "aguardando"
   const emAbertoSuporte = (t: (typeof tickets)[number]) =>
     t.tipo === 'suporte' && (t.status === 'aberto' || t.status === 'em_andamento' || t.status === 'aguardando_terceiro');
   const abertos = tickets.filter(emAbertoSuporte);
   const urgentes = abertos.filter((t) => t.prioridade === 'critica');
 
-  // Garantias efetivas (fábrica ou contrato de suporte/garantia estendida)
-  const garantias = assets.filter((a) => a.status !== 'descartado').map((a) => ({ asset: a, w: garantiaEfetiva(a, contratos) }));
-  const garantiasVencendo = garantias.filter((g) => g.w.status === 'expirando').sort((x, y) => x.w.diasRestantes - y.w.diasRestantes);
-  const vencidasEmUso = garantias.filter((g) => g.w.status === 'expirada' && g.asset.status === 'em_uso');
+  // Agenda em abas: abre na primeira que tem algo
+  const porAba = (q: QuandoAgir) => agenda.filter((i) => i.quando === q);
+  const [abaEscolhida, setAbaEscolhida] = useState<QuandoAgir | null>(null);
+  const abaAgenda = abaEscolhida || ABAS_AGENDA.find((a) => porAba(a.id).length > 0)?.id || 'agora';
+  const itensAba = porAba(abaAgenda);
+  const atrasados = agenda.filter((i) => i.tom === 'problema').length;
 
-  const contratosVencendo = contratos.filter((c) => situacaoContrato(c).situacao === 'vencendo');
-  // Faturas só para quem tem a tela de contas (admin e Compras); o suporte não vê o financeiro
-  const veContas = currentRole === 'ti_admin' || currentRole === 'compras';
-  const faturasAPagar = veContas ? resumoFaturasAPagar(faturas) : { vencidas: 0, vencemEmBreve: 0 };
-  // Seção 6: renovações/prazos de cancelamento em 30 dias (detalhe em Vencimentos e prazos, abaixo)
-  const renovacoes30 = listarVencimentos(
-    { ativos: assets, contratos, licencas: licenses, faturas, estoque, linhas, pessoas: employees },
-    30
-  ).filter((v) => v.tipo === 'contrato' || v.tipo === 'licenca' || v.tipo === 'cancelamento' || v.tipo === 'sem_contrato').length;
-  const emManutencao = assets.filter((a) => a.status === 'manutencao').length;
-  // Admissão/desligamento com a data chegando (ou vencida) e checklist incompleto
-  const prazosProcesso = listarVencimentos(
-    { ativos: [], contratos: [], licencas: [], faturas: [], estoque: [], linhas: [], pessoas: employees, processoItens, chamados: tickets },
-    30
-  ).filter((v) => v.tipo === 'processo_prazo');
-  // Seção 27: só softwares ativos contam (como em Softwares e no Painel executivo)
-  const ativas = licenses.filter(licencaAtiva);
-  const assentosUsados = ativas.reduce((s, l) => s + l.assentosAlocados, 0);
-  const assentosTotais = ativas.reduce((s, l) => s + l.assentosTotais, 0);
-
-  const [verVenc, setVerVenc] = useState(false);
-  const verVencimentos = () => {
-    setVerVenc(true);
-    setTimeout(() => document.getElementById('vencimentos-prazos')?.scrollIntoView({ behavior: 'smooth' }), 50);
+  const abrir = (i: ItemAgenda) => {
+    const a = i.alvo;
+    if (a.tipo === 'processo') setSelectedTicketIdForDetail(a.id);
+    else if (a.tipo === 'pessoa') abrirFicha({ tipo: 'colaborador', id: a.id });
+    else if (a.tipo === 'ativo') abrirFicha({ tipo: 'ativo', id: a.id });
+    else if (a.tipo === 'licenca') abrirFicha({ tipo: 'software', id: a.id });
+    else if (a.tipo === 'contrato') abrirFicha({ tipo: 'contrato', id: a.id });
+    else if (a.tipo === 'pedido') abrirFicha({ tipo: 'pedido', id: a.id });
+    else if (a.tipo === 'linha') onNavigate('linhas');
+    else if (a.tipo === 'orcamento') onNavigate('orcamento');
+    else if (a.tipo === 'lembretes') onNavigate('lembretes');
+    else onNavigate('assets');
   };
-  const nomeDe = (id: string) => employees.find((e) => e.id === id)?.nome || 'Pessoa';
 
-  // Precisa de atenção: só o que pede ação, do mais urgente para o menos
-  const atencao: Atencao[] = [];
-  if (faturasAPagar.vencidas > 0)
-    atencao.push({ id: 'faturas-vencidas', tom: 'problema', texto: plural(faturasAPagar.vencidas, 'fatura vencida', 'faturas vencidas'), acao: 'Ver contas', onClick: () => onNavigate('financeiro') });
-  if (urgentes.length > 0)
-    atencao.push({
-      id: 'urgentes',
-      tom: 'problema',
-      texto: plural(urgentes.length, 'chamado com prioridade crítica', 'chamados com prioridade crítica'),
-      itens: urgentes.map((t) => ({ id: t.id, rotulo: t.codigo, abrir: () => setSelectedTicketIdForDetail(t.id) })),
-      acao: 'Ver chamados',
-      onClick: () => onNavigate('servicedesk'),
-    });
-  if (vencidasEmUso.length > 0)
-    atencao.push({
-      id: 'garantias-vencidas',
-      tom: 'problema',
-      texto: plural(vencidasEmUso.length, 'equipamento em uso com garantia vencida', 'equipamentos em uso com garantia vencida'),
-      itens: vencidasEmUso.map((g) => ({ id: g.asset.id, rotulo: g.asset.tag, abrir: () => abrirFicha({ tipo: 'ativo', id: g.asset.id }) })),
-      acao: 'Ver equipamentos',
-      onClick: () => onNavigate('assets'),
-    });
-  if (isTI && prazosProcesso.length > 0)
-    atencao.push({
-      id: 'prazos-processo',
-      tom: prazosProcesso.some((v) => (v.dias ?? 0) < 0) ? 'problema' : 'atencao',
-      texto: plural(prazosProcesso.length, 'admissão ou desligamento com a data chegando e checklist incompleto', 'admissões e desligamentos com a data chegando e checklist incompleto'),
-      itens: prazosProcesso.map((v) => ({ id: v.id, rotulo: `${v.titulo} (${v.detalhe})`, abrir: () => setSelectedTicketIdForDetail(v.alvo.id) })),
-      acao: 'Ver processos',
-      onClick: () => onNavigate('rh_processes'),
-    });
-  if (faturasAPagar.vencemEmBreve > 0)
-    atencao.push({
-      id: 'faturas-breve',
-      tom: 'atencao',
-      texto: `${plural(faturasAPagar.vencemEmBreve, 'fatura vence', 'faturas vencem')} em ${DIAS_ALERTA_FATURA} dias`,
-      acao: 'Ver contas',
-      onClick: () => onNavigate('financeiro'),
-    });
-  if (garantiasVencendo.length > 0)
-    atencao.push({
-      id: 'garantias-breve',
-      tom: 'atencao',
-      texto: `${plural(garantiasVencendo.length, 'garantia vence', 'garantias vencem')} em 30 dias`,
-      itens: garantiasVencendo.map((g) => ({ id: g.asset.id, rotulo: `${g.asset.tag} (${formatDate(g.w.fim)})`, abrir: () => abrirFicha({ tipo: 'ativo', id: g.asset.id }) })),
-      acao: 'Ver equipamentos',
-      onClick: () => onNavigate('assets'),
-    });
-  if (termosAguardando.length > 0)
-    atencao.push({
-      id: 'termos',
-      tom: 'atencao',
-      texto: plural(termosAguardando.length, 'termo aguardando assinatura', 'termos aguardando assinatura'),
-      itens: termosAguardando.map((t) => ({ id: t.id, rotulo: nomeDe(t.colaboradorId), abrir: () => abrirFicha({ tipo: 'colaborador', id: t.colaboradorId }) })),
-      // Termos ficam na ficha de cada pessoa (os nomes acima abrem a ficha)
-      acao: 'Ver pessoas',
-      onClick: () => onNavigate('collaborators'),
-    });
-  if (termosContestados.length > 0)
-    atencao.push({
-      id: 'termos-contestados',
-      tom: 'atencao',
-      texto: plural(termosContestados.length, 'termo contestado — aguardando a T.I.', 'termos contestados — aguardando a T.I.'),
-      itens: termosContestados.map((t) => ({ id: t.id, rotulo: nomeDe(t.colaboradorId), abrir: () => abrirFicha({ tipo: 'colaborador', id: t.colaboradorId }) })),
-      // A resposta é feita na ficha da pessoa (aba Termos): com um só, abre direto
-      acao: 'Responder',
-      onClick: () =>
-        termosContestados.length === 1 ? abrirFicha({ tipo: 'colaborador', id: termosContestados[0].colaboradorId }) : onNavigate('collaborators'),
-    });
-  if (contratosVencendo.length > 0)
-    atencao.push({
-      id: 'contratos',
-      tom: 'info',
-      texto: `${plural(contratosVencendo.length, 'contrato vence', 'contratos vencem')} em ${DIAS_ALERTA_CONTRATO} dias`,
-      acao: 'Ver contratos',
-      onClick: () => onNavigate('contratos'),
-    });
-  if (renovacoes30 > 0)
-    atencao.push({ id: 'renovacoes', tom: 'info', texto: `${plural(renovacoes30, 'renovação ou prazo de cancelamento', 'renovações e prazos de cancelamento')} em 30 dias`, acao: 'Ver prazos', onClick: verVencimentos });
-  if (emManutencao > 0)
-    atencao.push({ id: 'manutencao', tom: 'info', texto: plural(emManutencao, 'equipamento em manutenção', 'equipamentos em manutenção'), acao: 'Ver equipamentos', onClick: () => onNavigate('assets') });
-  // Revisão 04/12: pedidos de compra que esperam uma ação desta pessoa
-  const pedidosEsperando = pedidos.filter((p) => esperaPorMim(p, currentRole, currentUser?.id));
-  if (pedidosEsperando.length > 0)
-    atencao.push({
-      id: 'pedidos',
-      tom: 'atencao',
-      texto: plural(pedidosEsperando.length, 'pedido de compra esperando por você', 'pedidos de compra esperando por você'),
-      itens: pedidosEsperando.map((p) => ({ id: p.id, rotulo: `${p.codigo} (${proximoPasso(p)})`, abrir: () => abrirFicha({ tipo: 'pedido', id: p.id }) })),
-      acao: 'Ver pedidos',
-      onClick: () => onNavigate(comAba('pedidos_compra', 'meus')),
-    });
-  atencao.sort((a, b) => ORDEM_TOM[a.tom] - ORDEM_TOM[b.tom]);
-  const urgentesAtencao = atencao.filter((a) => a.tom === 'problema').length;
+  // Inventário (visual médio): números neutros, cada um leva à tela do assunto
+  const naoDescartados = assets.filter((a) => a.status !== 'descartado');
+  const pessoais = naoDescartados.filter((a) => !a.usoGeral);
+  const emUso = pessoais.filter((a) => a.status === 'em_uso').length;
+  const emEstoque = pessoais.filter((a) => a.status === 'disponivel').length;
+  const usoGeral = naoDescartados.filter((a) => a.usoGeral).length;
+  const emManutencao = naoDescartados.filter((a) => a.status === 'manutencao').length;
+  const garantiaVencendo = naoDescartados.filter((a) => garantiaEfetiva(a, contratos).status === 'expirando').length;
+  const estoqueBaixo = estoque.filter((i) => i.ativo && i.minimo > 0 && i.quantidade <= i.minimo).length;
+  const ativas = licenses.filter(licencaAtiva);
+  const assentosLivres = ativas.reduce((s, l) => s + Math.max(l.assentosTotais - l.assentosAlocados, 0), 0);
+  const termosAguardando = terms.filter((t) => termoAberto(t) && !termoContestadoAberto(t) && !entregaDeDesligado(t, employees)).length;
+  const inventario: { rotulo: string; valor: string; icone: LucideIcon; vista: string; tom?: 'atencao'; oculto?: boolean }[] = [
+    { rotulo: 'em uso', valor: `${emUso}/${pessoais.length}`, icone: Laptop, vista: 'assets' },
+    { rotulo: 'em estoque', valor: String(emEstoque), icone: Boxes, vista: 'assets' },
+    { rotulo: 'de uso geral', valor: String(usoGeral), icone: MonitorSpeaker, vista: 'assets', oculto: !usoGeral },
+    { rotulo: 'em manutenção', valor: String(emManutencao), icone: Wrench, vista: 'assets', oculto: !emManutencao },
+    { rotulo: 'garantia vencendo', valor: String(garantiaVencendo), icone: ShieldAlert, vista: 'assets', tom: 'atencao', oculto: !garantiaVencendo },
+    { rotulo: 'estoque abaixo do mínimo', valor: String(estoqueBaixo), icone: PackageMinus, vista: 'assets', tom: 'atencao', oculto: !estoqueBaixo },
+    { rotulo: 'assentos livres', valor: String(assentosLivres), icone: KeyRound, vista: 'softwares' },
+    { rotulo: 'termos a assinar', valor: String(termosAguardando), icone: FileSignature, vista: 'collaborators', tom: 'atencao', oculto: !termosAguardando },
+  ];
 
-  // Seção 49 · Meu dia: no topo, o que pede ação de quem abriu o sistema; depois, a situação geral
+  // Indicadores do topo: o que pede ação de quem abriu o sistema
   const hojeIso = isoLocal(new Date());
   const semResponsavel = abertos.filter((t) => !t.tecnicoResponsavelId);
   const comigo = abertos.filter((t) => currentUser && t.tecnicoResponsavelId === currentUser.id);
-  const lembretesHoje = lembretes.filter((l) => l.status === 'aberto' && l.venceEm <= hojeIso);
   const pedidosParaMim = pedidos.filter((p) => esperaPorMim(p, currentRole, currentUser?.id));
+  const veContas = currentRole === 'ti_admin' || currentRole === 'compras';
   const processosAbertos = tickets.filter((t) => t.tipo !== 'suporte' && (t.status === 'aberto' || t.status === 'em_andamento' || t.status === 'aguardando_terceiro'));
+  const lembretesHoje = lembretes.filter((l) => l.status === 'aberto' && l.venceEm <= hojeIso).length;
 
   const indicadores: Indicador[] = [
     ...(isTI
       ? [
           { rotulo: 'Sem responsável', valor: String(semResponsavel.length), detalhe: 'chamados para assumir', cor: semResponsavel.length ? '#dc2626' : '#64748b', icone: UserX, vista: 'servicedesk' },
-          { rotulo: 'Comigo', valor: String(comigo.length), detalhe: 'chamados que eu atendo', cor: '#2563eb', icone: UserCheck, vista: 'servicedesk' },
-          { rotulo: 'Lembretes de hoje', valor: String(lembretesHoje.length), detalhe: 'vencem hoje ou atrasados', cor: lembretesHoje.length ? '#d97706' : '#64748b', icone: Bell, vista: 'lembretes' },
+          { rotulo: 'Comigo', valor: String(comigo.length), detalhe: lembretesHoje ? `chamados · ${lembretesHoje} lembrete(s) hoje` : 'chamados que eu atendo', cor: '#2563eb', icone: UserCheck, vista: 'servicedesk' },
         ]
-      : []),
-    ...(pedidosParaMim.length || veContas
+      : [
+          {
+            rotulo: 'Chamados em aberto',
+            valor: String(abertos.length),
+            detalhe: urgentes.length ? `${urgentes.length} crítico(s)` : 'nenhum crítico',
+            cor: urgentes.length ? '#dc2626' : '#0891b2',
+            icone: LifeBuoy,
+            vista: 'servicedesk',
+          },
+        ]),
+    ...(pedidosParaMim.length || veContas || isTI
       ? [{ rotulo: 'Pedidos para mim', valor: String(pedidosParaMim.length), detalhe: 'cotar, aprovar, comprar ou receber', cor: '#7c3aed', icone: ShoppingCart, vista: comAba('pedidos_compra', 'meus') }]
       : []),
-    {
-      rotulo: 'Chamados em aberto',
-      valor: String(abertos.length),
-      detalhe: urgentes.length ? plural(urgentes.length, 'crítico', 'críticos') : 'nenhum crítico',
-      cor: urgentes.length ? '#dc2626' : '#0891b2',
-      icone: LifeBuoy,
-      vista: 'servicedesk',
-    },
     { rotulo: 'Admissões e desligamentos', valor: String(processosAbertos.length), detalhe: 'em andamento', cor: '#db2777', icone: ArrowLeftRight, vista: 'rh_processes' },
-    {
-      rotulo: 'Termos a assinar',
-      valor: String(termosAguardando.length),
-      detalhe: termosContestados.length ? `${termosContestados.length} contestado(s)` : termosAguardando.length ? 'aguardando o colaborador' : 'tudo assinado',
-      cor: termosAguardando.length || termosContestados.length ? '#d97706' : '#64748b',
-      icone: FileSignature,
-      vista: 'collaborators',
-    },
-    { rotulo: 'Equipamentos em uso', valor: `${assetsInUse}/${totalAssets}`, detalhe: `${assetsAvailable} em estoque${assetsUsoGeral ? ` · ${assetsUsoGeral} de uso geral` : ''} · ${assentosTotais - assentosUsados} assentos livres`, cor: '#ea580c', icone: Laptop, vista: 'assets' },
   ];
 
   // Fila de hoje: críticos, depois sem responsável, depois os mais antigos
   const peso = (t: (typeof tickets)[number]) => (t.prioridade === 'critica' ? 0 : !t.tecnicoResponsavelId ? 1 : 2);
-  const fila = [...abertos].sort((a, b) => peso(a) - peso(b) || new Date(a.dataCriacao).getTime() - new Date(b.dataCriacao).getTime()).slice(0, 6);
+  const fila = [...abertos].sort((a, b) => peso(a) - peso(b) || new Date(a.dataCriacao).getTime() - new Date(b.dataCriacao).getTime()).slice(0, 12);
 
   return (
     <div className="space-y-4">
@@ -268,59 +212,93 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onAbri
         ))}
       </div>
 
-      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">        {/* Precisa de atenção: a linha inteira leva à tela; cada item citado abre a ficha dele */}
-        <section className="cartao min-w-0" aria-labelledby="inicio-atencao">
-          <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-4 py-3">
-            <h2 id="inicio-atencao" className="secao-titulo">
-              Precisa de atenção
+      {/* Inventário em visual médio: números neutros e clicáveis, só os que importam */}
+      {isTI && (
+        <nav aria-label="Resumo do inventário" className="cartao flex flex-wrap items-center gap-x-1 gap-y-1 px-2 py-1.5">
+          <span className="texto-aux px-2 font-semibold">Inventário</span>
+          {inventario
+            .filter((c) => !c.oculto)
+            .map((c) => (
+              <button
+                key={c.rotulo}
+                type="button"
+                onClick={() => onNavigate(c.vista)}
+                className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-sm text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+              >
+                <c.icone className={`ico-sm ${c.tom ? 'text-amber-600' : 'text-slate-400'}`} aria-hidden="true" />
+                <span className="num font-semibold text-slate-900">{c.valor}</span>
+                <span>{c.rotulo}</span>
+              </button>
+            ))}
+        </nav>
+      )}
+
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+        {/* Agenda de prazos: o único "precisa de atenção"; cada linha abre o item */}
+        <section className={`cartao flex min-w-0 flex-col ${ALTURA_LISTAS}`} aria-labelledby="inicio-agenda">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 pt-3">
+            <h2 id="inicio-agenda" className="secao-titulo pb-3">
+              Agenda de prazos
             </h2>
-            {atencao.length > 0 && (
-              <span className={`contador ${urgentesAtencao ? 'contador-alerta' : 'contador-atencao'}`} title={`${atencao.length} assunto(s)`}>
-                {atencao.length}
-              </span>
-            )}
+            <div role="tablist" aria-label="Quando agir" className="flex gap-1">
+              {ABAS_AGENDA.map((a) => {
+                const n = porAba(a.id).length;
+                const ativa = abaAgenda === a.id;
+                return (
+                  <button
+                    key={a.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={ativa}
+                    onClick={() => setAbaEscolhida(a.id)}
+                    className={`-mb-px inline-flex items-center gap-1.5 border-b-2 px-2.5 pb-2.5 pt-1 text-sm transition ${
+                      ativa ? 'border-blue-600 font-semibold text-slate-900' : 'border-transparent text-slate-500 hover:text-slate-900'
+                    }`}
+                  >
+                    {a.rotulo}
+                    {n > 0 && <span className={`contador ${a.id === 'agora' ? (atrasados ? 'contador-alerta' : 'contador-atencao') : ''}`}>{n}</span>}
+                  </button>
+                );
+              })}
+            </div>
           </div>
-          {atencao.length === 0 ? (
-            <div className="p-4">
+          {itensAba.length === 0 ? (
+            <div className="flex flex-1 items-center justify-center p-4">
               <Vazio icone={<CheckCircle2 className="ico-lg text-emerald-600" />} titulo="Tudo em dia">
-                Nenhuma conta vencida, garantia vencendo ou termo pendente.
+                {ABAS_AGENDA.find((a) => a.id === abaAgenda)?.vazio}
               </Vazio>
             </div>
           ) : (
-            <ul className="divide-y divide-slate-100">
-              {atencao.map((a) => (
-                <li key={a.id} className="group relative flex cursor-pointer items-start gap-3 px-4 py-3 transition-colors hover:bg-slate-50">
-                  <span className={`semaforo semaforo-${a.tom} mt-2`} role="img" aria-label={ROTULO_TOM[a.tom]} />
-                  <div className="min-w-0 flex-1">
-                    {/* Botão que cobre a linha toda (os links dos itens ficam por cima) */}
-                    <button type="button" onClick={a.onClick} className="text-left font-semibold text-slate-900 after:absolute after:inset-0 after:content-['']">
-                      {a.texto}
+            <ul role="tabpanel" className="min-h-0 flex-1 divide-y divide-slate-100 overflow-y-auto">
+              {itensAba.map((i) => {
+                const Icone = ICONE_AGENDA[i.tipo];
+                return (
+                  <li key={i.id}>
+                    <button type="button" onClick={() => abrir(i)} title={i.rotulo} className="group flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-slate-50">
+                      <span
+                        className={`w-20 shrink-0 text-xs font-semibold ${i.tom === 'problema' ? 'text-red-600' : i.tom === 'atencao' ? 'text-amber-600' : 'text-slate-500'}`}
+                      >
+                        {quandoTexto(i)}
+                      </span>
+                      <Icone className="ico shrink-0 text-slate-400" aria-hidden="true" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-semibold text-slate-900">{i.titulo}</span>
+                        <span className="texto-aux block truncate">
+                          {i.rotulo}
+                          {i.detalhe ? ` · ${i.detalhe}` : ''}
+                        </span>
+                      </span>
+                      <ChevronRight className="ico-sm shrink-0 text-slate-400 group-hover:text-blue-700" aria-hidden="true" />
                     </button>
-                    {a.itens && a.itens.length > 0 ? (
-                      <p className="texto-aux relative z-10 flex flex-wrap gap-x-3 gap-y-1">
-                        {a.itens.slice(0, 4).map((i) => (
-                          <button key={i.id} type="button" onClick={i.abrir} className="link font-normal">
-                            {i.rotulo}
-                          </button>
-                        ))}
-                        {a.itens.length > 4 && <span>e mais {a.itens.length - 4}</span>}
-                      </p>
-                    ) : (
-                      a.detalhe && <p className="texto-aux truncate">{a.detalhe}</p>
-                    )}
-                  </div>
-                  <span className="texto-aux inline-flex shrink-0 items-center gap-1 self-center group-hover:text-blue-700">
-                    {a.acao}
-                    <ChevronRight className="ico-sm" aria-hidden="true" />
-                  </span>
-                </li>
-              ))}
+                  </li>
+                );
+              })}
             </ul>
           )}
         </section>
 
-        {/* Chamados recentes */}
-        <section className="cartao min-w-0" aria-labelledby="inicio-recentes">
+        {/* Fila de hoje: mesma altura da agenda, rola por dentro */}
+        <section className={`cartao flex min-w-0 flex-col ${ALTURA_LISTAS}`} aria-labelledby="inicio-recentes">
           <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-4 py-3">
             <h2 id="inicio-recentes" className="secao-titulo">
               Fila de hoje
@@ -330,7 +308,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onAbri
             </button>
           </div>
           {fila.length === 0 ? (
-            <div className="p-4">
+            <div className="flex flex-1 items-center justify-center p-4">
               <Vazio
                 titulo="Nenhum chamado em aberto"
                 acao={
@@ -343,7 +321,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onAbri
               />
             </div>
           ) : (
-            <ul className="divide-y divide-slate-100">
+            <ul className="min-h-0 flex-1 divide-y divide-slate-100 overflow-y-auto">
               {fila.map((t) => (
                 <li key={t.id}>
                   <button type="button" onClick={() => setSelectedTicketIdForDetail(t.id)} className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-slate-50">
@@ -364,7 +342,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onAbri
         </section>
       </div>
 
-      {/* Seção 49: médias e rankings e a lista completa de prazos abrem sob demanda (não repetem o topo) */}
+      {/* Médias e rankings abrem sob demanda (não repetem o topo) */}
       {isTI && (
         <details className="cartao group">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 [&::-webkit-details-marker]:hidden">
@@ -376,17 +354,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onAbri
           </div>
         </details>
       )}
-      <details id="vencimentos-prazos" className="cartao group scroll-mt-20" open={verVenc} onToggle={(e) => setVerVenc((e.target as HTMLDetailsElement).open)}>
-        <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 [&::-webkit-details-marker]:hidden">
-          <span className="secao-titulo">Todos os vencimentos e prazos</span>
-          <ChevronRight className="ico-sm transition group-open:rotate-90" aria-hidden="true" />
-        </summary>
-        {verVenc && (
-          <div className="border-t border-slate-200 p-2">
-            <VencimentosView noInicio />
-          </div>
-        )}
-      </details>
     </div>
   );
 };
