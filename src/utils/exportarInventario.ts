@@ -60,6 +60,7 @@ const n = (v: unknown) => (Number(v) > 0 ? Number(v) : undefined);
 export const COLUNAS_EQUIPAMENTO: Coluna<Asset>[] = [
   { chave: 'tag', rotulo: 'Patrimônio', nivel: 'basico', valor: (a) => a.tag },
   { chave: 'nome', rotulo: 'Nome', nivel: 'basico', valor: (a) => a.nome },
+  { chave: 'maquina', rotulo: 'Nome da máquina', nivel: 'basico', valor: (a) => a.customFields?.[CHAVE.nomeMaquina] || '' },
   { chave: 'categoria', rotulo: 'Categoria', nivel: 'basico', valor: (a) => rotuloCategoria(a.categoria) },
   { chave: 'tipo', rotulo: 'Tipo', nivel: 'basico', valor: (a) => a.customFields?.[CHAVE.tipo] || '' },
   { chave: 'marca', rotulo: 'Marca e modelo', nivel: 'basico', valor: (a) => [a.marca, a.modelo].filter(Boolean).join(' ') },

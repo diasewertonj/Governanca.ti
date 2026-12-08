@@ -876,6 +876,8 @@ export interface CompanySettings {
   /** 13.4b: falso quando o domínio foi sugerido pelo e-mail de quem assinou e ainda não foi confirmado */
   dominiosConfirmados?: boolean;
   padraoEmail?: PadraoEmail;
+  /** 08/12: padrão da tag de patrimônio (prefixo + dígitos) e séries próprias por tipo; vazio = segue a maior tag + 1 */
+  padraoTag?: { prefixo: string; digitos: number; porTipo?: { tipo: string; prefixo: string; digitos: number }[] } | null;
   /** Fase 10 C1: prazos por prioridade em minutos úteis (vazio = padrão) */
   sla?: Partial<Record<TicketPriority, { resposta?: number; solucao?: number }>>;
   textoTermoEntrega: string;

@@ -77,6 +77,33 @@ export function sugerirPecaSeguinte<T extends Pick<Asset, 'id' | 'tag' | 'nome' 
 }
 
 /** Gera as tags de um cadastro em sequência: ("#0101", 3) → ["#0101", "#0102", "#0103"] */
+/** 08/12: como numerar o kit teclado + mouse */
+export type NumeracaoKit = 'um' | 'mesmo' | 'pecas';
+export interface PecaKit {
+  tag: string;
+  peca: 'Kit teclado + mouse' | 'Teclado' | 'Mouse';
+  /** Tag da outra peça do mesmo kit (kit em duas peças) */
+  par?: string;
+}
+
+/**
+ * Tags dos kits a partir da tag inicial:
+ * um = 1 patrimônio por kit; mesmo = mesmo número com -T e -M; pecas = tags seguidas (teclado, mouse)
+ */
+export function tagsDoKit(inicial: string, kits: number, modo: NumeracaoKit): PecaKit[] | null {
+  if (modo === 'pecas') {
+    const t = tagsEmSequencia(inicial, 2 * kits);
+    return t && t.map((tag, i) => ({ tag, peca: i % 2 ? 'Mouse' : 'Teclado', par: t[i % 2 ? i - 1 : i + 1] }));
+  }
+  const bases = tagsEmSequencia(inicial, kits);
+  if (!bases) return null;
+  if (modo === 'um') return bases.map((tag) => ({ tag, peca: 'Kit teclado + mouse' }));
+  return bases.flatMap((b) => [
+    { tag: `${b}-T`, peca: 'Teclado' as const, par: `${b}-M` },
+    { tag: `${b}-M`, peca: 'Mouse' as const, par: `${b}-T` },
+  ]);
+}
+
 export function tagsEmSequencia(inicial: string, quantidade: number): string[] | null {
   if (!/\d/.test(inicial) || quantidade < 1) return null;
   const tags = [inicial];

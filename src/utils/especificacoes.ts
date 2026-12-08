@@ -102,7 +102,7 @@ export interface Especificacoes {
 }
 
 /** Onde cada parte fica em customFields */
-export const CHAVE: Record<keyof Especificacoes | 'serviceTag' | 'imei' | 'mac' | 'processador' | 'armazenamento', string> = {
+export const CHAVE: Record<keyof Especificacoes | 'serviceTag' | 'imei' | 'mac' | 'processador' | 'armazenamento' | 'nomeMaquina', string> = {
   tipo: 'tipoEquipamento',
   memoriaGb: 'memoriaRam',
   memoriaTipo: 'memoriaTipo',
@@ -116,7 +116,13 @@ export const CHAVE: Record<keyof Especificacoes | 'serviceTag' | 'imei' | 'mac' 
   serviceTag: 'serviceTag',
   imei: 'imei',
   mac: 'macAddress',
+  // 08/12: nome da máquina (hostname) de computador e servidor; amarrado à tag por padrão
+  nomeMaquina: 'nomeMaquina',
 };
+
+/** 08/12: computador e servidor têm nome da máquina (pelo tipo; sem tipo, pelo nome) */
+export const temNomeMaquina = (categoria: string, tipo = '', nome = '') =>
+  categoria === 'hardware' && /notebook|desktop|all-in-one|workstation|servidor|server|computador|mini ?pc/i.test(tipo || nome);
 
 /** Chaves que o formulário estruturado cuida (não aparecem de novo como campo personalizado) */
 export const CHAVES_ESTRUTURADAS = new Set(Object.values(CHAVE));
@@ -130,6 +136,7 @@ export const ROTULO_CHAVE: Record<string, string> = {
   serviceTag: 'Service Tag / código expresso',
   imei: 'IMEI',
   macAddress: 'Endereço MAC',
+  nomeMaquina: 'Nome da máquina',
   tela: 'Tela',
 };
 

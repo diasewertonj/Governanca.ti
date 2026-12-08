@@ -3,7 +3,7 @@ import { useApp } from '../../context/AppContext.tsx';
 import { IconeDado } from '../ui/iconesDado.ts';
 import { COR_ASSUNTO, TituloSecao } from '../ui/CartaoInfo.tsx';
 import type { Asset, AssetCategory } from '../../types/index.ts';
-import { Building2, Copy, Package, Plus, Laptop, Cpu, User, Receipt } from 'lucide-react';
+import { Building2, Copy, Package, Plus, Laptop, Cpu, User, Receipt, Link2 } from 'lucide-react';
 import { useRecursos } from '../../context/RecursosContext.tsx';
 import { Janela } from '../ui/Janela.tsx';
 import { Abas } from '../ui/Abas.tsx';
@@ -14,7 +14,7 @@ import { confirmarDescarte } from '../comum/BarraAlteracoes.tsx';
 import { useRegistrarPendencias } from '../../hooks/usePendencias.ts';
 import { TIPOS_ARQUIVO_ACEITOS, validarArquivo } from '../../services/supabaseDb.ts';
 import { isoLocal } from '../../utils/formatters.ts';
-import { erroDuplicadoAtivo, proximaTag } from '../../utils/patrimonio.ts';
+import { erroDuplicadoAtivo, padraoValido, proximaTag, tagsPeloPadrao } from '../../utils/patrimonio.ts';
 import { MASCARAS, aplicarMascara, soDigitos } from '../../utils/mascaras.ts';
 import {
   CHAVE,
@@ -33,6 +33,7 @@ import {
   fabricantesDaCategoria,
   garantiaSugerida,
   serieOpcional,
+  temNomeMaquina,
   soSugerido,
   gravarEspecificacoes,
   lerEspecificacoes,
@@ -40,7 +41,7 @@ import {
   type Especificacoes,
 } from '../../utils/especificacoes.ts';
 import { avisoSegundoAtivo, classeDoAtivo, exigeTermo } from '../../utils/inventario.ts';
-import { tagsEmSequencia } from '../../utils/perifericos.ts';
+import { tagsDoKit, tagsEmSequencia, type NumeracaoKit } from '../../utils/perifericos.ts';
 import { FornecedorFormModal } from '../fornecedores/FornecedorFormModal.tsx';
 import { CAMPOS_POR_CHAVE, CATEGORIAS_ATIVO, camposDoTipo, infoCategoria, rotuloCategoria, temMacDoTipo } from '../../utils/categoriasAtivo.ts';
 import { CampoTecnicoForm } from './CampoTecnicoForm.tsx';
@@ -63,7 +64,21 @@ interface NewAssetModalProps {
 
 /** Um ativo, vários iguais com tags em sequência, ou kit teclado + mouse (duas peças, tags seguidas) */
 type ModoLote = 'um' | 'varios' | 'kit';
-const PECAS_KIT = ['Teclado', 'Mouse'];
+// 08/12: como numerar o kit (a última escolha fica lembrada neste navegador)
+const CHAVE_NUMERACAO_KIT = 'nexus.numeracaoKit';
+const OPCOES_KIT: [NumeracaoKit, string, string][] = [
+  ['um', 'Um só', 'o kit é 1 ativo'],
+  ['mesmo', 'Mesmo número', 'peças com -T e -M'],
+  ['pecas', 'Um por peça', 'tags seguidas'],
+];
+const numeracaoKitSalva = (): NumeracaoKit => {
+  try {
+    const v = localStorage.getItem(CHAVE_NUMERACAO_KIT);
+    return v === 'um' || v === 'mesmo' ? v : 'pecas';
+  } catch {
+    return 'pecas';
+  }
+};
 const MAX_LOTE = 50;
 
 /** Campos técnicos do tipo que já estão no ativo (para editar) */
@@ -82,7 +97,7 @@ const ABAS_ATIVO: [AbaAtivo, string][] = [
 /** Duplicar: mantém o que é do lote e limpa o que é único de cada aparelho */
 function copiaDoLote(a: Asset): Partial<Asset> {
   const cf = { ...(a.customFields || {}) };
-  for (const k of [CHAVE.serviceTag, CHAVE.imei, CHAVE.mac]) delete cf[k];
+  for (const k of [CHAVE.serviceTag, CHAVE.imei, CHAVE.mac, CHAVE.nomeMaquina]) delete cf[k];
   return {
     nome: a.nome,
     categoria: a.categoria,
@@ -129,7 +144,9 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
   const [abasComErro, setAbasComErro] = useState<AbaAtivo[]>([]);
 
   // Lote 1: próxima tag = maior número já usado + 1 (não repete tag existente)
-  const [tag, setTag] = useState(() => origem.tag ?? proximaTag(assets));
+  // 08/12: com padrão da empresa, a tag segue a série do tipo até a pessoa editar
+  const [tagManual, setTag] = useState<string | null>(() => origem.tag ?? null);
+  const [tagAntiga] = useState(() => proximaTag(assets));
   const [categoria, setCategoria] = useState<AssetCategory>(origem.categoria ?? (loteInicial === 'kit' ? 'periferico' : 'hardware'));
   const [marca, setMarca] = useState(origem.marca ?? '');
   const [modelo, setModelo] = useState(origem.modelo ?? '');
@@ -174,8 +191,19 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
   const qtd = Math.min(MAX_LOTE, Math.max(1, Math.round(Number(qtdLote) || 1)));
   const modoLote: ModoLote = ativo ? 'um' : ehTipoKit(espec.tipo || '') ? 'kit' : qtd > 1 ? 'varios' : 'um';
   const emLote = modoLote !== 'um';
-  const nLote = modoLote === 'kit' ? 2 * qtd : qtd;
-  const tagsLote = emLote ? tagsEmSequencia(tag.trim(), nLote) : null;
+  const padraoTag = padraoValido(settings.padraoTag) ? settings.padraoTag : null;
+  const tag = tagManual ?? (padraoTag ? tagsPeloPadrao(assets, padraoTag, espec.tipo || '', 1)[0] : tagAntiga);
+  const [numeracaoKit, setNumeracaoKitEstado] = useState<NumeracaoKit>(numeracaoKitSalva);
+  const setNumeracaoKit = (v: NumeracaoKit) => {
+    setNumeracaoKitEstado(v);
+    try {
+      localStorage.setItem(CHAVE_NUMERACAO_KIT, v);
+    } catch {
+      /* sem armazenamento: vale só nesta tela */
+    }
+  };
+  const pecasKit = modoLote === 'kit' ? tagsDoKit(tag.trim(), qtd, numeracaoKit) : null;
+  const tagsLote = !emLote ? null : modoLote === 'kit' ? pecasKit?.map((p) => p.tag) ?? null : tagsEmSequencia(tag.trim(), qtd);
   const mudarEspec = (k: keyof Especificacoes, v: string) => setEspec((e) => ({ ...e, [k]: v || undefined }));
   // Linha digitada sem fabricante ("Core i7", "M3"): o fabricante vem junto
   const mudarLinhaCpu = (v: string) =>
@@ -201,6 +229,12 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
     return n !== '' && n !== sugerido;
   });
   const nome = nomeEditado ? nomeManual : sugestao;
+
+  // 08/12: nome da máquina (computador e servidor): amarrado à tag até a pessoa escolher outro
+  const comNomeMaquina = temNomeMaquina(categoria, espec.tipo, nome);
+  const [nomeMaquinaLivre, setNomeMaquinaLivre] = useState(() => Boolean(cfOrigem[CHAVE.nomeMaquina] && cfOrigem[CHAVE.nomeMaquina] !== origem.tag));
+  const [nomeMaquinaTexto, setNomeMaquinaTexto] = useState(cfOrigem[CHAVE.nomeMaquina] ?? '');
+  const nomeMaquina = nomeMaquinaLivre && !emLote ? nomeMaquinaTexto : tag.trim();
 
   // Dados fiscais
   const [numeroNF, setNumeroNF] = useState(fiscalAtual?.numeroNF ?? '');
@@ -309,7 +343,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
   const linhasCpu = CPU_LINHAS[espec.cpuFabricante || ''] || Object.values(CPU_LINHAS).flat();
 
   // Aviso ao fechar com alterações não salvas
-  const valores = JSON.stringify([tag, nome, categoria, marca, modelo, serialNumber, serviceTag, imei, mac, espec,
+  const valores = JSON.stringify([tag, nome, categoria, marca, modelo, serialNumber, serviceTag, nomeMaquina, imei, mac, espec,
     localizacaoFisica, setorId, custodianteId, usoGeral, unidadeId, guardado, tecnicos, numeroNF, chaveNfe, valorCompra, fornecedorId, fornecedor, dataAquisicao,
     dataGarantia, suporteContato, sistemaOperacional, bitlockerKey, customFields, observacoes]);
   const [valoresIniciais] = useState(valores);
@@ -338,6 +372,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
       else delete cf[chave];
     };
     por(CHAVE.serviceTag, serviceTag);
+    por(CHAVE.nomeMaquina, comNomeMaquina ? nomeMaquina : '');
     // IMEI: só os dígitos quando a máscara entendeu; texto diferente fica como foi digitado
     if (temImei) por(CHAVE.imei, MASCARAS.imei.aceita.test(imei) ? soDigitos(imei) : imei);
     if (temMac) por(CHAVE.mac, mac);
@@ -363,7 +398,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
     // Campos obrigatórios por etapa (etapas ocultas não bloqueiam o envio do navegador)
     const faltas: AbaAtivo[] = [];
     // Em lote, o número de série vem de cada linha e o kit dá nome às peças
-    if ((modoLote !== 'kit' && !nome.trim()) || !tag.trim() || !marca.trim() || (!emLote && !semSerieObrig && !serialNumber.trim())) faltas.push('ident');
+    if ((modoLote !== 'kit' && !nome.trim()) || !tag.trim() || (comNomeMaquina && !nomeMaquina.trim()) || !marca.trim() || (!emLote && !semSerieObrig && !serialNumber.trim())) faltas.push('ident');
     if (usoGeral && !localizacaoFisica.trim()) faltas.push('custodia');
     if (faltas.length) {
       setAbasComErro(faltas);
@@ -467,7 +502,8 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
       setSalvando(true);
       const criados: Asset[] = [];
       for (let i = 0; i < tagsLote.length; i++) {
-        const nomeUnidade = modoLote === 'kit' ? [PECAS_KIT[i % 2], marca.trim(), modelo.trim()].filter(Boolean).join(' ') : nome.trim();
+        const peca = pecasKit?.[i];
+        const nomeUnidade = peca ? [peca.peca, marca.trim(), modelo.trim()].filter(Boolean).join(' ') : nome.trim();
         const { item: criado, erro } = await cadastrarAtivo({
           tag: tagsLote[i],
           nome: nomeUnidade,
@@ -480,8 +516,9 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
           ...camposUsoGeral,
           status: usoGeral ? statusUsoGeral : 'disponivel',
           fiscal,
-          customFields: cfFinal,
-          observacoes: [observacoes.trim(), modoLote === 'kit' ? `Kit com ${tagsLote[i - (i % 2)]} e ${tagsLote[i - (i % 2) + 1]}` : ''].filter(Boolean).join(' — ') || undefined,
+          // Computador em sequência: o nome da máquina de cada unidade é a própria tag
+          customFields: comNomeMaquina ? { ...cfFinal, [CHAVE.nomeMaquina]: tagsLote[i] } : cfFinal,
+          observacoes: [observacoes.trim(), peca?.par ? `Kit com ${peca.peca === 'Teclado' ? ` e ${peca.par}` : ` e ${tagsLote[i]}`}` : ''].filter(Boolean).join(' — ') || undefined,
           fornecedorId: fornecedorId || undefined,
           historicoCustodia: [],
           historicoManutencao: [],
@@ -725,7 +762,41 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
                 <div>
                   <label htmlFor="ativo-tag" className="rotulo">{emLote ? 'Tag inicial *' : 'Patrimônio (tag) *'}</label>
                   <input id="ativo-tag" type="text" value={tag} onChange={(e) => setTag(e.target.value)} className="campo font-mono font-semibold" />
+                  {padraoTag && tagManual === null && !ativo && <p className="ajuda">Pelo padrão da empresa (Configurações › Patrimônio).</p>}
                 </div>
+                {comNomeMaquina && !emLote && (
+                  <div>
+                    <label htmlFor="ativo-maquina" className="rotulo">Nome da máquina *</label>
+                    {nomeMaquinaLivre ? (
+                      <input
+                        id="ativo-maquina"
+                        type="text"
+                        value={nomeMaquinaTexto}
+                        onChange={(e) => setNomeMaquinaTexto(e.target.value.toUpperCase())}
+                        placeholder="Ex.: ACME-NB-0024"
+                        className="campo font-mono"
+                      />
+                    ) : (
+                      <div className="relative">
+                        <input id="ativo-maquina" type="text" value={tag} readOnly aria-describedby="ativo-maquina-ajuda" className="campo bg-slate-50 pr-8 font-mono text-slate-600" />
+                        <Link2 className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-blue-600" aria-hidden="true" />
+                      </div>
+                    )}
+                    <p id="ativo-maquina-ajuda" className="ajuda">
+                      {nomeMaquinaLivre ? 'Nome próprio da máquina. ' : 'Amarrado à tag: muda junto com ela. '}
+                      <button
+                        type="button"
+                        className="link"
+                        onClick={() => {
+                          if (!nomeMaquinaLivre && !nomeMaquinaTexto.trim()) setNomeMaquinaTexto(tag.trim());
+                          setNomeMaquinaLivre(!nomeMaquinaLivre);
+                        }}
+                      >
+                        {nomeMaquinaLivre ? 'Amarrar à tag' : 'Usar outro nome'}
+                      </button>
+                    </p>
+                  </div>
+                )}
                 {!emLote && (
                   <div>
                     <label htmlFor="ativo-serie" className="rotulo"><IconeDado rotulo="Número de série" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Número de série{semSerieObrig ? ' (opcional)' : ' *'}</label>
@@ -742,9 +813,32 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
                   <div className="col-span-full rounded-lg border border-slate-200 p-3">
                     {emLote && (
                       <>
+                        {modoLote === 'kit' && (
+                          <fieldset>
+                            <legend className="rotulo">Patrimônio do kit</legend>
+                            <div className="grid grid-cols-3 gap-2">
+                              {OPCOES_KIT.map(([v, titulo, sub]) => (
+                                <button
+                                  key={v}
+                                  type="button"
+                                  aria-pressed={numeracaoKit === v}
+                                  onClick={() => setNumeracaoKit(v)}
+                                  className={`rounded-lg border px-2.5 py-1.5 text-left text-sm ${numeracaoKit === v ? 'border-blue-600 bg-blue-50 text-blue-900' : 'border-slate-200 hover:bg-slate-50'}`}
+                                >
+                                  <strong className="block">{titulo}</strong>
+                                  <span className="texto-aux">{sub}</span>
+                                </button>
+                              ))}
+                            </div>
+                          </fieldset>
+                        )}
                         <p className="ajuda mt-2">
                           {modoLote === 'kit'
-                            ? 'Duas peças com tags seguidas, mesma marca, modelo, nota e valor. Cada uma vira um ativo com seu número.'
+                            ? numeracaoKit === 'um'
+                              ? 'Cada kit vira um ativo só, com um patrimônio. Mesma marca, modelo, nota e valor.'
+                              : numeracaoKit === 'mesmo'
+                                ? 'Teclado e mouse ganham o mesmo número com -T e -M. Cada peça vira um ativo.'
+                                : 'Duas peças com tags seguidas, mesma marca, modelo, nota e valor. Cada uma vira um ativo com seu número.'
                             : 'Mesmo nome, marca, modelo, nota e valor; a tag segue em sequência a partir da tag inicial.'}{' '}
                           Tudo entra no estoque (disponível).
                         </p>
@@ -754,7 +848,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
                               <div key={i} className="flex items-center gap-2">
                                 <span className="w-36 shrink-0 truncate text-sm">
                                   <strong className="font-mono">{t}</strong>
-                                  {modoLote === 'kit' ? ` · ${PECAS_KIT[i % 2]}` : ''}
+                                  {pecasKit?.[i] ? ` · ${pecasKit[i].peca === 'Kit teclado + mouse' ? 'Kit' : pecasKit[i].peca}` : ''}
                                 </span>
                                 <input
                                   aria-label={`Número de série de ${t}`}

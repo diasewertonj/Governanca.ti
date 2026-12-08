@@ -41,6 +41,46 @@ export function proximasTagsDoTipo(ativos: { tag: string; tipo: string }[], quan
   return Array.from({ length: Math.max(0, quantidade) }, (_, i) => `${comum}${String(maior + 1 + i).padStart(3, '0')}`);
 }
 
+/** 08/12: padrão da tag da empresa (prefixo + dígitos) e, se quiser, séries próprias por tipo */
+export interface RegraTag {
+  prefixo: string;
+  digitos: number;
+}
+export interface PadraoTag extends RegraTag {
+  porTipo?: (RegraTag & { tipo: string })[];
+}
+
+const semAcento = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
+
+/** Regra que vale para o tipo: a série própria do tipo ou o padrão geral */
+export function regraDoTipo(padrao: PadraoTag, tipo = ''): RegraTag {
+  const r = tipo ? padrao.porTipo?.find((p) => semAcento(p.tipo) === semAcento(tipo)) : undefined;
+  return { prefixo: (r ?? padrao).prefixo, digitos: Math.min(8, Math.max(1, Number((r ?? padrao).digitos) || 4)) };
+}
+
+/** Exemplo de tag da regra (ex.: "NB-0001") */
+export const exemploTag = (r: RegraTag, n = 1) => `${r.prefixo}${String(n).padStart(Math.max(1, r.digitos || 4), '0')}`;
+
+/**
+ * Próximas tags pelo padrão da empresa: o número continua do maior já usado com o mesmo
+ * prefixo (sem repetir) e ganha os dígitos da regra. Tags com sufixo (-T, -M do kit) contam pelo número.
+ */
+export function tagsPeloPadrao(ativos: Pick<Asset, 'tag'>[], padrao: PadraoTag, tipo: string, quantidade: number): string[] {
+  const { prefixo, digitos } = regraDoTipo(padrao, tipo);
+  const p = prefixo.trim().toLowerCase();
+  let maior = 0;
+  for (const a of ativos) {
+    const t = (a.tag || '').trim().toLowerCase();
+    if (!t.startsWith(p)) continue;
+    const m = /^(\d+)(?:-[a-z])?$/.exec(t.slice(p.length));
+    if (m) maior = Math.max(maior, Number(m[1]));
+  }
+  return Array.from({ length: Math.max(0, quantidade) }, (_, i) => `${prefixo.trim()}${String(maior + 1 + i).padStart(digitos, '0')}`);
+}
+
+/** Padrão configurado e válido (com prefixo); senão segue a regra antiga (maior tag + 1) */
+export const padraoValido = (p?: PadraoTag | null): p is PadraoTag => Boolean(p && p.prefixo?.trim());
+
 /** N tags seguidas a partir da próxima livre (recebimento de pedido com várias unidades) */
 export function proximasTags(ativos: Pick<Asset, 'tag'>[], quantidade: number, prefixoPadrao = '#PAT-'): string[] {
   let maior = 0;
