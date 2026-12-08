@@ -4,12 +4,13 @@
  * empresas), os setores e, para o responsável pela conta, as empresas da conta e a equipe.
  * Papéis e situação dos setores ficam em rascunho até "Salvar alterações".
  */
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Building2, Copy, Headset, KeyRound, MapPin, Plus, ShieldCheck, ShoppingCart, Trash2, User, Users, type LucideIcon } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import type { Employee, UserRole } from '../../types/index.ts';
 import { ehColaboradorDaEmpresa } from '../../types/index.ts';
-import { DESCRICAO_PAPEL, PAPEIS, RESPONSAVEL_CONTA, ROTULO_PAPEL } from '../../utils/papeis.ts';
+import { DESCRICAO_PAPEL, NIVEL_DONO, NIVEL_PAPEL, PAPEIS, RESPONSAVEL_CONTA, ROTULO_PAPEL, papeisQueDou } from '../../utils/papeis.ts';
+import { usuariosDaEmpresa, type UsuarioDaEmpresa } from '../../services/empresasDb.ts';
 import { BarraAlteracoes } from '../comum/BarraAlteracoes.tsx';
 import { useRegistrarPendencias } from '../../hooks/usePendencias.ts';
 import { confirmar } from '../ui/dialogo.tsx';
@@ -60,6 +61,17 @@ export const PessoasAcessosView: React.FC<{ abaInicial?: string }> = ({ abaInici
     empresas,
   } = useApp();
   const ehAdmin = currentRole === 'ti_admin';
+  // 08/12: marcas (dono, prestador, várias empresas) e o que dá para fazer com cada pessoa (regra do banco)
+  const meuNivel = souAdminDaConta ? NIVEL_DONO : NIVEL_PAPEL[currentRole] || 1;
+  const [marcas, setMarcas] = useState<Record<string, UsuarioDaEmpresa>>({});
+  const chaveEquipe = employees.map((e) => `${e.id}:${e.role}:${e.temLogin ? 1 : 0}:${e.status}`).join('|');
+  useEffect(() => {
+    let vivo = true;
+    void usuariosDaEmpresa().then((m) => vivo && setMarcas(m));
+    return () => {
+      vivo = false;
+    };
+  }, [chaveEquipe]);
 
   // Usuários e setores: Administrador da T.I.; empresas e equipe: responsável pela conta
   const abasVisiveis: { id: Aba; rotulo: string }[] = [
@@ -331,6 +343,10 @@ export const PessoasAcessosView: React.FC<{ abaInicial?: string }> = ({ abaInici
                   usuarios.map((emp) => {
                     const atual = papelAtual(emp);
                     const pendente = papeisPendentes[emp.id];
+                    const marca = marcas[emp.id];
+                    // Sem a regra do banco carregada, a tela segue o perfil (o banco barra o resto)
+                    const podeAlterar = marca ? marca.podeAlterar : NIVEL_PAPEL[atual] < meuNivel;
+                    const travaSenha = emp.temLogin ? marca?.motivoSenha : undefined;
                     return (
                       <tr key={emp.id} className={pendente ? 'bg-amber-50' : ''}>
                         <td data-label="Pessoa">
@@ -338,7 +354,13 @@ export const PessoasAcessosView: React.FC<{ abaInicial?: string }> = ({ abaInici
                             <span className="block font-semibold">{emp.nome}</span>
                           </button>
                           <span className="texto-aux block break-all">{emp.email}</span>
-                          {!ehColaboradorDaEmpresa(emp) && <span className="selo selo-neutro mt-1">Usuário externo</span>}
+                          <span className="mt-1 flex flex-wrap gap-1">
+                            {marca?.ehDono && <span className="selo selo-info">Dono da conta</span>}
+                            {!ehColaboradorDaEmpresa(emp) && (
+                              <span className="selo selo-neutro">{marca?.origem ? `Prestador · ${marca.origem}` : 'Usuário externo'}</span>
+                            )}
+                            {(marca?.empresas ?? 0) > 1 && <span className="selo selo-neutro">Entra em {marca?.empresas} empresas</span>}
+                          </span>
                         </td>
                         <td data-label="Setor / cargo">
                           <span className="block text-slate-800">{emp.cargo || 'Sem cargo'}</span>
@@ -347,15 +369,26 @@ export const PessoasAcessosView: React.FC<{ abaInicial?: string }> = ({ abaInici
                         <td data-label="Acesso ao Nexus" className="whitespace-nowrap">
                           <span className="inline-flex flex-wrap items-center gap-2">
                             <span className={`selo ${emp.temLogin ? 'selo-ok' : 'selo-neutro'}`}>{emp.temLogin ? 'Tem login' : 'Sem login'}</span>
-                            <button type="button" onClick={() => void criarOuRedefinir(emp)} disabled={!!gerandoPara} className="btn btn-sm btn-secundario">
-                              <KeyRound />
-                              {gerandoPara === emp.id ? 'Gerando…' : emp.temLogin ? 'Nova senha provisória' : 'Criar acesso'}
-                            </button>
+                            {travaSenha ? (
+                              <span className="texto-aux max-w-[16rem] whitespace-normal">{travaSenha}</span>
+                            ) : (
+                              <button type="button" onClick={() => void criarOuRedefinir(emp)} disabled={!!gerandoPara} className="btn btn-sm btn-secundario">
+                                <KeyRound />
+                                {gerandoPara === emp.id ? 'Gerando…' : emp.temLogin ? 'Nova senha provisória' : 'Criar acesso'}
+                              </button>
+                            )}
                           </span>
                         </td>
                         <td data-label="Perfil de acesso" className="num whitespace-nowrap">
-                          <select value={pendente ?? atual} onChange={(e) => alterarPapel(emp, e.target.value as UserRole)} aria-label={`Perfil de acesso de ${emp.nome}`} className="campo campo-sm">
-                            {PAPEIS.map((p) => (
+                          <select
+                            value={pendente ?? atual}
+                            onChange={(e) => alterarPapel(emp, e.target.value as UserRole)}
+                            aria-label={`Perfil de acesso de ${emp.nome}`}
+                            disabled={!podeAlterar}
+                            title={podeAlterar ? undefined : 'Só quem está acima desta pessoa muda o perfil dela'}
+                            className="campo campo-sm"
+                          >
+                            {papeisQueDou(meuNivel, atual).map((p) => (
                               <option key={p} value={p}>
                                 {ROTULO_PAPEL[p]}
                               </option>

@@ -151,6 +151,31 @@ export async function acessosDaPessoa(colaboradorId: string): Promise<AcessoEmpr
   return (linhas || []).map((a) => ({ empresaId: a.empresa_id, empresaNome: a.empresa_nome, papel: a.papel, propria: a.propria }));
 }
 
+/** 08/12: marcas e permissões de cada usuário da empresa atual (dono, prestador, quantas empresas) */
+export interface UsuarioDaEmpresa {
+  ehDono: boolean;
+  /** Empresa de origem de quem entra como prestador */
+  origem?: string;
+  empresas: number;
+  podeAlterar: boolean;
+  /** Por que não dá para gerar senha provisória (vazio = pode) */
+  motivoSenha?: string;
+}
+
+export async function usuariosDaEmpresa(): Promise<Record<string, UsuarioDaEmpresa>> {
+  if (!supabase) return {};
+  const { data, error } = await supabase.rpc('usuarios_da_empresa' as never);
+  // Antes do SQL (ou sem permissão): sem marcas; o banco continua barrando o que não pode
+  if (error || !data) return {};
+  const linhas = data as { colaborador_id: string; eh_dono: boolean; origem: string | null; empresas: number; pode_alterar: boolean; motivo_senha: string | null }[];
+  return Object.fromEntries(
+    linhas.map((l) => [
+      l.colaborador_id,
+      { ehDono: l.eh_dono, origem: l.origem || undefined, empresas: l.empresas || 0, podeAlterar: l.pode_alterar, motivoSenha: l.motivo_senha || undefined },
+    ])
+  );
+}
+
 export const concederAcessoDb = (colaboradorId: string, empresaId: string, papel: UserRole) =>
   chamar<void>('conceder_acesso', { p_colaborador: colaboradorId, p_empresa: empresaId, p_papel: papel });
 
