@@ -59,7 +59,6 @@ import {
   ROTULO_SITUACAO,
   SELO_SITUACAO,
   contasParecidas,
-  definirAdminContaPlataforma,
   dominioSugerido,
   empresasDoLoginPlataforma,
   operarLoginAdmin,
@@ -663,7 +662,7 @@ const FichaDaConta: React.FC<{
   });
   const [plano, setPlano] = useState('');
   const [senha, setSenha] = useState<{ email: string; senha: string } | null>(null);
-  const [assumindo, setAssumindo] = useState<EmpresaDaFicha | null>(null);
+  const [trocandoAssinante, setTrocandoAssinante] = useState(false);
   // Ficha no modelo mesclado (07/12): resumo e pendências no topo, assuntos em abas, cadastro em janela
   const [aba, setAba] = useState<'empresas' | 'cobranca' | 'historico'>('empresas');
   const [editandoCad, setEditandoCad] = useState(false);
@@ -846,14 +845,19 @@ const FichaDaConta: React.FC<{
     });
     if (novo) void fazer(() => operarLoginAdmin(a.colaborador_id, 'email', novo), 'E-mail trocado.');
   };
-  const responsavel = (a: Admin) =>
-    void fazer(
-      () => definirAdminContaPlataforma(a.colaborador_id, !a.responsavel),
-      a.responsavel ? `${a.nome} deixou de ser responsável pela conta.` : `${a.nome} agora é responsável pela conta.`
-    );
 
   const interna = f?.origem === 'interno';
-  const semAdminLista = (f?.empresas || []).filter((e) => e.situacao === 'ativa' && e.administradores.length === 0);
+  // 08/12: a plataforma só fala com o assinante (responsável pela conta). Quem administra cada
+  // empresa é assunto do cliente, em Pessoas e acessos. Uma pessoa só, mesmo com ficha em várias empresas.
+  const empresasOrdem = arvore.principal ? [arvore.principal, ...arvore.gerenciadas] : f?.empresas || [];
+  const assinantes: Admin[] = [];
+  for (const a of empresasOrdem.flatMap((e) => e.administradores).filter((x) => x.responsavel)) {
+    const i = assinantes.findIndex((x) => x.email.toLowerCase() === a.email.toLowerCase());
+    if (i < 0) assinantes.push(a);
+    else if (assinantes[i].perfil_acesso && !a.perfil_acesso) assinantes[i] = a;
+  }
+  const empresaDoAssinante = arvore.principal || empresasOrdem.find((e) => e.situacao === 'ativa') || empresasOrdem[0];
+  const semAssinante = !!f && !interna && assinantes.length === 0 && !!empresaDoAssinante;
   const diasTeste = f?.situacao === 'teste' && f.teste_ate ? diasAte(f.teste_ate) : undefined;
   return (
     <>
@@ -919,18 +923,18 @@ const FichaDaConta: React.FC<{
             ))}
 
             {/* Pendente (modelo B): o que espera o dono, com o botão que resolve */}
-            {(semAdminLista.length > 0 || (diasTeste !== undefined && diasTeste <= 7)) && (
+            {(semAssinante || (diasTeste !== undefined && diasTeste <= 7)) && (
               <div role="status" className="space-y-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900">
                 <p className="font-semibold">Pendente</p>
-                {semAdminLista.map((e) => (
-                  <p key={e.id} className="flex flex-wrap items-center gap-2">
+                {semAssinante && (
+                  <p className="flex flex-wrap items-center gap-2">
                     <AlertTriangle className="ico-sm shrink-0" aria-hidden="true" />
-                    <span className="flex-1">{e.nome} está sem administrador.</span>
-                    <button type="button" disabled={ocupado} onClick={() => setAssumindo(e)} className="btn btn-sm btn-primario">
-                      <UserPlus /> Escolher quem assume
+                    <span className="flex-1">A conta está sem assinante.</span>
+                    <button type="button" disabled={ocupado} onClick={() => setTrocandoAssinante(true)} className="btn btn-sm btn-primario">
+                      <UserPlus /> Escolher o assinante
                     </button>
                   </p>
-                ))}
+                )}
                 {diasTeste !== undefined && diasTeste <= 7 && (
                   <p className="flex flex-wrap items-center gap-2">
                     <CalendarPlus className="ico-sm shrink-0" aria-hidden="true" />
@@ -1017,6 +1021,47 @@ const FichaDaConta: React.FC<{
               <p className="texto-aux">
                 {f.uso_empresas} {f.uso_empresas === 1 ? 'empresa ativa' : 'empresas ativas'} · {f.uso_usuarios} {f.uso_usuarios === 1 ? 'usuário' : 'usuários'} com login
               </p>
+            )}
+
+            {/* 08/12: o assinante, único contato da plataforma com a conta */}
+            {assinantes.length > 0 && (
+              <section className="cartao space-y-2 p-4">
+                <h3 className="secao-titulo">Assinante</h3>
+                <ul className="divide-y divide-slate-100">
+                  {assinantes.map((a) => (
+                    <li key={a.colaborador_id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                      <span className="min-w-0">
+                        <span className="font-semibold text-slate-900">{a.nome}</span> <span className="texto-aux">{a.email}</span>
+                        {a.bloqueado && <span className="selo selo-problema ml-1">Login bloqueado</span>}
+                        <span className="texto-aux block">
+                          {a.tem_login || a.perfil_acesso ? (a.ultimo_acesso ? `Último acesso ${formatDateTime(a.ultimo_acesso)}` : 'Ainda não entrou') : 'Sem login'}
+                        </span>
+                      </span>
+                      <span className="flex items-center gap-1">
+                        {!a.perfil_acesso && (
+                          <button type="button" disabled={ocupado} onClick={() => gerarLogin(a.colaborador_id)} className="btn btn-sm btn-secundario">
+                            <KeyRound /> {a.tem_login ? 'Nova senha provisória' : 'Criar acesso'}
+                          </button>
+                        )}
+                        <MenuAcoes
+                          acoes={[
+                            { rotulo: 'Enviar link de senha', icone: <Mail />, onClick: () => void enviarLink(a), oculto: a.perfil_acesso || !a.tem_login },
+                            {
+                              rotulo: a.bloqueado ? 'Desbloquear o login' : 'Bloquear o login',
+                              icone: a.bloqueado ? <ShieldCheck /> : <Ban />,
+                              onClick: () => void bloquear(a),
+                              oculto: a.perfil_acesso || !a.tem_login,
+                              perigo: !a.bloqueado,
+                            },
+                            { rotulo: 'Trocar e-mail', icone: <AtSign />, onClick: () => void trocarEmail(a), oculto: a.perfil_acesso },
+                            { rotulo: 'Trocar o assinante', icone: <UserPlus />, onClick: () => setTrocandoAssinante(true), oculto: !empresaDoAssinante },
+                          ]}
+                        />
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
             )}
 
             {/* Assuntos em abas (modelo A) */}
@@ -1164,117 +1209,44 @@ const FichaDaConta: React.FC<{
 
             {aba === 'empresas' && (
               <>
-            {/* Empresas e administradores */}
+            {/* Empresas da conta (08/12: sem a lista de pessoas; quem cuida delas é o assinante) */}
             <section className="cartao space-y-3 p-4">
               <div className="flex items-center justify-between gap-2">
-                <h3 className="secao-titulo">Empresas e administradores</h3>
+                <h3 className="secao-titulo">Empresas</h3>
                 <button type="button" disabled={ocupado} onClick={() => void novaEmpresa()} className="btn btn-sm btn-secundario">
                   <Plus /> Nova empresa
                 </button>
               </div>
-              {(arvore.principal ? [arvore.principal, ...arvore.gerenciadas] : f.empresas).map((e) => {
+              {empresasOrdem.map((e) => {
                 const ativa = e.situacao === 'ativa';
-                const semAdmin = e.administradores.length === 0;
                 const gerenciada = !!arvore.principal && !e.principal;
                 return (
                   <React.Fragment key={e.id}>
                   {arvore.principal && e === arvore.gerenciadas[0] && <p className="texto-aux pt-1">Gerenciadas por {arvore.principal.nome}</p>}
-                  <div className={`rounded-lg border p-3 ${gerenciada ? 'ml-4' : ''} ${ativa && semAdmin ? 'border-amber-300 bg-amber-50' : 'border-slate-200'} ${ativa ? '' : 'opacity-60'}`}>
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span>
-                        <span className="font-semibold text-slate-900">{e.nome}</span>
-                        {arvore.principal && <span className={`selo ml-1 ${e.principal ? 'selo-info' : 'selo-neutro'}`}>{e.principal ? 'Principal' : 'Gerenciada'}</span>}
-                        {!ativa && <span className="selo selo-neutro ml-1">Desativada</span>}
-                        <span className="texto-aux block">
-                          {e.assentos} {e.assentos === 1 ? 'assento' : 'assentos'} · {e.usuarios} {e.usuarios === 1 ? 'usuário' : 'usuários'} com login · {e.ativos} ativos · criada
-                          em {formatDate(e.criada_em)}
-                        </span>
+                  <div className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 p-3 ${gerenciada ? 'ml-4' : ''} ${ativa ? '' : 'opacity-60'}`}>
+                    <span>
+                      <span className="font-semibold text-slate-900">{e.nome}</span>
+                      {arvore.principal && <span className={`selo ml-1 ${e.principal ? 'selo-info' : 'selo-neutro'}`}>{e.principal ? 'Principal' : 'Gerenciada'}</span>}
+                      {!ativa && <span className="selo selo-neutro ml-1">Desativada</span>}
+                      <span className="texto-aux block">
+                        {e.assentos} {e.assentos === 1 ? 'assento' : 'assentos'} · {e.usuarios} {e.usuarios === 1 ? 'usuário' : 'usuários'} com login · {e.ativos} ativos · criada
+                        em {formatDate(e.criada_em)}
                       </span>
-                      <span className="flex flex-wrap items-center gap-1">
-                        {ativa && (
-                          <button type="button" disabled={ocupado} onClick={() => setAssumindo(e)} className={`btn btn-sm ${semAdmin ? 'btn-primario' : 'btn-secundario'}`}>
-                            <UserPlus /> {semAdmin ? 'Escolher quem assume' : 'Adicionar administrador'}
-                          </button>
-                        )}
-                        {gerenciada && (
-                          <MenuAcoes
-                            acoes={[
-                              { rotulo: 'Desativar empresa (saiu do contrato)', icone: <Power />, onClick: () => void desativarEmpresa(e), oculto: !ativa, perigo: true },
-                              { rotulo: 'Reativar empresa', icone: <Power />, onClick: () => void reativarEmpresa(e), oculto: ativa },
-                              { rotulo: 'Separar em conta própria', icone: <LogOut />, onClick: () => void separar(e), perigo: true },
-                            ]}
-                          />
-                        )}
-                      </span>
-                    </div>
-                    {semAdmin ? (
-                      <p className="mt-2 flex items-center gap-2 font-semibold text-amber-900">
-                        <AlertTriangle className="ico-sm" /> Sem administrador
-                      </p>
-                    ) : (
-                      <ul className="mt-2 divide-y divide-slate-100">
-                        {e.administradores.map((a) => (
-                          <li key={a.colaborador_id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                            <span className="min-w-0">
-                              <span className="font-semibold text-slate-900">{a.nome}</span> <span className="texto-aux">{a.email}</span>
-                              {a.responsavel && <span className="selo selo-info ml-1">Responsável pela conta</span>}
-                              {a.bloqueado && <span className="selo selo-problema ml-1">Login bloqueado</span>}
-                              <span className="texto-aux block">
-                                {a.perfil_acesso
-                                  ? 'Acessa pela conta, com o login de outra empresa'
-                                  : a.tem_login
-                                    ? a.ultimo_acesso
-                                      ? `Último acesso ${formatDateTime(a.ultimo_acesso)}`
-                                      : 'Ainda não entrou'
-                                    : 'Sem login'}
-                              </span>
-                            </span>
-                            <span className="flex items-center gap-1">
-                              {!a.perfil_acesso && (
-                                <button type="button" disabled={ocupado} onClick={() => gerarLogin(a.colaborador_id)} className="btn btn-sm btn-secundario">
-                                  <KeyRound /> {a.tem_login ? 'Nova senha provisória' : 'Criar acesso'}
-                                </button>
-                              )}
-                              <MenuAcoes
-                                acoes={[
-                                  {
-                                    rotulo: 'Enviar link de senha',
-                                    icone: <Mail />,
-                                    onClick: () => void enviarLink(a),
-                                    oculto: a.perfil_acesso || !a.tem_login,
-                                  },
-                                  {
-                                    rotulo: a.bloqueado ? 'Desbloquear o login' : 'Bloquear o login',
-                                    icone: a.bloqueado ? <ShieldCheck /> : <Ban />,
-                                    onClick: () => void bloquear(a),
-                                    oculto: a.perfil_acesso || !a.tem_login,
-                                    perigo: !a.bloqueado,
-                                  },
-                                  {
-                                    rotulo: 'Trocar e-mail',
-                                    icone: <AtSign />,
-                                    onClick: () => void trocarEmail(a),
-                                    oculto: a.perfil_acesso,
-                                  },
-                                  {
-                                    rotulo: a.responsavel ? 'Deixar de ser responsável pela conta' : 'Tornar responsável pela conta',
-                                    icone: <ShieldCheck />,
-                                    onClick: () => responsavel(a),
-                                    // A conta é da principal: quem é só da gerenciada nunca vira responsável
-                                    oculto: !a.tem_login || (gerenciada && !a.responsavel),
-                                  },
-                                ]}
-                              />
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
+                    </span>
+                    {gerenciada && (
+                      <MenuAcoes
+                        acoes={[
+                          { rotulo: 'Desativar empresa (saiu do contrato)', icone: <Power />, onClick: () => void desativarEmpresa(e), oculto: !ativa, perigo: true },
+                          { rotulo: 'Reativar empresa', icone: <Power />, onClick: () => void reativarEmpresa(e), oculto: ativa },
+                          { rotulo: 'Separar em conta própria', icone: <LogOut />, onClick: () => void separar(e), perigo: true },
+                        ]}
+                      />
                     )}
                   </div>
                   </React.Fragment>
                 );
               })}
-              <p className="texto-aux">Aqui ficam só os Administradores da T.I. de cada empresa; os demais usuários quem cuida é o próprio cliente, em Pessoas e acessos.</p>
+              <p className="texto-aux">Os usuários e perfis de cada empresa quem cuida é o assinante, em Pessoas e acessos.</p>
             </section>
               </>
             )}
@@ -1380,16 +1352,17 @@ const FichaDaConta: React.FC<{
       )}
       {/* Fora da ficha: no caminho, a ficha fica escondida enquanto esta janela está aberta
           (dentro dela, a janela sumia junto e o botão parecia não fazer nada) */}
-      {assumindo && (
+      {trocandoAssinante && empresaDoAssinante && (
         <EscolherQuemAssume
-          empresa={assumindo}
-          onFechar={() => setAssumindo(null)}
+          empresa={empresaDoAssinante}
+          assinante={{ substituir: assinantes.map((a) => a.colaborador_id) }}
+          onFechar={() => setTrocandoAssinante(false)}
           onFeito={(r) => {
-            setAssumindo(null);
+            setTrocandoAssinante(false);
             if (r.senha && r.email) setSenha({ email: r.email, senha: r.senha });
             void ler().then(onMudou);
             if (r.aviso) setErro(r.aviso);
-            else setAviso(`${r.nome} assumiu ${assumindo.nome}.`);
+            else setAviso(`${r.nome} agora é o assinante da conta.`);
           }}
         />
       )}

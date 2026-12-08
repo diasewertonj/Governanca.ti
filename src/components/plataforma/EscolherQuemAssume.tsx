@@ -8,13 +8,15 @@ import React, { useEffect, useState } from 'react';
 import { UserPlus } from 'lucide-react';
 import { Janela } from '../ui/Janela.tsx';
 import { mensagemDeErro } from '../../services/supabaseDb.ts';
-import { assumirEmpresa, candidatosEmpresa, criarLoginAdmin, type Candidato, type EmpresaDaFicha } from '../../services/plataformaDb.ts';
+import { assumirEmpresa, candidatosEmpresa, criarLoginAdmin, definirAdminContaPlataforma, type Candidato, type EmpresaDaFicha } from '../../services/plataformaDb.ts';
 
+/** 08/12: com `assinante`, escolhe o assinante da conta (na principal) e tira os anteriores */
 export const EscolherQuemAssume: React.FC<{
   empresa: EmpresaDaFicha;
+  assinante?: { substituir: string[] };
   onFechar: () => void;
   onFeito: (r: { nome: string; email?: string; senha?: string; aviso?: string }) => void;
-}> = ({ empresa, onFechar, onFeito }) => {
+}> = ({ empresa, assinante, onFechar, onFeito }) => {
   const [candidatos, setCandidatos] = useState<Candidato[] | null>(null);
   const [modo, setModo] = useState<'conta' | 'nova'>('conta');
   const [escolhido, setEscolhido] = useState('');
@@ -49,13 +51,23 @@ export const EscolherQuemAssume: React.FC<{
     try {
       const r = await assumirEmpresa(empresa.id, modo === 'conta' ? { colaboradorId: escolhido } : nova);
       const nome = modo === 'conta' ? (candidatos || []).find((c) => c.colaborador_id === escolhido)?.nome || '' : nova.nome.trim();
-      if (!r.precisa_login) return onFeito({ nome });
-      try {
-        const login = await criarLoginAdmin(r.colaborador_id);
-        onFeito({ nome, email: login.email, senha: login.senha });
-      } catch (err) {
-        onFeito({ nome, aviso: `${nome} ficou como administrador, mas o login não foi criado: ${mensagemDeErro(err)} Use "Criar acesso".` });
+      let login: { email?: string; senha?: string } = {};
+      if (r.precisa_login) {
+        try {
+          login = await criarLoginAdmin(r.colaborador_id);
+        } catch (err) {
+          return onFeito({ nome, aviso: `${nome} ficou como administrador, mas o login não foi criado: ${mensagemDeErro(err)}` });
+        }
       }
+      if (assinante) {
+        try {
+          await definirAdminContaPlataforma(r.colaborador_id, true);
+          for (const antigo of assinante.substituir.filter((id) => id !== r.colaborador_id)) await definirAdminContaPlataforma(antigo, false);
+        } catch (err) {
+          return onFeito({ nome, ...login, aviso: `${nome} não virou o assinante: ${mensagemDeErro(err)}` });
+        }
+      }
+      onFeito({ nome, ...login });
     } catch (err) {
       setErro(mensagemDeErro(err));
       setSalvando(false);
@@ -64,8 +76,12 @@ export const EscolherQuemAssume: React.FC<{
 
   return (
     <Janela
-      titulo={`Quem assume ${empresa.nome}`}
-      subtitulo="A pessoa vira Administrador da T.I. desta empresa, recebe o login se ainda não tiver e, se a conta ficaria sem, vira responsável por ela"
+      titulo={assinante ? 'Assinante da conta' : `Quem assume ${empresa.nome}`}
+      subtitulo={
+        assinante
+          ? `A pessoa vira Administrador da T.I. de ${empresa.nome}, recebe o login se ainda não tiver e passa a ser o assinante`
+          : 'A pessoa vira Administrador da T.I. desta empresa, recebe o login se ainda não tiver e, se a conta ficaria sem, vira responsável por ela'
+      }
       icone={<UserPlus />}
       onFechar={onFechar}
       rodape={
