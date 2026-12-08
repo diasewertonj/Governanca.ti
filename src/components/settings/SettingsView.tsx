@@ -6,6 +6,7 @@ import { logoParaDataUrl } from '../../utils/logoArquivo.ts';
 import { BarraAlteracoes } from '../comum/BarraAlteracoes.tsx';
 import { CatalogoSettings } from './CatalogoSettings.tsx';
 import { PrazosSettings } from './PrazosSettings.tsx';
+import { PatrimonioSettings } from './PatrimonioSettings.tsx';
 import { UnidadesLista } from '../fornecedores/UnidadesLista.tsx';
 import { NavLateral, type GrupoNav } from '../ui/Abas.tsx';
 import { CabecalhoTela } from '../ui/Tela.tsx';
@@ -27,6 +28,7 @@ import {
   Mail,
   Image as ImageIcon,
   FileText,
+  Tag,
   type LucideIcon,
 } from 'lucide-react';
 import { COR_ASSUNTO, TituloSecao } from '../ui/CartaoInfo.tsx';
@@ -60,8 +62,8 @@ const ROTULO_CAMPO_EMPRESA = {
 // Fase 7: abas com nomes do glossário (a chave interna não muda)
 // Administração enxuta: setores e usuários foram para Pessoas e acessos. Limpeza (04/12):
 // campos dos ativos, custos e conexão saíram (regras fixas); "Iniciar uso real" foi para a Implantação
-type Aba = 'empresa' | 'documentos' | 'unidades' | 'catalogo' | 'prazos';
-const ABAS: Aba[] = ['empresa', 'documentos', 'unidades', 'catalogo', 'prazos'];
+type Aba = 'empresa' | 'documentos' | 'unidades' | 'patrimonio' | 'catalogo' | 'prazos';
+const ABAS: Aba[] = ['empresa', 'documentos', 'unidades', 'patrimonio', 'catalogo', 'prazos'];
 const GRUPOS: GrupoNav<Aba>[] = [
   {
     titulo: 'Empresa',
@@ -69,6 +71,7 @@ const GRUPOS: GrupoNav<Aba>[] = [
       { id: 'empresa', rotulo: 'Dados e logo', icone: <Building2 className="ico" aria-hidden="true" /> },
       { id: 'unidades', rotulo: 'Unidades', icone: <MapPin className="ico" aria-hidden="true" /> },
       { id: 'documentos', rotulo: 'Documentos e termos', icone: <FileSignature className="ico" aria-hidden="true" /> },
+      { id: 'patrimonio', rotulo: 'Patrimônio (tag)', icone: <Tag className="ico" aria-hidden="true" /> },
     ],
   },
   {
@@ -499,6 +502,7 @@ export const SettingsView: React.FC<{ abaInicial?: string }> = ({ abaInicial }) 
 
           {activeTab === 'catalogo' && <CatalogoSettings />}
           {activeTab === 'prazos' && <PrazosSettings />}
+          {activeTab === 'patrimonio' && <PatrimonioSettings />}
 
         </div>
       </div>

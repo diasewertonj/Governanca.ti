@@ -1937,11 +1937,15 @@ async function lerDominiosEmpresa(): Promise<Partial<CompanySettings>> {
   // 13.4b: domínio sugerido pelo sistema fica a confirmar (consulta à parte: antes do SQL a coluna não existe)
   const c = await supabase.from('configuracoes_empresa').select('dominios_confirmados' as never).limit(1).maybeSingle();
   const confirmados = c.error || !c.data ? true : (c.data as { dominios_confirmados?: boolean }).dominios_confirmados !== false;
+  // 08/12: padrão da tag (consulta à parte: antes do SQL a coluna não existe)
+  const pt = await supabase.from('configuracoes_empresa').select('padrao_tag' as never).limit(1).maybeSingle();
+  const padraoTag = pt.error || !pt.data ? undefined : ((pt.data as { padrao_tag?: CompanySettings['padraoTag'] | null }).padrao_tag || undefined);
   return {
     site: d.site || undefined,
     dominiosEmail: d.dominios_email || [],
     padraoEmail: (d.padrao_email || 'nome.sobrenome') as PadraoEmail,
     dominiosConfirmados: confirmados,
+    padraoTag,
   };
 }
 
@@ -1973,6 +1977,8 @@ export async function saveSettingsDb(st: CompanySettings) {
         ...((st.padraoEmail ? { site: st.site?.trim() || null, dominios_email: st.dominiosEmail || [], padrao_email: st.padraoEmail } : {}) as Record<string, unknown>),
         // 13.4b: salvar as Configurações confirma o domínio sugerido
         ...((st.dominiosConfirmados !== undefined ? { dominios_confirmados: st.dominiosConfirmados } : {}) as Record<string, unknown>),
+        // 08/12: só vai quando configurado (antes do SQL a coluna não existe)
+        ...((st.padraoTag !== undefined ? { padrao_tag: st.padraoTag ? json(st.padraoTag) : null } : {}) as Record<string, unknown>),
         // Fase 13.1: uma linha por empresa (empresa_id vem do banco)
       } as TablesInsert<'configuracoes_empresa'>, { onConflict: 'empresa_id' })
       .select('id')

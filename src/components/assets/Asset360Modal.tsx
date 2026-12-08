@@ -348,6 +348,7 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
   const eventos = eventosDoAtivo(asset, nomeFornecedor);
   // Seção 9.3: Service Tag e IMEI ficam em "Dados do equipamento"; o resto das especificações com rótulos legíveis
   const serviceTag = asset.customFields?.[CHAVE.serviceTag] || '';
+  const nomeMaquina = asset.customFields?.[CHAVE.nomeMaquina] || '';
   const imei = asset.customFields?.[CHAVE.imei] ? aplicarMascara('imei', asset.customFields[CHAVE.imei]) : '';
   const especificacoes = resumoEspecificacoes(asset.customFields, settings.camposPersonalizados).filter(
     (i) => i.rotulo !== ROTULO_CHAVE[CHAVE.serviceTag] && i.rotulo !== ROTULO_CHAVE[CHAVE.imei]
@@ -491,6 +492,11 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
               <Dado rotulo="Número de série">
                 <span className="font-mono break-all">{asset.serialNumber || '—'}</span>
               </Dado>
+              {nomeMaquina && (
+                <Dado rotulo="Nome da máquina">
+                  <span className="font-mono break-all">{nomeMaquina}</span>
+                </Dado>
+              )}
               {serviceTag && (
                 <Dado rotulo="Service Tag / código expresso">
                   <span className="font-mono break-all">{serviceTag}</span>

@@ -25,7 +25,7 @@ import {
   proximoPasso,
   valorDoPedido,
 } from '../../utils/compras.ts';
-import { proximasTagsDoTipo } from '../../utils/patrimonio.ts';
+import { padraoValido, proximasTagsDoTipo, tagsPeloPadrao } from '../../utils/patrimonio.ts';
 import {
   camposEspec,
   customFieldsDaConfig,
@@ -834,7 +834,7 @@ const camposConfigDoItem = (categoria: AssetCategory, tipo: string) =>
  * fornecedor e local), com alerta de nome divergente e resumo do que será gravado.
  */
 const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: () => void }> = ({ pedido: p, onClose }) => {
-  const { assets, licenses, fornecedores } = useApp();
+  const { assets, licenses, fornecedores, settings } = useApp();
   const { receberPedido } = useCompras();
   const equipamentos = p.itens.filter((i) => i.tipo === 'equipamento');
   // Kit teclado + mouse: cada unidade vira duas peças, cada uma com seu patrimônio (tags seguidas)
@@ -845,7 +845,10 @@ const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: () => void }> =
     return equipamentos.flatMap((i) => {
       const pecas = pecasDoItemPedido(i);
       const { tipo: tipoEquip, categoria } = tipoECategoriaDoItem(i);
-      const geradas = proximasTagsDoTipo(existentes, i.quantidade * pecas.length, tipoEquip);
+      // 08/12: com padrão da empresa, a série do tipo vem das Configurações › Patrimônio
+      const geradas = padraoValido(settings.padraoTag)
+        ? tagsPeloPadrao(existentes, settings.padraoTag, tipoEquip, i.quantidade * pecas.length)
+        : proximasTagsDoTipo(existentes, i.quantidade * pecas.length, tipoEquip);
       existentes.push(...geradas.map((tag) => ({ tag, tipo: tipoEquip })));
       let n = 0;
       return Array.from({ length: i.quantidade }, (_, k) =>

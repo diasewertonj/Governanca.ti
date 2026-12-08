@@ -146,6 +146,7 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo
       ondeFica(asset, unidades).toLowerCase().includes(termo) ||
       (termo.length >= 3 && (employees.find((e) => e.id === asset.custodianteId)?.nome || '').toLowerCase().includes(termo)) ||
       (serviceTag !== '' && serviceTag.includes(termo)) ||
+      (asset.customFields?.[CHAVE.nomeMaquina] || '').toLowerCase().includes(termo) ||
       (imei !== '' && termoDigitos.length >= 4 && imei.includes(termoDigitos)) ||
       (asset.fiscal?.numeroNF && asset.fiscal.numeroNF.includes(searchTerm));
 
@@ -575,6 +576,11 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo
                     <tr key={asset.id} className="hover:bg-slate-50/70">
                       <td data-label="Patrimônio" className="font-mono font-semibold text-blue-700">
                         {asset.tag}
+                        {asset.customFields?.[CHAVE.nomeMaquina] && asset.customFields[CHAVE.nomeMaquina] !== asset.tag && (
+                          <span className="block text-xs font-normal text-slate-500" title="Nome da máquina">
+                            {asset.customFields[CHAVE.nomeMaquina]}
+                          </span>
+                        )}
                       </td>
                       <td data-label="Equipamento / modelo">
                         <div className="flex items-center gap-2.5">
