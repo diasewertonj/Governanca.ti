@@ -1,5 +1,5 @@
 /**
- * Fase 13.5 · Minha assinatura (Administração, só o responsável pela conta).
+ * Fase 13.5 · Minha conta (Administração, só o responsável pela conta). Seção 64: abas Assinatura e Empresas.
  * Modelo escolhido pelo dono (A + B): cards de resumo no topo, linha do tempo do ciclo,
  * a "fatura" do mês por empresa e os botões grandes (Quero assinar, Exportar, Cancelar).
  * O pagamento é registrado pelo suporte do Nexus no painel; aqui o cliente pede e acompanha.
@@ -8,6 +8,8 @@ import React, { useEffect, useState } from 'react';
 import { ArrowLeftRight, Ban, CalendarClock, CheckCircle2, CreditCard, Download, Send, Tag, Users, Wallet, type LucideIcon } from 'lucide-react';
 import { Numero } from '../gestao/pecas.tsx';
 import { CabecalhoTela, Carregando } from '../ui/Tela.tsx';
+import { Abas } from '../ui/Abas.tsx';
+import { EmpresasDaConta } from './EmpresasView.tsx';
 import { confirmar, pedirTexto } from '../ui/dialogo.tsx';
 import { useApp } from '../../context/AppContext.tsx';
 import { mensagemDeErro } from '../../services/supabaseDb.ts';
@@ -56,7 +58,33 @@ function baixar(bytes: Uint8Array, nome: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export const MinhaAssinaturaView: React.FC = () => {
+type AbaConta = 'assinatura' | 'empresas';
+
+/** Seção 64: Minha conta = Assinatura + Empresas da conta (antes aba de Pessoas e acessos) */
+export const MinhaAssinaturaView: React.FC<{ abaInicial?: string }> = ({ abaInicial }) => {
+  const [aba, setAba] = useState<AbaConta>(abaInicial === 'empresas' ? 'empresas' : 'assinatura');
+  const abas = (
+    <Abas
+      rotulo="Minha conta"
+      ativa={aba}
+      onMudar={setAba}
+      itens={[
+        { id: 'assinatura', rotulo: 'Assinatura' },
+        { id: 'empresas', rotulo: 'Empresas' },
+      ]}
+    />
+  );
+  if (aba === 'empresas')
+    return (
+      <div className="space-y-4">
+        <CabecalhoTela titulo="Minha conta" subtitulo="Empresas atendidas pela conta: criar, editar, desativar e entrar" abas={abas} />
+        <EmpresasDaConta />
+      </div>
+    );
+  return <AbaAssinatura abas={abas} />;
+};
+
+const AbaAssinatura: React.FC<{ abas: React.ReactNode }> = ({ abas }) => {
   const { empresas, trocarEmpresa } = useApp();
   const [m, setM] = useState<MinhaAssinatura | null>(null);
   const [erro, setErro] = useState('');
@@ -75,7 +103,13 @@ export const MinhaAssinaturaView: React.FC = () => {
     };
   }, []);
 
-  if (!m) return <div className="space-y-4">{erro ? <p className="erro">{erro}</p> : <Carregando linhas={4} formato="painel" />}</div>;
+  if (!m)
+    return (
+      <div className="space-y-4">
+        <CabecalhoTela titulo="Minha conta" abas={abas} />
+        {erro ? <p className="erro">{erro}</p> : <Carregando linhas={4} formato="painel" />}
+      </div>
+    );
 
   const s = m.situacao;
   const v = m.valor;
@@ -178,7 +212,8 @@ export const MinhaAssinaturaView: React.FC = () => {
   return (
     <div className="space-y-4">
       <CabecalhoTela
-        titulo="Minha assinatura"
+        titulo="Minha conta"
+        abas={abas}
         subtitulo={
           <>
             {m.conta_nome} · plano {m.plano_nome || m.plano} · <span className={`selo ${SELO_SITUACAO[s]}`}>{ROTULO_SITUACAO[s]}</span>

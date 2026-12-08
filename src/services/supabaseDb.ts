@@ -1940,7 +1940,11 @@ async function lerDominiosEmpresa(): Promise<Partial<CompanySettings>> {
   // 08/12: padrão da tag (consulta à parte: antes do SQL a coluna não existe)
   const pt = await supabase.from('configuracoes_empresa').select('padrao_tag' as never).limit(1).maybeSingle();
   const padraoTag = pt.error || !pt.data ? undefined : ((pt.data as { padrao_tag?: CompanySettings['padraoTag'] | null }).padrao_tag || undefined);
+  // Seção 64: boas-vindas já vistas (consulta à parte: antes do SQL a coluna não existe; aí não mostra)
+  const bv = await supabase.from('configuracoes_empresa').select('boas_vindas_em' as never).limit(1).maybeSingle();
+  const boasVindasEm = bv.error || !bv.data ? undefined : (bv.data as { boas_vindas_em?: string | null }).boas_vindas_em ?? null;
   return {
+    boasVindasEm,
     site: d.site || undefined,
     dominiosEmail: d.dominios_email || [],
     padraoEmail: (d.padrao_email || 'nome.sobrenome') as PadraoEmail,
@@ -1979,6 +1983,8 @@ export async function saveSettingsDb(st: CompanySettings) {
         ...((st.dominiosConfirmados !== undefined ? { dominios_confirmados: st.dominiosConfirmados } : {}) as Record<string, unknown>),
         // 08/12: só vai quando configurado (antes do SQL a coluna não existe)
         ...((st.padraoTag !== undefined ? { padrao_tag: st.padraoTag ? json(st.padraoTag) : null } : {}) as Record<string, unknown>),
+        // Seção 64: só vai quando definido (antes do SQL a coluna não existe)
+        ...((st.boasVindasEm !== undefined ? { boas_vindas_em: st.boasVindasEm } : {}) as Record<string, unknown>),
         // Fase 13.1: uma linha por empresa (empresa_id vem do banco)
       } as TablesInsert<'configuracoes_empresa'>, { onConflict: 'empresa_id' })
       .select('id')

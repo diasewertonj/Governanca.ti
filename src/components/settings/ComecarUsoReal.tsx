@@ -1,19 +1,16 @@
 /**
- * Limpeza da Administração (04/12): "Começar o uso real" fica no fim da Implantação (antes era a
- * aba Sistema › Conexão das configurações). Em produção: a virada segura (IniciarUsoReal); na
- * demonstração: só restaurar os dados de exemplo deste navegador.
+ * Seção 64: Empresa e configurações › Sistema › Dados da demonstração (só sem banco):
+ * restaurar os dados de exemplo deste navegador. A virada IniciarUsoReal ficou sem atalho na tela.
  */
 import React, { useState } from 'react';
 import { RotateCcw } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import { confirmar } from '../ui/dialogo.tsx';
-import { IniciarUsoReal } from './IniciarUsoReal.tsx';
 
 export const ComecarUsoReal: React.FC = () => {
-  const { currentRole, isSupabaseConnected, supabaseHealth, resetToInitialData } = useApp();
+  const { currentRole, isSupabaseConnected, resetToInitialData } = useApp();
   const [feito, setFeito] = useState(false);
-  if (currentRole !== 'ti_admin') return null;
-  if (isSupabaseConnected) return supabaseHealth?.tablesExist ? <IniciarUsoReal /> : null;
+  if (currentRole !== 'ti_admin' || isSupabaseConnected) return null;
 
   const restaurar = async () => {
     if (!(await confirmar('Restaurar os dados de exemplo da demonstração?\n\nOs dados deste navegador são trocados pelos de exemplo. Não dá para desfazer.'))) return;

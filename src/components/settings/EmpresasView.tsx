@@ -1,5 +1,5 @@
 /**
- * 13.2 · Administração › Pessoas e acessos › Empresas da conta (só o responsável pela conta): as empresas atendidas pela conta.
+ * 13.2 · Administração › Minha conta › Empresas (só o responsável pela conta): as empresas atendidas pela conta.
  * Nova empresa (nome, CNPJ com busca, logo), editar, desativar ou reativar, e entrar nela.
  * A nova nasce com setores padrão e com catálogo, prazos e textos dos termos da empresa atual;
  * quem criou entra como administrador.
@@ -202,7 +202,7 @@ const FormEmpresa: React.FC<{ empresa: EmpresaDaConta | null; onFechar: () => vo
   );
 };
 
-/** Administração enxuta: aba Empresas da conta de Pessoas e acessos (só o responsável pela conta) */
+/** Seção 64: aba Empresas de Minha conta (só o responsável pela conta) */
 export const EmpresasDaConta: React.FC = () => {
   const { trocarEmpresa, recarregarEmpresas, currentUser } = useApp();
   const [lista, setLista] = useState<EmpresaDaConta[] | null>(null);

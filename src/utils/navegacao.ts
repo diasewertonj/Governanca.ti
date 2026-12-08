@@ -34,9 +34,9 @@ export type Vista =
   | 'patrimonio'
   | 'relatorios'
   | 'custos_area'
-  // Seção 31: implantação (primeiros passos e cadastros a completar), fora do Início
+  // Seção 31: implantação. Seção 64: saiu do menu (boas-vindas + cartão no Início); o nome antigo abre o Início
   | 'implantacao'
-  // 13.2: empresas da conta (hoje é aba de Pessoas e acessos; o nome antigo continua abrindo)
+  // 13.2: empresas da conta (seção 64: aba de Minha conta; o nome antigo continua abrindo)
   | 'empresas'
   // Administração enxuta: papéis, setores, empresas da conta e equipe numa tela só
   | 'pessoas_acessos'
@@ -77,10 +77,10 @@ export const TITULO_VISTA: Record<Vista, string> = {
   relatorios: 'Relatórios',
   custos_area: 'Custos do meu setor',
   implantacao: 'Implantação',
-  empresas: 'Pessoas e acessos',
+  empresas: 'Minha conta',
   pessoas_acessos: 'Pessoas e acessos',
   plataforma: 'Plataforma',
-  assinatura: 'Minha assinatura',
+  assinatura: 'Minha conta',
   materiais: 'Material de apoio',
 };
 
@@ -234,25 +234,29 @@ function menuDoPerfil(papel: UserRole, opcoes: OpcoesMenu): GrupoMenu[] {
     );
   // Administração enxuta: cada função num lugar só. O papel só muda em Pessoas e acessos;
   // o responsável pela conta com outro papel nesta empresa vê só Pessoas e acessos (empresas e equipe)
-  // 13.5: Minha assinatura só para o responsável pela conta
+  // 13.5: Minha conta (assinatura e empresas da conta) só para o responsável pela conta
+  // Seção 64: Implantação saiu do menu (boas-vindas no 1º acesso + cartão no Início)
   const assinatura = opcoes.adminConta ? [item('assinatura', 'assinatura')] : [];
   if (papel === 'ti_admin')
     grupos.push({
       titulo: 'Administração',
-      itens: [item('settings', 'configuracoes'), item('pessoas_acessos', 'acessos'), item('implantacao', 'implantacao'), ...assinatura],
+      itens: [item('settings', 'configuracoes'), item('pessoas_acessos', 'acessos'), ...assinatura],
     });
   else if (opcoes.adminConta) grupos.push({ titulo: 'Administração', itens: [item('pessoas_acessos', 'acessos'), ...assinatura] });
   return grupos;
 }
 
 /** Telas que abrem como aba de outro item do menu (seção 23): a tela → o item que fica marcado */
-export const VISTA_NO_MENU: Partial<Record<Vista, Vista>> = { projecao: 'orcamento', recebimentos: 'financeiro', empresas: 'pessoas_acessos' };
+export const VISTA_NO_MENU: Partial<Record<Vista, Vista>> = { projecao: 'orcamento', recebimentos: 'financeiro', empresas: 'assinatura' };
 
 /** Abre uma tela já numa aba: "settings#financeiro" (a aba é da própria tela) */
 export const comAba = (vista: Vista, aba: string) => `${vista}#${aba}`;
 /** Fichas e janelas (fora do menu) pedem para abrir uma tela; o App fecha as fichas e navega */
 export const EVENTO_NAVEGAR = 'nexus:navegar';
 export const pedirNavegacao = (pedido: string) => window.dispatchEvent(new CustomEvent<string>(EVENTO_NAVEGAR, { detail: pedido }));
+/** Seção 64: "Rever boas-vindas" (Empresa e configurações) reabre a janela do 1º acesso */
+export const EVENTO_BOAS_VINDAS = 'nexus:boas-vindas';
+export const reabrirBoasVindas = () => window.dispatchEvent(new Event(EVENTO_BOAS_VINDAS));
 export const separarAba =(pedido: string): { vista: string; aba?: string } => {
   const [vista, aba] = pedido.split('#');
   return { vista, aba: aba || undefined };

@@ -37,7 +37,7 @@ const VisaoGeralCustosView = lazy(() => import('./components/custos/CustosViews.
 const OrcamentoGestaoView = lazy(() => import('./components/gestao/GestaoViews.tsx').then((m) => ({ default: m.OrcamentoGestaoView })));
 const ValorInventarioView = lazy(() => import('./components/custos/CustosViews.tsx').then((m) => ({ default: m.ValorInventarioView })));
 const RelatoriosView = lazy(() => import('./components/gestao/GestaoViews.tsx').then((m) => ({ default: m.RelatoriosView })));
-const ImplantacaoView = lazy(() => import('./components/dashboard/ImplantacaoView.tsx').then((m) => ({ default: m.ImplantacaoView })));
+const BoasVindas = lazy(() => import('./components/dashboard/BoasVindas.tsx').then((m) => ({ default: m.BoasVindas })));
 const CustosMinhaAreaView = lazy(() => import('./components/gestao/GestaoViews.tsx').then((m) => ({ default: m.CustosMinhaAreaView })));
 const CollaboratorsView = lazy(() => import('./components/collaborators/CollaboratorsView.tsx').then((m) => ({ default: m.CollaboratorsView })));
 const ServiceDeskView = lazy(() => import('./components/servicedesk/ServiceDeskView.tsx').then((m) => ({ default: m.ServiceDeskView })));
@@ -187,7 +187,7 @@ function MainApp() {
 
   // RBAC de interface: a tela exibida é calculada a partir do papel (sem efeito
   // e sem renderização extra). A proteção real está no banco (RLS das Fases 0-1).
-  // "vista#aba" abre a tela já na aba pedida (atalhos da Implantação, da ficha e do Início)
+  // "vista#aba" abre a tela já na aba pedida (atalhos das boas-vindas, da ficha e do Início)
   const pedido = separarAba(viewSolicitada);
   const currentView = vistaPermitida(currentRole, pedido.vista, { pedeCompra: podePedirCompra, gestor: ehGestor, adminConta: souAdminDaConta, plataforma: souPlataforma });
   const abaPedida = currentView === pedido.vista ? pedido.aba : undefined;
@@ -306,7 +306,7 @@ function MainApp() {
           {avisoConta.texto}
           {avisoConta.assinatura && souAdminDaConta && currentView !== 'assinatura' && (
             <button type="button" onClick={() => navegar('assinatura')} className="ml-2 font-semibold underline underline-offset-2">
-              Ver minha assinatura
+              Ver minha conta
             </button>
           )}
         </div>
@@ -360,8 +360,6 @@ function MainApp() {
           {currentView === 'patrimonio' && <ValorInventarioView />}
           {currentView === 'relatorios' && <RelatoriosView key={abaPedida} abaInicial={abaPedida} />}
           {currentView === 'custos_area' && <CustosMinhaAreaView />}
-          {/* Seção 31: primeiros passos e cadastros a completar, fora do Início */}
-          {currentView === 'implantacao' && <ImplantacaoView onNavigate={navegar} />}
           {currentView === 'collaborators' && <CollaboratorsView />}
           {currentView === 'servicedesk' && (
             <ServiceDeskView onOpenNewTicketModal={() => setShowNewTicketModal(true)} />
@@ -372,12 +370,12 @@ function MainApp() {
           {currentView === 'relatorio_chamados' && <RelatorioChamadosView />}
           {currentView === 'materiais' && <MateriaisView />}
           {currentView === 'settings' && <SettingsView key={abaPedida} abaInicial={abaPedida} />}
-          {/* Administração enxuta: "empresas" (nome antigo) abre Pessoas e acessos na aba Empresas da conta */}
-          {(currentView === 'pessoas_acessos' || currentView === 'empresas') && (
-            <PessoasAcessosView key={abaPedida || currentView} abaInicial={abaPedida || (currentView === 'empresas' ? 'empresas' : undefined)} />
-          )}
+          {currentView === 'pessoas_acessos' && <PessoasAcessosView />}
           {currentView === 'plataforma' && <PlataformaView />}
-          {currentView === 'assinatura' && <MinhaAssinaturaView />}
+          {/* Seção 64: Minha conta (assinatura + empresas); "empresas" (nome antigo) abre a aba Empresas */}
+          {(currentView === 'assinatura' || currentView === 'empresas') && (
+            <MinhaAssinaturaView key={abaPedida || currentView} abaInicial={abaPedida || (currentView === 'empresas' ? 'empresas' : undefined)} />
+          )}
           {currentView === 'pedidos_compra' && <PedidosCompraView key={abaPedida} abaInicial={abaPedida} />}
           {currentView === 'conferencia' && <ConferenciaView />}
           {currentView === 'my_assets' && (
@@ -454,6 +452,9 @@ function MainApp() {
           }}
         />
       )}
+
+      {/* Seção 64: boas-vindas no 1º acesso de quem administra (uma vez por empresa) */}
+      {!JANELA_DO_PROCESSO && (currentRole === 'ti_admin' || souAdminDaConta) && <BoasVindas onNavigate={navegar} />}
       </Suspense>
       <DialogoHost />
       <PopupsNotificacoes onNavigate={navegar} />

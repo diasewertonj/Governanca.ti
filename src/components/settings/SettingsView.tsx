@@ -7,6 +7,9 @@ import { BarraAlteracoes } from '../comum/BarraAlteracoes.tsx';
 import { CatalogoSettings } from './CatalogoSettings.tsx';
 import { PrazosSettings } from './PrazosSettings.tsx';
 import { PatrimonioSettings } from './PatrimonioSettings.tsx';
+import { SetoresSettings } from './SetoresSettings.tsx';
+import { ComecarUsoReal } from './ComecarUsoReal.tsx';
+import { reabrirBoasVindas } from '../../utils/navegacao.ts';
 import { UnidadesLista } from '../fornecedores/UnidadesLista.tsx';
 import { NavLateral, type GrupoNav } from '../ui/Abas.tsx';
 import { CabecalhoTela } from '../ui/Tela.tsx';
@@ -29,6 +32,9 @@ import {
   Image as ImageIcon,
   FileText,
   Tag,
+  Network,
+  RotateCcw,
+  Sparkles,
   type LucideIcon,
 } from 'lucide-react';
 import { COR_ASSUNTO, TituloSecao } from '../ui/CartaoInfo.tsx';
@@ -61,15 +67,17 @@ const ROTULO_CAMPO_EMPRESA = {
 
 // Fase 7: abas com nomes do glossário (a chave interna não muda)
 // Administração enxuta: setores e usuários foram para Pessoas e acessos. Limpeza (04/12):
-// campos dos ativos, custos e conexão saíram (regras fixas); "Iniciar uso real" foi para a Implantação
-type Aba = 'empresa' | 'documentos' | 'unidades' | 'patrimonio' | 'catalogo' | 'prazos';
-const ABAS: Aba[] = ['empresa', 'documentos', 'unidades', 'patrimonio', 'catalogo', 'prazos'];
-const GRUPOS: GrupoNav<Aba>[] = [
+// campos dos ativos, custos e conexão saíram (regras fixas). Seção 64: setores voltaram para cá
+// (depois de Unidades) e "Restaurar dados de exemplo" fica em Sistema, só na demonstração
+type Aba = 'empresa' | 'documentos' | 'unidades' | 'setores' | 'patrimonio' | 'catalogo' | 'prazos' | 'demonstracao';
+const ABAS: Aba[] = ['empresa', 'documentos', 'unidades', 'setores', 'patrimonio', 'catalogo', 'prazos', 'demonstracao'];
+const GRUPOS_BASE: GrupoNav<Aba>[] = [
   {
     titulo: 'Empresa',
     itens: [
       { id: 'empresa', rotulo: 'Dados e logo', icone: <Building2 className="ico" aria-hidden="true" /> },
       { id: 'unidades', rotulo: 'Unidades', icone: <MapPin className="ico" aria-hidden="true" /> },
+      { id: 'setores', rotulo: 'Setores', icone: <Network className="ico" aria-hidden="true" /> },
       { id: 'documentos', rotulo: 'Documentos e termos', icone: <FileSignature className="ico" aria-hidden="true" /> },
       { id: 'patrimonio', rotulo: 'Patrimônio (tag)', icone: <Tag className="ico" aria-hidden="true" /> },
     ],
@@ -82,11 +90,18 @@ const GRUPOS: GrupoNav<Aba>[] = [
     ],
   },
 ];
+const GRUPO_DEMO: GrupoNav<Aba> = {
+  titulo: 'Sistema',
+  itens: [{ id: 'demonstracao', rotulo: 'Dados da demonstração', icone: <RotateCcw className="ico" aria-hidden="true" /> }],
+};
 
 export const SettingsView: React.FC<{ abaInicial?: string }> = ({ abaInicial }) => {
-  const { settings, updateSettings } = useApp();
+  const { settings, updateSettings, isSupabaseConnected } = useApp();
+  // Seção 64: restaurar os dados de exemplo só existe na demonstração (sem banco)
+  const GRUPOS = isSupabaseConnected ? GRUPOS_BASE : [...GRUPOS_BASE, GRUPO_DEMO];
+  const abasValidas = ABAS.filter((a) => a !== 'demonstracao' || !isSupabaseConnected);
 
-  const [activeTab, setActiveTab] = useState<Aba>(() => (ABAS.includes(abaInicial as Aba) ? (abaInicial as Aba) : 'empresa'));
+  const [activeTab, setActiveTab] = useState<Aba>(() => (abasValidas.includes(abaInicial as Aba) ? (abaInicial as Aba) : 'empresa'));
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -265,7 +280,14 @@ export const SettingsView: React.FC<{ abaInicial?: string }> = ({ abaInicial }) 
               {activeTab === 'empresa' && (
                 <>
                   <div className="cartao p-3 sm:p-4">
-                    {secao('Identificação jurídica', 'Aparece no cabeçalho dos termos e nas etiquetas')}
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      {secao('Identificação jurídica', 'Aparece no cabeçalho dos termos e nas etiquetas')}
+                      {isSupabaseConnected && (
+                        <button type="button" onClick={reabrirBoasVindas} className="btn btn-sm btn-discreto">
+                          <Sparkles /> Rever boas-vindas
+                        </button>
+                      )}
+                    </div>
                     <div className="grid grid-cols-1 gap-4 md:grid-cols-3 xl:grid-cols-4">
                       <div className="md:col-span-2 xl:col-span-2">
                         <label htmlFor="emp-razao" className="rotulo">Razão social</label>
@@ -503,6 +525,8 @@ export const SettingsView: React.FC<{ abaInicial?: string }> = ({ abaInicial }) 
           {activeTab === 'catalogo' && <CatalogoSettings />}
           {activeTab === 'prazos' && <PrazosSettings />}
           {activeTab === 'patrimonio' && <PatrimonioSettings />}
+          {activeTab === 'setores' && <SetoresSettings />}
+          {activeTab === 'demonstracao' && !isSupabaseConnected && <ComecarUsoReal />}
 
         </div>
       </div>

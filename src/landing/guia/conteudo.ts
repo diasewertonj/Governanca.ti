@@ -158,7 +158,7 @@ export const PRIMEIROS_PASSOS: { titulo: string; texto: string }[] = [
 export const DIA_A_DIA: string[] = [
   'O Início mostra o que precisa de atenção: vencimentos, termos sem assinatura e prazos.',
   'O sino avisa novidades: chamado novo, resposta, termo para assinar, pedido esperando por você.',
-  'A tela Implantação acompanha o que falta cadastrar, passo a passo.',
+  'No primeiro acesso, as boas-vindas ajudam a configurar a empresa; no Início, o cartão Configuração inicial mostra o que falta.',
 ];
 
 export interface SecaoPerfil {
@@ -182,10 +182,10 @@ export const PERFIS: SecaoPerfil[] = [
       'Inventário: Equipamentos, Softwares e licenças, Linhas telefônicas, Inventário físico',
       'Fornecedores e contratos; Compras',
       'Custos da T.I. (administrador): Saúde financeira, Planejamento, Relatórios',
-      'Administração (administrador): Empresa e configurações, Pessoas e acessos, Implantação',
+      'Administração (administrador): Empresa e configurações, Pessoas e acessos e, para o responsável pela conta, Minha conta',
     ],
     primeiros: [
-      'Siga a tela Implantação, na ordem: empresa, setores, premissas financeiras, usuários, fornecedores, softwares, contratos, linhas, colaboradores e equipamentos.',
+      'Siga as boas-vindas (empresa, tag e setores, equipe) e depois o cartão Configuração inicial do Início: termos, colaboradores e equipamentos.',
       'Imprima as etiquetas com QR Code dos equipamentos (na ficha do equipamento).',
       'Abra um chamado de teste e acompanhe do começo ao fim.',
     ],

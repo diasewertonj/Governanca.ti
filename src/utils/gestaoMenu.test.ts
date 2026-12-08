@@ -80,19 +80,21 @@ describe('menu da seção 17 (Financeiro × Gestão de T.I.)', () => {
 });
 
 describe('Administração enxuta: 3 itens e cada função num lugar só', () => {
-  it('Administrador da T.I.: Empresa e configurações, Pessoas e acessos e Implantação (+ Minha assinatura se for o responsável)', () => {
+  it('Administrador da T.I.: Empresa e configurações e Pessoas e acessos (+ Minha conta se for o responsável)', () => {
     const comum = menuDoPapel('ti_admin', { adminConta: false }).find((g) => g.titulo === 'Administração');
-    expect(comum?.itens.map((i) => i.vista)).toEqual(['settings', 'pessoas_acessos', 'implantacao']);
-    expect(comum?.itens.map((i) => i.rotulo)).toEqual(['Empresa e configurações', 'Pessoas e acessos', 'Implantação']);
+    expect(comum?.itens.map((i) => i.vista)).toEqual(['settings', 'pessoas_acessos']);
+    expect(comum?.itens.map((i) => i.rotulo)).toEqual(['Empresa e configurações', 'Pessoas e acessos']);
     const resp = menuDoPapel('ti_admin', { adminConta: true }).find((g) => g.titulo === 'Administração');
-    expect(resp?.itens.map((i) => i.rotulo)).toEqual(['Empresa e configurações', 'Pessoas e acessos', 'Implantação', 'Minha assinatura']);
+    expect(resp?.itens.map((i) => i.rotulo)).toEqual(['Empresa e configurações', 'Pessoas e acessos', 'Minha conta']);
     expect(vistasDoPapel('ti_admin')).not.toContain('assinatura');
   });
-  it('o nome antigo "empresas" abre Pessoas e acessos (o item marcado é o novo)', () => {
-    expect(vistasDoPapel('ti_admin')).toContain('empresas');
-    expect(itemDoMenu('empresas')).toBe('pessoas_acessos');
+  it('o nome antigo "empresas" abre Minha conta (só para o responsável)', () => {
+    expect(vistasDoPapel('ti_admin', { adminConta: true })).toContain('empresas');
+    expect(vistasDoPapel('ti_admin')).not.toContain('empresas');
+    expect(vistasDoPapel('ti_admin')).not.toContain('implantacao');
+    expect(itemDoMenu('empresas')).toBe('assinatura');
   });
-  it('responsável pela conta com outro papel nesta empresa vê só Pessoas e acessos e Minha assinatura', () => {
+  it('responsável pela conta com outro papel nesta empresa vê só Pessoas e acessos e Minha conta', () => {
     const admin = menuDoPapel('ti_suporte', { adminConta: true }).find((g) => g.titulo === 'Administração');
     expect(admin?.itens.map((i) => i.vista)).toEqual(['pessoas_acessos', 'assinatura']);
     expect(vistasDoPapel('ti_suporte', { adminConta: true })).not.toContain('settings');
@@ -105,7 +107,7 @@ describe('Administração enxuta: 3 itens e cada função num lugar só', () => 
   });
   it('atalho com aba: "vista#aba"', () => {
     expect(comAba('settings', 'financeiro')).toBe('settings#financeiro');
-    expect(separarAba('pessoas_acessos#setores')).toEqual({ vista: 'pessoas_acessos', aba: 'setores' });
+    expect(separarAba('settings#setores')).toEqual({ vista: 'settings', aba: 'setores' });
     expect(separarAba('collaborators')).toEqual({ vista: 'collaborators', aba: undefined });
   });
 });

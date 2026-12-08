@@ -54,8 +54,8 @@ test('assinatura: fim do teste deixa só leitura e o pagamento registrado pelo d
     await page.getByRole('button', { name: /Salvar senha/ }).click();
   }
   await expect(page.getByText('Seu teste grátis termina amanhã.', { exact: false })).toBeVisible({ timeout: 20_000 });
-  await page.getByRole('button', { name: 'Ver minha assinatura' }).click();
-  await expect(page.getByRole('heading', { name: 'Minha assinatura' })).toBeVisible();
+  await page.getByRole('button', { name: 'Ver minha conta' }).click();
+  await expect(page.getByRole('heading', { name: 'Minha conta' })).toBeVisible();
   await expect(page.getByText('R$ 30,00').first()).toBeVisible(); // mínimo de 3 assentos × R$ 10
 
   // 3) Fim do teste: só leitura (o banco recusa gravar) e o cliente pede para assinar
@@ -66,7 +66,7 @@ test('assinatura: fim do teste deixa só leitura e o pagamento registrado pelo d
       exact: false,
     })
   ).toBeVisible({ timeout: 20_000 });
-  await menu(page).getByRole('button', { name: 'Minha assinatura', exact: true }).click();
+  await menu(page).getByRole('button', { name: 'Minha conta', exact: true }).click();
   // Seção 47: os dois planos aparecem e "Quero assinar" pede o aceite dos termos
   await expect(page.getByText('Profissional', { exact: true }).first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'Quero assinar' })).toBeDisabled();
@@ -93,7 +93,7 @@ test('assinatura: fim do teste deixa só leitura e o pagamento registrado pelo d
   // 5) O cliente volta a gravar e vê o pagamento no histórico
   await page.reload();
   await expect(page.getByText('O teste grátis terminou', { exact: false })).toHaveCount(0);
-  await menu(page).getByRole('button', { name: 'Minha assinatura', exact: true }).click();
+  await menu(page).getByRole('button', { name: 'Minha conta', exact: true }).click();
   await expect(page.getByText(/Assinatura em dia até/)).toBeVisible({
     timeout: 20_000,
   });
