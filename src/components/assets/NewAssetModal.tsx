@@ -9,6 +9,8 @@ import { Janela } from '../ui/Janela.tsx';
 import { Abas } from '../ui/Abas.tsx';
 import { RodapeEtapas } from '../ui/RodapeEtapas.tsx';
 import { CampoMascara, CampoMoeda, CampoSugestoes } from '../ui/Campos.tsx';
+import { ComboLocal } from '../imobilizado/ComboLocal.tsx';
+import { useLocais } from '../../hooks/useImobilizado.ts';
 import { confirmarMovimento } from '../ui/dialogo.tsx';
 import { confirmarDescarte } from '../comum/BarraAlteracoes.tsx';
 import { useRegistrarPendencias } from '../../hooks/usePendencias.ts';
@@ -113,6 +115,7 @@ function copiaDoLote(a: Asset): Partial<Asset> {
     // 07/12: o do mesmo lote de uso geral (ex.: outra TV) também é de uso geral, na mesma unidade
     usoGeral: a.usoGeral || undefined,
     unidadeId: a.unidadeId,
+    localId: a.localId,
     observacoes: a.observacoes,
   };
 }
@@ -165,6 +168,9 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
   const { unidades } = useRecursos();
   const [usoGeral, setUsoGeral] = useState(Boolean(origem.usoGeral));
   const [unidadeId, setUnidadeId] = useState(origem.unidadeId ?? '');
+  // 09/12: o local do uso geral vem da lista de locais da empresa (a mesma do Imobilizado)
+  const locaisApi = useLocais();
+  const [localId, setLocalId] = useState(origem.localId ?? '');
   // Uso geral novo: em operação (instalado) ou guardado (reserva)
   const [guardado, setGuardado] = useState(false);
   const mudarUsoGeral = (sim: boolean) => {
@@ -344,7 +350,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
 
   // Aviso ao fechar com alterações não salvas
   const valores = JSON.stringify([tag, nome, categoria, marca, modelo, serialNumber, serviceTag, nomeMaquina, imei, mac, espec,
-    localizacaoFisica, setorId, custodianteId, usoGeral, unidadeId, guardado, tecnicos, numeroNF, chaveNfe, valorCompra, fornecedorId, fornecedor, dataAquisicao,
+    localizacaoFisica, localId, setorId, custodianteId, usoGeral, unidadeId, guardado, tecnicos, numeroNF, chaveNfe, valorCompra, fornecedorId, fornecedor, dataAquisicao,
     dataGarantia, suporteContato, sistemaOperacional, bitlockerKey, customFields, observacoes]);
   const [valoresIniciais] = useState(valores);
   const itensPendentes =
@@ -463,6 +469,8 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
     const camposUsoGeral = {
       usoGeral: usoGeral || ativo?.usoGeral !== undefined ? usoGeral : undefined,
       unidadeId: unidadeId || (ativo?.unidadeId ? '' : undefined),
+      // Fora do uso geral o local da lista sai (o texto do estoque fica em localizacaoFisica)
+      localId: usoGeral && localId ? localId : ativo?.localId ? '' : undefined,
     };
     const statusUsoGeral = guardado ? 'disponivel' : 'em_uso';
 
@@ -1058,30 +1066,24 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
                 {usoGeral && (
                   <>
                     <div className="sm:col-span-2">
-                      <label htmlFor="ativo-local-uso" className="rotulo"><IconeDado rotulo="Local" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Local *</label>
-                      <CampoSugestoes
+                      {/* 09/12: local da lista da empresa (busca ou "+ Criar"); a unidade vem do local */}
+                      <ComboLocal
                         id="ativo-local-uso"
-                        value={localizacaoFisica}
-                        onChange={setLocalizacaoFisica}
-                        sugestoes={[...new Set(assets.filter((a) => a.usoGeral && a.localizacaoFisica).map((a) => a.localizacaoFisica.trim()))]}
-                        placeholder="Ex.: Sala de reunião 2, Rack do CPD, Recepção"
+                        rotulo="Local"
+                        obrigatorio
+                        valor={localId}
+                        onMudar={(l) => {
+                          setLocalId(l?.id || '');
+                          setLocalizacaoFisica(l?.nome || '');
+                          setUnidadeId(l?.unidadeId || '');
+                        }}
+                        locais={locaisApi.locais}
+                        unidades={locaisApi.unidades.length ? locaisApi.unidades : unidades.filter((u) => u.ativo).map((u) => ({ id: u.id, nome: u.nome }))}
+                        onCriar={locaisApi.criar}
+                        unidadePadrao={unidadeId}
                       />
+                      {!localId && localizacaoFisica.trim() && <p className="ajuda">Local atual: {localizacaoFisica}. Escolha na lista para ligar ao local.</p>}
                     </div>
-                    {unidades.length > 0 && (
-                      <div>
-                        <label htmlFor="ativo-unidade" className="rotulo"><IconeDado rotulo="Unidade" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Unidade</label>
-                        <select id="ativo-unidade" value={unidadeId} onChange={(e) => setUnidadeId(e.target.value)} className="campo">
-                          <option value="">Sem unidade</option>
-                          {unidades
-                            .filter((u) => u.ativo || u.id === unidadeId)
-                            .map((u) => (
-                              <option key={u.id} value={u.id}>
-                                {u.nome}
-                              </option>
-                            ))}
-                        </select>
-                      </div>
-                    )}
                     {!ativo && (
                       <div>
                         <label htmlFor="ativo-situacao-uso" className="rotulo"><IconeDado rotulo="Situação" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Situação</label>

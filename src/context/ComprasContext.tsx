@@ -1,5 +1,5 @@
 /**
- * Fase 11 + seção 13 · Orçamento, pedidos de compra e inventário físico.
+ * Fase 11 + seção 13 · Orçamento e pedidos de compra.
  * Fluxo: qualquer colaborador pede → T.I. cota (pedido "T.I.") → gestor de quem pediu
  * aprova (se houver) → Compras ou admin da T.I. aprova → Compras compra (NF) → T.I.
  * recebe (Compras recebe pedido "Outros"). T.I. e Compras leem tudo; os demais, pela
@@ -15,18 +15,12 @@ import { useRecursos } from './RecursosContext.tsx';
 import { isSupabaseConfigured } from '../services/supabase.ts';
 import { mensagemDeErro, enviarAnexoPedidoDb } from '../services/supabaseDb.ts';
 import {
-  abrirInventarioDb,
-  cancelarInventarioDb,
-  conferirItemDb,
   enviarMensagemPedidoDb,
   excluirOrcamentoDb,
-  fecharInventarioDb,
-  fetchInventariosDb,
   fetchMensagensPedidoDb,
   fetchOrcamentosDb,
   fetchPedidosDb,
   fetchPedidosVisiveisDb,
-  incluirItemInventarioDb,
   souGestorDb,
   mudarStatusPedidoDb,
   receberPedidoDb,
@@ -41,7 +35,7 @@ import {
   type DadosCompra,
   type DadosRecebimento,
 } from '../services/comprasDb.ts';
-import type { Employee, EventoPedido, FormaAprovacao, InventarioFisico, ItemInventario, MensagemPedido, Orcamento, PedidoCompra, StatusPedido } from '../types/index.ts';
+import type { Employee, EventoPedido, FormaAprovacao, MensagemPedido, Orcamento, PedidoCompra, StatusPedido } from '../types/index.ts';
 import { distribuirMensal, opcaoEscolhida } from '../utils/compras.ts';
 import { patrimoniosDoItem } from '../utils/itemPedido.ts';
 import { DEMO_PEDIDOS_EXTRA } from '../data/demoExtra.ts';
@@ -51,7 +45,6 @@ export type AcaoPedido = 'enviar' | 'devolver' | 'aprovar' | 'recusar' | 'cancel
 interface ComprasContextType {
   orcamentos: Orcamento[];
   pedidos: PedidoCompra[];
-  inventarios: InventarioFisico[];
   /** Qualquer colaborador ativo pede compra (seção 13) */
   podePedirCompra: boolean;
   /** Seção 17 (decisão 10): tem equipe (vê os custos da própria área) */
@@ -69,11 +62,6 @@ interface ComprasContextType {
   registrarCompra: (id: string, dados: DadosCompra) => Promise<string | null>;
   receberPedido: (id: string, dados: DadosRecebimento) => Promise<string | null>;
   anexarCotacao: (pedidoId: string, arquivo: File) => Promise<{ caminho?: string; erro?: string }>;
-  abrirInventario: (titulo: string, local: string, unidadeId?: string) => Promise<{ id?: string; erro?: string }>;
-  conferirItem: (inventarioId: string, item: ItemInventario) => Promise<string | null>;
-  incluirItemInventario: (inventarioId: string, item: Omit<ItemInventario, 'id'>) => Promise<string | null>;
-  fecharInventario: (id: string, atualizarLocais: boolean) => Promise<{ resumo?: InventarioFisico['resumo']; erro?: string }>;
-  cancelarInventario: (id: string, motivo: string) => Promise<string | null>;
   recarregarCompras: () => Promise<void>;
   /** Seção 14: dados públicos do produto pelo link (função no servidor) */
   lerDadosDoLink: (url: string) => Promise<{ dados?: DadosDoLink; erro?: string }>;
@@ -228,20 +216,6 @@ const DEMO_MENSAGENS: Record<string, MensagemPedido[]> = {
     { id: 'msg-3', pedidoId: 'ped-4', autorId: 'emp-7', texto: 'Fornecedor 2 não tem em estoque.', interna: true, criadoEm: new Date(Date.now() - 1 * 86400000).toISOString() },
   ],
 };
-const DEMO_INVENTARIOS: InventarioFisico[] = [
-  {
-    id: 'inv-1',
-    titulo: 'Conferência do almoxarifado (semestral)',
-    local: 'Almoxarifado T.I. - Armário B3 / Prateleira 2',
-    status: 'fechado',
-    criadoPor: 'emp-7',
-    criadoEm: new Date(Date.now() - 40 * 86400000).toISOString(),
-    fechadoPor: 'emp-7',
-    fechadoEm: new Date(Date.now() - 39 * 86400000).toISOString(),
-    resumo: { total: 1, encontrados: 1, nao_encontrados: 0, outro_local: 0, via_qr: 1, locais_atualizados: false },
-    itens: [{ id: 'ii-1', ativoId: 'ast-7', localEsperado: 'Almoxarifado T.I. - Armário B3 / Prateleira 2', situacao: 'encontrado', viaQr: true, conferidoPor: 'emp-7', conferidoEm: new Date(Date.now() - 39 * 86400000).toISOString() }],
-  },
-];
 
 export const ComprasProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const app = useApp();
@@ -256,7 +230,6 @@ export const ComprasProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const [orcamentos, setOrcamentos] = useState<Orcamento[]>(demo ? DEMO_ORCAMENTOS : []);
   const [pedidosTodos, setPedidos] = useState<PedidoCompra[]>(demo ? [...DEMO_PEDIDOS, ...DEMO_PEDIDOS_EXTRA] : []);
-  const [inventarios, setInventarios] = useState<InventarioFisico[]>(demo ? DEMO_INVENTARIOS : []);
   const [mensagens, setMensagens] = useState<Record<string, MensagemPedido[]>>(demo ? DEMO_MENSAGENS : {});
   const podePedirCompra = !!currentUser;
   // Produção: a função do banco (a RLS só mostra ao colaborador a própria linha); demonstração: a lista local
@@ -326,24 +299,23 @@ export const ComprasProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const buscar = useCallback(async () => {
     if (demo || !currentUser) return null;
     if (equipe) {
-      const [o, p, i, nomes] = await Promise.all([fetchOrcamentosDb(), fetchPedidosDb(), isTI ? fetchInventariosDb() : Promise.resolve(null), fetchPedidosVisiveisDb()]);
+      const [o, p, nomes] = await Promise.all([fetchOrcamentosDb(), fetchPedidosDb(), fetchPedidosVisiveisDb()]);
       // Nomes de quem pediu e do gestor vêm da função (Compras não lê o cadastro de pessoas)
       const comNomes = p?.map((x) => {
         const n = nomes?.find((y) => y.id === x.id);
         return n ? { ...x, solicitanteNome: n.solicitanteNome, gestorNome: n.gestorNome, destinoNome: n.destinoNome, eventos: n.eventos.length ? n.eventos : x.eventos } : x;
       });
-      return { o, p: comNomes || null, i };
+      return { o, p: comNomes || null };
     }
     // O gestor de quem pediu recebe os valores (função do banco): a ficha mostra preços e total
     const visiveis = await fetchPedidosVisiveisDb();
-    return { o: null, p: visiveis?.map((x) => (x.gestorId && x.gestorId === currentUser.id ? { ...x, semValores: false } : x)) || null, i: null };
-  }, [demo, equipe, isTI, currentUser]);
+    return { o: null, p: visiveis?.map((x) => (x.gestorId && x.gestorId === currentUser.id ? { ...x, semValores: false } : x)) || null };
+  }, [demo, equipe, currentUser]);
 
   const aplicar = useCallback((r: Awaited<ReturnType<typeof buscar>>) => {
     if (!r) return;
     if (r.o) setOrcamentos(r.o);
     if (r.p) setPedidos(r.p);
-    if (r.i) setInventarios(r.i);
   }, []);
 
   const recarregarCompras = async () => aplicar(await buscar());
@@ -738,122 +710,12 @@ export const ComprasProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
   };
 
-  // ---------------------------------------------------------------------------
-  // Inventário físico
-  // ---------------------------------------------------------------------------
-  const abrirInventario: ComprasContextType['abrirInventario'] = async (titulo, local, unidadeId) => {
-    if (!isTI) return { erro: 'Só a T.I. abre uma conferência.' };
-    if (titulo.trim().length < 3) return { erro: 'Dê um nome à conferência.' };
-    const l = local.trim();
-    if (inventarios.some((i) => i.status === 'aberto' && i.local.toLowerCase() === l.toLowerCase())) return { erro: 'Já existe uma conferência aberta para este local.' };
-    let id: string | undefined;
-    const erro = await noBanco(async () => {
-      id = await abrirInventarioDb(titulo.trim(), l, unidadeId);
-    });
-    if (erro) return { erro };
-    if (demo) {
-      id = novoId('inv');
-      const itens: ItemInventario[] = assets
-        .filter((a) => a.status !== 'descartado' && (!l || a.localizacaoFisica.trim().toLowerCase() === l.toLowerCase()))
-        .map((a) => ({ id: novoId('ii'), ativoId: a.id, localEsperado: a.localizacaoFisica, situacao: 'pendente', viaQr: false }));
-      setInventarios((prev) => [{ id: id!, titulo: titulo.trim(), local: l, unidadeId, status: 'aberto', criadoPor: eu, criadoEm: agoraIso(), itens }, ...prev]);
-    } else {
-      await recarregarCompras();
-    }
-    return { id };
-  };
-
-  const trocarItem = (inventarioId: string, item: ItemInventario, novo = false) =>
-    setInventarios((prev) =>
-      prev.map((inv) =>
-        inv.id === inventarioId ? { ...inv, itens: novo ? [...inv.itens, item] : inv.itens.map((i) => (i.id === item.id ? item : i)) } : inv
-      )
-    );
-
-  const conferirItem: ComprasContextType['conferirItem'] = async (inventarioId, item) => {
-    if (item.situacao === 'outro_local' && !(item.localEncontrado || '').trim()) return 'Informe onde o equipamento foi encontrado.';
-    const erro = await noBanco(() => conferirItemDb(item));
-    if (erro) return erro;
-    const carimbado: ItemInventario =
-      item.situacao === 'pendente' ? { ...item, conferidoPor: undefined, conferidoEm: undefined } : { ...item, conferidoPor: eu, conferidoEm: agoraIso() };
-    trocarItem(inventarioId, carimbado);
-    return null;
-  };
-
-  const incluirItemInventario: ComprasContextType['incluirItemInventario'] = async (inventarioId, dados) => {
-    const inv = inventarios.find((i) => i.id === inventarioId);
-    if (!inv || inv.status !== 'aberto') return 'Esta conferência já foi encerrada.';
-    if (inv.itens.some((i) => i.ativoId === dados.ativoId)) return 'O equipamento já está nesta conferência.';
-    if (assets.find((a) => a.id === dados.ativoId)?.status === 'descartado') return 'Equipamento descartado não entra na conferência.';
-    const item: ItemInventario = { ...dados, id: novoId('ii'), conferidoPor: eu, conferidoEm: agoraIso() };
-    const erro = await noBanco(() => incluirItemInventarioDb(inventarioId, item));
-    if (erro) return erro;
-    trocarItem(inventarioId, item, true);
-    return null;
-  };
-
-  const fecharInventario: ComprasContextType['fecharInventario'] = async (id, atualizarLocais) => {
-    const inv = inventarios.find((i) => i.id === id);
-    if (!inv || inv.status !== 'aberto') return { erro: 'Esta conferência já foi encerrada.' };
-    let resumo: InventarioFisico['resumo'];
-    const erro = await noBanco(async () => {
-      resumo = await fecharInventarioDb(id, atualizarLocais);
-    });
-    if (erro) return { erro };
-    if (demo) {
-      const itens = inv.itens.map((i) => (i.situacao === 'pendente' ? { ...i, situacao: 'nao_encontrado' as const, conferidoPor: eu, conferidoEm: agoraIso() } : i));
-      const d7 = new Date(Date.now() + 7 * 86400000);
-      const venceEm = `${d7.getFullYear()}-${String(d7.getMonth() + 1).padStart(2, '0')}-${String(d7.getDate()).padStart(2, '0')}`;
-      for (const i of itens) {
-        const a = assets.find((x) => x.id === i.ativoId);
-        if (!a) continue;
-        if (i.situacao === 'nao_encontrado') {
-          await app.criarLembrete({
-            titulo: `Inventário: ${a.tag} não encontrado`,
-            descricao: `Não encontrado na conferência "${inv.titulo}". Investigar e, se for o caso, registrar a baixa (perda/roubo).`,
-            venceEm,
-            ativoId: a.id,
-          });
-        } else if (i.situacao === 'outro_local') {
-          if (atualizarLocais) app.updateAsset(a.id, { localizacaoFisica: (i.localEncontrado || '').trim() });
-          else
-            await app.criarLembrete({
-              titulo: `Inventário: atualizar o local de ${a.tag}`,
-              descricao: `Encontrado em "${(i.localEncontrado || '').trim()}" na conferência "${inv.titulo}".`,
-              venceEm,
-              ativoId: a.id,
-            });
-        }
-      }
-      resumo = {
-        total: itens.length,
-        encontrados: itens.filter((i) => i.situacao === 'encontrado').length,
-        nao_encontrados: itens.filter((i) => i.situacao === 'nao_encontrado').length,
-        outro_local: itens.filter((i) => i.situacao === 'outro_local').length,
-        via_qr: itens.filter((i) => i.viaQr).length,
-        locais_atualizados: atualizarLocais,
-      };
-      setInventarios((prev) => prev.map((x) => (x.id === id ? { ...x, itens, status: 'fechado', resumo, fechadoPor: eu, fechadoEm: agoraIso() } : x)));
-    } else {
-      await Promise.all([recarregarCompras(), app.refreshSupabaseData()]);
-    }
-    return { resumo };
-  };
-
-  const cancelarInventario: ComprasContextType['cancelarInventario'] = async (id, motivo) => {
-    if (motivo.trim().length < 5) return 'Explique por que a conferência foi cancelada.';
-    const erro = await noBanco(() => cancelarInventarioDb(id, motivo.trim()));
-    if (erro) return erro;
-    setInventarios((prev) => prev.map((x) => (x.id === id ? { ...x, status: 'cancelado', observacoes: motivo.trim(), fechadoPor: eu, fechadoEm: agoraIso() } : x)));
-    return null;
-  };
-
+  // 09/12: o Inventário físico (conferência por local) saiu; no lugar entrou o Imobilizado
   return (
     <ComprasContext.Provider
       value={{
         orcamentos,
         pedidos,
-        inventarios,
         podePedirCompra,
         ehGestor,
         equipeCompras: equipe,
@@ -868,11 +730,6 @@ export const ComprasProvider: React.FC<{ children: React.ReactNode }> = ({ child
         registrarCompra,
         receberPedido,
         anexarCotacao,
-        abrirInventario,
-        conferirItem,
-        incluirItemInventario,
-        fecharInventario,
-        cancelarInventario,
         recarregarCompras,
         lerDadosDoLink: lerDadosDoLinkDb,
         registrarAprovacao,
