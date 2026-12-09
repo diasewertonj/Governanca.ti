@@ -63,7 +63,9 @@ const QrCodeLabelModal = lazy(() => import('./components/assets/QrCodeLabelModal
 const Software360Modal = lazy(() => import('./components/assets/Software360Modal.tsx').then((m) => ({ default: m.Software360Modal })));
 const SoftwareFormModal = lazy(() => import('./components/assets/SoftwareFormModal.tsx').then((m) => ({ default: m.SoftwareFormModal })));
 const PedidosCompraView = lazy(() => import('./components/compras/PedidosCompraView.tsx').then((m) => ({ default: m.PedidosCompraView })));
-const ConferenciaView = lazy(() => import('./components/compras/ConferenciaView.tsx').then((m) => ({ default: m.ConferenciaView })));
+const ImobilizadoView = lazy(() => import('./components/imobilizado/ImobilizadoView.tsx').then((m) => ({ default: m.ImobilizadoView })));
+const ContabilTiView = lazy(() => import('./components/imobilizado/ContabilTiView.tsx').then((m) => ({ default: m.ContabilTiView })));
+const RelatorioContabilView = lazy(() => import('./components/imobilizado/RelatorioContabilView.tsx').then((m) => ({ default: m.RelatorioContabilView })));
 const ContratoFicha = lazy(() => import('./components/fornecedores/ContratoFicha.tsx').then((m) => ({ default: m.ContratoFicha })));
 const FornecedorFicha = lazy(() => import('./components/fornecedores/FornecedorFicha.tsx').then((m) => ({ default: m.FornecedorFicha })));
 const FichaPedido = lazy(() => import('./components/compras/FichaPedido.tsx').then((m) => ({ default: m.FichaPedido })));
@@ -188,7 +190,7 @@ function MainApp() {
   // RBAC de interface: a tela exibida é calculada a partir do papel (sem efeito
   // e sem renderização extra). A proteção real está no banco (RLS das Fases 0-1).
   // "vista#aba" abre a tela já na aba pedida (atalhos das boas-vindas, da ficha e do Início)
-  const pedido = separarAba(viewSolicitada);
+  const pedido = separarAba(viewSolicitada === 'conferencia' ? 'imobilizado' : viewSolicitada);
   const currentView = vistaPermitida(currentRole, pedido.vista, { pedeCompra: podePedirCompra, gestor: ehGestor, adminConta: souAdminDaConta, plataforma: souPlataforma });
   const abaPedida = currentView === pedido.vista ? pedido.aba : undefined;
   const avisoConta = avisoDaConta(contaAtual);
@@ -377,7 +379,9 @@ function MainApp() {
             <MinhaAssinaturaView key={abaPedida || currentView} abaInicial={abaPedida || (currentView === 'empresas' ? 'empresas' : undefined)} />
           )}
           {currentView === 'pedidos_compra' && <PedidosCompraView key={abaPedida} abaInicial={abaPedida} />}
-          {currentView === 'conferencia' && <ConferenciaView />}
+          {currentView === 'imobilizado' && <ImobilizadoView />}
+          {currentView === 'contabil_ti' && <ContabilTiView />}
+          {currentView === 'relatorio_contabil' && <RelatorioContabilView />}
           {currentView === 'my_assets' && (
             <MyAssetsView
               onOpenNewTicketForAsset={(ativoId) => {

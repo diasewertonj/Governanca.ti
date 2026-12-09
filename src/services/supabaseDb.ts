@@ -171,8 +171,12 @@ const MENSAGEM_DA_REGRA: Record<string, string> = {
   uq_fatura_pedido: 'O pedido já tem fatura',
   uq_orcamento: 'Já existe orçamento para esta categoria e setor neste ano',
   uq_pedido_cotacao_vencedora: 'O pedido já tem uma cotação vencedora',
-  uq_inventario_item: 'O equipamento já está nesta conferência',
-  chk_inventario_outro_local: 'Informe onde o equipamento foi encontrado',
+  // 09/12: Imobilizado e locais
+  uq_imobilizados_tag: 'Essa tag já está em uso em outro item do imobilizado',
+  uq_locais_nome: 'Já existe um local com esse nome nesta unidade',
+  imobilizados_chave_acesso_check: 'A chave de acesso da NF-e tem 44 números',
+  imobilizados_vida_util_anos_check: 'A vida útil vai de 1 a 100 anos',
+  imobilizados_valor_unitario_check: 'O valor não pode ser negativo',
   chk_fatura_paga: 'Fatura paga precisa da data de pagamento',
   chk_fatura_competencia: 'A competência deve ser o primeiro dia do mês',
   uq_fatura_licenca_comp: 'Já existe fatura não cancelada para esta competência',
@@ -289,6 +293,8 @@ const linhaAtivo = (a: Asset): TablesInsert<'ativos'> => ({
   // 07/12: idem para o uso geral e a unidade (antes da migration as colunas não existem)
   ...(a.usoGeral !== undefined ? { uso_geral: a.usoGeral } : {}),
   ...(a.unidadeId !== undefined ? { unidade_id: a.unidadeId || null } : {}),
+  // 09/12: local da lista compartilhada (só vai quando informado; '' = sem local da lista)
+  ...((a.localId !== undefined ? { local_id: a.localId || null } : {}) as Record<string, unknown>),
 });
 
 const linhaCustodia = (ativoId: string, c: CustodyHistoryEntry): TablesInsert<'historico_custodia'> => ({
@@ -607,6 +613,8 @@ export async function fetchAssetsFromDb(): Promise<Asset[] | null> {
     custodianteId: a.custodiante_id || undefined,
     usoGeral: a.uso_geral ?? undefined,
     unidadeId: a.unidade_id || undefined,
+    // 09/12: local da lista compartilhada (coluna nova, fora do database.types gerado)
+    localId: (a as unknown as { local_id?: string | null }).local_id || undefined,
     dataEntregaAtual: a.data_entrega_atual || undefined,
     sistemaOperacional: a.sistema_operacional || undefined,
     bitlockerKey: bitlockerByAssetId[a.id] || undefined,
@@ -2102,6 +2110,17 @@ export async function enviarAnexoPedidoDb(pedidoId: string, arquivo: File): Prom
   if (erro) throw new DbError(erro, 'validacao');
   if (!supabase) return URL.createObjectURL(arquivo);
   return enviar(`pedidos/${pedidoId}/${crypto.randomUUID()}-${nomeSeguro(arquivo.name)}`, arquivo);
+}
+
+/** 09/12: arquivo do Imobilizado (imobilizado/<lote>/...: NF em PDF/XML ou foto; Compras e o dono da conta enviam) */
+export async function enviarArquivoImobilizadoDb(pasta: string, original: File): Promise<string> {
+  // A NF eletrônica também vem em XML (o bucket aceita XML desde a migration 20270109)
+  const xml = /\.xml$/i.test(original.name) || /xml/.test(original.type);
+  const arquivo = xml && original.type !== 'application/xml' ? new File([original], original.name, { type: 'application/xml' }) : original;
+  const erro = xml ? (arquivo.size > TAMANHO_MAXIMO_ARQUIVO ? `"${arquivo.name}": maior que 10 MB.` : null) : validarArquivo(arquivo);
+  if (erro) throw new DbError(erro, 'validacao');
+  if (!supabase) return URL.createObjectURL(arquivo);
+  return enviar(`imobilizado/${pasta}/${crypto.randomUUID()}-${nomeSeguro(arquivo.name)}`, arquivo);
 }
 
 /** Gera um link temporário (5 min) para um arquivo do Storage, respeitando a RLS */

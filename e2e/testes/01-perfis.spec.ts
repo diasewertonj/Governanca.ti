@@ -8,11 +8,14 @@ const MENUS: Record<Exclude<Perfil, 'plataforma'>, { tem: string[]; naoTem: stri
     naoTem: ['Plataforma', 'Meus chamados'],
   },
   suporte: {
-    tem: ['Chamados', 'Equipamentos', 'Softwares e licenças', 'Inventário físico', 'Pedidos de compra'],
-    naoTem: ['Gastos e notas fiscais', 'Visão geral', 'Pessoas e acessos', 'Empresa e configurações'],
+    tem: ['Chamados', 'Equipamentos', 'Softwares e licenças', 'Linhas telefônicas', 'Pedidos de compra'],
+    naoTem: ['Gastos e notas fiscais', 'Visão geral', 'Pessoas e acessos', 'Empresa e configurações', 'Imobilizado', 'Inventário físico'],
   },
-  rh: { tem: ['Admissões e desligamentos', 'Colaboradores', 'Meus chamados'], naoTem: ['Chamados', 'Equipamentos', 'Gastos e notas fiscais', 'Pessoas e acessos'] },
-  compras: { tem: ['Pedidos de compra', 'Gastos e notas fiscais', 'Fornecedores', 'Orçamento e projeção'], naoTem: ['Chamados', 'Equipamentos', 'Pessoas e acessos'] },
+  rh: { tem: ['Admissões e desligamentos', 'Colaboradores', 'Meus chamados'], naoTem: ['Chamados', 'Equipamentos', 'Gastos e notas fiscais', 'Pessoas e acessos', 'Imobilizado'] },
+  compras: {
+    tem: ['Pedidos de compra', 'Gastos e notas fiscais', 'Fornecedores', 'Orçamento e projeção', 'Equipamentos de T.I.', 'Imobilizado', 'Relatório contábil'],
+    naoTem: ['Chamados', 'Equipamentos', 'Pessoas e acessos', 'Softwares e licenças'],
+  },
   gestor: { tem: ['Meus equipamentos', 'Meus chamados', 'Pedidos de compra', 'Custos do meu setor'], naoTem: ['Chamados', 'Equipamentos', 'Colaboradores'] },
   colaborador: { tem: ['Meus equipamentos', 'Meus chamados', 'Pedidos de compra'], naoTem: ['Custos do meu setor', 'Chamados', 'Equipamentos', 'Colaboradores'] },
   externo: { tem: ['Meus equipamentos', 'Meus chamados'], naoTem: ['Chamados', 'Equipamentos', 'Colaboradores', 'Custos do meu setor'] },

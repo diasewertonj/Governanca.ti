@@ -168,6 +168,8 @@ export interface Asset {
   usoGeral?: boolean;
   /** 07/12: unidade onde o equipamento fica (o local exato está em localizacaoFisica) */
   unidadeId?: string;
+  /** 09/12: local da lista compartilhada (o nome continua em localizacaoFisica). Ausente = coluna ainda não existe */
+  localId?: string;
   status: AssetStatus;
   dataEntregaAtual?: string;
   fiscal: FiscalData;
@@ -1042,32 +1044,74 @@ export interface PedidoCompra {
   semValores?: boolean;
 }
 
-export type SituacaoConferencia = 'pendente' | 'encontrado' | 'nao_encontrado' | 'outro_local';
-
-export interface ItemInventario {
+// -----------------------------------------------------------------------------
+// 09/12 · Locais compartilhados (T.I. e Imobilizado) e Imobilizado (o que não é de T.I.)
+// -----------------------------------------------------------------------------
+/** Local físico da empresa (ex.: Matriz › Sala 2); criado na hora pelo combo de local */
+export interface LocalFisico {
   id: string;
-  ativoId: string;
-  localEsperado?: string;
-  situacao: SituacaoConferencia;
-  localEncontrado?: string;
-  viaQr: boolean;
-  observacao?: string;
-  conferidoPor?: string;
-  conferidoEm?: string;
+  nome: string;
+  unidadeId?: string;
+  unidadeNome?: string;
+  ativo: boolean;
 }
 
-export interface InventarioFisico {
+export type TipoImobilizado = 'moveis' | 'maquinas' | 'laboratorio' | 'outros';
+export type EstadoImobilizado = 'bom' | 'regular' | 'ruim';
+export type SituacaoImobilizado = 'em_uso' | 'guardado' | 'baixado';
+
+/** Baixa do item (mesmos motivos e destinos da baixa dos equipamentos de T.I.) */
+export interface BaixaImobilizado {
+  data: string;
+  motivo: MotivoBaixa;
+  destino: DestinoBaixa;
+  valorVenda?: number;
+  observacao?: string;
+}
+
+export interface Imobilizado {
   id: string;
-  titulo: string;
-  /** Local conferido (vazio = todos os equipamentos sem baixa) */
-  local: string;
-  unidadeId?: string;
-  status: 'aberto' | 'fechado' | 'cancelado';
-  observacoes?: string;
-  resumo?: { total: number; encontrados: number; nao_encontrados: number; outro_local: number; via_qr: number; locais_atualizados: boolean };
+  tag: string;
+  descricao: string;
+  tipo: TipoImobilizado;
+  fabricante?: string;
+  localId: string;
+  setorId?: string;
+  estado: EstadoImobilizado;
+  situacao: SituacaoImobilizado;
+  observacao?: string;
+  fotos: string[];
+  /** Nota fiscal (opcional): sem valor = "sem NF", não deprecia */
+  valorUnitario?: number;
+  dataCompra?: string;
+  fornecedorId?: string;
+  fornecedorNome?: string;
+  numeroNf?: string;
+  chaveAcesso?: string;
+  garantiaAte?: string;
+  anexoCaminho?: string;
+  anexoNome?: string;
+  vidaUtilAnos: number;
+  /** Itens cadastrados juntos (mesma NF) */
+  loteId?: string;
+  baixa?: BaixaImobilizado;
   criadoPor?: string;
   criadoEm: string;
-  fechadoPor?: string;
-  fechadoEm?: string;
-  itens: ItemInventario[];
+}
+
+/** Equipamento de T.I. visto pela contabilidade (Compras e dono da conta; só leitura, sem dados sensíveis) */
+export interface AtivoContabil {
+  id: string;
+  tag: string;
+  nome: string;
+  categoria: AssetCategory;
+  marca?: string;
+  modelo?: string;
+  setorId?: string;
+  status: AssetStatus;
+  fiscal: FiscalData;
+  grupoDepreciacao?: GrupoDepreciacao | '';
+  baixas: BaixaAtivo[];
+  /** Arquivos de nota fiscal anexados ao equipamento */
+  notas: { nome: string; caminho: string }[];
 }

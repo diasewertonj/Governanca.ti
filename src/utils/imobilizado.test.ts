@@ -1,0 +1,131 @@
+import { describe, expect, it } from 'vitest';
+import type { AtivoContabil, Imobilizado } from '../types/index.ts';
+import {
+  bensDeTi,
+  bensDoImobilizado,
+  chaveValida,
+  depreciacaoImobilizado,
+  periodoDoMes,
+  proximasTagsImobilizado,
+  relatorioContabil,
+  resumoDepreciacao,
+  semNf,
+} from './imobilizado.ts';
+import { menuDoPapel, vistasDoPapel } from './navegacao.ts';
+import { vistaPermitida } from './permissoes.ts';
+
+const item = (x: Partial<Imobilizado>): Imobilizado => ({
+  id: 'i1',
+  tag: 'IMB-0001',
+  descricao: 'Cadeira',
+  tipo: 'moveis',
+  localId: 'l1',
+  estado: 'bom',
+  situacao: 'em_uso',
+  fotos: [],
+  vidaUtilAnos: 10,
+  criadoEm: '2025-01-01',
+  ...x,
+});
+
+describe('Imobilizado · depreciação e tags', () => {
+  it('sem valor = sem NF, não deprecia', () => {
+    const i = item({});
+    expect(semNf(i)).toBe(true);
+    expect(depreciacaoImobilizado(i, '2026-01-01').acumulada).toBe(0);
+  });
+
+  it('linear mensal pela vida útil do item e parada na baixa', () => {
+    const i = item({ valorUnitario: 1200, dataCompra: '2025-01-10', vidaUtilAnos: 10 });
+    expect(depreciacaoImobilizado(i, '2026-01-10').acumulada).toBe(120);
+    const baixado = { ...i, situacao: 'baixado' as const, baixa: { data: '2025-07-10', motivo: 'obsoleto' as const, destino: 'descarte' as const } };
+    expect(depreciacaoImobilizado(baixado, '2026-01-10').acumulada).toBe(60);
+  });
+
+  it('conta ao vivo do cadastro', () => {
+    const r = resumoDepreciacao(650, '2025-01-01', 10, new Date(2026, 0, 1));
+    expect(r.mensal).toBe(5.42);
+    expect(r.valorHoje).toBe(585);
+    expect(r.pctAno).toBe(10);
+  });
+
+  it('tags seguem o padrão e continuam da maior', () => {
+    expect(proximasTagsImobilizado([{ tag: 'IMB-0026' }, { tag: 'X-9' }], { prefixo: 'IMB-', digitos: 4 }, 3)).toEqual(['IMB-0027', 'IMB-0028', 'IMB-0029']);
+  });
+
+  it('chave de acesso: vazia ou 44 números', () => {
+    expect(chaveValida('')).toBe(true);
+    expect(chaveValida('1'.repeat(44))).toBe(true);
+    expect(chaveValida('123')).toBe(false);
+  });
+});
+
+describe('Relatório contábil', () => {
+  const ti: AtivoContabil = {
+    id: 'a1',
+    tag: 'NB-01',
+    nome: 'Notebook',
+    categoria: 'hardware',
+    status: 'em_uso',
+    fiscal: { numeroNF: '10', chaveAcesso44: '', valorCompra: 6000, fornecedor: 'Loja', dataAquisicao: '2025-01-01', dataGarantia: '' },
+    baixas: [],
+    notas: [],
+  };
+  const bens = [
+    ...bensDeTi([ti]),
+    ...bensDoImobilizado([
+      item({ id: 'i1', valorUnitario: 1200, dataCompra: '2026-03-05' }),
+      item({ id: 'i2', tag: 'IMB-0002', tipo: 'maquinas' }),
+      item({ id: 'i3', tag: 'IMB-0003', valorUnitario: 1200, dataCompra: '2020-03-01', situacao: 'baixado', baixa: { data: '2026-03-20', motivo: 'defeito', destino: 'venda', valorVenda: 100 } }),
+    ]),
+  ];
+
+  it('resumo por grupo, movimento e pendências do mês', () => {
+    const { inicio, fim } = periodoDoMes('2026-03');
+    expect(fim).toBe('2026-03-31');
+    const r = relatorioContabil(bens, inicio, fim);
+    const tiGrupo = r.resumo.find((g) => g.grupo === 'T.I. · Computadores');
+    expect(tiGrupo?.quantidade).toBe(1);
+    expect(tiGrupo?.depreciacaoPeriodo).toBe(100); // 6000 / 60 meses
+    expect(r.resumo[0].grupo).toBe('T.I. · Computadores');
+    const moveis = r.resumo.find((g) => g.grupo === 'Móveis e utensílios');
+    expect(moveis?.quantidade).toBe(1); // o baixado no mês sai do saldo
+    expect(r.movimento.map((m) => m.tipo)).toEqual(['Entrada', 'Baixa']);
+    const baixa = r.movimento[1];
+    expect(baixa.valorContabil).toBe(480); // 72 de 120 meses depreciados
+    expect(baixa.ganhoPerda).toBe(-380);
+    expect(r.pendencias.map((p) => p.tag)).toEqual(['IMB-0002']);
+    expect(r.pendencias[0].falta).toBe('Sem nota fiscal e Sem data da compra');
+  });
+});
+
+describe('Menu do Imobilizado e da contabilidade', () => {
+  const rotulos = (...a: Parameters<typeof menuDoPapel>) => menuDoPapel(...a).flatMap((g) => g.itens.map((i) => i.vista));
+
+  it('Compras vê Equipamentos de T.I. (contábil), Imobilizado e Relatório contábil', () => {
+    expect(rotulos('compras')).toEqual(expect.arrayContaining(['contabil_ti', 'imobilizado', 'relatorio_contabil']));
+  });
+
+  it('T.I. sem ser dono: Equipamentos, Softwares e Linhas, sem Imobilizado nem Inventário físico', () => {
+    for (const p of ['ti_admin', 'ti_suporte'] as const) {
+      const v = vistasDoPapel(p);
+      expect(v).toEqual(expect.arrayContaining(['assets', 'softwares', 'linhas']));
+      expect(v).not.toContain('imobilizado');
+      expect(v).not.toContain('relatorio_contabil');
+      expect(v).not.toContain('conferencia');
+    }
+  });
+
+  it('o dono da conta vê tudo; RH e colaborador sem ser dono não mudam', () => {
+    expect(vistasDoPapel('ti_admin', { adminConta: true })).toEqual(expect.arrayContaining(['assets', 'imobilizado', 'relatorio_contabil']));
+    expect(vistasDoPapel('rh')).not.toContain('imobilizado');
+    expect(vistasDoPapel('colaborador')).not.toContain('imobilizado');
+    expect(vistasDoPapel('rh', { adminConta: true })).toContain('imobilizado');
+  });
+
+  it('navegação direta sem permissão volta ao Início', () => {
+    expect(vistaPermitida('ti_suporte', 'imobilizado')).not.toBe('imobilizado');
+    expect(vistaPermitida('colaborador', 'contabil_ti')).not.toBe('contabil_ti');
+    expect(vistaPermitida('compras', 'imobilizado')).toBe('imobilizado');
+  });
+});

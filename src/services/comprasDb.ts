@@ -1,5 +1,5 @@
 /**
- * Fase 11 · Orçamento, pedidos de compra e inventário físico no banco.
+ * Fase 11 · Orçamento e pedidos de compra no banco.
  * Tabelas novas (fora do database.types gerado): cliente sem tipo, mapeamento aqui.
  * Toda gravação confere o erro e lança DbError; leitura que falha devolve null
  * (antes da migration as tabelas não existem: as telas seguem vazias).
@@ -15,13 +15,10 @@ import type {
   EventoPedido,
   FormaAprovacao,
   FormaPagamento,
-  InventarioFisico,
-  ItemInventario,
   ItemPedido,
   MensagemPedido,
   Orcamento,
   PedidoCompra,
-  SituacaoConferencia,
   StatusPedido,
   TipoItemPedido,
   TipoPedido,
@@ -492,89 +489,6 @@ export async function receberPedidoDb(id: string, d: DadosRecebimento) {
       },
     })
   );
-}
-
-// -----------------------------------------------------------------------------
-// Inventário físico
-// -----------------------------------------------------------------------------
-const deItemInventario = (r: Linha): ItemInventario => ({
-  id: String(r.id),
-  ativoId: String(r.ativo_id),
-  localEsperado: txt(r.local_esperado),
-  situacao: r.situacao as SituacaoConferencia,
-  localEncontrado: txt(r.local_encontrado),
-  viaQr: !!r.via_qr,
-  observacao: txt(r.observacao),
-  conferidoPor: txt(r.conferido_por),
-  conferidoEm: txt(r.conferido_em),
-});
-
-export async function fetchInventariosDb(): Promise<InventarioFisico[] | null> {
-  if (!supabase) return null;
-  const [inv, itens] = await Promise.all([
-    ler(bd().from('inventarios_fisicos').select('*').order('criado_em', { ascending: false })),
-    ler(bd().from('inventario_itens').select('*')),
-  ]);
-  if (!inv) return null;
-  const todos = ((itens || []) as Linha[]).map((r) => ({ inv: String(r.inventario_id), v: deItemInventario(r) }));
-  return (inv as Linha[]).map((r) => ({
-    id: String(r.id),
-    titulo: String(r.titulo),
-    local: String(r.local || ''),
-    unidadeId: txt(r.unidade_id),
-    status: r.status as InventarioFisico['status'],
-    observacoes: txt(r.observacoes),
-    resumo: (r.resumo || undefined) as InventarioFisico['resumo'],
-    criadoPor: txt(r.criado_por),
-    criadoEm: String(r.criado_em),
-    fechadoPor: txt(r.fechado_por),
-    fechadoEm: txt(r.fechado_em),
-    itens: todos.filter((x) => x.inv === r.id).map((x) => x.v),
-  }));
-}
-
-export async function abrirInventarioDb(titulo: string, local: string, unidadeId?: string): Promise<string | undefined> {
-  if (!supabase) return undefined;
-  const data = await checar(bd().rpc('abrir_inventario', { p_titulo: titulo, p_local: local, p_unidade: unidadeId || null }));
-  return data as string;
-}
-
-export async function conferirItemDb(item: ItemInventario) {
-  await atualizar('inventario_itens', item.id, {
-    situacao: item.situacao,
-    local_encontrado: item.situacao === 'outro_local' ? item.localEncontrado?.trim() || null : null,
-    via_qr: item.viaQr,
-    observacao: item.observacao?.trim() || null,
-  });
-}
-
-/** Equipamento achado na conferência que não estava na lista (lido pelo QR, por exemplo) */
-export async function incluirItemInventarioDb(inventarioId: string, item: ItemInventario) {
-  if (!supabase) return;
-  await checar(
-    bd()
-      .from('inventario_itens')
-      .insert({
-        id: item.id,
-        inventario_id: inventarioId,
-        ativo_id: item.ativoId,
-        local_esperado: item.localEsperado || null,
-        situacao: item.situacao,
-        local_encontrado: item.localEncontrado || null,
-        via_qr: item.viaQr,
-      })
-      .select('id')
-  );
-}
-
-export async function fecharInventarioDb(id: string, atualizarLocais: boolean): Promise<InventarioFisico['resumo']> {
-  if (!supabase) return undefined;
-  const data = await checar(bd().rpc('fechar_inventario', { p_id: id, p_atualizar_locais: atualizarLocais }));
-  return data as InventarioFisico['resumo'];
-}
-
-export async function cancelarInventarioDb(id: string, motivo: string) {
-  await atualizar('inventarios_fisicos', id, { status: 'cancelado', observacoes: motivo });
 }
 
 // -----------------------------------------------------------------------------

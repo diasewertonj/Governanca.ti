@@ -25,7 +25,10 @@ export type Vista =
   | 'my_assets'
   | 'my_tickets'
   | 'pedidos_compra'
-  | 'conferencia'
+  // 09/12: Imobilizado (no lugar do Inventário físico), equipamentos de T.I. para a contabilidade e relatório contábil
+  | 'imobilizado'
+  | 'contabil_ti'
+  | 'relatorio_contabil'
   // Seção 17: Financeiro e Gestão de T.I.
   | 'recebimentos'
   | 'painel_executivo'
@@ -68,7 +71,9 @@ export const TITULO_VISTA: Record<Vista, string> = {
   my_assets: 'Meu perfil',
   my_tickets: 'Meus chamados',
   pedidos_compra: 'Pedidos de compra',
-  conferencia: 'Inventário físico',
+  imobilizado: 'Imobilizado',
+  contabil_ti: 'Equipamentos de T.I.',
+  relatorio_contabil: 'Relatório contábil',
   recebimentos: 'Gastos e notas fiscais',
   painel_executivo: 'Saúde financeira',
   orcamento: 'Planejamento',
@@ -106,7 +111,8 @@ export type Icone =
   | 'meus_chamados'
   | 'configuracoes'
   | 'compras'
-  | 'conferencia'
+  | 'imobilizado'
+  | 'contabil'
   | 'recebimentos'
   | 'painel'
   | 'orcamento'
@@ -167,13 +173,22 @@ export function menuDoPapel(papel: UserRole, opcoes: OpcoesMenu = {}): GrupoMenu
   return comPlataforma(menuDoPerfil(papel, opcoes), opcoes);
 }
 
+/**
+ * 09/12: Inventário de quem cuida do patrimônio fora da T.I. (Compras e o dono da conta):
+ * equipamentos de T.I. só para consulta contábil, Imobilizado e relatório contábil
+ */
+const INVENTARIO_CONTABIL: GrupoMenu = {
+  titulo: 'Inventário',
+  itens: [item('contabil_ti', 'ativos'), item('imobilizado', 'imobilizado'), item('relatorio_contabil', 'contabil')],
+};
+
 function menuDoPerfil(papel: UserRole, opcoes: OpcoesMenu): GrupoMenu[] {
   // Fase 11: o gestor (colaborador com equipe) pede compra pela Minha área
   if (papel === 'colaborador') {
     const itens = [...MINHA_AREA.itens];
     if (opcoes.pedeCompra !== false) itens.push(item('pedidos_compra', 'compras', 'pedidos'));
     if (opcoes.gestor) itens.push(item('custos_area', 'orcamento'));
-    return [{ ...MINHA_AREA, itens }];
+    return [{ ...MINHA_AREA, itens }, ...(opcoes.adminConta ? [INVENTARIO_CONTABIL] : [])];
   }
 
   // Seção 13 + 17 (decisão 1): Compras paga todas as faturas, confirma recebimentos,
@@ -182,6 +197,7 @@ function menuDoPerfil(papel: UserRole, opcoes: OpcoesMenu): GrupoMenu[] {
     return [
       { itens: [item('pedidos_compra', 'compras', 'pedidos')] },
       { itens: [item('fornecedores', 'fornecedores')] },
+      INVENTARIO_CONTABIL,
       // Seção 42: Compras só consulta os custos (gastos, orçamento e exportações)
       { titulo: 'Custos da T.I.', itens: [item('financeiro', 'contas_pagar'), item('orcamento', 'orcamento'), item('relatorios', 'relatorios')] },
       MINHA_AREA,
@@ -196,6 +212,7 @@ function menuDoPerfil(papel: UserRole, opcoes: OpcoesMenu): GrupoMenu[] {
         titulo: 'Pessoas',
         itens: [item('rh_processes', 'admissoes', 'processos'), item('collaborators', 'colaboradores'), item('pedidos_compra', 'compras', 'pedidos')],
       },
+      ...(opcoes.adminConta ? [INVENTARIO_CONTABIL] : []),
       MINHA_AREA,
     ];
   }
@@ -208,7 +225,16 @@ function menuDoPerfil(papel: UserRole, opcoes: OpcoesMenu): GrupoMenu[] {
     { titulo: 'Conhecimento', itens: [item('materiais', 'materiais')] },
     { titulo: 'Pessoas', itens: [item('collaborators', 'colaboradores'), item('rh_processes', 'admissoes', 'processos')] },
     // Seção 6: inventário separado de fornecedores/contratos; Financeiro centraliza as despesas
-    { titulo: 'Inventário', itens: [item('assets', 'ativos'), item('softwares', 'softwares'), item('linhas', 'linhas'), item('conferencia', 'conferencia')] },
+    // 09/12: o Inventário físico saiu; o dono da conta também cuida do Imobilizado e vê o relatório contábil
+    {
+      titulo: 'Inventário',
+      itens: [
+        item('assets', 'ativos'),
+        item('softwares', 'softwares'),
+        item('linhas', 'linhas'),
+        ...(opcoes.adminConta ? [item('imobilizado', 'imobilizado'), item('relatorio_contabil', 'contabil')] : []),
+      ],
+    },
     {
       titulo: 'Fornecedores e contratos',
       itens: [item('fornecedores', 'fornecedores'), item('contratos', 'contratos')],
