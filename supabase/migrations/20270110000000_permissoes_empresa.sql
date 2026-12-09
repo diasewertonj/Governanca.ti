@@ -166,7 +166,6 @@ declare
   v_uid uuid;
 begin
   perform public.exigir_empresa_da_conta(p_empresa);
-  perform public.exigir_empresa_principal();
   if not exists (select 1 from public.empresas e where e.id = p_empresa and e.situacao = 'ativa') then
     raise exception 'Esta empresa está desativada.' using errcode = '22023';
   end if;
@@ -176,6 +175,11 @@ begin
   v_uid := public.login_da_pessoa(p_colaborador);
   if v_uid is null then
     raise exception 'Esta pessoa ainda não tem login. Crie o acesso dela primeiro.' using errcode = '22023';
+  end if;
+  -- O responsável entra em qualquer empresa da conta por conta própria (Minha conta › Empresas);
+  -- a permissão dos outros só é dada na principal
+  if v_uid <> auth.uid() then
+    perform public.exigir_empresa_principal();
   end if;
   if v_uid <> auth.uid() and public.eh_dono_da_empresa(v_uid, p_empresa) then
     raise exception 'O acesso do dono da conta não é alterado por outra pessoa.' using errcode = '42501';
@@ -197,11 +201,13 @@ declare
   v_prop boolean;
 begin
   perform public.exigir_empresa_da_conta(p_empresa);
-  perform public.exigir_empresa_principal();
   if not exists (select 1 from public.colaboradores c where c.id = p_colaborador and c.empresa_id = public.empresa_atual()) then
     raise exception 'Pessoa não encontrada.' using errcode = '22023';
   end if;
   v_uid := public.login_da_pessoa(p_colaborador);
+  if v_uid is distinct from auth.uid() then
+    perform public.exigir_empresa_principal();
+  end if;
   if v_uid is not null and v_uid <> auth.uid() and public.eh_dono_da_empresa(v_uid, p_empresa) then
     raise exception 'O acesso do dono da conta não é removido por outra pessoa.' using errcode = '42501';
   end if;
