@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import { supabase } from '../../services/supabase.ts';
-import { pedirNavegacao } from '../../utils/navegacao.ts';
 import { useApp } from '../../context/AppContext.tsx';
 import { useRecursos } from '../../context/RecursosContext.tsx';
 import { AtalhosPessoa } from './AtalhosPessoa.tsx';
@@ -20,6 +19,7 @@ import { brl } from '../../utils/financeiro.ts';
 import { ROTULO_PAPEL } from '../../utils/conversa.ts';
 import { NIVEL_DONO, NIVEL_PAPEL, ROTULO_PAPEL as ROTULO_PERFIL, nomeCurtoEmpresa, papeisQueDou } from '../../utils/papeis.ts';
 import { usuariosDaEmpresa, type UsuarioDaEmpresa } from '../../services/empresasDb.ts';
+import { PermissoesPorEmpresa } from '../settings/PermissoesPorEmpresa.tsx';
 import type { UserRole } from '../../types/index.ts';
 import { baixarExcelColaborador, imprimirRelatorioColaborador, type DadosRelatorioColaborador } from './relatorioColaborador.ts';
 import { avisar, confirmar } from '../ui/dialogo.tsx';
@@ -98,6 +98,7 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
     contratos,
     souAdminDaConta,
     updateEmployeeRole,
+    empresas,
   } = useApp();
   const { linhas, atribuicoesLinha, movimentos, estoque } = useRecursos();
 
@@ -143,6 +144,9 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
   // Seção 64: login pelo vínculo com outra empresa (a ficha daqui não tem auth_user_id): sem Criar acesso
   const loginDeFora = (perfilDaConta || (marcaPessoa?.empresas ?? 0) > 0) && !employees.find((e) => e.id === employeeId)?.temLogin;
   const origemCurta = nomeCurtoEmpresa(marcaPessoa?.origem);
+  // 09/12: quem vem de outra empresa da conta tem o perfil definido por ela; as permissões são dadas na principal
+  const definidoFora = loginDeFora && employees.find((e) => e.id === employeeId)?.tipoVinculo === 'externo';
+  const darPermissoes = souAdminDaConta && !!empresas.find((e) => e.atual)?.principal;
   const mudarPerfil = async (novo: UserRole) => {
     const emp = employees.find((e) => e.id === employeeId);
     if (!emp || novo === (emp.role || 'colaborador')) return;
@@ -782,10 +786,10 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
                   <span className="selo selo-neutro" title={marcaPessoa.motivoSenha}>Só pelo Esqueci a senha</span>
                 </p>
               )}
-              {employee.status !== 'desligado' && (
+              {employee.status !== 'desligado' && !darPermissoes && (
                 <div className="max-w-xs">
                   <label htmlFor="ficha-perfil" className="rotulo">Perfil de acesso</label>
-                  {currentRole === 'ti_admin' && (marcaPessoa ? marcaPessoa.podeAlterar : NIVEL_PAPEL[employee.role || 'colaborador'] < meuNivel) ? (
+                  {currentRole === 'ti_admin' && !definidoFora && (marcaPessoa ? marcaPessoa.podeAlterar : NIVEL_PAPEL[employee.role || 'colaborador'] < meuNivel) ? (
                     <select
                       id="ficha-perfil"
                       value={employee.role || 'colaborador'}
@@ -799,9 +803,9 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
                       ))}
                     </select>
                   ) : (
-                    <p id="ficha-perfil" className="text-slate-800" title={currentRole === 'ti_admin' ? 'Só quem está acima desta pessoa muda o perfil dela' : undefined}>
+                    <p id="ficha-perfil" className="text-slate-800" title={definidoFora ? marcaPessoa?.origem : currentRole === 'ti_admin' ? 'Só quem está acima desta pessoa muda o perfil dela' : undefined}>
                       {ROTULO_PERFIL[employee.role || 'colaborador']}
-                      
+                      {definidoFora && <span className="texto-aux block">Definido pela {origemCurta || 'empresa principal'}</span>}
                     </p>
                   )}
                 </div>
@@ -845,14 +849,12 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
             </section>
           )}
 
-          {/* Administração enxuta: papel e acesso a outras empresas mudam só em Pessoas e acessos */}
-          {(currentRole === 'ti_admin' || souAdminDaConta) && employee.status !== 'desligado' && (
-            <p className="texto-aux">
-              Outras empresas:{' '}
-              <button type="button" onClick={() => pedirNavegacao('pessoas_acessos')} className="link">
-                Pessoas e acessos
-              </button>
-            </p>
+          {/* 09/12: permissões por empresa, só na principal e para o responsável pela conta */}
+          {darPermissoes && employee.status !== 'desligado' && (
+            <section className="cartao space-y-3 p-4">
+              <h3 className="secao-titulo">Permissões por empresa</h3>
+              <PermissoesPorEmpresa colaboradorId={employee.id} nome={employee.nome} ehDono={!!marcaPessoa?.ehDono} />
+            </section>
           )}
           </div>
         </div>

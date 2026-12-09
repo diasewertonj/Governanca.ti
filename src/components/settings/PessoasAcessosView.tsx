@@ -20,7 +20,7 @@ import { useRegistrarPendencias } from '../../hooks/usePendencias.ts';
 import { confirmar } from '../ui/dialogo.tsx';
 import { Busca, CabecalhoTela, Vazio } from '../ui/Tela.tsx';
 import { Janela } from '../ui/Janela.tsx';
-import { AcessoOutrasEmpresas } from './AcessoOutrasEmpresas.tsx';
+import { PermissoesPorEmpresa } from './PermissoesPorEmpresa.tsx';
 import { Numero } from '../gestao/pecas.tsx';
 import { COR_ASSUNTO, assuntoDe } from '../ui/CartaoInfo.tsx';
 
@@ -88,6 +88,8 @@ export const PessoasAcessosView: React.FC = () => {
   }, [souAdminDaConta, fichaAberta, lerEquipe, chaveEquipe]);
 
   const podeVer = ehAdmin || souAdminDaConta;
+  // 09/12: as permissões por empresa só são dadas na empresa principal, pelo responsável pela conta
+  const darPermissoes = souAdminDaConta && !!empresas.find((e) => e.atual)?.principal;
 
   const [busca, setBusca] = useState('');
   const [filtro, setFiltro] = useState<Filtro>('todos');
@@ -195,7 +197,7 @@ export const PessoasAcessosView: React.FC = () => {
     setGerandoPara(null);
     setSenha('erro' in r ? { erro: r.erro } : { nome: emp.nome, ...r });
     const papel = papeisPendentes[emp.id] ?? papelAtual(emp);
-    if (criar && !('erro' in r) && souAdminDaConta && empresas.length > 1 && (papel === 'ti_admin' || papel === 'ti_suporte')) {
+    if (criar && !('erro' in r) && darPermissoes && empresas.length > 1 && (papel === 'ti_admin' || papel === 'ti_suporte')) {
       setAposCriar(true);
       setAcessoDe(emp);
     }
@@ -377,6 +379,8 @@ export const PessoasAcessosView: React.FC = () => {
                     const travaSenha = temLogin ? marca?.motivoSenha : undefined;
                     const responsavel = !!equipeConta?.get(emp.id)?.adminConta;
                     const origemCurta = nomeCurtoEmpresa(marca?.origem);
+                    // 09/12: quem vem de outra empresa da conta tem o perfil definido por ela (trava no banco)
+                    const definidoFora = loginDeFora && !ehColaboradorDaEmpresa(emp);
                     const setor = departments.find((d) => d.id === emp.setorId)?.nome;
                     return (
                       <tr key={emp.id} className={pendente ? 'bg-amber-50' : ''}>
@@ -423,6 +427,11 @@ export const PessoasAcessosView: React.FC = () => {
                         <td data-label="Perfil de acesso" className="num whitespace-nowrap">
                           {souEu ? (
                             <span className="text-slate-800" title="O seu próprio perfil não muda por aqui">{ROTULO_PAPEL[atual]}</span>
+                          ) : definidoFora ? (
+                            <span className="inline-flex flex-col items-end">
+                              <span className="text-slate-800">{ROTULO_PAPEL[atual]}</span>
+                              <span className="texto-aux" title={marca?.origem}>Definido pela {origemCurta || 'empresa principal'}</span>
+                            </span>
                           ) : (
                             <select
                               value={pendente ?? atual}
@@ -442,20 +451,22 @@ export const PessoasAcessosView: React.FC = () => {
                         </td>
                         {souAdminDaConta && (
                           <td data-label="Empresas e conta" className="num">
-                            {temLogin ? (
+                            {temLogin || darPermissoes ? (
                               <span className="inline-flex flex-col items-end gap-1">
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setAposCriar(false);
-                                    setAcessoDe(emp);
-                                  }}
-                                  className="btn btn-sm btn-secundario whitespace-nowrap"
-                                >
-                                  <Building2 />
-                                  Empresas
-                                </button>
-                                {souEu ? null : responsavel ? (
+                                {darPermissoes && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setAposCriar(false);
+                                      setAcessoDe(emp);
+                                    }}
+                                    className="btn btn-sm btn-secundario whitespace-nowrap"
+                                  >
+                                    <Building2 />
+                                    Permissões
+                                  </button>
+                                )}
+                                {souEu || !temLogin ? null : responsavel ? (
                                   <button
                                     type="button"
                                     onClick={() => void mudarResponsavel(emp, false)}
@@ -495,16 +506,12 @@ export const PessoasAcessosView: React.FC = () => {
 
       {acessoDe && (
         <Janela
-          titulo={aposCriar ? `Quais empresas ${acessoDe.nome} também atende?` : `Acesso a empresas · ${acessoDe.nome}`}
-          subtitulo={
-            aposCriar
-              ? 'Login criado. Escolha as empresas e o perfil em cada uma.'
-              : 'Mesmo login, outras empresas da conta'
-          }
+          titulo={aposCriar ? `Quais empresas ${acessoDe.nome} também atende?` : `Permissões por empresa · ${acessoDe.nome}`}
+          subtitulo={aposCriar ? 'Login criado. Escolha a permissão em cada empresa.' : 'Mesmo login em todas as empresas da conta'}
           icone={<Building2 />}
           onFechar={() => setAcessoDe(null)}
         >
-          <AcessoOutrasEmpresas colaboradorId={acessoDe.id} nome={acessoDe.nome} semTitulo />
+          <PermissoesPorEmpresa colaboradorId={acessoDe.id} nome={acessoDe.nome} ehDono={!!marcas[acessoDe.id]?.ehDono} />
           {aposCriar && (
             <div className="mt-4 flex justify-end">
               <button type="button" onClick={() => setAcessoDe(null)} className="btn btn-sm btn-secundario">
