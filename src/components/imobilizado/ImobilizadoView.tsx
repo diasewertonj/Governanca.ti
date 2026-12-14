@@ -31,7 +31,7 @@ import { exemploTag, type RegraTag } from '../../utils/patrimonio.ts';
 import { baixarExcel, brl, paraExcelAbas } from '../../utils/financeiro.ts';
 import { formatDate, isoLocal } from '../../utils/formatters.ts';
 import { CabecalhoTela, Busca, Vazio, Carregando } from '../ui/Tela.tsx';
-import { Janela, DadoLinha } from '../ui/Janela.tsx';
+import { Janela } from '../ui/Janela.tsx';
 import { CampoMoeda, CampoSugestoes } from '../ui/Campos.tsx';
 import { confirmar } from '../ui/dialogo.tsx';
 import { Numero } from '../gestao/pecas.tsx';
@@ -626,6 +626,7 @@ const FichaImobilizado: React.FC<{
   const [baixando, setBaixando] = useState(false);
   const d = depreciacaoImobilizado(i);
   const mensal = d.anos ? d.valorCompra / (d.anos * 12) : 0;
+  const pctDepreciado = d.valorCompra > 0 ? Math.min(100, Math.round((d.acumulada / d.valorCompra) * 100)) : 0;
 
   const desfazer = async () => {
     if (!(await confirmar({ titulo: `Desfazer a baixa de ${i.tag}?`, mensagem: 'O item volta para o imobilizado como guardado.', confirmar: 'Desfazer baixa' }))) return;
@@ -639,7 +640,12 @@ const FichaImobilizado: React.FC<{
   return (
     <Janela
       titulo={`${i.tag} · ${i.descricao}`}
-      subtitulo={`${ROTULO_TIPO_IMOBILIZADO[i.tipo]} · ${ROTULO_SITUACAO_IMOBILIZADO[i.situacao]}`}
+      subtitulo={
+        <span className="inline-flex flex-wrap items-center gap-2">
+          {ROTULO_TIPO_IMOBILIZADO[i.tipo]}
+          <span className={`selo ${i.situacao === 'baixado' ? 'selo-problema' : i.situacao === 'guardado' ? 'selo-neutro' : 'selo-ok'}`}>{ROTULO_SITUACAO_IMOBILIZADO[i.situacao]}</span>
+        </span>
+      }
       icone={<Armchair />}
       tamanho="ficha"
       onFechar={onFechar}
@@ -654,82 +660,107 @@ const FichaImobilizado: React.FC<{
         </>
       }
     >
-      <div className="space-y-5">
-        <section className="resumo-bloco">
-          <h3 className="secao-titulo">Item</h3>
-          <dl className="resumo grid gap-2 sm:grid-cols-2">
-            <DadoLinha rotulo="Fabricante">{i.fabricante}</DadoLinha>
-            <DadoLinha rotulo="Local">{nomeLocal}</DadoLinha>
-            <DadoLinha rotulo="Setor">{nomeSetor}</DadoLinha>
-            <DadoLinha rotulo="Estado">
-              <span className="inline-flex items-center gap-1.5"><Ponto estado={i.estado} /> {ROTULO_ESTADO[i.estado]}</span>
-            </DadoLinha>
-            <DadoLinha rotulo="Observação" largo>{i.observacao}</DadoLinha>
-            {i.fotos.length > 0 && (
-              <DadoLinha rotulo="Fotos" largo>
-                <span className="flex flex-wrap gap-2">
-                  {i.fotos.map((f, n) => (
-                    <button key={f} type="button" onClick={() => void abrirArquivo(f)} className="link">Foto {n + 1}</button>
-                  ))}
-                </span>
-              </DadoLinha>
-            )}
-          </dl>
-        </section>
-
-        <section>
-          <h3 className="secao-titulo">Nota fiscal</h3>
-          {semNf(i) ? (
-            <p className="selo-atencao flex items-center gap-2 rounded-lg border p-2 text-sm">
-              <AlertTriangle className="ico-sm" aria-hidden="true" /> Sem nota fiscal: não entra no valor nem deprecia.
-              <button type="button" onClick={onEditar} className="link ml-auto">Informar NF</button>
-            </p>
-          ) : (
-            <dl className="resumo grid gap-2 sm:grid-cols-2">
-              <DadoLinha rotulo="Valor de compra">{brl(Number(i.valorUnitario))}</DadoLinha>
-              <DadoLinha rotulo="Data da compra">{i.dataCompra ? formatDate(i.dataCompra) : 'Sem data'}</DadoLinha>
-              <DadoLinha rotulo="Fornecedor">{i.fornecedorNome}</DadoLinha>
-              <DadoLinha rotulo="Nota fiscal">{i.numeroNf}</DadoLinha>
-              <DadoLinha rotulo="Chave de acesso" largo><span className="font-mono text-xs break-all">{i.chaveAcesso}</span></DadoLinha>
-              <DadoLinha rotulo="Garantia até">{i.garantiaAte ? formatDate(i.garantiaAte) : ''}</DadoLinha>
-              {i.anexoCaminho && (
-                <DadoLinha rotulo="Arquivo da NF">
-                  <button type="button" onClick={() => void abrirArquivo(i.anexoCaminho!)} className="link">{i.anexoNome || 'Abrir'}</button>
-                </DadoLinha>
-              )}
-              {i.loteId && <DadoLinha rotulo="Lote">Cadastrado junto com outros itens da mesma nota</DadoLinha>}
-            </dl>
-          )}
-        </section>
-
-        {!semNf(i) && (
-          <section>
-            <h3 className="secao-titulo">Depreciação</h3>
-            {d.semDados ? (
-              <p className="texto-aux">Sem data da compra: informe a data para calcular.</p>
-            ) : (
-              <dl className="resumo grid gap-2 sm:grid-cols-2">
-                <DadoLinha rotulo="Vida útil">{`${d.anos} anos · ${brl(mensal)}/mês`}</DadoLinha>
-                <DadoLinha rotulo="Depreciação acumulada">{brl(d.acumulada)}</DadoLinha>
-                <DadoLinha rotulo="Valor contábil">{brl(d.valorAtual)}</DadoLinha>
-                <DadoLinha rotulo="Totalmente depreciado em">{d.zeraEm ? formatDate(d.zeraEm) : ''}</DadoLinha>
-              </dl>
-            )}
-          </section>
-        )}
-
+      <div className="space-y-4">
+        {/* 09/12: ficha enxuta — baixa no topo, valores em destaque, só o que foi preenchido */}
         {i.baixa && (
-          <section>
-            <h3 className="secao-titulo">Baixa</h3>
-            <dl className="resumo grid gap-2 sm:grid-cols-2">
-              <DadoLinha rotulo="Data">{formatDate(i.baixa.data)}</DadoLinha>
-              <DadoLinha rotulo="Motivo">{ROTULO_MOTIVO_BAIXA[i.baixa.motivo]}</DadoLinha>
-              <DadoLinha rotulo="Destino">{ROTULO_DESTINO_BAIXA[i.baixa.destino]}</DadoLinha>
-              <DadoLinha rotulo="Valor de venda">{i.baixa.valorVenda != null ? brl(i.baixa.valorVenda) : ''}</DadoLinha>
-              <DadoLinha rotulo="Observação" largo>{i.baixa.observacao}</DadoLinha>
-            </dl>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-red-900">
+            <span className="font-semibold">Baixado em {formatDate(i.baixa.data)}</span>
+            <span>{ROTULO_MOTIVO_BAIXA[i.baixa.motivo]}</span>
+            <span>{ROTULO_DESTINO_BAIXA[i.baixa.destino]}</span>
+            {i.baixa.valorVenda != null && <span>Vendido por {brl(i.baixa.valorVenda)}</span>}
+            {i.baixa.observacao && <span className="w-full text-sm opacity-80">{i.baixa.observacao}</span>}
+          </div>
+        )}
+
+        {semNf(i) ? (
+          <p className="selo-atencao flex items-center gap-2 rounded-lg border p-2 text-sm">
+            <AlertTriangle className="ico-sm" aria-hidden="true" /> Sem nota fiscal: não entra no valor nem deprecia.
+            <button type="button" onClick={onEditar} className="link ml-auto">Informar NF</button>
+          </p>
+        ) : (
+          <section className="cartao space-y-3 p-4">
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div>
+                <p className="texto-aux">Valor de compra</p>
+                <p className="num text-xl font-semibold text-slate-900">{brl(Number(i.valorUnitario))}</p>
+              </div>
+              <div>
+                <p className="texto-aux">{i.baixa ? 'Valor contábil na baixa' : 'Valor contábil'}</p>
+                <p className="num text-xl font-semibold text-slate-900">{d.semDados ? '—' : brl(d.valorAtual)}</p>
+              </div>
+              <div>
+                <p className="texto-aux">Depreciado</p>
+                <p className="num text-xl font-semibold text-slate-900">{d.semDados ? '—' : brl(d.acumulada)}</p>
+              </div>
+            </div>
+            {d.semDados ? (
+              <p className="texto-aux">Informe a data da compra para calcular a depreciação.</p>
+            ) : (
+              <div>
+                <div className="h-1.5 overflow-hidden rounded-full bg-slate-200" role="progressbar" aria-valuenow={pctDepreciado} aria-valuemin={0} aria-valuemax={100}>
+                  <div className="h-full rounded-full bg-blue-600" style={{ width: `${pctDepreciado}%` }} />
+                </div>
+                <p className="texto-aux mt-1">
+                  {pctDepreciado}% · {d.anos} anos · {brl(mensal)}/mês
+                  {!i.baixa && d.zeraEm ? ` · zera em ${formatDate(d.zeraEm)}` : ''}
+                </p>
+              </div>
+            )}
           </section>
         )}
+
+        <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-3">
+          {(
+            [
+              ['Local', nomeLocal],
+              ['Setor', nomeSetor],
+              ['Estado', <span key="e" className="inline-flex items-center gap-1.5"><Ponto estado={i.estado} /> {ROTULO_ESTADO[i.estado]}</span>],
+              ['Fabricante', i.fabricante],
+              ['Data da compra', !semNf(i) && i.dataCompra ? formatDate(i.dataCompra) : ''],
+              ['Nota fiscal', i.numeroNf],
+              ['Fornecedor', i.fornecedorNome],
+              ['Garantia até', i.garantiaAte ? formatDate(i.garantiaAte) : ''],
+              [
+                'Arquivo da NF',
+                i.anexoCaminho ? (
+                  <button key="a" type="button" onClick={() => void abrirArquivo(i.anexoCaminho!)} className="link">{i.anexoNome || 'Abrir'}</button>
+                ) : (
+                  ''
+                ),
+              ],
+            ] as [string, React.ReactNode][]
+          )
+            .filter(([, v]) => v !== '' && v != null)
+            .map(([r, v]) => (
+              <div key={r}>
+                <dt className="texto-aux">{r}</dt>
+                <dd className="text-slate-900">{v}</dd>
+              </div>
+            ))}
+          {i.chaveAcesso && (
+            <div className="sm:col-span-3">
+              <dt className="texto-aux">Chave de acesso</dt>
+              <dd className="font-mono text-xs break-all text-slate-900">{i.chaveAcesso}</dd>
+            </div>
+          )}
+          {i.observacao && (
+            <div className="sm:col-span-3">
+              <dt className="texto-aux">Observação</dt>
+              <dd className="text-slate-900">{i.observacao}</dd>
+            </div>
+          )}
+          {i.fotos.length > 0 && (
+            <div className="sm:col-span-3">
+              <dt className="texto-aux">Fotos</dt>
+              <dd className="flex flex-wrap gap-2">
+                {i.fotos.map((f, n) => (
+                  <button key={f} type="button" onClick={() => void abrirArquivo(f)} className="link">Foto {n + 1}</button>
+                ))}
+              </dd>
+            </div>
+          )}
+        </dl>
+        {i.loteId && <p className="texto-aux">Cadastrado em lote, junto com outros itens da mesma nota.</p>}
       </div>
       {baixando && (
         <FormBaixaImobilizado
