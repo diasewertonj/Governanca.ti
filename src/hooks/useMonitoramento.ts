@@ -3,7 +3,7 @@
  * Com banco: monitor_painel() a cada minuto enquanto alguma tela usa; as ações chamam as funções
  * do banco e releem. Sem banco (demonstração): dados de exemplo em memória até recarregar a página.
  */
-import { useCallback, useEffect, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { isSupabaseConfigured } from '../services/supabase.ts';
 import { mensagemDeErro } from '../services/supabaseDb.ts';
 import {
@@ -15,11 +15,12 @@ import {
   silenciarDb,
   trocarVigilanciaDb,
   vincularDispositivoDb,
+  vincularFichaNovaDb,
   virarChamadoDb,
 } from '../services/monitorDb.ts';
 import { montarDemoMonitor } from '../data/demoMonitoramento.ts';
 import { useApp } from '../context/AppContext.tsx';
-import type { AlertaMonitor, PainelMonitor, RegrasMonitor, Vigilancia } from '../utils/monitoramento.ts';
+import { daEmpresa, type AlertaMonitor, type PainelMonitor, type RegrasMonitor, type Vigilancia } from '../utils/monitoramento.ts';
 
 const demo = !isSupabaseConfigured;
 
@@ -62,17 +63,34 @@ const assinar = (f: () => void) => {
 const mudarDemo = (f: (p: PainelMonitor) => PainelMonitor) => painel && publicar(f(painel));
 const idDemo = (prefixo: string) => `${prefixo}-${Math.random().toString(36).slice(2, 10)}`;
 
+/** Contador do menu: alertas abertos (crítico e atenção) de tudo que a tela Monitoramento mostra */
+export function useQtdAlertasConta(ativo: boolean): number {
+  const { painelConta } = useMonitoramento(ativo);
+  if (!ativo || !painelConta) return 0;
+  return painelConta.alertas.filter((a) => a.status === 'aberto' && a.gravidade !== 'info').length;
+}
+
 /** Usa o monitoramento (só para a T.I.: as funções do banco recusam os outros perfis) */
 export function useMonitoramento(ativo = true) {
   const estado = useSyncExternalStore(assinar, () => instantaneo);
-  const { createTicket, currentUser, departments, refreshSupabaseData } = useApp();
+  const { createTicket, currentUser, departments, refreshSupabaseData, empresas } = useApp();
+  const empresaAtiva = empresas.find((e) => e.atual)?.id;
+  // Retrato de outra empresa (trocou no seletor): não serve; relê
+  const trocouEmpresa = !demo && Boolean(estado.painel?.empresaAtual && empresaAtiva && estado.painel.empresaAtual !== empresaAtiva);
 
   useEffect(() => {
     if (demo || !ativo) return;
+    if (trocouEmpresa) {
+      lidoEm = 0;
+      publicar(null);
+    }
     if (Date.now() - lidoEm > 30000) void recarregar();
     const t = window.setInterval(() => void recarregar(), 60000);
     return () => window.clearInterval(t);
-  }, [ativo]);
+  }, [ativo, trocouEmpresa]);
+
+  const painelConta = trocouEmpresa ? null : estado.painel;
+  const painelEmpresa = useMemo(() => (painelConta ? daEmpresa(painelConta) : null), [painelConta]);
 
   /** Vira chamado e devolve o id do chamado (null se não deu) */
   const virarChamado = useCallback(
@@ -183,6 +201,22 @@ export function useMonitoramento(ativo = true) {
     }));
   }, []);
 
+  /** Ficha criada com os dados do agente: liga ao dispositivo (o "sem ficha" fecha) */
+  const vincularFichaNova = useCallback(async (dispositivoId: string, ativoId: string) => {
+    if (!demo) {
+      await vincularFichaNovaDb(dispositivoId, ativoId);
+      return recarregar();
+    }
+    mudarDemo((p) => ({
+      ...p,
+      dispositivos: p.dispositivos.map((d) => (d.id === dispositivoId ? { ...d, ativoId } : d)),
+      alertas: p.alertas.map((a) =>
+        a.dispositivoId === dispositivoId && a.tipo === 'sem_ficha' ? { ...a, status: 'fechado', fechadoEm: new Date().toISOString() } : a
+      ),
+      eventos: [{ id: idDemo('me'), dispositivoId, tipo: 'vinculado', detalhe: 'Ficha criada com os dados do agente', ignorado: false, em: new Date().toISOString() }, ...p.eventos],
+    }));
+  }, []);
+
   const salvarConfig = useCallback(async (meshUrl: string, regras: RegrasMonitor) => {
     if (!demo) {
       await salvarConfigMonitorDb(meshUrl, regras);
@@ -204,8 +238,12 @@ export function useMonitoramento(ativo = true) {
   }, []);
 
   return {
-    painel: estado.painel,
+    /** Só a empresa ativa (aba Alertas, ficha, Configurações) */
+    painel: painelEmpresa,
+    /** Na principal, todas as empresas da conta (menu Monitoramento e Início) */
+    painelConta,
     erro: estado.erro,
+    vincularFichaNova,
     recarregar,
     virarChamado,
     fecharAlerta,

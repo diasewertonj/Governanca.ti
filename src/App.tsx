@@ -46,6 +46,7 @@ const TermsView = lazy(() => import('./components/terms/TermsView.tsx').then((m)
 const RhInicioView = lazy(() => import('./components/rh/RhInicioView.tsx').then((m) => ({ default: m.RhInicioView })));
 const RelatorioChamadosView = lazy(() => import('./components/servicedesk/RelatorioChamadosView.tsx').then((m) => ({ default: m.RelatorioChamadosView })));
 const MateriaisView = lazy(() => import('./components/materiais/MateriaisView.tsx').then((m) => ({ default: m.MateriaisView })));
+const MonitoramentoView = lazy(() => import('./components/monitoramento/MonitoramentoView.tsx').then((m) => ({ default: m.MonitoramentoView })));
 const LembretesView = lazy(() => import('./components/lembretes/LembretesView.tsx').then((m) => ({ default: m.LembretesView })));
 const PessoasAcessosView = lazy(() => import('./components/settings/PessoasAcessosView.tsx').then((m) => ({ default: m.PessoasAcessosView })));
 const PlataformaShell = lazy(() => import('./components/plataforma/PlataformaShell.tsx').then((m) => ({ default: m.PlataformaShell })));
@@ -366,6 +367,7 @@ function MainApp() {
           {currentView === 'servicedesk' && (
             <ServiceDeskView onOpenNewTicketModal={() => setShowNewTicketModal(true)} />
           )}
+          {currentView === 'monitoramento' && <MonitoramentoView key={abaPedida} abaInicial={abaPedida} />}
           {currentView === 'rh_processes' && <RhProcessesView />}
           {currentView === 'terms' && <TermsView />}
           {currentView === 'lembretes' && <LembretesView />}

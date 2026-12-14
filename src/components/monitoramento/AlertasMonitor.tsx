@@ -11,6 +11,7 @@ import { mensagemDeErro } from '../../services/supabaseDb.ts';
 import { confirmar, avisar } from '../ui/dialogo.tsx';
 import { Vazio } from '../ui/Tela.tsx';
 import { JanelaSilenciar } from './JanelaSilenciar.tsx';
+import { comAba, pedirNavegacao } from '../../utils/navegacao.ts';
 import {
   numerosPainel,
   ordenarAlertas,
@@ -135,8 +136,10 @@ export const AlertasMonitor: React.FC = () => {
               </button>
             )
           )}
-          {a.tipo === 'sem_ficha' && currentRole === 'ti_admin' && (
-            <span className="texto-aux">Vincule em Configurações › Monitoramento</span>
+          {a.tipo === 'sem_ficha' && (
+            <button type="button" onClick={() => pedirNavegacao(comAba('monitoramento', 'semficha'))} className="btn btn-sm btn-secundario">
+              Criar ou vincular a ficha
+            </button>
           )}
           {silencio ? (
             <button type="button" disabled={ocupado === a.id} onClick={() => executar(a.id, () => removerSilencio(silencio.id))} className="btn btn-sm btn-secundario">
@@ -197,8 +200,8 @@ export const AlertasMonitor: React.FC = () => {
         <div className="cartao">
           <Vazio titulo="Nenhum equipamento monitorado" icone={<MonitorCheck className="ico-lg" />}>
             {currentRole === 'ti_admin'
-              ? 'Gere a chave do conector em Configurações › Monitoramento e ligue o conector ao lado do MeshCentral.'
-              : 'O administrador da T.I. liga o conector em Configurações › Monitoramento.'}
+              ? 'Gere a chave do conector em Monitoramento › Configurar e ligue o conector ao lado do MeshCentral.'
+              : 'O administrador da T.I. liga o conector em Monitoramento › Configurar.'}
           </Vazio>
         </div>
       ) : (

@@ -3,7 +3,13 @@ import assert from 'node:assert/strict';
 import {
   antivirusOk,
   cabecalhoMesh,
+  discoGb,
   discoPct,
+  enderecoMac,
+  fabricante,
+  modelo,
+  numeroSerie,
+  temBateria,
   emLotes,
   mapearDetalhes,
   mapearDispositivo,
@@ -31,11 +37,28 @@ const windows = {
   },
   sys: {
     hardware: {
+      identifiers: {
+        bios_vendor: 'Dell Inc.',
+        bios_serial: '5JH8K73',
+        board_vendor: 'Dell Inc.',
+        board_name: '0WKGG9',
+        product_name: 'Latitude 7440',
+        cpu_name: '13th Gen Intel(R) Core(TM) i7-1365U',
+        storage_devices: [{ Caption: 'NVMe KIOXIA', Size: '512105932800' }],
+      },
       windows: {
+        battery: [{ BatteryStatus: 2 }],
         cpu: [{ Name: 'Intel(R) Core(TM) i7-1365U' }],
         memory: [{ Capacity: '8589934592' }, { Capacity: '8589934592' }],
         volumes: { 'C:': { size: 500000000000, sizeremaining: 50000000000 }, 'D:': { size: 1000, sizeremaining: 900 } },
       },
+    },
+  },
+  net: {
+    netif2: {
+      'Loopback Pseudo-Interface 1': [{ mac: '00:00:00:00:00:00' }],
+      'vEthernet (WSL)': [{ mac: '00-15-5D-AA-BB-CC' }],
+      Ethernet: [{ address: '10.0.1.42', family: 'IPv4', mac: 'a4-bb-6d-11-22-33', status: 'up' }],
     },
   },
   lastConnect: { time: Date.parse('2026-12-14T12:59:00Z'), addr: '200.10.20.30:51234' },
@@ -62,9 +85,65 @@ test('Windows online: nome, hardware, disco do C:, antivírus e grupo', () => {
     disco_pct: 90,
     antivirus_ok: true,
     ultima_atualizacao_windows: null,
+    fabricante: 'Dell Inc.',
+    modelo: 'Latitude 7440',
+    serie: '5JH8K73',
+    mac: 'A4:BB:6D:11:22:33',
+    bateria: true,
+    disco_gb: 476.9,
     online: true,
     ultimo_contato: agora.toISOString(),
   });
+});
+
+// Linhas reais do meshcentral.db do ambiente de teste (agente Linux em container, WSL)
+const linuxReal = {
+  node: {
+    _id: 'node//KGMCCPDduX16v@ljv65@4kPbN4clIQtfnAkfGnB4cnQ85o$RO6Nas$EAV@Kc@llQ',
+    name: 'pc-teste-linux',
+    rname: 'pc-teste-linux',
+    host: '172.23.0.1',
+    osdesc: 'Debian GNU/Linux 12 (bookworm)',
+    ip: '172.23.0.1',
+    conn: 1,
+  },
+  sys: {
+    hardware: {
+      identifiers: { bios_vendor: 'Unknown', bios_mode: 'Legacy BIOS (MBR)', cpu_name: '12th Gen Intel(R) Core(TM) i5-1235U', bios_version: 'WSL2' },
+      linux: {
+        arch: 'x86_64',
+        volumes: [
+          { size: '1055762868', used: '27504892', available: '974554504', mount_point: '/', type: 'overlay' },
+          { size: '248826876', used: '204211548', available: '44615328', mount_point: '/agente', type: '9p' },
+        ],
+      },
+    },
+  },
+};
+
+test('nó real do teste (Linux): sem fabricante/série ("Unknown" é ignorado), disco do "/" e CPU', () => {
+  const d = mapearDispositivo(linuxReal, agora);
+  assert.equal(d.fabricante, null);
+  assert.equal(d.modelo, null);
+  assert.equal(d.serie, null);
+  assert.equal(d.mac, null);
+  assert.equal(d.bateria, null);
+  assert.equal(d.cpu, '12th Gen Intel(R) Core(TM) i5-1235U');
+  assert.equal(d.disco_pct, 3);
+  assert.equal(d.disco_gb, 1006.9);
+});
+
+test('dados da máquina: lixo de fábrica, BIOS genérica, gabinete portátil e MAC', () => {
+  const sys = (identifiers) => ({ hardware: { identifiers } });
+  assert.equal(fabricante(sys({ sys_vendor: 'To Be Filled By O.E.M.', board_vendor: 'ASUSTeK COMPUTER INC.' })), 'ASUSTeK COMPUTER INC.');
+  assert.equal(fabricante(sys({ bios_vendor: 'American Megatrends Inc.' })), null);
+  assert.equal(modelo(sys({ product_name: 'System Product Name', board_name: 'PRIME B660M-A' })), 'PRIME B660M-A');
+  assert.equal(numeroSerie(sys({ product_serial: 'Default string', board_serial: '220512345678' })), '220512345678');
+  assert.equal(temBateria({}, sys({ chassis_type: '10' })), true);
+  assert.equal(temBateria({}, sys({ chassis_type: '3' })), false);
+  assert.equal(temBateria({}, sys({})), null);
+  assert.equal(enderecoMac({ netif: [{ mac: '00:00:00:00:00:00' }, { mac: '10:20:30:40:50:60' }] }), '10:20:30:40:50:60');
+  assert.equal(discoGb(sys({})), null);
 });
 
 test('Linux offline: último contato do lastConnect, sem antivírus nem disco', () => {
@@ -121,7 +200,7 @@ test('lotes de no máximo 1000 e simulação coerente', () => {
   assert.equal(emLotes(Array.from({ length: 2500 }, (_, i) => i)).length, 3);
   const sim = criarSimulacao(() => agora);
   const r = sim.retrato();
-  assert.equal(r.length, 6);
+  assert.equal(r.length, 7);
   assert.ok(r.every((d) => d.node_id.startsWith('node//') && typeof d.online === 'boolean'));
   const [e] = sim.eventos();
   assert.ok(['conectou', 'desconectou'].includes(e.tipo));

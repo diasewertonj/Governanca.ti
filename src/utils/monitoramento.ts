@@ -39,6 +39,8 @@ export interface ConfigMonitor extends RegrasMonitor {
 
 export interface DispositivoMonitor {
   id: string;
+  /** Empresa da máquina (na principal a lista traz as gerenciadas também) */
+  empresaId?: string;
   nodeId: string;
   nome: string;
   hostname?: string;
@@ -59,10 +61,34 @@ export interface DispositivoMonitor {
   ultimoContato?: string;
   offlineDesde?: string;
   ultimoEvento?: string;
+  // Dados da máquina para o cadastro (o agente informa quando sabe)
+  fabricante?: string;
+  modelo?: string;
+  serie?: string;
+  mac?: string;
+  bateria?: boolean;
+  discoGb?: number;
+  // Da ficha vinculada (vêm do banco: na visão da conta a ficha pode ser de outra empresa)
+  ativoTag?: string;
+  ativoNome?: string;
+  pessoa?: string;
+  setor?: string;
+  localNome?: string;
+  /** Responsável de férias, afastado ou desligado: "sem contato" é ignorado */
+  responsavelAusente?: boolean;
+}
+
+export interface EmpresaMonitor {
+  id: string;
+  nome: string;
+  meshUrl?: string;
+  temChave: boolean;
 }
 
 export interface AlertaMonitor {
   id: string;
+  empresaId?: string;
+  localNome?: string;
   dispositivoId?: string;
   localId?: string;
   tipo: TipoAlerta;
@@ -78,6 +104,7 @@ export interface AlertaMonitor {
 
 export interface EventoMonitor {
   id: string;
+  empresaId?: string;
   dispositivoId?: string;
   localId?: string;
   tipo: string;
@@ -88,6 +115,7 @@ export interface EventoMonitor {
 
 export interface SilencioMonitor {
   id: string;
+  empresaId?: string;
   dispositivoId?: string;
   localId?: string;
   ate: string;
@@ -101,6 +129,20 @@ export interface PainelMonitor {
   eventos: EventoMonitor[];
   silencios: SilencioMonitor[];
   ignoradosHoje: number;
+  /** Empresa ativa quando o retrato foi lido */
+  empresaAtual?: string;
+  /** Empresa principal da conta: o retrato traz todas as empresas da conta */
+  principal?: boolean;
+  /** Empresas do retrato (a ativa primeiro) */
+  empresas?: EmpresaMonitor[];
+}
+
+/** Só o que é da empresa ativa (as telas de sempre: aba Alertas, ficha, Configurações) */
+export function daEmpresa(p: PainelMonitor): PainelMonitor {
+  const e = p.empresaAtual;
+  if (!e || !p.principal) return p;
+  const minha = <T extends { empresaId?: string }>(l: T[]) => l.filter((x) => !x.empresaId || x.empresaId === e);
+  return { ...p, dispositivos: minha(p.dispositivos), alertas: minha(p.alertas), eventos: minha(p.eventos), silencios: minha(p.silencios) };
 }
 
 /** Os mesmos padrões do banco (monitor_config) */
@@ -213,6 +255,143 @@ export function numerosPainel(p: Pick<PainelMonitor, 'dispositivos' | 'alertas' 
 /** Fila: crítico primeiro, depois o mais recente */
 export const ordenarAlertas = (lista: AlertaMonitor[]) =>
   [...lista].sort((a, b) => ORDEM_GRAVIDADE[a.gravidade] - ORDEM_GRAVIDADE[b.gravidade] || b.abertoEm.localeCompare(a.abertoEm));
+
+// --- Menu Monitoramento --------------------------------------------------------------------------
+
+/** Offline e sem falar com o servidor há mais de N dias */
+export const semContatoHa = (d: Pick<DispositivoMonitor, 'online' | 'ultimoContato'>, dias: number, agora: number = Date.now()) =>
+  d.online === false && Boolean(d.ultimoContato) && new Date(d.ultimoContato!).getTime() < agora - dias * 86400000;
+
+/** Os 4 números do topo: online, alertas abertos, sem contato há N dias e sem ficha */
+export function numerosMonitoramento(p: Pick<PainelMonitor, 'dispositivos' | 'alertas' | 'config'>, agora: number = Date.now()) {
+  const abertos = p.alertas.filter((a) => a.status === 'aberto' && a.gravidade !== 'info');
+  const semContato = p.dispositivos.filter((d) => semContatoHa(d, p.config.semContatoDias, agora));
+  return {
+    online: p.dispositivos.filter((d) => d.online).length,
+    total: p.dispositivos.length,
+    abertos: abertos.length,
+    criticos: abertos.filter((a) => a.gravidade === 'critico').length,
+    semContato: semContato.length,
+    semContatoIgnorados: semContato.filter((d) => d.responsavelAusente).length,
+    semFicha: p.dispositivos.filter((d) => !d.ativoId).length,
+  };
+}
+
+/** Lista de máquinas: online primeiro, depois quem falou por último, depois o nome */
+export const ordenarMaquinas = (lista: DispositivoMonitor[]) =>
+  [...lista].sort(
+    (a, b) =>
+      Number(Boolean(b.online)) - Number(Boolean(a.online)) ||
+      (b.ultimoContato || '').localeCompare(a.ultimoContato || '') ||
+      a.nome.localeCompare(b.nome)
+  );
+
+/** O que o agente informou para o cadastro: completos = fabricante, modelo e número de série */
+export function dadosDaMaquina(d: DispositivoMonitor): { completos: boolean; faltam: string[] } {
+  const itens: [string, unknown][] = [
+    ['fabricante', d.fabricante],
+    ['modelo', d.modelo],
+    ['número de série', d.serie],
+    ['sistema', d.so],
+    ['processador', d.cpu],
+    ['memória', d.ramGb],
+    ['disco', d.discoGb],
+  ];
+  const faltam = itens.filter(([, v]) => v == null || v === '').map(([r]) => r);
+  return { completos: Boolean(d.fabricante && d.modelo && d.serie), faltam };
+}
+
+const NOTEBOOK = /latitude|thinkpad|elitebook|probook|zbook|macbook|ideapad|thinkbook|zenbook|vivobook|aspire|swift|inspiron 1[345]|vostro 1[345]|xps 1[3-7]|pavilion x|surface (laptop|pro|book)|yoga|galaxy book|notebook|laptop|chromebook/i;
+
+/** Tipo sugerido para o cadastro: servidor (SO de servidor ou Linux sem bateria), notebook ou desktop */
+export function tipoSugerido(d: Pick<DispositivoMonitor, 'so' | 'bateria' | 'modelo' | 'nome'>): 'Servidor' | 'Notebook' | 'Desktop' {
+  const so = d.so || '';
+  if (/server|esxi|proxmox|truenas|centos|red hat|rhel|rocky|alma/i.test(so)) return 'Servidor';
+  if (d.bateria || NOTEBOOK.test(d.modelo || '')) return 'Notebook';
+  if (/linux|debian|ubuntu/i.test(so)) return 'Servidor';
+  if (/macbook/i.test(d.nome || '')) return 'Notebook';
+  return 'Desktop';
+}
+
+/** "Dell Inc." → "Dell", "LENOVO" → "Lenovo", "Hewlett-Packard" → "HP" */
+export function fabricanteLimpo(f?: string): string {
+  const s = (f || '').trim();
+  if (!s) return '';
+  if (/hewlett|^hp\b/i.test(s)) return 'HP';
+  if (/^dell/i.test(s)) return 'Dell';
+  if (/^lenovo/i.test(s)) return 'Lenovo';
+  if (/^asus/i.test(s)) return 'Asus';
+  if (/^acer/i.test(s)) return 'Acer';
+  if (/^apple/i.test(s)) return 'Apple';
+  if (/^positivo/i.test(s)) return 'Positivo';
+  if (/^samsung/i.test(s)) return 'Samsung';
+  if (/^microsoft/i.test(s)) return 'Microsoft';
+  if (/supermicro/i.test(s)) return 'Supermicro';
+  const sem = s.replace(/[,.]?\s*(inc|ltd|corp(oration)?|co|s\.?a|ltda|gmbh)\.?$/i, '').trim();
+  return sem === sem.toUpperCase() && sem.length > 3 ? sem.charAt(0) + sem.slice(1).toLowerCase() : sem;
+}
+
+/** "12th Gen Intel(R) Core(TM) i5-1235U @ 1.30GHz" → "Intel Core i5-1235U" */
+export const processadorLimpo = (cpu?: string) =>
+  (cpu || '')
+    .replace(/\((R|TM|C)\)/gi, '')
+    .replace(/\b\d+(st|nd|rd|th) Gen\b/i, '')
+    .replace(/\bCPU\b|@.*$|\s+with .*$/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+const CAPACIDADES = [128, 256, 512, 1024, 2048, 4096];
+/** 476,9 GB (o que o Windows mostra de um SSD de 512) → "512 GB"; 931 → "1 TB" */
+export function capacidadeDisco(gb?: number): string | undefined {
+  if (!gb || gb <= 0) return undefined;
+  const perto = CAPACIDADES.find((c) => gb <= c * 1.02 && gb >= c * 0.85);
+  const v = perto ?? Math.round(gb);
+  return v >= 1024 && v % 1024 === 0 ? `${v / 1024} TB` : `${v} GB`;
+}
+
+/** Valores iniciais do cadastro do equipamento com os dados do agente (o técnico revisa e salva) */
+export function equipamentoDoDispositivo(d: DispositivoMonitor): Partial<Asset> {
+  const tipo = tipoSugerido(d);
+  const cf: Record<string, string> = { tipoEquipamento: tipo };
+  const nomeMaquina = (d.hostname || d.nome || '').trim();
+  if (nomeMaquina) cf.nomeMaquina = nomeMaquina;
+  const cpu = processadorLimpo(d.cpu);
+  if (cpu) cf.processador = cpu;
+  if (d.ramGb) cf.memoriaRam = String(Math.round(d.ramGb));
+  const disco = capacidadeDisco(d.discoGb);
+  if (disco) cf.armazenamento = disco;
+  if (d.mac) cf.macAddress = d.mac;
+  if (tipo === 'Servidor' && d.ip) cf.ipGerencia = d.ip;
+  return {
+    categoria: 'hardware',
+    marca: fabricanteLimpo(d.fabricante),
+    modelo: d.modelo || '',
+    serialNumber: d.serie || '',
+    sistemaOperacional: d.so || undefined,
+    customFields: cf,
+    observacoes: [`Cadastrado pelo monitoramento (agente ${d.nome})`, tipo !== 'Servidor' && d.ip ? `IP no último contato: ${d.ip}` : '']
+      .filter(Boolean)
+      .join(' · '),
+  };
+}
+
+/** Tabela "Por local": online, offline e se há queda geral aberta */
+export function porLocal(p: Pick<PainelMonitor, 'dispositivos' | 'alertas'>) {
+  const mapa = new Map<string, { nome: string; empresaId?: string; online: number; offline: number; queda: boolean }>();
+  for (const d of p.dispositivos) {
+    const chave = `${d.empresaId || ''}|${d.localNome || ''}`;
+    const l = mapa.get(chave) || { nome: d.localNome || 'Sem local', empresaId: d.empresaId, online: 0, offline: 0, queda: false };
+    if (d.online) l.online++;
+    else l.offline++;
+    mapa.set(chave, l);
+  }
+  for (const a of p.alertas)
+    if (a.tipo === 'queda_geral' && a.status !== 'fechado') {
+      const l = mapa.get(`${a.empresaId || ''}|${a.localNome || ''}`);
+      if (l) l.queda = true;
+    }
+  return [...mapa.values()].sort((a, b) => Number(b.queda) - Number(a.queda) || b.offline - a.offline || a.nome.localeCompare(b.nome));
+}
 
 export type PrazoSilencio = '1d' | '7d' | 'data';
 /** Até quando silenciar: 1 dia, 7 dias ou até o fim da data escolhida */

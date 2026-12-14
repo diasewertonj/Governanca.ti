@@ -2,16 +2,26 @@ import { describe, expect, it } from 'vitest';
 import {
   REGRAS_PADRAO,
   ateDoSilencio,
+  capacidadeDisco,
+  daEmpresa,
+  dadosDaMaquina,
   descricaoVigilancia,
+  equipamentoDoDispositivo,
+  fabricanteLimpo,
   linkMesh,
+  numerosMonitoramento,
   numerosPainel,
   ordenarAlertas,
+  ordenarMaquinas,
+  porLocal,
+  processadorLimpo,
+  tipoSugerido,
   tempoRelativo,
   textoExpediente,
   vigilanciaSugerida,
   type AlertaMonitor,
 } from './monitoramento.ts';
-import { montarDemoMonitor } from '../data/demoMonitoramento.ts';
+import { GERENCIADA_DEMO, montarDemoMonitor } from '../data/demoMonitoramento.ts';
 import { INITIAL_ASSETS } from '../data/initialData.ts';
 
 const alerta = (id: string, gravidade: AlertaMonitor['gravidade'], abertoEm: string, status: AlertaMonitor['status'] = 'aberto'): AlertaMonitor => ({
@@ -92,7 +102,75 @@ describe('demonstração', () => {
   });
   it('cada dispositivo vinculado aponta para um equipamento de exemplo que existe', () => {
     const ids = new Set(INITIAL_ASSETS.map((a) => a.id));
-    for (const d of p.dispositivos) if (d.ativoId) expect(ids.has(d.ativoId), d.ativoId).toBe(true);
+    // Só os da empresa ativa: os da gerenciada vêm do banco com tag e nome da ficha
+    for (const d of daEmpresa(p).dispositivos) if (d.ativoId) expect(ids.has(d.ativoId), d.ativoId).toBe(true);
     expect(p.dispositivos.some((d) => !d.ativoId)).toBe(true);
+  });
+  it('máquinas novas: uma com dados completos e uma parcial; a gerenciada aparece só na visão da conta', () => {
+    const semFicha = p.dispositivos.filter((d) => !d.ativoId).map(dadosDaMaquina);
+    expect(semFicha.some((x) => x.completos)).toBe(true);
+    expect(semFicha.some((x) => !x.completos)).toBe(true);
+    expect(p.dispositivos.some((d) => d.empresaId === GERENCIADA_DEMO)).toBe(true);
+    expect(daEmpresa(p).dispositivos.some((d) => d.empresaId === GERENCIADA_DEMO)).toBe(false);
+  });
+});
+
+describe('menu Monitoramento', () => {
+  const base = { id: 'd', nodeId: 'node//d', nome: 'PC-01', vigilancia: 'pessoal' as const, vigilanciaManual: false, online: true };
+  it('tipo sugerido: servidor, notebook (bateria ou modelo) ou desktop', () => {
+    expect(tipoSugerido({ ...base, so: 'Windows Server 2022' })).toBe('Servidor');
+    expect(tipoSugerido({ ...base, so: 'Debian GNU/Linux 12 (bookworm)' })).toBe('Servidor');
+    expect(tipoSugerido({ ...base, so: 'Windows 11 Pro', bateria: true })).toBe('Notebook');
+    expect(tipoSugerido({ ...base, so: 'Windows 11 Pro', modelo: 'ThinkPad E14 Gen 5' })).toBe('Notebook');
+    expect(tipoSugerido({ ...base, so: 'Ubuntu 24.04', bateria: true })).toBe('Notebook');
+    expect(tipoSugerido({ ...base, so: 'Windows 11 Pro', modelo: 'OptiPlex 7010' })).toBe('Desktop');
+  });
+  it('cadastro já preenchido com os dados do agente', () => {
+    const a = equipamentoDoDispositivo({
+      ...base,
+      hostname: 'PC-COMPRAS-02',
+      fabricante: 'LENOVO',
+      modelo: 'ThinkCentre M70q Gen 4',
+      serie: 'MJ0KX2PL',
+      so: 'Windows 11 Pro',
+      cpu: '13th Gen Intel(R) Core(TM) i5-13500T',
+      ramGb: 15.7,
+      discoGb: 476.9,
+      mac: '8C:16:45:3A:9B:02',
+      ip: '10.0.1.52',
+    });
+    expect(a).toMatchObject({ categoria: 'hardware', marca: 'Lenovo', modelo: 'ThinkCentre M70q Gen 4', serialNumber: 'MJ0KX2PL', sistemaOperacional: 'Windows 11 Pro' });
+    expect(a.customFields).toMatchObject({
+      tipoEquipamento: 'Desktop',
+      nomeMaquina: 'PC-COMPRAS-02',
+      processador: 'Intel Core i5-13500T',
+      memoriaRam: '16',
+      armazenamento: '512 GB',
+      macAddress: '8C:16:45:3A:9B:02',
+    });
+    expect(a.observacoes).toContain('10.0.1.52');
+  });
+  it('fabricante, processador e disco legíveis', () => {
+    expect(fabricanteLimpo('Dell Inc.')).toBe('Dell');
+    expect(fabricanteLimpo('Hewlett-Packard')).toBe('HP');
+    expect(fabricanteLimpo('ASUSTeK COMPUTER INC.')).toBe('Asus');
+    expect(processadorLimpo('Intel(R) Xeon(R) CPU E-2314 @ 2.80GHz')).toBe('Intel Xeon E-2314');
+    expect(capacidadeDisco(931.5)).toBe('1 TB');
+    expect(capacidadeDisco(238.5)).toBe('256 GB');
+    expect(capacidadeDisco(undefined)).toBeUndefined();
+  });
+  it('números do topo: sem contato com quem está de férias, sem ficha; lista com online primeiro', () => {
+    const agora = Date.parse('2026-12-14T15:00:00Z');
+    const p = montarDemoMonitor(agora);
+    const n = numerosMonitoramento(p, agora);
+    expect(n.total).toBe(p.dispositivos.length);
+    expect(n.semFicha).toBe(3);
+    expect(n.semContato).toBeGreaterThanOrEqual(1);
+    expect(n.semContatoIgnorados).toBe(1);
+    const lista = ordenarMaquinas(p.dispositivos);
+    expect(lista.findIndex((d) => !d.online)).toBeGreaterThan(lista.filter((d) => d.online).length - 1);
+    const recepcao = porLocal(p).find((l) => l.nome === 'Recepção');
+    expect(recepcao).toMatchObject({ offline: 3, queda: true });
+    expect(porLocal(p)[0].nome).toBe('Recepção');
   });
 });

@@ -6,11 +6,10 @@ import { logoParaDataUrl } from '../../utils/logoArquivo.ts';
 import { BarraAlteracoes } from '../comum/BarraAlteracoes.tsx';
 import { CatalogoSettings } from './CatalogoSettings.tsx';
 import { PrazosSettings } from './PrazosSettings.tsx';
-import { MonitoramentoSettings } from '../monitoramento/MonitoramentoSettings.tsx';
 import { PatrimonioSettings } from './PatrimonioSettings.tsx';
 import { SetoresSettings } from './SetoresSettings.tsx';
 import { ComecarUsoReal } from './ComecarUsoReal.tsx';
-import { reabrirBoasVindas } from '../../utils/navegacao.ts';
+import { comAba, pedirNavegacao, reabrirBoasVindas } from '../../utils/navegacao.ts';
 import { UnidadesLista } from '../fornecedores/UnidadesLista.tsx';
 import { NavLateral, type GrupoNav } from '../ui/Abas.tsx';
 import { CabecalhoTela } from '../ui/Tela.tsx';
@@ -528,7 +527,16 @@ export const SettingsView: React.FC<{ abaInicial?: string }> = ({ abaInicial }) 
 
           {activeTab === 'catalogo' && <CatalogoSettings />}
           {activeTab === 'prazos' && <PrazosSettings />}
-        {activeTab === 'monitoramento' && <MonitoramentoSettings />}
+        {/* 14/12: as configurações do monitoramento ficam no próprio menu Monitoramento (botão Configurar) */}
+        {activeTab === 'monitoramento' && (
+          <section className="cartao space-y-3 p-4">
+            <h3 className="secao-titulo">Monitoramento</h3>
+            <p className="texto-aux">Endereço do MeshCentral, chave do conector e regras dos alertas ficam no menu Monitoramento.</p>
+            <button type="button" className="btn btn-primario" onClick={() => pedirNavegacao(comAba('monitoramento', 'configurar'))}>
+              <Activity className="ico" aria-hidden="true" /> Abrir Monitoramento › Configurar
+            </button>
+          </section>
+        )}
           {activeTab === 'patrimonio' && <PatrimonioSettings />}
           {activeTab === 'setores' && <SetoresSettings />}
           {activeTab === 'demonstracao' && mostraDemo && <ComecarUsoReal />}

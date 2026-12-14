@@ -18,6 +18,7 @@ import { IndicadoresAtendimento } from './IndicadoresAtendimento.tsx';
 import { ConfiguracaoInicial } from './ConfiguracaoInicial.tsx';
 import { useAgendaInicio, type ItemAgenda, type QuandoAgir, type TipoAgenda } from './agendaInicio.ts';
 import { Vazio } from '../ui/Tela.tsx';
+import { CartoesMonitoramento } from '../monitoramento/CartoesMonitoramento.tsx';
 import {
   ArrowLeftRight,
   ArrowRight,
@@ -212,6 +213,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onAbri
           </button>
         ))}
       </div>
+
+      {/* 14/12: monitoramento (só com conector ou na demonstração); cada cartão abre a lista filtrada */}
+      {isTI && <CartoesMonitoramento onNavigate={onNavigate} />}
 
       {/* Inventário em visual médio: números neutros e clicáveis, só os que importam */}
       {isTI && (
