@@ -1,14 +1,12 @@
 /**
- * 14/12 · Configurações › Monitoramento (só ti_admin): endereço do MeshCentral, chave do conector
- * (aparece uma vez), regras dos alertas e dispositivos sem ficha para vincular.
+ * 14/12 · Monitoramento › Configurar (só ti_admin): endereço do MeshCentral, chave do conector
+ * (aparece uma vez) e regras dos alertas. As máquinas sem ficha ficam na lista do Monitoramento.
  */
 import React, { useState } from 'react';
-import { Copy, KeyRound, Link2, Save } from 'lucide-react';
-import { useApp } from '../../context/AppContext.tsx';
+import { Copy, KeyRound, Save } from 'lucide-react';
 import { useMonitoramento } from '../../hooks/useMonitoramento.ts';
 import { mensagemDeErro } from '../../services/supabaseDb.ts';
 import { confirmar } from '../ui/dialogo.tsx';
-import { Vazio } from '../ui/Tela.tsx';
 import { REGRAS_PADRAO, tempoRelativo, type RegrasMonitor } from '../../utils/monitoramento.ts';
 
 type CampoNum = Exclude<keyof RegrasMonitor, 'expedienteDias' | 'criticoAbreChamado'>;
@@ -47,15 +45,13 @@ const DIAS: [number, string][] = [
 ];
 
 export const MonitoramentoSettings: React.FC = () => {
-  const { assets } = useApp();
-  const { painel, erro, salvarConfig, gerarChave, vincular } = useMonitoramento();
+  const { painel, erro, salvarConfig, gerarChave } = useMonitoramento();
   const [url, setUrl] = useState('');
   const [regras, setRegras] = useState<RegrasMonitor>(REGRAS_PADRAO);
   const [chave, setChave] = useState<string | null>(null);
   const [copiada, setCopiada] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; texto: string } | null>(null);
   const [salvando, setSalvando] = useState(false);
-  const [escolha, setEscolha] = useState<Record<string, string>>({});
   const config = painel?.config;
 
   // Preenche o formulário quando o retrato chega (uma vez: a releitura de cada minuto não apaga o que está sendo editado)
@@ -109,12 +105,6 @@ export const MonitoramentoSettings: React.FC = () => {
       setMsg({ ok: false, texto: mensagemDeErro(x) });
     }
   };
-
-  const vinculados = new Set(painel.dispositivos.map((d) => d.ativoId).filter(Boolean));
-  const semFicha = painel.dispositivos.filter((d) => !d.ativoId);
-  const candidatos = assets
-    .filter((a) => !vinculados.has(a.id) && a.status !== 'descartado' && ['hardware', 'rede', 'impressao', 'audiovisual'].includes(a.categoria))
-    .sort((a, b) => a.tag.localeCompare(b.tag));
 
   return (
     <div className="space-y-4">
@@ -213,47 +203,7 @@ export const MonitoramentoSettings: React.FC = () => {
           </div>
         </section>
       </form>
-
-      <section className="cartao space-y-3 p-4">
-        <h3 className="secao-titulo">Dispositivos sem ficha ({semFicha.length})</h3>
-        {semFicha.length === 0 ? (
-          <Vazio titulo="Todos os dispositivos têm ficha">
-            {painel.dispositivos.length === 0 ? 'Assim que o conector enviar, os dispositivos aparecem aqui.' : 'O vínculo é automático pelo nome da máquina.'}
-          </Vazio>
-        ) : (
-          <ul className="divide-y divide-slate-100">
-            {semFicha.map((d) => (
-              <li key={d.id} className="flex flex-wrap items-center gap-3 py-2">
-                <div className="min-w-0 flex-[1_1_14rem]">
-                  <span className="font-medium">{d.nome}</span>
-                  <span className="texto-aux block">{[d.so, d.ip, d.grupo].filter(Boolean).join(' · ')}</span>
-                </div>
-                <select
-                  value={escolha[d.id] || ''}
-                  onChange={(e) => setEscolha({ ...escolha, [d.id]: e.target.value })}
-                  className="campo campo-sm w-auto max-w-xs"
-                  aria-label={`Equipamento de ${d.nome}`}
-                >
-                  <option value="">Escolha o equipamento…</option>
-                  {candidatos.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.tag} · {a.nome}
-                    </option>
-                  ))}
-                </select>
-                <button
-                  type="button"
-                  disabled={!escolha[d.id]}
-                  onClick={() => void vincular(d.id, escolha[d.id]).catch((x) => setMsg({ ok: false, texto: mensagemDeErro(x) }))}
-                  className="btn btn-sm btn-primario"
-                >
-                  <Link2 /> Vincular
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      <p className="ajuda">Máquinas sem ficha: na lista do Monitoramento, filtro "Sem ficha" (criar o equipamento com os dados do agente ou vincular).</p>
     </div>
   );
 };

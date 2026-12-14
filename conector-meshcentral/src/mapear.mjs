@@ -37,8 +37,20 @@ export function memoriaGb(sys) {
   return total > 0 ? arred(total) : null;
 }
 
-/** Uso do disco do sistema (C: no Windows; senão o volume mais cheio) em % */
+/** Volume "/" do Linux (size/used em blocos de 1 KB, como o df) */
+const raizLinux = (sys) => {
+  const vols = sys?.hardware?.linux?.volumes;
+  return Array.isArray(vols) ? vols.find((v) => v?.mount_point === '/') || null : null;
+};
+
+/** Uso do disco do sistema (C: no Windows; senão o volume mais cheio; "/" no Linux) em % */
 export function discoPct(sys) {
+  const raiz = raizLinux(sys);
+  if (raiz) {
+    const total = Number(raiz.size);
+    const usado = Number(raiz.used);
+    if (total > 0 && usado >= 0 && usado <= total) return arred((usado / total) * 100, 0);
+  }
   const vols = sys?.hardware?.windows?.volumes;
   if (!vols || typeof vols !== 'object') return null;
   const pct = (v) => {
@@ -51,6 +63,87 @@ export function discoPct(sys) {
   if (sistema && pct(sistema) != null) return arred(pct(sistema), 0);
   const todos = Object.values(vols).map(pct).filter((x) => x != null);
   return todos.length ? arred(Math.max(...todos), 0) : null;
+}
+
+// --- Dados da máquina (para cadastrar o equipamento no Nexus) ---------------------------------------
+// MeshCentral: sysinfo.hardware.identifiers (Windows: bios_*, board_*, cpu_name, storage_devices;
+// Linux: os mesmos lidos de /sys/class/dmi/id, às vezes com sys_vendor, product_name e product_serial).
+
+/** Valores de fábrica que não querem dizer nada ("To Be Filled By O.E.M.", "Default string"...) */
+const LIXO = /^(unknown|none|n\/?a|not applicable|not specified|default string|to be filled.*|system (manufacturer|product name|serial number|version)|o\.?e\.?m\.?|0+|x+|123456789|chassis serial number|base board serial number|invalid)$/i;
+const valido = (v, max = 120) => {
+  const s = texto(v, max);
+  return s && !LIXO.test(s) ? s : null;
+};
+/** Quem faz BIOS/placa genérica não é o fabricante do computador */
+const SO_BIOS = /american megatrends|phoenix|insyde|award|ami\b|seabios|edk ii|coreboot/i;
+
+export function fabricante(sys) {
+  const id = sys?.hardware?.identifiers || {};
+  for (const v of [id.sys_vendor, id.product_vendor, id.system_manufacturer, id.board_vendor, id.bios_vendor]) {
+    const s = valido(v);
+    if (s && !SO_BIOS.test(s)) return s;
+  }
+  return null;
+}
+
+export function modelo(sys) {
+  const id = sys?.hardware?.identifiers || {};
+  return valido(id.product_name) || valido(id.system_product) || valido(id.board_name);
+}
+
+export function numeroSerie(sys) {
+  const id = sys?.hardware?.identifiers || {};
+  return valido(id.product_serial) || valido(id.bios_serial) || valido(id.system_serial) || valido(id.board_serial);
+}
+
+/** Primeiro MAC de placa física ativa (net.netif2 do getDeviceDetails ou netif antigo) */
+export function enderecoMac(net) {
+  const ruim = (m) => !m || /^(00[:-]){5}00$/i.test(m) || !/^([0-9a-f]{2}[:-]){5}[0-9a-f]{2}$/i.test(m);
+  const candidatos = [];
+  const if2 = net?.netif2;
+  if (if2 && typeof if2 === 'object') {
+    for (const [nome, lista] of Object.entries(if2)) {
+      if (!Array.isArray(lista) || /loopback|^lo$|virtual|vmware|hyper-v|vethernet|docker|bluetooth|wsl/i.test(nome)) continue;
+      for (const i of lista) if (i?.status !== 'down') candidatos.push(i?.mac);
+    }
+  }
+  if (Array.isArray(net?.netif)) for (const i of net.netif) candidatos.push(i?.mac);
+  const m = candidatos.find((x) => !ruim(x));
+  return m ? m.replace(/-/g, ':').toUpperCase() : null;
+}
+
+/** Tem bateria (notebook)? true/false quando o agente informa; null quando não dá para saber */
+export function temBateria(node, sys) {
+  const hw = sys?.hardware;
+  for (const b of [hw?.windows?.battery, hw?.linux?.battery, hw?.battery, node?.battery]) {
+    if (Array.isArray(b)) return b.length > 0;
+    if (b && typeof b === 'object') return Object.keys(b).length > 0;
+    if (typeof b === 'boolean') return b;
+  }
+  // Tipo de gabinete do SMBIOS: 8, 9, 10, 14, 30, 31, 32 = portátil
+  const chassi = hw?.identifiers?.chassis_type;
+  if (chassi != null && chassi !== '') {
+    const n = Number(chassi);
+    if (Number.isFinite(n)) return [8, 9, 10, 14, 30, 31, 32].includes(n);
+    if (/notebook|laptop|portable|convertible/i.test(String(chassi))) return true;
+  }
+  return null;
+}
+
+/** Capacidade do disco em GB: maior disco físico; senão o volume do sistema */
+export function discoGb(sys) {
+  const hw = sys?.hardware;
+  const discos = hw?.identifiers?.storage_devices;
+  if (Array.isArray(discos)) {
+    const maior = Math.max(0, ...discos.map((d) => Number(d?.Size ?? d?.size) || 0));
+    if (maior > 1024 ** 3) return arred(maior / GB);
+  }
+  const c = hw?.windows?.volumes?.['C:'];
+  if (Number(c?.size) > 0) return arred(Number(c.size) / GB);
+  const raiz = raizLinux(sys);
+  if (Number(raiz?.size) > 0) return arred(Number(raiz.size) / (1024 * 1024));
+  return null;
 }
 
 /** Antivírus: Central de Segurança do Windows (wsc) ou lista av[]; null quando não se aplica (Linux) */
@@ -101,6 +194,12 @@ export function mapearDispositivo(item, agora = new Date()) {
     disco_pct: discoPct(item.sys),
     antivirus_ok: antivirusOk(node),
     ultima_atualizacao_windows: ultimaAtualizacaoWindows(node, item.sys),
+    fabricante: fabricante(item.sys),
+    modelo: modelo(item.sys),
+    serie: numeroSerie(item.sys),
+    mac: enderecoMac(item.net),
+    bateria: temBateria(node, item.sys),
+    disco_gb: discoGb(item.sys),
     online,
     ultimo_contato: online ? agora.toISOString() : ultimo && !Number.isNaN(ultimo.getTime()) ? ultimo.toISOString() : null,
   };

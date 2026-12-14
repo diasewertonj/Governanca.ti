@@ -4,28 +4,45 @@
  * cheio num desktop, switch em manutenção (silenciado), reinícios ignorados e um sem ficha.
  * Horários relativos ao momento em que a página abre.
  */
-import { REGRAS_PADRAO, type PainelMonitor } from '../utils/monitoramento.ts';
+import { REGRAS_PADRAO, type AlertaMonitor, type PainelMonitor } from '../utils/monitoramento.ts';
+
+/** Na demonstração a empresa ativa é a principal de uma conta com uma gerenciada */
+export const EMPRESA_DEMO = 'emp-demo';
+export const GERENCIADA_DEMO = 'emp-demo-clinica';
 
 export function montarDemoMonitor(agora: number = Date.now()): PainelMonitor {
   const ha = (min: number) => new Date(agora - min * 60000).toISOString();
   const no = (h: number) => new Date(agora + h * 3600000).toISOString();
-  const base = { grupo: 'Matriz', vigilanciaManual: false };
-  return {
+  const base = { grupo: 'Matriz', vigilanciaManual: false, empresaId: EMPRESA_DEMO };
+  const clinica = { grupo: 'Clínica', vigilanciaManual: false, empresaId: GERENCIADA_DEMO };
+  const montado: PainelMonitor = {
+    empresaAtual: EMPRESA_DEMO,
+    principal: true,
+    empresas: [
+      { id: EMPRESA_DEMO, nome: 'Matriz', meshUrl: 'https://mesh.exemplo.com.br', temChave: true },
+      { id: GERENCIADA_DEMO, nome: 'Clínica Bem-Estar', meshUrl: 'https://mesh.exemplo.com.br', temChave: true },
+    ],
     config: { ...REGRAS_PADRAO, meshUrl: 'https://mesh.exemplo.com.br', temChave: true, chavePrefixo: 'nxm_3f9a2c', chaveGeradaEm: ha(60 * 24 * 12), ultimoRecebimento: ha(1) },
     dispositivos: [
       { ...base, id: 'md-srv', nodeId: 'node//demoSrvArquivos', nome: 'SRV-ARQUIVOS', hostname: 'SRV-ARQUIVOS', ativoId: 'ug-10', vigilancia: 'sempre_ligado', so: 'Windows Server 2022', ip: '10.0.0.10', cpu: 'Intel Xeon E-2314', ramGb: 32, discoPct: 64, antivirusOk: true, online: false, offlineDesde: ha(14), ultimoContato: ha(14), ultimoEvento: 'desligou' },
       { ...base, id: 'md-rt', nodeId: 'node//demoRoteador', nome: 'RT-MIKROTIK', ativoId: 'ug-5', vigilancia: 'sempre_ligado', so: 'RouterOS 7.16', ip: '10.0.0.1', online: true, ultimoContato: ha(1) },
       { ...base, id: 'md-ap', nodeId: 'node//demoAp2andar', nome: 'AP-2ANDAR', ativoId: 'ug-8', vigilancia: 'sempre_ligado', so: 'UniFi OS', ip: '10.0.0.20', online: true, ultimoContato: ha(1) },
       { ...base, id: 'md-sw', nodeId: 'node//demoSwitch24', nome: 'SW-CPD-24P', ativoId: 'ug-4', vigilancia: 'sempre_ligado', so: 'UniFi Switch 7.1', ip: '10.0.0.2', online: false, offlineDesde: ha(180), ultimoContato: ha(180), ultimoEvento: 'desligou' },
-      { ...base, id: 'md-imp', nodeId: 'node//demoImpressora', nome: 'IMP-RECEPCAO', ativoId: 'ug-6', localId: 'loc-recepcao', vigilancia: 'expediente', ip: '10.0.0.50', online: false, offlineDesde: ha(7), ultimoContato: ha(7), ultimoEvento: 'desligou' },
-      { ...base, id: 'md-rec', nodeId: 'node//demoPcRecepcao', nome: 'PC-RECEPCAO', ativoId: 'ug-11', localId: 'loc-recepcao', vigilancia: 'expediente', so: 'Windows 11 Pro', ip: '10.0.1.30', cpu: 'Intel Core i3-12100T', ramGb: 8, discoPct: 48, antivirusOk: true, online: false, offlineDesde: ha(6), ultimoContato: ha(6), ultimoEvento: 'desligou' },
-      { ...base, id: 'md-tot', nodeId: 'node//demoTotem', nome: 'TOTEM-01', ativoId: 'ug-12', localId: 'loc-recepcao', vigilancia: 'expediente', so: 'Windows 10 IoT', ip: '10.0.1.31', cpu: 'Intel Celeron J4125', ramGb: 4, discoPct: 37, antivirusOk: true, online: false, offlineDesde: ha(6), ultimoContato: ha(6), ultimoEvento: 'desligou' },
+      { ...base, id: 'md-imp', nodeId: 'node//demoImpressora', nome: 'IMP-RECEPCAO', ativoId: 'ug-6', localId: 'loc-recepcao', localNome: 'Recepção', vigilancia: 'expediente', ip: '10.0.0.50', online: false, offlineDesde: ha(7), ultimoContato: ha(7), ultimoEvento: 'desligou' },
+      { ...base, id: 'md-rec', nodeId: 'node//demoPcRecepcao', nome: 'PC-RECEPCAO', ativoId: 'ug-11', localId: 'loc-recepcao', localNome: 'Recepção', vigilancia: 'expediente', so: 'Windows 11 Pro', ip: '10.0.1.30', cpu: 'Intel Core i3-12100T', ramGb: 8, discoPct: 48, antivirusOk: true, online: false, offlineDesde: ha(6), ultimoContato: ha(6), ultimoEvento: 'desligou' },
+      { ...base, id: 'md-tot', nodeId: 'node//demoTotem', nome: 'TOTEM-01', ativoId: 'ug-12', localId: 'loc-recepcao', localNome: 'Recepção', vigilancia: 'expediente', so: 'Windows 10 IoT', ip: '10.0.1.31', cpu: 'Intel Celeron J4125', ramGb: 4, discoPct: 37, antivirusOk: true, online: false, offlineDesde: ha(6), ultimoContato: ha(6), ultimoEvento: 'desligou' },
       { ...base, id: 'md-opt', nodeId: 'node//demoOptiplex38', nome: 'PAT-1138', ativoId: 'ast-38', vigilancia: 'pessoal', so: 'Windows 11 Pro 23H2', ip: '10.0.1.88', cpu: 'Intel Core i5-13500T', ramGb: 16, discoPct: 93, antivirusOk: true, ultimaAtualizacaoWindows: ha(60 * 24 * 9).slice(0, 10), online: true, ultimoContato: ha(1) },
       { ...base, id: 'md-opt2', nodeId: 'node//demoOptiplex41', nome: 'PAT-1141', ativoId: 'ast-41', vigilancia: 'pessoal', so: 'Windows 11 Pro 23H2', ip: '10.0.1.91', cpu: 'Intel Core i5-13500T', ramGb: 16, discoPct: 41, antivirusOk: true, online: true, ultimoContato: ha(2) },
       { ...base, id: 'md-nb1', nodeId: 'node//demoNotebook1042', nome: 'PAT-1042', ativoId: 'ast-1', vigilancia: 'pessoal', so: 'Windows 11 Pro 23H2', ip: '10.0.1.42', cpu: 'Intel Core i7-1365U', ramGb: 16, discoPct: 71, antivirusOk: true, ultimaAtualizacaoWindows: ha(60 * 24 * 6).slice(0, 10), online: true, ultimoContato: ha(2), ultimoEvento: 'ligou' },
       { ...base, id: 'md-nb2', nodeId: 'node//demoNotebook1050', nome: 'PAT-1050', ativoId: 'ast-4', vigilancia: 'pessoal', so: 'macOS 14 Sonoma', ip: '192.168.0.14', ramGb: 16, discoPct: 55, online: false, offlineDesde: ha(60 * 26), ultimoContato: ha(60 * 26), ultimoEvento: 'desligou' },
       { ...base, id: 'md-nb3', nodeId: 'node//demoNotebook1115', nome: 'PAT-1115', ativoId: 'ast-15', vigilancia: 'pessoal', so: 'Windows 11 Pro', ip: '10.0.1.55', ramGb: 16, discoPct: 62, antivirusOk: true, online: true, ultimoContato: ha(3) },
-      { ...base, id: 'md-vis', nodeId: 'node//demoVisitante', nome: 'NOTE-VISITANTE', hostname: 'NOTE-VISITANTE', vigilancia: 'pessoal', so: 'Windows 10 Home', ip: '10.0.9.12', online: true, ultimoContato: ha(4) },
+      { ...base, id: 'md-vis', nodeId: 'node//demoVisitante', nome: 'NOTE-VISITANTE', hostname: 'NOTE-VISITANTE', vigilancia: 'pessoal', so: 'Windows 10 Home', ip: '10.0.9.12', cpu: 'Intel(R) Core(TM) i5-8250U CPU @ 1.60GHz', ramGb: 8, bateria: true, online: true, ultimoContato: ha(4) },
+      // Máquinas novas (sem ficha): uma com todos os dados, outra parcial
+      { ...base, id: 'md-novo', nodeId: 'node//demoNovo', nome: 'PC-COMPRAS-02', hostname: 'PC-COMPRAS-02', vigilancia: 'pessoal', so: 'Windows 11 Pro 23H2', ip: '10.0.1.52', cpu: '13th Gen Intel(R) Core(TM) i5-13500T', ramGb: 16, discoPct: 22, discoGb: 476.9, antivirusOk: true, fabricante: 'LENOVO', modelo: 'ThinkCentre M70q Gen 4', serie: 'MJ0KX2PL', mac: '8C:16:45:3A:9B:02', bateria: false, online: true, ultimoContato: ha(1), ultimoEvento: 'ligou' },
+      { ...base, id: 'md-sala', nodeId: 'node//demoSala', nome: 'PC-SALA-REUNIAO', hostname: 'PC-SALA-REUNIAO', vigilancia: 'pessoal', so: 'Windows 11 Pro', ip: '10.0.1.77', cpu: 'AMD Ryzen 5 5600G with Radeon Graphics', ramGb: 8, discoGb: 238.5, discoPct: 31, online: true, ultimoContato: ha(2) },
+      // Empresa gerenciada (a principal vê as máquinas de todas as empresas da conta)
+      { ...clinica, id: 'md-cli1', nodeId: 'node//demoCliRecepcao', nome: 'CLI-RECEPCAO', hostname: 'CLI-RECEPCAO', ativoId: 'cli-ast-1', ativoTag: '#CLI-001', ativoNome: 'Desktop Dell OptiPlex 3000', localNome: 'Recepção da clínica', setor: 'Atendimento', vigilancia: 'expediente', so: 'Windows 11 Pro', ip: '192.168.10.20', cpu: 'Intel Core i3-12100', ramGb: 8, discoPct: 58, antivirusOk: true, online: true, ultimoContato: ha(1) },
+      { ...clinica, id: 'md-cli2', nodeId: 'node//demoCliNb', nome: 'CLI-NB-02', hostname: 'CLI-NB-02', ativoId: 'cli-ast-2', ativoTag: '#CLI-002', ativoNome: 'Notebook Lenovo ThinkPad E14', pessoa: 'Dra. Paula Reis', setor: 'Consultórios', vigilancia: 'pessoal', so: 'Windows 11 Pro', ip: '192.168.10.31', ramGb: 16, discoPct: 44, antivirusOk: true, online: false, offlineDesde: ha(60 * 24 * 17), ultimoContato: ha(60 * 24 * 17), responsavelAusente: true, ultimoEvento: 'desligou' },
     ],
     alertas: [
       { id: 'ma-srv', dispositivoId: 'md-srv', tipo: 'offline', gravidade: 'critico', status: 'aberto', titulo: '#PAT-2110 · Servidor de arquivos Dell offline', detalhe: 'Sempre ligado · tolerância de 10 min vencida', ocorrencias: 1, abertoEm: ha(4) },
@@ -33,7 +50,9 @@ export function montarDemoMonitor(agora: number = Date.now()): PainelMonitor {
       { id: 'ma-disco', dispositivoId: 'md-opt', tipo: 'disco', gravidade: 'atencao', status: 'aberto', titulo: '#PAT-1138 · Desktop Dell OptiPlex 7010 Micro com disco 93%', detalhe: 'Disco com 93% de uso', ocorrencias: 1, abertoEm: ha(120) },
       { id: 'ma-sw', dispositivoId: 'md-sw', tipo: 'offline', gravidade: 'critico', status: 'silenciado', titulo: '#PAT-2104 · Switch Ubiquiti 24 portas offline', detalhe: 'Em manutenção', ocorrencias: 1, abertoEm: ha(170) },
       { id: 'ma-vis', dispositivoId: 'md-vis', tipo: 'sem_ficha', gravidade: 'info', status: 'aberto', titulo: 'NOTE-VISITANTE sem ficha no Nexus', detalhe: 'Vincule a um equipamento', ocorrencias: 1, abertoEm: ha(60 * 5) },
-    ],
+      { id: 'ma-novo', dispositivoId: 'md-novo', tipo: 'sem_ficha', gravidade: 'info', status: 'aberto', titulo: 'PC-COMPRAS-02 sem ficha no Nexus', detalhe: 'Vincule a um equipamento', ocorrencias: 1, abertoEm: ha(50) },
+      { id: 'ma-sala', dispositivoId: 'md-sala', tipo: 'sem_ficha', gravidade: 'info', status: 'aberto', titulo: 'PC-SALA-REUNIAO sem ficha no Nexus', detalhe: 'Vincule a um equipamento', ocorrencias: 1, abertoEm: ha(90) },
+    ].map((a) => ({ ...a, empresaId: EMPRESA_DEMO, localNome: a.localId === 'loc-recepcao' ? 'Recepção' : undefined }) as AlertaMonitor),
     eventos: [
       { id: 'me-1', dispositivoId: 'md-srv', tipo: 'desligou', ignorado: false, em: ha(14) },
       { id: 'me-2', dispositivoId: 'md-srv', tipo: 'alerta_aberto', detalhe: 'Offline há 10 min · crítico', ignorado: false, em: ha(4) },
@@ -48,8 +67,13 @@ export function montarDemoMonitor(agora: number = Date.now()): PainelMonitor {
       { id: 'me-11', dispositivoId: 'md-rt', tipo: 'reinicio_ignorado', detalhe: 'Voltou em 2 min (tolerância de 10 min)', ignorado: true, em: ha(200) },
       { id: 'me-12', dispositivoId: 'md-sw', tipo: 'silencio', detalhe: 'Silenciado: em manutenção (troca das portas 13 a 16)', ignorado: false, em: ha(175) },
       { id: 'me-13', dispositivoId: 'md-imp', tipo: 'desligou', ignorado: false, em: ha(7) },
+      { id: 'me-14', dispositivoId: 'md-novo', tipo: 'ligou', detalhe: 'Agente instalado', ignorado: false, em: ha(50) },
+      { id: 'me-15', dispositivoId: 'md-novo', tipo: 'alerta_aberto', detalhe: 'Máquina nova sem ficha no Nexus', ignorado: false, em: ha(50) },
+      { id: 'me-16', dispositivoId: 'md-sala', tipo: 'alerta_aberto', detalhe: 'Máquina nova sem ficha no Nexus', ignorado: false, em: ha(90) },
+      { id: 'me-17', dispositivoId: 'md-cli2', empresaId: GERENCIADA_DEMO, tipo: 'ausente_ignorado', detalhe: 'Sem contato, mas a responsável está de férias', ignorado: true, em: ha(60 * 20) },
     ],
     silencios: [{ id: 'ms-sw', dispositivoId: 'md-sw', ate: no(20), motivo: 'Manutenção' }],
     ignoradosHoje: 27,
   };
+  return montado;
 }

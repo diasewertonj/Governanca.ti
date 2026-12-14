@@ -47,7 +47,7 @@ export const MonitoramentoAtivo: React.FC<{ asset: Asset }> = ({ asset }) => {
 
   const abrir = (modo: ModoRemoto) => {
     const url = linkMesh(painel.config.meshUrl, d.nodeId, modo);
-    if (!url) return void avisar({ titulo: 'MeshCentral sem endereço', mensagem: 'O administrador informa o endereço em Configurações › Monitoramento.' });
+    if (!url) return void avisar({ titulo: 'MeshCentral sem endereço', mensagem: 'O administrador informa o endereço em Monitoramento › Configurar.' });
     window.open(url, '_blank', 'noopener,noreferrer');
     try {
       localStorage.setItem(CHAVE_DICA, '1');

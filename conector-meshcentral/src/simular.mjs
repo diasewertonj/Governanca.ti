@@ -7,7 +7,9 @@ export function criarSimulacao(agora = () => new Date()) {
     { node_id: 'node//simFw01', nome: 'FW-01', hostname: 'FW-01', grupo: 'Simulação', so: 'pfSense 2.7', ip: '10.0.0.1', ram_gb: 4 },
     { node_id: 'node//simPcRec', nome: 'PC-RECEPCAO', hostname: 'PC-RECEPCAO', grupo: 'Simulação', so: 'Windows 11 Pro', ip: '10.0.1.30', cpu: 'Intel Core i3-12100T', ram_gb: 8, disco_pct: 48, antivirus_ok: true },
     { node_id: 'node//simPcFin', nome: 'PC-FINANCEIRO', hostname: 'PC-FINANCEIRO', grupo: 'Simulação', so: 'Windows 11 Pro', ip: '10.0.1.40', cpu: 'Intel Core i5-12400', ram_gb: 16, disco_pct: 86, antivirus_ok: true },
-    { node_id: 'node//simNb01', nome: 'NB-0142', hostname: 'NB-0142', grupo: 'Simulação', so: 'Windows 11 Pro', ip: '192.168.0.14', cpu: 'Intel Core i7-1365U', ram_gb: 16, disco_pct: 70, antivirus_ok: true },
+    { node_id: 'node//simNb01', nome: 'NB-0142', hostname: 'NB-0142', grupo: 'Simulação', so: 'Windows 11 Pro', ip: '192.168.0.14', cpu: 'Intel Core i7-1365U', ram_gb: 16, disco_pct: 70, antivirus_ok: true, fabricante: 'Dell Inc.', modelo: 'Latitude 7440', serie: '5JH8K73', bateria: true, disco_gb: 476.9 },
+    // Máquina nova, sem ficha, com todos os dados (para o "Criar equipamento com esses dados")
+    { node_id: 'node//simNovo', nome: 'PC-COMPRAS-02', hostname: 'PC-COMPRAS-02', grupo: 'Simulação', so: 'Windows 11 Pro', ip: '10.0.1.52', cpu: 'Intel Core i5-13500T', ram_gb: 16, disco_pct: 22, antivirus_ok: true, fabricante: 'LENOVO', modelo: 'ThinkCentre M70q Gen 4', serie: 'MJ0KX2PL', mac: '8C:16:45:3A:9B:02', bateria: false, disco_gb: 476.9 },
     { node_id: 'node//simLinux', nome: 'pc-teste-linux', hostname: 'pc-teste-linux', grupo: 'Simulação', so: 'Debian GNU/Linux 12 (bookworm)', ip: '172.23.0.1', ram_gb: 2 },
   ];
   const online = new Map(base.map((d) => [d.node_id, true]));

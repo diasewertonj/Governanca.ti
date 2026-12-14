@@ -16,6 +16,8 @@ export type Vista =
   | 'financeiro'
   | 'collaborators'
   | 'servicedesk'
+  // 14/12: monitoramento (MeshCentral) com tela própria, só para a T.I.
+  | 'monitoramento'
   // 07/12: relatório de chamados (todas as empresas em que o login é da T.I.)
   | 'relatorio_chamados'
   | 'rh_processes'
@@ -63,6 +65,7 @@ export const TITULO_VISTA: Record<Vista, string> = {
   financeiro: 'Gastos e notas fiscais',
   collaborators: 'Colaboradores',
   servicedesk: 'Chamados',
+  monitoramento: 'Monitoramento',
   relatorio_chamados: 'Relatório de chamados',
   rh_processes: 'Admissões e desligamentos',
   terms: 'Termos',
@@ -89,11 +92,12 @@ export const TITULO_VISTA: Record<Vista, string> = {
   materiais: 'Material de apoio',
 };
 
-export type Contador = 'chamados' | 'lembretes' | 'meus_chamados' | 'termos_para_assinar' | 'vencimentos' | 'processos' | 'pedidos';
+export type Contador = 'alertas' | 'chamados' | 'lembretes' | 'meus_chamados' | 'termos_para_assinar' | 'vencimentos' | 'processos' | 'pedidos';
 
 export type Icone =
   | 'inicio'
   | 'chamados'
+  | 'monitoramento'
   | 'lembretes'
   | 'colaboradores'
   | 'admissoes'
@@ -220,7 +224,16 @@ function menuDoPerfil(papel: UserRole, opcoes: OpcoesMenu): GrupoMenu[] {
   const grupos: GrupoMenu[] = [
     // Início traz o Precisa de atenção (vencimentos, termos a assinar): o contador fica aqui
     { itens: [item('dashboard', 'inicio', 'vencimentos')] },
-    { titulo: 'Atendimento', itens: [item('servicedesk', 'chamados', 'chamados'), item('lembretes', 'lembretes', 'lembretes'), item('relatorio_chamados', 'relatorios')] },
+    // 14/12: Monitoramento (MeshCentral) logo abaixo de Chamados; o contador são os alertas abertos
+    {
+      titulo: 'Atendimento',
+      itens: [
+        item('servicedesk', 'chamados', 'chamados'),
+        item('monitoramento', 'monitoramento', 'alertas'),
+        item('lembretes', 'lembretes', 'lembretes'),
+        item('relatorio_chamados', 'relatorios'),
+      ],
+    },
     // Material de apoio: passo a passo e documentação (autor e T.I. editam)
     { titulo: 'Conhecimento', itens: [item('materiais', 'materiais')] },
     { titulo: 'Pessoas', itens: [item('collaborators', 'colaboradores'), item('rh_processes', 'admissoes', 'processos')] },

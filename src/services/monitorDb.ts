@@ -73,10 +73,25 @@ const deDispositivo = (r: Linha): DispositivoMonitor => ({
   ultimoContato: txt(r.ultimo_contato),
   offlineDesde: txt(r.offline_desde),
   ultimoEvento: txt(r.ultimo_evento),
+  empresaId: txt(r.empresa_id),
+  fabricante: txt(r.fabricante),
+  modelo: txt(r.modelo),
+  serie: txt(r.serie),
+  mac: txt(r.mac),
+  bateria: typeof r.bateria === 'boolean' ? r.bateria : undefined,
+  discoGb: num(r.disco_gb),
+  ativoTag: txt(r.ativo_tag),
+  ativoNome: txt(r.ativo_nome),
+  pessoa: txt(r.pessoa),
+  setor: txt(r.setor),
+  localNome: txt(r.local_nome),
+  responsavelAusente: r.responsavel_ausente === true,
 });
 
 const deAlerta = (r: Linha): AlertaMonitor => ({
   id: String(r.id),
+  empresaId: txt(r.empresa_id),
+  localNome: txt(r.local_nome),
   dispositivoId: txt(r.dispositivo_id),
   localId: txt(r.local_id),
   tipo: r.tipo as AlertaMonitor['tipo'],
@@ -92,6 +107,7 @@ const deAlerta = (r: Linha): AlertaMonitor => ({
 
 const deEvento = (r: Linha): EventoMonitor => ({
   id: String(r.id),
+  empresaId: txt(r.empresa_id),
   dispositivoId: txt(r.dispositivo_id),
   localId: txt(r.local_id),
   tipo: String(r.tipo),
@@ -102,15 +118,29 @@ const deEvento = (r: Linha): EventoMonitor => ({
 
 const deSilencio = (r: Linha): SilencioMonitor => ({
   id: String(r.id),
+  empresaId: txt(r.empresa_id),
   dispositivoId: txt(r.dispositivo_id),
   localId: txt(r.local_id),
   ate: String(r.ate),
   motivo: txt(r.motivo),
 });
 
+/**
+ * Retrato da tela: monitor_painel_conta (na principal, a conta inteira). Se o banco ainda não tem
+ * a função (migration 20270112 não rodada), cai no monitor_painel só da empresa ativa.
+ */
 export async function lerPainelMonitorDb(): Promise<PainelMonitor> {
-  const p = await rpc<Linha>('monitor_painel');
+  let p: Linha;
+  try {
+    p = await rpc<Linha>('monitor_painel_conta');
+  } catch (e) {
+    if (!(e instanceof DbError) || !/PGRST202|42883/.test(String(e.code))) throw e;
+    p = await rpc<Linha>('monitor_painel');
+  }
   return {
+    empresaAtual: txt(p.empresa_atual),
+    principal: p.principal === true,
+    empresas: lista(p.empresas).map((e) => ({ id: String(e.id), nome: String(e.nome || ''), meshUrl: txt(e.mesh_url), temChave: e.tem_chave === true })),
     config: deConfig((p.config as Linha) || {}),
     dispositivos: lista(p.dispositivos).map(deDispositivo),
     alertas: lista(p.alertas).map(deAlerta),
@@ -145,6 +175,9 @@ export async function salvarConfigMonitorDb(meshUrl: string, r: RegrasMonitor): 
 export const gerarChaveMonitorDb = () => rpc<string>('monitor_gerar_chave');
 export const vincularDispositivoDb = (dispositivoId: string, ativoId: string | null) =>
   rpc<void>('monitor_vincular', { p_dispositivo: dispositivoId, p_ativo: ativoId });
+/** "Criar equipamento com esses dados": liga a ficha recém-criada ao dispositivo (ti_admin e ti_suporte) */
+export const vincularFichaNovaDb = (dispositivoId: string, ativoId: string) =>
+  rpc<void>('monitor_vincular_ficha_nova', { p_dispositivo: dispositivoId, p_ativo: ativoId });
 export const trocarVigilanciaDb = (dispositivoId: string, vigilancia: Vigilancia | null) =>
   rpc<void>('monitor_trocar_vigilancia', { p_dispositivo: dispositivoId, p_vigilancia: vigilancia });
 export const silenciarDb = (alvo: { alertaId?: string; dispositivoId?: string; localId?: string }, ate: Date, motivo: string) =>

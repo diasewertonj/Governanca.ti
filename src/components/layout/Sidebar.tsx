@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../../context/AppContext.tsx';
 import { isoLocal } from '../../utils/formatters.ts';
 import {
+  Activity,
   ArrowLeftRight,
   Bell,
   ChartLine,
@@ -46,10 +47,12 @@ import { termoAberto, termoContestadoAberto } from '../../utils/termos.ts';
 import { useCompras } from '../../context/ComprasContext.tsx';
 import { useAgendaInicio } from '../dashboard/agendaInicio.ts';
 import { esperaPorMim } from '../../utils/compras.ts';
+import { useQtdAlertasConta } from '../../hooks/useMonitoramento.ts';
 
 const ICONES: Record<Icone, LucideIcon> = {
   inicio: House,
   chamados: LifeBuoy,
+  monitoramento: Activity,
   lembretes: Bell,
   colaboradores: Users,
   admissoes: ArrowLeftRight,
@@ -107,6 +110,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentView, onNavigate, recol
   // 08/12: o contador do Início é a aba "Agora" da Agenda de prazos (a mesma lista da tela)
   const agenda = useAgendaInicio();
   const qtdVencimentos = agenda.filter((i) => i.quando === 'agora').length;
+  // 14/12: alertas abertos do monitoramento (crítico e atenção; na principal, a conta inteira)
+  const qtdAlertas = useQtdAlertasConta(currentRole === 'ti_admin' || currentRole === 'ti_suporte');
 
   // Fecha a gaveta com Esc
   useEffect(() => {
@@ -119,6 +124,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentView, onNavigate, recol
   const hoje = isoLocal(new Date());
   const emAberto = (s: string) => s === 'aberto' || s === 'em_andamento' || s === 'aguardando_terceiro';
   const contadores: Record<Contador, number> = {
+    alertas: qtdAlertas,
     // A RLS já limita o que cada perfil enxerga (RH: os próprios e os de admissão/desligamento)
     chamados: tickets.filter((t) => t.tipo === 'suporte' && emAberto(t.status)).length,
     processos: tickets.filter((t) => t.tipo !== 'suporte' && emAberto(t.status)).length,
@@ -133,6 +139,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentView, onNavigate, recol
   };
   // Seção 19: contadores por classe (neutro, atenção ou alerta)
   const corContador: Record<Contador, string> = {
+    alertas: 'contador-alerta',
     chamados: '',
     meus_chamados: '',
     lembretes: 'contador-alerta',
@@ -142,6 +149,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentView, onNavigate, recol
     processos: '',
   };
   const dicaContador: Record<Contador, string> = {
+    alertas: 'alertas do monitoramento abertos',
     chamados: 'chamados em aberto',
     meus_chamados: 'chamados seus em aberto',
     lembretes: 'lembretes vencidos ou para hoje',
