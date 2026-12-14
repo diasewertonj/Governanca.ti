@@ -641,7 +641,8 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
                 <span className="break-all">{employee.email}</span>
               </DadoLinha>
               <DadoLinha rotulo="Telefone / ramal">{employee.telefone || null}</DadoLinha>
-              {employee.role && <DadoLinha rotulo="Perfil de acesso">{ROTULO_PAPEL[employee.role]}</DadoLinha>}
+              {/* 14/12: com o bloco "Permissões por empresa" na tela, o perfil não se repete aqui */}
+              {employee.role && !(darPermissoes && employee.status !== 'desligado') && <DadoLinha rotulo="Perfil de acesso">{ROTULO_PAPEL[employee.role]}</DadoLinha>}
             </dl>
           </section>
 

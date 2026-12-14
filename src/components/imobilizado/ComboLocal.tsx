@@ -26,7 +26,10 @@ export const ComboLocal: React.FC<{
 }> = ({ valor, onMudar, locais, unidades, onCriar, unidadePadrao, id, rotulo = 'Local', obrigatorio, invalido }) => {
   const autoId = useId();
   const campoId = id || `local-${autoId}`;
-  const escolhido = locais.find((l) => l.id === valor);
+  // 14/12: o local recém-criado vale na hora, mesmo que a lista ainda não o traga (recarga em andamento)
+  const [criado, setCriado] = useState<LocalFisico | undefined>(undefined);
+  const lista = useMemo(() => (criado && !locais.some((l) => l.id === criado.id) ? [...locais, criado] : locais), [locais, criado]);
+  const escolhido = lista.find((l) => l.id === valor);
   const [texto, setTexto] = useState<string | null>(null);
   const [aberto, setAberto] = useState(false);
   const [unidade, setUnidade] = useState(unidadePadrao || (unidades.length === 1 ? unidades[0].id : ''));
@@ -37,15 +40,16 @@ export const ComboLocal: React.FC<{
   const busca = texto ?? '';
   const opcoes = useMemo(() => {
     const t = sem(busca.trim());
-    return locais
+    return lista
       .filter((l) => l.ativo || l.id === valor)
       .filter((l) => !t || sem(nomeDoLocal(l)).includes(t))
       .sort((a, b) => nomeDoLocal(a).localeCompare(nomeDoLocal(b), 'pt-BR'))
       .slice(0, 50);
-  }, [locais, busca, valor]);
+  }, [lista, busca, valor]);
   const exato = opcoes.some((l) => sem(l.nome) === sem(busca.trim()) && (l.unidadeId || '') === (unidade || ''));
 
   const escolher = (l: LocalFisico | undefined) => {
+    window.clearTimeout(fechar.current);
     onMudar(l);
     setTexto(null);
     setAberto(false);
@@ -58,7 +62,9 @@ export const ComboLocal: React.FC<{
     setCriando(true);
     setErro(null);
     try {
-      escolher(await onCriar(nome, unidade || undefined));
+      const novo = await onCriar(nome, unidade || undefined);
+      setCriado(novo);
+      escolher(novo);
     } catch (e) {
       setErro(mensagemDeErro(e));
     } finally {

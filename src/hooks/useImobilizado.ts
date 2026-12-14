@@ -2,7 +2,7 @@
  * 09/12 · Carga dos locais, do Imobilizado e da visão contábil da T.I.
  * Com banco: lê pelas funções/tabelas novas. Sem banco (demonstração): dados de exemplo em memória.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { isSupabaseConfigured } from '../services/supabase.ts';
 import { mensagemDeErro } from '../services/supabaseDb.ts';
 import {
@@ -29,6 +29,8 @@ export function useLocais() {
   const [locais, setLocais] = useState<LocalFisico[]>(demo ? demoLocais : []);
   const [unidades, setUnidades] = useState<{ id: string; nome: string }[]>(demo ? [{ id: 'uni-1', nome: 'Matriz' }] : []);
   const [erro, setErro] = useState<string | null>(null);
+  // 14/12: criados nesta tela; a carga que chega depois não os apaga da lista (evita corrida com a seleção)
+  const criados = useRef<LocalFisico[]>([]);
 
   useEffect(() => {
     if (demo) return;
@@ -36,7 +38,7 @@ export function useLocais() {
     Promise.all([listarLocaisDb(), listarUnidadesParaLocaisDb()])
       .then(([l, u]) => {
         if (!vivo) return;
-        setLocais(l);
+        setLocais([...l, ...criados.current.filter((c) => !l.some((x) => x.id === c.id))]);
         setUnidades(u);
       })
       .catch((e) => vivo && setErro(mensagemDeErro(e)));
@@ -59,6 +61,7 @@ export function useLocais() {
       }
       const id = await criarLocalDb(limpo, unidadeId);
       const novo: LocalFisico = { id, nome: limpo, unidadeId, unidadeNome: unidades.find((u) => u.id === unidadeId)?.nome, ativo: true };
+      criados.current = [...criados.current, novo];
       setLocais((ls) => (ls.some((l) => l.id === id) ? ls : [...ls, novo]));
       return novo;
     },
