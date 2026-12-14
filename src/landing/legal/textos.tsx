@@ -86,7 +86,7 @@ export function secoes(doc: DocLegal, f: Fornecedor | null): Secao[] {
       {
         titulo: '7. Cancelamento e devolução dos dados',
         corpo: [
-          'O Cliente pode cancelar a qualquer momento em Administração › Minha assinatura, sem multa. O acesso vale até o fim do período já pago; não há devolução proporcional de período pago, salvo acordo.',
+          'O Cliente pode cancelar a qualquer momento em Administração › Minha conta, sem multa. O acesso vale até o fim do período já pago; não há devolução proporcional de período pago, salvo acordo.',
           'Antes e até 90 dias depois do cancelamento, o Cliente pode exportar todos os dados (arquivo com JSON e CSV por tabela) ou pedir a exportação ao suporte. Passados 90 dias, os dados são excluídos de forma definitiva, inclusive das cópias de segurança no ciclo normal delas, salvo guarda exigida por lei.',
           'Podemos suspender ou encerrar a conta em caso de uso proibido ou atraso, nos prazos acima.',
         ],

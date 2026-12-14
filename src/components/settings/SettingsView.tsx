@@ -96,10 +96,11 @@ const GRUPO_DEMO: GrupoNav<Aba> = {
 };
 
 export const SettingsView: React.FC<{ abaInicial?: string }> = ({ abaInicial }) => {
-  const { settings, updateSettings, isSupabaseConnected } = useApp();
-  // Seção 64: restaurar os dados de exemplo só existe na demonstração (sem banco)
-  const GRUPOS = isSupabaseConnected ? GRUPOS_BASE : [...GRUPOS_BASE, GRUPO_DEMO];
-  const abasValidas = ABAS.filter((a) => a !== 'demonstracao' || !isSupabaseConnected);
+  const { settings, updateSettings, isSupabaseConnected, currentRole } = useApp();
+  // Seção 64: sem banco, restaurar os dados de exemplo; com banco, o admin da T.I. vê Iniciar uso real
+  const mostraDemo = !isSupabaseConnected || currentRole === 'ti_admin';
+  const GRUPOS = mostraDemo ? [...GRUPOS_BASE, GRUPO_DEMO] : GRUPOS_BASE;
+  const abasValidas = ABAS.filter((a) => a !== 'demonstracao' || mostraDemo);
 
   const [activeTab, setActiveTab] = useState<Aba>(() => (abasValidas.includes(abaInicial as Aba) ? (abaInicial as Aba) : 'empresa'));
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -526,7 +527,7 @@ export const SettingsView: React.FC<{ abaInicial?: string }> = ({ abaInicial }) 
           {activeTab === 'prazos' && <PrazosSettings />}
           {activeTab === 'patrimonio' && <PatrimonioSettings />}
           {activeTab === 'setores' && <SetoresSettings />}
-          {activeTab === 'demonstracao' && !isSupabaseConnected && <ComecarUsoReal />}
+          {activeTab === 'demonstracao' && mostraDemo && <ComecarUsoReal />}
 
         </div>
       </div>
