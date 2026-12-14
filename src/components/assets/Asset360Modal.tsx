@@ -51,6 +51,7 @@ import { Abas, type ItemAba } from '../ui/Abas.tsx';
 import { Vazio } from '../ui/Tela.tsx';
 import { CartaoInfo, GradeInfo } from '../ui/CartaoInfo.tsx';
 import type { Asset, AssetCategory, AssetStatus } from '../../types/index.ts';
+import { MonitoramentoAtivo } from '../monitoramento/MonitoramentoAtivo.tsx';
 
 interface Asset360ModalProps {
   assetId: string;
@@ -478,6 +479,9 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
             </CartaoInfo>
             {isTI && <CartaoInfo rotulo="Valor de compra">{formatCurrency(asset.fiscal?.valorCompra || 0)}</CartaoInfo>}
           </GradeInfo>
+
+          {/* 14/12: monitoramento (MeshCentral) — só a T.I. e só se o equipamento tiver agente */}
+          {isTI && <MonitoramentoAtivo asset={asset} />}
 
           <section className="cartao space-y-3 p-4">
             <h3 className="secao-titulo">Dados do equipamento</h3>

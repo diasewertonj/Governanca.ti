@@ -8,6 +8,7 @@ import { formatDate } from '../../utils/formatters.ts';
 import { Plus, User, MessageSquare } from 'lucide-react';
 import { Abas } from '../ui/Abas.tsx';
 import { Busca, CabecalhoTela, Vazio } from '../ui/Tela.tsx';
+import { AlertasMonitor, useQtdAlertas } from '../monitoramento/AlertasMonitor.tsx';
 
 interface ServiceDeskViewProps {
   onOpenNewTicketModal: () => void;
@@ -27,6 +28,9 @@ export const ServiceDeskView: React.FC<ServiceDeskViewProps> = ({ onOpenNewTicke
   } = useApp();
 
   const isRH = currentRole === 'rh';
+  // 14/12: alertas do monitoramento (MeshCentral), só para a T.I.
+  const isTI = currentRole === 'ti_admin' || currentRole === 'ti_suporte';
+  const qtdAlertas = useQtdAlertas(isTI);
 
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('todos');
@@ -47,11 +51,11 @@ export const ServiceDeskView: React.FC<ServiceDeskViewProps> = ({ onOpenNewTicke
   const baseTickets = tickets.filter((t) => t.tipo === 'suporte' && (!isRH || t.solicitanteId === currentUser?.id));
 
   // Fase 10: duas filas — o trabalho em andamento e o histórico de encerrados
-  const [fila, setFila] = useState<'atendimento' | 'encerrados'>('atendimento');
+  const [fila, setFila] = useState<'atendimento' | 'encerrados' | 'alertas'>('atendimento');
   const naFila = (t: Ticket) => (fila === 'encerrados' ? chamadoEncerrado(t) : !chamadoEncerrado(t));
   const qtdAtendimento = baseTickets.filter((t) => !chamadoEncerrado(t)).length;
   const qtdEncerrados = baseTickets.length - qtdAtendimento;
-  const trocarFila = (nova: 'atendimento' | 'encerrados') => {
+  const trocarFila = (nova: 'atendimento' | 'encerrados' | 'alertas') => {
     setFila(nova);
     setStatusFilter('todos');
   };
@@ -123,10 +127,12 @@ export const ServiceDeskView: React.FC<ServiceDeskViewProps> = ({ onOpenNewTicke
             itens={[
               { id: 'atendimento', rotulo: 'Abertos e em atendimento', contador: qtdAtendimento },
               { id: 'encerrados', rotulo: 'Encerrados', contador: qtdEncerrados },
+              ...(isTI ? [{ id: 'alertas' as const, rotulo: 'Alertas', contador: qtdAlertas }] : []),
             ]}
           />
         }
         filtros={
+          fila === 'alertas' ? undefined : (
           <>
             <Busca
               id="chamados-busca"
@@ -164,10 +170,14 @@ export const ServiceDeskView: React.FC<ServiceDeskViewProps> = ({ onOpenNewTicke
               </select>
             )}
           </>
+          )
         }
       />
 
-      {/* Fila de chamados: tabela que vira cartões no celular */}
+      {fila === 'alertas' ? (
+        <AlertasMonitor />
+      ) : (
+      /* Fila de chamados: tabela que vira cartões no celular */
       <div className="cartao-tabela">
         <table className="tabela tabela-cartoes">
           <thead>
@@ -304,6 +314,7 @@ export const ServiceDeskView: React.FC<ServiceDeskViewProps> = ({ onOpenNewTicke
           </tbody>
         </table>
       </div>
+      )}
     </div>
   );
 };

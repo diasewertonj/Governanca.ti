@@ -1,0 +1,219 @@
+/**
+ * 14/12 · Monitoramento: um retrato só (aba Alertas, ficha do equipamento e Configurações).
+ * Com banco: monitor_painel() a cada minuto enquanto alguma tela usa; as ações chamam as funções
+ * do banco e releem. Sem banco (demonstração): dados de exemplo em memória até recarregar a página.
+ */
+import { useCallback, useEffect, useSyncExternalStore } from 'react';
+import { isSupabaseConfigured } from '../services/supabase.ts';
+import { mensagemDeErro } from '../services/supabaseDb.ts';
+import {
+  fecharAlertaDb,
+  gerarChaveMonitorDb,
+  lerPainelMonitorDb,
+  removerSilencioDb,
+  salvarConfigMonitorDb,
+  silenciarDb,
+  trocarVigilanciaDb,
+  vincularDispositivoDb,
+  virarChamadoDb,
+} from '../services/monitorDb.ts';
+import { montarDemoMonitor } from '../data/demoMonitoramento.ts';
+import { useApp } from '../context/AppContext.tsx';
+import type { AlertaMonitor, PainelMonitor, RegrasMonitor, Vigilancia } from '../utils/monitoramento.ts';
+
+const demo = !isSupabaseConfigured;
+
+let painel: PainelMonitor | null = demo ? montarDemoMonitor() : null;
+let erro: string | null = null;
+let lidoEm = 0;
+let carregando: Promise<void> | null = null;
+const ouvintes = new Set<() => void>();
+let instantaneo: { painel: PainelMonitor | null; erro: string | null } = { painel, erro };
+
+function publicar(p: PainelMonitor | null, e: string | null = null) {
+  painel = p;
+  erro = e;
+  instantaneo = { painel, erro };
+  ouvintes.forEach((f) => f());
+}
+
+function recarregar(): Promise<void> {
+  if (demo) return Promise.resolve();
+  if (!carregando) {
+    carregando = lerPainelMonitorDb()
+      .then((p) => {
+        lidoEm = Date.now();
+        publicar(p);
+      })
+      .catch((e) => publicar(painel, mensagemDeErro(e)))
+      .finally(() => {
+        carregando = null;
+      });
+  }
+  return carregando;
+}
+
+const assinar = (f: () => void) => {
+  ouvintes.add(f);
+  return () => ouvintes.delete(f);
+};
+
+/** Demonstração: aplica a mudança no retrato em memória */
+const mudarDemo = (f: (p: PainelMonitor) => PainelMonitor) => painel && publicar(f(painel));
+const idDemo = (prefixo: string) => `${prefixo}-${Math.random().toString(36).slice(2, 10)}`;
+
+/** Usa o monitoramento (só para a T.I.: as funções do banco recusam os outros perfis) */
+export function useMonitoramento(ativo = true) {
+  const estado = useSyncExternalStore(assinar, () => instantaneo);
+  const { createTicket, currentUser, departments, refreshSupabaseData } = useApp();
+
+  useEffect(() => {
+    if (demo || !ativo) return;
+    if (Date.now() - lidoEm > 30000) void recarregar();
+    const t = window.setInterval(() => void recarregar(), 60000);
+    return () => window.clearInterval(t);
+  }, [ativo]);
+
+  /** Vira chamado e devolve o id do chamado (null se não deu) */
+  const virarChamado = useCallback(
+    async (alerta: AlertaMonitor): Promise<string | null> => {
+      if (!demo) {
+        const id = await virarChamadoDb(alerta.id);
+        await Promise.all([refreshSupabaseData(), recarregar()]);
+        return id;
+      }
+      if (alerta.chamadoId) return alerta.chamadoId;
+      if (!currentUser) return null;
+      const dispositivo = painel?.dispositivos.find((d) => d.id === alerta.dispositivoId);
+      const criado = await createTicket({
+        tipo: 'suporte',
+        solicitanteId: currentUser.id,
+        solicitanteNome: currentUser.nome,
+        solicitanteEmail: currentUser.email,
+        solicitanteCargo: currentUser.cargo,
+        solicitanteSetorNome: departments.find((d) => d.id === currentUser.setorId)?.nome || 'T.I.',
+        ativoId: dispositivo?.ativoId,
+        titulo: `Alerta: ${alerta.titulo}`.slice(0, 150),
+        categoria: alerta.tipo === 'queda_geral' || alerta.tipo === 'instavel' ? 'Rede / VPN / Wi-Fi' : 'Hardware / Equipamento',
+        prioridade: alerta.gravidade === 'critico' ? 'critica' : alerta.gravidade === 'atencao' ? 'alta' : 'media',
+        status: 'aberto',
+        descricao: `${alerta.detalhe || alerta.titulo}\nAberto pelo monitoramento.`,
+        anexos: [],
+      });
+      if (!criado) return null;
+      mudarDemo((p) => ({ ...p, alertas: p.alertas.map((a) => (a.id === alerta.id ? { ...a, chamadoId: criado.id } : a)) }));
+      return criado.id;
+    },
+    [createTicket, currentUser, departments, refreshSupabaseData]
+  );
+
+  const fecharAlerta = useCallback(async (alertaId: string) => {
+    if (!demo) {
+      await fecharAlertaDb(alertaId);
+      return recarregar();
+    }
+    mudarDemo((p) => ({
+      ...p,
+      alertas: p.alertas.map((a) => (a.id === alertaId ? { ...a, status: 'fechado', fechadoEm: new Date().toISOString() } : a)),
+    }));
+  }, []);
+
+  const silenciar = useCallback(async (alvo: { alertaId?: string; dispositivoId?: string; localId?: string }, ate: Date, motivo: string) => {
+    if (!demo) {
+      await silenciarDb(alvo, ate, motivo);
+      return recarregar();
+    }
+    mudarDemo((p) => {
+      const alerta = p.alertas.find((a) => a.id === alvo.alertaId);
+      const dispositivoId = alvo.dispositivoId || alerta?.dispositivoId;
+      const localId = dispositivoId ? undefined : alvo.localId || alerta?.localId;
+      return {
+        ...p,
+        silencios: [...p.silencios, { id: idDemo('ms'), dispositivoId, localId, ate: ate.toISOString(), motivo: motivo || undefined }],
+        alertas: p.alertas.map((a) =>
+          a.status === 'aberto' && (a.id === alvo.alertaId || (dispositivoId && a.dispositivoId === dispositivoId) || (localId && a.localId === localId))
+            ? { ...a, status: 'silenciado' }
+            : a
+        ),
+      };
+    });
+  }, []);
+
+  const removerSilencio = useCallback(async (silencioId: string) => {
+    if (!demo) {
+      await removerSilencioDb(silencioId);
+      return recarregar();
+    }
+    mudarDemo((p) => {
+      const s = p.silencios.find((x) => x.id === silencioId);
+      return {
+        ...p,
+        silencios: p.silencios.filter((x) => x.id !== silencioId),
+        alertas: p.alertas.map((a) =>
+          a.status === 'silenciado' && s && ((s.dispositivoId && a.dispositivoId === s.dispositivoId) || (s.localId && a.localId === s.localId))
+            ? { ...a, status: 'aberto' }
+            : a
+        ),
+      };
+    });
+  }, []);
+
+  const trocarVigilancia = useCallback(async (dispositivoId: string, vigilancia: Vigilancia | null, sugerida: Vigilancia) => {
+    if (!demo) {
+      await trocarVigilanciaDb(dispositivoId, vigilancia);
+      return recarregar();
+    }
+    mudarDemo((p) => ({
+      ...p,
+      dispositivos: p.dispositivos.map((d) => (d.id === dispositivoId ? { ...d, vigilancia: vigilancia || sugerida, vigilanciaManual: Boolean(vigilancia) } : d)),
+    }));
+  }, []);
+
+  const vincular = useCallback(async (dispositivoId: string, ativoId: string | null) => {
+    if (!demo) {
+      await vincularDispositivoDb(dispositivoId, ativoId);
+      return recarregar();
+    }
+    mudarDemo((p) => ({
+      ...p,
+      dispositivos: p.dispositivos.map((d) => (d.id === dispositivoId ? { ...d, ativoId: ativoId || undefined } : d)),
+      alertas: p.alertas.map((a) =>
+        a.dispositivoId === dispositivoId && a.tipo === 'sem_ficha' && ativoId ? { ...a, status: 'fechado', fechadoEm: new Date().toISOString() } : a
+      ),
+    }));
+  }, []);
+
+  const salvarConfig = useCallback(async (meshUrl: string, regras: RegrasMonitor) => {
+    if (!demo) {
+      await salvarConfigMonitorDb(meshUrl, regras);
+      return recarregar();
+    }
+    mudarDemo((p) => ({ ...p, config: { ...p.config, ...regras, meshUrl: meshUrl.trim().replace(/\/+$/, '') || undefined } }));
+  }, []);
+
+  /** A chave aparece uma vez: quem chamou mostra e esquece */
+  const gerarChave = useCallback(async (): Promise<string> => {
+    if (!demo) {
+      const chave = await gerarChaveMonitorDb();
+      await recarregar();
+      return chave;
+    }
+    const chave = `nxm_${crypto.randomUUID().replace(/-/g, '')}${crypto.randomUUID().replace(/-/g, '')}`;
+    mudarDemo((p) => ({ ...p, config: { ...p.config, temChave: true, chavePrefixo: chave.slice(0, 10), chaveGeradaEm: new Date().toISOString() } }));
+    return chave;
+  }, []);
+
+  return {
+    painel: estado.painel,
+    erro: estado.erro,
+    recarregar,
+    virarChamado,
+    fecharAlerta,
+    silenciar,
+    removerSilencio,
+    trocarVigilancia,
+    vincular,
+    salvarConfig,
+    gerarChave,
+  };
+}

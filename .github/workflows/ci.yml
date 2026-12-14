@@ -29,6 +29,8 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
+      - name: Conector do MeshCentral (mapeamento)
+        run: node --test conector-meshcentral/test/*.test.mjs
       - run: npm run build
 
   banco:

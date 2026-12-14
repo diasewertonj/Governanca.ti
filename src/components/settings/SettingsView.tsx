@@ -6,6 +6,7 @@ import { logoParaDataUrl } from '../../utils/logoArquivo.ts';
 import { BarraAlteracoes } from '../comum/BarraAlteracoes.tsx';
 import { CatalogoSettings } from './CatalogoSettings.tsx';
 import { PrazosSettings } from './PrazosSettings.tsx';
+import { MonitoramentoSettings } from '../monitoramento/MonitoramentoSettings.tsx';
 import { PatrimonioSettings } from './PatrimonioSettings.tsx';
 import { SetoresSettings } from './SetoresSettings.tsx';
 import { ComecarUsoReal } from './ComecarUsoReal.tsx';
@@ -36,6 +37,7 @@ import {
   RotateCcw,
   Sparkles,
   type LucideIcon,
+  Activity,
 } from 'lucide-react';
 import { COR_ASSUNTO, TituloSecao } from '../ui/CartaoInfo.tsx';
 
@@ -69,7 +71,7 @@ const ROTULO_CAMPO_EMPRESA = {
 // Administração enxuta: setores e usuários foram para Pessoas e acessos. Limpeza (04/12):
 // campos dos ativos, custos e conexão saíram (regras fixas). Seção 64: setores voltaram para cá
 // (depois de Unidades) e "Restaurar dados de exemplo" fica em Sistema, só na demonstração
-type Aba = 'empresa' | 'documentos' | 'unidades' | 'setores' | 'patrimonio' | 'catalogo' | 'prazos' | 'demonstracao';
+type Aba = 'empresa' | 'documentos' | 'unidades' | 'setores' | 'patrimonio' | 'catalogo' | 'prazos' | 'monitoramento' | 'demonstracao';
 const ABAS: Aba[] = ['empresa', 'documentos', 'unidades', 'setores', 'patrimonio', 'catalogo', 'prazos', 'demonstracao'];
 const GRUPOS_BASE: GrupoNav<Aba>[] = [
   {
@@ -87,6 +89,7 @@ const GRUPOS_BASE: GrupoNav<Aba>[] = [
     itens: [
       { id: 'catalogo', rotulo: 'Catálogo de admissão', icone: <ListChecks className="ico" aria-hidden="true" /> },
       { id: 'prazos', rotulo: 'Prazos de atendimento', icone: <Timer className="ico" aria-hidden="true" /> },
+      { id: 'monitoramento', rotulo: 'Monitoramento', icone: <Activity className="ico" aria-hidden="true" /> },
     ],
   },
 ];
@@ -525,6 +528,7 @@ export const SettingsView: React.FC<{ abaInicial?: string }> = ({ abaInicial }) 
 
           {activeTab === 'catalogo' && <CatalogoSettings />}
           {activeTab === 'prazos' && <PrazosSettings />}
+        {activeTab === 'monitoramento' && <MonitoramentoSettings />}
           {activeTab === 'patrimonio' && <PatrimonioSettings />}
           {activeTab === 'setores' && <SetoresSettings />}
           {activeTab === 'demonstracao' && mostraDemo && <ComecarUsoReal />}
