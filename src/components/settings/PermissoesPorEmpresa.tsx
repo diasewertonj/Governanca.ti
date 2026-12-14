@@ -77,7 +77,22 @@ export const PermissoesPorEmpresa: React.FC<{ colaboradorId: string; nome: strin
     .filter((e) => e.ativa)
     .sort((a, b) => Number(!!b.principal) - Number(!!a.principal) || a.nome.localeCompare(b.nome, 'pt-BR'));
 
+  // Perfil mais alto da empresa: sempre pede confirmação antes de salvar
+  const confirmaAdmin = (empresaNome: string) =>
+    confirmar({
+      titulo: 'Administrador da T.I.',
+      mensagem: `Dar a ${nome} o perfil Administrador da T.I. em ${empresaNome}? É o perfil mais alto da empresa.`,
+      confirmar: 'Dar o perfil',
+      cancelar: 'Voltar',
+    });
+
+  const mudarOrigem = async (valor: UserRole) => {
+    if (valor === 'ti_admin' && !(await confirmaAdmin(empresaAtual?.nome || ''))) return;
+    updateEmployeeRole(colaboradorId, valor);
+  };
+
   const mudarOutra = async (e: EmpresaDaConta, valor: string) => {
+    if (valor === 'ti_admin' && !(await confirmaAdmin(e.nome))) return;
     if (valor === SEM_ACESSO) {
       const ok = await confirmar({
         titulo: `Tirar o acesso de ${nome} a ${e.nome}`,
@@ -127,7 +142,7 @@ export const PermissoesPorEmpresa: React.FC<{ colaboradorId: string; nome: strin
                 campo = editavel ? (
                   <select
                     value={papel}
-                    onChange={(ev) => updateEmployeeRole(colaboradorId, ev.target.value as UserRole)}
+                    onChange={(ev) => void mudarOrigem(ev.target.value as UserRole)}
                     disabled={!!salvando}
                     aria-label={rotuloSelect}
                     className="campo campo-sm w-auto"

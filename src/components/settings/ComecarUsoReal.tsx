@@ -1,16 +1,18 @@
 /**
- * Seção 64: Empresa e configurações › Sistema › Dados da demonstração (só sem banco):
- * restaurar os dados de exemplo deste navegador. A virada IniciarUsoReal ficou sem atalho na tela.
+ * Seção 64: Empresa e configurações › Sistema › Dados da demonstração (só o admin da T.I.).
+ * Sem banco: restaurar os dados de exemplo deste navegador. Com banco: a virada IniciarUsoReal.
  */
 import React, { useState } from 'react';
 import { RotateCcw } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import { confirmar } from '../ui/dialogo.tsx';
+import { IniciarUsoReal } from './IniciarUsoReal.tsx';
 
 export const ComecarUsoReal: React.FC = () => {
   const { currentRole, isSupabaseConnected, resetToInitialData } = useApp();
   const [feito, setFeito] = useState(false);
-  if (currentRole !== 'ti_admin' || isSupabaseConnected) return null;
+  if (currentRole !== 'ti_admin') return null;
+  if (isSupabaseConnected) return <IniciarUsoReal />;
 
   const restaurar = async () => {
     if (!(await confirmar('Restaurar os dados de exemplo da demonstração?\n\nOs dados deste navegador são trocados pelos de exemplo. Não dá para desfazer.'))) return;
