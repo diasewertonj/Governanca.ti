@@ -973,6 +973,9 @@ const TECNICOS_DEMO: Record<string, Record<string, string>> = {
   'ug-7': { lumens: '3400', resolucao: 'Full HD (1920×1080)', conexoes: 'HDMI e VGA', horasLampada: '120' },
   'ug-8': { padraoWifi: 'Wi-Fi 6 (802.11ax)', poe: 'Sim', ipGerencia: '10.0.0.20', firmware: '6.6.65', macAddress: '74:AC:B9:65:43:21' },
   'ug-9': { potenciaVa: '3000', autonomiaMin: '25', trocaBateria: '2026-03-15' },
+  'ug-10': { nomeMaquina: 'SRV-ARQUIVOS', processador: 'Intel Xeon E-2314', memoriaRam: '32', armazenamento: '2x 2TB SSD (RAID 1)', ipGerencia: '10.0.0.10' },
+  'ug-11': { nomeMaquina: 'PC-RECEPCAO', processador: 'Intel Core i3-12100T', memoriaRam: '8', armazenamento: '256GB SSD' },
+  'ug-12': { nomeMaquina: 'TOTEM-01', processador: 'Intel Celeron J4125', memoriaRam: '4', armazenamento: '128GB SSD' },
 };
 
 // 07/12 · Uso geral (salas, rack, recepção): fica num local, não com uma pessoa
@@ -987,6 +990,10 @@ const USO_GERAL: Asset[] = (
     ['ug-7', '#PAT-2107', 'Projetor Epson reserva', 'audiovisual', 'Epson', 'PowerLite E20', 'Projetor', 'Armário da T.I.', 'dep-1', 'disponivel', 3890],
     ['ug-8', '#PAT-2108', 'Access point Ubiquiti U6 Lite', 'rede', 'Ubiquiti', 'U6 Lite', 'Access point', 'Corredor do 2º andar', 'dep-1', 'em_uso', 890],
     ['ug-9', '#PAT-2109', 'Nobreak SMS 3000 VA', 'rede', 'SMS', 'Sinus Senoidal 3000', 'Nobreak', 'Rack do CPD', 'dep-1', 'em_uso', 4200],
+    // 14/12: com agente do monitoramento (servidor no CPD, PC e totem da recepção)
+    ['ug-10', '#PAT-2110', 'Servidor de arquivos Dell', 'hardware', 'Dell', 'PowerEdge T150', 'Servidor', 'Rack do CPD', 'dep-1', 'em_uso', 18900],
+    ['ug-11', '#PAT-2111', 'PC da recepção', 'hardware', 'Dell', 'OptiPlex 3000 Micro', 'Desktop', 'Recepção', 'dep-2', 'em_uso', 3900],
+    ['ug-12', '#PAT-2112', 'Totem de atendimento', 'hardware', 'Positivo', 'Mini PC C4500', 'Mini PC', 'Recepção', 'dep-2', 'em_uso', 2600],
   ] as const
 ).map(([id, tag, nome, categoria, marca, modelo, tipo, local, setorId, status, valor]) => ({
   id,
