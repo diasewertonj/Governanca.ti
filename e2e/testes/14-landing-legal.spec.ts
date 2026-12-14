@@ -75,7 +75,8 @@ test('cadastro do teste grátis exige o aceite e grava versão, data e hora', as
   await form.getByRole('button', { name: 'Começar teste grátis' }).click();
   await expect(page.getByText('Conta criada. Confira seu e-mail.')).toBeVisible({ timeout: 30_000 });
   const gravado = sqlLocal(
-    `select a.versao || '|' || a.contexto || '|' || (a.aceito_em > now() - interval '5 minutes') || '|' || c.termos_versao
+    // boolean como texto muda entre versões do Postgres ('t' x 'true'): converte explícito
+    `select a.versao || '|' || a.contexto || '|' || case when a.aceito_em > now() - interval '5 minutes' then 't' else 'f' end || '|' || c.termos_versao
        from public.aceites_termos a join public.contas c on c.id = a.conta_id where a.email = '${email}'`
   );
   expect(gravado).toBe('1.0|cadastro_site|t|1.0');

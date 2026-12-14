@@ -30,11 +30,11 @@ export async function pedirAdmissao(page: Page, nome: string, email: string) {
   await expect(page.getByRole('button', { name: 'Enviar pedido de admissão' })).toBeHidden();
 }
 
-/** A T.I. abre o processo da pessoa na janela própria (pop-up). */
+/** A T.I. abre o processo da pessoa: abre em janela (modal) dentro do sistema, na mesma página. */
 export async function abrirProcessoDe(page: Page, nome: string): Promise<Page> {
   await menu(page).getByRole('button', { name: /^Admissões e desligamentos/ }).click();
   await page.getByPlaceholder(/Buscar pessoa ou código/).fill(nome);
-  const [pop] = await Promise.all([page.waitForEvent('popup'), page.getByRole('button', { name: /^Abrir o processo/ }).first().click()]);
-  await pop.waitForLoadState();
-  return pop;
+  await page.getByRole('button', { name: /^Abrir o processo/ }).first().click();
+  await expect(page.getByRole('dialog').first()).toBeVisible();
+  return page;
 }

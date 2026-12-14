@@ -368,7 +368,7 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
       rotulo: 'Situação',
       conteudo: editavel ? (
         <span className="flex flex-col gap-1">
-          <select aria-label="Situação" value={statusExibido} onChange={(e) => handleStatusChange(e.target.value as TicketStatus)} className="campo campo-sm">
+          <select aria-label="Situação" value={statusExibido} onChange={(e) => handleStatusChange(e.target.value as TicketStatus)} className="campo campo-sm w-full max-w-full">
             <option value="aberto">Aberto (na fila)</option>
             <option value="em_andamento">Em atendimento</option>
             <option value="aguardando_terceiro">Aguardando</option>
@@ -626,14 +626,20 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
           )}
           {/* Faixa de campos: cada informação num lugar só; o alerta pinta o campo */}
           <dl
-            className={`mt-2 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 max-lg:[&>div:last-child:nth-child(odd)]:col-span-2 ${campos.length === 5 ? 'lg:grid-cols-5' : 'lg:grid-cols-4'}`}
+            className={`mt-2 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 ${campos.length === 5 ? 'lg:grid-cols-5' : 'lg:grid-cols-4'}`}
           >
-            {campos.map((c) => {
+            {campos.map((c, i) => {
               // Bolha com o ícone do assunto (técnico azul, prazo índigo…); o alerta pinta a bolha
               const assunto = assuntoDe(c.rotulo);
               const Icone = ICONE_CAMPO[c.rotulo] || assunto.icone;
+              // Celular: o seletor de situação ocupa a linha toda (o texto não corta);
+              // o último campo que sobrar sozinho também ocupa a linha
+              const situacaoInteira = editavel && i === 0;
+              const sobra = campos.length - (editavel ? 1 : 0);
+              const ultimoSozinho = i === campos.length - 1 && sobra % 2 === 1;
+              const largura = situacaoInteira || ultimoSozinho ? 'max-lg:col-span-2' : '';
               return (
-                <div key={c.rotulo} className={`flex min-w-0 items-start gap-2.5 px-3 py-2 ${c.tom ? FUNDO_TOM[c.tom] : 'bg-white'}`}>
+                <div key={c.rotulo} className={`flex min-w-0 items-start gap-2.5 px-3 py-2 ${largura} ${c.tom ? FUNDO_TOM[c.tom] : 'bg-white'}`}>
                   <span
                     className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg text-white"
                     style={{ background: c.tom ? COR_ALERTA[c.tom] : assunto.cor }}

@@ -82,7 +82,7 @@ test('admissão completa: checklist, entregas, termo, assinatura do colaborador 
   await colab.locator('#nova-senha').fill(definitiva);
   await colab.locator('#confirma-senha').fill(definitiva);
   await colab.getByRole('button', { name: 'Salvar senha e entrar' }).click();
-  await menu(colab).getByRole('button', { name: /^Meus equipamentos/ }).click();
+  await menu(colab).getByRole('button', { name: /^Meu perfil/ }).click();
   await expect(colab.getByText(/termo\(s\) para ler e assinar/)).toBeVisible();
   await colab.getByRole('button', { name: 'Ler e assinar' }).click();
   await colab.getByRole('button', { name: 'Li e concordo' }).click();

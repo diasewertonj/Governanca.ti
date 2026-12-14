@@ -8,7 +8,10 @@ const MOJIBAKE = /Ã[§£¡©³ª­µ]|Â[ºª°]|ï»¿/;
 test('exportar pedidos de compra (CSV): abre no Excel com acentos corretos', async ({ page }) => {
   await entrar(page, 'admin');
   await menu(page).getByRole('button', { name: /^Pedidos de compra/ }).click();
-  const [baixa] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Exportar CSV' }).click()]);
+  // Espera a lista carregar (o botão só aparece com os pedidos na tela) antes de exportar
+  const exportar = page.getByRole('button', { name: 'Exportar CSV' });
+  await expect(exportar).toBeEnabled({ timeout: 30_000 });
+  const [baixa] = await Promise.all([page.waitForEvent('download', { timeout: 20_000 }), exportar.click()]);
   const bytes = fs.readFileSync((await baixa.path())!);
   // BOM UTF-8 no começo: é o que faz o Excel reconhecer os acentos
   expect([...bytes.subarray(0, 3)], 'BOM UTF-8 no início').toEqual([0xef, 0xbb, 0xbf]);
@@ -20,8 +23,9 @@ test('exportar pedidos de compra (CSV): abre no Excel com acentos corretos', asy
 
 test('"Meus dados (LGPD)": o arquivo baixado é JSON legível com os dados da pessoa', async ({ page }) => {
   await entrar(page, 'colaborador');
-  await page.getByRole('button', { name: 'Abrir menu da conta' }).click();
-  await page.getByRole('menuitem', { name: /Meus dados/ }).click();
+  // Menu da conta enxuto: "Meus dados (LGPD)" fica dentro de Meu perfil
+  await menu(page).getByRole('button', { name: /^Meu perfil/ }).click();
+  await page.getByRole('button', { name: /Meus dados \(LGPD\)/ }).click();
   const [baixa] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /Baixar|Exportar|Download/ }).first().click()]);
   const texto = fs.readFileSync((await baixa.path())!, 'utf8');
   expect(texto).not.toMatch(MOJIBAKE);

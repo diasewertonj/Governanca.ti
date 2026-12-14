@@ -50,9 +50,9 @@ update public.contas set nome = 'Conta Demo', origem = 'interno' where id = 'con
 update public.empresas set nome = 'Demo Ltda' where id = 'emp-0001';
 insert into public.empresas (id, conta_id, nome) values ('emp-0002', 'conta-0001', 'Filial Norte Ltda') on conflict (id) do nothing;
 select set_config('app.empresa', 'emp-0001', true);
-insert into public.configuracoes_empresa (id, empresa_id, razao_social, nome_fantasia, cnpj, endereco, cidade_uf, cep, email_ti, telefone_ti, texto_termo_entrega, texto_termo_devolucao)
+insert into public.configuracoes_empresa (id, empresa_id, razao_social, nome_fantasia, cnpj, endereco, cidade_uf, cep, email_ti, telefone_ti, texto_termo_entrega, texto_termo_devolucao, boas_vindas_em)
 values ('config_principal', 'emp-0001', 'Demo Ltda', 'Demo Ltda', '00.000.000/0001-91', 'Rua Fictícia, 100', 'São Paulo/SP', '01000-000', 'ti@demo.e2e.test', '(11) 3000-0000',
-        'Recebo o equipamento descrito e me comprometo a zelar por ele.', 'Devolvo o equipamento descrito nas condições registradas.')
+        'Recebo o equipamento descrito e me comprometo a zelar por ele.', 'Devolvo o equipamento descrito nas condições registradas.', now())
 on conflict (id) do update set razao_social = excluded.razao_social, nome_fantasia = excluded.nome_fantasia;
 
 insert into public.departamentos (id, nome, codigo, empresa_id) values
@@ -94,8 +94,8 @@ insert into public.faturas (id, contrato_id, competencia, valor, vencimento, emp
 
 -- Filial Norte: dado que a Demo Ltda NUNCA pode ver
 select set_config('app.empresa', 'emp-0002', true);
-insert into public.configuracoes_empresa (id, empresa_id, razao_social, nome_fantasia, cnpj, endereco, cidade_uf, cep, email_ti, telefone_ti, texto_termo_entrega, texto_termo_devolucao)
-values ('config_emp-0002', 'emp-0002', 'Filial Norte Ltda', 'Filial Norte Ltda', '00.000.000/0002-72', 'Av. Fictícia, 200', 'Belém/PA', '66000-000', 'ti.norte@demo.e2e.test', '(91) 3000-0000', 'Recebo o equipamento.', 'Devolvo o equipamento.');
+insert into public.configuracoes_empresa (id, empresa_id, razao_social, nome_fantasia, cnpj, endereco, cidade_uf, cep, email_ti, telefone_ti, texto_termo_entrega, texto_termo_devolucao, boas_vindas_em)
+values ('config_emp-0002', 'emp-0002', 'Filial Norte Ltda', 'Filial Norte Ltda', '00.000.000/0002-72', 'Av. Fictícia, 200', 'Belém/PA', '66000-000', 'ti.norte@demo.e2e.test', '(91) 3000-0000', 'Recebo o equipamento.', 'Devolvo o equipamento.', now());
 insert into public.departamentos (id, nome, codigo, empresa_id) values ('dep-norte', 'Operações Norte', 'NOR', 'emp-0002');
 insert into public.ativos (id, tag, nome, categoria, marca, modelo, serial_number, status, localizacao_fisica, empresa_id) values
   ('ast-norte-1', 'NORTE-NB-001', 'Notebook exclusivo da Filial Norte', 'hardware', 'Lenovo', 'T14', 'NORTESN001', 'disponivel', 'Belém', 'emp-0002');
