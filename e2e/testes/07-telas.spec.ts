@@ -39,7 +39,7 @@ async function abrirItem(page: Page, nome: string, mobile: boolean) {
   if (!(await botao.isVisible().catch(() => false))) await expandirGrupos(page, false);
   if (!(await botao.isVisible().catch(() => false))) return false;
   await botao.click();
-  await page.waitForTimeout(700);
+  await page.waitForTimeout(400);
   return true;
 }
 
@@ -113,12 +113,15 @@ const modos = [
   { nome: 'celular', viewport: { width: 375, height: 812 }, escuro: false, mobile: true },
   { nome: 'escuro', viewport: { width: 1280, height: 720 }, escuro: true, mobile: false },
 ] as const;
+// Modo escuro mede só o contraste (componentes compartilhados): 3 perfis cobrem as telas da
+// T.I., de Compras e da Minha área e poupam ~2 min no CI
+const PERFIS_ESCURO: Perfil[] = ['admin', 'compras', 'colaborador'];
 
 for (const modo of modos) {
-  test(`telas — ${modo.nome}: todos os perfis`, async ({ browser }) => {
-    test.setTimeout(900_000);
+  test(`telas — ${modo.nome}: ${modo.escuro ? PERFIS_ESCURO.join(', ') : 'todos os perfis'}`, async ({ browser }) => {
+    test.setTimeout(600_000);
     const achados: Achado[] = [];
-    for (const perfil of PERFIS) {
+    for (const perfil of modo.escuro ? PERFIS_ESCURO : PERFIS) {
       const ctx = await browser.newContext({ viewport: modo.viewport, colorScheme: modo.escuro ? 'dark' : 'light', hasTouch: modo.mobile });
       const page = await ctx.newPage();
       await entrar(page, perfil);

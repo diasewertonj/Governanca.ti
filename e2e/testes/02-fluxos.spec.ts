@@ -1,6 +1,6 @@
 // Fluxos entre perfis, do começo ao fim.
 import { expect, test, type Browser } from '@playwright/test';
-import { clienteDe, entrar, menu, ultimoEmail, usuarios, type Perfil } from '../apoio/comum';
+import { clienteDe, cotarPedido, criarAcessoPelaFicha, entrar, fecharBoasVindas, menu, semRealtime, ultimoEmail, usuarios, type Perfil } from '../apoio/comum';
 
 async function sessao(browser: Browser, perfil: Perfil) {
   const ctx = await browser.newContext();
@@ -24,16 +24,15 @@ test('chamado: abertura, atendimento e conversa ao vivo entre dois navegadores',
   const sup = await sessao(browser, 'suporte');
   await menu(sup.page).getByRole('button', { name: /^Chamados\b/ }).click();
   await sup.page.getByText(titulo).filter({ visible: true }).first().click();
-  // Achado 4 (corrigido): a ficha abre na aba "Conversa", com "Nota interna" desmarcada
-  await expect(sup.page.getByRole('tab', { name: /^Conversa/ })).toHaveAttribute('aria-selected', 'true');
+  // Ficha modelo A: a conversa com quem abriu fica na lateral; o passo interno (só T.I.) tem caixa própria
   const resposta = `Vou trocar o teclado hoje ${Date.now()}`;
-  const nota = sup.page.getByRole('checkbox', { name: /Nota interna/ });
-  await expect(nota).not.toBeChecked();
-  await sup.page.getByRole('textbox', { name: 'Responder' }).fill(resposta);
+  await expect(sup.page.getByRole('textbox', { name: /Anotar passo/ })).toBeVisible();
+  await sup.page.getByRole('textbox', { name: 'Responder ao solicitante' }).fill(resposta);
   await sup.page.getByRole('button', { name: 'Enviar', exact: true }).click();
 
   // Chega ao vivo, sem recarregar
-  await expect(colab.page.getByText(resposta)).toBeVisible({ timeout: 15_000 });
+  if (!semRealtime) await expect(colab.page.getByText(resposta)).toBeVisible({ timeout: 15_000 });
+  else await expect(sup.page.getByText(resposta).first()).toBeVisible();
   await colab.ctx.close();
   await sup.ctx.close();
 });
@@ -41,7 +40,7 @@ test('chamado: abertura, atendimento e conversa ao vivo entre dois navegadores',
 test('pedido de compra: colaborador pede e o gestor aprova', async ({ browser }) => {
   const titulo = `Headset para atendimento ${Date.now()}`;
   const colab = await sessao(browser, 'colaborador');
-  await menu(colab.page).getByRole('button', { name: 'Pedidos de compra', exact: true }).click();
+  await menu(colab.page).getByRole('button', { name: /^Pedidos de compra/ }).click();
   await colab.page.getByRole('button', { name: 'Pedir compra' }).click();
   const form = colab.page.getByRole('dialog', { name: 'Pedir compra' });
   await form.getByLabel('O que precisa ser comprado').fill(titulo);
@@ -51,10 +50,18 @@ test('pedido de compra: colaborador pede e o gestor aprova', async ({ browser })
   await expect(form).toBeHidden();
   await colab.ctx.close();
 
+  // O gestor só aprova com a cotação pronta: a T.I. inclui a opção de compra antes
+  const ti = await sessao(browser, 'admin');
+  await menu(ti.page).getByRole('button', { name: /^Pedidos de compra/ }).click();
+  await ti.page.getByText(titulo).filter({ visible: true }).first().click();
+  await cotarPedido(ti.page, '350');
+  await expect(ti.page.getByRole('button', { name: 'Registrar aprovação' })).toBeEnabled();
+  await ti.ctx.close();
+
   const gestor = await sessao(browser, 'gestor');
-  await menu(gestor.page).getByRole('button', { name: 'Pedidos de compra', exact: true }).click();
+  await menu(gestor.page).getByRole('button', { name: /^Pedidos de compra/ }).click();
   await gestor.page.getByText(titulo).filter({ visible: true }).first().click();
-  await gestor.page.getByRole('button', { name: 'Aprovar (sou o gestor)' }).click();
+  await gestor.page.getByRole('button', { name: 'Aprovar', exact: true }).click();
   await gestor.page.getByRole('alertdialog').getByRole('button', { name: 'Aprovar', exact: true }).click();
   const banco = await clienteDe('gestor');
   await expect
@@ -63,16 +70,16 @@ test('pedido de compra: colaborador pede e o gestor aprova', async ({ browser })
   await gestor.ctx.close();
 });
 
-test('menu do perfil: tema, densidade e trocar minha senha', async ({ page }) => {
+test('menu do perfil: tema e trocar minha senha', async ({ page }) => {
   const u = usuarios.externo;
   await entrar(page, 'externo');
   const abrir = () => page.getByRole('button', { name: 'Abrir menu da conta' }).click();
   await abrir();
   await page.getByRole('radio', { name: 'Escuro' }).click();
   await expect(page.locator('html')).toHaveClass(/dark/);
-  await page.getByRole('radio', { name: 'Compacta' }).click();
-  await expect(page.getByRole('radio', { name: 'Compacta' })).toBeChecked();
+  // A densidade saiu do menu da conta (Administração enxuta): só a aparência fica
   await page.getByRole('radio', { name: 'Claro' }).click();
+  await expect(page.getByRole('radio', { name: 'Claro' })).toBeChecked();
   await expect(page.locator('html')).not.toHaveClass(/dark/);
 
   await page.getByRole('menuitem', { name: 'Trocar minha senha' }).click();
@@ -111,13 +118,9 @@ test('multiempresa: troca de empresa e isolamento na tela', async ({ page }) => 
   await expect(menu(page).getByRole('button', { name: 'Pessoas e acessos', exact: true })).toHaveCount(0, { timeout: 15_000 });
 });
 
-test('Pessoas e acessos: o admin cria o acesso e a pessoa troca a senha provisória', async ({ page, browser }) => {
+test('acesso: o admin cria o acesso pela ficha e a pessoa troca a senha provisória', async ({ page, browser }) => {
   await entrar(page, 'admin');
-  await menu(page).getByRole('button', { name: 'Pessoas e acessos', exact: true }).click();
-  await page.getByPlaceholder(/Buscar por nome, e-mail/).fill('Paulo');
-  await page.getByRole('button', { name: 'Criar acesso' }).first().click();
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Criar acesso' }).click();
-  const senha = (await page.locator('code.select-all').first().innerText()).trim();
+  const senha = await criarAcessoPelaFicha(page, 'Paulo Sem Login');
   expect(senha.length).toBeGreaterThanOrEqual(10);
 
   const ctx = await browser.newContext();
@@ -138,6 +141,8 @@ test('cadastro pelo site: convite na caixa falsa, definição de senha e conta n
   await page.getByLabel('Seu nome *').fill('Nina Nova');
   await page.getByLabel('E-mail de trabalho *').fill(email);
   await page.getByLabel('Empresa *').fill('Cliente Novo Ltda');
+  // Seção 47: o cadastro pede o aceite dos Termos de uso e da Política de privacidade
+  await page.getByRole('checkbox', { name: /Li e aceito os Termos de uso/ }).check();
   await page.getByRole('button', { name: 'Começar teste grátis' }).click();
   await expect(page.getByText('Conta criada. Confira seu e-mail.')).toBeVisible({ timeout: 20_000 });
 
@@ -152,7 +157,10 @@ test('cadastro pelo site: convite na caixa falsa, definição de senha e conta n
   await page.locator('#nova-senha').fill(senha);
   await page.locator('#confirma-senha').fill(senha);
   await page.getByRole('button', { name: 'Salvar senha e entrar' }).click();
-  await expect(menu(page).getByRole('button', { name: 'Pessoas e acessos', exact: true })).toBeVisible({ timeout: 20_000 });
+  // Conta nova: o responsável vê as boas-vindas no 1º acesso
+  await expect(page.getByRole('dialog', { name: /Boas-vindas ao Nexus/ })).toBeVisible({ timeout: 20_000 });
+  await fecharBoasVindas(page);
+  await expect(menu(page).getByRole('button', { name: 'Pessoas e acessos', exact: true })).toBeVisible();
 
   const dono = await sessao(browser, 'plataforma');
   await dono.page.getByRole('tab', { name: /Contas/ }).click();

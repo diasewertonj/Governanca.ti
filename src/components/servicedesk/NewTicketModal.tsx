@@ -257,7 +257,7 @@ export const NewTicketModal: React.FC<NewTicketModalProps> = ({ onClose, ativoIn
             required
             value={titulo}
             onChange={(e) => setTitulo(e.target.value)}
-            placeholder="Ex.: Teclado falhando teclas específicas ou tela piscando na docking"
+            placeholder="Ex.: Teclado falhando"
             className="campo"
           />
         </div>

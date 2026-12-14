@@ -1,7 +1,7 @@
 // Correções dos achados da segunda rodada (seção 41, achados 9 a 16): cada item tem a sua prova aqui.
 // (Achados 4, 9, 10 e 15 também estão nos testes 02, 09, 11 e 04, que passaram a exigir o comportamento novo.)
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { clienteDe, entrar, menu, usuarios, type Perfil } from '../apoio/comum';
+import { clienteDe, cotarPedido, entrar, menu, semRealtime, usuarios, type Perfil } from '../apoio/comum';
 
 async function sessao(browser: Browser, perfil: Perfil, viewport?: { width: number; height: number }) {
   const ctx = await browser.newContext(viewport ? { viewport, hasTouch: true } : {});
@@ -69,7 +69,7 @@ test('pedido de compra: ficha aberta atualiza sozinha, Compras vê quem aprovou,
   test.setTimeout(240_000);
   const titulo = `Monitor para conferência ${Date.now()}`;
   const colab = await sessao(browser, 'colaborador');
-  await menu(colab.page).getByRole('button', { name: 'Pedidos de compra', exact: true }).click();
+  await menu(colab.page).getByRole('button', { name: /^Pedidos de compra/ }).click();
   await colab.page.getByRole('button', { name: 'Pedir compra' }).click();
   const form = colab.page.getByRole('dialog', { name: 'Pedir compra' });
   await form.getByLabel('O que precisa ser comprado').fill(titulo);
@@ -83,18 +83,15 @@ test('pedido de compra: ficha aberta atualiza sozinha, Compras vê quem aprovou,
   const ti = await sessao(browser, 'admin');
   await menu(ti.page).getByRole('button', { name: /^Pedidos de compra/ }).click();
   await ti.page.getByText(titulo).filter({ visible: true }).first().click();
-  await ti.page.getByRole('button', { name: 'Editar cotação' }).click();
-  await ti.page.getByLabel('Valor unitário estimado').fill('1200');
-  await ti.page.getByRole('button', { name: 'Salvar cotação' }).click();
-  await ti.page.waitForTimeout(1500);
+  await cotarPedido(ti.page, '1200');
   await ti.page.getByRole('button', { name: 'Registrar aprovação' }).click();
-  await ti.page.waitForTimeout(1000);
-  const aviso = ti.page.getByText(/Não há orçamento para esta categoria e área no ano\./);
+  await expect(ti.page.getByLabel('Aprovado por')).toBeVisible();
+  const aviso = ti.page.getByText(/Não há orçamento para esta categoria e setor no ano\./);
   if (await aviso.isVisible().catch(() => false)) await expect(aviso).toContainText('não bloqueia a aprovação');
   await ti.page.getByLabel('Aprovado por').selectOption({ label: 'Gustavo Gestor (gestor de quem pediu)' });
-  await ti.page.getByLabel('Como foi a aprovação').selectOption({ label: 'pelo sistema' });
+  await ti.page.getByLabel('Como foi a aprovação').selectOption({ label: 'no sistema' });
   await ti.page.getByRole('button', { name: 'Aprovado: seguir para compra' }).click();
-  await expect(ti.page.getByText(/Aprovado · próximo passo/)).toBeVisible({ timeout: 10_000 });
+  await expect(ti.page.getByText(/^Aprovado · De /)).toBeVisible({ timeout: 10_000 });
 
   // Compras registra a compra (pelo banco, como outra pessoa em outro lugar): a ficha da T.I. muda sem recarregar
   const banco = await clienteDe('admin');
@@ -106,14 +103,21 @@ test('pedido de compra: ficha aberta atualiza sozinha, Compras vê quem aprovou,
     p_dados: { loja: 'Loja E2E', data_compra: dia(-1), vencimento: dia(10), numero_nf: 'NF-E2E-13', itens: itens!.map((i) => ({ id: i.id, valor_unitario: 1200 })) },
   });
   expect(error, 'Compras registra a compra').toBeNull();
-  await expect(ti.page.getByText(/Comprado · próximo passo/)).toBeVisible({ timeout: 20_000 });
+  if (semRealtime) {
+    // Sem o Realtime local: reabre a ficha (no CI a ficha muda sozinha)
+    await ti.page.reload();
+    await menu(ti.page).getByRole('button', { name: /^Pedidos de compra/ }).click();
+    await ti.page.getByText(titulo).filter({ visible: true }).first().click();
+  }
+  await expect(ti.page.getByText(/^Comprado · De /)).toBeVisible({ timeout: 20_000 });
 
   // Achado 10: Compras (que não lê o cadastro de pessoas) vê o nome de quem aprovou
   const cp = await sessao(browser, 'compras');
   await menu(cp.page).getByRole('button', { name: /^Pedidos de compra/ }).click();
   await cp.page.getByText(titulo).filter({ visible: true }).first().click();
   const ficha = cp.page.getByRole('dialog').last();
-  const aprovadoPor = ficha.locator('dt', { hasText: 'Aprovado por' }).locator('xpath=following-sibling::dd');
+  // Cartão "Aprovado por" no topo da ficha (rótulo + nome logo abaixo)
+  const aprovadoPor = ficha.locator('p', { hasText: /^Aprovado por$/ }).locator('xpath=following-sibling::div').first();
   await expect(aprovadoPor).toContainText(usuarios.gestor.nome);
   await cp.ctx.close();
 

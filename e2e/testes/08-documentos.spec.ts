@@ -20,8 +20,9 @@ test('exportar pedidos de compra (CSV): abre no Excel com acentos corretos', asy
 
 test('"Meus dados (LGPD)": o arquivo baixado é JSON legível com os dados da pessoa', async ({ page }) => {
   await entrar(page, 'colaborador');
-  await page.getByRole('button', { name: 'Abrir menu da conta' }).click();
-  await page.getByRole('menuitem', { name: /Meus dados/ }).click();
+  // Menu da conta enxuto: "Meus dados (LGPD)" fica dentro de Meu perfil
+  await menu(page).getByRole('button', { name: /^Meu perfil/ }).click();
+  await page.getByRole('button', { name: /Meus dados \(LGPD\)/ }).click();
   const [baixa] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /Baixar|Exportar|Download/ }).first().click()]);
   const texto = fs.readFileSync((await baixa.path())!, 'utf8');
   expect(texto).not.toMatch(MOJIBAKE);

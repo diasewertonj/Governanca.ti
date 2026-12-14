@@ -42,7 +42,7 @@ test('volume: listas, busca e Início seguem rápidos com 500 equipamentos, 200 
     tempos['Hardware (busca)'] = Date.now() - tb;
     await medir('Colaboradores (lista)', /^Colaboradores/, () => expect(page.getByText('Pessoa Volume 1', { exact: false }).first()).toBeVisible({ timeout: 30_000 }));
     await medir('Chamados (lista)', /^Chamados/, () => expect(page.getByText('Chamado de volume').first()).toBeVisible({ timeout: 30_000 }));
-    await medir('Início', /^Início/, () => expect(page.getByText(/Chamados em aberto/).first()).toBeVisible({ timeout: 30_000 }));
+    await medir('Início', /^Início/, () => expect(page.getByText('Fila de hoje', { exact: false }).first()).toBeVisible({ timeout: 30_000 }));
 
     console.log('TEMPOS>>>' + JSON.stringify(tempos));
     for (const [tela, ms] of Object.entries(tempos)) expect(ms, `${tela} demorou ${ms} ms`).toBeLessThan(LIMITE_MS);

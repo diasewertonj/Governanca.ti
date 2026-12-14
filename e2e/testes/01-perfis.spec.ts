@@ -3,23 +3,24 @@ import { expect, test } from '@playwright/test';
 import { clienteDe, entrar, menu, type Perfil } from '../apoio/comum';
 
 const MENUS: Record<Exclude<Perfil, 'plataforma'>, { tem: string[]; naoTem: string[] }> = {
+  // A fonte da verdade é src/utils/navegacao.ts (menuDoPapel). O admin é também o responsável pela conta.
   admin: {
-    tem: ['Chamados', 'Equipamentos', 'Contratos', 'Gastos e notas fiscais', 'Visão geral', 'Pessoas e acessos', 'Empresa e configurações'],
-    naoTem: ['Plataforma', 'Meus chamados'],
+    tem: ['Chamados', 'Equipamentos', 'Imobilizado', 'Relatório contábil', 'Contratos', 'Saúde financeira', 'Planejamento', 'Empresa e configurações', 'Pessoas e acessos', 'Minha conta'],
+    naoTem: ['Plataforma', 'Meus chamados', 'Inventário físico'],
   },
   suporte: {
-    tem: ['Chamados', 'Equipamentos', 'Softwares e licenças', 'Linhas telefônicas', 'Pedidos de compra'],
-    naoTem: ['Gastos e notas fiscais', 'Visão geral', 'Pessoas e acessos', 'Empresa e configurações', 'Imobilizado', 'Inventário físico'],
+    tem: ['Chamados', 'Equipamentos', 'Softwares e licenças', 'Linhas telefônicas', 'Pedidos de compra', 'Material de apoio'],
+    naoTem: ['Saúde financeira', 'Planejamento', 'Pessoas e acessos', 'Empresa e configurações', 'Imobilizado', 'Minha conta'],
   },
   rh: { tem: ['Admissões e desligamentos', 'Colaboradores', 'Meus chamados'], naoTem: ['Chamados', 'Equipamentos', 'Gastos e notas fiscais', 'Pessoas e acessos', 'Imobilizado'] },
   compras: {
-    tem: ['Pedidos de compra', 'Gastos e notas fiscais', 'Fornecedores', 'Orçamento e projeção', 'Equipamentos de T.I.', 'Imobilizado', 'Relatório contábil'],
+    tem: ['Pedidos de compra', 'Gastos e notas fiscais', 'Fornecedores', 'Planejamento', 'Relatórios', 'Equipamentos de T.I.', 'Imobilizado', 'Relatório contábil'],
     naoTem: ['Chamados', 'Equipamentos', 'Pessoas e acessos', 'Softwares e licenças'],
   },
-  gestor: { tem: ['Meus equipamentos', 'Meus chamados', 'Pedidos de compra', 'Custos do meu setor'], naoTem: ['Chamados', 'Equipamentos', 'Colaboradores'] },
-  colaborador: { tem: ['Meus equipamentos', 'Meus chamados', 'Pedidos de compra'], naoTem: ['Custos do meu setor', 'Chamados', 'Equipamentos', 'Colaboradores'] },
-  externo: { tem: ['Meus equipamentos', 'Meus chamados'], naoTem: ['Chamados', 'Equipamentos', 'Colaboradores', 'Custos do meu setor'] },
-  multi: { tem: ['Chamados', 'Equipamentos'], naoTem: ['Pessoas e acessos', 'Visão geral'] },
+  gestor: { tem: ['Meu perfil', 'Meus chamados', 'Pedidos de compra', 'Custos do meu setor'], naoTem: ['Chamados', 'Equipamentos', 'Colaboradores'] },
+  colaborador: { tem: ['Meu perfil', 'Meus chamados', 'Pedidos de compra'], naoTem: ['Custos do meu setor', 'Chamados', 'Equipamentos', 'Colaboradores'] },
+  externo: { tem: ['Meu perfil', 'Meus chamados'], naoTem: ['Chamados', 'Equipamentos', 'Colaboradores', 'Custos do meu setor'] },
+  multi: { tem: ['Chamados', 'Equipamentos'], naoTem: ['Pessoas e acessos', 'Saúde financeira'] },
 };
 
 test.describe('Menu de cada perfil', () => {
@@ -46,7 +47,7 @@ test.describe('Menu de cada perfil', () => {
 test.describe('Recusa no banco (a tela não é a única barreira)', () => {
   test('colaborador vê só o próprio equipamento e não se promove', async ({ page }) => {
     await entrar(page, 'colaborador');
-    await menu(page).getByRole('button', { name: 'Meus equipamentos', exact: true }).click();
+    await menu(page).getByRole('button', { name: 'Meu perfil', exact: true }).click();
     await expect(page.getByText('E2E-NB-003').first()).toBeVisible();
     await expect(page.getByText('E2E-NB-001')).toHaveCount(0);
     const banco = await clienteDe('colaborador');

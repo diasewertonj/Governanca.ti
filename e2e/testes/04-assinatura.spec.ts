@@ -1,7 +1,7 @@
 // 13.5 · Assinatura por assento: teste → fim do teste (só leitura) → pedido → pagamento registrado → ativa.
 import { execFileSync } from 'node:child_process';
 import { expect, test } from '@playwright/test';
-import { clienteDe, entrar, menu, type Login } from '../apoio/comum';
+import { clienteDe, entrar, fecharBoasVindas, menu, type Login } from '../apoio/comum';
 
 /** Muda datas da conta direto no banco LOCAL do e2e (o painel não volta o tempo) */
 function sqlLocal(sql: string) {
@@ -53,6 +53,7 @@ test('assinatura: fim do teste deixa só leitura e o pagamento registrado pelo d
     await page.locator('#confirma-senha').fill(cliente.senha);
     await page.getByRole('button', { name: /Salvar senha/ }).click();
   }
+  await fecharBoasVindas(page, 15_000);
   await expect(page.getByText('Seu teste grátis termina amanhã.', { exact: false })).toBeVisible({ timeout: 20_000 });
   await page.getByRole('button', { name: 'Ver minha conta' }).click();
   await expect(page.getByRole('heading', { name: 'Minha conta' })).toBeVisible();

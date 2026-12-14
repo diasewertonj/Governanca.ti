@@ -1,6 +1,6 @@
 // Desligamento: devolução do equipamento e corte de acesso (o login deixa de entrar).
 import { expect, test } from '@playwright/test';
-import { clienteDe, entrar, menu, usuarios } from '../apoio/comum';
+import { clienteDe, criarAcessoPelaFicha, entrar, menu, usuarios } from '../apoio/comum';
 import { abrirProcessoDe, escolherOpcao, passo } from '../apoio/processo';
 
 test('desligamento: devolução do equipamento e o login deixa de entrar', async ({ page, browser }) => {
@@ -9,13 +9,8 @@ test('desligamento: devolução do equipamento e o login deixa de entrar', async
 
   // Preparação: a T.I. dá acesso ao Diego e entrega um notebook pela ficha dele
   await entrar(page, 'admin');
-  await menu(page).getByRole('button', { name: 'Pessoas e acessos', exact: true }).click();
-  await page.getByPlaceholder(/Buscar por nome, e-mail/).fill('Diego');
-  await page.getByRole('button', { name: 'Criar acesso' }).first().click();
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Criar acesso' }).click();
-  const senha = (await page.locator('code.select-all').first().innerText()).trim();
-  await menu(page).getByRole('button', { name: 'Colaboradores', exact: true }).click();
-  await page.getByText('Diego Desligamento').filter({ visible: true }).first().click();
+  // A ficha do Diego fica aberta depois de criar o acesso
+  const senha = await criarAcessoPelaFicha(page, 'Diego Desligamento');
   await page.getByRole('button', { name: 'Entregar equipamento' }).click();
   await escolherOpcao(page.locator('#atalho-item'), /Notebook/);
   await page.getByRole('button', { name: 'Continuar', exact: true }).last().click();

@@ -20,6 +20,11 @@ export interface Login {
 export const ambiente = lerJson<{ apiUrl: string; anonKey: string; mailpitUrl: string }>('ambiente.json');
 exigirLocal(ambiente.apiUrl);
 export const usuarios = lerJson<Record<Perfil, Login>>('usuarios.json');
+/**
+ * Local sem o Realtime do Supabase (no Windows ele não sobe): E2E_SEM_REALTIME=1 pula só
+ * as conferências "chega ao vivo, sem recarregar". No CI o Realtime roda e tudo é conferido.
+ */
+export const semRealtime = process.env.E2E_SEM_REALTIME === '1';
 
 /** Entra pela tela de login da landing (o login real do app). */
 export async function entrar(page: Page, perfil: Perfil | Login, senha?: string) {
@@ -33,6 +38,18 @@ export async function entrar(page: Page, perfil: Perfil | Login, senha?: string)
   await page.waitForURL('**/app/**', { waitUntil: 'domcontentloaded' });
 }
 
+/**
+ * Seção 64: no 1º acesso o administrador de uma empresa nova vê a janela de boas-vindas.
+ * Fecha com "Pular por agora" se ela aparecer (a carga fictícia já marca a Demo Ltda como vista).
+ */
+export async function fecharBoasVindas(page: Page, espera = 8_000) {
+  const janela = page.getByRole('dialog', { name: /Boas-vindas ao Nexus/ });
+  if (await janela.waitFor({ state: 'visible', timeout: espera }).then(() => true, () => false)) {
+    await janela.getByRole('button', { name: 'Pular por agora' }).click();
+    await expect(janela).toBeHidden();
+  }
+}
+
 export const menu = (page: Page) => page.getByRole('complementary', { name: 'Menu principal' });
 
 /** Abre um item do menu lateral, expandindo o grupo se preciso. */
@@ -41,6 +58,36 @@ export async function abrirMenu(page: Page, item: string, grupo?: string) {
   const botao = m.getByRole('button', { name: item, exact: true });
   if (grupo && !(await botao.isVisible())) await m.getByRole('button', { name: grupo }).click();
   await botao.click();
+}
+
+/**
+ * A T.I. cria o acesso pela ficha do colaborador (Pessoas e acessos lista só a equipe do
+ * sistema; os demais funcionários ficam em Colaboradores). Devolve a senha provisória.
+ */
+export async function criarAcessoPelaFicha(page: Page, nome: string): Promise<string> {
+  await menu(page).getByRole('button', { name: 'Colaboradores', exact: true }).click();
+  await page.getByPlaceholder(/Buscar por nome, matrícula/).fill(nome);
+  await page.getByText(nome).filter({ visible: true }).first().click();
+  await page.getByRole('button', { name: 'Criar acesso', exact: true }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Gerar', exact: true }).click();
+  const senha = page.locator('code.select-all').first();
+  await expect(senha).toBeVisible({ timeout: 15_000 });
+  return (await senha.innerText()).trim();
+}
+
+/**
+ * A T.I. cota o pedido (de T.I.) aberto na ficha: estimativa + uma opção "Sem link" com fornecedor e preço.
+ * A aprovação só aparece com a cotação pronta (cada item com pelo menos uma opção).
+ */
+export async function cotarPedido(page: Page, valor: string) {
+  await page.getByRole('button', { name: 'Editar cotação' }).click();
+  await page.getByLabel('Valor unitário estimado').fill(valor);
+  await page.getByRole('button', { name: 'Sem link' }).first().click();
+  // Cada opção precisa da loja, do fornecedor ou do link
+  await page.getByLabel('Fornecedor do link 1').selectOption({ label: 'Dell Computadores do Brasil' });
+  await page.getByLabel('Preço do link 1').fill(valor);
+  await page.getByRole('button', { name: 'Salvar cotação' }).click();
+  await expect(page.getByRole('button', { name: 'Salvar cotação' })).toBeHidden();
 }
 
 /** Cliente direto no banco local, logado como o perfil (igual ao navegador, sem a tela). */
