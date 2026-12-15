@@ -32,7 +32,7 @@
     var cel = document.getElementById('logincell');
     if (!cel || cel.querySelector('.nx-login-brand')) return;
     var b = document.createElement('div'); b.className = 'nx-login-brand';
-    b.innerHTML = '<div class="nx-logo-lg">N</div><small>ACESSO REMOTO</small>';
+    b.innerHTML = '<div class="nx-logo-lg">N</div>';
     cel.insertBefore(b, cel.firstChild);
     var f = document.createElement('div'); f.className = 'nx-login-foot'; f.textContent = 'Nexus · Governança de T.I.';
     cel.appendChild(f);
@@ -149,12 +149,12 @@
   }
   function enviarComando(cmd) {
     var t = g('terminal');
-    if (!t || !t.sendText || t.State !== 3) { alert('Conecte o terminal antes de usar os comandos rápidos.'); return; }
+    if (!t || !t.sendText || (t.State !== 3 && t.state !== 3)) { alert('Conecte o terminal antes de usar os comandos rápidos.'); return; }
     t.sendText(cmd + '\r');
   }
   function abrirPasta(caminho) {
     var f = g('files');
-    if (!f || !f.sendText || f.State !== 3) { alert('Conecte o acesso a arquivos antes de usar os atalhos.'); return; }
+    if (!f || !f.sendText || (f.State !== 3 && f.state !== 3)) { alert('Conecte o acesso a arquivos antes de usar os atalhos.'); return; }
     try { (0, eval)('p13targetpath = ' + JSON.stringify(caminho)); g('p13storeCurrentPath')(caminho); } catch (e) { }
     f.sendText({ action: 'ls', reqid: 1, path: caminho });
   }
@@ -319,16 +319,36 @@
   }
   function modoAtual() { var v = parseInt(g('xxcurrentView'), 10); return (v === 11 || v === 12 || v === 13) ? v : modo; }
 
+  // Arquivos: barra de caminho editável (mostra a pasta atual; digitar um caminho + Enter abre a pasta)
+  function barraCaminho() {
+    if (modo !== 13) return;
+    var atual = g('p13targetpath') || '';
+    var cx = el('nx-caminho');
+    if (!cx) {
+      var ref = document.getElementById('p13currentpath'); if (!ref) return;
+      var linha = ref.closest('div') || ref.parentNode;
+      cx = document.createElement('form'); cx.id = 'nx-caminho'; cx.className = 'nx-caminho';
+      cx.innerHTML = '<span class="nx-mut">Caminho</span><input type="text" spellcheck="false" aria-label="Caminho da pasta"><button type="submit" class="nx-b">Ir</button>';
+      cx.onsubmit = function (e) { e.preventDefault(); var v = cx.querySelector('input').value.trim(); if (v) abrirPasta(v); };
+      linha.parentNode.insertBefore(cx, linha);
+    }
+    var inp = cx.querySelector('input');
+    if (document.activeElement !== inp) inp.value = atual || '/';
+  }
   function ciclo() {
     try { atualizar(); erroPainel = false; } catch (e) {
       // o painel nunca fica vazio: mostra o minimo e tenta de novo
       if (!erroPainel && lateral) { erroPainel = true; lateral.innerHTML = '<h4>Máquina</h4><div class="nx-vazio">Carregando dados…</div>'; assinatura = ''; }
     }
+    try { barraCaminho(); } catch (e) { }
     traduzirTudo(); var t = el('nx-tempo'); if (t) t.textContent = tempo(Date.now() - inicio);
   }
 
+  function telaDeLogin() { return !!(document.getElementById('logincell') || (document.body && document.body.classList.contains('login'))); }
   function iniciar() {
     if (!document.body) return setTimeout(iniciar, 50);
+    // antes do login a moldura (topo, barra e dados da máquina) não aparece; a página recarrega após entrar
+    if (telaDeLogin()) return;
     montar(); ciclo();
     setInterval(ciclo, 1500);
     new MutationObserver(function () { clearTimeout(iniciar.t); iniciar.t = setTimeout(traduzirTudo, 120); }).observe(document.body, { childList: true, subtree: true });

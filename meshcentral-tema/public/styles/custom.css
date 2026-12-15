@@ -219,3 +219,8 @@ body.nx.nx-side #nx-top { margin-right: 260px; }
 #nx-side .nx-aviso { font-size: 12px; color: #fcd34d; }
 #nx-side .nx-mut { color: var(--nx-mut); font-size: 12px; line-height: 1.8; }
 #nx-side .nx-vazio { color: var(--nx-mut); font-size: 12px; }
+
+/* Arquivos: barra de caminho */
+.nx-caminho{display:flex;align-items:center;gap:8px;padding:8px 12px;background:#0b1220;border-bottom:1px solid #1f2937}
+.nx-caminho input{flex:1;min-width:0;background:#111827;border:1px solid #334155;color:#e5e7eb;border-radius:7px;padding:6px 10px;font:13px Consolas,monospace}
+.nx-caminho input:focus{outline:2px solid #2563eb;outline-offset:0}
