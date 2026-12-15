@@ -366,3 +366,76 @@ body:not(.night):not(.login):not(.nx) #p20info > a[onclick], body:not(.night):no
 body:not(.night):not(.login):not(.nx) #p20info > a[onclick]:hover { background: #2563eb; color: #fff !important; }
 body:not(.night):not(.login):not(.nx) #p20info2 > div[style*="text-align:right"] a { color: #b91c1c !important; border-color: #fca5a5; }
 body:not(.night):not(.login):not(.nx) #column_l [style*="background-color:#EEE"], body:not(.night):not(.login):not(.nx) #column_l [style*="background-color:#DDD"] { background-color: #fff !important; }
+
+/* ============ 7. Abas sem corte + Meus Dispositivos moderno ============ */
+/* 7.1 O style.css fixa a grade em 66px (cabecalho) e 24px (abas): troca por alturas automaticas e coerentes */
+body:not(.login):not(.nx) #container, body.fullscreen:not(.login):not(.nx) #container, body.menu_stack:not(.login):not(.nx) #container, body.arg_hide:not(.login):not(.nx) #container { grid-template-rows: 56px max-content minmax(0, 1fr) 45px !important; }
+body.nofooter:not(.login):not(.nx) #container, body.nofooter:not(.login):not(.nx).fullscreen #container, body.nofooter:not(.login):not(.nx).fullscreen.menu_stack #container { grid-template-rows: 56px max-content minmax(0, 1fr) 0px !important; }
+body:not(.login):not(.nx) #masthead { height: 56px !important; }
+body:not(.login):not(.nx) #topbar { height: auto !important; overflow: visible; }
+body:not(.login):not(.nx) #topbar > div { height: auto; }
+body:not(.login):not(.nx) #topbar table.style1 { width: 100%; height: auto !important; border-collapse: separate; }
+body:not(.login):not(.nx) #topbar td.topbar_td, body:not(.login):not(.nx) #topbar td.style3, body:not(.login):not(.nx) #topbar td.style3x, body:not(.login):not(.nx) #topbar td.topbar_td_end {
+  height: auto !important; line-height: 1.2 !important; padding: 10px 18px !important; width: auto; box-sizing: border-box; font-size: 14px; border-bottom-width: 0 !important;
+}
+body:not(.login):not(.nx) #topbar td.topbar_td_end { width: 100%; padding: 0 !important; }
+body:not(.login):not(.nx) #topbar td.style3x.fullselect, body:not(.login):not(.nx) #topbar td.style3sel { border-radius: 9px 9px 0 0 !important; }
+body:not(.login):not(.nx) #topbar td.style3x.semiselect { border-radius: 9px 9px 0 0 !important; }
+/* sub-abas: linha propria logo abaixo, um tom mais escuro */
+body:not(.login):not(.nx) #topbar #MainSubMenu td, body:not(.login):not(.nx) #topbar #MeshSubMenu td, body:not(.login):not(.nx) #topbar #EventsSubMenu td, body:not(.login):not(.nx) #topbar #UserSubMenu td, body:not(.login):not(.nx) #topbar #UsersSubMenu td, body:not(.login):not(.nx) #topbar #ServerSubMenu td, body:not(.login):not(.nx) #topbar #UserDummyMenu td {
+  height: auto !important; line-height: 1.2 !important; padding: 7px 16px !important; font-size: 13px !important; background: #0b1220 !important;
+}
+body:not(.login):not(.nx) #topbar #MainSubMenu td.style3x.fullselect, body:not(.login):not(.nx) #topbar #MeshSubMenu td.style3x.fullselect, body:not(.login):not(.nx) #topbar #EventsSubMenu td.style3x.fullselect,
+body:not(.login):not(.nx) #topbar #UserSubMenu td.style3x.fullselect, body:not(.login):not(.nx) #topbar #UsersSubMenu td.style3x.fullselect, body:not(.login):not(.nx) #topbar #ServerSubMenu td.style3x.fullselect { background: #1d4ed8 !important; border-radius: 8px !important; }
+body:not(.login):not(.nx) #topbar #UserDummyMenuSpan { display: none; }
+body:not(.login):not(.nx) #MainSubMenuSpan, body:not(.login):not(.nx) #MeshSubMenuSpan, body:not(.login):not(.nx) #EventsSubMenuSpan, body:not(.login):not(.nx) #UserSubMenuSpan, body:not(.login):not(.nx) #UsersSubMenuSpan, body:not(.login):not(.nx) #ServerSubMenuSpan { background: #0b1220; border-bottom: 1px solid var(--nx-navln); padding: 4px 8px; }
+body:not(.login):not(.nx) #column_l { padding-top: 6px; }
+
+/* 7.2 Barra de filtros / busca / visualizacao */
+body:not(.login):not(.nx) #devListToolbarSpan { width: 100%; border-collapse: separate; }
+body:not(.login):not(.nx) #devListToolbar, body:not(.login):not(.nx) #kvmListToolbar, body:not(.login):not(.nx) #devMapToolbar { padding: 8px 10px !important; background: var(--nx-pn) !important; border: 1px solid var(--nx-ln); border-radius: 10px; }
+body:not(.login):not(.nx) #devListToolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+body:not(.login):not(.nx) #devListToolbar[style*="display:none"], body:not(.login):not(.nx) #devListToolbar[style*="display: none"] { display: none !important; }
+body:not(.login):not(.nx) #devListToolbar br { display: none; }
+body:not(.login):not(.nx) #SearchInput { min-width: 220px; height: 32px; box-sizing: border-box; padding: 6px 12px; border-radius: 99px; }
+body:not(.login):not(.nx) #DevFilterSelect, body:not(.login):not(.nx) #viewselect, body:not(.login):not(.nx) #devListToolbar select { height: 32px; box-sizing: border-box; padding: 4px 10px; border-radius: 8px; background: var(--nx-ctl); color: var(--nx-tx); border: 1px solid var(--nx-ctl-ln); }
+body:not(.login):not(.nx) #devListToolbar button, body:not(.login):not(.nx) #devListToolbar input[type=button] { height: 32px; padding: 0 12px; }
+body:not(.login):not(.nx) #devListToolbar label { display: inline-flex; align-items: center; gap: 5px; color: var(--nx-mut); font-size: 12px; cursor: pointer; }
+body:not(.login):not(.nx) #devListToolbarViewIcons { display: flex !important; gap: 4px; align-items: center; }
+body:not(.login):not(.nx) .viewSelector { border: 1px solid transparent; border-radius: 8px; background-color: transparent; padding: 2px; }
+body:not(.login):not(.nx) .viewSelector:hover, body:not(.login):not(.nx) .viewSelector:focus { background-color: var(--nx-hover) !important; border-color: var(--nx-ctl-ln); }
+
+/* 7.3 Cabecalho de grupo como cartao */
+body:not(.login):not(.nx) .DevSt {
+  display: flex; align-items: center; gap: 8px; background: var(--nx-pn) !important; border: 1px solid var(--nx-ln) !important; border-bottom: 1px solid var(--nx-ln) !important;
+  border-radius: 10px !important; padding: 10px 14px !important; margin: 14px 0 6px; font-size: 14px; font-weight: 700; color: var(--nx-tx) !important;
+}
+body:not(.login):not(.nx) .DevSt #MxMESH, body:not(.login):not(.nx) .DevSt > span:first-of-type { font-size: 15px; letter-spacing: -.01em; }
+body:not(.login):not(.nx) .DevSt span:last-child { margin-left: auto; display: inline-flex; gap: 6px; flex-wrap: wrap; font-weight: 500; }
+body:not(.login):not(.nx) .DevSt span:last-child a { padding: 3px 10px; border: 1px solid var(--nx-ctl-ln); border-radius: 99px; font-size: 12px !important; color: var(--nx-pri2); text-decoration: none; }
+body:not(.login):not(.nx) .DevSt span:last-child a:hover { background: var(--nx-hover); }
+body:not(.login):not(.nx) .collapseImage { opacity: .7; }
+
+/* 7.4 Cada dispositivo como linha/cartao limpo (visoes Colunas e Lista) */
+body:not(.login):not(.nx) .bar18, body:not(.login):not(.nx) #devs { background: var(--nx-pn) !important; color: var(--nx-tx) !important; border: 1px solid var(--nx-ln); border-radius: 10px; height: auto !important; min-height: 38px; padding: 4px 10px; box-sizing: border-box; display: flex; align-items: center; gap: 8px; transition: background .12s, border-color .12s; margin: 2px 0; }
+body:not(.login):not(.nx) .bar18:hover, body:not(.login):not(.nx) #devs:hover { background: var(--nx-hover) !important; border-color: var(--nx-pri); }
+body:not(.login):not(.nx) .bar18 .g1, body:not(.login):not(.nx) .bar18 .g2, body:not(.login):not(.nx) .bar18 .g1t, body:not(.login):not(.nx) .bar18 .g2t, body:not(.login):not(.nx) .bar18 .g1s, body:not(.login):not(.nx) .bar18 .g2s { display: none !important; }
+body:not(.login):not(.nx) .bar18 .deviceBarCheckbox, body:not(.login):not(.nx) .bar18 .deviceBarIcon { float: none; background: transparent !important; width: auto; height: auto; flex: none; display: flex; align-items: center; }
+body:not(.login):not(.nx) .bar18 .deviceBarIcon > div { margin: 0 !important; transform: scale(.9); }
+body:not(.login):not(.nx) .bar18 .style10 { flex: 1; min-width: 0; max-height: none !important; background: transparent !important; color: var(--nx-tx) !important; font-size: 14px !important; font-weight: 600; text-align: left; }
+body:not(.login):not(.nx) .bar18 .style10 div { color: inherit; }
+body:not(.login):not(.nx) .bar18 .style10 [style*="float:right"] { color: var(--nx-mut); font-weight: 400; font-size: 12px; }
+body:not(.login):not(.nx) .bar18 input[type=checkbox], body:not(.login):not(.nx) .DeviceCheckbox { accent-color: #2563eb; width: 15px; height: 15px; }
+body:not(.login):not(.nx) .night .deviceBarCheckbox, body:not(.login):not(.nx) .night .deviceBarIcon, body:not(.login):not(.nx) .deviceBarCheckbox, body:not(.login):not(.nx) .deviceBarIcon { background-color: transparent !important; }
+/* colunas extras: cinza, menores */
+body:not(.login):not(.nx) #xdevices table { border-collapse: separate; border-spacing: 0 2px; }
+body:not(.login):not(.nx) #xdevices td { color: var(--nx-mut); font-size: 12px !important; border: 0; padding: 2px 6px; }
+body:not(.login):not(.nx) #xdevices td:first-child { color: var(--nx-tx); }
+body:not(.login):not(.nx) #xdevices tr[onclick], body:not(.login):not(.nx) #xdevices td > div { border-radius: 8px; }
+body:not(.login):not(.nx) #xdevices .e1, body:not(.login):not(.nx) #xdevices .e1t, body:not(.login):not(.nx) #xdevices .e2, body:not(.login):not(.nx) #xdevices .e2t, body:not(.login):not(.nx) #xdevices .e2s, body:not(.login):not(.nx) #xdevices .h1, body:not(.login):not(.nx) #xdevices .h2, body:not(.login):not(.nx) #xdevices .h1pre, body:not(.login):not(.nx) #xdevices .h2end, body:not(.login):not(.nx) #xdevices .g1t, body:not(.login):not(.nx) #xdevices .g2t {
+  background: transparent !important; background-image: none !important; border: 0 !important;
+}
+/* Visao Desktops (miniaturas) */
+body:not(.login):not(.nx) #xdevices .deskarea, body:not(.login):not(.nx) #xdevices .desktopCard, body:not(.login):not(.nx) #xdevices [id^="deskarea"], body:not(.login):not(.nx) .desktopBar { border-radius: 10px; }
+body:not(.login):not(.nx) #xdevices canvas, body:not(.login):not(.nx) #xdevices img[id^="desk"] { border-radius: 8px; border: 1px solid var(--nx-ln); }
+body:not(.login):not(.nx) #xdevices [style*="background-color:white"], body:not(.login):not(.nx) #xdevices [style*="background-color: white"], body:not(.login):not(.nx) #xdevices [style*="background-color:#fff"] { background-color: var(--nx-pn) !important; }
