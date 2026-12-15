@@ -8,12 +8,14 @@ body {
   --nx-bg: #f1f5f9; --nx-pn: #ffffff; --nx-pn2: #f8fafc; --nx-ln: #e2e8f0; --nx-tx: #0f172a; --nx-mut: #64748b;
   --nx-pri: #2563eb; --nx-pri2: #1d4ed8; --nx-ok: #16a34a; --nx-warn: #d97706; --nx-crit: #dc2626;
   --nx-ctl: #ffffff; --nx-ctl-ln: #cbd5e1; --nx-hover: #eff6ff; --nx-sel: #dbeafe;
+  --nx-card: #ffffff; --nx-card-head: #e2e8f0; --nx-row-alt: #ffffff; --nx-row-hover: #eff6ff; --nx-border: #e2e8f0; --nx-input: #ffffff;
   font-family: system-ui, "Segoe UI", Arial, sans-serif;
 }
 body.night, body.login, body.nx {
   --nx-bg: #0f172a; --nx-pn: #111827; --nx-pn2: #0b1220; --nx-ln: #1f2937; --nx-tx: #e5e7eb; --nx-mut: #94a3b8;
   --nx-pri: #2563eb; --nx-pri2: #3b82f6; --nx-ok: #22c55e; --nx-warn: #f59e0b; --nx-crit: #ef4444;
   --nx-ctl: #1e293b; --nx-ctl-ln: #334155; --nx-hover: #1e293b; --nx-sel: #1e3a8a;
+  --nx-card: #111827; --nx-card-head: #1e293b; --nx-row-alt: #111827; --nx-row-hover: #1e293b; --nx-border: #1f2937; --nx-input: #0f172a;
 }
 
 /* Barras de rolagem */
@@ -234,7 +236,7 @@ body.nx.nx-side #nx-top { margin-right: 260px; }
 .nx-quick span[data-edit]{border-style:dashed}
 
 /* ============ 6. Painel principal v2: contraste e visual moderno (nao afeta login nem body.nx) ============ */
-body:not(.login):not(.nx) { --nx-navbg: #0f172a; --nx-navln: #1e293b; }
+body:not(.login):not(.nx) { --nx-nav: #0f172a; --nx-nav-sub: #0b1220; --nx-nav-hover: #1e293b; --nx-navbg: var(--nx-nav); --nx-navln: #1e293b; }
 
 /* 6.1 Cabecalho compacto: logo "N" + Nexus + "Acesso remoto" */
 body:not(.login):not(.nx) #masthead {
@@ -264,22 +266,22 @@ body:not(.login):not(.nx) #topbar td.style3, body:not(.login):not(.nx) #topbar t
   background: var(--nx-navbg) !important; color: #cbd5e1 !important; font-weight: 600; border-radius: 0 !important; border: 0 !important;
   border-bottom: 2px solid transparent !important; height: 34px; line-height: 34px; transition: background .12s, color .12s;
 }
-body:not(.login):not(.nx) #topbar td.style3x:hover { background: #1e293b !important; color: #fff !important; }
+body:not(.login):not(.nx) #topbar td.style3x:hover { background: var(--nx-nav-hover) !important; color: #fff !important; }
 body:not(.login):not(.nx) #topbar td.style3x.fullselect, body:not(.login):not(.nx) #topbar td.style3sel, body:not(.login):not(.nx) #topbar td.style3x.semiselect {
   background: #2563eb !important; color: #fff !important; border-bottom-color: #2563eb !important; border-radius: 8px 8px 0 0 !important;
 }
 body:not(.login):not(.nx) #topbar td.style3x.semiselect { background: #1e3a8a !important; }
 body:not(.login):not(.nx) #topbar #MainSubMenu td.style3x, body:not(.login):not(.nx) #topbar #MeshSubMenu td.style3x, body:not(.login):not(.nx) #topbar #EventsSubMenu td.style3x, body:not(.login):not(.nx) #topbar #UserSubMenu td.style3x,
-body:not(.login):not(.nx) #topbar #UsersSubMenu td.style3x, body:not(.login):not(.nx) #topbar #ServerSubMenu td.style3x { background: #111827 !important; font-size: 13px; height: 30px; line-height: 30px; }
+body:not(.login):not(.nx) #topbar #UsersSubMenu td.style3x, body:not(.login):not(.nx) #topbar #ServerSubMenu td.style3x { background: var(--nx-nav-sub) !important; font-size: 13px; height: 30px; line-height: 30px; }
 body:not(.login):not(.nx) #topbar #MainSubMenu td.style3x:hover, body:not(.login):not(.nx) #topbar #MeshSubMenu td.style3x:hover, body:not(.login):not(.nx) #topbar #UserSubMenu td.style3x:hover,
-body:not(.login):not(.nx) #topbar #UsersSubMenu td.style3x:hover, body:not(.login):not(.nx) #topbar #ServerSubMenu td.style3x:hover, body:not(.login):not(.nx) #topbar #EventsSubMenu td.style3x:hover { background: #1e293b !important; }
+body:not(.login):not(.nx) #topbar #UsersSubMenu td.style3x:hover, body:not(.login):not(.nx) #topbar #ServerSubMenu td.style3x:hover, body:not(.login):not(.nx) #topbar #EventsSubMenu td.style3x:hover { background: var(--nx-nav-hover) !important; }
 body:not(.login):not(.nx) #topbar #MainSubMenu td.fullselect, body:not(.login):not(.nx) #topbar #MeshSubMenu td.fullselect, body:not(.login):not(.nx) #topbar #UserSubMenu td.fullselect,
 body:not(.login):not(.nx) #topbar #UsersSubMenu td.fullselect, body:not(.login):not(.nx) #topbar #ServerSubMenu td.fullselect, body:not(.login):not(.nx) #topbar #EventsSubMenu td.fullselect { background: #2563eb !important; }
 body:not(.login):not(.nx) #uiMenuButton { color: #cbd5e1; }
 body:not(.login):not(.nx) #uiMenu { background: var(--nx-pn); border: 1px solid var(--nx-ln); border-radius: 10px; }
 /* Barra lateral antiga (modo "left bar") */
 body:not(.login):not(.nx) #page_leftbar { background: var(--nx-navbg) !important; background-image: none !important; border-right: 1px solid var(--nx-navln); }
-body:not(.login):not(.nx) .lbbutton:hover { background: #1e293b !important; }
+body:not(.login):not(.nx) .lbbutton:hover { background: var(--nx-nav-hover) !important; }
 body:not(.login):not(.nx) .lbbuttonsel, body:not(.login):not(.nx) .lbbuttonsel2 { background: #2563eb !important; border-radius: 8px; }
 
 /* 6.3 Conteudo: espacamento, titulos, ordem visual */
@@ -290,17 +292,17 @@ body:not(.login):not(.nx) #p20info, body:not(.login):not(.nx) #p20info2, body:no
 
 /* 6.4 Pagina do grupo e demais tabelas geradas com cores fixas inline: escuras, cantos arredondados */
 body:not(.login):not(.nx) #p20info table, body:not(.login):not(.nx) #p20info2 table, body:not(.login):not(.nx) #p21main table[style*="background-color"], body:not(.login):not(.nx) #column_l table[style*="background-color:#EEE"] {
-  color: var(--nx-tx) !important; background: #111827 !important; border: 1px solid #1f2937 !important; border-radius: 10px;
+  color: var(--nx-tx) !important; background: var(--nx-card) !important; border: 1px solid var(--nx-border) !important; border-radius: 10px;
   border-collapse: separate !important; border-spacing: 0; overflow: hidden; margin: 10px 0 14px;
 }
 body:not(.login):not(.nx) #p20info table th, body:not(.login):not(.nx) #p20info2 table th, body:not(.login):not(.nx) #column_l table[style*="background-color:#EEE"] th {
-  background: #1e293b !important; color: #e5e7eb !important; font-weight: 700; padding: 10px 12px !important; text-align: left; border-bottom: 1px solid #1f2937;
+  background: var(--nx-card-head) !important; color: #e5e7eb !important; font-weight: 700; padding: 10px 12px !important; text-align: left; border-bottom: 1px solid var(--nx-border);
 }
-body:not(.login):not(.nx) #p20info table tr, body:not(.login):not(.nx) #p20info2 table tr { background: #111827 !important; }
-body:not(.login):not(.nx) #p20info table tr:nth-child(even), body:not(.login):not(.nx) #p20info2 table tr:nth-child(even) { background: #0f172a !important; }
-body:not(.login):not(.nx) #p20info table tr[style*="#AAAAAA"], body:not(.login):not(.nx) #p20info2 table tr[style*="#AAAAAA"] { background: #1e293b !important; }
-body:not(.login):not(.nx) #p20info table tr:hover:not([style*="#AAAAAA"]), body:not(.login):not(.nx) #p20info2 table tr:hover:not([style*="#AAAAAA"]) { background: #1e293b !important; }
-body:not(.login):not(.nx) #p20info table td, body:not(.login):not(.nx) #p20info2 table td { color: #e5e7eb !important; padding: 8px 12px !important; border-bottom: 1px solid #1f2937; vertical-align: middle; }
+body:not(.login):not(.nx) #p20info table tr, body:not(.login):not(.nx) #p20info2 table tr { background: var(--nx-card) !important; }
+body:not(.login):not(.nx) #p20info table tr:nth-child(even), body:not(.login):not(.nx) #p20info2 table tr:nth-child(even) { background: var(--nx-card) !important; }
+body:not(.login):not(.nx) #p20info table tr[style*="#AAAAAA"], body:not(.login):not(.nx) #p20info2 table tr[style*="#AAAAAA"] { background: var(--nx-card-head) !important; }
+body:not(.login):not(.nx) #p20info table tr:hover:not([style*="#AAAAAA"]), body:not(.login):not(.nx) #p20info2 table tr:hover:not([style*="#AAAAAA"]) { background: var(--nx-row-hover) !important; }
+body:not(.login):not(.nx) #p20info table td, body:not(.login):not(.nx) #p20info2 table td { color: #e5e7eb !important; padding: 8px 12px !important; border-bottom: 1px solid var(--nx-border); vertical-align: middle; }
 body:not(.login):not(.nx) #p20info table a, body:not(.login):not(.nx) #p20info2 table a, body:not(.login):not(.nx) #p20info a, body:not(.login):not(.nx) #p20info2 a { color: #93c5fd !important; }
 body:not(.login):not(.nx) #p20info table a:hover, body:not(.login):not(.nx) #p20info2 table a:hover { color: #bfdbfe !important; }
 body:not(.login):not(.nx) #p20info2 table a img { opacity: .8; }
@@ -310,7 +312,7 @@ body:not(.login):not(.nx) #MainMeshImage { opacity: .55; margin: 8px 4px 0 16px;
 /* Links de acao viram botoes discretos (Adicionar usuarios, Adicionar agente, Convidar...) */
 body:not(.login):not(.nx) #p20info > a[onclick], body:not(.login):not(.nx) #p20info > a[href="#"] {
   display: inline-flex; align-items: center; gap: 6px; margin: 4px 8px 8px 0 !important; padding: 6px 12px; border-radius: 8px;
-  background: #1e293b; border: 1px solid #334155; color: #e5e7eb !important; font-size: 12px; font-weight: 600; text-decoration: none; cursor: pointer;
+  background: var(--nx-card-head); border: 1px solid var(--nx-ctl-ln); color: #e5e7eb !important; font-size: 12px; font-weight: 600; text-decoration: none; cursor: pointer;
 }
 body:not(.login):not(.nx) #p20info > a[onclick]:hover, body:not(.login):not(.nx) #p20info > a[href="#"]:hover { background: #2563eb; border-color: #2563eb; color: #fff !important; }
 body:not(.login):not(.nx) #p20info > a img { opacity: .85; }
@@ -356,16 +358,11 @@ body:not(.login):not(.nx) #column_l .hoverButton { filter: brightness(1.2); }
 /* 6.7 Modo claro: mantem navegacao escura, conteudo claro com os mesmos arredondados */
 body:not(.night):not(.login):not(.nx) #p20info table, body:not(.night):not(.login):not(.nx) #p20info2 table { background: #fff !important; border-color: #e2e8f0 !important; }
 body:not(.night):not(.login):not(.nx) #p20info table tr, body:not(.night):not(.login):not(.nx) #p20info2 table tr { background: #fff !important; }
-body:not(.night):not(.login):not(.nx) #p20info table tr:nth-child(even), body:not(.night):not(.login):not(.nx) #p20info2 table tr:nth-child(even) { background: #f8fafc !important; }
-body:not(.night):not(.login):not(.nx) #p20info table tr:hover:not([style*="#AAAAAA"]), body:not(.night):not(.login):not(.nx) #p20info2 table tr:hover:not([style*="#AAAAAA"]) { background: #eff6ff !important; }
-body:not(.night):not(.login):not(.nx) #p20info table th, body:not(.night):not(.login):not(.nx) #p20info2 table th { background: #e2e8f0 !important; color: #0f172a !important; border-color: #cbd5e1; }
-body:not(.night):not(.login):not(.nx) #p20info table td, body:not(.night):not(.login):not(.nx) #p20info2 table td { color: #0f172a !important; border-color: #e2e8f0; }
 body:not(.night):not(.login):not(.nx) #p20info table a, body:not(.night):not(.login):not(.nx) #p20info2 table a,
 body:not(.night):not(.login):not(.nx) #p20info a, body:not(.night):not(.login):not(.nx) #p20info2 a { color: #1d4ed8 !important; }
-body:not(.night):not(.login):not(.nx) #p20info > a[onclick], body:not(.night):not(.login):not(.nx) #p20info > a[href="#"] { background: #fff; border-color: #cbd5e1; color: #0f172a !important; }
+body:not(.night):not(.login):not(.nx) #p20info > a[onclick], body:not(.night):not(.login):not(.nx) #p20info > a[href="#"] { background: #fff; border-color: #cbd5e1; color: var(--nx-card) !important; }
 body:not(.night):not(.login):not(.nx) #p20info > a[onclick]:hover { background: #2563eb; color: #fff !important; }
 body:not(.night):not(.login):not(.nx) #p20info2 > div[style*="text-align:right"] a { color: #b91c1c !important; border-color: #fca5a5; }
-body:not(.night):not(.login):not(.nx) #column_l [style*="background-color:#EEE"], body:not(.night):not(.login):not(.nx) #column_l [style*="background-color:#DDD"] { background-color: #fff !important; }
 
 /* ============ 7. Abas sem corte + Meus Dispositivos moderno ============ */
 /* 7.1 O style.css fixa a grade em 66px (cabecalho) e 24px (abas): troca por alturas automaticas e coerentes */
@@ -383,12 +380,12 @@ body:not(.login):not(.nx) #topbar td.style3x.fullselect, body:not(.login):not(.n
 body:not(.login):not(.nx) #topbar td.style3x.semiselect { border-radius: 9px 9px 0 0 !important; }
 /* sub-abas: linha propria logo abaixo, um tom mais escuro */
 body:not(.login):not(.nx) #topbar #MainSubMenu td, body:not(.login):not(.nx) #topbar #MeshSubMenu td, body:not(.login):not(.nx) #topbar #EventsSubMenu td, body:not(.login):not(.nx) #topbar #UserSubMenu td, body:not(.login):not(.nx) #topbar #UsersSubMenu td, body:not(.login):not(.nx) #topbar #ServerSubMenu td, body:not(.login):not(.nx) #topbar #UserDummyMenu td {
-  height: auto !important; line-height: 1.2 !important; padding: 7px 16px !important; font-size: 13px !important; background: #0b1220 !important;
+  height: auto !important; line-height: 1.2 !important; padding: 7px 16px !important; font-size: 13px !important; background: var(--nx-card-head) !important;
 }
 body:not(.login):not(.nx) #topbar #MainSubMenu td.style3x.fullselect, body:not(.login):not(.nx) #topbar #MeshSubMenu td.style3x.fullselect, body:not(.login):not(.nx) #topbar #EventsSubMenu td.style3x.fullselect,
 body:not(.login):not(.nx) #topbar #UserSubMenu td.style3x.fullselect, body:not(.login):not(.nx) #topbar #UsersSubMenu td.style3x.fullselect, body:not(.login):not(.nx) #topbar #ServerSubMenu td.style3x.fullselect { background: #1d4ed8 !important; border-radius: 8px !important; }
 body:not(.login):not(.nx) #topbar #UserDummyMenuSpan { display: none; }
-body:not(.login):not(.nx) #MainSubMenuSpan, body:not(.login):not(.nx) #MeshSubMenuSpan, body:not(.login):not(.nx) #EventsSubMenuSpan, body:not(.login):not(.nx) #UserSubMenuSpan, body:not(.login):not(.nx) #UsersSubMenuSpan, body:not(.login):not(.nx) #ServerSubMenuSpan { background: #0b1220; border-bottom: 1px solid var(--nx-navln); padding: 4px 8px; }
+body:not(.login):not(.nx) #MainSubMenuSpan, body:not(.login):not(.nx) #MeshSubMenuSpan, body:not(.login):not(.nx) #EventsSubMenuSpan, body:not(.login):not(.nx) #UserSubMenuSpan, body:not(.login):not(.nx) #UsersSubMenuSpan, body:not(.login):not(.nx) #ServerSubMenuSpan { background: var(--nx-nav-sub); border-bottom: 1px solid var(--nx-navln); padding: 4px 8px; }
 body:not(.login):not(.nx) #column_l { padding-top: 6px; }
 
 /* 7.2 Barra de filtros / busca / visualizacao */
@@ -477,33 +474,33 @@ body:not(.login):not(.nx) #p10title h1 span { color: var(--nx-mut); font-weight:
 
 /* 8.4 Status de energia de 7 dias e demais tabelas do dispositivo (p10html2, Software, Eventos, Detalhes, Console) */
 body:not(.login):not(.nx) #p10html2 table, body:not(.login):not(.nx) #p18 table, body:not(.login):not(.nx) #p16 table, body:not(.login):not(.nx) #p17 table, body:not(.login):not(.nx) #p15 table {
-  color: var(--nx-tx) !important; background: #111827 !important; border: 1px solid #1f2937 !important; border-radius: 10px; border-collapse: separate !important; border-spacing: 0; overflow: hidden;
+  color: var(--nx-tx) !important; background: var(--nx-card) !important; border: 1px solid var(--nx-border) !important; border-radius: 10px; border-collapse: separate !important; border-spacing: 0; overflow: hidden;
 }
 body:not(.login):not(.nx) #p10html2 thead, body:not(.login):not(.nx) #p10html2 thead tr, body:not(.login):not(.nx) #p18 thead, body:not(.login):not(.nx) #p18 thead tr, body:not(.login):not(.nx) #p16 thead tr, body:not(.login):not(.nx) #p17 thead tr, body:not(.login):not(.nx) #p10html2 th, body:not(.login):not(.nx) #p18 th, body:not(.login):not(.nx) #p16 th, body:not(.login):not(.nx) #p17 th {
-  background: #1e293b !important; color: #cbd5e1 !important; font-weight: 700;
+  background: var(--nx-card-head) !important; color: #cbd5e1 !important; font-weight: 700;
 }
 body:not(.login):not(.nx) #p10html2 th, body:not(.login):not(.nx) #p10html2 thead td { padding: 10px 12px !important; text-align: left; }
-body:not(.login):not(.nx) #p10html2 tr, body:not(.login):not(.nx) #p18 tbody tr, body:not(.login):not(.nx) #p16 tbody tr, body:not(.login):not(.nx) #p17 tbody tr { background: #111827 !important; color: #e5e7eb; }
-body:not(.login):not(.nx) #p10html2 tr.altBack, body:not(.login):not(.nx) #p10html2 .altBack, body:not(.login):not(.nx) #p18 tbody tr:nth-child(even), body:not(.login):not(.nx) #p16 tbody tr:nth-child(even), body:not(.login):not(.nx) #p17 tbody tr:nth-child(even) { background: #0f172a !important; }
-body:not(.login):not(.nx) #p10html2 td, body:not(.login):not(.nx) #p18 td, body:not(.login):not(.nx) #p16 td, body:not(.login):not(.nx) #p17 td { color: #e5e7eb; border-bottom: 1px solid #1f2937; padding: 7px 10px; }
+body:not(.login):not(.nx) #p10html2 tr, body:not(.login):not(.nx) #p18 tbody tr, body:not(.login):not(.nx) #p16 tbody tr, body:not(.login):not(.nx) #p17 tbody tr { background: var(--nx-card) !important; color: #e5e7eb; }
+body:not(.login):not(.nx) #p10html2 tr.altBack, body:not(.login):not(.nx) #p10html2 .altBack, body:not(.login):not(.nx) #p18 tbody tr:nth-child(even), body:not(.login):not(.nx) #p16 tbody tr:nth-child(even), body:not(.login):not(.nx) #p17 tbody tr:nth-child(even) { background: var(--nx-card) !important; }
+body:not(.login):not(.nx) #p10html2 td, body:not(.login):not(.nx) #p18 td, body:not(.login):not(.nx) #p16 td, body:not(.login):not(.nx) #p17 td { color: #e5e7eb; border-bottom: 1px solid var(--nx-border); padding: 7px 10px; }
 body:not(.login):not(.nx) #p10html2 a, body:not(.login):not(.nx) #p18 a, body:not(.login):not(.nx) #p16 a, body:not(.login):not(.nx) #p17 a { color: #93c5fd; text-decoration: none; }
 body:not(.login):not(.nx) #p10html2 thead img { filter: brightness(1.6); }
-body:not(.login):not(.nx) #p18 tr:hover td, body:not(.login):not(.nx) #p16 tr:hover td, body:not(.login):not(.nx) #p17 tr:hover td { background: #1e293b; }
+body:not(.login):not(.nx) #p18 tr:hover td, body:not(.login):not(.nx) #p16 tr:hover td, body:not(.login):not(.nx) #p17 tr:hover td { background: var(--nx-row-hover); }
 body:not(.login):not(.nx) #p10 [style*="background-color:#EEE"], body:not(.login):not(.nx) #p10 [style*="background-color:#DDD"], body:not(.login):not(.nx) #p16 [style*="background-color:#EEE"], body:not(.login):not(.nx) #p17 [style*="background-color:#EEE"], body:not(.login):not(.nx) #p18 [style*="background-color:#EEE"], body:not(.login):not(.nx) #p15 [style*="background-color:#EEE"],
-body:not(.login):not(.nx) #p17 [style*="background-color:#DDD"], body:not(.login):not(.nx) #p18 [style*="background-color:#DDD"], body:not(.login):not(.nx) #p16 [style*="background-color:#DDD"] { background-color: #111827 !important; color: #e5e7eb !important; }
-body:not(.login):not(.nx) #p10 [style*="background-color:#AAA"], body:not(.login):not(.nx) #p17 [style*="background-color:#AAA"], body:not(.login):not(.nx) #p18 [style*="background-color:#AAA"], body:not(.login):not(.nx) #p16 [style*="background-color:#AAA"] { background-color: #1e293b !important; color: #cbd5e1 !important; }
+body:not(.login):not(.nx) #p17 [style*="background-color:#DDD"], body:not(.login):not(.nx) #p18 [style*="background-color:#DDD"], body:not(.login):not(.nx) #p16 [style*="background-color:#DDD"] { background-color: var(--nx-card) !important; color: #e5e7eb !important; }
+body:not(.login):not(.nx) #p10 [style*="background-color:#AAA"], body:not(.login):not(.nx) #p17 [style*="background-color:#AAA"], body:not(.login):not(.nx) #p18 [style*="background-color:#AAA"], body:not(.login):not(.nx) #p16 [style*="background-color:#AAA"] { background-color: var(--nx-card-head) !important; color: #cbd5e1 !important; }
 body:not(.login):not(.nx) #p10 [style*="color:black"], body:not(.login):not(.nx) #p16 [style*="color:black"], body:not(.login):not(.nx) #p17 [style*="color:black"], body:not(.login):not(.nx) #p18 [style*="color:black"] { color: #e5e7eb !important; }
 body:not(.login):not(.nx) #p17 .DevSt { margin-left: 16px; }
 body:not(.login):not(.nx) #p18 input[type=text], body:not(.login):not(.nx) #p16 input[type=text] { min-width: 220px; }
 body:not(.login):not(.nx) #p15 #p15consoleinput, body:not(.login):not(.nx) #p15 textarea { background: var(--nx-ctl); color: var(--nx-tx); }
 /* Barra de energia: ligado verde, dormindo azul, desligado cinza */
 body:not(.login):not(.nx) .pwState { height: 16px; border-radius: 2px; }
-body:not(.login):not(.nx) .pwsTransparent { background-color: #1e293b !important; }
+body:not(.login):not(.nx) .pwsTransparent { background-color: var(--nx-card-head) !important; }
 body:not(.login):not(.nx) .pwsBlack { background-color: #22c55e !important; }
 body:not(.login):not(.nx) .pwsBlue, body:not(.login):not(.nx) .pwsBlue2 { background-color: #3b82f6 !important; }
 body:not(.login):not(.nx) .pwsLightblue { background-color: #60a5fa !important; }
 body:not(.login):not(.nx) .pwsBlueviolet { background-color: #8b5cf6 !important; }
-body:not(.login):not(.nx) .pwsDarkgreen, body:not(.login):not(.nx) .pwsLightseagreen2 { background-color: #334155 !important; }
+body:not(.login):not(.nx) .pwsDarkgreen, body:not(.login):not(.nx) .pwsLightseagreen2 { background-color: var(--nx-ctl-ln) !important; }
 body:not(.login):not(.nx) .pwsLightseagreen { background-color: #475569 !important; }
 body:not(.login):not(.nx) .pwsYellow { background-color: #f59e0b !important; }
 
@@ -552,7 +549,7 @@ body:not(.login):not(.nx) #p17info2 .DevSt, body:not(.login):not(.nx) #p17info2 
 body:not(.login):not(.nx) #p17info2 .DevSt + div { margin-left: 0 !important; }
 body:not(.login):not(.nx) #p17info2 div > table { display: block; width: 100% !important; }
 body:not(.login):not(.nx) #p17info2 div > table > tbody { display: block; }
-body:not(.login):not(.nx) #p17info2 div > table > tbody > tr { display: grid; grid-template-columns: 200px minmax(0, 1fr); column-gap: 16px; padding: 4px 0; border-bottom: 1px solid #1f293755; }
+body:not(.login):not(.nx) #p17info2 div > table > tbody > tr { display: grid; grid-template-columns: 200px minmax(0, 1fr); column-gap: 16px; padding: 4px 0; border-bottom: 1px solid var(--nx-border); }
 body:not(.login):not(.nx) #p17info2 div > table td { display: block; border: 0 !important; padding: 0 !important; background: transparent !important; min-width: 0; }
 body:not(.login):not(.nx) #p17info2 div > table td:first-child, body:not(.login):not(.nx) #p17info2 div > table td:first-child * { color: var(--nx-lbl) !important; font-size: var(--nx-fs-lbl) !important; white-space: normal !important; }
 body:not(.login):not(.nx) #p17info2 div > table td:last-child, body:not(.login):not(.nx) #p17info2 div > table td:last-child * { text-align: left !important; color: var(--nx-val) !important; font-size: var(--nx-fs) !important; word-break: break-all; overflow-wrap: anywhere; }
@@ -610,9 +607,9 @@ body:not(.login):not(.nx) .serverStateTableCell { background: var(--nx-pn2) !imp
 body:not(.login):not(.nx) #p4 table, body:not(.login):not(.nx) #p5 table, body:not(.login):not(.nx) #p9 table, body:not(.login):not(.nx) #p19 table, body:not(.login):not(.nx) #p30 table, body:not(.login):not(.nx) #p31 table, body:not(.login):not(.nx) #p40 table, body:not(.login):not(.nx) #p41 table, body:not(.login):not(.nx) #p42 table, body:not(.login):not(.nx) #p43 table, body:not(.login):not(.nx) #p50 table, body:not(.login):not(.nx) #p51 table, body:not(.login):not(.nx) #p52 table, body:not(.login):not(.nx) #p60 table {
   background: transparent !important; color: var(--nx-tx) !important; border-color: var(--nx-ln) !important;
 }
-body:not(.login):not(.nx) #p30 table[style*="background-color"], body:not(.login):not(.nx) #p51 table[style*="background-color"], body:not(.login):not(.nx) #p19 table[style*="background-color"], body:not(.login):not(.nx) #p5 table[style*="background-color"] { background: #111827 !important; border: 1px solid #1f2937 !important; border-radius: 10px; border-collapse: separate !important; border-spacing: 0; overflow: hidden; }
-body:not(.login):not(.nx) #p30 th, body:not(.login):not(.nx) #p51 th, body:not(.login):not(.nx) #p19 th, body:not(.login):not(.nx) #p5 th, body:not(.login):not(.nx) #p4 th { background: #1e293b !important; color: #cbd5e1 !important; padding: 9px 12px !important; text-align: left; }
-body:not(.login):not(.nx) #p30 tr:nth-child(even) td, body:not(.login):not(.nx) #p51 tr:nth-child(even) td { background: #0f172a; }
+body:not(.login):not(.nx) #p30 table[style*="background-color"], body:not(.login):not(.nx) #p51 table[style*="background-color"], body:not(.login):not(.nx) #p19 table[style*="background-color"], body:not(.login):not(.nx) #p5 table[style*="background-color"] { background: var(--nx-card) !important; border: 1px solid var(--nx-border) !important; border-radius: 10px; border-collapse: separate !important; border-spacing: 0; overflow: hidden; }
+body:not(.login):not(.nx) #p30 th, body:not(.login):not(.nx) #p51 th, body:not(.login):not(.nx) #p19 th, body:not(.login):not(.nx) #p5 th, body:not(.login):not(.nx) #p4 th { background: var(--nx-card-head) !important; color: #cbd5e1 !important; padding: 9px 12px !important; text-align: left; }
+body:not(.login):not(.nx) #p30 tr:nth-child(even) td, body:not(.login):not(.nx) #p51 tr:nth-child(even) td { background: var(--nx-card); }
 body:not(.login):not(.nx) #p30 td, body:not(.login):not(.nx) #p51 td, body:not(.login):not(.nx) #p19 td, body:not(.login):not(.nx) #p5 td, body:not(.login):not(.nx) #p4 td { border-color: var(--nx-ln) !important; padding: 7px 10px; }
 body:not(.login):not(.nx) #p30 a, body:not(.login):not(.nx) #p31 a, body:not(.login):not(.nx) #p4 a, body:not(.login):not(.nx) #p5 a, body:not(.login):not(.nx) #p40 a, body:not(.login):not(.nx) #p41 a, body:not(.login):not(.nx) #p42 a, body:not(.login):not(.nx) #p43 a, body:not(.login):not(.nx) #p50 a, body:not(.login):not(.nx) #p51 a, body:not(.login):not(.nx) #p52 a, body:not(.login):not(.nx) #p60 a, body:not(.login):not(.nx) #p19 a, body:not(.login):not(.nx) #p9 a { color: #93c5fd !important; text-decoration: none; }
 body:not(.login):not(.nx) #p30 a:hover, body:not(.login):not(.nx) #p31 a:hover, body:not(.login):not(.nx) #p4 a:hover, body:not(.login):not(.nx) #p5 a:hover { text-decoration: underline; }
@@ -635,13 +632,13 @@ body:not(.login):not(.nx) #dialog, body:not(.login):not(.nx) #dialog :where(td, 
 body:not(.login):not(.nx) #dialogHeader, body:not(.login):not(.nx) #dialogHeader * { font-size: 14px !important; font-weight: 600 !important; }
 body:not(.login):not(.nx) #dialog .dialogText, body:not(.login):not(.nx) #dialog .dialogTextLog { color: var(--nx-val); }
 body:not(.login):not(.nx) #dialog td:first-child, body:not(.login):not(.nx) #dialog label { color: var(--nx-lbl); font-size: var(--nx-fs-lbl) !important; }
-body:not(.login):not(.nx) #dialog th { background: #1e293b !important; color: #cbd5e1 !important; font-size: var(--nx-fs-th) !important; text-transform: uppercase; letter-spacing: .05em; }
+body:not(.login):not(.nx) #dialog th { background: var(--nx-card-head) !important; color: #cbd5e1 !important; font-size: var(--nx-fs-th) !important; text-transform: uppercase; letter-spacing: .05em; }
 body:not(.login):not(.nx) #dialog [style*="background-color:#EEE"], body:not(.login):not(.nx) #dialog [style*="background-color:#DDD"], body:not(.login):not(.nx) #dialog [style*="background-color:#eee"], body:not(.login):not(.nx) #dialog [style*="background-color:white"], body:not(.login):not(.nx) #dialog [style*="background-color:#f"], body:not(.login):not(.nx) #dialog [style*="background-color: #f"] { background-color: var(--nx-pn2) !important; color: var(--nx-tx) !important; border-color: var(--nx-ln) !important; }
 body:not(.login):not(.nx) #dialog [style*="color:black"], body:not(.login):not(.nx) #dialog [style*="color: black"] { color: var(--nx-tx) !important; }
 body:not(.login):not(.nx) #dialog textarea, body:not(.login):not(.nx) #dialog input[type=text], body:not(.login):not(.nx) #dialog input[type=password], body:not(.login):not(.nx) #dialog select { background: var(--nx-ctl) !important; color: var(--nx-tx) !important; border: 1px solid var(--nx-ctl-ln) !important; border-radius: 8px; }
 body:not(.login):not(.nx) #dialog img { max-width: 40px; max-height: 40px; }
 body:not(.login):not(.nx) #dialog img[width="128"], body:not(.login):not(.nx) #dialog img[width="180"], body:not(.login):not(.nx) #dialog canvas, body:not(.login):not(.nx) #dialog [id*="qr"] img { max-width: none; max-height: none; }
-body:not(.login):not(.nx) #dialog .tagSpan, body:not(.login):not(.nx) .tagSpan { background: #1e293b !important; color: #cbd5e1 !important; border-radius: 99px; padding: 1px 8px; }
+body:not(.login):not(.nx) #dialog .tagSpan, body:not(.login):not(.nx) .tagSpan { background: var(--nx-card-head) !important; color: #cbd5e1 !important; border-radius: 99px; padding: 1px 8px; }
 
 /* ============ 13. Dialogos, menus de contexto e formularios (fora do login) ============ */
 body:not(.login):not(.nx) #dialog { padding: 0 !important; min-width: 340px; }
@@ -656,13 +653,13 @@ body:not(.login):not(.nx) #dialog td, body:not(.login):not(.nx) #dialog th { ver
 body:not(.login):not(.nx) #dialog label, body:not(.login):not(.nx) #dialog td.dialogText, body:not(.login):not(.nx) #dialog .dialogText:first-child { color: var(--nx-lbl); font-size: var(--nx-fs-lbl) !important; }
 body:not(.login):not(.nx) #dialog input[type=text], body:not(.login):not(.nx) #dialog input[type=password], body:not(.login):not(.nx) #dialog input[type=email], body:not(.login):not(.nx) #dialog input[type=number], body:not(.login):not(.nx) #dialog input[type=search], body:not(.login):not(.nx) #dialog input:not([type]), body:not(.login):not(.nx) #dialog select, body:not(.login):not(.nx) #dialog textarea,
 body:not(.login):not(.nx) #column_l input[type=text], body:not(.login):not(.nx) #column_l input[type=password], body:not(.login):not(.nx) #column_l input[type=number], body:not(.login):not(.nx) #column_l input:not([type]), body:not(.login):not(.nx) #column_l select, body:not(.login):not(.nx) #column_l textarea, body:not(.login):not(.nx) #SearchInput, body:not(.login):not(.nx) .contextMenu input {
-  background: #0f172a !important; color: var(--nx-tx) !important; border: 1px solid #334155 !important; border-radius: 8px !important; padding: 7px 10px !important; font-size: var(--nx-fs) !important; font-family: var(--nx-font) !important; outline: none; box-sizing: border-box; max-width: 100%;
+  background: var(--nx-card) !important; color: var(--nx-tx) !important; border: 1px solid var(--nx-ctl-ln) !important; border-radius: 8px !important; padding: 7px 10px !important; font-size: var(--nx-fs) !important; font-family: var(--nx-font) !important; outline: none; box-sizing: border-box; max-width: 100%;
 }
 body:not(.login):not(.nx) #dialog input:focus, body:not(.login):not(.nx) #dialog select:focus, body:not(.login):not(.nx) #dialog textarea:focus, body:not(.login):not(.nx) #column_l input:focus, body:not(.login):not(.nx) #column_l select:focus, body:not(.login):not(.nx) #column_l textarea:focus { border-color: #2563eb !important; box-shadow: 0 0 0 3px #2563eb40 !important; }
 body:not(.login):not(.nx) #dialog input::placeholder, body:not(.login):not(.nx) #column_l input::placeholder { color: #64748b; }
 body:not(.login):not(.nx) #dialog input[type=checkbox], body:not(.login):not(.nx) #dialog input[type=radio], body:not(.login):not(.nx) #column_l input[type=checkbox], body:not(.login):not(.nx) #column_l input[type=radio] { accent-color: #2563eb; width: 15px; height: 15px; vertical-align: -3px; margin-right: 6px; }
-body:not(.login):not(.nx) #dialog option, body:not(.login):not(.nx) #column_l option { background: #0f172a; color: var(--nx-tx); }
-body:not(.login):not(.nx) #dialog input[type=button], body:not(.login):not(.nx) #dialog input[type=submit], body:not(.login):not(.nx) #dialog button { padding: 7px 16px !important; border-radius: 8px !important; font-size: var(--nx-fs) !important; font-weight: 600; background: transparent; border: 1px solid #334155; color: var(--nx-tx); min-width: 84px; }
+body:not(.login):not(.nx) #dialog option, body:not(.login):not(.nx) #column_l option { background: var(--nx-card); color: var(--nx-tx); }
+body:not(.login):not(.nx) #dialog input[type=button], body:not(.login):not(.nx) #dialog input[type=submit], body:not(.login):not(.nx) #dialog button { padding: 7px 16px !important; border-radius: 8px !important; font-size: var(--nx-fs) !important; font-weight: 600; background: transparent; border: 1px solid var(--nx-ctl-ln); color: var(--nx-tx); min-width: 84px; }
 body:not(.login):not(.nx) #dialog input[type=button]:hover, body:not(.login):not(.nx) #dialog button:hover { background: var(--nx-hover); border-color: var(--nx-pri); }
 body:not(.login):not(.nx) #dialog #idx_dlgOkButton, body:not(.login):not(.nx) #dialog input[type=button][id*="OkButton"], body:not(.login):not(.nx) #dialog input[type=button][id$="ok"] { background: #2563eb !important; border-color: #2563eb !important; color: #fff !important; }
 body:not(.login):not(.nx) #dialog #idx_dlgOkButton:hover { background: #1d4ed8 !important; }
@@ -758,8 +755,8 @@ body:not(.login):not(.nx) #p2createMeshLink1 a.newMeshBtn:hover { background-col
 body:not(.login):not(.nx) #p2info > br { display: none; }
 /* cartoes dos grupos */
 body:not(.login):not(.nx) #p2meshes { background: transparent !important; border: 0 !important; padding: 0 !important; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; overflow: visible; margin: 0 0 14px; }
-body:not(.login):not(.nx) #p2meshes > div { width: auto !important; height: auto !important; float: none !important; display: flex !important; align-items: center; padding: 10px 12px !important; background: #111827 !important; border: 1px solid #1f2937; border-radius: 10px; box-sizing: border-box; cursor: pointer; }
-body:not(.login):not(.nx) #p2meshes > div:hover { background: #1e293b !important; border-color: var(--nx-pri); }
+body:not(.login):not(.nx) #p2meshes > div { width: auto !important; height: auto !important; float: none !important; display: flex !important; align-items: center; padding: 10px 12px !important; background: var(--nx-card) !important; border: 1px solid var(--nx-border); border-radius: 10px; box-sizing: border-box; cursor: pointer; }
+body:not(.login):not(.nx) #p2meshes > div:hover { background: var(--nx-row-hover) !important; border-color: var(--nx-pri); }
 body:not(.login):not(.nx) #p2meshes > div > div:first-child { display: none; }
 body:not(.login):not(.nx) #p2meshes > div > div[tabindex] { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; height: auto !important; }
 body:not(.login):not(.nx) #p2meshes .mi { float: none !important; width: 40px !important; height: 40px !important; flex: none; opacity: .75; background-size: contain; background-repeat: no-repeat; }
@@ -831,7 +828,7 @@ body:not(.login):not(.nx) #p3 table.pTable a img { width: 14px !important; heigh
 body:not(.login):not(.nx) .p3eventsTable { width: 100%; border-collapse: separate; border-spacing: 0; margin: 0 0 14px; background: var(--nx-pn); border: 1px solid var(--nx-ln); border-radius: 10px; overflow: hidden; }
 body:not(.login):not(.nx) .p3eventsTable .DevSt { background: var(--nx-pn2) !important; border: 0 !important; border-bottom: 1px solid var(--nx-ln) !important; border-radius: 0 !important; margin: 0 !important; padding: 8px 14px !important; display: table-cell; }
 body:not(.login):not(.nx) .p3eventsTable .DevSt, body:not(.login):not(.nx) .p3eventsTable .DevSt * { font-size: var(--nx-fs-lbl) !important; font-weight: 700 !important; text-transform: uppercase; letter-spacing: .05em; color: var(--nx-lbl) !important; }
-body:not(.login):not(.nx) .p3eventsTable tr[onclick] td { padding: 8px 10px !important; border-bottom: 1px solid #1f2937; vertical-align: middle; }
+body:not(.login):not(.nx) .p3eventsTable tr[onclick] td { padding: 8px 10px !important; border-bottom: 1px solid var(--nx-border); vertical-align: middle; }
 body:not(.login):not(.nx) .p3eventsTable tr[onclick]:last-child td { border-bottom: 0; }
 body:not(.login):not(.nx) .p3eventsTable tr[onclick]:hover td { background: var(--nx-hover) !important; }
 body:not(.login):not(.nx) .p3eventsTable td:first-child { width: 28px; padding-left: 14px !important; }
@@ -852,7 +849,7 @@ body:not(.login):not(.nx) #p5currentpath { display: inline-flex; align-items: ce
 body:not(.login):not(.nx) #p5currentpath * { font-size: var(--nx-fs-lbl) !important; }
 /* lista de arquivos em colunas */
 body:not(.login):not(.nx) #p5filetable { background: var(--nx-pn) !important; border: 1px solid var(--nx-ln); border-radius: 10px; height: auto !important; min-height: 240px; max-height: calc(100vh - 340px); padding: 4px 0; }
-body:not(.login):not(.nx) #p5files .filelist { display: flex; align-items: center; gap: 10px; padding: 7px 14px; border-bottom: 1px solid #1f2937; border-radius: 0; overflow: hidden; color: var(--nx-val); }
+body:not(.login):not(.nx) #p5files .filelist { display: flex; align-items: center; gap: 10px; padding: 7px 14px; border-bottom: 1px solid var(--nx-border); border-radius: 0; overflow: hidden; color: var(--nx-val); }
 body:not(.login):not(.nx) #p5files .filelist:hover { background: var(--nx-hover) !important; }
 body:not(.login):not(.nx) #p5files .filelist:has(input:checked) { background: #2563eb2e !important; box-shadow: inset 3px 0 0 #2563eb; }
 body:not(.login):not(.nx) #p5files .filelist > input { float: none !important; flex: none; order: 0; }
@@ -893,3 +890,49 @@ body:not(.login):not(.nx) #p5filetable { max-height: none !important; }
 body:not(.login):not(.nx) #p41events, body:not(.login):not(.nx) #p31events { min-height: 0; }
 body:not(.login):not(.nx) #column_l > div[id^=p] > table.pTable, body:not(.login):not(.nx) #column_l > div[id^=p] > #p5toolbar, body:not(.login):not(.nx) #column_l > div[id^=p] > #p5toolbarBottom { flex: 0 0 auto; }
 body:not(.login):not(.nx) .room4submenu { min-height: 0 !important; }
+
+/* ============ 19. Esqueleto fixo: topo, titulo, padding, rolagem iguais em todas as paginas; Usuarios e Arquivos como Eventos ============ */
+/* 19.1 abas + sub-abas: linha de sub-abas sempre reservada */
+body:not(.login):not(.nx) #topbar { min-height: 84px; box-sizing: border-box; background: linear-gradient(var(--nx-nav) 0, var(--nx-nav) 38px, var(--nx-nav-sub) 38px) !important; border-bottom: 1px solid var(--nx-navln); }
+body:not(.login):not(.nx) #topbar #MainMenuSpan td, body:not(.login):not(.nx) #topbar #MainMenuSpan td.topbar_td_end { height: 38px !important; line-height: 38px !important; padding: 0 18px !important; box-sizing: border-box; }
+body:not(.login):not(.nx) #topbar #MainMenuSpan { height: 38px !important; }
+body:not(.login):not(.nx) #MainSubMenuSpan, body:not(.login):not(.nx) #MeshSubMenuSpan, body:not(.login):not(.nx) #EventsSubMenuSpan, body:not(.login):not(.nx) #UserSubMenuSpan, body:not(.login):not(.nx) #UsersSubMenuSpan, body:not(.login):not(.nx) #ServerSubMenuSpan { height: 46px !important; min-height: 46px; box-sizing: border-box; padding: 6px 8px !important; }
+body:not(.login):not(.nx) #topbar #MainSubMenu, body:not(.login):not(.nx) #topbar #MeshSubMenu, body:not(.login):not(.nx) #topbar #UserSubMenu, body:not(.login):not(.nx) #topbar #UsersSubMenu, body:not(.login):not(.nx) #topbar #EventsSubMenu, body:not(.login):not(.nx) #topbar #ServerSubMenu { height: 34px !important; }
+body:not(.login):not(.nx) #topbar #MainSubMenu td, body:not(.login):not(.nx) #topbar #MeshSubMenu td, body:not(.login):not(.nx) #topbar #EventsSubMenu td, body:not(.login):not(.nx) #topbar #UserSubMenu td, body:not(.login):not(.nx) #topbar #UsersSubMenu td, body:not(.login):not(.nx) #topbar #ServerSubMenu td { height: 34px !important; line-height: 34px !important; padding: 0 14px !important; box-sizing: border-box; }
+body:not(.login):not(.nx) #topbar, body:not(.login):not(.nx) #topbar *, body:not(.login):not(.nx) #column_l > div[id^=p], body:not(.login):not(.nx) #column_l > div[id^=p] > [id$=title] { transition: none !important; animation: none !important; }
+/* 19.2 titulo da pagina sempre no mesmo lugar */
+body:not(.login):not(.nx) #column_l > div[id^=p] { margin: 0 !important; padding: 0 !important; }
+body:not(.login):not(.nx) #column_l > div[id^=p] > [id$=title] { display: flex !important; align-items: center; gap: 12px; min-height: 56px; margin: 0 0 6px !important; padding: 0 !important; box-sizing: border-box; flex: none; float: none !important; }
+body:not(.login):not(.nx) #column_l > div[id^=p] > [id$=title] h1 { margin: 0 !important; padding: 0 !important; line-height: 1.3 !important; }
+body:not(.login):not(.nx) #column_l > div[id^=p] > [id$=title] > div[id$=BackButton], body:not(.login):not(.nx) #column_l > div[id^=p] > [id$=title] > div:has(> .backButton) { float: none !important; flex: none; }
+body:not(.login):not(.nx) #column_l > div[id^=p] > [id$=title] > picture, body:not(.login):not(.nx) #column_l > div[id^=p] > [id$=title] > #devListToolbarViewIcons, body:not(.login):not(.nx) #p1title #devListToolbarViewIcons { order: 3; margin-left: auto; float: none !important; }
+body:not(.login):not(.nx) #p20title picture#MainMeshImage { margin: 0 !important; }
+/* 19.3 area rolavel com largura estavel */
+body:not(.login):not(.nx) #column_l > div[id^=p] > :is(#p3events, #p16events, #p31events, #p41events, #p5filetable, #p3users, #p50groups, #xdevices, #serverMainStats, #p18filetable, #p9filetable, #p2info, #p6info, #p10info, #p17info, #p20main, #p21main, #p30info), body:not(.login):not(.nx) #column_l > div[id^=p] > div[id$=info], body:not(.login):not(.nx) #column_l > div[id^=p] > div[id$=main] { scrollbar-gutter: stable; }
+body:not(.login):not(.nx) #column_l { padding: 0 24px 0 24px !important; }
+/* 19.4 Meus Usuarios (#p4): barra em cartao igual a Eventos */
+body:not(.login):not(.nx) #column_l > div[id^=p] > table.pTable { display: block; width: auto; padding: 8px 12px !important; margin: 0 0 10px !important; flex: none; }
+body:not(.login):not(.nx) #column_l > div[id^=p] > table.pTable > tbody, body:not(.login):not(.nx) #column_l > div[id^=p] > table.pTable > tbody > tr { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; }
+body:not(.login):not(.nx) #column_l > div[id^=p] > table.pTable td.style14 { display: flex; align-items: center; gap: 8px; width: 100%; padding: 0 !important; background: transparent !important; }
+body:not(.login):not(.nx) #column_l > div[id^=p] > table.pTable td.style14 > div { display: flex; align-items: center; gap: 8px; }
+body:not(.login):not(.nx) #column_l > div[id^=p] > table.pTable td.style14 > div[style*="float:right"] { order: 2; margin-left: auto; float: none !important; }
+body:not(.login):not(.nx) #column_l > div[id^=p] > table.pTable td.h1, body:not(.login):not(.nx) #column_l > div[id^=p] > table.pTable td.h2 { display: none; }
+body:not(.login):not(.nx) #p4 input[type=search], body:not(.login):not(.nx) #UserSearchInput { height: 32px; min-width: 200px; background: var(--nx-input) !important; color: var(--nx-tx) !important; border: 1px solid var(--nx-ctl-ln) !important; border-radius: 99px !important; padding: 6px 12px !important; margin: 0 !important; }
+body:not(.login):not(.nx) #p4 table.pTable input[type=button], body:not(.login):not(.nx) #p3 table.pTable input[type=button] { height: 32px; padding: 0 14px !important; margin: 0 !important; }
+body:not(.login):not(.nx) #p3users { background: transparent; }
+body:not(.login):not(.nx) #p3users > table, body:not(.login):not(.nx) #p3users table { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--nx-pn) !important; border: 1px solid var(--nx-ln) !important; border-radius: 10px; overflow: hidden; margin-bottom: 14px; }
+body:not(.login):not(.nx) #p3users .userTableHeader { display: table-cell; background: var(--nx-pn2) !important; border-radius: 0; border-bottom: 1px solid var(--nx-ln); padding: 8px 14px !important; font-size: var(--nx-fs-lbl) !important; font-weight: 700 !important; text-transform: uppercase !important; letter-spacing: .05em; color: var(--nx-lbl) !important; }
+body:not(.login):not(.nx) #p3users tr[tabindex] > td { padding: 8px 10px !important; border-bottom: 1px solid var(--nx-border) !important; vertical-align: middle; font-size: var(--nx-fs-lbl) !important; color: var(--nx-lbl) !important; text-align: left !important; }
+body:not(.login):not(.nx) #p3users tr[tabindex] > td:first-child { font-size: var(--nx-fs) !important; color: var(--nx-val) !important; padding-left: 14px !important; }
+body:not(.login):not(.nx) #p3users tr[tabindex]:hover > td { background: var(--nx-hover) !important; }
+body:not(.login):not(.nx) #p3users tr[tabindex]:last-child > td { border-bottom: 0 !important; }
+body:not(.login):not(.nx) #p3users .bar { display: flex !important; align-items: center; gap: 8px; height: auto !important; background: transparent !important; border: 0 !important; padding: 0 !important; float: none; }
+body:not(.login):not(.nx) #p3users .bar > div { display: flex; align-items: center; gap: 8px; float: none !important; }
+body:not(.login):not(.nx) #p3users .baricon { float: none !important; width: auto !important; height: auto !important; background: transparent !important; display: flex; align-items: center; flex: none; }
+body:not(.login):not(.nx) #p3users .baricon > div[class] { width: 20px; height: 20px; background-size: contain !important; background-repeat: no-repeat !important; }
+body:not(.login):not(.nx) #p3users .bar .g1, body:not(.login):not(.nx) #p3users .bar .g2 { display: none !important; }
+body:not(.login):not(.nx) #p3users .bar span, body:not(.login):not(.nx) #p3users .bar span * { font-size: var(--nx-fs) !important; font-weight: 600; color: var(--nx-tx); line-height: 1.4 !important; }
+body:not(.login):not(.nx) #p3users td:not(:first-child) img { max-width: 16px; max-height: 16px; }
+/* 19.5 Meus Arquivos: mesma barra, mesmas margens */
+body:not(.login):not(.nx) #p5toolbar { margin: 0 0 10px !important; flex: none; }
+body:not(.login):not(.nx) #p5filetable { margin: 0; }
