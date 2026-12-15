@@ -44,6 +44,45 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', aoCarregar); else aoCarregar();
 
+  // ---------- 2b. Painel principal: marcas de SO, estado e tipo de cartao (so CSS desenha os icones) ----------
+  function osDe(t, ag) {
+    t = String(t || '').toLowerCase();
+    if (/windows/.test(t)) return 'windows'; if (/android/.test(t)) return 'android';
+    if (/mac ?os|darwin|os x/.test(t)) return 'mac'; if (/ubuntu/.test(t)) return 'ubuntu'; if (/debian/.test(t)) return 'debian';
+    if (/linux|fedora|centos|red ?hat|rhel|suse|arch|alpine|mint|raspbian/.test(t)) return 'linux';
+    if (ag === 4 || ag === 3) return 'windows'; if (ag === 29 || ag === 16) return 'mac'; if (ag === 6 || ag === 5) return 'linux';
+    return '';
+  }
+  function setAttr(e, k, v) { if (!e) return; if (v) { if (e.getAttribute(k) !== v) e.setAttribute(k, v); } else if (e.hasAttribute(k)) e.removeAttribute(k); }
+  function noPorId(id) { try { return (0, eval)('getNodeFromId')(id); } catch (e) { return null; } }
+  function marcarPainel() {
+    var b = document.body; if (!b || b.classList.contains('login') || b.classList.contains('nx')) return;
+    document.querySelectorAll('.bar18').forEach(function (r) {
+      var ic = r.querySelector('.deviceBarIcon'); var m = ic && /gotoDevice\('([^']+)'/.exec(ic.getAttribute('onmouseup') || ''); if (!m) return;
+      var n = noPorId(m[1]); if (!n) return;
+      setAttr(r, 'data-os', osDe(n.osdesc, n.agent && n.agent.id)); r.setAttribute('data-on', (n.conn & 1) || (n.conn & 2) || (n.conn & 4) || (n.conn & 8) || (n.conn & 16) ? '1' : '0');
+    });
+    var cn; try { cn = (0, eval)('currentNode'); } catch (e) { cn = null; }
+    var so = cn ? osDe(cn.osdesc, cn.agent && cn.agent.id) : '';
+    document.querySelectorAll('#p10deviceName,#p17deviceName,#p18deviceName,#p16deviceName,#p15deviceName').forEach(function (e) { setAttr(e, 'data-os', so); });
+    document.querySelectorAll('#p10html td.style7').forEach(function (td) {
+      if (/operating system|sistema operacional/i.test(td.textContent)) setAttr(td.nextElementSibling, 'data-os', so);
+    });
+    document.querySelectorAll('#p17info2 .DevSt').forEach(function (d) {
+      var t = d.textContent.toLowerCase(), k = 'info';
+      if (/operating|sistema/.test(t)) { k = 'os'; setAttr(d, 'data-os', so); }
+      else if (/agent|agente/.test(t)) k = 'agent'; else if (/network|rede|adapter/.test(t)) k = 'net';
+      else if (/memor/.test(t)) k = 'mem'; else if (/storage|disk|armazen|drive/.test(t)) k = 'disk';
+      else if (/bios|board|placa|process|cpu/.test(t)) k = 'cpu'; else if (/antiv|secur|segur|firewall/.test(t)) k = 'shield';
+      setAttr(d, 'data-ic', k);
+    });
+  }
+  function iniciarPainel() {
+    if (!document.body) return setTimeout(iniciarPainel, 80);
+    setInterval(function () { try { marcarPainel(); } catch (e) { } }, 1500);
+    new MutationObserver(function () { clearTimeout(iniciarPainel.t); iniciarPainel.t = setTimeout(function () { try { marcarPainel(); } catch (e) { } }, 200); }).observe(document.body, { childList: true, subtree: true });
+  }
+  iniciarPainel();
   var modo = parseInt(params.get('viewmode'), 10);
   if (modo !== 11 && modo !== 12 && modo !== 13) return;
 
