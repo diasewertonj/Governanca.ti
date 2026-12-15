@@ -5,6 +5,7 @@ import { lerConfig } from './config.mjs';
 import { criarEnvio } from './nexus.mjs';
 import { mapearDetalhes, mapearEvento, pedeRetrato } from './mapear.mjs';
 import { criarSimulacao } from './simular.mjs';
+import { criarColetor, comUso } from './uso.mjs';
 
 const simular = process.argv.includes('--simular');
 const hora = () => new Date().toISOString().slice(11, 19);
@@ -45,12 +46,32 @@ if (simular) {
     nexus.eventos(lote).catch(falhou('eventos'));
   };
 
+  // Memória e CPU: só de quem está online; se o agente não responder no prazo, o retrato segue sem esses valores
+  const coletor = criarColetor((o) => mesh.enviar(o));
+  let coletando = false;
+  const enviarRetrato = async (msg) => {
+    let lista = mapearDetalhes(msg);
+    if (!coletando) {
+      coletando = true;
+      try {
+        const uso = await coletor.coletar(lista.filter((d) => d.online).map((d) => d.node_id));
+        lista = comUso(lista, uso);
+      } catch (e) {
+        log.warn(`uso de memória/CPU: ${e.message}`);
+      } finally {
+        coletando = false;
+      }
+    }
+    await nexus.retrato(lista);
+  };
+
   const mesh = await conectarMesh(cfg, {
     log,
     aoAbrir: () => mesh.pedirDetalhes(),
     aoMensagem: (msg) => {
+      if (coletor.tratar(msg)) return;
       if (msg.action === 'getDeviceDetails') {
-        nexus.retrato(mapearDetalhes(msg)).catch(falhou('retrato'));
+        enviarRetrato(msg).catch(falhou('retrato'));
         return;
       }
       const ev = mapearEvento(msg);

@@ -205,3 +205,35 @@ test('lotes de no máximo 1000 e simulação coerente', () => {
   const [e] = sim.eventos();
   assert.ok(['conectou', 'desconectou'].includes(e.tipo));
 });
+
+// --- Uso de memória e CPU (resposta cpuinfo do agente) ---
+import { mapearUso, criarColetor, comUso } from '../src/uso.mjs';
+
+test('mapearUso lê o percentual de memória e a CPU total', () => {
+  const u = mapearUso({ memory: { total: 8000, free: 2000, percentConsumed: 75.04 }, cpu: { cpus: [1], total: 12.34 } });
+  assert.deepEqual(u, { memoria_pct: 75, cpu_pct: 12.3 });
+});
+
+test('mapearUso calcula pela memória livre e aceita CPU ainda não medida', () => {
+  assert.deepEqual(mapearUso({ memory: { total: 1000, free: 100 }, cpu: { total: null } }), { memoria_pct: 90, cpu_pct: null });
+  assert.deepEqual(mapearUso({}), { memoria_pct: null, cpu_pct: null });
+  assert.equal(mapearUso({ cpu: { total: 250 } }).cpu_pct, 100);
+});
+
+test('coletor: respostas por máquina, repete uma vez se a CPU veio vazia e ignora quem não responde', async () => {
+  const enviados = [];
+  let coletor;
+  const enviar = (o) => {
+    enviados.push(o.nodeid);
+    if (o.nodeid === 'node//mudo') return;
+    const primeira = enviados.filter((n) => n === o.nodeid).length === 1;
+    setTimeout(() => coletor.tratar({ action: 'msg', type: 'cpuinfo', nodeid: o.nodeid,
+      memory: { percentConsumed: 91 }, cpu: { total: primeira && o.nodeid === 'node//a' ? null : 20 } }), 1);
+  };
+  coletor = criarColetor(enviar, { limite: 2, prazoMs: 60, pausaCpuMs: 5 });
+  const uso = await coletor.coletar(['node//a', 'node//b', 'node//mudo', 'node//a']);
+  assert.deepEqual(uso, { 'node//a': { memoria_pct: 91, cpu_pct: 20 }, 'node//b': { memoria_pct: 91, cpu_pct: 20 } });
+  assert.equal(enviados.filter((n) => n === 'node//a').length, 2);
+  assert.equal(coletor.tratar({ action: 'event' }), false);
+  assert.deepEqual(comUso([{ node_id: 'node//a' }, { node_id: 'node//x' }], uso)[1], { node_id: 'node//x' });
+});

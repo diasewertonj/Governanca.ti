@@ -14,13 +14,25 @@ export function criarSimulacao(agora = () => new Date()) {
   ];
   const online = new Map(base.map((d) => [d.node_id, true]));
   let rodada = 0;
+  // Memória/CPU de cada rodada; o PC-FINANCEIRO fica com a memória alta (abre "Memória alta" após 3 retratos)
+  const uso = (d) => {
+    const onda = Math.round(Math.sin(rodada + d.nome.length) * 6);
+    if (d.node_id === 'node//simPcFin') return { memoria_pct: 93 + (rodada % 3), cpu_pct: 70 + onda };
+    if (d.node_id === 'node//simSrv01') return { memoria_pct: 62 + onda, cpu_pct: 25 + Math.abs(onda) };
+    return { memoria_pct: 40 + onda + (d.ram_gb <= 4 ? 20 : 0), cpu_pct: 10 + Math.abs(onda) * 2 };
+  };
 
   return {
     retrato() {
       rodada++;
       const fin = base.find((d) => d.node_id === 'node//simPcFin');
       fin.disco_pct = Math.min(97, fin.disco_pct + 2);
-      return base.map((d) => ({ ...d, online: online.get(d.node_id), ultimo_contato: agora().toISOString() }));
+      return base.map((d) => ({
+        ...d,
+        ...(online.get(d.node_id) ? uso(d) : {}),
+        online: online.get(d.node_id),
+        ultimo_contato: agora().toISOString(),
+      }));
     },
     /** Liga/desliga um dispositivo por rodada (o notebook vai e volta, como um reinício) */
     eventos() {

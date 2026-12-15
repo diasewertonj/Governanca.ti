@@ -8,7 +8,7 @@ import type { Asset } from '../types/index.ts';
 export type Vigilancia = 'sempre_ligado' | 'expediente' | 'pessoal';
 export type GravidadeAlerta = 'critico' | 'atencao' | 'info';
 export type StatusAlerta = 'aberto' | 'fechado' | 'silenciado';
-export type TipoAlerta = 'offline' | 'queda_geral' | 'instavel' | 'sem_contato' | 'disco' | 'antivirus' | 'windows' | 'sem_ficha' | 'nome_repetido';
+export type TipoAlerta = 'offline' | 'queda_geral' | 'instavel' | 'sem_contato' | 'disco' | 'memoria' | 'antivirus' | 'windows' | 'sem_ficha' | 'nome_repetido';
 export type ModoRemoto = 'desktop' | 'terminal' | 'arquivos';
 
 export interface RegrasMonitor {
@@ -24,6 +24,9 @@ export interface RegrasMonitor {
   instavelJanelaMin: number;
   discoAbrePct: number;
   discoFechaPct: number;
+  memAbrePct: number;
+  memFechaPct: number;
+  memLeiturasSeguidas: number;
   leiturasSeguidas: number;
   windowsDias: number;
   criticoAbreChamado: boolean;
@@ -55,6 +58,10 @@ export interface DispositivoMonitor {
   cpu?: string;
   ramGb?: number;
   discoPct?: number;
+  /** Uso de memória e CPU (%) lido pelo agente; usoLidoEm = quando */
+  ramPct?: number;
+  cpuPct?: number;
+  usoLidoEm?: string;
   antivirusOk?: boolean;
   ultimaAtualizacaoWindows?: string;
   online: boolean | null;
@@ -158,6 +165,9 @@ export const REGRAS_PADRAO: RegrasMonitor = {
   instavelJanelaMin: 60,
   discoAbrePct: 90,
   discoFechaPct: 85,
+  memAbrePct: 90,
+  memFechaPct: 80,
+  memLeiturasSeguidas: 3,
   leiturasSeguidas: 2,
   windowsDias: 45,
   criticoAbreChamado: true,
@@ -271,6 +281,8 @@ export function dadosMeshDe(d: DispositivoMonitor, extra: { pessoa?: string; set
     so: d.so,
     ip: d.ip,
     disco: d.discoPct,
+    cpu: usoAtual(d)?.cpuPct,
+    ram: usoAtual(d)?.ramPct,
   };
 }
 
@@ -447,4 +459,18 @@ export function ateDoSilencio(prazo: PrazoSilencio, data?: string, agora: Date =
   if (!data || !/^\d{4}-\d{2}-\d{2}$/.test(data)) return null;
   const fim = new Date(`${data}T23:59:00`);
   return fim.getTime() > agora.getTime() ? fim : null;
+}
+
+/** Leitura de memória/CPU vale por 30 min (o conector manda a cada 5); depois disso o agente está mudo ou offline */
+export function usoAtual(d: Pick<DispositivoMonitor, 'ramPct' | 'cpuPct' | 'usoLidoEm' | 'online'>, agora = Date.now()): { ramPct?: number; cpuPct?: number } | null {
+  if (d.online === false || !d.usoLidoEm) return null;
+  const lido = new Date(d.usoLidoEm).getTime();
+  if (Number.isNaN(lido) || agora - lido > 30 * 60000) return null;
+  if (d.ramPct == null && d.cpuPct == null) return null;
+  return { ramPct: d.ramPct, cpuPct: d.cpuPct };
+}
+
+/** Cor da barra de uso: vermelho acima do limite que abre o alerta, âmbar acima do que fecha */
+export function corBarraUso(pct: number, abre: number, fecha: number): string {
+  return pct >= abre ? 'bg-red-500' : pct >= fecha ? 'bg-amber-500' : 'bg-emerald-500';
 }
