@@ -16,6 +16,7 @@ import {
   linkMesh,
   ROTULO_VIGILANCIA,
   rotuloEvento,
+  detalheEvento,
   tempoRelativo,
   vigilanciaSugerida,
   type ModoRemoto,
@@ -152,7 +153,7 @@ export const MonitoramentoAtivo: React.FC<{ asset: Asset }> = ({ asset }) => {
                 <span className="texto-aux w-24 shrink-0">{tempoRelativo(e.em)}</span>
                 <span className={e.ignorado ? 'text-slate-500' : 'text-slate-800'}>
                   {rotuloEvento(e.tipo)}
-                  {e.detalhe && <span className="texto-aux"> · {e.detalhe}</span>}
+                  {e.detalhe && <span className="texto-aux"> · {detalheEvento(e.detalhe)}</span>}
                 </span>
               </li>
             ))}

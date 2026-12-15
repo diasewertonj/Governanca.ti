@@ -190,6 +190,10 @@ const ROTULO_EVENTO: Record<string, string> = {
 };
 export const rotuloEvento = (tipo: string) => ROTULO_EVENTO[tipo] || tipo;
 
+/** Detalhe do evento para a tela: troca códigos de vigilância (sempre_ligado…) pelo rótulo */
+export const detalheEvento = (detalhe?: string | null) =>
+  (detalhe || '').replace(/\b(sempre_ligado|expediente|pessoal)\b/g, (v) => ROTULO_VIGILANCIA[v as Vigilancia]);
+
 const DIAS = ['', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'];
 /** "seg–sex 8h–18h" */
 export function textoExpediente(r: Pick<RegrasMonitor, 'expedienteDias' | 'expedienteInicio' | 'expedienteFim'>): string {

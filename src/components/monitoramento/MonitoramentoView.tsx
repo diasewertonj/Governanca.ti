@@ -5,7 +5,7 @@
  * empresas da conta, com filtro por empresa; ações sobre máquina de outra empresa pedem "Abrir na empresa X".
  * As configurações (endereço, chave, regras) ficam escondidas no botão Configurar (só ti_admin).
  */
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   BellOff,
@@ -47,6 +47,7 @@ import {
   ROTULO_GRAVIDADE,
   ROTULO_VIGILANCIA,
   rotuloEvento,
+  detalheEvento,
   SELO_GRAVIDADE,
   semContatoHa,
   tempoRelativo,
@@ -124,6 +125,11 @@ export const MonitoramentoView: React.FC<{ abaInicial?: string }> = ({ abaInicia
   const [local, setLocal] = useState<string | null>(null);
   const [selDisp, setSelDisp] = useState<string | null>(null);
   const [selAlerta, setSelAlerta] = useState<string | null>(null);
+  // ao escolher uma máquina, leva o detalhe (que fica abaixo da lista) para a área visível
+  useEffect(() => {
+    if (!selDisp) return;
+    requestAnimationFrame(() => document.getElementById('monitor-detalhe-maquina')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
+  }, [selDisp]);
   const [configurando, setConfigurando] = useState(inicio.configurar && currentRole === 'ti_admin');
   const [criando, setCriando] = useState<DispositivoMonitor | null>(null);
   const [silenciando, setSilenciando] = useState<{ alvo: string; f: (ate: Date, motivo: string) => Promise<unknown> } | null>(null);
@@ -238,7 +244,7 @@ export const MonitoramentoView: React.FC<{ abaInicial?: string }> = ({ abaInicia
             <span className="texto-aux mr-2">{new Date(e.em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>
             <span className={e.ignorado ? 'text-slate-500' : 'text-slate-800'}>
               {rotuloEvento(e.tipo)}
-              {e.detalhe && <span className="texto-aux"> · {e.detalhe}</span>}
+              {e.detalhe && <span className="texto-aux"> · {detalheEvento(e.detalhe)}</span>}
             </span>
           </li>
         ))}
@@ -254,7 +260,7 @@ export const MonitoramentoView: React.FC<{ abaInicial?: string }> = ({ abaInicia
     const dados = dadosDaMaquina(d);
     const abertos = alertasDe(d);
     return (
-      <aside className="cartao space-y-3 p-4" aria-label={`Detalhe de ${d.nome}`}>
+      <aside id="monitor-detalhe-maquina" className="cartao space-y-3 p-4" aria-label={`Detalhe de ${d.nome}`}>
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
             <h3 className="flex items-center gap-2 font-semibold text-slate-900">
@@ -583,7 +589,7 @@ export const MonitoramentoView: React.FC<{ abaInicial?: string }> = ({ abaInicia
           </Vazio>
         </div>
       ) : (
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] [&>*]:min-w-0">
           <ul className="cartao divide-y divide-slate-100" aria-label="Alertas">
             {listaAlertas.map((a) => {
               const d = dispDe(a);
