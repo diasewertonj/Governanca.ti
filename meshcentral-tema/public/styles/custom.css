@@ -227,3 +227,8 @@ body.nx.nx-side #nx-top { margin-right: 260px; }
 
 .nx-migalhas{flex:1;min-width:0;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .nx-migalhas a{color:#93c5fd}
+
+/* comandos rápidos por categoria */
+#nx-side h5{margin:10px 0 6px;font-size:11px;font-weight:600;color:#cbd5e1}
+.nx-dica-cmd{font-size:11px;margin-bottom:4px}
+.nx-quick span[data-edit]{border-style:dashed}
