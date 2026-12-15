@@ -30,10 +30,12 @@ if (args[0] === '--container' && args[1]) {
 }
 
 // O que o tema usa da interface do MeshCentral (views/default.handlebars).
-const IDS = ['column_l', 'container', 'p11', 'p12', 'p13', 'p11title', 'p12title', 'p13title', 'dialog',
-  'connectbutton1', 'disconnectbutton1', 'connectbutton2', 'disconnectbutton2', 'p13Connect', 'p13Disconnect'];
-const FUNCOES = ['gotoDevice', 'goBack', 'isWindowsNode', 'p13storeCurrentPath', 'deviceActionFunction'];
-const VARIAVEIS = ['currentNode', 'xxcurrentView', 'meshes', 'terminal', 'files', 'desktop', 'p13targetpath'];
+const IDS = ['column_l', 'container', 'p11', 'p12', 'p13', 'p11title', 'p12title', 'p13title', 'dialog', 'dialogHeader', 'dialogBody',
+  'connectbutton1', 'disconnectbutton1', 'disconnectbutton1span', 'connectbutton2', 'disconnectbutton2', 'p13Connect', 'p13Disconnect',
+  'deskarea1', 'deskarea4', 'DeskControl', 'DeskLatency', 'deskstatus', 'DeskMonitorSelectionSpan', 'DeskRecordButton'];
+const FUNCOES = ['gotoDevice', 'goBack', 'isWindowsNode', 'p13storeCurrentPath', 'deviceActionFunction', 'toggleKvmControl', 'deskToggleFull',
+  'deskClipboardInFunction', 'deskClipboardOutFunction', 'deskRecordSession', 'showDesktopSettings', 'deviceLockFunction', 'deviceToastFunction', 'toggleDeskTools'];
+const VARIAVEIS = ['currentNode', 'xxcurrentView', 'meshes', 'nodes', 'terminal', 'files', 'desktop', 'desktopsettings', 'p13targetpath'];
 
 const html = ler('views/default.handlebars');
 const problemas = [];

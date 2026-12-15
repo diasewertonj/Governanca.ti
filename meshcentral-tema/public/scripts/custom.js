@@ -1,17 +1,67 @@
-/* Tema Nexus para o MeshCentral: topo com maquina/status, "Abrir no Nexus", "Encerrar",
-   barra em portugues, painel lateral, comandos rapidos (terminal) e atalhos de pastas (arquivos).
-   Carregado automaticamente pelo MeshCentral (meshcentral-web/public/scripts/custom.js).
-   So age quando a pagina abre em viewmode 11 (area de trabalho), 12 (terminal) ou 13 (arquivos).
+/* Tema Nexus para o MeshCentral.
+   Carregado automaticamente pelo MeshCentral (meshcentral-web/public/scripts/custom.js) em todas as paginas.
+   1) Em todas as paginas: idioma padrao portugues, icone Nexus, tema escuro por padrao, marca "N" no login.
+   2) Em viewmode 11 (area de trabalho), 12 (terminal) e 13 (arquivos): topo Nexus, barra de ferramentas, painel lateral
+      com dados da maquina (os do Nexus chegam no fragmento da URL: #nx=<base64 de JSON>).
    Usa apenas globais da interface do MeshCentral 1.3.x; se algo faltar, o tema simplesmente nao aparece. */
 (function () {
   'use strict';
   var params = new URLSearchParams(location.search);
+  var NOME_FAV = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#2563eb"/><text x="32" y="45" font-family="Arial" font-weight="800" font-size="38" text-anchor="middle" fill="#fff">N</text></svg>');
+
+  // ---------- 1. Idioma padrao: portugues (a traducao pt-br e nativa do MeshCentral) ----------
+  // Ordem: ?lang= na URL (e guarda a escolha) > escolha guardada > portugues. Para ficar em ingles: abra uma vez com ?lang=en.
+  try {
+    var lp = params.get('lang');
+    if (lp) { localStorage.setItem('nxLang', lp); }
+    else if (/(^|\/)(login)?$/.test(location.pathname) || /\/default$/.test(location.pathname)) {
+      var pref = localStorage.getItem('nxLang') || 'pt-br';
+      var u0 = new URL(location.href); u0.searchParams.set('lang', pref);
+      if (!window.__nxLang) { window.__nxLang = 1; location.replace(u0.toString()); return; }
+    }
+    // tema escuro por padrao (o botao de modo noturno do MeshCentral continua funcionando)
+    if (localStorage.getItem('_nightMode') === null) localStorage.setItem('_nightMode', '1');
+  } catch (e) { /* sem armazenamento: segue como esta */ }
+
+  // ---------- 2. Icone e marca ----------
+  function iconeNexus() {
+    document.querySelectorAll('link[rel="shortcut icon"],link[rel="icon"]').forEach(function (l) { l.parentNode.removeChild(l); });
+    var l = document.createElement('link'); l.rel = 'icon'; l.type = 'image/svg+xml'; l.href = NOME_FAV; document.head.appendChild(l);
+  }
+  function marcaLogin() {
+    var cel = document.getElementById('logincell');
+    if (!cel || cel.querySelector('.nx-login-brand')) return;
+    var b = document.createElement('div'); b.className = 'nx-login-brand';
+    b.innerHTML = '<div class="nx-logo-lg">N</div><small>ACESSO REMOTO</small>';
+    cel.insertBefore(b, cel.firstChild);
+    var f = document.createElement('div'); f.className = 'nx-login-foot'; f.textContent = 'Nexus · Governança de T.I.';
+    cel.appendChild(f);
+    document.title = document.title.replace(/ - Login$/i, ' · Entrar');
+  }
+  function aoCarregar() {
+    iconeNexus();
+    if (document.body && document.body.classList.contains('login')) marcaLogin();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', aoCarregar); else aoCarregar();
+
   var modo = parseInt(params.get('viewmode'), 10);
   if (modo !== 11 && modo !== 12 && modo !== 13) return;
 
+  // ---------- 3. Telas de acesso remoto ----------
   // Link de volta para a ficha no Nexus (opcional): &nexus=<url https codificada>
   var nexusUrl = params.get('nexus') || '';
   if (!/^https:\/\//i.test(nexusUrl)) nexusUrl = '';
+
+  // Dados que so o Nexus tem: #nx=<base64 de JSON {nome,modelo,pessoa,setor,local,so,ip,cpu,ram,disco,chamado:{codigo,titulo}}>
+  var chaveNx = 'nx:' + (params.get('gotonode') || '');
+  var NX = (function () {
+    var bruto = null, m = /(?:^|[#&])nx=([^&]+)/.exec(location.hash || '');
+    try {
+      if (m) { bruto = JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(m[1]))))); sessionStorage.setItem(chaveNx, JSON.stringify(bruto)); }
+      else { var s = sessionStorage.getItem(chaveNx); if (s) bruto = JSON.parse(s); }
+    } catch (e) { bruto = null; }
+    return (bruto && typeof bruto === 'object') ? bruto : {};
+  })();
 
   var NOMES = { 11: 'Área de trabalho', 12: 'Terminal', 13: 'Arquivos' };
 
@@ -46,7 +96,7 @@
     'Record remote desktop session to file': 'Gravar a sessão em arquivo',
     'Full Screen. Hold shift to browser full screen.': 'Tela cheia',
     'Toggle View Mode': 'Alternar modo de visualização', 'Rotate Left': 'Girar à esquerda', 'Rotate Right': 'Girar à direita',
-    'Back': 'Voltar'
+    'Back': 'Voltar', 'Human Readable': 'Tamanhos legíveis', 'GoTo': 'Ir para', 'Open': 'Abrir', 'Fecho eclair': 'Compactar (zip)', 'Zip': 'Compactar (zip)', 'Unzip': 'Descompactar', 'Upload Files': 'Enviar arquivos', 'Open in new tab': 'Abrir em nova aba', 'Edit': 'Editar', 'Create': 'Criar', 'Home': 'Início', 'Refresh the file list': 'Atualizar a lista'
   };
   function trad(s) { var k = s.trim(); return PT[k] ? s.replace(k, PT[k]) : s; }
   function traduzir(raiz) {
@@ -56,28 +106,38 @@
     lote.forEach(function (t) { var v = trad(t.nodeValue); if (v !== t.nodeValue) t.nodeValue = v; });
     raiz.querySelectorAll('input[type=button],input[type=submit]').forEach(function (e) { var v = PT[(e.value || '').trim()]; if (v) e.value = v; });
     raiz.querySelectorAll('[title]').forEach(function (e) { var v = PT[(e.title || '').trim()]; if (v) e.title = v; });
+    raiz.querySelectorAll('option').forEach(function (e) { var v = PT[(e.text || '').trim()]; if (v) e.text = v; });
   }
   function traduzirTudo() { ['p11', 'p12', 'p13', 'dialog'].forEach(function (id) { traduzir(document.getElementById(id)); }); }
 
   // ---------- Dados da maquina ----------
   function g(nome) { try { return (0, eval)(nome); } catch (e) { return undefined; } } // le "var" globais da interface
   var tituloOriginal = (document.title || '').split(' - ')[0];
+  var curto = params.get('gotonode') || '';
   function no() {
     var n = g('currentNode'); if (n) return n;
-    // modo hide=31: currentNode pode não estar exposto; procura pelo id curto da URL
-    var id = params.get('gotonode'), lista = g('nodes');
-    if (id && lista && lista.length) { for (var k = 0; k < lista.length; k++) { var x = lista[k]; if (x && x._id && x._id.split('/').pop() === id) return x; } }
+    // modo hide=31: currentNode so existe depois do gotoDevice; procura na lista pelo id curto da URL
+    var lista = g('nodes');
+    if (curto && lista && lista.length) { for (var k = 0; k < lista.length; k++) { var x = lista[k]; if (x && x._id && x._id.split('/').pop() === curto) return x; } }
     return null;
   }
-  function ehWindows(n) { try { return !!g('isWindowsNode') && g('isWindowsNode')(n); } catch (e) { return (n && n.osdesc || '').toLowerCase().indexOf('windows') >= 0; } }
+  function ehWindows(n) {
+    var so = (NX.so || (n && n.osdesc) || '').toLowerCase();
+    if (so) return so.indexOf('windows') >= 0;
+    try { return !!g('isWindowsNode') && !!n && g('isWindowsNode')(n); } catch (e) { return true; }
+  }
   function online(n) { return !!(n && ((n.conn & 1) || (n.conn & 2) || (n.conn & 4) || (n.conn & 8) || (n.conn & 16))); }
-  function grupo(n) { try { var m = g('meshes'); return (m && n.meshid && m[n.meshid] && m[n.meshid].name) || ''; } catch (e) { return ''; } }
+  function grupo(n) { try { var m = g('meshes'); return (n && m && n.meshid && m[n.meshid] && m[n.meshid].name) || ''; } catch (e) { return ''; } }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function tempo(ms) { var m = Math.floor(ms / 60000); return (m >= 60 ? Math.floor(m / 60) + ' h ' : '') + (m % 60) + ' min'; }
+  function num(v) { v = parseFloat(v); return isFinite(v) ? Math.max(0, Math.min(100, Math.round(v))) : null; }
+  function el(id) { return document.getElementById(id); }
+  function visivel(id) { var e = el(id); return !!e && e.style.display !== 'none' && e.offsetParent !== null; }
+  function chamar(nome) { try { var f = g(nome); if (typeof f === 'function') { f.apply(null, Array.prototype.slice.call(arguments, 1)); return true; } } catch (e) { } return false; }
 
   // ---------- Acoes ----------
   function ir(destino) {
-    // troca de tela recarregando com o viewmode novo: funciona mesmo sem as variáveis internas da interface
+    // troca de tela recarregando com o viewmode novo (o fragmento #nx= vai junto)
     if (destino === modo) return;
     var u = new URL(location.href); u.searchParams.set('viewmode', String(destino)); location.href = u.toString();
   }
@@ -98,6 +158,18 @@
     try { (0, eval)('p13targetpath = ' + JSON.stringify(caminho)); g('p13storeCurrentPath')(caminho); } catch (e) { }
     f.sendText({ action: 'ls', reqid: 1, path: caminho });
   }
+  function reiniciar() {
+    var n = no();
+    if (!n) { alert('Equipamento ainda não carregado.'); return; }
+    if (!confirm('Reiniciar ' + (NX.nome || n.name || 'o equipamento') + ' agora? Quem estiver usando perde o trabalho não salvo.')) return;
+    try { g('meshserver').send({ action: 'poweraction', nodeids: [n._id], actiontype: 3 }); } catch (e) { alert('Não foi possível enviar o comando.'); }
+  }
+  var ACOES = {
+    reiniciar: reiniciar,
+    bloquear: function () { chamar('deviceLockFunction'); },
+    tarefas: function () { chamar('toggleDeskTools'); },
+    mensagem: function () { chamar('deviceToastFunction'); }
+  };
 
   var CMD_WIN = [
     ['Espaço em disco', 'Get-PSDrive -PSProvider FileSystem | Select Name,@{n="Usado(GB)";e={[math]::Round($_.Used/1GB,1)}},@{n="Livre(GB)";e={[math]::Round($_.Free/1GB,1)}}'],
@@ -109,66 +181,151 @@
     ['Espaço em disco', 'df -h'], ['Usuários logados', 'who'], ['Memória', 'free -h'], ['Últimos reinícios', 'last -x reboot | head -5'],
     ['Configuração de rede', 'ip a'], ['Serviços com falha', 'systemctl --failed']
   ];
-  var PASTAS_WIN = [['Disco C:', 'C:/'], ['Usuários', 'C:/Users'], ['Temporários', 'C:/Windows/Temp'], ['Arquivos de programas', 'C:/Program Files']];
+  var PASTAS_WIN = [['Disco C:', 'C:/'], ['Usuários', 'C:/Users'], ['Temporários', 'C:/Windows/Temp'], ['Arquivos de programas', 'C:/Program Files'], ['Logs do Windows', 'C:/Windows/Logs']];
   var PASTAS_LIN = [['Raiz', '/'], ['Pasta pessoal (home)', '/home'], ['Logs', '/var/log'], ['Temporários', '/tmp']];
 
   // ---------- Interface ----------
-  var topo, lateral, ultimoNo = null, inicio = Date.now();
+  var topo, barra, lateral, inicio = Date.now(), assinatura = '', erroPainel = false;
+  var QUALIDADES = { auto: 40, alta: 75, rapida: 20 };
+
+  function botao(id, rotulo, cls) { return '<button class="nx-b ' + (cls || '') + '" id="' + id + '" type="button">' + rotulo + '</button>'; }
 
   function montar() {
+    document.body.classList.add('nx');
     topo = document.createElement('div'); topo.id = 'nx-top';
     topo.innerHTML = '<div class="nx-logo">N</div><div class="nx-maq"><b id="nx-nome">Equipamento</b><span id="nx-sub"></span></div>' +
       '<div class="nx-tabs"><a data-m="11">Área de trabalho</a><a data-m="12">Terminal</a><a data-m="13">Arquivos</a></div><div class="nx-sp"></div>' +
-      '<button class="nx-b" id="nx-painel" type="button">Dados da máquina</button>' +
-      (nexusUrl ? '<button class="nx-b nx-p" id="nx-abrir" type="button">Abrir no Nexus</button>' : '') +
-      '<button class="nx-b nx-r" id="nx-fim" type="button">Encerrar</button>';
+      botao('nx-painel', 'Dados da máquina') + (nexusUrl ? botao('nx-abrir', 'Abrir no Nexus') : '') + botao('nx-fim', 'Encerrar', 'nx-r');
     document.body.insertBefore(topo, document.body.firstChild);
     topo.querySelectorAll('.nx-tabs a').forEach(function (a) { a.onclick = function () { ir(parseInt(a.getAttribute('data-m'), 10)); }; });
-    topo.querySelector('#nx-fim').onclick = encerrar;
-    var ab = topo.querySelector('#nx-abrir'); if (ab) ab.onclick = function () { window.open(nexusUrl, '_blank', 'noopener'); };
-    topo.querySelector('#nx-painel').onclick = function () { document.body.classList.toggle('nx-side'); window.dispatchEvent(new Event('resize')); };
+    el('nx-fim').onclick = encerrar;
+    var ab = el('nx-abrir'); if (ab) ab.onclick = function () { window.open(nexusUrl, '_blank', 'noopener'); };
+    el('nx-painel').onclick = function () { alternarPainel(); };
+
+    if (modo === 11) montarBarra();
 
     lateral = document.createElement('aside'); lateral.id = 'nx-side';
     document.body.appendChild(lateral);
     lateral.addEventListener('click', function (e) {
       var s = e.target.closest('[data-cmd]'); if (s) { enviarComando(s.getAttribute('data-cmd')); return; }
-      s = e.target.closest('[data-dir]'); if (s) abrirPasta(s.getAttribute('data-dir'));
+      s = e.target.closest('[data-dir]'); if (s) { abrirPasta(s.getAttribute('data-dir')); return; }
+      s = e.target.closest('[data-acao]'); if (s && ACOES[s.getAttribute('data-acao')]) ACOES[s.getAttribute('data-acao')]();
     });
-    document.body.classList.add('nx', 'nx-side');
-    window.dispatchEvent(new Event('resize'));
+    var aberto = true; try { aberto = localStorage.getItem('nxPainel') !== '0'; } catch (e) { }
+    aplicarPainel(aberto);
+  }
+  function aplicarPainel(aberto) {
+    document.body.classList.toggle('nx-side', aberto);
+    var b = el('nx-painel'); if (b) b.classList.toggle('nx-on', aberto);
+    try { localStorage.setItem('nxPainel', aberto ? '1' : '0'); } catch (e) { }
+    window.dispatchEvent(new Event('resize')); setTimeout(function () { window.dispatchEvent(new Event('resize')); }, 200);
+  }
+  function alternarPainel() { aplicarPainel(!document.body.classList.contains('nx-side')); }
+
+  // Barra da area de trabalho: cada botao chama a funcao nativa equivalente; os controles nativos ficam escondidos
+  function montarBarra() {
+    document.body.classList.add('nx-desk');
+    barra = document.createElement('div'); barra.id = 'nx-bar';
+    barra.innerHTML = botao('nx-conn', 'Conectar', 'nx-p') + '<span class="nx-sep"></span>' +
+      botao('nx-ctl', 'Controlar') + botao('nx-ver', 'Só ver') + '<span class="nx-sep"></span><span id="nx-mon"></span>' +
+      '<select id="nx-qual" title="Qualidade da imagem"><option value="auto">Qualidade automática</option><option value="alta">Qualidade alta</option><option value="rapida">Qualidade rápida</option></select>' +
+      '<span class="nx-sep"></span>' + botao('nx-cad', 'Ctrl+Alt+Del') + botao('nx-copiar', 'Copiar texto') + botao('nx-colar', 'Colar texto') +
+      botao('nx-full', 'Tela cheia') + botao('nx-grav', 'Gravar') + botao('nx-ajustes', 'Ajustes') +
+      '<span class="nx-sp"></span><span id="nx-lat"></span>';
+    topo.parentNode.insertBefore(barra, topo.nextSibling);
+    var mon = el('DeskMonitorSelectionSpan'); if (mon) el('nx-mon').appendChild(mon);
+    el('nx-conn').onclick = function () { var d = visivel('disconnectbutton1span') ? el('disconnectbutton1') : el('connectbutton1'); if (d) d.click(); };
+    el('nx-ctl').onclick = function () { definirControle(true); };
+    el('nx-ver').onclick = function () { definirControle(false); };
+    el('nx-cad').onclick = function () { try { var d = g('desktop'); if (d && d.State === 3) d.m.sendcad(); else alert('Conecte a área de trabalho primeiro.'); } catch (e) { } };
+    el('nx-copiar').onclick = function () { chamar('deskClipboardInFunction'); };
+    el('nx-colar').onclick = function () { chamar('deskClipboardOutFunction'); };
+    el('nx-full').onclick = function (ev) { chamar('deskToggleFull', ev); };
+    el('nx-grav').onclick = function () { chamar('deskRecordSession'); };
+    el('nx-ajustes').onclick = function () { chamar('showDesktopSettings'); };
+    el('nx-qual').onchange = function () { aplicarQualidade(this.value); };
+  }
+  function definirControle(ligado) {
+    var c = el('DeskControl'); if (!c || c.checked === ligado) return;
+    c.checked = ligado; chamar('toggleKvmControl');
+  }
+  function aplicarQualidade(v) {
+    try {
+      var ds = g('desktopsettings'); if (!ds) return;
+      ds.quality = QUALIDADES[v] || 40;
+      try { localStorage.setItem('desktopsettings', JSON.stringify(ds)); } catch (e) { }
+      var d = g('desktop');
+      if (d && d.contype === 1 && d.State !== 0 && d.m && d.m.SendCompressionLevel) d.m.SendCompressionLevel(ds.agentencoding, ds.quality, ds.scaling, ds.framerate);
+    } catch (e) { }
+  }
+  function atualizarBarra() {
+    if (!barra) return;
+    var conectado = visivel('disconnectbutton1span');
+    var cn = el('nx-conn'); cn.textContent = conectado ? 'Desconectar' : 'Conectar'; cn.classList.toggle('nx-p', !conectado); cn.classList.toggle('nx-r', conectado);
+    var c = el('DeskControl'), ctl = !c || c.checked;
+    el('nx-ctl').classList.toggle('nx-on', ctl); el('nx-ver').classList.toggle('nx-on', !ctl);
+    var rec = el('DeskRecordButton'); el('nx-grav').style.display = (rec && rec.style.display !== 'none') ? '' : 'none';
+    var lat = (el('DeskLatency') || {}).textContent || '', st = (el('deskstatus') || {}).textContent || '';
+    el('nx-lat').textContent = [st.trim(), lat.trim() ? 'Latência ' + lat.trim().replace(/^[^\d]*/, '') : ''].filter(Boolean).join(' · ');
+  }
+
+  function barraUso(rotulo, valor, limAviso, limCrit) {
+    var v = num(valor); if (v === null) return '';
+    return esc(rotulo) + ' ' + v + '%<div class="nx-mbar"><i class="' + (v >= (limCrit || 95) ? 'c' : v >= (limAviso || 80) ? 'w' : '') + '" style="width:' + v + '%"></i></div>';
   }
 
   function atualizar() {
-    var n = no(); if (!topo) return;
-    if (!n) { if (tituloOriginal) topo.querySelector('#nx-nome').textContent = tituloOriginal; return; }
-    var on = online(n), v = modoAtual();
-    topo.querySelector('#nx-nome').textContent = n.name || 'Equipamento';
-    topo.querySelector('#nx-sub').innerHTML = '<span class="nx-dot' + (on ? ' on' : '') + '"></span>' + (on ? 'Online' : 'Offline') + (grupo(n) ? ' · ' + esc(grupo(n)) : '');
+    if (!topo) return;
+    var n = no(), v = modoAtual(), on = online(n);
+    var nome = NX.nome || (n && n.name) || tituloOriginal || 'Equipamento';
+    el('nx-nome').textContent = NX.modelo ? nome + ' · ' + NX.modelo : nome;
+    var partes = [NX.pessoa, NX.setor, NX.local].filter(Boolean);
+    if (!partes.length && grupo(n)) partes = [grupo(n)];
+    el('nx-sub').innerHTML = '<span class="nx-dot' + (on ? ' on' : '') + '"></span>' + (n ? (on ? 'Online' : 'Offline') : 'Conectando…') + (partes.length ? ' · ' + partes.map(esc).join(' · ') : '');
     topo.querySelectorAll('.nx-tabs a').forEach(function (a) { a.classList.toggle('on', parseInt(a.getAttribute('data-m'), 10) === v); });
-    document.title = (n.name || 'Equipamento') + ' · ' + NOMES[v] + ' · Nexus';
-    if (ultimoNo === n._id + ':' + v && lateral.dataset.pronto) return;
-    ultimoNo = n._id + ':' + v; lateral.dataset.pronto = '1';
-    var win = ehWindows(n), h = '<h4>Máquina</h4><div class="nx-kv">' +
-      '<span>Sistema</span><div>' + esc(n.osdesc || '—') + '</div>' +
-      '<span>Nome</span><div>' + esc(n.host || n.name || '—') + '</div>' +
-      '<span>IP</span><div>' + esc(n.ip || '—') + '</div>' +
-      '<span>Grupo</span><div>' + esc(grupo(n) || '—') + '</div>' +
-      (n.agent && n.agent.ver ? '<span>Agente</span><div>' + esc(n.agent.ver) + '</div>' : '') +
+    document.title = nome + ' · ' + NOMES[v] + ' · Nexus';
+    atualizarBarra();
+
+    var win = ehWindows(n), so = NX.so || (n && n.osdesc) || '', ip = NX.ip || (n && n.ip) || '';
+    var chave = [v, win, so, ip, nome, grupo(n), n && n.agent && n.agent.ver, JSON.stringify(NX)].join('|');
+    if (chave === assinatura) return;
+    assinatura = chave;
+    var h = '<h4>Máquina</h4><div class="nx-kv">' +
+      '<span>Sistema</span><div>' + esc(so || '—') + '</div>' +
+      '<span>Nome</span><div>' + esc((n && n.host) || nome) + '</div>' +
+      '<span>IP</span><div>' + esc(ip || '—') + '</div>' +
+      (NX.pessoa ? '<span>Usuário</span><div>' + esc(NX.pessoa) + '</div>' : '') +
+      (NX.setor ? '<span>Setor</span><div>' + esc(NX.setor) + '</div>' : '') +
+      (NX.local ? '<span>Local</span><div>' + esc(NX.local) + '</div>' : '') +
+      (grupo(n) ? '<span>Grupo</span><div>' + esc(grupo(n)) + '</div>' : '') +
+      (n && n.agent && n.agent.ver ? '<span>Agente</span><div>' + esc(n.agent.ver) + '</div>' : '') +
       '<span>Sessão</span><div id="nx-tempo">0 min</div></div>';
-    if (v === 12) {
+    var uso = barraUso('CPU', NX.cpu) + barraUso('Memória', NX.ram) + barraUso('Disco', NX.disco, 85, 95);
+    if (uso) h += '<h4>Uso agora</h4>' + uso;
+    if (v === 11) {
+      h += '<h4>Ações rápidas</h4><div class="nx-quick"><span class="nx-perigo" data-acao="reiniciar">Reiniciar</span><span data-acao="bloquear">Bloquear tela</span>' +
+        '<span data-acao="tarefas">Gerenciador de tarefas</span><span data-acao="mensagem">Enviar mensagem</span></div>';
+    } else if (v === 12) {
       h += '<h4>Comandos rápidos</h4><div class="nx-quick">' + (win ? CMD_WIN : CMD_LIN).map(function (c) { return '<span data-cmd="' + esc(c[1]) + '">' + esc(c[0]) + '</span>'; }).join('') + '</div>' +
         '<h4>Atenção</h4><div class="nx-aviso">Os comandos rodam direto no equipamento. Para equipamentos sempre ligados, combine uma janela de manutenção antes de reiniciar serviços.</div>';
-    } else if (v === 13) {
+    } else {
       h += '<h4>Atalhos de pastas</h4><div class="nx-quick">' + (win ? PASTAS_WIN : PASTAS_LIN).map(function (c) { return '<span data-dir="' + esc(c[1]) + '">' + esc(c[0]) + '</span>'; }).join('') + '</div>' +
         '<h4>Dica</h4><div class="nx-mut">Arraste arquivos para a lista para enviá-los ao equipamento.</div>';
-    } else {
-      h += '<h4>Dica</h4><div class="nx-mut">Use "Ações" para reiniciar ou desligar, e "Digitar" para enviar texto ao equipamento.</div>';
+    }
+    if (NX.chamado && (NX.chamado.codigo || NX.chamado.titulo)) {
+      h += '<h4>Chamado</h4><div>' + esc((NX.chamado.codigo ? '#' + String(NX.chamado.codigo).replace(/^#/, '') + ' · ' : '') + (NX.chamado.titulo || '')) + '<br><span class="nx-vazio">Anotar no chamado ao encerrar</span></div>';
     }
     lateral.innerHTML = h;
   }
   function modoAtual() { var v = parseInt(g('xxcurrentView'), 10); return (v === 11 || v === 12 || v === 13) ? v : modo; }
 
-  function ciclo() { atualizar(); traduzirTudo(); var t = document.getElementById('nx-tempo'); if (t) t.textContent = tempo(Date.now() - inicio); }
+  function ciclo() {
+    try { atualizar(); erroPainel = false; } catch (e) {
+      // o painel nunca fica vazio: mostra o minimo e tenta de novo
+      if (!erroPainel && lateral) { erroPainel = true; lateral.innerHTML = '<h4>Máquina</h4><div class="nx-vazio">Carregando dados…</div>'; assinatura = ''; }
+    }
+    traduzirTudo(); var t = el('nx-tempo'); if (t) t.textContent = tempo(Date.now() - inicio);
+  }
 
   function iniciar() {
     if (!document.body) return setTimeout(iniciar, 50);
