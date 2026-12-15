@@ -575,7 +575,6 @@ body:not(.login):not(.nx) #p2info, body:not(.login):not(.nx) #p6info { display: 
 body:not(.login):not(.nx) #p2AccountSecurity, body:not(.login):not(.nx) #p2AccountActions, body:not(.login):not(.nx) #p2ServerActions, body:not(.login):not(.nx) #serverStats, body:not(.login):not(.nx) #serverWarningsDiv, body:not(.login):not(.nx) #p2meshes {
   background: var(--nx-pn); border: 1px solid var(--nx-ln); border-radius: 12px; padding: 12px 16px; margin: 0 0 14px; box-sizing: border-box; overflow: hidden;
 }
-body:not(.login):not(.nx) #p2meshes:empty, body:not(.login):not(.nx) #p2AccountSecurity[style*="display:none"], body:not(.login):not(.nx) #p2AccountSecurity[style*="display: none"] { display: none; }
 body:not(.login):not(.nx) #p2info > strong, body:not(.login):not(.nx) #p6info > strong, body:not(.login):not(.nx) #p2AccountSecurity strong:first-child, body:not(.login):not(.nx) #p2AccountActions > p > strong, body:not(.login):not(.nx) #p2ServerActions > p > strong { font-size: var(--nx-fs) !important; font-weight: 600 !important; color: var(--nx-tx); }
 body:not(.login):not(.nx) #p2AccountSecurity > p, body:not(.login):not(.nx) #p2AccountActions > p:first-child, body:not(.login):not(.nx) #p2ServerActions > p:first-child { margin: 0 0 8px; padding-bottom: 8px; border-bottom: 1px solid var(--nx-ln); }
 body:not(.login):not(.nx) #p2AccountSecurity > div, body:not(.login):not(.nx) #p2ServerActions > div { margin-left: 0 !important; display: flex; flex-wrap: wrap; gap: 8px; }
@@ -594,9 +593,6 @@ body:not(.login):not(.nx) .p2AccountActions span, body:not(.login):not(.nx) .p2A
 body:not(.login):not(.nx) #p2AccountImageFrame { background: var(--nx-pn); border: 1px solid var(--nx-ln); border-radius: 12px; padding: 10px; margin: 0 0 14px 14px; }
 body:not(.login):not(.nx) #p2AccountImage, body:not(.login):not(.nx) #p2AccountImage2, body:not(.login):not(.nx) #MainUserImageEx { width: 72px !important; height: 72px !important; border-radius: 50%; box-shadow: none; margin: 2px; object-fit: cover; }
 body:not(.login):not(.nx) #p6title #MainMeshImage, body:not(.login):not(.nx) #p6 #MainMeshImage { width: 40px !important; height: 40px !important; opacity: .7; border-radius: 10px; }
-body:not(.login):not(.nx) #p2meshes > div, body:not(.login):not(.nx) #p2meshes div[onmouseover] { border-radius: 10px; }
-body:not(.login):not(.nx) #p2meshes div[onmouseover]:hover { background: var(--nx-hover) !important; }
-body:not(.login):not(.nx) #p2meshes img { max-width: 40px; max-height: 40px; opacity: .8; }
 body:not(.login):not(.nx) .newMeshBtn { color: var(--nx-pri2) !important; }
 body:not(.login):not(.nx) #p2noMeshFound, body:not(.login):not(.nx) #serverStats, body:not(.login):not(.nx) #serverWarnings, body:not(.login):not(.nx) #serverCertWarnings { margin-left: 0; }
 body:not(.login):not(.nx) #p2 .chartViewText, body:not(.login):not(.nx) #p6 .chartViewText { color: var(--nx-lbl); font-size: var(--nx-fs-lbl) !important; }
@@ -754,17 +750,6 @@ body:not(.login):not(.nx) #p2createMeshLink1 a.newMeshBtn { font-size: var(--nx-
 body:not(.login):not(.nx) #p2createMeshLink1 a.newMeshBtn:hover { background-color: var(--nx-pri) !important; border-color: var(--nx-pri) !important; color: #fff !important; }
 body:not(.login):not(.nx) #p2info > br { display: none; }
 /* cartoes dos grupos */
-body:not(.login):not(.nx) #p2meshes { background: transparent !important; border: 0 !important; padding: 0 !important; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; overflow: visible; margin: 0 0 14px; }
-body:not(.login):not(.nx) #p2meshes > div { width: auto !important; height: auto !important; float: none !important; display: flex !important; align-items: center; padding: 10px 12px !important; background: var(--nx-card) !important; border: 1px solid var(--nx-border); border-radius: 10px; box-sizing: border-box; cursor: pointer; }
-body:not(.login):not(.nx) #p2meshes > div:hover { background: var(--nx-row-hover) !important; border-color: var(--nx-pri); }
-body:not(.login):not(.nx) #p2meshes > div > div:first-child { display: none; }
-body:not(.login):not(.nx) #p2meshes > div > div[tabindex] { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; height: auto !important; }
-body:not(.login):not(.nx) #p2meshes .mi { float: none !important; width: 40px !important; height: 40px !important; flex: none; opacity: .75; background-size: contain; background-repeat: no-repeat; }
-body:not(.login):not(.nx) #p2meshes > div > div[tabindex] > div:last-child { height: auto !important; min-width: 0; display: flex; }
-body:not(.login):not(.nx) #p2meshes .g1, body:not(.login):not(.nx) #p2meshes .g2 { display: none !important; }
-body:not(.login):not(.nx) #p2meshes .e2 { float: none !important; width: auto !important; height: auto !important; background: transparent !important; border: 0 !important; color: var(--nx-lbl) !important; }
-body:not(.login):not(.nx) #p2meshes .e2, body:not(.login):not(.nx) #p2meshes .e2 > div:last-child { font-size: var(--nx-fs-lbl) !important; }
-body:not(.login):not(.nx) #p2meshes .e1 { background: transparent !important; border: 0 !important; color: var(--nx-tx) !important; font-size: 14px !important; font-weight: 600 !important; }
 
 /* barra de abas: o ::before de icone nao pode aparecer na celula final (vazia) nem em celulas sem id */
 body:not(.login):not(.nx) #MainMenuSpan td.topbar_td_end::before, body:not(.login):not(.nx) #MainSubMenu td.topbar_td_end::before { content: none !important; display: none !important; }
@@ -775,11 +760,6 @@ body.login .nx-login-brand .nx-login-t1 { display: block; font: 700 26px/1.2 sys
 body.login .nx-login-brand .nx-login-t2 { display: block; font: 400 13px/1.3 system-ui, "Segoe UI", Arial, sans-serif !important; color: #94a3b8 !important; text-align: center; margin: 0; }
 
 /* ============ 15. Ajustes: cartoes de grupo nos dois temas, titulo + Novo, links do rodape do dispositivo ============ */
-body:not(.login):not(.nx) #p2meshes > div { background: var(--nx-pn) !important; border: 1px solid var(--nx-ln) !important; }
-body:not(.login):not(.nx) #p2meshes > div:hover { background: var(--nx-hover) !important; border-color: var(--nx-pri) !important; }
-body:not(.login):not(.nx) #p2meshes .e1, body:not(.login):not(.nx) #p2meshes .e1 * { color: var(--nx-tx) !important; }
-body:not(.login):not(.nx) #p2meshes .e2 > div:last-child, body:not(.login):not(.nx) #p2meshes .e2 > div:last-child * { color: var(--nx-lbl) !important; }
-body:not(.login):not(.nx) #p2meshes .mi { min-height: 40px; }
 body:not(.login):not(.nx) #p2info > strong { clear: both; margin: 4px 12px 12px 0 !important; vertical-align: middle; }
 body:not(.login):not(.nx) #p2createMeshLink1 { display: inline-flex !important; align-items: center; vertical-align: middle; margin: 4px 0 12px; }
 body:not(.login):not(.nx) #p2createMeshLink1 a.newMeshBtn { margin: 0 !important; }
@@ -936,3 +916,51 @@ body:not(.login):not(.nx) #p3users td:not(:first-child) img { max-width: 16px; m
 /* 19.5 Meus Arquivos: mesma barra, mesmas margens */
 body:not(.login):not(.nx) #p5toolbar { margin: 0 0 10px !important; flex: none; }
 body:not(.login):not(.nx) #p5filetable { margin: 0; }
+
+/* ============ 20. Regra bruta de fundos: 3 tons no painel (pagina, cartao, cabecalho) ============ */
+/* 20.1 zera todo fundo de estrutura (inclui inline e regras do style.css) */
+html body:not(.login):not(.nx) #column_l :is(table, thead, tbody, tfoot, tr, td, th, .pTable, .userTableHeader, .style6, .style10, .style14, .auto-style1, .areaHead, .areaHead2, .areaHead3, .areaFoot, .DevSt, .filelist, .bar, .sbar, .bar18, .bar2, .baricon, .e1, .e2, .e1t, .e2t, .e2s, .g1, .g2, .g1t, .g2t, .g1s, .g2s, .h1, .h2, .h1pre, .h2end, .fsize, .altBack, .deviceBarCheckbox, .deviceBarIcon, [style*="background"]:where(:not([id*="RecordIcon"]):not(.pwState):not(.mi))) { background-color: transparent !important; background-image: none !important; }
+/* 20.2 cartao = --nx-card (um nivel: o contêiner da tabela/lista) */
+html body:not(.login):not(.nx) #column_l:not(#nx0) #p3users > table, html body:not(.login):not(.nx) #column_l:not(#nx0) table.p3eventsTable, html body:not(.login):not(.nx) #column_l:not(#nx0) #p5filetable, html body:not(.login):not(.nx) #column_l:not(#nx0) #p5toolbar, html body:not(.login):not(.nx) #column_l:not(#nx0) > div[id^=p] > table.pTable, html body:not(.login):not(.nx) #column_l:not(#nx0) #p2AccountSecurity, html body:not(.login):not(.nx) #column_l:not(#nx0) #p2AccountActions, html body:not(.login):not(.nx) #column_l:not(#nx0) #p2ServerActions, html body:not(.login):not(.nx) #column_l:not(#nx0) #serverStats, html body:not(.login):not(.nx) #column_l:not(#nx0) #serverWarningsDiv, html body:not(.login):not(.nx) #column_l:not(#nx0) #p2AccountImageFrame, html body:not(.login):not(.nx) #column_l:not(#nx0) #p2meshes > div,
+html body:not(.login):not(.nx) #column_l:not(#nx0) #p20info table, html body:not(.login):not(.nx) #column_l:not(#nx0) #p20info2 table, html body:not(.login):not(.nx) #column_l:not(#nx0) #p10html, html body:not(.login):not(.nx) #column_l:not(#nx0) #p10html2 table, html body:not(.login):not(.nx) #column_l:not(#nx0) #p17info2 > table, html body:not(.login):not(.nx) #column_l:not(#nx0) #p18filetable, html body:not(.login):not(.nx) #column_l:not(#nx0) #p9filetable, html body:not(.login):not(.nx) #column_l:not(#nx0) #p18 table, html body:not(.login):not(.nx) #column_l:not(#nx0) #p16 table, html body:not(.login):not(.nx) #column_l:not(#nx0) #p15 table:not(.pTable), html body:not(.login):not(.nx) #column_l:not(#nx0) .bar18, html body:not(.login):not(.nx) #column_l:not(#nx0) #xdevices .DevSt ~ * .bar18 {
+  background-color: var(--nx-card) !important; border: 1px solid var(--nx-border) !important; border-radius: 10px;
+}
+html body:not(.login):not(.nx) #column_l:not(#nx0) #p3users > table, html body:not(.login):not(.nx) #column_l:not(#nx0) table.p3eventsTable, html body:not(.login):not(.nx) #column_l:not(#nx0) #p20info table, html body:not(.login):not(.nx) #column_l:not(#nx0) #p20info2 table, html body:not(.login):not(.nx) #column_l:not(#nx0) #p10html2 table { border-collapse: separate !important; border-spacing: 0; overflow: hidden; }
+/* 20.3 cabecalho de tabela e linhas de grupo = --nx-card-head (mesmo tom em todo lugar) */
+html body:not(.login):not(.nx) #column_l:not(#nx0) th, html body:not(.login):not(.nx) #column_l:not(#nx0) #p3users .userTableHeader, html body:not(.login):not(.nx) #column_l:not(#nx0) .p3eventsTable .DevSt, html body:not(.login):not(.nx) #column_l:not(#nx0) #xdevices .DevSt, html body:not(.login):not(.nx) #column_l:not(#nx0) #p5filesubhead, html body:not(.login):not(.nx) #column_l:not(#nx0) #p10html2 thead tr, html body:not(.login):not(.nx) #column_l:not(#nx0) #p20info table tr[style*="AAAAAA"], html body:not(.login):not(.nx) #column_l:not(#nx0) #p20info2 table tr[style*="AAAAAA"], html body:not(.login):not(.nx) #column_l:not(#nx0) #p20info table tr:has(> th), html body:not(.login):not(.nx) #column_l:not(#nx0) #p20info2 table tr:has(> th) { background-color: var(--nx-card-head) !important; }
+html body:not(.login):not(.nx) #column_l:not(#nx0) #xdevices .DevSt { border: 1px solid var(--nx-border) !important; border-radius: 10px !important; }
+/* 20.4 hover e selecao */
+html body:not(.login):not(.nx) #column_l:not(#nx0) #p3users tr[tabindex]:hover > td, html body:not(.login):not(.nx) #column_l:not(#nx0) tr[onclick]:hover > td, html body:not(.login):not(.nx) #column_l:not(#nx0) #p5files .filelist:hover, html body:not(.login):not(.nx) #column_l:not(#nx0) #p2meshes > div:hover, html body:not(.login):not(.nx) #column_l:not(#nx0) .bar18:hover, html body:not(.login):not(.nx) #column_l:not(#nx0) #p20info table tr:hover:not(:has(> th)):not([style*="AAAAAA"]) > td, html body:not(.login):not(.nx) #column_l:not(#nx0) #p20info2 table tr:hover:not(:has(> th)):not([style*="AAAAAA"]) > td { background-color: var(--nx-row-hover) !important; }
+html body:not(.login):not(.nx) #column_l:not(#nx0) #p5files .filelist:has(input:checked) { background-color: #2563eb2e !important; }
+/* 20.5 Meus Usuarios: celula do nome em linha */
+html body:not(.login):not(.nx) #column_l:not(#nx0) #p3users td:first-child :is(.bar, .bar > div) { display: flex !important; flex-direction: row !important; flex-wrap: nowrap !important; align-items: center !important; gap: 10px !important; width: auto !important; height: auto !important; float: none !important; }
+html body:not(.login):not(.nx) #column_l:not(#nx0) #p3users td:first-child .bar { width: 100% !important; }
+html body:not(.login):not(.nx) #column_l:not(#nx0) #p3users td:first-child .bar > div:last-child, html body:not(.login):not(.nx) #column_l:not(#nx0) #p3users td:first-child .bar > div[style*="cursor"] { flex: 1 1 auto; min-width: 0; }
+html body:not(.login):not(.nx) #column_l:not(#nx0) #p3users td:first-child .bar > div > div:not(.baricon):not(.g1):not(.g2) { flex: 1 1 auto; min-width: 0; display: flex !important; align-items: center; gap: 8px; }
+html body:not(.login):not(.nx) #column_l:not(#nx0) #p3users td:first-child .bar > div > div:not(.baricon) > div { display: flex !important; align-items: center; gap: 8px; width: 100%; }
+html body:not(.login):not(.nx) #column_l:not(#nx0) #p3users td:first-child span[style*="line-height"] { flex: 1 1 auto; min-width: 0; order: 0; }
+html body:not(.login):not(.nx) #column_l:not(#nx0) #p3users td:first-child span[style*="float"] { float: none !important; order: 2; margin: 0 !important; flex: none; }
+html body:not(.login):not(.nx) #column_l:not(#nx0) #p3users td:first-child span[style*="float"]:first-of-type { margin-left: auto !important; }
+html body:not(.login):not(.nx) #column_l:not(#nx0) #p3users td:first-child .baricon { float: none !important; display: inline-flex !important; width: auto !important; height: auto !important; flex: none; }
+html body:not(.login):not(.nx) #column_l:not(#nx0) #p3users td:first-child .baricon > div { margin: 0 !important; width: 20px; height: 20px; }
+/* 20.6 Minha conta: botoes quebram linha, cartoes dentro da largura */
+html body:not(.login):not(.nx) #column_l:not(#nx0) #p2info, html body:not(.login):not(.nx) #column_l:not(#nx0) #p2info > *, html body:not(.login):not(.nx) #column_l:not(#nx0) #p2AccountActions, html body:not(.login):not(.nx) #column_l:not(#nx0) #p2AccountActions *, html body:not(.login):not(.nx) #column_l:not(#nx0) #p2AccountSecurity, html body:not(.login):not(.nx) #column_l:not(#nx0) #p2AccountSecurity * { white-space: normal !important; }
+html body:not(.login):not(.nx) #column_l:not(#nx0) #p2info { width: 100% !important; max-width: 100% !important; min-width: 0 !important; }
+html body:not(.login):not(.nx) #column_l:not(#nx0) #p2AccountActions, html body:not(.login):not(.nx) #column_l:not(#nx0) #p2AccountSecurity, html body:not(.login):not(.nx) #column_l:not(#nx0) #p2ServerActions { max-width: 100% !important; width: auto !important; min-width: 0 !important; box-sizing: border-box !important; }
+html body:not(.login):not(.nx) #column_l:not(#nx0) #p2AccountActions .mL, html body:not(.login):not(.nx) #column_l:not(#nx0) #p2AccountActions > p, html body:not(.login):not(.nx) #column_l:not(#nx0) #p2AccountSecurity > div { display: flex !important; flex-wrap: wrap !important; gap: 8px !important; max-width: 100%; min-width: 0; margin-left: 0 !important; }
+html body:not(.login):not(.nx) #column_l:not(#nx0) #p2AccountActions .mL > *, html body:not(.login):not(.nx) #column_l:not(#nx0) #p2AccountSecurity > div > * { flex: 0 0 auto; max-width: 100%; }
+/* 20.7 cartao do grupo: so fundo/borda/raio/padding; conteudo no fluxo natural */
+html body:not(.login):not(.nx) #column_l:not(#nx0) #p2meshes { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; padding: 0; border: 0; margin: 0 0 14px; }
+html body:not(.login):not(.nx) #column_l:not(#nx0) #p2meshes > div { display: block !important; float: none !important; width: auto !important; height: auto !important; min-height: 0; padding: 10px 12px !important; overflow: hidden; box-sizing: border-box; cursor: pointer; }
+html body:not(.login):not(.nx) #column_l:not(#nx0) #p2meshes > div > div:first-child { display: none !important; }
+html body:not(.login):not(.nx) #column_l:not(#nx0) #p2meshes > div > div[tabindex] { height: auto !important; overflow: hidden; }
+html body:not(.login):not(.nx) #column_l:not(#nx0) #p2meshes > div > div[tabindex] > div:last-child { height: auto !important; overflow: hidden; }
+html body:not(.login):not(.nx) #column_l:not(#nx0) #p2meshes .mi { float: left !important; width: 40px !important; height: 40px !important; margin-right: 10px; background-size: contain; opacity: .8; }
+html body:not(.login):not(.nx) #column_l:not(#nx0) #p2meshes .g1, html body:not(.login):not(.nx) #column_l:not(#nx0) #p2meshes .g2 { display: none !important; }
+html body:not(.login):not(.nx) #column_l:not(#nx0) #p2meshes .e2 { float: none !important; width: auto !important; height: auto !important; overflow: hidden; display: block !important; }
+html body:not(.login):not(.nx) #column_l:not(#nx0) #p2meshes .e1 { display: block !important; color: var(--nx-tx) !important; font-size: 14px !important; font-weight: 600 !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html body:not(.login):not(.nx) #column_l:not(#nx0) #p2meshes .e2 > div:last-child { display: block !important; color: var(--nx-lbl) !important; font-size: 12px !important; }
+/* 20.8 botoes desativados legiveis */
+html body:not(.login):not(.nx) #column_l:not(#nx0) input[type=button]:disabled, html body:not(.login):not(.nx) #column_l:not(#nx0) button:disabled { opacity: .55 !important; color: #94a3b8 !important; background-color: var(--nx-ctl) !important; border: 1px solid var(--nx-ctl-ln) !important; }
+html body:not(.login):not(.nx) #column_l:not(#nx0) #p2meshes { background-color: transparent !important; border: 0 !important; box-shadow: none !important; }
+html body:not(.login):not(.nx) #column_l:not(#nx0) #p2meshes :is(.e1, .e2, .e2 > div, .mi) { border: 0 !important; }
