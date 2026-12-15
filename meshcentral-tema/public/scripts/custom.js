@@ -61,7 +61,14 @@
 
   // ---------- Dados da maquina ----------
   function g(nome) { try { return (0, eval)(nome); } catch (e) { return undefined; } } // le "var" globais da interface
-  function no() { return g('currentNode'); }
+  var tituloOriginal = (document.title || '').split(' - ')[0];
+  function no() {
+    var n = g('currentNode'); if (n) return n;
+    // modo hide=31: currentNode pode não estar exposto; procura pelo id curto da URL
+    var id = params.get('gotonode'), lista = g('nodes');
+    if (id && lista && lista.length) { for (var k = 0; k < lista.length; k++) { var x = lista[k]; if (x && x._id && x._id.split('/').pop() === id) return x; } }
+    return null;
+  }
   function ehWindows(n) { try { return !!g('isWindowsNode') && g('isWindowsNode')(n); } catch (e) { return (n && n.osdesc || '').toLowerCase().indexOf('windows') >= 0; } }
   function online(n) { return !!(n && ((n.conn & 1) || (n.conn & 2) || (n.conn & 4) || (n.conn & 8) || (n.conn & 16))); }
   function grupo(n) { try { var m = g('meshes'); return (m && n.meshid && m[n.meshid] && m[n.meshid].name) || ''; } catch (e) { return ''; } }
@@ -69,7 +76,11 @@
   function tempo(ms) { var m = Math.floor(ms / 60000); return (m >= 60 ? Math.floor(m / 60) + ' h ' : '') + (m % 60) + ' min'; }
 
   // ---------- Acoes ----------
-  function ir(destino) { var n = no(); if (!n) return; try { g('gotoDevice')(n._id, destino); } catch (e) { } }
+  function ir(destino) {
+    // troca de tela recarregando com o viewmode novo: funciona mesmo sem as variáveis internas da interface
+    if (destino === modo) return;
+    var u = new URL(location.href); u.searchParams.set('viewmode', String(destino)); location.href = u.toString();
+  }
   function parar(nome) { try { var o = g(nome); if (o && o.Stop) o.Stop(); } catch (e) { } }
   function encerrar() {
     parar('desktop'); parar('terminal'); parar('files');
@@ -128,7 +139,8 @@
   }
 
   function atualizar() {
-    var n = no(); if (!n || !topo) return;
+    var n = no(); if (!topo) return;
+    if (!n) { if (tituloOriginal) topo.querySelector('#nx-nome').textContent = tituloOriginal; return; }
     var on = online(n), v = modoAtual();
     topo.querySelector('#nx-nome').textContent = n.name || 'Equipamento';
     topo.querySelector('#nx-sub').innerHTML = '<span class="nx-dot' + (on ? ' on' : '') + '"></span>' + (on ? 'Online' : 'Offline') + (grupo(n) ? ' · ' + esc(grupo(n)) : '');
