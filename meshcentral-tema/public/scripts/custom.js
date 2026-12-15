@@ -401,6 +401,9 @@
     var ultimo = P.lastElementChild, folga = 0;
     if (excesso <= 0 && ultimo) folga = P.getBoundingClientRect().bottom - ultimo.getBoundingClientRect().bottom;
     var h = Math.max(150, Math.floor(e.offsetHeight - excesso + (folga > 2 ? folga - 2 : 0)));
+    // célula de tabela não encolhe abaixo do conteúdo (o terminal tem altura fixa de linhas): o conteúdo interno passa a rolar dentro da caixa
+    Array.prototype.forEach.call(e.children, function (c) { c.style.setProperty('max-height', h + 'px', 'important'); c.style.setProperty('overflow', 'auto', 'important'); });
+    e.style.setProperty('overflow', 'hidden', 'important');
     if (Math.abs(e.offsetHeight - h) > 2) {
       e.style.setProperty('height', h + 'px', 'important'); e.style.setProperty('max-height', h + 'px', 'important');
       if (modo === 13) e.style.overflowY = 'auto';
