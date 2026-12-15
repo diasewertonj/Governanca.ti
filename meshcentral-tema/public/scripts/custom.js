@@ -81,6 +81,12 @@
       else if (/bios|board|placa|process|cpu/.test(t)) k = 'cpu'; else if (/antiv|secur|segur|firewall/.test(t)) k = 'shield';
       setAttr(d, 'data-ic', k);
     });
+    document.querySelectorAll('#p3events td.style10, #p16events td.style10, #p31events td.style10').forEach(function (td) {
+      if (td.getAttribute('data-nx')) return; td.setAttribute('data-nx', '1');
+      var n = td.firstChild; if (!n || n.nodeType !== 3) return; var i = n.nodeValue.indexOf(' - '); if (i < 1 || i > 24) return;
+      var sp = document.createElement('span'); sp.className = 'nx-ev-t'; sp.textContent = n.nodeValue.slice(0, i);
+      n.nodeValue = n.nodeValue.slice(i + 3); td.insertBefore(sp, n);
+    });
   }
   function iniciarPainel() {
     if (!document.body) return setTimeout(iniciarPainel, 80);

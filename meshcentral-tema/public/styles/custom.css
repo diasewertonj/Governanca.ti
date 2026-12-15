@@ -819,3 +819,62 @@ body:not(.login):not(.nx) #masthead .title { text-transform: lowercase; font-siz
 #nx-top .nx-logo { background: transparent !important; width: 24px; height: 26px; border-radius: 0; }
 #nx-top .nx-logo svg { width: 100%; height: 100%; display: block; }
 body:not(.login):not(.nx) .p10html3left a, body:not(.login):not(.nx) .p10html3right a { white-space: nowrap; }
+/* ============ 17. Meus Eventos (#p3) e Meus Arquivos (#p5) ============ */
+/* filtros dos eventos em cartao de linha */
+body:not(.login):not(.nx) #p3 table.pTable { display: block; width: auto; padding: 8px 12px; }
+body:not(.login):not(.nx) #p3 table.pTable > tbody, body:not(.login):not(.nx) #p3 table.pTable > tbody > tr { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; }
+body:not(.login):not(.nx) #p3 table.pTable td { display: flex; align-items: center; gap: 8px; padding: 0 !important; color: var(--nx-lbl); font-size: var(--nx-fs-lbl) !important; }
+body:not(.login):not(.nx) #p3 table.pTable td.h1, body:not(.login):not(.nx) #p3 table.pTable td.h2 { display: none; }
+body:not(.login):not(.nx) #p3 table.pTable td.auto-style1:last-child, body:not(.login):not(.nx) #p3 table.pTable td.auto-style1:nth-last-child(2) { margin-left: 0; }
+body:not(.login):not(.nx) #p3 table.pTable a img { width: 14px !important; height: 14px !important; opacity: .8; padding: 6px; border: 1px solid var(--nx-ctl-ln); border-radius: 8px; background: var(--nx-ctl); box-sizing: content-box; }
+/* lista de eventos: um cartao por dia, hora em coluna fixa */
+body:not(.login):not(.nx) .p3eventsTable { width: 100%; border-collapse: separate; border-spacing: 0; margin: 0 0 14px; background: var(--nx-pn); border: 1px solid var(--nx-ln); border-radius: 10px; overflow: hidden; }
+body:not(.login):not(.nx) .p3eventsTable .DevSt { background: var(--nx-pn2) !important; border: 0 !important; border-bottom: 1px solid var(--nx-ln) !important; border-radius: 0 !important; margin: 0 !important; padding: 8px 14px !important; display: table-cell; }
+body:not(.login):not(.nx) .p3eventsTable .DevSt, body:not(.login):not(.nx) .p3eventsTable .DevSt * { font-size: var(--nx-fs-lbl) !important; font-weight: 700 !important; text-transform: uppercase; letter-spacing: .05em; color: var(--nx-lbl) !important; }
+body:not(.login):not(.nx) .p3eventsTable tr[onclick] td { padding: 8px 10px !important; border-bottom: 1px solid #1f2937; vertical-align: middle; }
+body:not(.login):not(.nx) .p3eventsTable tr[onclick]:last-child td { border-bottom: 0; }
+body:not(.login):not(.nx) .p3eventsTable tr[onclick]:hover td { background: var(--nx-hover) !important; }
+body:not(.login):not(.nx) .p3eventsTable td:first-child { width: 28px; padding-left: 14px !important; }
+body:not(.login):not(.nx) .p3eventsTable td:first-child > div { width: 16px; height: 16px; background-size: contain !important; background-repeat: no-repeat; opacity: .85; }
+body:not(.login):not(.nx) .p3eventsTable td.g1, body:not(.login):not(.nx) .p3eventsTable td.g2 { display: none; }
+body:not(.login):not(.nx) .p3eventsTable td.style10 { font-size: var(--nx-fs) !important; color: var(--nx-val) !important; line-height: 1.45; }
+body:not(.login):not(.nx) .nx-ev-t { display: inline-block; width: 86px; margin-right: 10px; color: var(--nx-lbl); font-size: var(--nx-fs-lbl); font-variant-numeric: tabular-nums; vertical-align: baseline; }
+body:not(.login):not(.nx) .p3eventsTable td.style10 a { color: #93c5fd !important; }
+/* Meus Arquivos: barra de ferramentas em pilulas */
+body:not(.login):not(.nx) #p5toolbar { border-collapse: separate; border-spacing: 0; background: var(--nx-pn); border: 1px solid var(--nx-ln); border-radius: 10px; overflow: hidden; margin-bottom: 8px; }
+body:not(.login):not(.nx) #p5filehead { background: transparent !important; padding: 10px 12px !important; }
+body:not(.login):not(.nx) #p5filehead > div { display: flex; flex-wrap: wrap; gap: 8px; font-size: 0 !important; }
+body:not(.login):not(.nx) #p5filehead input[type=button] { border-radius: 99px !important; padding: 5px 12px 5px 28px !important; background-repeat: no-repeat !important; background-position: 9px center !important; background-size: 14px !important; }
+body:not(.login):not(.nx) #p5filesubhead { background: var(--nx-pn2) !important; border-top: 1px solid var(--nx-ln); padding: 8px 12px; height: auto !important; }
+body:not(.login):not(.nx) #p5filesubhead > div { display: flex; align-items: center; gap: 8px; }
+body:not(.login):not(.nx) #p5filesubhead > div:first-child { float: right; }
+body:not(.login):not(.nx) #p5currentpath { display: inline-flex; align-items: center; padding: 3px 12px; border-radius: 99px; background: var(--nx-ctl); border: 1px solid var(--nx-ctl-ln); color: #93c5fd; font-size: var(--nx-fs-lbl) !important; font-weight: 600; word-break: break-all; }
+body:not(.login):not(.nx) #p5currentpath * { font-size: var(--nx-fs-lbl) !important; }
+/* lista de arquivos em colunas */
+body:not(.login):not(.nx) #p5filetable { background: var(--nx-pn) !important; border: 1px solid var(--nx-ln); border-radius: 10px; height: auto !important; min-height: 240px; max-height: calc(100vh - 340px); padding: 4px 0; }
+body:not(.login):not(.nx) #p5files .filelist { display: flex; align-items: center; gap: 10px; padding: 7px 14px; border-bottom: 1px solid #1f2937; border-radius: 0; overflow: hidden; color: var(--nx-val); }
+body:not(.login):not(.nx) #p5files .filelist:hover { background: var(--nx-hover) !important; }
+body:not(.login):not(.nx) #p5files .filelist:has(input:checked) { background: #2563eb2e !important; box-shadow: inset 3px 0 0 #2563eb; }
+body:not(.login):not(.nx) #p5files .filelist > input { float: none !important; flex: none; order: 0; }
+body:not(.login):not(.nx) #p5files .filelist > span[title]:not([style*="float"]):not(.fsize) { order: 1; flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: var(--nx-fs) !important; }
+body:not(.login):not(.nx) #p5files .filelist > span.fsize { order: 2; flex: none; width: 150px; text-align: right; color: var(--nx-lbl); font-size: var(--nx-fs-lbl) !important; float: none !important; }
+body:not(.login):not(.nx) #p5files .filelist > span[style*="float"] { order: 3; float: none !important; flex: none; width: 90px; text-align: right; color: var(--nx-lbl); font-size: var(--nx-fs-lbl) !important; }
+body:not(.login):not(.nx) #p5files .filelist .fileIcon1, body:not(.login):not(.nx) #p5files .filelist .fileIcon2, body:not(.login):not(.nx) #p5files .filelist .fileIcon3, body:not(.login):not(.nx) #p5files .filelist .fileIcon4, body:not(.login):not(.nx) #p5files .filelist .fileIcon5, body:not(.login):not(.nx) #p5files .filelist .fileIcon6 { flex: none; width: 18px !important; height: 18px !important; background-size: contain !important; background-repeat: no-repeat !important; float: none !important; display: inline-block; }
+body:not(.login):not(.nx) #p5files .filelist a { color: #93c5fd !important; text-decoration: none; }
+body:not(.login):not(.nx) #p5files > br { display: none; }
+body:not(.login):not(.nx) #p5PublicShare { background: var(--nx-pn2) !important; color: var(--nx-lbl); font-size: var(--nx-fs-lbl) !important; padding: 8px 14px; }
+body:not(.login):not(.nx) #p5toolbarBottom { background: transparent; margin-top: 6px; }
+body:not(.login):not(.nx) #p5toolbarBottom td.style6 { background: transparent !important; color: var(--nx-lbl) !important; font-size: var(--nx-fs-lbl) !important; }
+body:not(.login):not(.nx) #p5files .quotabar, body:not(.login):not(.nx) #p5files [id^=quota] { height: 4px; border-radius: 4px; }body:not(.login):not(.nx) #p5CopyButton { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6'/%3E%3C/svg%3E") !important; }
+body:not(.login):not(.nx) #p5ViewFileButton { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6'/%3E%3C/svg%3E") !important; }
+body:not(.login):not(.nx) #p5DeleteFileButton { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14'/%3E%3C/svg%3E") !important; }
+body:not(.login):not(.nx) #p5FolderUp { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'/%3E%3C/svg%3E") !important; }
+body:not(.login):not(.nx) #p5UploadButton { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 16V4M7 9l5-5 5 5M4 20h16'/%3E%3C/svg%3E") !important; }
+body:not(.login):not(.nx) #p5NewFolderButton { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E") !important; }
+body:not(.login):not(.nx) #p5RenameFileButton { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z'/%3E%3C/svg%3E") !important; }
+body:not(.login):not(.nx) #p5CutButton { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z'/%3E%3C/svg%3E") !important; }
+body:not(.login):not(.nx) #p5PasteButton { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 4h6v3H9zM6 6h12v14H6z'/%3E%3C/svg%3E") !important; }
+body:not(.login):not(.nx) #p5SelectAllButton { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='16' rx='2'/%3E%3Cpath d='M7 9l3 3-3 3M13 15h4'/%3E%3C/svg%3E") !important; }
+body:not(.login):not(.nx) #p5DownloadButton { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4v12M7 11l5 5 5-5M4 20h16'/%3E%3C/svg%3E") !important; }
+
+body:not(.login):not(.nx) .p3eventsTable td.style10 a, body:not(.login):not(.nx) #p16events a { text-decoration: none; }
