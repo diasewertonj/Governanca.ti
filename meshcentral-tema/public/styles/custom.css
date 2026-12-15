@@ -996,3 +996,4 @@ html body #column_l:not(#nx0) #xdevices tr > td:first-child, html body #column_l
 html body #column_l:not(#nx0) #xdevices tr[id^="xv"]:hover > td:first-child { background: #1e293b !important; }
 html body #column_l:not(#nx0) #xdevices { overflow-x: auto !important; scrollbar-color: #334155 transparent; }
 html body #column_l:not(#nx0) #xdevices tr > th:first-child { background: #1e293b !important; }
+html body #column_l:not(#nx0) #xdevices tr > th:first-child::before { content: 'Dispositivo'; display: block; text-align: left; padding-left: 12px; }
