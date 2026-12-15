@@ -878,3 +878,5 @@ body:not(.login):not(.nx) #p5SelectAllButton { background-image: url("data:image
 body:not(.login):not(.nx) #p5DownloadButton { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4v12M7 11l5 5 5-5M4 20h16'/%3E%3C/svg%3E") !important; }
 
 body:not(.login):not(.nx) .p3eventsTable td.style10 a, body:not(.login):not(.nx) #p16events a { text-decoration: none; }
+body.login #logincell div:not(.nx-login-brand):has(+ #loginpanel) { display: none !important; }
+body.login #logincell div:not(.nx-login-brand) > sup { display: none !important; }

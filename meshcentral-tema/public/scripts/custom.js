@@ -39,6 +39,8 @@
     b.innerHTML = '<div class="nx-logo-full">' + LOGO_COMPLETA + '</div><div class="nx-login-t2"></div>';
     b.querySelector('.nx-login-t2').textContent = t2.trim() || 'Acesso remoto';
     cel.insertBefore(b, cel.firstChild);
+    var lp = document.getElementById('loginpanel'), ant = lp && lp.previousElementSibling;
+    if (ant && ant !== b && !ant.classList.contains('nx-login-brand') && (ant.querySelector('sup') || /Nexus/i.test(ant.textContent))) ant.style.setProperty('display', 'none', 'important');
     var f = document.createElement('div'); f.className = 'nx-login-foot'; f.textContent = 'Nexus · Governança de T.I.';
     cel.appendChild(f);
     document.title = document.title.replace(/ - Login$/i, ' · Entrar');
