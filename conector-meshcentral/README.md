@@ -7,6 +7,10 @@ Os alertas, as regras e as telas ficam no Nexus; o MeshCentral só faz o acesso 
 ## O que ele envia
 
 - **Retrato** a cada 5 min: todos os dispositivos com as leituras (disco, antivírus etc.).
+- **Memória e CPU** junto do retrato: o conector pede o uso atual ao agente de cada máquina online
+  (`{ action: 'msg', type: 'cpuinfo', nodeid }`, até 8 ao mesmo tempo, prazo de 15 s; quem não responde segue
+  sem esses valores). Não usa terminal nem comandos na máquina. O Nexus abre "Memória alta" com 3 leituras
+  seguidas acima de 90% e fecha abaixo de 80% (configurável).
 - **Eventos** na hora: agente conectou/desconectou (agrupados em 3 s).
 - **Batida** a cada 60 s: o Nexus roda as regras (tolerâncias vencem mesmo sem evento novo).
   Se o banco tiver `pg_cron`, as regras também rodam sozinhas a cada minuto.

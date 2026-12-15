@@ -9,6 +9,7 @@ import { mensagemDeErro } from '../../services/supabaseDb.ts';
 import { avisar } from '../ui/dialogo.tsx';
 import { TituloSecao } from '../ui/CartaoInfo.tsx';
 import { Dado } from '../ui/Janela.tsx';
+import { BarraUso } from './BarraUso.tsx';
 import { JanelaSilenciar } from './JanelaSilenciar.tsx';
 import type { Asset } from '../../types/index.ts';
 import {
@@ -18,6 +19,7 @@ import {
   rotuloEvento,
   detalheEvento,
   tempoRelativo,
+  usoAtual,
   vigilanciaSugerida,
   type ModoRemoto,
   type Vigilancia,
@@ -44,6 +46,7 @@ export const MonitoramentoAtivo: React.FC<{ asset: Asset }> = ({ asset }) => {
   const eventos = painel.eventos.filter((e) => e.dispositivoId === d.id).slice(0, 8);
   const alertas = painel.alertas.filter((a) => a.dispositivoId === d.id && a.status !== 'fechado');
   const disco = d.discoPct;
+  const uso = usoAtual(d);
   const corDisco = disco == null ? '' : disco >= painel.config.discoAbrePct ? 'bg-red-500' : disco >= painel.config.discoFechaPct ? 'bg-amber-500' : 'bg-emerald-500';
 
   const abrir = (modo: ModoRemoto) => {
@@ -79,7 +82,7 @@ export const MonitoramentoAtivo: React.FC<{ asset: Asset }> = ({ asset }) => {
           {silencio && <span className="selo selo-neutro">Silenciado</span>}
           {alertas.map((a) => (
             <span key={a.id} className={`selo ${a.gravidade === 'critico' ? 'selo-problema' : a.gravidade === 'atencao' ? 'selo-atencao' : 'selo-info'}`}>
-              {a.tipo === 'disco' ? 'Disco' : a.tipo === 'offline' ? 'Offline' : a.tipo === 'antivirus' ? 'Antivírus' : a.tipo === 'windows' ? 'Atualizações' : a.tipo === 'instavel' ? 'Instável' : 'Alerta'}
+              {a.tipo === 'disco' ? 'Disco' : a.tipo === 'memoria' ? 'Memória alta' : a.tipo === 'offline' ? 'Offline' : a.tipo === 'antivirus' ? 'Antivírus' : a.tipo === 'windows' ? 'Atualizações' : a.tipo === 'instavel' ? 'Instável' : 'Alerta'}
             </span>
           ))}
         </span>
@@ -102,6 +105,16 @@ export const MonitoramentoAtivo: React.FC<{ asset: Asset }> = ({ asset }) => {
               </span>
               <span className="w-10 text-right font-medium">{disco}%</span>
             </span>
+          </Dado>
+        )}
+        {uso?.ramPct != null && (
+          <Dado rotulo="Memória em uso" className="col-span-2">
+            <BarraUso pct={uso.ramPct} rotulo="Uso da memória" abre={painel.config.memAbrePct} fecha={painel.config.memFechaPct} />
+          </Dado>
+        )}
+        {uso?.cpuPct != null && (
+          <Dado rotulo="CPU em uso" className="col-span-2">
+            <BarraUso pct={uso.cpuPct} rotulo="Uso da CPU" abre={101} fecha={101} />
           </Dado>
         )}
         {d.ultimaAtualizacaoWindows && <Dado rotulo="Última atualização">{new Date(`${d.ultimaAtualizacaoWindows}T12:00:00`).toLocaleDateString('pt-BR')}</Dado>}

@@ -229,6 +229,47 @@ select harness.rodar('monitoramento', 'MO12 disco: abre com 2 leituras ≥ 90%, 
     perform harness.espera($s$select 1 from public.monitor_alertas where tipo = 'disco' and status = 'fechado'$s$, 1);
   end $x$$q$);
 
+select harness.rodar('monitoramento', 'MO12b memória alta: pico isolado não abre; 3 leituras seguidas ≥ 90% abrem; segue aberto em 85%; fecha abaixo de 80%', 'ok', null, null,
+  $q$do $x$ begin
+    perform harness.mon_cenario();
+    -- pico isolado (a leitura seguinte baixa e zera a contagem)
+    perform harness.mon_snap('node//pc1', '{"memoria_pct": 97, "cpu_pct": 40}');
+    perform harness.mon_snap('node//pc1', '{"memoria_pct": 50}');
+    perform harness.mon_snap('node//pc1', '{"memoria_pct": 96}');
+    perform harness.mon_snap('node//pc1', '{"memoria_pct": 95}');
+    perform harness.espera($s$select 1 from public.monitor_alertas where tipo = 'memoria'$s$, 0);
+    perform harness.espera($s$select 1 from public.monitor_dispositivos where node_id = 'node//pc1' and ram_pct = 95 and cpu_pct = 40$s$, 1);
+    perform harness.mon_snap('node//pc1', '{"memoria_pct": 93}');
+    perform harness.espera($s$select 1 from public.monitor_alertas where tipo = 'memoria' and status = 'aberto' and gravidade = 'atencao'$s$, 1);
+    -- retrato sem leitura de memória não zera nem conta
+    perform harness.mon_snap('node//pc1', '{}');
+    perform harness.espera($s$select 1 from public.monitor_alertas where tipo = 'memoria' and status = 'aberto'$s$, 1);
+    perform harness.mon_snap('node//pc1', '{"memoria_pct": 85}');
+    perform harness.espera($s$select 1 from public.monitor_alertas where tipo = 'memoria' and status = 'aberto'$s$, 1);
+    perform harness.mon_snap('node//pc1', '{"memoria_pct": 70}');
+    perform harness.espera($s$select 1 from public.monitor_alertas where tipo = 'memoria' and status = 'aberto'$s$, 0);
+    perform harness.espera($s$select 1 from public.monitor_alertas where tipo = 'memoria' and status = 'fechado'$s$, 1);
+  end $x$$q$);
+
+select harness.rodar('monitoramento', 'MO12c memória alta: silenciado não abre; leitura velha (agente mudo) não conta', 'ok', null, null,
+  $q$do $x$ declare e text; begin
+    e := harness.mon_cenario();
+    perform harness.mon_disp(e, 'mo-d1', null, true);
+    perform harness.como('00000000-0000-0000-0000-000000000091');
+    set local role authenticated;
+    perform public.monitor_silenciar(null, 'mo-d1', null, now() + interval '1 day', 'Manutenção');
+    reset role;
+    perform set_config('request.jwt.claims', '', true);
+    perform harness.mon_snap('node//mo-d1', '{"memoria_pct": 97}');
+    perform harness.mon_snap('node//mo-d1', '{"memoria_pct": 97}');
+    perform harness.mon_snap('node//mo-d1', '{"memoria_pct": 97}');
+    perform harness.espera($s$select 1 from public.monitor_alertas where tipo = 'memoria'$s$, 0);
+    perform harness.espera($s$select 1 from public.monitor_eventos where dispositivo_id = 'mo-d1' and tipo = 'silenciado' and ignorado$s$, 1);
+    -- leitura com mais de 30 min: fora da regra (sem silêncio, 1 dia depois)
+    perform public.monitor_avaliar(e, now() + interval '2 days');
+    perform harness.espera($s$select 1 from public.monitor_alertas where tipo = 'memoria'$s$, 0);
+  end $x$$q$);
+
 select harness.rodar('monitoramento', 'MO13 antivírus desligado em 2 leituras abre; religou fecha; Windows sem atualização há 60 dias alerta', 'ok', null, null,
   $q$do $x$ begin
     perform harness.mon_cenario();

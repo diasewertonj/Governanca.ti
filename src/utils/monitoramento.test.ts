@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   REGRAS_PADRAO,
+  usoAtual,
   ateDoSilencio,
   capacidadeDisco,
+  corBarraUso,
   daEmpresa,
   dadosDaMaquina,
   descricaoVigilancia,
@@ -174,5 +176,24 @@ describe('menu Monitoramento', () => {
     const recepcao = porLocal(p).find((l) => l.nome === 'Recepção');
     expect(recepcao).toMatchObject({ offline: 3, queda: true });
     expect(porLocal(p)[0].nome).toBe('Recepção');
+  });
+});
+
+describe('uso de memória e CPU', () => {
+  const agora = Date.parse('2026-12-15T12:00:00Z');
+  const lido = (minAtras: number) => new Date(agora - minAtras * 60000).toISOString();
+
+  it('só vale leitura recente de máquina que não está offline', () => {
+    expect(usoAtual({ ramPct: 70, cpuPct: 20, usoLidoEm: lido(5), online: true }, agora)).toEqual({ ramPct: 70, cpuPct: 20 });
+    expect(usoAtual({ ramPct: 70, usoLidoEm: lido(31), online: true }, agora)).toBeNull();
+    expect(usoAtual({ ramPct: 70, usoLidoEm: lido(1), online: false }, agora)).toBeNull();
+    expect(usoAtual({ online: true }, agora)).toBeNull();
+  });
+
+  it('a cor da barra segue os limites da configuração', () => {
+    expect(corBarraUso(95, 90, 80)).toBe('bg-red-500');
+    expect(corBarraUso(85, 90, 80)).toBe('bg-amber-500');
+    expect(corBarraUso(50, 90, 80)).toBe('bg-emerald-500');
+    expect(REGRAS_PADRAO.memAbrePct).toBeGreaterThan(REGRAS_PADRAO.memFechaPct);
   });
 });

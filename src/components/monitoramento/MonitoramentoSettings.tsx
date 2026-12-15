@@ -27,6 +27,9 @@ const CAMPOS: { grupo: string; itens: [CampoNum, string, string, number, number]
     itens: [
       ['discoAbrePct', 'Disco: abre com', '%', 50, 100],
       ['discoFechaPct', 'Disco: fecha abaixo de', '%', 10, 99],
+      ['memAbrePct', 'Memória: abre com', '%', 50, 100],
+      ['memFechaPct', 'Memória: fecha abaixo de', '%', 10, 99],
+      ['memLeiturasSeguidas', 'Memória: leituras seguidas', 'leituras', 1, 10],
       ['leiturasSeguidas', 'Leituras seguidas para abrir', 'leituras', 1, 10],
       ['windowsDias', 'Windows sem atualizar há', 'dias', 1, 365],
       ['expedienteInicio', 'Expediente começa', 'h', 0, 23],
@@ -71,6 +74,9 @@ export const MonitoramentoSettings: React.FC = () => {
       instavelJanelaMin: config.instavelJanelaMin,
       discoAbrePct: config.discoAbrePct,
       discoFechaPct: config.discoFechaPct,
+      memAbrePct: config.memAbrePct,
+      memFechaPct: config.memFechaPct,
+      memLeiturasSeguidas: config.memLeiturasSeguidas,
       leiturasSeguidas: config.leiturasSeguidas,
       windowsDias: config.windowsDias,
       criticoAbreChamado: config.criticoAbreChamado,
@@ -82,6 +88,7 @@ export const MonitoramentoSettings: React.FC = () => {
   const salvar = async (e: React.FormEvent) => {
     e.preventDefault();
     if (url.trim() && !/^https:\/\/[^\s/]+/i.test(url.trim())) return setMsg({ ok: false, texto: 'O endereço precisa começar com https://' });
+    if (regras.memFechaPct >= regras.memAbrePct) return setMsg({ ok: false, texto: 'A memória precisa fechar abaixo do valor que abre.' });
     if (regras.discoFechaPct >= regras.discoAbrePct) return setMsg({ ok: false, texto: 'O disco precisa fechar abaixo do valor que abre.' });
     if (regras.expedienteFim <= regras.expedienteInicio) return setMsg({ ok: false, texto: 'O expediente precisa terminar depois de começar.' });
     if (regras.expedienteDias.length === 0) return setMsg({ ok: false, texto: 'Escolha ao menos um dia de expediente.' });
