@@ -435,3 +435,7 @@ enabled = true
 # 14/12: o conector do MeshCentral não tem login; autentica pela chave da empresa (header x-conector-chave)
 [functions.monitor-receber]
 verify_jwt = false
+
+# cadastro público pelo site: sem login (a função valida tudo)
+[functions.cadastrar-conta]
+verify_jwt = false
