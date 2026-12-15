@@ -8,8 +8,12 @@ import type { Asset } from '../types/index.ts';
 export type Vigilancia = 'sempre_ligado' | 'expediente' | 'pessoal';
 export type GravidadeAlerta = 'critico' | 'atencao' | 'info';
 export type StatusAlerta = 'aberto' | 'fechado' | 'silenciado';
-export type TipoAlerta = 'offline' | 'queda_geral' | 'instavel' | 'sem_contato' | 'disco' | 'memoria' | 'antivirus' | 'windows' | 'sem_ficha' | 'nome_repetido';
+export type TipoAlerta = 'offline' | 'queda_geral' | 'instavel' | 'sem_contato' | 'disco' | 'memoria' | 'antivirus' | 'windows' | 'sem_ficha' | 'nome_repetido' | 'bitlocker' | 'bateria';
 export type ModoRemoto = 'desktop' | 'terminal' | 'arquivos';
+export type TipoEquipamentoMonitor = 'notebook' | 'desktop' | 'servidor' | 'outro';
+export type EstadoBitlocker = 'protegido' | 'desligado' | 'suspenso';
+export type TipoConta = 'entra' | 'dominio' | 'local';
+export type VinculoUsuario = 'responsavel' | 'outro' | 'sem_vinculo';
 
 export interface RegrasMonitor {
   tolSempreMin: number;
@@ -29,6 +33,8 @@ export interface RegrasMonitor {
   memLeiturasSeguidas: number;
   leiturasSeguidas: number;
   windowsDias: number;
+  /** Bateria com saúde abaixo disto (%) abre alerta */
+  bateriaMinPct: number;
   criticoAbreChamado: boolean;
 }
 
@@ -85,6 +91,18 @@ export interface DispositivoMonitor {
   localNome?: string;
   /** Responsável de férias, afastado ou desligado: "sem contato" é ignorado */
   responsavelAusente?: boolean;
+  // Monitoramento ampliado (resumo para a lista; o detalhe vem de FichaMaquina)
+  tipoEquipamento?: TipoEquipamentoMonitor;
+  ligadoDesde?: string;
+  bitlockerEstado?: EstadoBitlocker;
+  atualizacoesPendentes?: number;
+  bateriaSaudePct?: number;
+  bateriaCargaPct?: number;
+  usuarioAtual?: string;
+  usuarioTipo?: TipoConta;
+  usuarioVinculo?: VinculoUsuario;
+  usuarioColaborador?: string;
+  ampliadoEm?: string;
 }
 
 export interface EmpresaMonitor {
@@ -172,6 +190,7 @@ export const REGRAS_PADRAO: RegrasMonitor = {
   memLeiturasSeguidas: 3,
   leiturasSeguidas: 2,
   windowsDias: 45,
+  bateriaMinPct: 60,
   criticoAbreChamado: true,
 };
 
@@ -475,4 +494,118 @@ export function usoAtual(d: Pick<DispositivoMonitor, 'ramPct' | 'cpuPct' | 'usoL
 /** Cor da barra de uso: vermelho acima do limite que abre o alerta, âmbar acima do que fecha */
 export function corBarraUso(pct: number, abre: number, fecha: number): string {
   return pct >= abre ? 'bg-red-500' : pct >= fecha ? 'bg-amber-500' : 'bg-emerald-500';
+}
+
+// --- Monitoramento ampliado (hardware, segurança, usuários, programas, atualizações, bateria) -----------
+
+export interface ParticaoMonitor {
+  unidade: string;
+  rotulo?: string;
+  totalGb: number;
+  usadoGb: number;
+  sistemaArquivos?: string;
+}
+export interface HardwareMonitor {
+  soVersao?: string;
+  arquitetura?: string;
+  ultimoBoot?: string;
+  fuso?: string;
+  tipo?: TipoEquipamentoMonitor;
+  placaMae?: string;
+  bios?: string;
+  biosData?: string;
+  video: string[];
+  monitores: string[];
+  agenteVersao?: string;
+  particoes: ParticaoMonitor[];
+}
+export interface DiscoBitlocker {
+  unidade: string;
+  estado: EstadoBitlocker;
+  pct?: number;
+}
+export interface AntivirusMonitor {
+  nome?: string;
+  ativo?: boolean;
+  atualizado?: boolean;
+}
+export interface UsuarioMonitor {
+  conta: string;
+  atual: boolean;
+  em?: string;
+  tipo?: TipoConta;
+  vinculo?: VinculoUsuario;
+  colaboradorNome?: string;
+}
+export interface ProgramaMonitor {
+  nome: string;
+  versao?: string;
+  editor?: string;
+  instaladoEm?: string;
+}
+export interface FichaMaquina {
+  id: string;
+  ampliadoEm?: string;
+  tipoEquipamento?: TipoEquipamentoMonitor;
+  ligadoDesde?: string;
+  hardware: HardwareMonitor;
+  bitlocker: DiscoBitlocker[];
+  bitlockerEstado?: EstadoBitlocker;
+  antivirus?: AntivirusMonitor;
+  atualizacoes: { pendentes?: number; ultimaInstalada?: string };
+  bateria: { cargaPct?: number; saudePct?: number };
+  usuarios: UsuarioMonitor[];
+  programas: ProgramaMonitor[];
+}
+
+export const ROTULO_TIPO_EQUIPAMENTO: Record<TipoEquipamentoMonitor, string> = { notebook: 'Notebook', desktop: 'Desktop', servidor: 'Servidor', outro: 'Outro' };
+export const ROTULO_BITLOCKER: Record<EstadoBitlocker, string> = { protegido: 'Protegido', desligado: 'Desligado', suspenso: 'Suspenso' };
+export const SELO_BITLOCKER: Record<EstadoBitlocker, string> = { protegido: 'selo-ok', desligado: 'selo-atencao', suspenso: 'selo-info' };
+export const ROTULO_TIPO_CONTA: Record<TipoConta, string> = { entra: 'Entra ID', dominio: 'Domínio', local: 'Local' };
+export const ROTULO_VINCULO: Record<VinculoUsuario, string> = { responsavel: 'É o responsável', outro: 'Não é o responsável', sem_vinculo: 'Sem vínculo' };
+export const SELO_VINCULO: Record<VinculoUsuario, string> = { responsavel: 'selo-ok', outro: 'selo-atencao', sem_vinculo: 'selo-neutro' };
+
+/** BitLocker desligado (suspenso não conta: volta sozinho no próximo boot) */
+export const semBitlocker = (d: Pick<DispositivoMonitor, 'bitlockerEstado'>) => d.bitlockerEstado === 'desligado';
+
+/** Atualização do Windows atrasada: última instalada há mais de `dias` dias (igual à regra do banco) */
+export function atualizacaoAtrasada(d: Pick<DispositivoMonitor, 'ultimaAtualizacaoWindows'>, dias: number, agora: number = Date.now()): boolean {
+  if (!d.ultimaAtualizacaoWindows) return false;
+  const t = new Date(`${d.ultimaAtualizacaoWindows.slice(0, 10)}T12:00:00`).getTime();
+  return Number.isFinite(t) && (agora - t) / 86400000 > dias;
+}
+
+/** Saúde da bateria abaixo do limite configurado */
+export const bateriaFraca = (d: Pick<DispositivoMonitor, 'bateriaSaudePct'>, minimo: number) => d.bateriaSaudePct != null && d.bateriaSaudePct < minimo;
+
+/** "3 d 4 h", "5 h 20 min", "12 min" a partir do último boot */
+export function tempoLigado(ligadoDesde?: string, agora: number = Date.now()): string {
+  if (!ligadoDesde) return '';
+  const t = new Date(ligadoDesde).getTime();
+  if (!Number.isFinite(t) || t > agora) return '';
+  const min = Math.floor((agora - t) / 60000);
+  const d = Math.floor(min / 1440);
+  const h = Math.floor((min % 1440) / 60);
+  if (d > 0) return `${d} d ${h} h`;
+  if (h > 0) return `${h} h ${min % 60} min`;
+  return `${min} min`;
+}
+
+/** "AzureAD\\ana.souza" -> "ana.souza" (para mostrar); sem prefixo devolve como veio */
+export const nomeDaConta = (conta?: string) => (conta ? conta.replace(/^.*\\/, '') : '');
+
+/** Tamanho em GB com 1 casa quando pequeno ("238,5 GB", "1,0 TB") */
+export function tamanhoGb(gb?: number): string {
+  if (gb == null || !Number.isFinite(gb)) return '';
+  if (gb >= 1000) return `${(gb / 1024).toFixed(1).replace('.', ',')} TB`;
+  return `${gb >= 100 ? Math.round(gb) : gb.toFixed(1).replace('.', ',')} GB`;
+}
+
+/** Uma linha de resumo para a coluna "Atualizações" da lista */
+export function resumoAtualizacoes(d: Pick<DispositivoMonitor, 'atualizacoesPendentes' | 'ultimaAtualizacaoWindows'>, dias: number, agora: number = Date.now()) {
+  const atrasada = atualizacaoAtrasada(d, dias, agora);
+  const pend = d.atualizacoesPendentes;
+  if (pend == null && !d.ultimaAtualizacaoWindows) return { texto: '', atrasada: false };
+  const partes = [pend != null ? (pend === 0 ? 'Em dia' : `${pend} pendente${pend > 1 ? 's' : ''}`) : '', atrasada ? `última há +${dias} dias` : ''].filter(Boolean);
+  return { texto: partes.join(' · '), atrasada };
 }

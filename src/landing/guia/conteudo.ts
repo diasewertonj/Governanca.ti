@@ -219,6 +219,15 @@ export const PERFIS: SecaoPerfil[] = [
         ],
       },
       {
+        titulo: 'Ver hardware, segurança e programas de uma máquina',
+        passos: [
+          'No Monitoramento, clique na máquina: o topo mostra nome, situação, fabricante, modelo, série e sistema; as abas trazem Hardware, Segurança (BitLocker e antivírus), Usuários, Programas, Atualizações e Bateria.',
+          'Em Usuários, veja quem está logado agora e os últimos acessos, com o tipo da conta (Entra ID, domínio ou local) e se a pessoa é o responsável da ficha.',
+          'Use os filtros Sem BitLocker, Atualização atrasada e Bateria fraca na lista; os alertas abrem sozinhos, com folga para não oscilar. O limite da bateria fica em Configurar.',
+          'O botão Exportar gera o PDF da ficha completa, o Excel (uma planilha por aba) ou o CSV; na lista, Exportar respeita os filtros da tela. Máquinas novas só mostram as abas depois que o conector atualizado enviar os dados.',
+        ],
+      },
+      {
         titulo: 'Admissão e desligamento',
         passos: [
           'O RH abre o processo; ele aparece em Admissões e desligamentos.',

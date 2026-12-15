@@ -1,5 +1,5 @@
 // Envio para a edge function monitor-receber do Nexus.
-import { emLotes } from './mapear.mjs';
+import { emLotesPorTamanho } from './mapear.mjs';
 
 export function criarEnvio(cfg, log = console) {
   const destino = `${cfg.nexusUrl}/functions/v1/monitor-receber`;
@@ -18,7 +18,7 @@ export function criarEnvio(cfg, log = console) {
     /** Retrato completo (com leituras de disco/antivírus) */
     async retrato(dispositivos) {
       let ultimo = null;
-      for (const lote of emLotes(dispositivos)) ultimo = await postar({ tipo: 'snapshot', dispositivos: lote });
+      for (const lote of emLotesPorTamanho(dispositivos)) ultimo = await postar({ tipo: 'snapshot', dispositivos: lote });
       log.info?.(`retrato: ${dispositivos.length} dispositivos · alertas abertos ${ultimo?.abertos ?? '?'}`);
       return ultimo;
     },

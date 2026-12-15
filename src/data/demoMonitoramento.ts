@@ -4,7 +4,7 @@
  * cheio num desktop, switch em manutenção (silenciado), reinícios ignorados e um sem ficha.
  * Horários relativos ao momento em que a página abre.
  */
-import { REGRAS_PADRAO, type AlertaMonitor, type PainelMonitor } from '../utils/monitoramento.ts';
+import { REGRAS_PADRAO, type AlertaMonitor, type DispositivoMonitor, type FichaMaquina, type PainelMonitor } from '../utils/monitoramento.ts';
 
 /** Na demonstração a empresa ativa é a principal de uma conta com uma gerenciada */
 export const EMPRESA_DEMO = 'emp-demo';
@@ -31,7 +31,7 @@ export function montarDemoMonitor(agora: number = Date.now()): PainelMonitor {
       { ...base, id: 'md-imp', nodeId: 'node//demoImpressora', nome: 'IMP-RECEPCAO', ativoId: 'ug-6', localId: 'loc-recepcao', localNome: 'Recepção', vigilancia: 'expediente', ip: '10.0.0.50', online: false, offlineDesde: ha(7), ultimoContato: ha(7), ultimoEvento: 'desligou' },
       { ...base, id: 'md-rec', nodeId: 'node//demoPcRecepcao', nome: 'PC-RECEPCAO', ativoId: 'ug-11', localId: 'loc-recepcao', localNome: 'Recepção', vigilancia: 'expediente', so: 'Windows 11 Pro', ip: '10.0.1.30', cpu: 'Intel Core i3-12100T', ramGb: 8, discoPct: 48, antivirusOk: true, online: false, offlineDesde: ha(6), ultimoContato: ha(6), ultimoEvento: 'desligou' },
       { ...base, id: 'md-tot', nodeId: 'node//demoTotem', nome: 'TOTEM-01', ativoId: 'ug-12', localId: 'loc-recepcao', localNome: 'Recepção', vigilancia: 'expediente', so: 'Windows 10 IoT', ip: '10.0.1.31', cpu: 'Intel Celeron J4125', ramGb: 4, discoPct: 37, antivirusOk: true, online: false, offlineDesde: ha(6), ultimoContato: ha(6), ultimoEvento: 'desligou' },
-      { ...base, id: 'md-opt', ramPct: 94, cpuPct: 38, usoLidoEm: ha(1), nodeId: 'node//demoOptiplex38', nome: 'PAT-1138', ativoId: 'ast-38', vigilancia: 'pessoal', so: 'Windows 11 Pro 23H2', ip: '10.0.1.88', cpu: 'Intel Core i5-13500T', ramGb: 16, discoPct: 93, antivirusOk: true, ultimaAtualizacaoWindows: ha(60 * 24 * 9).slice(0, 10), online: true, ultimoContato: ha(1) },
+      { ...base, id: 'md-opt', ramPct: 94, cpuPct: 38, usoLidoEm: ha(1), nodeId: 'node//demoOptiplex38', nome: 'PAT-1138', ativoId: 'ast-38', vigilancia: 'pessoal', so: 'Windows 11 Pro 23H2', ip: '10.0.1.88', cpu: 'Intel Core i5-13500T', ramGb: 16, discoPct: 93, antivirusOk: true, ultimaAtualizacaoWindows: ha(60 * 24 * 80).slice(0, 10), online: true, ultimoContato: ha(1) },
       { ...base, id: 'md-opt2', ramPct: 62, cpuPct: 18, usoLidoEm: ha(2), nodeId: 'node//demoOptiplex41', nome: 'PAT-1141', ativoId: 'ast-41', vigilancia: 'pessoal', so: 'Windows 11 Pro 23H2', ip: '10.0.1.91', cpu: 'Intel Core i5-13500T', ramGb: 16, discoPct: 41, antivirusOk: true, online: true, ultimoContato: ha(2) },
       { ...base, id: 'md-nb1', nodeId: 'node//demoNotebook1042', nome: 'PAT-1042', ativoId: 'ast-1', vigilancia: 'pessoal', so: 'Windows 11 Pro 23H2', ip: '10.0.1.42', cpu: 'Intel Core i7-1365U', ramGb: 16, discoPct: 71, antivirusOk: true, ultimaAtualizacaoWindows: ha(60 * 24 * 6).slice(0, 10), online: true, ultimoContato: ha(2), ultimoEvento: 'ligou' },
       { ...base, id: 'md-nb2', nodeId: 'node//demoNotebook1050', nome: 'PAT-1050', ativoId: 'ast-4', vigilancia: 'pessoal', so: 'macOS 14 Sonoma', ip: '192.168.0.14', ramGb: 16, discoPct: 55, online: false, offlineDesde: ha(60 * 26), ultimoContato: ha(60 * 26), ultimoEvento: 'desligou' },
@@ -49,6 +49,9 @@ export function montarDemoMonitor(agora: number = Date.now()): PainelMonitor {
       { id: 'ma-queda', localId: 'loc-recepcao', tipo: 'queda_geral', gravidade: 'atencao', status: 'aberto', titulo: 'Queda geral em Recepção', detalhe: '3 de 3 equipamentos offline', ocorrencias: 1, abertoEm: ha(1) },
       { id: 'ma-disco', dispositivoId: 'md-opt', tipo: 'disco', gravidade: 'atencao', status: 'aberto', titulo: '#PAT-1138 · Desktop Dell OptiPlex 7010 Micro com disco 93%', detalhe: 'Disco com 93% de uso', ocorrencias: 1, abertoEm: ha(120) },
       { id: 'ma-mem', dispositivoId: 'md-opt', tipo: 'memoria', gravidade: 'atencao', status: 'aberto', titulo: '#PAT-1138 · Desktop Dell OptiPlex 7010 Micro com memória em 94%', detalhe: 'Memória com 94% de uso há 4 leituras seguidas', ocorrencias: 1, abertoEm: ha(25) },
+      { id: 'ma-bl', dispositivoId: 'md-opt', tipo: 'bitlocker', gravidade: 'atencao', status: 'aberto', titulo: '#PAT-1138 · Desktop Dell OptiPlex 7010 Micro sem BitLocker', detalhe: 'Criptografia de disco (BitLocker) desligada', ocorrencias: 1, abertoEm: ha(300) },
+      { id: 'ma-win', dispositivoId: 'md-opt', tipo: 'windows', gravidade: 'atencao', status: 'aberto', titulo: '#PAT-1138 · Desktop Dell OptiPlex 7010 Micro sem atualização do Windows', detalhe: 'Última atualização há 80 dias', ocorrencias: 1, abertoEm: ha(240) },
+      { id: 'ma-bat', dispositivoId: 'md-nb1', tipo: 'bateria', gravidade: 'atencao', status: 'aberto', titulo: '#PAT-1042 · Notebook Dell Latitude 7440 com bateria fraca (48%)', detalhe: 'Saúde da bateria em 48% (limite 60%)', ocorrencias: 1, abertoEm: ha(200) },
       { id: 'ma-sw', dispositivoId: 'md-sw', tipo: 'offline', gravidade: 'critico', status: 'silenciado', titulo: '#PAT-2104 · Switch Ubiquiti 24 portas offline', detalhe: 'Em manutenção', ocorrencias: 1, abertoEm: ha(170) },
       { id: 'ma-vis', dispositivoId: 'md-vis', tipo: 'sem_ficha', gravidade: 'info', status: 'aberto', titulo: 'NOTE-VISITANTE sem ficha no Nexus', detalhe: 'Vincule a um equipamento', ocorrencias: 1, abertoEm: ha(60 * 5) },
       { id: 'ma-novo', dispositivoId: 'md-novo', tipo: 'sem_ficha', gravidade: 'info', status: 'aberto', titulo: 'PC-COMPRAS-02 sem ficha no Nexus', detalhe: 'Vincule a um equipamento', ocorrencias: 1, abertoEm: ha(50) },
@@ -76,5 +79,73 @@ export function montarDemoMonitor(agora: number = Date.now()): PainelMonitor {
     silencios: [{ id: 'ms-sw', dispositivoId: 'md-sw', ate: no(20), motivo: 'Manutenção' }],
     ignoradosHoje: 27,
   };
+  // Monitoramento ampliado: bateria fraca, sem BitLocker, usuário Entra ID que não é o responsável, atualizações atrasadas
+  const resumo: Record<string, Partial<DispositivoMonitor>> = {
+    'md-nb1': { tipoEquipamento: 'notebook', ligadoDesde: ha(60 * 30), bitlockerEstado: 'protegido', atualizacoesPendentes: 2, bateriaSaudePct: 48, bateriaCargaPct: 76, usuarioAtual: 'AzureAD\\ana.souza', usuarioTipo: 'entra', usuarioVinculo: 'responsavel', usuarioColaborador: 'Ana Souza', ampliadoEm: ha(2), fabricante: 'Dell Inc.', modelo: 'Latitude 7440', serie: '5JH8K73' },
+    'md-opt': { tipoEquipamento: 'desktop', ligadoDesde: ha(60 * 24 * 21), bitlockerEstado: 'desligado', atualizacoesPendentes: 14, usuarioAtual: 'AzureAD\\bruno.lima', usuarioTipo: 'entra', usuarioVinculo: 'responsavel', usuarioColaborador: 'Bruno Lima', ampliadoEm: ha(1) },
+    'md-opt2': { tipoEquipamento: 'desktop', ligadoDesde: ha(60 * 8), bitlockerEstado: 'protegido', atualizacoesPendentes: 0, ultimaAtualizacaoWindows: ha(60 * 24 * 4).slice(0, 10), usuarioAtual: 'AzureAD\\marina.alves', usuarioTipo: 'entra', usuarioVinculo: 'responsavel', usuarioColaborador: 'Marina Alves', ampliadoEm: ha(2) },
+    'md-nb3': { tipoEquipamento: 'notebook', ligadoDesde: ha(60 * 5), bitlockerEstado: 'suspenso', atualizacoesPendentes: 1, ultimaAtualizacaoWindows: ha(60 * 24 * 12).slice(0, 10), bateriaSaudePct: 82, bateriaCargaPct: 54, usuarioAtual: 'AzureAD\\carlos.mendes', usuarioTipo: 'entra', usuarioVinculo: 'outro', usuarioColaborador: 'Carlos Mendes', ampliadoEm: ha(3) },
+    'md-srv': { tipoEquipamento: 'servidor', bitlockerEstado: 'protegido', atualizacoesPendentes: 0, ultimaAtualizacaoWindows: ha(60 * 24 * 20).slice(0, 10), usuarioAtual: 'CORP\\svc-backup', usuarioTipo: 'dominio', usuarioVinculo: 'sem_vinculo', ampliadoEm: ha(14) },
+    'md-rec': { tipoEquipamento: 'desktop', bitlockerEstado: 'protegido', atualizacoesPendentes: 3, ultimaAtualizacaoWindows: ha(60 * 24 * 10).slice(0, 10), usuarioAtual: 'RECEPCAO\\atendimento', usuarioTipo: 'local', usuarioVinculo: 'sem_vinculo', ampliadoEm: ha(6) },
+    'md-vis': { tipoEquipamento: 'notebook', ligadoDesde: ha(60 * 3), bitlockerEstado: 'desligado', atualizacoesPendentes: 7, bateriaSaudePct: 71, bateriaCargaPct: 33, usuarioAtual: 'NOTE-VISITANTE\\visitante', usuarioTipo: 'local', usuarioVinculo: 'sem_vinculo', ampliadoEm: ha(4) },
+  };
+  montado.dispositivos = montado.dispositivos.map((d) => (resumo[d.id] ? { ...d, ...resumo[d.id] } : d));
   return montado;
+}
+
+const PROGRAMAS_DEMO = [
+  ['Google Chrome', '131.0.6778.86', 'Google LLC', '2026-10-02'],
+  ['Microsoft 365 Apps', '16.0.18025', 'Microsoft Corporation', '2026-03-14'],
+  ['Microsoft Teams', '24295.605', 'Microsoft Corporation', '2026-03-14'],
+  ['Adobe Acrobat Reader', '24.005.20414', 'Adobe Inc.', '2025-11-20'],
+  ['7-Zip', '24.08', 'Igor Pavlov', '2025-09-08'],
+  ['Zoom Workplace', '6.2.5', 'Zoom Video Communications', '2026-06-17'],
+  ['Mozilla Firefox', '133.0', 'Mozilla', '2026-08-01'],
+  ['VLC media player', '3.0.21', 'VideoLAN', '2025-05-30'],
+  ['Windows Defender Antivírus', '4.18.24090', 'Microsoft Corporation', '2026-01-10'],
+  ['MeshAgent', '1.1.0', 'MeshCentral', '2026-01-12'],
+] as const;
+
+/** Ficha completa de exemplo (demonstração): monta as abas a partir do resumo da máquina */
+export function fichaDemo(d: DispositivoMonitor, agora: number = Date.now()): FichaMaquina {
+  const ha = (min: number) => new Date(agora - min * 60000).toISOString();
+  const totalGb = d.discoGb || 476.9;
+  const portatil = d.tipoEquipamento === 'notebook';
+  const usuarios = d.usuarioAtual
+    ? [
+        { conta: d.usuarioAtual, atual: true, tipo: d.usuarioTipo, vinculo: d.usuarioVinculo, colaboradorNome: d.usuarioColaborador },
+        { conta: `${(d.hostname || d.nome).toUpperCase()}\\administrador`, atual: false, em: ha(60 * 24 * 12), tipo: 'local' as const, vinculo: 'sem_vinculo' as const },
+        { conta: 'CORP\\suporte.ti', atual: false, em: ha(60 * 24 * 40), tipo: 'dominio' as const, vinculo: 'sem_vinculo' as const },
+      ]
+    : [];
+  return {
+    id: d.id,
+    ampliadoEm: d.ampliadoEm,
+    tipoEquipamento: d.tipoEquipamento,
+    ligadoDesde: d.ligadoDesde,
+    hardware: {
+      soVersao: d.so ? `${d.so} · build 22631` : undefined,
+      arquitetura: '64 bits',
+      ultimoBoot: d.ligadoDesde,
+      fuso: 'E. South America Standard Time',
+      tipo: d.tipoEquipamento,
+      placaMae: portatil ? 'Dell Inc. 0XYZ12' : 'Dell Inc. 0K1X4D',
+      bios: 'Dell Inc. 1.14.0',
+      biosData: '2025-08-12',
+      video: ['Intel(R) UHD Graphics'],
+      monitores: portatil ? ['Tela integrada'] : ['DEL Dell P2422H', 'DEL Dell P2422H'],
+      agenteVersao: '1.0.5',
+      particoes: [
+        { unidade: 'C:', totalGb, usadoGb: Math.round(totalGb * ((d.discoPct ?? 50) / 100) * 10) / 10, sistemaArquivos: 'NTFS' },
+        { unidade: 'D:', rotulo: 'Dados', totalGb: 931.5, usadoGb: 212.4, sistemaArquivos: 'NTFS' },
+      ],
+    },
+    bitlocker: d.bitlockerEstado ? [{ unidade: 'C:', estado: d.bitlockerEstado, pct: d.bitlockerEstado === 'desligado' ? 0 : 100 }] : [],
+    bitlockerEstado: d.bitlockerEstado,
+    antivirus: d.antivirusOk == null ? undefined : { nome: 'Microsoft Defender', ativo: d.antivirusOk, atualizado: d.antivirusOk },
+    atualizacoes: { pendentes: d.atualizacoesPendentes, ultimaInstalada: d.ultimaAtualizacaoWindows },
+    bateria: { cargaPct: d.bateriaCargaPct, saudePct: d.bateriaSaudePct },
+    usuarios,
+    programas: d.ampliadoEm ? PROGRAMAS_DEMO.map(([nome, versao, editor, instaladoEm]) => ({ nome, versao, editor, instaladoEm })) : [],
+  };
 }
