@@ -87,7 +87,12 @@
     document.querySelectorAll('#p3filterevents option, #p3limitdropdown option').forEach(function (o) {
       var v = OPT[o.text.trim()]; if (!v) { var m = /^Last (\d+)$/.exec(o.text.trim()); if (m) v = '\u00DAltimos ' + m[1]; }
       if (v) o.text = v;
-    });    document.querySelectorAll('#p3events td.style10, #p16events td.style10, #p31events td.style10').forEach(function (td) {
+    });
+    var BTN = { 'Show server configuration': 'Ver configuração do servidor' };
+    document.querySelectorAll('#p6 input[type=button], #p6 button, #p6 a').forEach(function (b) {
+      var k = (b.value || b.textContent || '').trim(); if (BTN[k]) { if (b.tagName === 'INPUT') b.value = BTN[k]; else b.textContent = BTN[k]; }
+    });
+    document.querySelectorAll('#p3events td.style10, #p16events td.style10, #p31events td.style10').forEach(function (td) {
       if (td.getAttribute('data-nx')) return; td.setAttribute('data-nx', '1');
       var n = td.firstChild; if (!n || n.nodeType !== 3) return; var i = n.nodeValue.indexOf(' - '); if (i < 1 || i > 24) return;
       var sp = document.createElement('span'); sp.className = 'nx-ev-t'; sp.textContent = n.nodeValue.slice(0, i);
