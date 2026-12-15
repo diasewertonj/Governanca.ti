@@ -147,14 +147,15 @@
     try { window.close(); } catch (e) { }
     setTimeout(function () { if (nexusUrl) location.href = nexusUrl; else try { g('goBack')(); } catch (e) { } }, 150);
   }
-  function enviarComando(cmd) {
+  function enviarComando(cmd, semEnter) {
+    var fim = semEnter ? '' : '\r';
     var t = g('terminal');
-    if (t && t.sendText && (t.State === 3 || t.state === 3)) { t.sendText(cmd + '\r'); return; }
+    if (t && t.sendText && (t.State === 3 || t.state === 3)) { t.sendText(cmd + fim); return; }
     // sem acesso às variáveis internas: "cola" o comando no terminal (xterm) e aperta Enter
     var ta = document.querySelector('.xterm-helper-textarea');
     if (!ta) { alert('Conecte o terminal antes de usar os comandos rápidos.'); return; }
     try {
-      var dt = new DataTransfer(); dt.setData('text/plain', cmd + '\r');
+      var dt = new DataTransfer(); dt.setData('text/plain', cmd + fim);
       ta.focus(); ta.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
     } catch (e) { alert('Não foi possível enviar o comando.'); }
   }  function abrirPasta(caminho) {
@@ -180,17 +181,48 @@
     mensagem: function () { chamar('deviceToastFunction'); }
   };
 
+  // Comandos rápidos por categoria. [rótulo, comando, editar?] — "editar" cola sem Enter para o técnico trocar o NOME antes.
+  // Windows: compatível com o terminal padrão (cmd); o que é PowerShell vai por "powershell -NoProfile -Command".
+  var PS = function (c) { return 'powershell -NoProfile -Command "' + c + '"'; };
   var CMD_WIN = [
-    ['Espaço em disco', 'Get-PSDrive -PSProvider FileSystem | Select Name,@{n="Usado(GB)";e={[math]::Round($_.Used/1GB,1)}},@{n="Livre(GB)";e={[math]::Round($_.Free/1GB,1)}}'],
-    ['Usuários logados', 'query user'], ['Liberar DNS', 'ipconfig /flushdns'], ['gpupdate /force', 'gpupdate /force'],
-    ['Últimos reinícios', 'Get-WinEvent -FilterHashtable @{LogName="System";Id=6005} -MaxEvents 5 | Select TimeCreated'],
-    ['Configuração de rede', 'ipconfig /all'], ['Reiniciar spooler', 'Restart-Service Spooler']
+    ['Sistema', [
+      ['Resumo do sistema', 'systeminfo | findstr /B /C:"Nome do SO" /C:"OS Name" /C:"Tempo de Inicializa" /C:"System Boot" /C:"Mem" /C:"Total Physical"'],
+      ['Espaço em disco', PS("Get-PSDrive -PSProvider FileSystem | Format-Table Name,@{n='Usado(GB)';e={[math]::Round($_.Used/1GB,1)}},@{n='Livre(GB)';e={[math]::Round($_.Free/1GB,1)}}")],
+      ['Processos que mais usam memória', PS('Get-Process | Sort-Object WS -Descending | Select-Object -First 10 Name,Id,@{n=\'MB\';e={[int]($_.WS/1MB)}} | Format-Table')],
+      ['Últimos reinícios', PS("Get-WinEvent -FilterHashtable @{LogName='System';Id=6005} -MaxEvents 5 | Format-Table TimeCreated")]]],
+    ['Rede', [
+      ['Configuração de rede', 'ipconfig /all'], ['Testar internet', 'ping -n 4 8.8.8.8'], ['Testar DNS', 'nslookup google.com'],
+      ['Liberar DNS', 'ipconfig /flushdns'], ['Portas abertas', 'netstat -ano | findstr LISTENING'], ['Rota até a internet', 'tracert -d -h 15 8.8.8.8']]],
+    ['Usuários', [
+      ['Usuários logados', 'query user'], ['Contas locais', 'net user'], ['Quem sou eu', 'whoami'],
+      ['Grupos locais', 'net localgroup'], ['Detalhes de um usuário', 'net user NOME', true]]],
+    ['Senha', [
+      ['Trocar senha (local)', 'net user NOME *', true], ['Trocar senha (domínio)', 'net user NOME * /domain', true],
+      ['Exigir troca no próximo login', 'net user NOME /logonpasswordchg:yes', true], ['Desbloquear conta', 'net user NOME /active:yes', true]]],
+    ['Manutenção', [
+      ['Atualizar políticas (gpupdate)', 'gpupdate /force'], ['Reiniciar spooler de impressão', 'net stop spooler && net start spooler'],
+      ['Verificar arquivos do sistema', 'sfc /scannow'], ['Reiniciar em 5 min (avisa o usuário)', 'shutdown /r /t 300 /c "Reinício agendado pela T.I. Salve seu trabalho."'],
+      ['Cancelar reinício agendado', 'shutdown /a']]]
   ];
   var CMD_LIN = [
-    ['Espaço em disco', 'df -h'], ['Usuários logados', 'who'], ['Memória', 'free -h'], ['Últimos reinícios', 'last -x reboot | head -5'],
-    ['Configuração de rede', 'ip a'], ['Serviços com falha', 'systemctl --failed']
-  ];
-  var PASTAS_WIN = [['Disco C:', 'C:/'], ['Usuários', 'C:/Users'], ['Temporários', 'C:/Windows/Temp'], ['Arquivos de programas', 'C:/Program Files'], ['Logs do Windows', 'C:/Windows/Logs']];
+    ['Sistema', [
+      ['Resumo do sistema', 'uname -a; head -4 /etc/os-release; uptime'], ['Espaço em disco', 'df -h'], ['Memória', 'free -h'],
+      ['Processos que mais usam memória', 'ps aux --sort=-%mem 2>/dev/null | head -11 || top -b -n1 | head -20'],
+      ['Últimos reinícios', 'last -x reboot 2>/dev/null | head -5 || journalctl --list-boots 2>/dev/null | tail -5']]],
+    ['Rede', [
+      ['Configuração de rede', 'ip -br a 2>/dev/null || hostname -I'], ['Rotas', 'ip route 2>/dev/null || cat /proc/net/route'],
+      ['DNS em uso', 'cat /etc/resolv.conf'], ['Testar internet', 'ping -c 4 8.8.8.8'], ['Testar DNS', 'getent hosts google.com'],
+      ['Portas abertas', 'ss -tulpn 2>/dev/null || netstat -tulpn']]],
+    ['Usuários', [
+      ['Usuários logados', 'who 2>/dev/null || w'], ['Contas de pessoas', "awk -F: '$3>=1000 && $3<65534 {print $1}' /etc/passwd"],
+      ['Últimos logins', 'last -n 10 2>/dev/null'], ['Quem sou eu', 'id'], ['Detalhes de um usuário', 'id NOME', true]]],
+    ['Senha', [
+      ['Trocar senha', 'passwd NOME', true], ['Exigir troca no próximo login', 'passwd -e NOME', true],
+      ['Bloquear conta', 'usermod -L NOME', true], ['Desbloquear conta', 'usermod -U NOME', true]]],
+    ['Serviços', [
+      ['Serviços com falha', 'systemctl --failed 2>/dev/null'], ['Erros recentes do sistema', 'journalctl -p err -n 20 --no-pager 2>/dev/null'],
+      ['Reiniciar um serviço', 'systemctl restart NOME', true], ['Situação de um serviço', 'systemctl status NOME --no-pager', true]]]
+  ];  var PASTAS_WIN = [['Disco C:', 'C:/'], ['Usuários', 'C:/Users'], ['Temporários', 'C:/Windows/Temp'], ['Arquivos de programas', 'C:/Program Files'], ['Logs do Windows', 'C:/Windows/Logs']];
   var PASTAS_LIN = [['Raiz', '/'], ['Pasta pessoal (home)', '/home'], ['Logs', '/var/log'], ['Temporários', '/tmp']];
 
   // ---------- Interface ----------
@@ -216,7 +248,7 @@
     lateral = document.createElement('aside'); lateral.id = 'nx-side';
     document.body.appendChild(lateral);
     lateral.addEventListener('click', function (e) {
-      var s = e.target.closest('[data-cmd]'); if (s) { enviarComando(s.getAttribute('data-cmd')); return; }
+      var s = e.target.closest('[data-cmd]'); if (s) { enviarComando(s.getAttribute('data-cmd'), s.hasAttribute('data-edit')); return; }
       s = e.target.closest('[data-dir]'); if (s) { abrirPasta(s.getAttribute('data-dir')); return; }
       s = e.target.closest('[data-acao]'); if (s && ACOES[s.getAttribute('data-acao')]) ACOES[s.getAttribute('data-acao')]();
     });
@@ -315,7 +347,7 @@
       h += '<h4>Ações rápidas</h4><div class="nx-quick"><span class="nx-perigo" data-acao="reiniciar">Reiniciar</span><span data-acao="bloquear">Bloquear tela</span>' +
         '<span data-acao="tarefas">Gerenciador de tarefas</span><span data-acao="mensagem">Enviar mensagem</span></div>';
     } else if (v === 12) {
-      h += '<h4>Comandos rápidos</h4><div class="nx-quick">' + (win ? CMD_WIN : CMD_LIN).map(function (c) { return '<span data-cmd="' + esc(c[1]) + '">' + esc(c[0]) + '</span>'; }).join('') + '</div>' +
+      h += '<h4>Comandos rápidos</h4><div class="nx-mut nx-dica-cmd">' + (win ? 'Windows (prompt de comando)' : 'Linux') + ' · ✎ = edite o NOME antes de apertar Enter</div>' + (win ? CMD_WIN : CMD_LIN).map(function (g2) { return '<h5>' + esc(g2[0]) + '</h5><div class="nx-quick">' + g2[1].map(function (c) { return '<span data-cmd="' + esc(c[1]) + '"' + (c[2] ? ' data-edit="1" title="Cola sem executar: troque NOME e aperte Enter"' : ' title="' + esc(c[1]) + '"') + '>' + (c[2] ? '✎ ' : '') + esc(c[0]) + '</span>'; }).join('') + '</div>'; }).join('') +
         '<h4>Atenção</h4><div class="nx-aviso">Os comandos rodam direto no equipamento. Para equipamentos sempre ligados, combine uma janela de manutenção antes de reiniciar serviços.</div>';
     } else {
       h += '<h4>Atalhos de pastas</h4><div class="nx-quick">' + (win ? PASTAS_WIN : PASTAS_LIN).map(function (c) { return '<span data-dir="' + esc(c[1]) + '">' + esc(c[0]) + '</span>'; }).join('') + '</div>' +
@@ -352,12 +384,40 @@
     var inp = cx.querySelector('input');
     if (document.activeElement !== inp) inp.value = caminhoDoTexto(ref.textContent);
   }
+  // As três telas ocupam a mesma caixa: do fim do topo/barra do Nexus até o pé da janela (e até o painel
+  // lateral, quando aberto). Dentro dela, a área principal encolhe/cresce até não sobrar rolagem.
+  function ajustarAltura() {
+    var P = document.getElementById('p' + modo); if (!P || !P.offsetParent && getComputedStyle(P).position !== 'fixed') return;
+    var t = 0; ['nx-top', 'nx-bar'].forEach(function (id) { var x = el(id); if (x && x.offsetHeight) t = Math.max(t, x.getBoundingClientRect().bottom); });
+    var dir = document.body.classList.contains('nx-side') ? 260 : 0;
+    var s = P.style;
+    s.setProperty('position', 'fixed', 'important'); s.setProperty('top', Math.round(t) + 'px', 'important'); s.setProperty('left', '0', 'important');
+    s.setProperty('right', dir + 'px', 'important'); s.setProperty('bottom', '0', 'important'); s.setProperty('overflow', 'hidden', 'important');
+    s.setProperty('margin', '0', 'important'); s.setProperty('width', 'auto', 'important'); s.setProperty('height', 'auto', 'important');
+    document.documentElement.style.overflow = 'hidden'; document.body.style.overflow = 'hidden';
+    var id = modo === 11 ? 'deskarea3x' : modo === 12 ? 'termarea3x' : 'p13filetable';
+    var e = document.getElementById(id); if (!e) return;
+    var excesso = P.scrollHeight - P.clientHeight; // >0 = está passando; <0 nunca acontece com scrollHeight, então mede a folga pelo fim do último filho
+    var ultimo = P.lastElementChild, folga = 0;
+    if (excesso <= 0 && ultimo) folga = P.getBoundingClientRect().bottom - ultimo.getBoundingClientRect().bottom;
+    var h = Math.max(150, Math.floor(e.offsetHeight - excesso + (folga > 2 ? folga - 2 : 0)));
+    // célula de tabela não encolhe abaixo do conteúdo (o terminal tem altura fixa de linhas): o conteúdo interno passa a rolar dentro da caixa
+    Array.prototype.forEach.call(e.children, function (c) { c.style.setProperty('max-height', h + 'px', 'important'); c.style.setProperty('overflow', 'auto', 'important'); });
+    e.style.setProperty('overflow', 'hidden', 'important');
+    if (Math.abs(e.offsetHeight - h) > 2) {
+      e.style.setProperty('height', h + 'px', 'important'); e.style.setProperty('max-height', h + 'px', 'important');
+      if (modo === 13) e.style.overflowY = 'auto';
+      clearTimeout(ajustarAltura.t); ajustarAltura.t = setTimeout(function () { window.dispatchEvent(new Event('resize')); }, 60);
+    }
+  }
+  window.addEventListener('resize', function () { clearTimeout(ajustarAltura.r); ajustarAltura.r = setTimeout(function () { try { ajustarAltura(); ajustarAltura(); } catch (e) { } }, 120); });
   function ciclo() {
     try { atualizar(); erroPainel = false; } catch (e) {
       // o painel nunca fica vazio: mostra o minimo e tenta de novo
       if (!erroPainel && lateral) { erroPainel = true; lateral.innerHTML = '<h4>Máquina</h4><div class="nx-vazio">Carregando dados…</div>'; assinatura = ''; }
     }
     try { barraCaminho(); } catch (e) { }
+    try { ajustarAltura(); } catch (e) { }
     traduzirTudo(); var t = el('nx-tempo'); if (t) t.textContent = tempo(Date.now() - inicio);
   }
 
