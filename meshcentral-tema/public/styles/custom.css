@@ -560,3 +560,85 @@ body:not(.login):not(.nx) #p17info2 div > table td:only-child { grid-column: 1 /
 body:not(.login):not(.nx) #p17graph table { background: transparent !important; border: 0 !important; }
 body:not(.login):not(.nx) #p17graph img { width: 40px !important; opacity: .7; }
 body:not(.login):not(.nx) #p17 a { color: #93c5fd; text-decoration: none; }
+
+/* ============ 11. Varredura de todas as paginas: Minha conta, Eventos, Arquivos, Usuarios, Servidor, dialogos ============ */
+/* 11.1 Barras de filtro das paginas (pTable) e linhas auto-style1: escuras */
+body:not(.login):not(.nx) .pTable { height: auto !important; background: var(--nx-pn) !important; border: 1px solid var(--nx-ln); border-radius: 10px; border-collapse: separate; padding: 4px 8px; margin: 6px 0 10px; }
+body:not(.login):not(.nx) .auto-style1, body:not(.login):not(.nx) #pTable .auto-style1 { background: transparent !important; color: var(--nx-tx) !important; padding: 4px 8px; }
+body:not(.login):not(.nx) .pTable td.h1, body:not(.login):not(.nx) .pTable td.h2 { display: none; }
+body:not(.login):not(.nx) .pTable select, body:not(.login):not(.nx) .pTable input[type=button] { margin: 0 6px 0 4px; }
+body:not(.login):not(.nx) .areaHead2, body:not(.login):not(.nx) .areaHead3 { background: var(--nx-pn2) !important; color: var(--nx-mut) !important; }
+body:not(.login):not(.nx) #p31events, body:not(.login):not(.nx) #p16events, body:not(.login):not(.nx) #p3events, body:not(.login):not(.nx) #p4html, body:not(.login):not(.nx) #p5html { color: var(--nx-tx); }
+body:not(.login):not(.nx) #p3 tr[onclick]:hover td, body:not(.login):not(.nx) #p16 tr[onclick]:hover td, body:not(.login):not(.nx) #p31 tr[onclick]:hover td { background: var(--nx-hover); }
+body:not(.login):not(.nx) #p3 td.style10, body:not(.login):not(.nx) #p16 td.style10, body:not(.login):not(.nx) #p31 td.style10, body:not(.login):not(.nx) #p3 td.g1, body:not(.login):not(.nx) #p3 td.g2, body:not(.login):not(.nx) #p16 td.g1, body:not(.login):not(.nx) #p16 td.g2, body:not(.login):not(.nx) #p31 td.g1, body:not(.login):not(.nx) #p31 td.g2 { background: transparent !important; background-image: none !important; color: var(--nx-tx) !important; }
+body:not(.login):not(.nx) #p3 tr[onclick] td, body:not(.login):not(.nx) #p16 tr[onclick] td, body:not(.login):not(.nx) #p31 tr[onclick] td { border-bottom: 1px solid var(--nx-ln); padding: 6px 8px; }
+
+/* 11.2 Minha conta (#p2) e Meu Servidor (#p6): cartoes por secao */
+body:not(.login):not(.nx) #p2info, body:not(.login):not(.nx) #p6info { display: block; }
+body:not(.login):not(.nx) #p2AccountSecurity, body:not(.login):not(.nx) #p2AccountActions, body:not(.login):not(.nx) #p2ServerActions, body:not(.login):not(.nx) #serverStats, body:not(.login):not(.nx) #serverWarningsDiv, body:not(.login):not(.nx) #p2meshes {
+  background: var(--nx-pn); border: 1px solid var(--nx-ln); border-radius: 12px; padding: 12px 16px; margin: 0 0 14px; box-sizing: border-box; overflow: hidden;
+}
+body:not(.login):not(.nx) #p2meshes:empty, body:not(.login):not(.nx) #p2AccountSecurity[style*="display:none"], body:not(.login):not(.nx) #p2AccountSecurity[style*="display: none"] { display: none; }
+body:not(.login):not(.nx) #p2info > strong, body:not(.login):not(.nx) #p6info > strong, body:not(.login):not(.nx) #p2AccountSecurity strong:first-child, body:not(.login):not(.nx) #p2AccountActions > p > strong, body:not(.login):not(.nx) #p2ServerActions > p > strong { font-size: var(--nx-fs) !important; font-weight: 600 !important; color: var(--nx-tx); }
+body:not(.login):not(.nx) #p2AccountSecurity > p, body:not(.login):not(.nx) #p2AccountActions > p:first-child, body:not(.login):not(.nx) #p2ServerActions > p:first-child { margin: 0 0 8px; padding-bottom: 8px; border-bottom: 1px solid var(--nx-ln); }
+body:not(.login):not(.nx) #p2AccountSecurity > div, body:not(.login):not(.nx) #p2ServerActions > div { margin-left: 0 !important; display: flex; flex-wrap: wrap; gap: 8px; }
+body:not(.login):not(.nx) #p2AccountSecurity > div > div, body:not(.login):not(.nx) #p2ServerActions > div > div { display: inline-flex; align-items: center; gap: 4px; }
+body:not(.login):not(.nx) #p2AccountActions .mL, body:not(.login):not(.nx) #p2ServerActions .mL { margin: 0 !important; display: flex; flex-wrap: wrap; gap: 8px; }
+body:not(.login):not(.nx) #p2AccountActions .mL br, body:not(.login):not(.nx) #p2AccountActions br, body:not(.login):not(.nx) #p2AccountSecurity br { display: none; }
+body:not(.login):not(.nx) #p2AccountActions .mL > span, body:not(.login):not(.nx) #p2AccountActions .mL > a, body:not(.login):not(.nx) #p2AccountPassActions { display: contents; }
+body:not(.login):not(.nx) #p2AccountSecurity a, body:not(.login):not(.nx) #p2AccountActions a, body:not(.login):not(.nx) #p2ServerActions a {
+  display: inline-flex; align-items: center; padding: 5px 12px; border-radius: 8px; background: var(--nx-ctl); border: 1px solid var(--nx-ctl-ln);
+  color: var(--nx-tx) !important; font-size: var(--nx-fs-lbl) !important; font-weight: 600; text-decoration: none; cursor: pointer; margin: 0;
+}
+body:not(.login):not(.nx) #p2AccountSecurity a:hover, body:not(.login):not(.nx) #p2AccountActions a:hover, body:not(.login):not(.nx) #p2ServerActions a:hover { background: var(--nx-pri); border-color: var(--nx-pri); color: #fff !important; }
+body:not(.login):not(.nx) #p2AccountActions a[onclick*="DeleteAccount"] { color: #fca5a5 !important; border-color: #7f1d1d; }
+body:not(.login):not(.nx) .p2AccountActions { width: auto; }
+body:not(.login):not(.nx) .p2AccountActions span, body:not(.login):not(.nx) .p2AccountActions span * { color: var(--nx-ok) !important; font-size: var(--nx-fs-lbl) !important; }
+body:not(.login):not(.nx) #p2AccountImageFrame { background: var(--nx-pn); border: 1px solid var(--nx-ln); border-radius: 12px; padding: 10px; margin: 0 0 14px 14px; }
+body:not(.login):not(.nx) #p2AccountImage, body:not(.login):not(.nx) #p2AccountImage2, body:not(.login):not(.nx) #MainUserImageEx { width: 72px !important; height: 72px !important; border-radius: 50%; box-shadow: none; margin: 2px; object-fit: cover; }
+body:not(.login):not(.nx) #p6title #MainMeshImage, body:not(.login):not(.nx) #p6 #MainMeshImage { width: 40px !important; height: 40px !important; opacity: .7; border-radius: 10px; }
+body:not(.login):not(.nx) #p2meshes > div, body:not(.login):not(.nx) #p2meshes div[onmouseover] { border-radius: 10px; }
+body:not(.login):not(.nx) #p2meshes div[onmouseover]:hover { background: var(--nx-hover) !important; }
+body:not(.login):not(.nx) #p2meshes img { max-width: 40px; max-height: 40px; opacity: .8; }
+body:not(.login):not(.nx) .newMeshBtn { color: var(--nx-pri2) !important; }
+body:not(.login):not(.nx) #p2noMeshFound, body:not(.login):not(.nx) #serverStats, body:not(.login):not(.nx) #serverWarnings, body:not(.login):not(.nx) #serverCertWarnings { margin-left: 0; }
+body:not(.login):not(.nx) #p2 .chartViewText, body:not(.login):not(.nx) #p6 .chartViewText { color: var(--nx-lbl); font-size: var(--nx-fs-lbl) !important; }
+body:not(.login):not(.nx) #serverStatsTable table { background: transparent !important; }
+body:not(.login):not(.nx) .serverStateTableCell { background: var(--nx-pn2) !important; border-radius: 8px; border: 1px solid var(--nx-ln); }
+
+/* 11.3 Meus Usuarios, Arquivos, Servidor (trace/console/estatisticas), Registro, Plugins, Usuario (#p30/#p31), grupo de usuarios (#p50-#p52) */
+body:not(.login):not(.nx) #p4 table, body:not(.login):not(.nx) #p5 table, body:not(.login):not(.nx) #p9 table, body:not(.login):not(.nx) #p19 table, body:not(.login):not(.nx) #p30 table, body:not(.login):not(.nx) #p31 table, body:not(.login):not(.nx) #p40 table, body:not(.login):not(.nx) #p41 table, body:not(.login):not(.nx) #p42 table, body:not(.login):not(.nx) #p43 table, body:not(.login):not(.nx) #p50 table, body:not(.login):not(.nx) #p51 table, body:not(.login):not(.nx) #p52 table, body:not(.login):not(.nx) #p60 table {
+  background: transparent !important; color: var(--nx-tx) !important; border-color: var(--nx-ln) !important;
+}
+body:not(.login):not(.nx) #p30 table[style*="background-color"], body:not(.login):not(.nx) #p51 table[style*="background-color"], body:not(.login):not(.nx) #p19 table[style*="background-color"], body:not(.login):not(.nx) #p5 table[style*="background-color"] { background: #111827 !important; border: 1px solid #1f2937 !important; border-radius: 10px; border-collapse: separate !important; border-spacing: 0; overflow: hidden; }
+body:not(.login):not(.nx) #p30 th, body:not(.login):not(.nx) #p51 th, body:not(.login):not(.nx) #p19 th, body:not(.login):not(.nx) #p5 th, body:not(.login):not(.nx) #p4 th { background: #1e293b !important; color: #cbd5e1 !important; padding: 9px 12px !important; text-align: left; }
+body:not(.login):not(.nx) #p30 tr:nth-child(even) td, body:not(.login):not(.nx) #p51 tr:nth-child(even) td { background: #0f172a; }
+body:not(.login):not(.nx) #p30 td, body:not(.login):not(.nx) #p51 td, body:not(.login):not(.nx) #p19 td, body:not(.login):not(.nx) #p5 td, body:not(.login):not(.nx) #p4 td { border-color: var(--nx-ln) !important; padding: 7px 10px; }
+body:not(.login):not(.nx) #p30 a, body:not(.login):not(.nx) #p31 a, body:not(.login):not(.nx) #p4 a, body:not(.login):not(.nx) #p5 a, body:not(.login):not(.nx) #p40 a, body:not(.login):not(.nx) #p41 a, body:not(.login):not(.nx) #p42 a, body:not(.login):not(.nx) #p43 a, body:not(.login):not(.nx) #p50 a, body:not(.login):not(.nx) #p51 a, body:not(.login):not(.nx) #p52 a, body:not(.login):not(.nx) #p60 a, body:not(.login):not(.nx) #p19 a, body:not(.login):not(.nx) #p9 a { color: #93c5fd !important; text-decoration: none; }
+body:not(.login):not(.nx) #p30 a:hover, body:not(.login):not(.nx) #p31 a:hover, body:not(.login):not(.nx) #p4 a:hover, body:not(.login):not(.nx) #p5 a:hover { text-decoration: underline; }
+body:not(.login):not(.nx) #p30html, body:not(.login):not(.nx) #p30html2, body:not(.login):not(.nx) #p30html3 { color: var(--nx-tx); }
+body:not(.login):not(.nx) #p30 img, body:not(.login):not(.nx) #p31 img:not(.hoverButton), body:not(.login):not(.nx) #p4 .userBar img { max-width: 40px; max-height: 40px; }
+body:not(.login):not(.nx) #MainUserImage, body:not(.login):not(.nx) #MainUserImageEx { width: 72px !important; height: 72px !important; border-radius: 50%; opacity: .9; }
+body:not(.login):not(.nx) #p30 input[type=button], body:not(.login):not(.nx) #p4 input[type=button], body:not(.login):not(.nx) #p5 input[type=button] { margin: 3px 6px 3px 0; }
+body:not(.login):not(.nx) #p31 .DevSt, body:not(.login):not(.nx) #p30 .DevSt { background: transparent !important; border: 0 !important; border-bottom: 1px solid var(--nx-ln) !important; border-radius: 0 !important; padding: 0 0 8px !important; }
+body:not(.login):not(.nx) #p4 .bar, body:not(.login):not(.nx) #p4 .sbar, body:not(.login):not(.nx) #p3users .bar, body:not(.login):not(.nx) #p4 #p4users > div { background: var(--nx-pn) !important; color: var(--nx-tx) !important; border: 1px solid var(--nx-ln); border-radius: 10px; }
+body:not(.login):not(.nx) #p4 .bar:hover, body:not(.login):not(.nx) #p4 .sbar:hover { background: var(--nx-hover) !important; border-color: var(--nx-pri); }
+body:not(.login):not(.nx) #p41 textarea, body:not(.login):not(.nx) #p41 input, body:not(.login):not(.nx) #p42 textarea, body:not(.login):not(.nx) #p43 textarea, body:not(.login):not(.nx) #p15 textarea { background: var(--nx-ctl); color: var(--nx-tx); border: 1px solid var(--nx-ctl-ln); border-radius: 8px; }
+body:not(.login):not(.nx) #p43, body:not(.login):not(.nx) #p15 { color: var(--nx-tx); }
+body:not(.login):not(.nx) #consoleTable, body:not(.login):not(.nx) #p41table, body:not(.login):not(.nx) #p5filetable, body:not(.login):not(.nx) #p13filetable { background: var(--nx-pn) !important; border-radius: 10px; }
+body:not(.login):not(.nx) #column_l > div[id^=p] > div[id$=info] { color: var(--nx-tx); }
+body:not(.login):not(.nx) #column_l > div[id^=p] [style*="background-color:white"], body:not(.login):not(.nx) #column_l > div[id^=p] [style*="background-color: white"], body:not(.login):not(.nx) #column_l > div[id^=p] [style*="background:#fff"], body:not(.login):not(.nx) #column_l > div[id^=p] [style*="background-color:#fff"], body:not(.login):not(.nx) #column_l > div[id^=p] [style*="background-color:#F"], body:not(.login):not(.nx) #column_l > div[id^=p] [style*="background-color:#D"], body:not(.login):not(.nx) #column_l > div[id^=p] [style*="background-color:#E"], body:not(.login):not(.nx) #column_l > div[id^=p] [style*="background-color:lightgray"] { background-color: var(--nx-pn) !important; color: var(--nx-tx) !important; }
+body:not(.login):not(.nx) #pluginRestartNotice { background: #78350f !important; color: #fde68a !important; border-radius: 8px; }
+
+/* 11.4 Dialogos (Adicionar agente/usuario, Acoes, Notas...): mesma escala e padrao escuro */
+body:not(.login):not(.nx) #dialog, body:not(.login):not(.nx) #dialog :where(td, th, div, span, label, p, b, i, li, a, input, select, button, textarea, option) { font-size: var(--nx-fs) !important; line-height: var(--nx-lh); font-family: var(--nx-font) !important; }
+body:not(.login):not(.nx) #dialogHeader, body:not(.login):not(.nx) #dialogHeader * { font-size: 14px !important; font-weight: 600 !important; }
+body:not(.login):not(.nx) #dialog .dialogText, body:not(.login):not(.nx) #dialog .dialogTextLog { color: var(--nx-val); }
+body:not(.login):not(.nx) #dialog td:first-child, body:not(.login):not(.nx) #dialog label { color: var(--nx-lbl); font-size: var(--nx-fs-lbl) !important; }
+body:not(.login):not(.nx) #dialog th { background: #1e293b !important; color: #cbd5e1 !important; font-size: var(--nx-fs-th) !important; text-transform: uppercase; letter-spacing: .05em; }
+body:not(.login):not(.nx) #dialog [style*="background-color:#EEE"], body:not(.login):not(.nx) #dialog [style*="background-color:#DDD"], body:not(.login):not(.nx) #dialog [style*="background-color:#eee"], body:not(.login):not(.nx) #dialog [style*="background-color:white"], body:not(.login):not(.nx) #dialog [style*="background-color:#f"], body:not(.login):not(.nx) #dialog [style*="background-color: #f"] { background-color: var(--nx-pn2) !important; color: var(--nx-tx) !important; border-color: var(--nx-ln) !important; }
+body:not(.login):not(.nx) #dialog [style*="color:black"], body:not(.login):not(.nx) #dialog [style*="color: black"] { color: var(--nx-tx) !important; }
+body:not(.login):not(.nx) #dialog textarea, body:not(.login):not(.nx) #dialog input[type=text], body:not(.login):not(.nx) #dialog input[type=password], body:not(.login):not(.nx) #dialog select { background: var(--nx-ctl) !important; color: var(--nx-tx) !important; border: 1px solid var(--nx-ctl-ln) !important; border-radius: 8px; }
+body:not(.login):not(.nx) #dialog img { max-width: 40px; max-height: 40px; }
+body:not(.login):not(.nx) #dialog img[width="128"], body:not(.login):not(.nx) #dialog img[width="180"], body:not(.login):not(.nx) #dialog canvas, body:not(.login):not(.nx) #dialog [id*="qr"] img { max-width: none; max-height: none; }
+body:not(.login):not(.nx) #dialog .tagSpan, body:not(.login):not(.nx) .tagSpan { background: #1e293b !important; color: #cbd5e1 !important; border-radius: 99px; padding: 1px 8px; }
