@@ -193,7 +193,7 @@ export const MonitoramentoView: React.FC<{ abaInicial?: string }> = ({ abaInicia
   );
   const meshDe = (d: DispositivoMonitor) => empresas.find((e) => e.id === d.empresaId)?.meshUrl || config.meshUrl;
   const remoto = (d: DispositivoMonitor, modo: ModoRemoto) => {
-    const url = linkMesh(meshDe(d), d.nodeId, modo);
+    const url = linkMesh(meshDe(d), d.nodeId, modo, window.location.href);
     if (!url) return void avisar({ titulo: 'MeshCentral sem endereço', mensagem: 'O administrador informa o endereço em Monitoramento › Configurar.' });
     window.open(url, '_blank', 'noopener,noreferrer');
   };
