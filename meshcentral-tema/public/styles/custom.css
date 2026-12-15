@@ -1,18 +1,150 @@
-/* Tema Nexus para o MeshCentral (telas de acesso remoto: Area de trabalho, Terminal, Arquivos).
-   Carregado automaticamente pelo MeshCentral (meshcentral-web/public/styles/custom.css).
-   Tudo fica sob body.nx, classe que o custom.js so coloca quando a tela abre em viewmode 11, 12 ou 13. */
+/* Tema Nexus para o MeshCentral.
+   Carregado automaticamente pelo MeshCentral (meshcentral-web/public/styles/custom.css) em TODAS as paginas.
+   Partes: (1) variaveis claro/escuro, (2) login, (3) painel principal, (4) dialogos/modais,
+   (5) telas de acesso remoto (body.nx, so em viewmode 11/12/13). */
 
-body.nx {
-  --nx-bg: #0f172a; --nx-pn: #111827; --nx-ln: #1f2937; --nx-tx: #e5e7eb; --nx-mut: #94a3b8;
-  --nx-pri: #2563eb; --nx-ok: #22c55e; --nx-warn: #f59e0b; --nx-crit: #ef4444;
-  background: var(--nx-bg); color: var(--nx-tx);
+/* ============ 1. Variaveis (claro por padrao; .night = escuro; login e telas remotas sempre escuros) ============ */
+body {
+  --nx-bg: #f1f5f9; --nx-pn: #ffffff; --nx-pn2: #f8fafc; --nx-ln: #e2e8f0; --nx-tx: #0f172a; --nx-mut: #64748b;
+  --nx-pri: #2563eb; --nx-pri2: #1d4ed8; --nx-ok: #16a34a; --nx-warn: #d97706; --nx-crit: #dc2626;
+  --nx-ctl: #ffffff; --nx-ctl-ln: #cbd5e1; --nx-hover: #eff6ff; --nx-sel: #dbeafe;
   font-family: system-ui, "Segoe UI", Arial, sans-serif;
 }
-body.nx #container { background: var(--nx-bg); width: auto; min-width: 0; max-width: none; margin: 0; }
-body.nx #column_l { background: var(--nx-bg); color: var(--nx-tx); padding: 0; }
-body.nx.nx-side #container { margin-right: 270px; }
+body.night, body.login, body.nx {
+  --nx-bg: #0f172a; --nx-pn: #111827; --nx-pn2: #0b1220; --nx-ln: #1f2937; --nx-tx: #e5e7eb; --nx-mut: #94a3b8;
+  --nx-pri: #2563eb; --nx-pri2: #3b82f6; --nx-ok: #22c55e; --nx-warn: #f59e0b; --nx-crit: #ef4444;
+  --nx-ctl: #1e293b; --nx-ctl-ln: #334155; --nx-hover: #1e293b; --nx-sel: #1e3a8a;
+}
 
-/* Topo escuro com maquina/status */
+/* Barras de rolagem */
+body ::-webkit-scrollbar { width: 10px; height: 10px; }
+body ::-webkit-scrollbar-track { background: transparent; }
+body ::-webkit-scrollbar-thumb { background: var(--nx-ctl-ln); border-radius: 8px; border: 2px solid transparent; background-clip: padding-box; }
+body ::-webkit-scrollbar-thumb:hover { background: var(--nx-mut); background-clip: padding-box; border: 2px solid transparent; }
+body { scrollbar-color: var(--nx-ctl-ln) transparent; scrollbar-width: thin; }
+
+/* ============ 2. Login ============ */
+body.login { background: radial-gradient(1200px 600px at 20% -10%, #1e3a8a55, transparent), var(--nx-bg) !important; color: var(--nx-tx); }
+body.login #backgroundImage { display: none; }
+body.login #logincell { text-align: center; }
+body.login #logincell > img#loginPicture:not([src]) { display: none; }
+body.login #logincell > div:first-of-type,
+body.login #logincell > img + div {
+  font: 700 26px/1.2 system-ui, "Segoe UI", Arial, sans-serif !important; color: var(--nx-tx) !important; text-shadow: none !important; padding-bottom: 4px !important;
+}
+.nx-login-brand { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-bottom: 6px; }
+.nx-login-brand .nx-logo-lg { width: 64px; height: 64px; border-radius: 18px; background: var(--nx-pri); color: #fff; font: 800 32px/64px system-ui, sans-serif; box-shadow: 0 10px 30px #2563eb55; }
+.nx-login-brand small { color: var(--nx-mut); font-size: 13px; letter-spacing: .04em; }
+body.login #loginpanel {
+  background: var(--nx-pn) !important; border: 1px solid var(--nx-ln); border-radius: 16px; padding: 22px !important;
+  box-shadow: 0 20px 50px #0008 !important; color: var(--nx-tx) !important; min-width: 320px;
+}
+body.login #loginpanel input[type=text], body.login #loginpanel input[type=password], body.login #loginpanel input[type=email], body.login #loginpanel input:not([type]),
+body.login #loginpanel select, body.login #showPassHintLink {
+  width: 100% !important; background: var(--nx-ctl) !important; color: var(--nx-tx) !important; border: 1px solid var(--nx-ctl-ln) !important;
+  border-radius: 10px !important; padding: 11px 12px !important; font-size: 14px; box-sizing: border-box; outline: none;
+}
+body.login #loginpanel input:focus { border-color: var(--nx-pri) !important; box-shadow: 0 0 0 3px #2563eb44; }
+body.login #loginpanel input[type=button], body.login #loginpanel input[type=submit], body.login #loginButton {
+  width: 100% !important; background: var(--nx-pri) !important; color: #fff !important; border: 0 !important; border-radius: 10px !important;
+  padding: 11px !important; font-weight: 700; font-size: 14px; cursor: pointer; margin-top: 4px;
+}
+body.login #loginpanel input[type=button]:hover { background: var(--nx-pri2) !important; }
+body.login #loginpanel td { padding: 4px 0; }
+body.login #loginpanel a, body.login a { color: #93c5fd; }
+body.login #loginpanel hr { border: 0; border-top: 1px solid var(--nx-ln); margin: 14px 0; }
+body.login #message1 { color: #fca5a5; }
+body.login #welcomeText, body.login #flink, body.login #flink a { color: var(--nx-mut) !important; }
+body.login #footer { background: transparent; }
+.nx-login-foot { margin-top: 18px; text-align: center; color: var(--nx-mut); font-size: 12px; }
+
+/* ============ 3. Painel principal ============ */
+body { background: var(--nx-bg); color: var(--nx-tx); }
+body:not(.login) #container { background: var(--nx-bg); border-color: var(--nx-ln); }
+body:not(.login) #column_l { background: var(--nx-bg); color: var(--nx-tx); }
+body:not(.login) #masthead { background: var(--nx-pn) !important; border-bottom: 1px solid var(--nx-ln); color: var(--nx-tx); }
+body:not(.login) #masthead .title, body:not(.login) #masthead .title2 { color: var(--nx-tx); }
+body:not(.login) #topbar { background: var(--nx-pn); border-bottom: 1px solid var(--nx-ln); }
+body:not(.login) #topbar .style3, body:not(.login) .style3, body:not(.login) .style3x {
+  background: transparent; color: var(--nx-mut); font-weight: 600; border-radius: 8px 8px 0 0; transition: background .15s;
+}
+body:not(.login) .style3x:hover { background: var(--nx-hover); color: var(--nx-tx); }
+body:not(.login) .style3sel, body:not(.login) .style3x.fullselect { background: var(--nx-pri); color: #fff; border-radius: 8px 8px 0 0; }
+body:not(.login) .style3x.semiselect { background: var(--nx-sel); color: var(--nx-tx); }
+body:not(.login) .style2 { background: var(--nx-pn2); color: var(--nx-tx); }
+body:not(.login) .style6 { background: var(--nx-pn); color: var(--nx-tx); border-radius: 6px; }
+body:not(.login) #footer { background: var(--nx-pn); color: var(--nx-mut); border-top: 1px solid var(--nx-ln); }
+body:not(.login) #footer a { color: var(--nx-mut); }
+body a { color: var(--nx-pri2); }
+body:not(.login) h1, body:not(.login) h2, body:not(.login) h3 { color: var(--nx-tx); font-family: inherit; }
+
+/* Botoes, campos e tabelas (todas as telas, exceto login e remoto que tem regras proprias) */
+body:not(.login):not(.nx) input[type=button], body:not(.login):not(.nx) input[type=submit], body:not(.login):not(.nx) button,
+body:not(.login):not(.nx) .lbbutton {
+  background: var(--nx-ctl); color: var(--nx-tx); border: 1px solid var(--nx-ctl-ln); border-radius: 8px; padding: 5px 11px;
+  font: 600 12px system-ui, "Segoe UI", Arial, sans-serif; cursor: pointer; transition: background .12s, border-color .12s;
+}
+body:not(.login):not(.nx) input[type=button]:hover, body:not(.login):not(.nx) button:hover { background: var(--nx-hover); border-color: var(--nx-pri); }
+body:not(.login):not(.nx) input[type=button]:disabled, body:not(.login):not(.nx) button:disabled { opacity: .45; cursor: default; }
+body:not(.login):not(.nx) input[type=text], body:not(.login):not(.nx) input[type=password], body:not(.login):not(.nx) input[type=number],
+body:not(.login):not(.nx) input[type=email], body:not(.login):not(.nx) input:not([type]), body:not(.login):not(.nx) select, body:not(.login):not(.nx) textarea {
+  background: var(--nx-ctl); color: var(--nx-tx); border: 1px solid var(--nx-ctl-ln); border-radius: 8px; padding: 5px 9px; font-size: 13px; font-family: inherit;
+}
+body:not(.login) input:focus, body:not(.login) select:focus, body:not(.login) textarea:focus { outline: none; border-color: var(--nx-pri); box-shadow: 0 0 0 3px #2563eb33; }
+body:not(.login) table { color: var(--nx-tx); }
+body:not(.login) #xdevices th, body:not(.login) th { background: var(--nx-pn2); color: var(--nx-mut); border-color: var(--nx-ln); }
+body:not(.login) td { border-color: var(--nx-ln); }
+body:not(.login) hr { border: 0; border-top: 1px solid var(--nx-ln); }
+body:not(.login) .areaHead, body:not(.login) .areaFoot { background: var(--nx-pn2); color: var(--nx-mut); border-color: var(--nx-ln); }
+body:not(.login) #deskarea0 { background: var(--nx-bg); }
+/* Linhas da lista de dispositivos (modo lista e quadros) */
+body:not(.login) .DevSt, body:not(.login) .bar, body:not(.login) .sbar { border-radius: 8px; }
+body:not(.login) .e2, body:not(.login) .e2t, body:not(.login) .e2s { background: var(--nx-pn); color: var(--nx-tx); border-color: var(--nx-ln); }
+body:not(.login) .g1, body:not(.login) .g2 { background: var(--nx-pn); color: var(--nx-tx); }
+body:not(.login) .g1:hover, body:not(.login) .g2:hover, body:not(.login) .g1s, body:not(.login) .g2s { background: var(--nx-hover); }
+body:not(.login) .h1, body:not(.login) .h2 { background: var(--nx-pn2); color: var(--nx-tx); border-color: var(--nx-ln); }
+body:not(.login) .filelist:hover { background: var(--nx-hover); }
+body:not(.login) #pTable, body:not(.login) #consoleTable { background: var(--nx-pn); color: var(--nx-tx); }
+body:not(.login) .notifiyBox { background: var(--nx-pn); color: var(--nx-tx); border: 1px solid var(--nx-ln); border-radius: 10px; }
+/* Menus de contexto */
+.contextMenu { background: var(--nx-pn) !important; color: var(--nx-tx) !important; border: 1px solid var(--nx-ctl-ln) !important; border-radius: 10px !important; box-shadow: 0 10px 30px #0006 !important; overflow: hidden; }
+.contextMenu .cmtext { padding: 6px 14px; color: var(--nx-tx); }
+.contextMenu .cmtext:hover { background: var(--nx-pri); color: #fff; }
+.contextMenu hr { margin: 3px 0; }
+
+/* ============ 4. Dialogos / modais (inclui "Acao do dispositivo") ============ */
+#dialog { background: var(--nx-pn) !important; color: var(--nx-tx) !important; border: 1px solid var(--nx-ln); border-radius: 14px !important; box-shadow: 0 25px 70px #000a !important; font-family: system-ui, "Segoe UI", Arial, sans-serif !important; overflow: hidden; }
+#dialogHeader { background: var(--nx-pn2) !important; color: var(--nx-tx) !important; border-bottom: 1px solid var(--nx-ln); border-radius: 0 !important; margin-bottom: 8px !important; padding: 4px 6px; font-weight: 700; }
+#dialogBody { color: var(--nx-tx); }
+#dialog .dialogText, #dialog .dialogTextLog { color: var(--nx-tx); }
+#dialog input[type=button], #dialog input[type=submit], #dialog button {
+  background: var(--nx-ctl); color: var(--nx-tx); border: 1px solid var(--nx-ctl-ln); border-radius: 8px; padding: 6px 13px; font: 600 12px system-ui, "Segoe UI", Arial, sans-serif; cursor: pointer;
+}
+#dialog input[type=button]:hover, #dialog button:hover { background: var(--nx-hover); border-color: var(--nx-pri); }
+#dialog input[type=button][id$="ok"], #dialog input[type=button][value="OK"], #dialog input[type=button][value="Ok"], #dialog input[type=button][value="Sim"], #dialog input[type=button][value="Yes"],
+#dialog #idx_dlgOkButton { background: var(--nx-pri); border-color: var(--nx-pri); color: #fff; }
+#dialog input[type=text], #dialog input[type=password], #dialog input[type=number], #dialog select, #dialog textarea {
+  background: var(--nx-ctl); color: var(--nx-tx); border: 1px solid var(--nx-ctl-ln); border-radius: 8px; padding: 6px 9px; font-family: inherit;
+}
+#dialog select option { background: var(--nx-pn); color: var(--nx-tx); }
+#dialog a { color: var(--nx-pri2); }
+#dialog hr { border-color: var(--nx-ln); }
+#dialog table, #dialog td, #dialog label { color: var(--nx-tx); }
+#dialog .tabcontent { background: transparent; border-color: var(--nx-ln); }
+#dialog .tablinks { background: var(--nx-ctl); color: var(--nx-mut); border-radius: 8px 8px 0 0; }
+#dialog .tablinks.active { background: var(--nx-pri); color: #fff; }
+/* "Acao do dispositivo": linhas de opcao viram botoes */
+#dialog .deviceActionOption, #dialog [id^="d2"] .mL { border-radius: 8px; }
+
+/* ============ 5. Telas de acesso remoto (body.nx = viewmode 11/12/13) ============ */
+body.nx {
+  background: var(--nx-bg); color: var(--nx-tx); font-family: system-ui, "Segoe UI", Arial, sans-serif; overflow-x: hidden;
+}
+body.nx #container { background: var(--nx-bg); width: auto; min-width: 0; max-width: none; margin: 0; border: 0; }
+body.nx #column_l { background: var(--nx-bg); color: var(--nx-tx); padding: 0; }
+body.nx.nx-side #container { margin-right: 260px; }
+
+/* Topo */
 #nx-top { display: none; }
 body.nx #nx-top {
   display: flex; align-items: center; gap: 12px; padding: 10px 14px; box-sizing: border-box;
@@ -26,19 +158,34 @@ body.nx #nx-top {
 #nx-top .nx-dot.on { background: var(--nx-ok); }
 #nx-top .nx-tabs { display: flex; gap: 4px; margin-left: 18px; }
 #nx-top .nx-tabs a { padding: 6px 12px; border-radius: 7px; color: var(--nx-mut); font-weight: 600; font-size: 13px; text-decoration: none; cursor: pointer; }
+#nx-top .nx-tabs a:hover { color: var(--nx-tx); }
 #nx-top .nx-tabs a.on { background: #1e293b; color: #fff; }
-#nx-top .nx-sp { flex: 1; }
+#nx-top .nx-sp, #nx-bar .nx-sp { flex: 1; }
 .nx-b, body.nx input[type=button], body.nx input[type=submit], body.nx button {
   background: #1e293b; border: 1px solid #334155; color: var(--nx-tx); border-radius: 7px;
-  padding: 5px 10px; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; font-family: inherit;
+  padding: 6px 10px; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; font-family: inherit;
 }
 .nx-b:hover, body.nx input[type=button]:hover { background: #26354d; }
-body.nx input[type=button]:disabled { opacity: .45; cursor: default; }
+body.nx input[type=button]:disabled, .nx-b:disabled { opacity: .45; cursor: default; }
 .nx-b.nx-r { background: transparent; border-color: #7f1d1d; color: #fca5a5; }
-.nx-b.nx-p { background: var(--nx-pri); border-color: var(--nx-pri); }
+.nx-b.nx-r:hover { background: #7f1d1d44; }
+.nx-b.nx-p, .nx-b.nx-on { background: var(--nx-pri); border-color: var(--nx-pri); color: #fff; }
+.nx-b.nx-p:hover { background: var(--nx-pri2); }
 
-/* Barras de ferramentas do MeshCentral */
-body.nx .areaHead, body.nx .areaFoot { background: #0b1220; color: var(--nx-mut); border-bottom: 1px solid var(--nx-ln); padding: 8px 14px; box-sizing: border-box; }
+/* Barra de ferramentas (area de trabalho) */
+#nx-bar { display: none; }
+body.nx.nx-desk #nx-bar {
+  display: flex; align-items: center; gap: 6px; padding: 8px 14px; background: #0b1220; border-bottom: 1px solid var(--nx-ln);
+  color: var(--nx-mut); font-size: 12px; flex-wrap: wrap;
+}
+#nx-bar .nx-sep { width: 1px; height: 20px; background: #334155; margin: 0 4px; }
+#nx-bar select, #nx-bar .nx-sel { background: #1e293b; border: 1px solid #334155; color: var(--nx-tx); border-radius: 7px; padding: 5px 8px; font-size: 12px; }
+#nx-bar #DeskMonitorSelectionSpan { display: inline-flex !important; align-items: center; gap: 4px; }
+body.nx.nx-desk #deskarea1, body.nx.nx-desk #deskarea4 { display: none !important; }
+body.nx.nx-desk #p11title { display: none; }
+
+/* Barras nativas (terminal e arquivos) */
+body.nx .areaHead, body.nx .areaFoot { background: #0b1220; color: var(--nx-mut); border-bottom: 1px solid var(--nx-ln); padding: 8px 14px; box-sizing: border-box; height: auto; }
 body.nx .areaFoot { border-top: 1px solid var(--nx-ln); border-bottom: 0; }
 body.nx select, body.nx input[type=text] { background: #1e293b; border: 1px solid #334155; color: var(--nx-tx); border-radius: 7px; padding: 4px 8px; font-size: 12px; }
 body.nx #p11title, body.nx #p12title, body.nx #p13title { display: none; }
@@ -50,19 +197,25 @@ body.nx #p13 table, body.nx #p13 td, body.nx #p13 th { color: var(--nx-tx); bord
 body.nx #p13 a { color: #93c5fd; }
 body.nx #p13 tr:hover td { background: #1e293b88; }
 
-/* Painel lateral */
+/* Painel lateral (260px, recolhivel) */
 #nx-side { display: none; }
 body.nx.nx-side #nx-side {
-  display: block; position: fixed; top: 0; right: 0; bottom: 0; width: 270px; box-sizing: border-box; overflow-y: auto;
+  display: block; position: fixed; top: 0; right: 0; bottom: 0; width: 260px; box-sizing: border-box; overflow-y: auto;
   background: var(--nx-pn); border-left: 1px solid var(--nx-ln); color: var(--nx-tx); padding: 14px; font-size: 13px; z-index: 40;
 }
-body.nx.nx-side #nx-top { margin-right: 270px; }
-#nx-side h4 { margin: 14px 0 8px; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--nx-mut); }
+body.nx.nx-side #nx-top { margin-right: 260px; }
+#nx-side h4 { margin: 16px 0 8px; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--nx-mut); }
 #nx-side h4:first-child { margin-top: 0; }
 #nx-side .nx-kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; word-break: break-word; }
 #nx-side .nx-kv span { color: var(--nx-mut); }
+#nx-side .nx-mbar { height: 6px; background: #1e293b; border-radius: 9px; overflow: hidden; margin: 3px 0 10px; }
+#nx-side .nx-mbar i { display: block; height: 100%; background: var(--nx-ok); }
+#nx-side .nx-mbar i.w { background: var(--nx-warn); }
+#nx-side .nx-mbar i.c { background: var(--nx-crit); }
 #nx-side .nx-quick { display: flex; gap: 6px; flex-wrap: wrap; }
 #nx-side .nx-quick span { background: #1e293b; border: 1px solid #334155; border-radius: 99px; padding: 4px 9px; font-size: 12px; cursor: pointer; }
 #nx-side .nx-quick span:hover { background: #26354d; }
+#nx-side .nx-quick span.nx-perigo { border-color: #7f1d1d; color: #fca5a5; }
 #nx-side .nx-aviso { font-size: 12px; color: #fcd34d; }
 #nx-side .nx-mut { color: var(--nx-mut); font-size: 12px; line-height: 1.8; }
+#nx-side .nx-vazio { color: var(--nx-mut); font-size: 12px; }
