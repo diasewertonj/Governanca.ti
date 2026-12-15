@@ -1,0 +1,68 @@
+/* Tema Nexus para o MeshCentral (telas de acesso remoto: Area de trabalho, Terminal, Arquivos).
+   Carregado automaticamente pelo MeshCentral (meshcentral-web/public/styles/custom.css).
+   Tudo fica sob body.nx, classe que o custom.js so coloca quando a tela abre em viewmode 11, 12 ou 13. */
+
+body.nx {
+  --nx-bg: #0f172a; --nx-pn: #111827; --nx-ln: #1f2937; --nx-tx: #e5e7eb; --nx-mut: #94a3b8;
+  --nx-pri: #2563eb; --nx-ok: #22c55e; --nx-warn: #f59e0b; --nx-crit: #ef4444;
+  background: var(--nx-bg); color: var(--nx-tx);
+  font-family: system-ui, "Segoe UI", Arial, sans-serif;
+}
+body.nx #container { background: var(--nx-bg); width: auto; min-width: 0; max-width: none; margin: 0; }
+body.nx #column_l { background: var(--nx-bg); color: var(--nx-tx); padding: 0; }
+body.nx.nx-side #container { margin-right: 270px; }
+
+/* Topo escuro com maquina/status */
+#nx-top { display: none; }
+body.nx #nx-top {
+  display: flex; align-items: center; gap: 12px; padding: 10px 14px; box-sizing: border-box;
+  background: var(--nx-pn); color: var(--nx-tx); border-bottom: 1px solid var(--nx-ln);
+  position: relative; z-index: 50; font-size: 14px;
+}
+#nx-top .nx-logo { width: 26px; height: 26px; border-radius: 7px; background: var(--nx-pri); display: grid; place-items: center; font-weight: 800; color: #fff; font-size: 13px; flex: none; }
+#nx-top .nx-maq b { display: block; font-size: 14px; }
+#nx-top .nx-maq span { font-size: 12px; color: var(--nx-mut); }
+#nx-top .nx-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--nx-mut); margin-right: 5px; }
+#nx-top .nx-dot.on { background: var(--nx-ok); }
+#nx-top .nx-tabs { display: flex; gap: 4px; margin-left: 18px; }
+#nx-top .nx-tabs a { padding: 6px 12px; border-radius: 7px; color: var(--nx-mut); font-weight: 600; font-size: 13px; text-decoration: none; cursor: pointer; }
+#nx-top .nx-tabs a.on { background: #1e293b; color: #fff; }
+#nx-top .nx-sp { flex: 1; }
+.nx-b, body.nx input[type=button], body.nx input[type=submit], body.nx button {
+  background: #1e293b; border: 1px solid #334155; color: var(--nx-tx); border-radius: 7px;
+  padding: 5px 10px; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; font-family: inherit;
+}
+.nx-b:hover, body.nx input[type=button]:hover { background: #26354d; }
+body.nx input[type=button]:disabled { opacity: .45; cursor: default; }
+.nx-b.nx-r { background: transparent; border-color: #7f1d1d; color: #fca5a5; }
+.nx-b.nx-p { background: var(--nx-pri); border-color: var(--nx-pri); }
+
+/* Barras de ferramentas do MeshCentral */
+body.nx .areaHead, body.nx .areaFoot { background: #0b1220; color: var(--nx-mut); border-bottom: 1px solid var(--nx-ln); padding: 8px 14px; box-sizing: border-box; }
+body.nx .areaFoot { border-top: 1px solid var(--nx-ln); border-bottom: 0; }
+body.nx select, body.nx input[type=text] { background: #1e293b; border: 1px solid #334155; color: var(--nx-tx); border-radius: 7px; padding: 4px 8px; font-size: 12px; }
+body.nx #p11title, body.nx #p12title, body.nx #p13title { display: none; }
+body.nx #p11warning, body.nx #p12warning, body.nx #p11warning2, body.nx #p12warning2 { background: #3b2a06; color: #fcd34d; border-radius: 0; }
+
+/* Terminal e arquivos */
+body.nx #p12, body.nx #p13 { background: var(--nx-bg); }
+body.nx #p13 table, body.nx #p13 td, body.nx #p13 th { color: var(--nx-tx); border-color: var(--nx-ln); }
+body.nx #p13 a { color: #93c5fd; }
+body.nx #p13 tr:hover td { background: #1e293b88; }
+
+/* Painel lateral */
+#nx-side { display: none; }
+body.nx.nx-side #nx-side {
+  display: block; position: fixed; top: 0; right: 0; bottom: 0; width: 270px; box-sizing: border-box; overflow-y: auto;
+  background: var(--nx-pn); border-left: 1px solid var(--nx-ln); color: var(--nx-tx); padding: 14px; font-size: 13px; z-index: 40;
+}
+body.nx.nx-side #nx-top { margin-right: 270px; }
+#nx-side h4 { margin: 14px 0 8px; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--nx-mut); }
+#nx-side h4:first-child { margin-top: 0; }
+#nx-side .nx-kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; word-break: break-word; }
+#nx-side .nx-kv span { color: var(--nx-mut); }
+#nx-side .nx-quick { display: flex; gap: 6px; flex-wrap: wrap; }
+#nx-side .nx-quick span { background: #1e293b; border: 1px solid #334155; border-radius: 99px; padding: 4px 9px; font-size: 12px; cursor: pointer; }
+#nx-side .nx-quick span:hover { background: #26354d; }
+#nx-side .nx-aviso { font-size: 12px; color: #fcd34d; }
+#nx-side .nx-mut { color: var(--nx-mut); font-size: 12px; line-height: 1.8; }

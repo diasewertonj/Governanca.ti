@@ -52,6 +52,8 @@ describe('links do MeshCentral', () => {
   it('abre o dispositivo no modo pedido, sem os menus', () => {
     expect(linkMesh('https://mesh.exemplo.com.br/', 'node//AbC$d@1', 'desktop')).toBe('https://mesh.exemplo.com.br/?gotonode=AbC$d@1&viewmode=11&hide=31');
     expect(linkMesh('https://mesh.exemplo.com.br', 'node//x', 'terminal')).toContain('viewmode=12');
+    expect(linkMesh('https://mesh.exemplo.com.br', 'node//x', 'desktop', 'https://app.exemplo.com.br/x?a=1')).toContain('&nexus=https%3A%2F%2Fapp.exemplo.com.br%2Fx%3Fa%3D1');
+    expect(linkMesh('https://mesh.exemplo.com.br', 'node//x', 'desktop', 'javascript:alert(1)')).not.toContain('nexus=');
     expect(linkMesh('https://mesh.exemplo.com.br', 'node//x', 'arquivos')).toContain('viewmode=13');
   });
   it('sem endereço https não monta link', () => {

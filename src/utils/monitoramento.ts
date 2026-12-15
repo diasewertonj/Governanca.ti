@@ -225,12 +225,14 @@ const VIEWMODE: Record<ModoRemoto, number> = { desktop: 11, terminal: 12, arquiv
 /**
  * Link do MeshCentral direto no dispositivo (desktop/terminal/arquivos), sem os menus dele.
  * O técnico precisa estar logado no MeshCentral nesse navegador.
+ * oltarUrl (https, opcional) vira &nexus= para o botão "Abrir no Nexus" do tema (meshcentral-tema/).
  */
-export function linkMesh(meshUrl: string | undefined, nodeId: string, modo: ModoRemoto): string | null {
+export function linkMesh(meshUrl: string | undefined, nodeId: string, modo: ModoRemoto, voltarUrl?: string): string | null {
   if (!meshUrl || !/^https:\/\//i.test(meshUrl)) return null;
   const curto = (nodeId.split('/')[2] ?? nodeId).replace(/[^A-Za-z0-9@$_-]/g, '');
   if (!curto) return null;
-  return `${meshUrl.replace(/\/+$/, '')}/?gotonode=${curto}&viewmode=${VIEWMODE[modo]}&hide=31`;
+  const nexus = voltarUrl && /^https:\/\//i.test(voltarUrl) ? `&nexus=${encodeURIComponent(voltarUrl)}` : '';
+  return `${meshUrl.replace(/\/+$/, '')}/?gotonode=${curto}&viewmode=${VIEWMODE[modo]}&hide=31${nexus}`;
 }
 
 /** "agora", "há 14 min", "há 2 h", "há 3 dias" */
