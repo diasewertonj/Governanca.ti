@@ -384,24 +384,30 @@
     var inp = cx.querySelector('input');
     if (document.activeElement !== inp) inp.value = caminhoDoTexto(ref.textContent);
   }
-  // Ajusta a altura da área principal (tela remota, terminal ou lista de arquivos) ao tamanho da janela,
-  // descontando o topo/barra do Nexus e a barra de baixo do MeshCentral: sem rolagem e sem rodapé cortado.
+  // As três telas ocupam a mesma caixa: do fim do topo/barra do Nexus até o pé da janela (e até o painel
+  // lateral, quando aberto). Dentro dela, a área principal encolhe/cresce até não sobrar rolagem.
   function ajustarAltura() {
+    var P = document.getElementById('p' + modo); if (!P || !P.offsetParent && getComputedStyle(P).position !== 'fixed') return;
+    var t = 0; ['nx-top', 'nx-bar'].forEach(function (id) { var x = el(id); if (x && x.offsetHeight) t = Math.max(t, x.getBoundingClientRect().bottom); });
+    var dir = document.body.classList.contains('nx-side') ? 260 : 0;
+    var s = P.style;
+    s.setProperty('position', 'fixed', 'important'); s.setProperty('top', Math.round(t) + 'px', 'important'); s.setProperty('left', '0', 'important');
+    s.setProperty('right', dir + 'px', 'important'); s.setProperty('bottom', '0', 'important'); s.setProperty('overflow', 'hidden', 'important');
+    s.setProperty('margin', '0', 'important'); s.setProperty('width', 'auto', 'important'); s.setProperty('height', 'auto', 'important');
+    document.documentElement.style.overflow = 'hidden'; document.body.style.overflow = 'hidden';
     var id = modo === 11 ? 'deskarea3x' : modo === 12 ? 'termarea3x' : 'p13filetable';
-    var e = document.getElementById(id); if (!e || !e.offsetParent) return;
-    var doc = document.documentElement, r = e.getBoundingClientRect(), topo = r.top + window.scrollY;
-    var abaixo = Math.max(0, doc.scrollHeight - (r.bottom + window.scrollY));
-    var h = Math.max(220, Math.floor(window.innerHeight - topo - abaixo - 2));
+    var e = document.getElementById(id); if (!e) return;
+    var excesso = P.scrollHeight - P.clientHeight; // >0 = está passando; <0 nunca acontece com scrollHeight, então mede a folga pelo fim do último filho
+    var ultimo = P.lastElementChild, folga = 0;
+    if (excesso <= 0 && ultimo) folga = P.getBoundingClientRect().bottom - ultimo.getBoundingClientRect().bottom;
+    var h = Math.max(150, Math.floor(e.offsetHeight - excesso + (folga > 2 ? folga - 2 : 0)));
     if (Math.abs(e.offsetHeight - h) > 2) {
-      e.style.setProperty('height', h + 'px', 'important');
-      e.style.setProperty('max-height', h + 'px', 'important');
+      e.style.setProperty('height', h + 'px', 'important'); e.style.setProperty('max-height', h + 'px', 'important');
       if (modo === 13) e.style.overflowY = 'auto';
-      if (modo === 12) { var x = document.getElementById('termarea3xdiv'); if (x) x.style.height = '100%'; }
-      clearTimeout(ajustarAltura.t); ajustarAltura.t = setTimeout(function () { window.dispatchEvent(new Event('resize')); }, 50);
+      clearTimeout(ajustarAltura.t); ajustarAltura.t = setTimeout(function () { window.dispatchEvent(new Event('resize')); }, 60);
     }
-    doc.style.overflow = 'hidden'; window.scrollTo(0, 0);
   }
-  window.addEventListener('resize', function () { clearTimeout(ajustarAltura.r); ajustarAltura.r = setTimeout(function () { try { ajustarAltura(); } catch (e) { } }, 120); });
+  window.addEventListener('resize', function () { clearTimeout(ajustarAltura.r); ajustarAltura.r = setTimeout(function () { try { ajustarAltura(); ajustarAltura(); } catch (e) { } }, 120); });
   function ciclo() {
     try { atualizar(); erroPainel = false; } catch (e) {
       // o painel nunca fica vazio: mostra o minimo e tenta de novo
