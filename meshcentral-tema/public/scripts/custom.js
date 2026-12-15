@@ -319,21 +319,33 @@
   }
   function modoAtual() { var v = parseInt(g('xxcurrentView'), 10); return (v === 11 || v === 12 || v === 13) ? v : modo; }
 
-  // Arquivos: barra de caminho editável (mostra a pasta atual; digitar um caminho + Enter abre a pasta)
+  // Arquivos: uma barra só — o caminho clicável do MeshCentral (Raiz / pasta / …) movido para cá,
+  // com um botão para digitar um caminho e ir direto
+  function caminhoDoTexto(txt) {
+    var partes = (txt || '').split('/').map(function (s) { return s.trim(); }).filter(Boolean);
+    if (partes.length && /^(raiz|root)$/i.test(partes[0])) partes.shift();
+    if (!partes.length) return '/';
+    return /^[a-z]:$/i.test(partes[0]) ? partes[0] + '\\' + partes.slice(1).join('\\') : '/' + partes.join('/');
+  }
   function barraCaminho() {
     if (modo !== 13) return;
-    var atual = g('p13targetpath') || '';
+    var ref = document.getElementById('p13currentpath'); if (!ref) return;
     var cx = el('nx-caminho');
     if (!cx) {
-      var ref = document.getElementById('p13currentpath'); if (!ref) return;
-      var linha = ref.closest('div') || ref.parentNode;
+      var linha = ref.parentNode;
       cx = document.createElement('form'); cx.id = 'nx-caminho'; cx.className = 'nx-caminho';
-      cx.innerHTML = '<span class="nx-mut">Caminho</span><input type="text" spellcheck="false" aria-label="Caminho da pasta"><button type="submit" class="nx-b">Ir</button>';
-      cx.onsubmit = function (e) { e.preventDefault(); var v = cx.querySelector('input').value.trim(); if (v) abrirPasta(v); };
+      cx.innerHTML = '<span class="nx-mut">Caminho</span><span class="nx-migalhas"></span>' +
+        '<input type="text" spellcheck="false" aria-label="Digite o caminho da pasta" hidden>' +
+        '<button type="button" class="nx-b" data-a="editar">Digitar caminho</button><button type="submit" class="nx-b" hidden>Ir</button>';
+      cx.querySelector('.nx-migalhas').appendChild(ref);
+      var inp = cx.querySelector('input'), ir = cx.querySelector('[type=submit]'), ed = cx.querySelector('[data-a=editar]');
+      function editar(on) { inp.hidden = !on; ir.hidden = !on; cx.querySelector('.nx-migalhas').hidden = on; ed.textContent = on ? 'Cancelar' : 'Digitar caminho'; if (on) { inp.value = caminhoDoTexto(ref.textContent); inp.focus(); inp.select(); } }
+      ed.onclick = function () { editar(inp.hidden); };
+      cx.onsubmit = function (e) { e.preventDefault(); var v = inp.value.trim(); if (v) abrirPasta(v); editar(false); };
+      inp.onkeydown = function (e) { if (e.key === 'Escape') editar(false); };
       linha.parentNode.insertBefore(cx, linha);
+      if (!linha.textContent.trim()) linha.style.display = 'none';
     }
-    var inp = cx.querySelector('input');
-    if (document.activeElement !== inp) inp.value = atual || '/';
   }
   function ciclo() {
     try { atualizar(); erroPainel = false; } catch (e) {
