@@ -880,3 +880,16 @@ body:not(.login):not(.nx) #p5DownloadButton { background-image: url("data:image/
 body:not(.login):not(.nx) .p3eventsTable td.style10 a, body:not(.login):not(.nx) #p16events a { text-decoration: none; }
 body.login #logincell div:not(.nx-login-brand):has(+ #loginpanel) { display: none !important; }
 body.login #logincell div:not(.nx-login-brand) > sup { display: none !important; }
+
+/* ============ 18. Alturas: a area visivel e dividida em flex (cabecalho + abas + conteudo), listas rolam por dentro ============ */
+body:not(.login):not(.nx) #column_l { display: flex !important; flex-direction: column; min-height: 0; overflow: hidden; }
+body:not(.login):not(.nx) #column_l > div[id^=p]:not(#p0):not([style*="display: none"]):not([style*="display:none"]) { flex: 1 1 auto; min-height: 0; display: flex !important; flex-direction: column; }
+body:not(.login):not(.nx) #column_l > div[id^=p] > * { flex: 0 0 auto; }
+body:not(.login):not(.nx) #column_l > div[id^=p] > :is(#p3events, #p16events, #p31events, #p41events, #p5filetable, #p3users, #p50groups, #xdevices, #xdevicesmap, #serverMainStats, #p18filetable, #p9filetable, #p13filetable, #p15agentConsole, #p14iframe, #p2info, #p6info, #p10info, #p17info, #p20main, #p21main, #p30info, #p4info, #p40info, #p42info, #p43info, #p18info, #p19info) {
+  flex: 1 1 auto !important; min-height: 0 !important; height: auto !important; max-height: none !important; overflow-y: auto !important; padding-bottom: 16px; box-sizing: border-box;
+}
+body:not(.login):not(.nx) #column_l > div[id^=p] > div[id$=info], body:not(.login):not(.nx) #column_l > div[id^=p] > div[id$=main] { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-bottom: 16px; }
+body:not(.login):not(.nx) #p5filetable { max-height: none !important; }
+body:not(.login):not(.nx) #p41events, body:not(.login):not(.nx) #p31events { min-height: 0; }
+body:not(.login):not(.nx) #column_l > div[id^=p] > table.pTable, body:not(.login):not(.nx) #column_l > div[id^=p] > #p5toolbar, body:not(.login):not(.nx) #column_l > div[id^=p] > #p5toolbarBottom { flex: 0 0 auto; }
+body:not(.login):not(.nx) .room4submenu { min-height: 0 !important; }
