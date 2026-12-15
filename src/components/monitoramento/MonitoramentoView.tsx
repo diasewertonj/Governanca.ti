@@ -266,7 +266,7 @@ export const MonitoramentoView: React.FC<{ abaInicial?: string }> = ({ abaInicia
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
               <h3 className="flex items-center gap-2 text-base font-semibold text-slate-900">
-                <Ponto online={d.online} /> <span className="truncate">{d.nome}</span>
+                <Ponto online={d.online} />{' '}{d.ativoId && minha ? (<button type="button" className="link truncate text-left" onClick={() => setSelectedAssetIdFor360(d.ativoId!)} title="Abrir a ficha completa">{d.nome}</button>) : (<span className="truncate">{d.nome}</span>)}
               </h3>
               <p className="texto-aux">
                 {[i.tag && `${i.tag} · ${i.nomeAtivo}`, variasEmpresas && nomeEmpresa(d.empresaId), i.local, ROTULO_VIGILANCIA[d.vigilancia]].filter(Boolean).join(' · ')}
@@ -352,8 +352,8 @@ export const MonitoramentoView: React.FC<{ abaInicial?: string }> = ({ abaInicia
           {!minha ? (
             outraEmpresa(d.empresaId)
           ) : d.ativoId ? (
-            <button type="button" onClick={() => setSelectedAssetIdFor360(d.ativoId!)} className="btn btn-sm btn-secundario">
-              <Monitor /> Ficha do equipamento
+            <button type="button" onClick={() => setSelectedAssetIdFor360(d.ativoId!)} className="btn btn-sm btn-primario">
+              <Monitor /> Abrir ficha completa
             </button>
           ) : (
             <>
@@ -452,7 +452,7 @@ export const MonitoramentoView: React.FC<{ abaInicial?: string }> = ({ abaInicia
                       <td className="px-3 py-2">
                         <span className="flex items-center gap-2">
                           <Ponto online={d.online} />
-                          <button type="button" className="link text-left font-medium" onClick={(e) => (e.stopPropagation(), setSelDisp(d.id))}>
+                          <button type="button" className="link text-left font-medium" title={d.ativoId && daAtiva(d) ? 'Abrir a ficha completa' : undefined} onClick={(e) => (e.stopPropagation(), d.ativoId && daAtiva(d) ? setSelectedAssetIdFor360(d.ativoId) : setSelDisp(d.id))}>
                             {d.nome}
                           </button>
                         </span>
@@ -563,8 +563,8 @@ export const MonitoramentoView: React.FC<{ abaInicial?: string }> = ({ abaInicia
                 <X /> Fechar
               </button>
               {d?.ativoId ? (
-                <button type="button" onClick={() => setSelectedAssetIdFor360(d.ativoId!)} className="btn btn-sm btn-secundario">
-                  <Monitor /> Ficha do equipamento
+                <button type="button" onClick={() => setSelectedAssetIdFor360(d.ativoId!)} className="btn btn-sm btn-primario">
+                  <Monitor /> Abrir ficha completa
                 </button>
               ) : (
                 d && (
