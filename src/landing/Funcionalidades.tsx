@@ -1,7 +1,7 @@
 // Funcionalidades em zigue-zague (modelo A): imagem de um lado, checklist do outro.
 // Prints tirados do modo demonstração (dados fictícios) em public/landing/.
 import React from 'react';
-import { CheckCircle2, Circle, ShoppingCart, UserPlus } from 'lucide-react';
+import { CheckCircle2, Circle, MonitorCheck, ShoppingCart, UserPlus } from 'lucide-react';
 
 type Bloco = { rotulo: string; titulo: string; itens: string[]; imagem?: string; alt?: string; ilustracao?: React.ReactNode };
 
@@ -61,7 +61,38 @@ function IlustracaoCompra() {
   );
 }
 
+function IlustracaoMonitor() {
+  const maquinas: [string, string, boolean][] = [
+    ['NOTE-COM-014', 'Online · disco 41%', true],
+    ['NOTE-FIN-002', 'Online · memória 58%', true],
+    ['SRV-ARQUIVOS', 'Offline há 12 min', false],
+  ];
+  return (
+    <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-800 dark:bg-slate-900">
+      <div className="flex items-center gap-3">
+        <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600/15 text-blue-600 dark:text-blue-300"><MonitorCheck className="h-5 w-5" /></span>
+        <div>
+          <p className="font-semibold text-slate-900 dark:text-white">Monitoramento</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400">2 de 3 máquinas online · 1 alerta aberto</p>
+        </div>
+      </div>
+      <ul className="mt-5 space-y-3">
+        {maquinas.map(([nome, estado, ok]) => (
+          <li key={nome} className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 px-3 py-2 text-sm dark:border-slate-800">
+            <span className="flex items-center gap-2 font-medium text-slate-900 dark:text-white">
+              <span className={`h-2.5 w-2.5 rounded-full ${ok ? 'bg-teal-500' : 'bg-red-500'}`} /> {nome}
+            </span>
+            <span className="text-slate-500 dark:text-slate-400">{estado}</span>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-5 rounded-xl bg-teal-50 p-3 text-sm text-teal-800 dark:bg-teal-500/10 dark:text-teal-200">Alerta crítico: o chamado foi aberto sozinho e fecha quando a máquina voltar.</div>
+    </div>
+  );
+}
+
 const BLOCOS: Bloco[] = [
+  { rotulo: 'Monitoramento', titulo: 'Máquinas sob controle e acesso remoto integrado', ilustracao: <IlustracaoMonitor />, itens: ['Veja quais máquinas estão online ou offline', 'Alertas sem falso alarme: reinício, férias e queda geral são tratados', 'Alerta grave abre o chamado sozinho e fecha quando normaliza', 'Acesso remoto, terminal e arquivos sem sair do Nexus'] },
   { rotulo: 'Chamados', titulo: 'Atendimento com prazo à vista', imagem: 'chamados.jpg', alt: 'Ficha de um chamado com solicitante, técnico, prazo e item', itens: ['Solicitante, técnico, prazo e equipamento no topo', 'Conversa com o colaborador e notas internas separadas', 'Prazo em horário comercial, com aviso de atraso', 'Relatório do chamado e avaliação do atendimento'] },
   { rotulo: 'Equipamentos', titulo: 'Quem está com o quê, sempre', imagem: 'equipamentos.jpg', alt: 'Lista de equipamentos com patrimônio e responsável', itens: ['Patrimônio com QR Code e histórico de custódia', 'Garantia, compra e nota fiscal em um lugar', 'Chamados e manutenções de cada item', 'Termo de responsabilidade gerado na entrega'] },
   { rotulo: 'Admissão e desligamento', titulo: 'Do RH à T.I., passo a passo', ilustracao: <IlustracaoAdmissao />, itens: ['O RH pede, a T.I. recebe um checklist pronto', 'Contas, equipamentos e termo em cada passo', 'Desligamento recolhe tudo e bloqueia o acesso', 'Cada passo fica registrado com data e responsável'] },

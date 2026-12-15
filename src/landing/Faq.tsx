@@ -13,6 +13,10 @@ export const PERGUNTAS: { p: string; r: React.ReactNode }[] = [
     r: 'Um sistema online de governança de T.I. e RH: inventário com QR Code, softwares e licenças, contratos e faturas, chamados com prazo, admissão e desligamento guiados e os custos da T.I., tudo ligado às pessoas da empresa.',
   },
   {
+    p: 'O Nexus monitora as máquinas e faz acesso remoto',
+    r: 'Sim. Um agente instalado nas máquinas mostra quais estão ligadas, avisa de queda, disco cheio ou memória alta (sem alarme falso) e permite o acesso remoto sem sair do Nexus. O alerta grave abre um chamado sozinho. O acesso remoto integrado precisa de um servidor próprio, que fica com a sua T.I.',
+  },
+  {
     p: 'Para quem é',
     r: 'Para empresas com T.I. própria (de 10 a algumas centenas de pessoas), para grupos e holdings com várias empresas e para prestadoras de serviço de T.I. (suporte terceirizado, outsourcing e consultorias) que cuidam de vários clientes. RH e Compras usam o mesmo sistema, cada perfil vendo só o que precisa.',
   },

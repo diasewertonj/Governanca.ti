@@ -38,6 +38,15 @@ export const MODULOS: { titulo: string; texto: string; exemplos: string[] }[] = 
     ],
   },
   {
+    titulo: 'Monitoramento e acesso remoto',
+    texto: 'Veja quais máquinas estão ligadas, receba alertas sem falso alarme e acesse a máquina sem sair do Nexus.',
+    exemplos: [
+      'Lista de máquinas online e offline; na empresa principal, as de todas as empresas da conta.',
+      'Alertas de máquina fora do ar, disco cheio e memória alta; o alerta grave abre um chamado sozinho e fecha quando normaliza.',
+      'Acesso remoto, terminal e arquivos direto da ficha da máquina, com comandos rápidos.',
+    ],
+  },
+  {
     titulo: 'Chamados',
     texto: 'Pedidos de suporte com prazo, passo a passo do atendimento e conversa com quem abriu.',
     exemplos: [
@@ -180,6 +189,7 @@ export const PERFIS: SecaoPerfil[] = [
       'Atendimento: Chamados e Lembretes',
       'Pessoas: Colaboradores, Admissões e desligamentos',
       'Inventário: Equipamentos, Softwares e licenças, Linhas telefônicas, Inventário físico',
+      'Monitoramento: máquinas online e offline, alertas e acesso remoto',
       'Fornecedores e contratos; Compras',
       'Custos da T.I. (administrador): Saúde financeira, Planejamento, Relatórios',
       'Administração (administrador): Empresa e configurações, Pessoas e acessos e, para o responsável pela conta, Minha conta',
@@ -196,6 +206,16 @@ export const PERFIS: SecaoPerfil[] = [
           'Em Chamados, abra o chamado e use Assumir.',
           'Registre o que fez na aba Passo a passo (só a T.I. vê) e responda na aba de conversa.',
           'Resolva informando a causa e a solução; a pessoa pode avaliar o atendimento.',
+        ],
+      },
+      {
+        titulo: 'Ligar o monitoramento e instalar o agente',
+        passos: [
+          'O acesso remoto usa o MeshCentral, uma ferramenta de acesso remoto que roda num servidor da sua T.I.; o Nexus é a tela por cima dele.',
+          'O administrador abre Monitoramento › Configurar (engrenagem), informa o endereço do servidor, gera a chave do conector e, se quiser, cola o link de instalação do agente (no servidor, no grupo da empresa, em Adicionar agente).',
+          'Com o link salvo, o botão Baixar agente, no topo do Monitoramento, abre o instalador. Instale nas máquinas: elas aparecem na lista sozinhas.',
+          'Em cada máquina, use Criar equipamento para gerar a ficha com os dados detectados, ou vincule a uma ficha existente.',
+          'Os alertas seguem regras ajustáveis em Configurar; queda geral vira um alerta só, e as férias do RH não geram alarme.',
         ],
       },
       {

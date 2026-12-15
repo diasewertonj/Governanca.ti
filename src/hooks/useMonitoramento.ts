@@ -217,12 +217,12 @@ export function useMonitoramento(ativo = true) {
     }));
   }, []);
 
-  const salvarConfig = useCallback(async (meshUrl: string, regras: RegrasMonitor) => {
+  const salvarConfig = useCallback(async (meshUrl: string, regras: RegrasMonitor, agenteLink = '') => {
     if (!demo) {
-      await salvarConfigMonitorDb(meshUrl, regras);
+      await salvarConfigMonitorDb(meshUrl, regras, agenteLink);
       return recarregar();
     }
-    mudarDemo((p) => ({ ...p, config: { ...p.config, ...regras, meshUrl: meshUrl.trim().replace(/\/+$/, '') || undefined } }));
+    mudarDemo((p) => ({ ...p, config: { ...p.config, ...regras, meshUrl: meshUrl.trim().replace(/\/+$/, '') || undefined, agenteLink: agenteLink.trim() || undefined } }));
   }, []);
 
   /** A chave aparece uma vez: quem chamou mostra e esquece */
