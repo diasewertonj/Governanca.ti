@@ -84,7 +84,7 @@
       setAttr(d, 'data-ic', k);
     });
     var OPT = { 'All Logs': 'Todos os registros', 'Agent Logs': 'Registros do agente', 'Relay Logs': 'Registros de relay', 'Manual Logs': 'Registros manuais', 'Run Command Logs': 'Registros de comandos', 'Batch Upload Logs': 'Registros de envio em lote', 'Change Node Logs': 'Registros de alteracao de dispositivo', 'Remove Node Logs': 'Registros de remocao de dispositivo', 'No limit': 'Sem limite' };
-    document.querySelectorAll('#p3filterevents option, #p3limitdropdown option').forEach(function (o) {
+    document.querySelectorAll('#p3filterevents option, #p3limitdropdown option, #p16filterevents option, #p31filterevents option, #p16limitdropdown option, #p31limitdropdown option').forEach(function (o) {
       var v = OPT[o.text.trim()]; if (!v) { var m = /^Last (\d+)$/.exec(o.text.trim()); if (m) v = '\u00DAltimos ' + m[1]; }
       if (v) o.text = v;
     });

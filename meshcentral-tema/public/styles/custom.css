@@ -1009,3 +1009,18 @@ body:not(.login):not(.nx) #p6 img[src*="server"] { max-width: 40px !important; m
 /* Meu Servidor: 'Estatisticas do servidor' como titulo de secao simples (nao aba cortada) */
 html body #column_l:not(#nx0) #serverStats .userTableHeader { background: transparent !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; padding: 4px 2px 8px !important; color: #94a3b8 !important; font-size: 11px !important; font-weight: 700 !important; text-transform: uppercase; letter-spacing: .04em; height: auto !important; width: auto !important; }
 html body #column_l:not(#nx0) #p6title { align-items: center !important; } html body #column_l:not(#nx0) #p6title > div { margin-top: auto !important; margin-bottom: auto !important; align-self: center !important; }
+
+/* Console (servidor e dispositivo): bordas cinza-claro do cabecalho e caixa cabendo na tela */
+html body #column_l:not(#nx0) .areaHead, html body #column_l:not(#nx0) .areaFoot { border-color: #1f2937 !important; background: #111827 !important; }
+html body #column_l:not(#nx0) #consoleprogressbar { background: transparent !important; }
+html body #column_l:not(#nx0) #p15agentConsoleText { background: #0b1220 !important; border: 1px solid #1f2937 !important; border-radius: 8px; margin: 0 !important; max-height: calc(100vh - 300px) !important; height: calc(100vh - 300px) !important; }
+html body #column_l:not(#nx0) #p15consoleText { margin-top: 8px; }
+html body #column_l:not(#nx0) #p15agentConsole { height: calc(100vh - 300px) !important; } html body #column_l:not(#nx0) #p15agentConsoleText { height: calc(100vh - 330px) !important; max-height: calc(100vh - 330px) !important; }
+html body #column_l:not(#nx0) .areaProgress { background: #1f2937 !important; height: 2px !important; }
+html body #column_l:not(#nx0) #p15 td.areaHead > .ms-auto { display: inline-flex !important; align-items: center; gap: 6px; padding: 3px 10px; border: 1px solid #334155; border-radius: 999px; background: #1e293b; color: #cbd5e1; font-size: 12px; cursor: pointer; margin: 4px 6px; } html body #column_l:not(#nx0) #p15 td.areaHead > .ms-auto::after { content: 'Baixar texto'; } html body #column_l:not(#nx0) #p15 td.areaHead > .ms-auto svg { width: 12px; height: 12px; fill: #94a3b8; }
+
+/* Tabelas Bootstrap (Software etc.): sem listras, mesmo tom do cartao */
+html body #column_l:not(#nx0) .table { --bs-table-bg: transparent; --bs-table-striped-bg: transparent; --bs-table-hover-bg: #1e293b; --bs-table-color: #e5e7eb; --bs-table-striped-color: #e5e7eb; --bs-table-border-color: #1f2937; }
+html body #column_l:not(#nx0) .table > :not(caption) > * > * { background-color: transparent !important; box-shadow: none !important; border-color: #1f2937 !important; color: #e5e7eb; }
+html body #column_l:not(#nx0) .table > tbody > tr { background: transparent !important; }
+html body #column_l:not(#nx0) .table > tbody > tr:hover > * { background-color: #1e293b !important; }
