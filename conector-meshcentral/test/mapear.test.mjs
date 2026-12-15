@@ -72,7 +72,8 @@ const linux = {
 };
 
 test('Windows online: nome, hardware, disco do C:, antivírus e grupo', () => {
-  const d = mapearDispositivo(windows, agora);
+  const { ampliado, ...d } = mapearDispositivo(windows, agora);
+  assert.ok(ampliado.seguranca.antivirus.ativo);
   assert.deepEqual(d, {
     node_id: 'node//AbCdEf123',
     nome: 'nb-0142',

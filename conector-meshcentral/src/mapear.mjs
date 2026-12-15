@@ -1,5 +1,6 @@
 // Mapeamento puro (sem rede): dados do MeshCentral -> formato do Nexus (monitor-receber).
 // Testado em test/mapear.test.mjs (node --test).
+import { ampliadoDoSysinfo } from './ampliado.mjs';
 
 const GB = 1024 ** 3;
 
@@ -182,6 +183,7 @@ export function mapearDispositivo(item, agora = new Date()) {
   const online = agenteOnline(node.conn);
   const ultimo = item.lastConnect?.time ? new Date(Number(item.lastConnect.time)) : null;
   const hw = item.sys?.hardware;
+  const passivo = ampliadoDoSysinfo(node, item.sys);
   return {
     node_id: node._id.slice(0, 200),
     nome: texto(node.name) || texto(node.rname) || node._id.split('/')[2]?.slice(0, 12) || 'dispositivo',
@@ -200,6 +202,7 @@ export function mapearDispositivo(item, agora = new Date()) {
     mac: enderecoMac(item.net),
     bateria: temBateria(node, item.sys),
     disco_gb: discoGb(item.sys),
+    ampliado: Object.keys(passivo).length ? passivo : undefined,
     online,
     ultimo_contato: online ? agora.toISOString() : ultimo && !Number.isNaN(ultimo.getTime()) ? ultimo.toISOString() : null,
   };
@@ -244,6 +247,25 @@ export function urlControle(meshUrl) {
   u.search = '';
   u.hash = '';
   return u.toString();
+}
+
+/** Divide em lotes de até ~1,5 MB (o Nexus recusa envios acima de 2 MB; as listas de programas pesam) */
+export function emLotesPorTamanho(lista, maxBytes = 1_500_000, maxItens = 1000) {
+  const lotes = [];
+  let atual = [];
+  let bytes = 0;
+  for (const item of lista) {
+    const b = JSON.stringify(item).length;
+    if (atual.length && (bytes + b > maxBytes || atual.length >= maxItens)) {
+      lotes.push(atual);
+      atual = [];
+      bytes = 0;
+    }
+    atual.push(item);
+    bytes += b;
+  }
+  if (atual.length) lotes.push(atual);
+  return lotes.length ? lotes : [[]];
 }
 
 /** Divide em lotes (o Nexus aceita até 5000 itens por envio) */

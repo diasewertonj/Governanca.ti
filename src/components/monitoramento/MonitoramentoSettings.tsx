@@ -32,6 +32,7 @@ const CAMPOS: { grupo: string; itens: [CampoNum, string, string, number, number]
       ['memLeiturasSeguidas', 'Memória: leituras seguidas', 'leituras', 1, 10],
       ['leiturasSeguidas', 'Leituras seguidas para abrir', 'leituras', 1, 10],
       ['windowsDias', 'Windows sem atualizar há', 'dias', 1, 365],
+      ['bateriaMinPct', 'Bateria fraca: saúde abaixo de', '%', 20, 90],
       ['expedienteInicio', 'Expediente começa', 'h', 0, 23],
       ['expedienteFim', 'Expediente termina', 'h', 1, 24],
     ],
@@ -81,6 +82,7 @@ export const MonitoramentoSettings: React.FC = () => {
       memLeiturasSeguidas: config.memLeiturasSeguidas,
       leiturasSeguidas: config.leiturasSeguidas,
       windowsDias: config.windowsDias,
+      bateriaMinPct: config.bateriaMinPct,
       criticoAbreChamado: config.criticoAbreChamado,
     });
   }

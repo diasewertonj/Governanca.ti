@@ -11,6 +11,11 @@ import {
   type ConfigMonitor,
   type DispositivoMonitor,
   type EventoMonitor,
+  type FichaMaquina,
+  type EstadoBitlocker,
+  type TipoConta,
+  type TipoEquipamentoMonitor,
+  type VinculoUsuario,
   type PainelMonitor,
   type RegrasMonitor,
   type SilencioMonitor,
@@ -53,6 +58,7 @@ const deConfig = (c: Linha): ConfigMonitor => ({
   memLeiturasSeguidas: num(c.mem_leituras_seguidas) ?? REGRAS_PADRAO.memLeiturasSeguidas,
   leiturasSeguidas: num(c.leituras_seguidas) ?? REGRAS_PADRAO.leiturasSeguidas,
   windowsDias: num(c.windows_dias) ?? REGRAS_PADRAO.windowsDias,
+  bateriaMinPct: num(c.bateria_min_pct) ?? REGRAS_PADRAO.bateriaMinPct,
   criticoAbreChamado: c.critico_abre_chamado !== false,
 });
 
@@ -132,6 +138,91 @@ const deSilencio = (r: Linha): SilencioMonitor => ({
   motivo: txt(r.motivo),
 });
 
+/** Resumo do monitoramento ampliado por máquina (monitor_ampliado); some em silêncio se a migration ainda não rodou */
+async function lerAmpliado(): Promise<{ bateriaMinPct?: number; porId: Map<string, Partial<DispositivoMonitor>> } | null> {
+  try {
+    const a = await rpc<Linha>('monitor_ampliado');
+    const porId = new Map<string, Partial<DispositivoMonitor>>();
+    for (const r of lista(a.dispositivos)) {
+      const v = (r.usuario_vinculo as Linha | null) || null;
+      porId.set(String(r.id), {
+        tipoEquipamento: txt(r.tipo_equipamento) as TipoEquipamentoMonitor | undefined,
+        ligadoDesde: txt(r.ligado_desde),
+        bitlockerEstado: txt(r.bitlocker_estado) as EstadoBitlocker | undefined,
+        atualizacoesPendentes: num(r.atualizacoes_pendentes),
+        bateriaSaudePct: num(r.bateria_saude_pct),
+        bateriaCargaPct: num(r.bateria_carga_pct),
+        usuarioAtual: txt(r.usuario_atual),
+        usuarioTipo: txt(r.usuario_tipo) as TipoConta | undefined,
+        usuarioVinculo: txt(v?.vinculo) as VinculoUsuario | undefined,
+        usuarioColaborador: txt(v?.colaborador_nome),
+        ampliadoEm: txt(r.ampliado_em),
+      });
+    }
+    return { bateriaMinPct: num((a.config as Linha | undefined)?.bateria_min_pct), porId };
+  } catch {
+    return null;
+  }
+}
+
+/** Ficha completa de uma máquina (abas Hardware, Segurança, Usuários, Programas, Atualizações, Bateria) */
+export async function lerFichaDb(dispositivoId: string): Promise<FichaMaquina> {
+  const f = await rpc<Linha>('monitor_ficha', { p_dispositivo: dispositivoId });
+  const hw = (f.hardware as Linha) || {};
+  const seg = (f.seguranca as Linha) || {};
+  const av = (seg.antivirus as Linha) || null;
+  const atu = (f.atualizacoes as Linha) || {};
+  const bat = (f.bateria as Linha) || {};
+  const textos = (v: unknown) => (Array.isArray(v) ? v.map((x) => String(x)).filter(Boolean) : []);
+  return {
+    id: String(f.id),
+    ampliadoEm: txt(f.ampliado_em),
+    tipoEquipamento: txt(f.tipo_equipamento) as TipoEquipamentoMonitor | undefined,
+    ligadoDesde: txt(f.ligado_desde),
+    hardware: {
+      soVersao: txt(hw.so_versao),
+      arquitetura: txt(hw.arquitetura),
+      ultimoBoot: txt(hw.ultimo_boot),
+      fuso: txt(hw.fuso),
+      tipo: txt(hw.tipo) as TipoEquipamentoMonitor | undefined,
+      placaMae: txt(hw.placa_mae),
+      bios: txt(hw.bios),
+      biosData: txt(hw.bios_data),
+      video: textos(hw.video),
+      monitores: textos(hw.monitores),
+      agenteVersao: txt(hw.agente_versao),
+      particoes: lista(hw.particoes).map((p) => ({
+        unidade: String(p.unidade || ''),
+        rotulo: txt(p.rotulo),
+        totalGb: Number(p.total_gb || 0),
+        usadoGb: Number(p.usado_gb || 0),
+        sistemaArquivos: txt(p.sistema_arquivos),
+      })),
+    },
+    bitlocker: lista(seg.bitlocker).map((b) => ({ unidade: String(b.unidade || ''), estado: b.estado as EstadoBitlocker, pct: num(b.pct) })),
+    bitlockerEstado: txt(f.bitlocker_estado) as EstadoBitlocker | undefined,
+    antivirus: av
+      ? { nome: txt(av.nome), ativo: typeof av.ativo === 'boolean' ? av.ativo : undefined, atualizado: typeof av.atualizado === 'boolean' ? av.atualizado : undefined }
+      : typeof f.antivirus_ok === 'boolean'
+        ? { ativo: f.antivirus_ok }
+        : undefined,
+    atualizacoes: { pendentes: num(atu.pendentes), ultimaInstalada: txt(atu.ultima_instalada) || txt(f.ultima_atualizacao_windows) },
+    bateria: { cargaPct: num(bat.carga_pct) ?? num(f.bateria_carga_pct), saudePct: num(bat.saude_pct) ?? num(f.bateria_saude_pct) },
+    usuarios: lista(f.usuarios).map((u) => {
+      const v = (u.vinculo as Linha | null) || null;
+      return {
+        conta: String(u.conta),
+        atual: u.atual === true,
+        em: txt(u.em),
+        tipo: txt(u.tipo) as TipoConta | undefined,
+        vinculo: txt(v?.vinculo) as VinculoUsuario | undefined,
+        colaboradorNome: txt(v?.colaborador_nome),
+      };
+    }),
+    programas: lista(f.programas).map((p) => ({ nome: String(p.nome), versao: txt(p.versao), editor: txt(p.editor), instaladoEm: txt(p.instalado_em) })),
+  };
+}
+
 /**
  * Retrato da tela: monitor_painel_conta (na principal, a conta inteira). Se o banco ainda não tem
  * a função (migration 20270112 não rodada), cai no monitor_painel só da empresa ativa.
@@ -144,12 +235,16 @@ export async function lerPainelMonitorDb(): Promise<PainelMonitor> {
     if (!(e instanceof DbError) || !/PGRST202|42883/.test(String(e.code))) throw e;
     p = await rpc<Linha>('monitor_painel');
   }
+  const amp = await lerAmpliado();
   return {
     empresaAtual: txt(p.empresa_atual),
     principal: p.principal === true,
     empresas: lista(p.empresas).map((e) => ({ id: String(e.id), nome: String(e.nome || ''), meshUrl: txt(e.mesh_url), temChave: e.tem_chave === true })),
-    config: deConfig((p.config as Linha) || {}),
-    dispositivos: lista(p.dispositivos).map(deDispositivo),
+    config: { ...deConfig((p.config as Linha) || {}), ...(amp?.bateriaMinPct != null ? { bateriaMinPct: amp.bateriaMinPct } : {}) },
+    dispositivos: lista(p.dispositivos).map((r) => {
+      const d = deDispositivo(r);
+      return amp?.porId.has(d.id) ? { ...d, ...amp.porId.get(d.id) } : d;
+    }),
     alertas: lista(p.alertas).map(deAlerta),
     eventos: lista(p.eventos).map(deEvento),
     silencios: lista(p.silencios).map(deSilencio),
@@ -178,6 +273,7 @@ export async function salvarConfigMonitorDb(meshUrl: string, r: RegrasMonitor, a
       mem_leituras_seguidas: r.memLeiturasSeguidas,
       leituras_seguidas: r.leiturasSeguidas,
       windows_dias: r.windowsDias,
+      bateria_min_pct: r.bateriaMinPct,
       critico_abre_chamado: r.criticoAbreChamado,
     },
   });

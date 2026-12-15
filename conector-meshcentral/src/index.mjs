@@ -6,6 +6,7 @@ import { criarEnvio } from './nexus.mjs';
 import { mapearDetalhes, mapearEvento, pedeRetrato } from './mapear.mjs';
 import { criarSimulacao } from './simular.mjs';
 import { criarColetor, comUso } from './uso.mjs';
+import { criarColetorComandos, criarMemoria } from './ampliado.mjs';
 
 const simular = process.argv.includes('--simular');
 const hora = () => new Date().toISOString().slice(11, 19);
@@ -48,6 +49,9 @@ if (simular) {
 
   // Memória e CPU: só de quem está online; se o agente não responder no prazo, o retrato segue sem esses valores
   const coletor = criarColetor((o) => mesh.enviar(o));
+  // Ampliado (hardware, BitLocker, usuários, programas, atualizações, bateria): script leve a cada retrato, completo a cada 6 h
+  const comandos = criarColetorComandos((o) => mesh.enviar(o));
+  const memoria = criarMemoria();
   let coletando = false;
   const enviarRetrato = async (msg) => {
     let lista = mapearDetalhes(msg);
@@ -62,6 +66,11 @@ if (simular) {
         coletando = false;
       }
     }
+    try {
+      lista = memoria.aplicar(lista, await comandos.coletar(memoria.planos(lista)));
+    } catch (e) {
+      log.warn(`dados ampliados: ${e.message}`);
+    }
     await nexus.retrato(lista);
   };
 
@@ -69,7 +78,7 @@ if (simular) {
     log,
     aoAbrir: () => mesh.pedirDetalhes(),
     aoMensagem: (msg) => {
-      if (coletor.tratar(msg)) return;
+      if (coletor.tratar(msg) || comandos.tratar(msg)) return;
       if (msg.action === 'getDeviceDetails') {
         enviarRetrato(msg).catch(falhou('retrato'));
         return;

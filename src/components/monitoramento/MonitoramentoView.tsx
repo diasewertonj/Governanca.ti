@@ -13,6 +13,8 @@ import {
   CircleAlert,
   Download,
   ExternalLink,
+  FileSpreadsheet,
+  FileText,
   FilePlus2,
   FolderOpen,
   Link2,
@@ -36,9 +38,21 @@ import { Janela } from '../ui/Janela.tsx';
 import { Busca, CabecalhoTela, Vazio } from '../ui/Tela.tsx';
 import { NewAssetModal } from '../assets/NewAssetModal.tsx';
 import { BarraUso } from './BarraUso.tsx';
+import { AbasMaquina } from './AbasMaquina.tsx';
+import { baixarCsv, baixarExcel, paraCsv, paraExcelAbas } from '../../utils/financeiro.ts';
+import { celulasCsv, htmlRelatorioLista, imprimirHtml, nomeArquivo, resumoLista, tabelaLista, usuarioCurto, type InfoMaquina } from '../../utils/exportarMonitor.ts';
 import { JanelaSilenciar } from './JanelaSilenciar.tsx';
 import { MonitoramentoSettings } from './MonitoramentoSettings.tsx';
 import {
+  atualizacaoAtrasada,
+  bateriaFraca,
+  resumoAtualizacoes,
+  ROTULO_BITLOCKER,
+  ROTULO_TIPO_CONTA,
+  ROTULO_VINCULO,
+  SELO_BITLOCKER,
+  SELO_VINCULO,
+  semBitlocker,
   dadosDaMaquina,
   equipamentoDoDispositivo,
   linkMesh,
@@ -61,13 +75,16 @@ import {
 } from '../../utils/monitoramento.ts';
 
 type Aba = 'maquinas' | 'alertas' | 'locais';
-type Filtro = 'todos' | 'online' | 'offline' | 'semficha' | 'silenciados' | 'semcontato';
+type Filtro = 'todos' | 'online' | 'offline' | 'semficha' | 'silenciados' | 'semcontato' | 'sembitlocker' | 'atualizacao' | 'bateria';
 const FILTROS: [Filtro, string][] = [
   ['todos', 'Todos'],
   ['online', 'Online'],
   ['offline', 'Offline'],
   ['semficha', 'Sem ficha'],
   ['silenciados', 'Silenciados'],
+  ['sembitlocker', 'Sem BitLocker'],
+  ['atualizacao', 'Atualização atrasada'],
+  ['bateria', 'Bateria fraca'],
 ];
 type FiltroAlerta = 'abertos' | 'silenciados' | 'informativos';
 const demo = !isSupabaseConfigured;
@@ -139,6 +156,7 @@ export const MonitoramentoView: React.FC<{ abaInicial?: string }> = ({ abaInicia
   const [silenciando, setSilenciando] = useState<{ alvo: string; f: (ate: Date, motivo: string) => Promise<unknown> } | null>(null);
   const [escolha, setEscolha] = useState<Record<string, string>>({});
   const [ocupado, setOcupado] = useState<string | null>(null);
+  const [menuLista, setMenuLista] = useState(false);
   const admin = currentRole === 'ti_admin';
 
   const empresaAtual = painel?.empresaAtual;
@@ -213,15 +231,41 @@ export const MonitoramentoView: React.FC<{ abaInicial?: string }> = ({ abaInicia
       if (filtro === 'semficha' && d.ativoId) return false;
       if (filtro === 'silenciados' && !silencioDe(d)) return false;
       if (filtro === 'semcontato' && !semContatoHa(d, config.semContatoDias)) return false;
+      if (filtro === 'sembitlocker' && !semBitlocker(d)) return false;
+      if (filtro === 'atualizacao' && !atualizacaoAtrasada(d, config.windowsDias)) return false;
+      if (filtro === 'bateria' && !bateriaFraca(d, config.bateriaMinPct)) return false;
       if (!termo) return true;
-      return [d.nome, d.hostname, d.ip, d.so, i.tag, i.nomeAtivo, i.pessoa, i.setor, i.local, d.serie, nomeEmpresa(d.empresaId)]
+      return [d.nome, d.hostname, d.ip, d.so, i.tag, i.nomeAtivo, i.pessoa, i.setor, i.local, d.serie, d.usuarioAtual, d.usuarioColaborador, nomeEmpresa(d.empresaId)]
         .filter(Boolean)
         .some((v) => String(v).toLowerCase().includes(termo));
     })
   );
   const contagem = (f: Filtro) =>
-    f === 'todos' ? dispositivos.length : f === 'online' ? n.online : f === 'offline' ? dispositivos.filter((d) => d.online === false).length : f === 'semficha' ? n.semFicha : dispositivos.filter((d) => silencioDe(d)).length;
+    f === 'todos' ? dispositivos.length : f === 'online' ? n.online : f === 'offline' ? dispositivos.filter((d) => d.online === false).length : f === 'semficha' ? n.semFicha : f === 'sembitlocker' ? dispositivos.filter(semBitlocker).length : f === 'atualizacao' ? dispositivos.filter((d) => atualizacaoAtrasada(d, config.windowsDias)).length : f === 'bateria' ? dispositivos.filter((d) => bateriaFraca(d, config.bateriaMinPct)).length : dispositivos.filter((d) => silencioDe(d)).length;
   const disp = painel.dispositivos.find((d) => d.id === selDisp) || null;
+
+  // Exportar a lista com os filtros que estão na tela (Excel e CSV) ou como relatório (PDF)
+  const infoExportar = (d: DispositivoMonitor): InfoMaquina => {
+    const i = info(d);
+    return { empresa: nomeEmpresa(d.empresaId), tag: i.tag, nomeAtivo: i.nomeAtivo, pessoa: i.pessoa, setor: i.setor, local: i.local };
+  };
+  const exportarLista = (formato: 'pdf' | 'excel' | 'csv') => {
+    setMenuLista(false);
+    const tabela = tabelaLista(maquinas, infoExportar, config, variasEmpresas);
+    const nome = nomeArquivo('maquinas');
+    if (formato === 'excel') return baixarExcel(`${nome}.xls`, paraExcelAbas([tabela]));
+    if (formato === 'csv') return baixarCsv(`${nome}.csv`, paraCsv(tabela.cabecalho, celulasCsv(tabela.linhas) as (string | number | undefined)[][]));
+    const filtros = [
+      filtro !== 'todos' && (FILTROS.find(([f]) => f === filtro)?.[1] || (filtro === 'semcontato' ? `Sem contato +${config.semContatoDias} dias` : '')),
+      local !== null && `Local: ${local}`,
+      empresa !== 'todas' && `Empresa: ${nomeEmpresa(empresa)}`,
+      termo && `Busca: ${busca.trim()}`,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    if (!imprimirHtml(htmlRelatorioLista(resumoLista(maquinas, config), tabela, 'Máquinas monitoradas', filtros)))
+      void avisar({ titulo: 'Janela bloqueada', mensagem: 'Permita janelas deste site para gerar o PDF.' });
+  };
 
   const candidatos = assets
     .filter((a) => !painel.dispositivos.some((d) => d.ativoId === a.id) && a.status !== 'descartado' && ['hardware', 'rede', 'impressao', 'audiovisual'].includes(a.categoria))
@@ -273,8 +317,9 @@ export const MonitoramentoView: React.FC<{ abaInicial?: string }> = ({ abaInicia
                 <Ponto online={d.online} />{' '}{d.ativoId && minha ? (<button type="button" className="link truncate text-left" onClick={() => setSelectedAssetIdFor360(d.ativoId!)} title="Abrir a ficha completa">{d.nome}</button>) : (<span className="truncate">{d.nome}</span>)}
               </h3>
               <p className="texto-aux">
-                {[i.tag && `${i.tag} · ${i.nomeAtivo}`, variasEmpresas && nomeEmpresa(d.empresaId), i.local, ROTULO_VIGILANCIA[d.vigilancia]].filter(Boolean).join(' · ')}
+                {[i.tag && `${i.tag} · ${i.nomeAtivo}`, variasEmpresas && nomeEmpresa(d.empresaId), i.pessoa, i.local, ROTULO_VIGILANCIA[d.vigilancia]].filter(Boolean).join(' · ')}
               </p>
+              <p className="texto-aux">{[d.fabricante, d.modelo, d.serie && `série ${d.serie}`, d.so].filter(Boolean).join(' · ')}</p>
             </div>
             <button type="button" onClick={() => setSelDisp(null)} className="btn btn-sm btn-discreto" aria-label="Fechar detalhe">
               <X />
@@ -328,45 +373,30 @@ export const MonitoramentoView: React.FC<{ abaInicial?: string }> = ({ abaInicia
           ))}
         </div>
 
-        {/* Dados que o agente informa */}
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-3 p-4 text-sm sm:grid-cols-3">
-          {(
-            [
-              ['Pessoa', [i.pessoa, i.setor].filter(Boolean).join(' · ')],
-              ['Sistema', d.so],
-              ['IP', d.ip],
-              ['Processador', d.cpu],
-              ['Memória', d.ramGb ? `${d.ramGb} GB` : ''],
-              ['Disco', [d.discoGb ? `${Math.round(d.discoGb)} GB` : '', d.discoPct != null ? `${d.discoPct}% usado` : ''].filter(Boolean).join(' · ')],
-              ['Fabricante', [d.fabricante, d.modelo].filter(Boolean).join(' ')],
-              ['Série', d.serie],
-            ] as [string, string | undefined][]
-          )
-            .filter(([, v]) => v)
-            .map(([r, v]) => (
-              <div key={r} className="min-w-0">
-                <dt className="texto-aux text-xs">{r}</dt>
-                <dd className="break-words font-medium text-slate-900">{v}</dd>
+        {/* Dados da máquina em abas por assunto (Hardware, Segurança, Usuários, Programas, Atualizações, Bateria) */}
+        <AbasMaquina
+          d={d}
+          info={{ empresa: variasEmpresas ? nomeEmpresa(d.empresaId) : undefined, tag: i.tag, nomeAtivo: i.nomeAtivo, pessoa: i.pessoa, setor: i.setor, local: i.local }}
+          config={config}
+          uso={
+            usoAtual(d) ? (
+              <div className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
+                {usoAtual(d)?.ramPct != null && (
+                  <div>
+                    <p className="texto-aux mb-1 text-xs">Memória em uso</p>
+                    <BarraUso pct={usoAtual(d)!.ramPct!} rotulo="Uso da memória" abre={config.memAbrePct} fecha={config.memFechaPct} />
+                  </div>
+                )}
+                {usoAtual(d)?.cpuPct != null && (
+                  <div>
+                    <p className="texto-aux mb-1 text-xs">CPU em uso</p>
+                    <BarraUso pct={usoAtual(d)!.cpuPct!} rotulo="Uso da CPU" abre={101} fecha={101} />
+                  </div>
+                )}
               </div>
-            ))}
-        </dl>
-        {usoAtual(d) && (
-          <div className="grid grid-cols-2 gap-x-4 gap-y-3 px-4 pb-4 text-sm">
-            {usoAtual(d)?.ramPct != null && (
-              <div>
-                <p className="texto-aux mb-1 text-xs">Memória em uso</p>
-                <BarraUso pct={usoAtual(d)!.ramPct!} rotulo="Uso da memória" abre={config.memAbrePct} fecha={config.memFechaPct} />
-              </div>
-            )}
-            {usoAtual(d)?.cpuPct != null && (
-              <div>
-                <p className="texto-aux mb-1 text-xs">CPU em uso</p>
-                <BarraUso pct={usoAtual(d)!.cpuPct!} rotulo="Uso da CPU" abre={101} fecha={101} />
-              </div>
-            )}
-          </div>
-        )}
-
+            ) : undefined
+          }
+        />
         {/* Ficha: abrir, criar com os dados do agente ou vincular a uma existente */}
         <div className="space-y-2 p-4">
           {!minha ? (
@@ -442,7 +472,25 @@ export const MonitoramentoView: React.FC<{ abaInicial?: string }> = ({ abaInicia
               </button>
             )}
           </div>
-          <div className="ml-auto">
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            <div className="relative">
+              <button type="button" disabled={maquinas.length === 0} onClick={() => setMenuLista(!menuLista)} aria-expanded={menuLista} className="btn btn-sm btn-secundario">
+                <Download /> Exportar
+              </button>
+              {menuLista && (
+                <div className="absolute right-0 z-10 mt-1 w-44 rounded-lg border bg-white p-1 shadow-lg" style={{ borderColor: 'var(--cor-borda)' }}>
+                  <button type="button" onClick={() => exportarLista('pdf')} className="btn btn-sm btn-discreto w-full justify-start">
+                    <FileText /> PDF (relatório)
+                  </button>
+                  <button type="button" onClick={() => exportarLista('excel')} className="btn btn-sm btn-discreto w-full justify-start">
+                    <FileSpreadsheet /> Excel
+                  </button>
+                  <button type="button" onClick={() => exportarLista('csv')} className="btn btn-sm btn-discreto w-full justify-start">
+                    <Download /> CSV
+                  </button>
+                </div>
+              )}
+            </div>
             <Busca valor={busca} onMudar={setBusca} placeholder="Buscar máquina, pessoa, IP, série…" id="busca-maquinas" />
           </div>
         </div>
@@ -458,6 +506,10 @@ export const MonitoramentoView: React.FC<{ abaInicial?: string }> = ({ abaInicia
                   <th className="px-3 py-2 font-medium">Local</th>
                   <th className="px-3 py-2 font-medium">Pessoa / setor</th>
                   <th className="px-3 py-2 font-medium">Sistema</th>
+                  <th className="px-3 py-2 font-medium">Usuário</th>
+                  <th className="px-3 py-2 font-medium">BitLocker</th>
+                  <th className="px-3 py-2 font-medium">Atualizações</th>
+                  <th className="px-3 py-2 font-medium">Bateria</th>
                   <th className="px-3 py-2 font-medium">Último contato</th>
                   <th className="px-3 py-2 font-medium">Situação</th>
                 </tr>
@@ -487,6 +539,34 @@ export const MonitoramentoView: React.FC<{ abaInicial?: string }> = ({ abaInicia
                           <span className="texto-aux block text-xs" title="Uso atual lido pelo agente">
                             {[usoAtual(d)?.ramPct != null && `RAM ${Math.round(usoAtual(d)!.ramPct!)}%`, usoAtual(d)?.cpuPct != null && `CPU ${Math.round(usoAtual(d)!.cpuPct!)}%`].filter(Boolean).join(' · ')}
                           </span>
+                        )}
+                      </td>
+                      <td className="px-3 py-2">
+                        {d.usuarioAtual ? (
+                          <>
+                            <span className="block font-medium text-slate-900" title={d.usuarioAtual}>{usuarioCurto(d.usuarioAtual)}</span>
+                            <span className="flex flex-wrap gap-1">
+                              {d.usuarioTipo && <span className="selo selo-neutro">{ROTULO_TIPO_CONTA[d.usuarioTipo]}</span>}
+                              {d.usuarioVinculo && <span className={`selo ${SELO_VINCULO[d.usuarioVinculo]}`} title={d.usuarioColaborador}>{ROTULO_VINCULO[d.usuarioVinculo]}</span>}
+                            </span>
+                          </>
+                        ) : (
+                          '—'
+                        )}
+                      </td>
+                      <td className="px-3 py-2">{d.bitlockerEstado ? <span className={`selo ${SELO_BITLOCKER[d.bitlockerEstado]}`}>{ROTULO_BITLOCKER[d.bitlockerEstado]}</span> : '—'}</td>
+                      <td className="px-3 py-2">
+                        {resumoAtualizacoes(d, config.windowsDias).texto ? (
+                          <span className={resumoAtualizacoes(d, config.windowsDias).atrasada ? 'font-medium text-amber-700' : ''}>{resumoAtualizacoes(d, config.windowsDias).texto}</span>
+                        ) : (
+                          '—'
+                        )}
+                      </td>
+                      <td className="px-3 py-2 whitespace-nowrap">
+                        {d.bateriaSaudePct != null ? (
+                          <span className={`selo ${bateriaFraca(d, config.bateriaMinPct) ? 'selo-atencao' : 'selo-ok'}`} title="Saúde da bateria">{Math.round(d.bateriaSaudePct)}%</span>
+                        ) : (
+                          '—'
                         )}
                       </td>
                       <td className="px-3 py-2 whitespace-nowrap">{d.online ? 'agora' : tempoRelativo(d.ultimoContato)}</td>

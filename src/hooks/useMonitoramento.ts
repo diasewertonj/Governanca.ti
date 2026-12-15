@@ -3,12 +3,13 @@
  * Com banco: monitor_painel() a cada minuto enquanto alguma tela usa; as ações chamam as funções
  * do banco e releem. Sem banco (demonstração): dados de exemplo em memória até recarregar a página.
  */
-import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { isSupabaseConfigured } from '../services/supabase.ts';
 import { mensagemDeErro } from '../services/supabaseDb.ts';
 import {
   fecharAlertaDb,
   gerarChaveMonitorDb,
+  lerFichaDb,
   lerPainelMonitorDb,
   removerSilencioDb,
   salvarConfigMonitorDb,
@@ -18,9 +19,9 @@ import {
   vincularFichaNovaDb,
   virarChamadoDb,
 } from '../services/monitorDb.ts';
-import { montarDemoMonitor } from '../data/demoMonitoramento.ts';
+import { fichaDemo, montarDemoMonitor } from '../data/demoMonitoramento.ts';
 import { useApp } from '../context/AppContext.tsx';
-import { daEmpresa, type AlertaMonitor, type PainelMonitor, type RegrasMonitor, type Vigilancia } from '../utils/monitoramento.ts';
+import { daEmpresa, type AlertaMonitor, type DispositivoMonitor, type FichaMaquina, type PainelMonitor, type RegrasMonitor, type Vigilancia } from '../utils/monitoramento.ts';
 
 const demo = !isSupabaseConfigured;
 
@@ -254,4 +255,29 @@ export function useMonitoramento(ativo = true) {
     salvarConfig,
     gerarChave,
   };
+}
+
+/** Ficha completa da máquina aberta (abas Hardware, Segurança, Usuários…). Relê a cada minuto enquanto aberta. */
+export function useFichaMaquina(d: DispositivoMonitor | null): { ficha: FichaMaquina | null; erro: string | null; carregando: boolean } {
+  const id = d?.id;
+  const [estado, setEstado] = useState<{ id?: string; ficha: FichaMaquina | null; erro: string | null }>({ ficha: null, erro: null });
+  useEffect(() => {
+    if (!id) return;
+    if (demo) return;
+    let vivo = true;
+    const ler = () =>
+      lerFichaDb(id)
+        .then((f) => vivo && setEstado({ id, ficha: f, erro: null }))
+        .catch((e) => vivo && setEstado({ id, ficha: null, erro: mensagemDeErro(e) }));
+    void ler();
+    const t = window.setInterval(() => void ler(), 60000);
+    return () => {
+      vivo = false;
+      window.clearInterval(t);
+    };
+  }, [id]);
+  if (!d) return { ficha: null, erro: null, carregando: false };
+  if (demo) return { ficha: fichaDemo(d), erro: null, carregando: false };
+  const atual = estado.id === d.id;
+  return { ficha: atual ? estado.ficha : null, erro: atual ? estado.erro : null, carregando: !atual };
 }
