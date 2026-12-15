@@ -50,6 +50,7 @@ const DIAS: [number, string][] = [
 export const MonitoramentoSettings: React.FC = () => {
   const { painel, erro, salvarConfig, gerarChave } = useMonitoramento();
   const [url, setUrl] = useState('');
+  const [agenteLink, setAgenteLink] = useState('');
   const [regras, setRegras] = useState<RegrasMonitor>(REGRAS_PADRAO);
   const [chave, setChave] = useState<string | null>(null);
   const [copiada, setCopiada] = useState(false);
@@ -62,6 +63,7 @@ export const MonitoramentoSettings: React.FC = () => {
   if (config && !preenchido) {
     setPreenchido(true);
     setUrl(config.meshUrl || '');
+    setAgenteLink(config.agenteLink || '');
     setRegras({
       tolSempreMin: config.tolSempreMin,
       tolExpedienteMin: config.tolExpedienteMin,
@@ -88,13 +90,14 @@ export const MonitoramentoSettings: React.FC = () => {
   const salvar = async (e: React.FormEvent) => {
     e.preventDefault();
     if (url.trim() && !/^https:\/\/[^\s/]+/i.test(url.trim())) return setMsg({ ok: false, texto: 'O endereço precisa começar com https://' });
+    if (agenteLink.trim() && !/^https?:\/\/[^\s/]+\S*$/i.test(agenteLink.trim())) return setMsg({ ok: false, texto: 'O link do agente precisa começar com http:// ou https://' });
     if (regras.memFechaPct >= regras.memAbrePct) return setMsg({ ok: false, texto: 'A memória precisa fechar abaixo do valor que abre.' });
     if (regras.discoFechaPct >= regras.discoAbrePct) return setMsg({ ok: false, texto: 'O disco precisa fechar abaixo do valor que abre.' });
     if (regras.expedienteFim <= regras.expedienteInicio) return setMsg({ ok: false, texto: 'O expediente precisa terminar depois de começar.' });
     if (regras.expedienteDias.length === 0) return setMsg({ ok: false, texto: 'Escolha ao menos um dia de expediente.' });
     setSalvando(true);
     try {
-      await salvarConfig(url, regras);
+      await salvarConfig(url, regras, agenteLink);
       setMsg({ ok: true, texto: 'Salvo.' });
     } catch (x) {
       setMsg({ ok: false, texto: mensagemDeErro(x) });
@@ -122,6 +125,11 @@ export const MonitoramentoSettings: React.FC = () => {
             <span className="rotulo">Endereço do MeshCentral</span>
             <input value={url} onChange={(e) => setUrl(e.target.value)} className="campo" placeholder="https://mesh.suaempresa.com.br" inputMode="url" />
             <span className="ajuda">Usado nos botões Acesso remoto, Terminal e Arquivos da ficha.</span>
+          </label>
+          <label className="block max-w-xl">
+            <span className="rotulo">Link de instalação do agente (opcional)</span>
+            <input value={agenteLink} onChange={(e) => setAgenteLink(e.target.value)} className="campo" placeholder="https://mesh.suaempresa.com.br/agent…" inputMode="url" />
+            <span className="ajuda">Para o botão Baixar agente. No servidor de acesso remoto, abra o grupo da empresa e use Adicionar agente (ou Convidar) para copiar o link.</span>
           </label>
           <div className="flex flex-wrap items-center gap-3">
             <button type="button" onClick={() => void novaChave()} className="btn btn-secundario">

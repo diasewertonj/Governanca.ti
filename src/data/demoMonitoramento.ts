@@ -22,7 +22,7 @@ export function montarDemoMonitor(agora: number = Date.now()): PainelMonitor {
       { id: EMPRESA_DEMO, nome: 'Matriz', meshUrl: 'https://mesh.exemplo.com.br', temChave: true },
       { id: GERENCIADA_DEMO, nome: 'Clínica Bem-Estar', meshUrl: 'https://mesh.exemplo.com.br', temChave: true },
     ],
-    config: { ...REGRAS_PADRAO, meshUrl: 'https://mesh.exemplo.com.br', temChave: true, chavePrefixo: 'nxm_3f9a2c', chaveGeradaEm: ha(60 * 24 * 12), ultimoRecebimento: ha(1) },
+    config: { ...REGRAS_PADRAO, meshUrl: 'https://mesh.exemplo.com.br', agenteLink: 'https://exemplo.test/mesh/agente-instalador', temChave: true, chavePrefixo: 'nxm_3f9a2c', chaveGeradaEm: ha(60 * 24 * 12), ultimoRecebimento: ha(1) },
     dispositivos: [
       { ...base, id: 'md-srv', nodeId: 'node//demoSrvArquivos', nome: 'SRV-ARQUIVOS', hostname: 'SRV-ARQUIVOS', ativoId: 'ug-10', vigilancia: 'sempre_ligado', so: 'Windows Server 2022', ip: '10.0.0.10', cpu: 'Intel Xeon E-2314', ramGb: 32, discoPct: 64, antivirusOk: true, online: false, offlineDesde: ha(14), ultimoContato: ha(14), ultimoEvento: 'desligou' },
       { ...base, id: 'md-rt', nodeId: 'node//demoRoteador', nome: 'RT-MIKROTIK', ativoId: 'ug-5', vigilancia: 'sempre_ligado', so: 'RouterOS 7.16', ip: '10.0.0.1', online: true, ultimoContato: ha(1) },

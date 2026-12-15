@@ -11,6 +11,7 @@ import {
   BellOff,
   Building2,
   CircleAlert,
+  Download,
   ExternalLink,
   FilePlus2,
   FolderOpen,
@@ -703,6 +704,17 @@ export const MonitoramentoView: React.FC<{ abaInicial?: string }> = ({ abaInicia
   );
 
   const semMaquinas = painel.dispositivos.length === 0;
+  /** Botão "Baixar agente": com link abre o instalador; sem link, o administrador vai para a configuração */
+  const baixarAgente = (estilo: 'btn-primario' | 'btn-secundario') =>
+    config.agenteLink ? (
+      <a href={config.agenteLink} target="_blank" rel="noreferrer noopener" className={`btn btn-sm ${estilo}`}>
+        <Download /> Baixar agente
+      </a>
+    ) : admin ? (
+      <button type="button" className={`btn btn-sm ${estilo}`} onClick={() => setConfigurando(true)} title="Informe o link de instalação em Configurar">
+        <Download /> Baixar agente
+      </button>
+    ) : null;
   const temConector = config.temChave || empresas.some((e) => e.temChave);
 
   return (
@@ -728,6 +740,7 @@ export const MonitoramentoView: React.FC<{ abaInicial?: string }> = ({ abaInicia
                 ))}
               </select>
             )}
+            {baixarAgente('btn-secundario')}
             {config.meshUrl && (
               <a href={config.meshUrl} target="_blank" rel="noreferrer noopener" className="btn btn-sm btn-secundario">
                 <ExternalLink /> MeshCentral
@@ -762,11 +775,14 @@ export const MonitoramentoView: React.FC<{ abaInicial?: string }> = ({ abaInicia
             titulo={temConector ? 'Nenhuma máquina enviada ainda' : 'Monitoramento não ligado'}
             icone={<PlugZap className="ico-lg" />}
             acao={
-              admin && (
-                <button type="button" className="btn btn-sm btn-primario" onClick={() => setConfigurando(true)}>
-                  <Settings /> Configurar
-                </button>
-              )
+              <span className="flex flex-wrap justify-center gap-2">
+                {baixarAgente('btn-primario')}
+                {admin && (
+                  <button type="button" className="btn btn-sm btn-secundario" onClick={() => setConfigurando(true)}>
+                    <Settings /> Configurar
+                  </button>
+                )}
+              </span>
             }
           >
             {temConector

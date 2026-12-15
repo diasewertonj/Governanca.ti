@@ -34,6 +34,8 @@ export interface RegrasMonitor {
 
 export interface ConfigMonitor extends RegrasMonitor {
   meshUrl?: string;
+  /** Link do instalador do agente (do grupo no servidor de acesso remoto); opcional */
+  agenteLink?: string;
   temChave: boolean;
   chavePrefixo?: string;
   chaveGeradaEm?: string;

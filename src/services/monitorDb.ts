@@ -32,6 +32,7 @@ async function rpc<T>(nome: string, args?: Record<string, unknown>): Promise<T> 
 
 const deConfig = (c: Linha): ConfigMonitor => ({
   meshUrl: txt(c.mesh_url),
+  agenteLink: txt(c.agente_link),
   temChave: c.tem_chave === true,
   chavePrefixo: txt(c.chave_prefixo),
   chaveGeradaEm: txt(c.chave_gerada_em),
@@ -156,10 +157,11 @@ export async function lerPainelMonitorDb(): Promise<PainelMonitor> {
   };
 }
 
-export async function salvarConfigMonitorDb(meshUrl: string, r: RegrasMonitor): Promise<void> {
+export async function salvarConfigMonitorDb(meshUrl: string, r: RegrasMonitor, agenteLink = ''): Promise<void> {
   await rpc('monitor_salvar_config', {
     p: {
       mesh_url: meshUrl.trim(),
+      agente_link: agenteLink.trim(),
       tol_sempre_min: r.tolSempreMin,
       tol_expediente_min: r.tolExpedienteMin,
       expediente_inicio: r.expedienteInicio,
