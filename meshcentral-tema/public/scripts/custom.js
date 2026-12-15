@@ -32,7 +32,9 @@
     var cel = document.getElementById('logincell');
     if (!cel || cel.querySelector('.nx-login-brand')) return;
     var b = document.createElement('div'); b.className = 'nx-login-brand';
-    b.innerHTML = '<div class="nx-logo-lg">N</div>';
+    var t1 = (document.querySelector('#masthead .title') || {}).textContent || 'Nexus', t2 = (document.querySelector('#masthead .title2') || {}).textContent || 'Acesso remoto';
+    b.innerHTML = '<div class="nx-logo-lg">N</div><div class="nx-login-t1"></div><div class="nx-login-t2"></div>';
+    b.querySelector('.nx-login-t1').textContent = t1.trim() || 'Nexus'; b.querySelector('.nx-login-t2').textContent = t2.trim() || 'Acesso remoto';
     cel.insertBefore(b, cel.firstChild);
     var f = document.createElement('div'); f.className = 'nx-login-foot'; f.textContent = 'Nexus · Governança de T.I.';
     cel.appendChild(f);
