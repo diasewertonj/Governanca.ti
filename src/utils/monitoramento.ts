@@ -237,12 +237,51 @@ const VIEWMODE: Record<ModoRemoto, number> = { desktop: 11, terminal: 12, arquiv
  * O técnico precisa estar logado no MeshCentral nesse navegador.
  * voltarUrl (https, opcional) vira &nexus= para o botão "Abrir no Nexus" do tema (meshcentral-tema/).
  */
-export function linkMesh(meshUrl: string | undefined, nodeId: string, modo: ModoRemoto, voltarUrl?: string): string | null {
+export function linkMesh(meshUrl: string | undefined, nodeId: string, modo: ModoRemoto, voltarUrl?: string, dados?: DadosMeshNexus): string | null {
   if (!meshUrl || !/^https:\/\//i.test(meshUrl)) return null;
   const curto = (nodeId.split('/')[2] ?? nodeId).replace(/[^A-Za-z0-9@$_-]/g, '');
   if (!curto) return null;
   const nexus = voltarUrl && /^https:\/\//i.test(voltarUrl) ? `&nexus=${encodeURIComponent(voltarUrl)}` : '';
-  return `${meshUrl.replace(/\/+$/, '')}/?gotonode=${curto}&viewmode=${VIEWMODE[modo]}&hide=31${nexus}`;
+  return `${meshUrl.replace(/\/+$/, '')}/?gotonode=${curto}&viewmode=${VIEWMODE[modo]}&hide=31${nexus}${fragmentoNexus(dados)}`;
+}
+
+/** Dados que só o Nexus tem, mostrados no tema do MeshCentral (meshcentral-tema/). Vão no fragmento da URL (#nx=), que não chega ao servidor. */
+export interface DadosMeshNexus {
+  nome?: string;
+  modelo?: string;
+  pessoa?: string;
+  setor?: string;
+  local?: string;
+  so?: string;
+  ip?: string;
+  cpu?: number;
+  ram?: number;
+  disco?: number;
+  chamado?: { codigo: string; titulo: string };
+}
+
+function fragmentoNexus(dados?: DadosMeshNexus): string {
+  if (!dados) return '';
+  const limpo = Object.fromEntries(Object.entries(dados).filter(([, v]) => v !== undefined && v !== null && v !== ''));
+  if (Object.keys(limpo).length === 0) return '';
+  const bytes = new TextEncoder().encode(JSON.stringify(limpo));
+  let bin = '';
+  bytes.forEach((b) => (bin += String.fromCharCode(b)));
+  return `#nx=${encodeURIComponent(btoa(bin))}`;
+}
+
+/** Monta os dados do Nexus a partir do dispositivo (e da ficha, quando houver) */
+export function dadosMeshDe(d: DispositivoMonitor, extra: { pessoa?: string; setor?: string; local?: string } = {}): DadosMeshNexus {
+  return {
+    nome: d.ativoNome || d.nome,
+    modelo: [d.fabricante, d.modelo].filter(Boolean).join(' ') || undefined,
+    pessoa: extra.pessoa ?? d.pessoa,
+    setor: extra.setor ?? d.setor,
+    local: extra.local ?? d.localNome,
+    so: d.so,
+    ip: d.ip,
+    disco: d.discoPct,
+  };
 }
 
 /** "agora", "há 14 min", "há 2 h", "há 3 dias" */

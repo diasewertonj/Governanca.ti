@@ -15,6 +15,7 @@ import type { Asset } from '../../types/index.ts';
 import {
   descricaoVigilancia,
   linkMesh,
+  dadosMeshDe,
   ROTULO_VIGILANCIA,
   rotuloEvento,
   detalheEvento,
@@ -50,7 +51,7 @@ export const MonitoramentoAtivo: React.FC<{ asset: Asset }> = ({ asset }) => {
   const corDisco = disco == null ? '' : disco >= painel.config.discoAbrePct ? 'bg-red-500' : disco >= painel.config.discoFechaPct ? 'bg-amber-500' : 'bg-emerald-500';
 
   const abrir = (modo: ModoRemoto) => {
-    const url = linkMesh(painel.config.meshUrl, d.nodeId, modo, window.location.href);
+    const url = linkMesh(painel.config.meshUrl, d.nodeId, modo, window.location.href, dadosMeshDe(d));
     if (!url) return void avisar({ titulo: 'MeshCentral sem endereço', mensagem: 'O administrador informa o endereço em Monitoramento › Configurar.' });
     window.open(url, '_blank', 'noopener,noreferrer');
     try {

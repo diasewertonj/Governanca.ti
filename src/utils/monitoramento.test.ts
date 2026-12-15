@@ -57,6 +57,11 @@ describe('links do MeshCentral', () => {
     expect(linkMesh('https://mesh.exemplo.com.br', 'node//x', 'desktop', 'https://app.exemplo.com.br/x?a=1')).toContain('&nexus=https%3A%2F%2Fapp.exemplo.com.br%2Fx%3Fa%3D1');
     expect(linkMesh('https://mesh.exemplo.com.br', 'node//x', 'desktop', 'javascript:alert(1)')).not.toContain('nexus=');
     expect(linkMesh('https://mesh.exemplo.com.br', 'node//x', 'arquivos')).toContain('viewmode=13');
+    // dados do Nexus vão no fragmento (#nx=), que não chega ao servidor
+    const url = linkMesh('https://mesh.exemplo.com.br', 'node//x', 'desktop', undefined, { nome: 'NB-0142', pessoa: 'Ana Souza', setor: '' })!;
+    const frag = url.split('#nx=')[1];
+    expect(JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(frag)))))).toEqual({ nome: 'NB-0142', pessoa: 'Ana Souza' });
+    expect(linkMesh('https://mesh.exemplo.com.br', 'node//x', 'desktop', undefined, {})).not.toContain('#nx=');
   });
   it('sem endereço https não monta link', () => {
     expect(linkMesh(undefined, 'node//x', 'desktop')).toBeNull();
