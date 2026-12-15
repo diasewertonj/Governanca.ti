@@ -281,6 +281,8 @@ export function dadosMeshDe(d: DispositivoMonitor, extra: { pessoa?: string; set
     so: d.so,
     ip: d.ip,
     disco: d.discoPct,
+    cpu: usoAtual(d)?.cpuPct,
+    ram: usoAtual(d)?.ramPct,
   };
 }
 
