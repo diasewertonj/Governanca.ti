@@ -149,16 +149,25 @@
   }
   function enviarComando(cmd) {
     var t = g('terminal');
-    if (!t || !t.sendText || (t.State !== 3 && t.state !== 3)) { alert('Conecte o terminal antes de usar os comandos rápidos.'); return; }
-    t.sendText(cmd + '\r');
-  }
-  function abrirPasta(caminho) {
-    var f = g('files');
-    if (!f || !f.sendText || (f.State !== 3 && f.state !== 3)) { alert('Conecte o acesso a arquivos antes de usar os atalhos.'); return; }
-    try { (0, eval)('p13targetpath = ' + JSON.stringify(caminho)); g('p13storeCurrentPath')(caminho); } catch (e) { }
-    f.sendText({ action: 'ls', reqid: 1, path: caminho });
-  }
-  function reiniciar() {
+    if (t && t.sendText && (t.State === 3 || t.state === 3)) { t.sendText(cmd + '\r'); return; }
+    // sem acesso às variáveis internas: "cola" o comando no terminal (xterm) e aperta Enter
+    var ta = document.querySelector('.xterm-helper-textarea');
+    if (!ta) { alert('Conecte o terminal antes de usar os comandos rápidos.'); return; }
+    try {
+      var dt = new DataTransfer(); dt.setData('text/plain', cmd + '\r');
+      ta.focus(); ta.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+    } catch (e) { alert('Não foi possível enviar o comando.'); }
+  }  function abrirPasta(caminho) {
+    // usa o "Ir para" nativo pela tela (as variáveis internas da interface não ficam acessíveis com minify)
+    var bt = document.querySelector('[onclick*="p13gotofolder()"]');
+    if (!bt || bt.disabled) { alert('Conecte o acesso a arquivos antes de usar os atalhos.'); return; }
+    bt.click();
+    setTimeout(function () {
+      var inp = document.getElementById('p13folderinput'), ok = document.getElementById('idx_dlgOkButton');
+      if (!inp || !ok) return;
+      inp.value = caminho; ok.click();
+    }, 60);
+  }  function reiniciar() {
     var n = no();
     if (!n) { alert('Equipamento ainda não carregado.'); return; }
     if (!confirm('Reiniciar ' + (NX.nome || n.name || 'o equipamento') + ' agora? Quem estiver usando perde o trabalho não salvo.')) return;
@@ -334,18 +343,14 @@
     if (!cx) {
       var linha = ref.parentNode;
       cx = document.createElement('form'); cx.id = 'nx-caminho'; cx.className = 'nx-caminho';
-      cx.innerHTML = '<span class="nx-mut">Caminho</span><span class="nx-migalhas"></span>' +
-        '<input type="text" spellcheck="false" aria-label="Digite o caminho da pasta" hidden>' +
-        '<button type="button" class="nx-b" data-a="editar">Digitar caminho</button><button type="submit" class="nx-b" hidden>Ir</button>';
-      cx.querySelector('.nx-migalhas').appendChild(ref);
-      var inp = cx.querySelector('input'), ir = cx.querySelector('[type=submit]'), ed = cx.querySelector('[data-a=editar]');
-      function editar(on) { inp.hidden = !on; ir.hidden = !on; cx.querySelector('.nx-migalhas').hidden = on; ed.textContent = on ? 'Cancelar' : 'Digitar caminho'; if (on) { inp.value = caminhoDoTexto(ref.textContent); inp.focus(); inp.select(); } }
-      ed.onclick = function () { editar(inp.hidden); };
-      cx.onsubmit = function (e) { e.preventDefault(); var v = inp.value.trim(); if (v) abrirPasta(v); editar(false); };
-      inp.onkeydown = function (e) { if (e.key === 'Escape') editar(false); };
+      cx.innerHTML = '<span class="nx-mut">Caminho</span><input type="text" spellcheck="false" aria-label="Caminho da pasta"><button type="submit" class="nx-b">Ir</button><span class="nx-migalhas" hidden></span>';
+      cx.querySelector('.nx-migalhas').appendChild(ref); // o caminho nativo continua sendo atualizado, só fica escondido
+      cx.onsubmit = function (e) { e.preventDefault(); var v = cx.querySelector('input').value.trim(); if (v) abrirPasta(v); };
       linha.parentNode.insertBefore(cx, linha);
       if (!linha.textContent.trim()) linha.style.display = 'none';
     }
+    var inp = cx.querySelector('input');
+    if (document.activeElement !== inp) inp.value = caminhoDoTexto(ref.textContent);
   }
   function ciclo() {
     try { atualizar(); erroPainel = false; } catch (e) {
