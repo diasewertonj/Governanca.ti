@@ -8,7 +8,7 @@ import type { Asset } from '../types/index.ts';
 export type Vigilancia = 'sempre_ligado' | 'expediente' | 'pessoal';
 export type GravidadeAlerta = 'critico' | 'atencao' | 'info';
 export type StatusAlerta = 'aberto' | 'fechado' | 'silenciado';
-export type TipoAlerta = 'offline' | 'queda_geral' | 'instavel' | 'sem_contato' | 'disco' | 'antivirus' | 'windows' | 'sem_ficha';
+export type TipoAlerta = 'offline' | 'queda_geral' | 'instavel' | 'sem_contato' | 'disco' | 'antivirus' | 'windows' | 'sem_ficha' | 'nome_repetido';
 export type ModoRemoto = 'desktop' | 'terminal' | 'arquivos';
 
 export interface RegrasMonitor {
@@ -184,6 +184,7 @@ const ROTULO_EVENTO: Record<string, string> = {
   alerta_fechado: 'alerta fechado',
   chamado_aberto: 'chamado aberto',
   vinculado: 'ficha',
+  reinstalado: 'agente reinstalado',
   vigilancia: 'vigilância',
   silencio: 'silêncio',
 };
