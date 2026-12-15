@@ -147,6 +147,20 @@
     try { window.close(); } catch (e) { }
     setTimeout(function () { if (nexusUrl) location.href = nexusUrl; else try { g('goBack')(); } catch (e) { } }, 150);
   }
+  // Teclas especiais: espelha a lista nativa (#deskkeys) e envia pelo botão nativo "Enviar" (#DeskWD)
+  function espelharTeclas(st) {
+    var nat = document.getElementById('deskkeys'); if (!nat) return;
+    if (st.options.length - 1 === nat.options.length) return;
+    st.innerHTML = '<option value="">Teclas…</option>';
+    Array.prototype.forEach.call(nat.options, function (o) { var x = document.createElement('option'); x.value = o.value; x.textContent = o.text.replace(/Win\+/g, 'Windows + ').replace(/\bDel\b/g, 'Delete'); st.appendChild(x); });
+  }
+  function enviarTecla(achar) {
+    var nat = document.getElementById('deskkeys'), env = document.getElementById('DeskWD');
+    if (!nat || !env) return false;
+    var o = Array.prototype.find.call(nat.options, achar); if (!o) return false;
+    if (env.disabled) { alert('Conecte a área de trabalho primeiro.'); return true; }
+    nat.value = o.value; env.click(); return true;
+  }
   function enviarComando(cmd, semEnter) {
     var fim = semEnter ? '' : '\r';
     var t = g('terminal');
@@ -270,7 +284,7 @@
     barra.innerHTML = botao('nx-conn', 'Conectar', 'nx-p') + '<span class="nx-sep"></span>' +
       botao('nx-ctl', 'Controlar') + botao('nx-ver', 'Só ver') + '<span class="nx-sep"></span><span id="nx-mon"></span>' +
       '<select id="nx-qual" title="Qualidade da imagem"><option value="auto">Qualidade automática</option><option value="alta">Qualidade alta</option><option value="rapida">Qualidade rápida</option></select>' +
-      '<span class="nx-sep"></span>' + botao('nx-cad', 'Ctrl+Alt+Del') + botao('nx-copiar', 'Copiar texto') + botao('nx-colar', 'Colar texto') +
+      '<span class="nx-sep"></span>' + botao('nx-cad', 'Ctrl+Alt+Del') + '<select id="nx-teclas" class="nx-sel" title="Enviar teclas especiais"><option value="">Teclas…</option></select>' + botao('nx-copiar', 'Copiar texto') + botao('nx-colar', 'Colar texto') +
       botao('nx-full', 'Tela cheia') + botao('nx-grav', 'Gravar') + botao('nx-ajustes', 'Ajustes') +
       '<span class="nx-sp"></span><span id="nx-lat"></span>';
     topo.parentNode.insertBefore(barra, topo.nextSibling);
@@ -278,7 +292,16 @@
     el('nx-conn').onclick = function () { var d = visivel('disconnectbutton1span') ? el('disconnectbutton1') : el('connectbutton1'); if (d) d.click(); };
     el('nx-ctl').onclick = function () { definirControle(true); };
     el('nx-ver').onclick = function () { definirControle(false); };
-    el('nx-cad').onclick = function () { try { var d = g('desktop'); if (d && d.State === 3) d.m.sendcad(); else alert('Conecte a área de trabalho primeiro.'); } catch (e) { } };
+    el('nx-cad').onclick = function () {
+      // pela lista nativa de teclas (as variáveis internas não ficam acessíveis com minify)
+      if (enviarTecla(function (o) { return /alt.?del/i.test(o.text); })) return;
+      try { var d = g('desktop'); if (d && (d.State === 3 || d.state === 3)) d.m.sendcad(); else alert('Conecte a área de trabalho primeiro.'); } catch (e) { }
+    };
+    var st = el('nx-teclas');
+    if (st) {
+      st.onfocus = st.onmousedown = function () { espelharTeclas(st); };
+      st.onchange = function () { var v = st.value; st.value = ''; if (v !== '') enviarTecla(function (o) { return o.value === v; }); };
+    }
     el('nx-copiar').onclick = function () { chamar('deskClipboardInFunction'); };
     el('nx-colar').onclick = function () { chamar('deskClipboardOutFunction'); };
     el('nx-full').onclick = function (ev) { chamar('deskToggleFull', ev); };
