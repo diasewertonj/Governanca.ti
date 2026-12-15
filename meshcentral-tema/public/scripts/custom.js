@@ -7,7 +7,10 @@
 (function () {
   'use strict';
   var params = new URLSearchParams(location.search);
-  var NOME_FAV = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#2563eb"/><text x="32" y="45" font-family="Arial" font-weight="800" font-size="38" text-anchor="middle" fill="#fff">N</text></svg>');
+  var LOGO_SIMBOLO = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='26 16 108 118'><polygon points='80,22 126,48.5 126,101.5 80,128 34,101.5 34,48.5' fill='none' stroke='#2563eb' stroke-width='7' stroke-linejoin='round'/><line x1='80' y1='75' x2='80' y2='36' stroke='#2563eb' stroke-width='6' stroke-linecap='round'/><line x1='80' y1='75' x2='113' y2='94' stroke='#2563eb' stroke-width='6' stroke-linecap='round'/><line x1='80' y1='75' x2='47' y2='94' stroke='#2563eb' stroke-width='6' stroke-linecap='round'/><circle cx='80' cy='75' r='14' fill='#14b8a6'/><circle cx='80' cy='36' r='9' fill='#2563eb'/><circle cx='113' cy='94' r='9' fill='#2563eb'/><circle cx='47' cy='94' r='9' fill='#2563eb'/></svg>";
+  var LOGO_COMPLETA = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 520 160' role='img' aria-label='Nexus'><polygon points='80,22 126,48.5 126,101.5 80,128 34,101.5 34,48.5' fill='none' stroke='#2563eb' stroke-width='7' stroke-linejoin='round'/><line x1='80' y1='75' x2='80' y2='36' stroke='#2563eb' stroke-width='6' stroke-linecap='round'/><line x1='80' y1='75' x2='113' y2='94' stroke='#2563eb' stroke-width='6' stroke-linecap='round'/><line x1='80' y1='75' x2='47' y2='94' stroke='#2563eb' stroke-width='6' stroke-linecap='round'/><circle cx='80' cy='75' r='14' fill='#14b8a6'/><circle cx='80' cy='36' r='9' fill='#2563eb'/><circle cx='113' cy='94' r='9' fill='#2563eb'/><circle cx='47' cy='94' r='9' fill='#2563eb'/><text x='160' y='100' font-family='Plus Jakarta Sans, Segoe UI, Arial, sans-serif' font-size='72' font-weight='700' fill='#ffffff' letter-spacing='-1'>nexus</text></svg>";
+  var NOME_FAV = 'data:image/svg+xml,' + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 160'><polygon points='80,14 136,46 136,114 80,146 24,114 24,46' fill='#ffffff' stroke='#2563eb' stroke-width='12' stroke-linejoin='round'/><line x1='80' y1='80' x2='80' y2='34' stroke='#2563eb' stroke-width='10' stroke-linecap='round'/><line x1='80' y1='80' x2='120' y2='103' stroke='#2563eb' stroke-width='10' stroke-linecap='round'/><line x1='80' y1='80' x2='40' y2='103' stroke='#2563eb' stroke-width='10' stroke-linecap='round'/><circle cx='80' cy='80' r='18' fill='#14b8a6'/><circle cx='80' cy='34' r='12' fill='#2563eb'/><circle cx='120' cy='103' r='12' fill='#2563eb'/><circle cx='40' cy='103' r='12' fill='#2563eb'/></svg>");
+  
 
   // ---------- 1. Idioma padrao: portugues (a traducao pt-br e nativa do MeshCentral) ----------
   // Ordem: ?lang= na URL (e guarda a escolha) > escolha guardada > portugues. Para ficar em ingles: abra uma vez com ?lang=en.
@@ -33,9 +36,11 @@
     if (!cel || cel.querySelector('.nx-login-brand')) return;
     var b = document.createElement('div'); b.className = 'nx-login-brand';
     var t1 = (document.querySelector('#masthead .title') || {}).textContent || 'Nexus', t2 = (document.querySelector('#masthead .title2') || {}).textContent || 'Acesso remoto';
-    b.innerHTML = '<div class="nx-logo-lg">N</div><div class="nx-login-t1"></div><div class="nx-login-t2"></div>';
-    b.querySelector('.nx-login-t1').textContent = t1.trim() || 'Nexus'; b.querySelector('.nx-login-t2').textContent = t2.trim() || 'Acesso remoto';
+    b.innerHTML = '<div class="nx-logo-full">' + LOGO_COMPLETA + '</div><div class="nx-login-t2"></div>';
+    b.querySelector('.nx-login-t2').textContent = t2.trim() || 'Acesso remoto';
     cel.insertBefore(b, cel.firstChild);
+    var lp = document.getElementById('loginpanel'), ant = lp && lp.previousElementSibling;
+    if (ant && ant !== b && !ant.classList.contains('nx-login-brand') && (ant.querySelector('sup') || /Nexus/i.test(ant.textContent))) ant.style.setProperty('display', 'none', 'important');
     var f = document.createElement('div'); f.className = 'nx-login-foot'; f.textContent = 'Nexus · Governança de T.I.';
     cel.appendChild(f);
     document.title = document.title.replace(/ - Login$/i, ' · Entrar');
@@ -77,6 +82,21 @@
       else if (/memor/.test(t)) k = 'mem'; else if (/storage|disk|armazen|drive/.test(t)) k = 'disk';
       else if (/bios|board|placa|process|cpu/.test(t)) k = 'cpu'; else if (/antiv|secur|segur|firewall/.test(t)) k = 'shield';
       setAttr(d, 'data-ic', k);
+    });
+    var OPT = { 'All Logs': 'Todos os registros', 'Agent Logs': 'Registros do agente', 'Relay Logs': 'Registros de relay', 'Manual Logs': 'Registros manuais', 'Run Command Logs': 'Registros de comandos', 'Batch Upload Logs': 'Registros de envio em lote', 'Change Node Logs': 'Registros de alteracao de dispositivo', 'Remove Node Logs': 'Registros de remocao de dispositivo', 'No limit': 'Sem limite' };
+    document.querySelectorAll('#p3filterevents option, #p3limitdropdown option, #p16filterevents option, #p31filterevents option, #p16limitdropdown option, #p31limitdropdown option').forEach(function (o) {
+      var v = OPT[o.text.trim()]; if (!v) { var m = /^Last (\d+)$/.exec(o.text.trim()); if (m) v = '\u00DAltimos ' + m[1]; }
+      if (v) o.text = v;
+    });
+    var BTN = { 'Show server configuration': 'Ver configuração do servidor' };
+    document.querySelectorAll('#p6 input[type=button], #p6 button, #p6 a').forEach(function (b) {
+      var k = (b.value || b.textContent || '').trim(); if (BTN[k]) { if (b.tagName === 'INPUT') b.value = BTN[k]; else b.textContent = BTN[k]; }
+    });
+    document.querySelectorAll('#p3events td.style10, #p16events td.style10, #p31events td.style10').forEach(function (td) {
+      if (td.getAttribute('data-nx')) return; td.setAttribute('data-nx', '1');
+      var n = td.firstChild; if (!n || n.nodeType !== 3) return; var i = n.nodeValue.indexOf(' - '); if (i < 1 || i > 24) return;
+      var sp = document.createElement('span'); sp.className = 'nx-ev-t'; sp.textContent = n.nodeValue.slice(0, i);
+      n.nodeValue = n.nodeValue.slice(i + 3); td.insertBefore(sp, n);
     });
   }
   function iniciarPainel() {
@@ -289,7 +309,7 @@
   function montar() {
     document.body.classList.add('nx');
     topo = document.createElement('div'); topo.id = 'nx-top';
-    topo.innerHTML = '<div class="nx-logo">N</div><div class="nx-maq"><b id="nx-nome">Equipamento</b><span id="nx-sub"></span></div>' +
+    topo.innerHTML = '<div class="nx-logo">' + LOGO_SIMBOLO + '</div><div class="nx-maq"><b id="nx-nome">Equipamento</b><span id="nx-sub"></span></div>' +
       '<div class="nx-tabs"><a data-m="11">Área de trabalho</a><a data-m="12">Terminal</a><a data-m="13">Arquivos</a></div><div class="nx-sp"></div>' +
       botao('nx-painel', 'Dados da máquina') + (nexusUrl ? botao('nx-abrir', 'Abrir no Nexus') : '') + botao('nx-fim', 'Encerrar', 'nx-r');
     document.body.insertBefore(topo, document.body.firstChild);
