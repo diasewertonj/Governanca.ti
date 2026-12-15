@@ -260,33 +260,72 @@ export const MonitoramentoView: React.FC<{ abaInicial?: string }> = ({ abaInicia
     const dados = dadosDaMaquina(d);
     const abertos = alertasDe(d);
     return (
-      <aside id="monitor-detalhe-maquina" className="cartao space-y-3 p-4" aria-label={`Detalhe de ${d.nome}`}>
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="min-w-0">
-            <h3 className="flex items-center gap-2 font-semibold text-slate-900">
-              <Ponto online={d.online} /> {d.nome}
-            </h3>
-            <p className="texto-aux">
-              {[i.tag && `${i.tag} · ${i.nomeAtivo}`, variasEmpresas && nomeEmpresa(d.empresaId), i.local, ROTULO_VIGILANCIA[d.vigilancia]].filter(Boolean).join(' · ')}
-            </p>
-          </div>
-          <button type="button" onClick={() => setSelDisp(null)} className="btn btn-sm btn-discreto" aria-label="Fechar detalhe">
-            <X />
-          </button>
-        </div>
-        <p className="text-sm">
-          {d.online ? `Online · atualizado ${tempoRelativo(d.ultimoContato)}` : d.online === false ? `Offline ${tempoRelativo(d.offlineDesde || d.ultimoContato)}` : 'Sem leitura'}
-          {silencio && <span className="selo selo-neutro ml-2">Silenciado até {new Date(silencio.ate).toLocaleDateString('pt-BR')}</span>}
-        </p>
-        {abertos.map((a) => (
-          <p key={a.id} className="flex flex-wrap items-center gap-2 text-sm">
-            <span className={`selo ${SELO_GRAVIDADE[a.gravidade]}`}>{ROTULO_GRAVIDADE[a.gravidade]}</span>
-            <button type="button" className="link text-left" onClick={() => (setAba('alertas'), setSelAlerta(a.id), setFiltroAlerta(a.status === 'silenciado' ? 'silenciados' : a.gravidade === 'info' ? 'informativos' : 'abertos'))}>
-              {a.titulo}
+      <aside id="monitor-detalhe-maquina" className="cartao divide-y divide-slate-100" aria-label={`Detalhe de ${d.nome}`}>
+        {/* Cabeçalho: nome, situação e ações da máquina */}
+        <div className="space-y-2 p-4">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <h3 className="flex items-center gap-2 text-base font-semibold text-slate-900">
+                <Ponto online={d.online} /> <span className="truncate">{d.nome}</span>
+              </h3>
+              <p className="texto-aux">
+                {[i.tag && `${i.tag} · ${i.nomeAtivo}`, variasEmpresas && nomeEmpresa(d.empresaId), i.local, ROTULO_VIGILANCIA[d.vigilancia]].filter(Boolean).join(' · ')}
+              </p>
+            </div>
+            <button type="button" onClick={() => setSelDisp(null)} className="btn btn-sm btn-discreto" aria-label="Fechar detalhe">
+              <X />
             </button>
-          </p>
-        ))}
-        <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm">
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <span className={`selo ${d.online ? 'selo-ok' : d.online === false ? 'selo-problema' : 'selo-neutro'}`}>
+              {d.online ? 'Online' : d.online === false ? 'Offline' : 'Sem leitura'}
+            </span>
+            <span className="texto-aux">
+              {d.online ? `atualizado ${tempoRelativo(d.ultimoContato)}` : d.online === false ? `desde ${tempoRelativo(d.offlineDesde || d.ultimoContato)}` : ''}
+            </span>
+            {silencio && <span className="selo selo-neutro">Silenciado até {new Date(silencio.ate).toLocaleDateString('pt-BR')}</span>}
+            {minha && (
+              <span className="ml-auto">
+                {silencio ? (
+                  <button type="button" disabled={ocupado === d.id} onClick={() => executar(d.id, () => removerSilencio(silencio.id))} className="btn btn-sm btn-discreto">
+                    Reativar alertas
+                  </button>
+                ) : (
+                  <button type="button" onClick={() => setSilenciando({ alvo: d.nome, f: (ate, m) => silenciar({ dispositivoId: d.id }, ate, m) })} className="btn btn-sm btn-discreto">
+                    <BellOff /> Silenciar
+                  </button>
+                )}
+              </span>
+            )}
+          </div>
+          {abertos.map((a) => (
+            <p key={a.id} className="flex flex-wrap items-center gap-2 text-sm">
+              <span className={`selo ${SELO_GRAVIDADE[a.gravidade]}`}>{ROTULO_GRAVIDADE[a.gravidade]}</span>
+              <button type="button" className="link text-left" onClick={() => (setAba('alertas'), setSelAlerta(a.id), setFiltroAlerta(a.status === 'silenciado' ? 'silenciados' : a.gravidade === 'info' ? 'informativos' : 'abertos'))}>
+                {a.titulo}
+              </button>
+            </p>
+          ))}
+        </div>
+
+        {/* Acesso pelo MeshCentral (só abre a tela de lá; vale para qualquer empresa da conta) */}
+        <div className="grid grid-cols-3 gap-2 p-4">
+          {(
+            [
+              ['desktop', <Monitor key="i" />, 'Acesso remoto'],
+              ['terminal', <SquareTerminal key="i" />, 'Terminal'],
+              ['arquivos', <FolderOpen key="i" />, 'Arquivos'],
+            ] as const
+          ).map(([modo, icone, rotulo]) => (
+            <button key={modo} type="button" onClick={() => remoto(d, modo)} className="btn btn-secundario flex-col gap-1 py-2 text-xs">
+              {icone}
+              {rotulo}
+            </button>
+          ))}
+        </div>
+
+        {/* Dados que o agente informa */}
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-3 p-4 text-sm sm:grid-cols-3">
           {(
             [
               ['Pessoa', [i.pessoa, i.setor].filter(Boolean).join(' · ')],
@@ -301,15 +340,15 @@ export const MonitoramentoView: React.FC<{ abaInicial?: string }> = ({ abaInicia
           )
             .filter(([, v]) => v)
             .map(([r, v]) => (
-              <React.Fragment key={r}>
-                <dt className="texto-aux">{r}</dt>
-                <dd className="min-w-0 break-words">{v}</dd>
-              </React.Fragment>
+              <div key={r} className="min-w-0">
+                <dt className="texto-aux text-xs">{r}</dt>
+                <dd className="break-words font-medium text-slate-900">{v}</dd>
+              </div>
             ))}
         </dl>
 
         {/* Ficha: abrir, criar com os dados do agente ou vincular a uma existente */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="space-y-2 p-4">
           {!minha ? (
             outraEmpresa(d.empresaId)
           ) : d.ativoId ? (
@@ -318,60 +357,43 @@ export const MonitoramentoView: React.FC<{ abaInicial?: string }> = ({ abaInicia
             </button>
           ) : (
             <>
-              <button type="button" onClick={() => criarComDados(d)} className={`btn btn-sm ${dados.completos ? 'btn-primario' : 'btn-secundario'}`}>
-                <FilePlus2 /> Criar equipamento com esses dados
-              </button>
-              <span className={`selo ${dados.completos ? 'selo-ok' : 'selo-atencao'}`} title={dados.faltam.length ? `Falta: ${dados.faltam.join(', ')}` : undefined}>
-                {dados.completos ? 'Dados completos' : 'Dados parciais'}
-              </span>
+              <p className="flex items-center gap-2 text-sm font-medium text-slate-900">
+                Sem ficha no Nexus
+                <span className={`selo ${dados.completos ? 'selo-ok' : 'selo-atencao'}`} title={dados.faltam.length ? `Falta: ${dados.faltam.join(', ')}` : undefined}>
+                  {dados.completos ? 'Dados completos' : 'Dados parciais'}
+                </span>
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <button type="button" onClick={() => criarComDados(d)} className="btn btn-sm btn-primario">
+                  <FilePlus2 /> Criar equipamento com esses dados
+                </button>
+                {admin && (
+                  <>
+                    <span className="texto-aux text-xs">ou</span>
+                    <select value={escolha[d.id] || ''} onChange={(e) => setEscolha({ ...escolha, [d.id]: e.target.value })} className="campo campo-sm w-auto min-w-0 max-w-[14rem]" aria-label={`Equipamento existente para ${d.nome}`}>
+                      <option value="">Vincular a um existente…</option>
+                      {candidatos.map((a) => (
+                        <option key={a.id} value={a.id}>
+                          {a.tag} · {a.nome}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      disabled={!escolha[d.id] || ocupado === d.id}
+                      onClick={() => executar(d.id, () => vincular(d.id, escolha[d.id]))}
+                      className="btn btn-sm btn-secundario"
+                    >
+                      <Link2 /> Vincular
+                    </button>
+                  </>
+                )}
+              </div>
             </>
           )}
         </div>
-        {minha && !d.ativoId && admin && (
-          <div className="flex flex-wrap items-center gap-2">
-            <select value={escolha[d.id] || ''} onChange={(e) => setEscolha({ ...escolha, [d.id]: e.target.value })} className="campo campo-sm w-auto max-w-xs" aria-label={`Equipamento existente para ${d.nome}`}>
-              <option value="">Vincular a um existente…</option>
-              {candidatos.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.tag} · {a.nome}
-                </option>
-              ))}
-            </select>
-            <button
-              type="button"
-              disabled={!escolha[d.id] || ocupado === d.id}
-              onClick={() => executar(d.id, () => vincular(d.id, escolha[d.id]))}
-              className="btn btn-sm btn-secundario"
-            >
-              <Link2 /> Vincular
-            </button>
-          </div>
-        )}
 
-        {/* Integração com o MeshCentral (só abre a tela de lá; vale para qualquer empresa da conta) */}
-        <div className="flex flex-wrap items-center gap-2">
-          <button type="button" onClick={() => remoto(d, 'desktop')} className="btn btn-sm btn-secundario">
-            <Monitor /> Acesso remoto
-          </button>
-          <button type="button" onClick={() => remoto(d, 'terminal')} className="btn btn-sm btn-secundario">
-            <SquareTerminal /> Terminal
-          </button>
-          <button type="button" onClick={() => remoto(d, 'arquivos')} className="btn btn-sm btn-secundario">
-            <FolderOpen /> Arquivos
-          </button>
-          {minha &&
-            (silencio ? (
-              <button type="button" disabled={ocupado === d.id} onClick={() => executar(d.id, () => removerSilencio(silencio.id))} className="btn btn-sm btn-secundario">
-                Reativar alertas
-              </button>
-            ) : (
-              <button type="button" onClick={() => setSilenciando({ alvo: d.nome, f: (ate, m) => silenciar({ dispositivoId: d.id }, ate, m) })} className="btn btn-sm btn-secundario">
-                <BellOff /> Silenciar
-              </button>
-            ))}
-        </div>
-
-        <div>
+        <div className="p-4">
           <p className="rotulo">Linha do tempo</p>
           {linhaTempo(painel.eventos.filter((e) => e.dispositivoId === d.id))}
         </div>
