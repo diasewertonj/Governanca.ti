@@ -52,7 +52,8 @@ export const ConfiguracaoInicial: React.FC<{ onNavigate: (v: string) => void }> 
     (s, g) => s + g.itens.length,
     0
   );
-  if (feitos === itens.length && cadastros === 0) return null;
+  // so configuracoes basicas: concluidas as 6, o cartao some (pendencias de cadastro tem lugar proprio)
+  if (feitos === itens.length) return null;
   const faltam = itens.filter((i) => !i.feito);
 
   return (
