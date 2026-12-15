@@ -232,3 +232,137 @@ body.nx.nx-side #nx-top { margin-right: 260px; }
 #nx-side h5{margin:10px 0 6px;font-size:11px;font-weight:600;color:#cbd5e1}
 .nx-dica-cmd{font-size:11px;margin-bottom:4px}
 .nx-quick span[data-edit]{border-style:dashed}
+
+/* ============ 6. Painel principal v2: contraste e visual moderno (nao afeta login nem body.nx) ============ */
+body:not(.login):not(.nx) { --nx-navbg: #0f172a; --nx-navln: #1e293b; }
+
+/* 6.1 Cabecalho compacto: logo "N" + Nexus + "Acesso remoto" */
+body:not(.login):not(.nx) #masthead {
+  display: flex; align-items: center; gap: 10px; height: 56px !important; padding: 0 16px !important; box-sizing: border-box;
+  background: var(--nx-navbg) !important; background-image: none !important; border-bottom: 1px solid var(--nx-navln); text-align: left; overflow: visible;
+}
+body:not(.login):not(.nx) #masthead::before {
+  content: "N"; flex: none; width: 34px; height: 34px; border-radius: 9px; background: #2563eb; color: #fff;
+  font: 800 18px/34px system-ui, "Segoe UI", Arial, sans-serif; text-align: center; box-shadow: 0 4px 14px #2563eb55;
+}
+body:not(.login):not(.nx) #masthead > div:first-child { display: none; }
+body:not(.login):not(.nx) #masthead .title, body:not(.login):not(.nx) #masthead .title2 {
+  float: none !important; height: auto !important; padding: 0 !important; text-shadow: none !important; font-family: system-ui, "Segoe UI", Arial, sans-serif !important; cursor: pointer;
+}
+body:not(.login):not(.nx) #masthead .title { font-size: 19px !important; font-weight: 700 !important; color: #f1f5f9 !important; }
+body:not(.login):not(.nx) #masthead .title2 { font-size: 12px !important; font-weight: 500 !important; color: #94a3b8 !important; align-self: center; margin-top: 3px; }
+body:not(.login):not(.nx) #masthead > div[style*="float:right"] { margin-left: auto; float: none !important; }
+body:not(.login):not(.nx) #masthead p#logoutControl { margin: 0 0 0 12px !important; font-size: 12px; color: #cbd5e1; float: none; }
+body:not(.login):not(.nx) #masthead .logoncontrolspan, body:not(.login):not(.nx) .logoncontrolspan2 { color: #cbd5e1; }
+body:not(.login):not(.nx) #masthead .logoncontrolspan a, body:not(.login):not(.nx) #masthead p a { color: #93c5fd; }
+body:not(.login):not(.nx) #masthead .textnewui { display: none !important; }
+
+/* 6.2 Barras de abas (principal e sub-abas) sempre escuras, aba ativa azul */
+body:not(.login):not(.nx) #topbar { background: var(--nx-navbg) !important; border-bottom: 1px solid var(--nx-navln); }
+body:not(.login):not(.nx) #topbar table.style1, body:not(.login):not(.nx) #topbar table.style1 tr { background: var(--nx-navbg) !important; border-spacing: 0; }
+body:not(.login):not(.nx) #topbar td.style3, body:not(.login):not(.nx) #topbar td.style3x, body:not(.login):not(.nx) #topbar td.topbar_td, body:not(.login):not(.nx) #topbar td.topbar_td_end {
+  background: var(--nx-navbg) !important; color: #cbd5e1 !important; font-weight: 600; border-radius: 0 !important; border: 0 !important;
+  border-bottom: 2px solid transparent !important; height: 34px; line-height: 34px; transition: background .12s, color .12s;
+}
+body:not(.login):not(.nx) #topbar td.style3x:hover { background: #1e293b !important; color: #fff !important; }
+body:not(.login):not(.nx) #topbar td.style3x.fullselect, body:not(.login):not(.nx) #topbar td.style3sel, body:not(.login):not(.nx) #topbar td.style3x.semiselect {
+  background: #2563eb !important; color: #fff !important; border-bottom-color: #2563eb !important; border-radius: 8px 8px 0 0 !important;
+}
+body:not(.login):not(.nx) #topbar td.style3x.semiselect { background: #1e3a8a !important; }
+body:not(.login):not(.nx) #topbar #MainSubMenu td.style3x, body:not(.login):not(.nx) #topbar #MeshSubMenu td.style3x, body:not(.login):not(.nx) #topbar #EventsSubMenu td.style3x, body:not(.login):not(.nx) #topbar #UserSubMenu td.style3x,
+body:not(.login):not(.nx) #topbar #UsersSubMenu td.style3x, body:not(.login):not(.nx) #topbar #ServerSubMenu td.style3x { background: #111827 !important; font-size: 13px; height: 30px; line-height: 30px; }
+body:not(.login):not(.nx) #topbar #MainSubMenu td.style3x:hover, body:not(.login):not(.nx) #topbar #MeshSubMenu td.style3x:hover, body:not(.login):not(.nx) #topbar #UserSubMenu td.style3x:hover,
+body:not(.login):not(.nx) #topbar #UsersSubMenu td.style3x:hover, body:not(.login):not(.nx) #topbar #ServerSubMenu td.style3x:hover, body:not(.login):not(.nx) #topbar #EventsSubMenu td.style3x:hover { background: #1e293b !important; }
+body:not(.login):not(.nx) #topbar #MainSubMenu td.fullselect, body:not(.login):not(.nx) #topbar #MeshSubMenu td.fullselect, body:not(.login):not(.nx) #topbar #UserSubMenu td.fullselect,
+body:not(.login):not(.nx) #topbar #UsersSubMenu td.fullselect, body:not(.login):not(.nx) #topbar #ServerSubMenu td.fullselect, body:not(.login):not(.nx) #topbar #EventsSubMenu td.fullselect { background: #2563eb !important; }
+body:not(.login):not(.nx) #uiMenuButton { color: #cbd5e1; }
+body:not(.login):not(.nx) #uiMenu { background: var(--nx-pn); border: 1px solid var(--nx-ln); border-radius: 10px; }
+/* Barra lateral antiga (modo "left bar") */
+body:not(.login):not(.nx) #page_leftbar { background: var(--nx-navbg) !important; background-image: none !important; border-right: 1px solid var(--nx-navln); }
+body:not(.login):not(.nx) .lbbutton:hover { background: #1e293b !important; }
+body:not(.login):not(.nx) .lbbuttonsel, body:not(.login):not(.nx) .lbbuttonsel2 { background: #2563eb !important; border-radius: 8px; }
+
+/* 6.3 Conteudo: espacamento, titulos, ordem visual */
+body:not(.login):not(.nx) #column_l { padding: 0 24px 16px; }
+body:not(.login):not(.nx) #column_l h1 { font-size: 20px; font-weight: 700; margin: 18px 0 12px; letter-spacing: -.01em; }
+body:not(.login):not(.nx) .backButton { border-radius: 8px; }
+body:not(.login):not(.nx) #p20info, body:not(.login):not(.nx) #p20info2, body:not(.login):not(.nx) #p21main { font-size: 13px; line-height: 1.55; }
+
+/* 6.4 Pagina do grupo e demais tabelas geradas com cores fixas inline: escuras, cantos arredondados */
+body:not(.login):not(.nx) #p20info table, body:not(.login):not(.nx) #p20info2 table, body:not(.login):not(.nx) #p21main table[style*="background-color"], body:not(.login):not(.nx) #column_l table[style*="background-color:#EEE"] {
+  color: var(--nx-tx) !important; background: #111827 !important; border: 1px solid #1f2937 !important; border-radius: 10px;
+  border-collapse: separate !important; border-spacing: 0; overflow: hidden; margin: 10px 0 14px;
+}
+body:not(.login):not(.nx) #p20info table th, body:not(.login):not(.nx) #p20info2 table th, body:not(.login):not(.nx) #column_l table[style*="background-color:#EEE"] th {
+  background: #1e293b !important; color: #e5e7eb !important; font-weight: 700; padding: 10px 12px !important; text-align: left; border-bottom: 1px solid #1f2937;
+}
+body:not(.login):not(.nx) #p20info table tr, body:not(.login):not(.nx) #p20info2 table tr { background: #111827 !important; }
+body:not(.login):not(.nx) #p20info table tr:nth-child(even), body:not(.login):not(.nx) #p20info2 table tr:nth-child(even) { background: #0f172a !important; }
+body:not(.login):not(.nx) #p20info table tr[style*="#AAAAAA"], body:not(.login):not(.nx) #p20info2 table tr[style*="#AAAAAA"] { background: #1e293b !important; }
+body:not(.login):not(.nx) #p20info table tr:hover:not([style*="#AAAAAA"]), body:not(.login):not(.nx) #p20info2 table tr:hover:not([style*="#AAAAAA"]) { background: #1e293b !important; }
+body:not(.login):not(.nx) #p20info table td, body:not(.login):not(.nx) #p20info2 table td { color: #e5e7eb !important; padding: 8px 12px !important; border-bottom: 1px solid #1f2937; vertical-align: middle; }
+body:not(.login):not(.nx) #p20info table a, body:not(.login):not(.nx) #p20info2 table a, body:not(.login):not(.nx) #p20info a, body:not(.login):not(.nx) #p20info2 a { color: #93c5fd !important; }
+body:not(.login):not(.nx) #p20info table a:hover, body:not(.login):not(.nx) #p20info2 table a:hover { color: #bfdbfe !important; }
+body:not(.login):not(.nx) #p20info2 table a img { opacity: .8; }
+/* Imagem antiga do grupo: pequena e discreta */
+body:not(.login):not(.nx) #MainMeshImage, body:not(.login):not(.nx) #MainMeshImage img, body:not(.login):not(.nx) #MainMeshImage source { width: 96px !important; height: 96px !important; max-width: 96px; }
+body:not(.login):not(.nx) #MainMeshImage { opacity: .55; margin: 8px 4px 0 16px; filter: saturate(.7); }
+/* Links de acao viram botoes discretos (Adicionar usuarios, Adicionar agente, Convidar...) */
+body:not(.login):not(.nx) #p20info > a[onclick], body:not(.login):not(.nx) #p20info > a[href="#"] {
+  display: inline-flex; align-items: center; gap: 6px; margin: 4px 8px 8px 0 !important; padding: 6px 12px; border-radius: 8px;
+  background: #1e293b; border: 1px solid #334155; color: #e5e7eb !important; font-size: 12px; font-weight: 600; text-decoration: none; cursor: pointer;
+}
+body:not(.login):not(.nx) #p20info > a[onclick]:hover, body:not(.login):not(.nx) #p20info > a[href="#"]:hover { background: #2563eb; border-color: #2563eb; color: #fff !important; }
+body:not(.login):not(.nx) #p20info > a img { opacity: .85; }
+body:not(.login):not(.nx) #p20info2 > div[style*="text-align:right"] a { display: inline-block; padding: 5px 12px; border-radius: 8px; border: 1px solid #7f1d1d; color: #fca5a5 !important; font-size: 12px; text-decoration: none; margin-top: 8px; }
+body:not(.login):not(.nx) #p20info2 > div[style*="text-align:right"] a:hover { background: #7f1d1d66; }
+
+/* 6.5 Lista de dispositivos: grupos como cabecalhos limpos, linhas/cards com bordas suaves */
+body:not(.login):not(.nx) #xdevices { padding: 6px 2px 12px; }
+body:not(.login):not(.nx) .DevSt { background: var(--nx-pn2) !important; color: var(--nx-tx) !important; border: 1px solid var(--nx-ln); border-radius: 10px !important; padding: 8px 12px; font-weight: 700; }
+body:not(.login):not(.nx) .DevSt a, body:not(.login):not(.nx) .DevSt span { color: inherit; }
+body:not(.login):not(.nx) .DevSt a[onclick], body:not(.login):not(.nx) .DevSt a[href="#"] { color: var(--nx-pri2); font-weight: 600; margin-left: 8px; }
+body:not(.login):not(.nx) .e1, body:not(.login):not(.nx) .e1t, body:not(.login):not(.nx) .e2, body:not(.login):not(.nx) .e2t, body:not(.login):not(.nx) .e2s { border-bottom: 1px solid var(--nx-ln); }
+body:not(.login):not(.nx) .g1, body:not(.login):not(.nx) .g2, body:not(.login):not(.nx) .g1t, body:not(.login):not(.nx) .g2t, body:not(.login):not(.nx) .h1, body:not(.login):not(.nx) .h2, body:not(.login):not(.nx) .h1pre, body:not(.login):not(.nx) .h2end, body:not(.login):not(.nx) .g1s, body:not(.login):not(.nx) .g2s { background-image: none !important; }
+body:not(.login):not(.nx) #xdevices table { border-radius: 10px; }
+body:not(.login):not(.nx) #xdevices th { background: var(--nx-pn2); color: var(--nx-mut) !important; font-weight: 600; text-transform: uppercase; font-size: 11px; letter-spacing: .04em; padding: 8px 6px; }
+body:not(.login):not(.nx) .night #xdevices .g1, body:not(.login):not(.nx) .night #xdevices .g2 { border-bottom: 1px solid var(--nx-ln); }
+body:not(.login):not(.nx) #devListToolbarSpan, body:not(.login):not(.nx) #p1title { background: transparent !important; color: var(--nx-tx); }
+body:not(.login):not(.nx) .viewSelector { border-radius: 8px; }
+body:not(.login):not(.nx) .viewSelector:hover { background: var(--nx-hover) !important; }
+body:not(.login):not(.nx) .suggestionBox { background: var(--nx-pn) !important; color: var(--nx-tx) !important; border: 1px solid var(--nx-ctl-ln) !important; border-radius: 10px; }
+body:not(.login):not(.nx) .suggestionBoxItem:hover { background: var(--nx-hover) !important; }
+
+/* 6.6 Outros fundos claros fixos do style.css (contas, eventos, arquivos, usuarios, servidor) */
+body:not(.login):not(.nx) .userTableHeader { background: var(--nx-pn2) !important; color: var(--nx-mut) !important; border-radius: 6px; padding: 6px 10px !important; font-weight: 700; }
+body:not(.login):not(.nx) .style14 { background: transparent !important; color: var(--nx-tx); }
+body:not(.login):not(.nx) .style10, body:not(.login):not(.nx) .style10s, body:not(.login):not(.nx) .style11, body:not(.login):not(.nx) .style5 { background: var(--nx-pn2) !important; color: var(--nx-tx) !important; }
+body:not(.login):not(.nx) #column_l table[style*="background-color:#EEE"], body:not(.login):not(.nx) #column_l div[style*="background-color:#EEE"], body:not(.login):not(.nx) #column_l [style*="background-color:#DDD"],
+body:not(.login):not(.nx) #column_l [style*="background-color: #EEE"], body:not(.login):not(.nx) #column_l [style*="background-color:#eee"] { background-color: var(--nx-pn) !important; color: var(--nx-tx) !important; }
+body:not(.login):not(.nx) #column_l [style*="background-color:#AAA"] { background-color: var(--nx-pn2) !important; }
+body:not(.login):not(.nx) #column_l [style*="color:black"], body:not(.login):not(.nx) #column_l [style*="color:#000"] { color: var(--nx-tx) !important; }
+body:not(.login):not(.nx) #column_l [style*="color:gray"] { color: var(--nx-mut) !important; }
+body:not(.login):not(.nx) #column_l [style*="border-top-color:#DDDDDD"] { border-top-color: var(--nx-ln) !important; }
+body:not(.login):not(.nx) #column_l a { color: var(--nx-pri2); }
+body:not(.login):not(.nx) #p3 td, body:not(.login):not(.nx) #p5 td, body:not(.login):not(.nx) #p4 td, body:not(.login):not(.nx) #p6 td { border-bottom: 1px solid var(--nx-ln); }
+body:not(.login):not(.nx) #p5filehead, body:not(.login):not(.nx) #p5bottomstatus, body:not(.login):not(.nx) .filelist { background: var(--nx-pn2) !important; color: var(--nx-tx); }
+body:not(.login):not(.nx) .areaHead, body:not(.login):not(.nx) .areaFoot, body:not(.login):not(.nx) .night .areaHead { background: var(--nx-pn2) !important; color: var(--nx-mut) !important; }
+body:not(.login):not(.nx) #footer { background: var(--nx-navbg) !important; color: #94a3b8 !important; }
+body:not(.login):not(.nx) .notifiyBox { box-shadow: 0 10px 30px #0006; }
+body:not(.login):not(.nx) #p0message { background: var(--nx-pn2); color: var(--nx-tx); border-radius: 8px; padding: 8px 12px; }
+body:not(.login):not(.nx) #column_l [style*="background-color:#"] a { color: var(--nx-pri2); }
+body:not(.login):not(.nx) #column_l .hoverButton { filter: brightness(1.2); }
+
+/* 6.7 Modo claro: mantem navegacao escura, conteudo claro com os mesmos arredondados */
+body:not(.night):not(.login):not(.nx) #p20info table, body:not(.night):not(.login):not(.nx) #p20info2 table { background: #fff !important; border-color: #e2e8f0 !important; }
+body:not(.night):not(.login):not(.nx) #p20info table tr, body:not(.night):not(.login):not(.nx) #p20info2 table tr { background: #fff !important; }
+body:not(.night):not(.login):not(.nx) #p20info table tr:nth-child(even), body:not(.night):not(.login):not(.nx) #p20info2 table tr:nth-child(even) { background: #f8fafc !important; }
+body:not(.night):not(.login):not(.nx) #p20info table tr:hover:not([style*="#AAAAAA"]), body:not(.night):not(.login):not(.nx) #p20info2 table tr:hover:not([style*="#AAAAAA"]) { background: #eff6ff !important; }
+body:not(.night):not(.login):not(.nx) #p20info table th, body:not(.night):not(.login):not(.nx) #p20info2 table th { background: #e2e8f0 !important; color: #0f172a !important; border-color: #cbd5e1; }
+body:not(.night):not(.login):not(.nx) #p20info table td, body:not(.night):not(.login):not(.nx) #p20info2 table td { color: #0f172a !important; border-color: #e2e8f0; }
+body:not(.night):not(.login):not(.nx) #p20info table a, body:not(.night):not(.login):not(.nx) #p20info2 table a,
+body:not(.night):not(.login):not(.nx) #p20info a, body:not(.night):not(.login):not(.nx) #p20info2 a { color: #1d4ed8 !important; }
+body:not(.night):not(.login):not(.nx) #p20info > a[onclick], body:not(.night):not(.login):not(.nx) #p20info > a[href="#"] { background: #fff; border-color: #cbd5e1; color: #0f172a !important; }
+body:not(.night):not(.login):not(.nx) #p20info > a[onclick]:hover { background: #2563eb; color: #fff !important; }
+body:not(.night):not(.login):not(.nx) #p20info2 > div[style*="text-align:right"] a { color: #b91c1c !important; border-color: #fca5a5; }
+body:not(.night):not(.login):not(.nx) #column_l [style*="background-color:#EEE"], body:not(.night):not(.login):not(.nx) #column_l [style*="background-color:#DDD"] { background-color: #fff !important; }
