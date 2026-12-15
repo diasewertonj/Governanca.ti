@@ -439,3 +439,70 @@ body:not(.login):not(.nx) #xdevices .e1, body:not(.login):not(.nx) #xdevices .e1
 body:not(.login):not(.nx) #xdevices .deskarea, body:not(.login):not(.nx) #xdevices .desktopCard, body:not(.login):not(.nx) #xdevices [id^="deskarea"], body:not(.login):not(.nx) .desktopBar { border-radius: 10px; }
 body:not(.login):not(.nx) #xdevices canvas, body:not(.login):not(.nx) #xdevices img[id^="desk"] { border-radius: 8px; border: 1px solid var(--nx-ln); }
 body:not(.login):not(.nx) #xdevices [style*="background-color:white"], body:not(.login):not(.nx) #xdevices [style*="background-color: white"], body:not(.login):not(.nx) #xdevices [style*="background-color:#fff"] { background-color: var(--nx-pn) !important; }
+
+/* ============ 8. Pagina do dispositivo: sub-abas, cabecalho, "Em geral", energia, tabelas ============ */
+/* 8.1 O style.css fixa 24px nas barras de sub-abas: altura automatica */
+body:not(.login):not(.nx) #MainSubMenuSpan, body:not(.login):not(.nx) #MeshSubMenuSpan, body:not(.login):not(.nx) #EventsSubMenuSpan, body:not(.login):not(.nx) #UserSubMenuSpan, body:not(.login):not(.nx) #UsersSubMenuSpan, body:not(.login):not(.nx) #ServerSubMenuSpan, body:not(.login):not(.nx) #MainMenuSpan,
+body:not(.login):not(.nx) #MainSubMenu, body:not(.login):not(.nx) #MeshSubMenu, body:not(.login):not(.nx) #UserSubMenu, body:not(.login):not(.nx) #UsersSubMenu, body:not(.login):not(.nx) #EventsSubMenu, body:not(.login):not(.nx) #ServerSubMenu, body:not(.login):not(.nx) #UserDummyMenu, body:not(.login):not(.nx) #PluginSubMenu { height: auto !important; min-height: 0; color: #cbd5e1; }
+body:not(.login):not(.nx) #MainSubMenu { display: table; width: 100%; }
+body:not(.login):not(.nx) #MainSubMenu td.topbar_td { padding: 8px 14px !important; }
+body:not(.login):not(.nx) #MainSubMenu td.style3x.fullselect, body:not(.login):not(.nx) #MainSubMenu td.style3x.semiselect { background: #2563eb !important; color: #fff !important; border-radius: 8px !important; }
+body:not(.login):not(.nx) #MainSubMenuSpan { padding: 5px 8px !important; }
+
+/* 8.2 Cabecalho: Nexus + Acesso remoto sempre visiveis */
+body:not(.login):not(.nx) #masthead .title, body:not(.login):not(.nx) #masthead .title2 { display: block !important; visibility: visible !important; flex: none; white-space: nowrap; overflow: visible; width: auto; opacity: 1; }
+body:not(.login):not(.nx) #masthead .title:empty::before { content: "Nexus"; }
+body:not(.login):not(.nx) #masthead .title2:empty::before { content: "Acesso remoto"; }
+
+/* 8.3 "Em geral" do dispositivo: cartao, rotulos cinza, valores claros */
+body:not(.login):not(.nx) #p10info > table > tbody > tr > td:first-child, body:not(.login):not(.nx) #p10html { min-width: 0; }
+body:not(.login):not(.nx) #p10html { background: var(--nx-pn); border: 1px solid var(--nx-ln); border-radius: 12px; padding: 12px 16px; }
+body:not(.login):not(.nx) #p10html:empty { display: none; }
+body:not(.login):not(.nx) #p10html table { border-collapse: separate; border-spacing: 0; width: 100%; }
+body:not(.login):not(.nx) #p10html td { padding: 7px 8px !important; border-bottom: 1px solid var(--nx-ln); vertical-align: top; }
+body:not(.login):not(.nx) #p10html tr:last-child td { border-bottom: 0; }
+body:not(.login):not(.nx) #p10html td.style7 { color: #94a3b8 !important; font-size: 13px !important; font-weight: 400 !important; width: 200px; background: transparent !important; }
+body:not(.login):not(.nx) #p10html td.style7 * { font-weight: 400 !important; font-size: 13px !important; color: #94a3b8; }
+body:not(.login):not(.nx) #p10html td.style9 { color: #e5e7eb !important; font-size: 14px !important; font-weight: 400; background: transparent !important; max-width: none; }
+body:not(.login):not(.nx) #p10html td.style9 b { font-weight: 600; }
+body:not(.login):not(.nx) #p10html a { color: #93c5fd !important; text-decoration: none !important; }
+body:not(.login):not(.nx) #p10html a:hover { text-decoration: underline !important; }
+body:not(.login):not(.nx) #p10html input[type=button], body:not(.login):not(.nx) #p10html button { margin: 3px 4px 3px 0; }
+body:not(.login):not(.nx) #MainComputerImage { width: 96px !important; height: 96px !important; opacity: .6; border-radius: 12px; }
+body:not(.login):not(.nx) #MainComputerState { display: block; margin-top: 8px; font-size: 12px; font-weight: 600; text-align: center; }
+body:not(.login):not(.nx) #MainComputerState > span, body:not(.login):not(.nx) #MainComputerState > div { display: inline-block; padding: 3px 10px; border-radius: 99px; background: #14532d55; color: #86efac; border: 1px solid #16a34a66; font-weight: 600; }
+body:not(.login):not(.nx) #p10deviceBattery { opacity: .8; }
+body:not(.login):not(.nx) #p10info > table td[valign=top]:last-child { text-align: center; }
+body:not(.login):not(.nx) #p10title h1 span { color: var(--nx-mut); font-weight: 500; }
+
+/* 8.4 Status de energia de 7 dias e demais tabelas do dispositivo (p10html2, Software, Eventos, Detalhes, Console) */
+body:not(.login):not(.nx) #p10html2 table, body:not(.login):not(.nx) #p18 table, body:not(.login):not(.nx) #p16 table, body:not(.login):not(.nx) #p17 table, body:not(.login):not(.nx) #p15 table {
+  color: var(--nx-tx) !important; background: #111827 !important; border: 1px solid #1f2937 !important; border-radius: 10px; border-collapse: separate !important; border-spacing: 0; overflow: hidden;
+}
+body:not(.login):not(.nx) #p10html2 thead, body:not(.login):not(.nx) #p10html2 thead tr, body:not(.login):not(.nx) #p18 thead, body:not(.login):not(.nx) #p18 thead tr, body:not(.login):not(.nx) #p16 thead tr, body:not(.login):not(.nx) #p17 thead tr, body:not(.login):not(.nx) #p10html2 th, body:not(.login):not(.nx) #p18 th, body:not(.login):not(.nx) #p16 th, body:not(.login):not(.nx) #p17 th {
+  background: #1e293b !important; color: #cbd5e1 !important; font-weight: 700;
+}
+body:not(.login):not(.nx) #p10html2 th, body:not(.login):not(.nx) #p10html2 thead td { padding: 10px 12px !important; text-align: left; }
+body:not(.login):not(.nx) #p10html2 tr, body:not(.login):not(.nx) #p18 tbody tr, body:not(.login):not(.nx) #p16 tbody tr, body:not(.login):not(.nx) #p17 tbody tr { background: #111827 !important; color: #e5e7eb; }
+body:not(.login):not(.nx) #p10html2 tr.altBack, body:not(.login):not(.nx) #p10html2 .altBack, body:not(.login):not(.nx) #p18 tbody tr:nth-child(even), body:not(.login):not(.nx) #p16 tbody tr:nth-child(even), body:not(.login):not(.nx) #p17 tbody tr:nth-child(even) { background: #0f172a !important; }
+body:not(.login):not(.nx) #p10html2 td, body:not(.login):not(.nx) #p18 td, body:not(.login):not(.nx) #p16 td, body:not(.login):not(.nx) #p17 td { color: #e5e7eb; border-bottom: 1px solid #1f2937; padding: 7px 10px; }
+body:not(.login):not(.nx) #p10html2 a, body:not(.login):not(.nx) #p18 a, body:not(.login):not(.nx) #p16 a, body:not(.login):not(.nx) #p17 a { color: #93c5fd; text-decoration: none; }
+body:not(.login):not(.nx) #p10html2 thead img { filter: brightness(1.6); }
+body:not(.login):not(.nx) #p18 tr:hover td, body:not(.login):not(.nx) #p16 tr:hover td, body:not(.login):not(.nx) #p17 tr:hover td { background: #1e293b; }
+body:not(.login):not(.nx) #p10 [style*="background-color:#EEE"], body:not(.login):not(.nx) #p10 [style*="background-color:#DDD"], body:not(.login):not(.nx) #p16 [style*="background-color:#EEE"], body:not(.login):not(.nx) #p17 [style*="background-color:#EEE"], body:not(.login):not(.nx) #p18 [style*="background-color:#EEE"], body:not(.login):not(.nx) #p15 [style*="background-color:#EEE"],
+body:not(.login):not(.nx) #p17 [style*="background-color:#DDD"], body:not(.login):not(.nx) #p18 [style*="background-color:#DDD"], body:not(.login):not(.nx) #p16 [style*="background-color:#DDD"] { background-color: #111827 !important; color: #e5e7eb !important; }
+body:not(.login):not(.nx) #p10 [style*="background-color:#AAA"], body:not(.login):not(.nx) #p17 [style*="background-color:#AAA"], body:not(.login):not(.nx) #p18 [style*="background-color:#AAA"], body:not(.login):not(.nx) #p16 [style*="background-color:#AAA"] { background-color: #1e293b !important; color: #cbd5e1 !important; }
+body:not(.login):not(.nx) #p10 [style*="color:black"], body:not(.login):not(.nx) #p16 [style*="color:black"], body:not(.login):not(.nx) #p17 [style*="color:black"], body:not(.login):not(.nx) #p18 [style*="color:black"] { color: #e5e7eb !important; }
+body:not(.login):not(.nx) #p17 .DevSt { margin-left: 16px; }
+body:not(.login):not(.nx) #p18 input[type=text], body:not(.login):not(.nx) #p16 input[type=text] { min-width: 220px; }
+body:not(.login):not(.nx) #p15 #p15consoleinput, body:not(.login):not(.nx) #p15 textarea { background: var(--nx-ctl); color: var(--nx-tx); }
+/* Barra de energia: ligado verde, dormindo azul, desligado cinza */
+body:not(.login):not(.nx) .pwState { height: 16px; border-radius: 2px; }
+body:not(.login):not(.nx) .pwsTransparent { background-color: #1e293b !important; }
+body:not(.login):not(.nx) .pwsBlack { background-color: #22c55e !important; }
+body:not(.login):not(.nx) .pwsBlue, body:not(.login):not(.nx) .pwsBlue2 { background-color: #3b82f6 !important; }
+body:not(.login):not(.nx) .pwsLightblue { background-color: #60a5fa !important; }
+body:not(.login):not(.nx) .pwsBlueviolet { background-color: #8b5cf6 !important; }
+body:not(.login):not(.nx) .pwsDarkgreen, body:not(.login):not(.nx) .pwsLightseagreen2 { background-color: #334155 !important; }
+body:not(.login):not(.nx) .pwsLightseagreen { background-color: #475569 !important; }
+body:not(.login):not(.nx) .pwsYellow { background-color: #f59e0b !important; }
