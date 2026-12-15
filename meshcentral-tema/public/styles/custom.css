@@ -964,3 +964,28 @@ html body:not(.login):not(.nx) #column_l:not(#nx0) #p2meshes .e2 > div:last-chil
 html body:not(.login):not(.nx) #column_l:not(#nx0) input[type=button]:disabled, html body:not(.login):not(.nx) #column_l:not(#nx0) button:disabled { opacity: .55 !important; color: #94a3b8 !important; background-color: var(--nx-ctl) !important; border: 1px solid var(--nx-ctl-ln) !important; }
 html body:not(.login):not(.nx) #column_l:not(#nx0) #p2meshes { background-color: transparent !important; border: 0 !important; box-shadow: none !important; }
 html body:not(.login):not(.nx) #column_l:not(#nx0) #p2meshes :is(.e1, .e2, .e2 > div, .mi) { border: 0 !important; }
+
+/* ===== 21. Interface Bootstrap (a que o painel usa de fato): cores do Bootstrap = paleta Nexus ===== */
+[data-bs-theme="dark"] {
+  --bs-body-bg: #0f172a; --bs-body-color: #e5e7eb; --bs-secondary-bg: #1e293b; --bs-tertiary-bg: #111827;
+  --bs-border-color: #1f2937; --bs-emphasis-color: #f8fafc; --bs-secondary-color: #94a3b8;
+  --bs-link-color: #93c5fd; --bs-link-hover-color: #bfdbfe; --bs-link-color-rgb: 147,197,253;
+}
+#MainSubMenuSpan { background: transparent !important; }
+
+/* Meus Dispositivos: lista num cartão só, linha inteira com divisória e hover, nome sem cartão próprio */
+html body #column_l:not(#nx0) #xdevices { border: 1px solid #1f2937 !important; border-radius: 10px !important; background: #111827 !important; }
+html body #column_l:not(#nx0) #xdevices tr[id^="xv"] > td { border-bottom: 1px solid #1f2937 !important; background: transparent !important; padding-top: 2px; padding-bottom: 2px; }
+html body #column_l:not(#nx0) #xdevices tr[id^="xv"]:hover > td { background: #1e293b !important; }
+html body #column_l:not(#nx0) #xdevices tr td div#devs.bar18, html body #column_l:not(#nx0) #xdevices tr td div.bar18 { background: transparent !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+html body #column_l:not(#nx0) #xdevices tr > td:first-child { width: 1% !important; min-width: 280px !important; white-space: nowrap !important; }
+html body #xdevices > div > a { display: inline-block; margin: 10px 6px 10px 0; padding: 4px 12px; border: 1px solid #334155; border-radius: 999px; background: #1e293b; color: #cbd5e1 !important; text-decoration: none !important; font-size: 12.5px; }
+html body #xdevices > div > a:hover { background: #273449; }
+
+/* Meus Usuários: checkbox, avatar e "nome, e-mail" na mesma linha; ícones claros */
+html body #p3users td > div:first-child { display: flex !important; align-items: center !important; gap: 8px !important; flex-wrap: nowrap !important; }
+html body #p3users td > div:first-child > div { display: flex !important; align-items: center !important; width: auto !important; float: none !important; }
+html body #p3users td > div:first-child > div:last-child { flex: 1 1 auto !important; min-width: 0; }
+html body #p3users td > div:first-child > div:last-child > div { display: flex !important; align-items: center !important; gap: 6px; width: 100% !important; }
+html body #p3users img[src*="icon-"] { filter: invert(1) brightness(.85) !important; opacity: .8; }
+html body #p3users .baricon svg, html body #p3users .baricon svg path { fill: #94a3b8 !important; color: #94a3b8 !important; }
