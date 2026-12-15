@@ -32,7 +32,7 @@
     var cel = document.getElementById('logincell');
     if (!cel || cel.querySelector('.nx-login-brand')) return;
     var b = document.createElement('div'); b.className = 'nx-login-brand';
-    b.innerHTML = '<div class="nx-logo-lg">N</div><small>ACESSO REMOTO</small>';
+    b.innerHTML = '<div class="nx-logo-lg">N</div>';
     cel.insertBefore(b, cel.firstChild);
     var f = document.createElement('div'); f.className = 'nx-login-foot'; f.textContent = 'Nexus · Governança de T.I.';
     cel.appendChild(f);
@@ -327,8 +327,11 @@
     traduzirTudo(); var t = el('nx-tempo'); if (t) t.textContent = tempo(Date.now() - inicio);
   }
 
+  function telaDeLogin() { return !!(document.getElementById('logincell') || (document.body && document.body.classList.contains('login'))); }
   function iniciar() {
     if (!document.body) return setTimeout(iniciar, 50);
+    // antes do login a moldura (topo, barra e dados da máquina) não aparece; a página recarrega após entrar
+    if (telaDeLogin()) return;
     montar(); ciclo();
     setInterval(ciclo, 1500);
     new MutationObserver(function () { clearTimeout(iniciar.t); iniciar.t = setTimeout(traduzirTudo, 120); }).observe(document.body, { childList: true, subtree: true });
