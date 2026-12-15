@@ -1024,3 +1024,6 @@ html body #column_l:not(#nx0) .table { --bs-table-bg: transparent; --bs-table-st
 html body #column_l:not(#nx0) .table > :not(caption) > * > * { background-color: transparent !important; box-shadow: none !important; border-color: #1f2937 !important; color: #e5e7eb; }
 html body #column_l:not(#nx0) .table > tbody > tr { background: transparent !important; }
 html body #column_l:not(#nx0) .table > tbody > tr:hover > * { background-color: #1e293b !important; }
+
+/* Pagina da maquina: 'Adicionar usuario' no mesmo estilo dos botoes de cima, com espaco proprio */
+html body #column_l:not(#nx0) #p10html4 { margin-top: 14px !important; } html body #column_l:not(#nx0) #p10html4 > button.btn { display: inline-flex !important; align-items: center; gap: 6px; height: 28px; padding: 0 12px !important; margin: 0 0 8px 0 !important; border: 1px solid #334155 !important; border-radius: 999px !important; background: #1e293b !important; color: #cbd5e1 !important; font-size: 12.5px !important; font-weight: 600; box-shadow: none !important; } html body #column_l:not(#nx0) #p10html4 > button.btn:hover { background: #273449 !important; }
