@@ -225,7 +225,7 @@ const VIEWMODE: Record<ModoRemoto, number> = { desktop: 11, terminal: 12, arquiv
 /**
  * Link do MeshCentral direto no dispositivo (desktop/terminal/arquivos), sem os menus dele.
  * O técnico precisa estar logado no MeshCentral nesse navegador.
- * oltarUrl (https, opcional) vira &nexus= para o botão "Abrir no Nexus" do tema (meshcentral-tema/).
+ * voltarUrl (https, opcional) vira &nexus= para o botão "Abrir no Nexus" do tema (meshcentral-tema/).
  */
 export function linkMesh(meshUrl: string | undefined, nodeId: string, modo: ModoRemoto, voltarUrl?: string): string | null {
   if (!meshUrl || !/^https:\/\//i.test(meshUrl)) return null;
