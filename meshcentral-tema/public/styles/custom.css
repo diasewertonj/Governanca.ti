@@ -506,3 +506,57 @@ body:not(.login):not(.nx) .pwsBlueviolet { background-color: #8b5cf6 !important;
 body:not(.login):not(.nx) .pwsDarkgreen, body:not(.login):not(.nx) .pwsLightseagreen2 { background-color: #334155 !important; }
 body:not(.login):not(.nx) .pwsLightseagreen { background-color: #475569 !important; }
 body:not(.login):not(.nx) .pwsYellow { background-color: #f59e0b !important; }
+
+/* ============ 9. Escala de fontes unica (fora de login e telas remotas) ============ */
+body:not(.login):not(.nx) { --nx-font: system-ui, "Segoe UI", Roboto, Arial, sans-serif; --nx-fs: 13px; --nx-fs-lbl: 12px; --nx-fs-h1: 18px; --nx-fs-tab: 13px; --nx-fs-sub: 12.5px; --nx-fs-th: 11px; --nx-lh: 1.45; --nx-lbl: #94a3b8; --nx-val: #e5e7eb; }
+/* familia em tudo (menos terminais/console/codigo) */
+body:not(.login):not(.nx) :where(*:not(pre):not(code):not(textarea):not(canvas):not(#p15 *):not(#p12 *):not(.xterm *)) { font-family: var(--nx-font) !important; }
+/* tamanho base 13px em todo o conteudo e rodape (especificidade zero: as regras abaixo vencem) */
+body:not(.login):not(.nx) :where(#column_l, #footer, #page_leftbar) :where(td, th, div, span, a, label, p, b, i, u, li, small, strong, em, input, select, button, textarea, option, h2, h3, h4, tt) { font-size: var(--nx-fs) !important; line-height: var(--nx-lh); }
+body:not(.login):not(.nx) #column_l { font-size: var(--nx-fs); line-height: var(--nx-lh); }
+body:not(.login):not(.nx) #column_l b, body:not(.login):not(.nx) #column_l strong { font-weight: 600; }
+/* rotulos */
+body:not(.login):not(.nx) #column_l td.style7, body:not(.login):not(.nx) #column_l td.style7 *, body:not(.login):not(.nx) #p10html td.style7, body:not(.login):not(.nx) #p10html td.style7 * { font-size: var(--nx-fs-lbl) !important; color: var(--nx-lbl) !important; font-weight: 400 !important; }
+body:not(.login):not(.nx) #column_l td.style9, body:not(.login):not(.nx) #p10html td.style9 { font-size: var(--nx-fs) !important; color: var(--nx-val) !important; }
+body:not(.login):not(.nx) #p10html td.style9 b { font-weight: 600; }
+body:not(.login):not(.nx) #column_l [style*="color:gray"], body:not(.login):not(.nx) #column_l [style*="color: gray"] { color: var(--nx-lbl) !important; }
+/* titulos de pagina */
+body:not(.login):not(.nx) #column_l h1, body:not(.login):not(.nx) #column_l h1 *, body:not(.login):not(.nx) #p10title h1 span { font-size: var(--nx-fs-h1) !important; font-weight: 600 !important; line-height: 1.3; }
+body:not(.login):not(.nx) #column_l h1 span { color: var(--nx-lbl) !important; }
+/* titulos de secao / cartao */
+body:not(.login):not(.nx) #column_l .DevSt, body:not(.login):not(.nx) #column_l .DevSt *, body:not(.login):not(.nx) #column_l .DevSt #MxMESH, body:not(.login):not(.nx) #column_l .DevSt b { font-size: var(--nx-fs) !important; font-weight: 600 !important; text-transform: none !important; letter-spacing: 0; }
+body:not(.login):not(.nx) #column_l .DevSt span:last-child a { font-size: var(--nx-fs-lbl) !important; font-weight: 500 !important; }
+body:not(.login):not(.nx) #column_l .userTableHeader { font-size: var(--nx-fs) !important; font-weight: 600; text-transform: none; }
+/* cabecalhos de tabela */
+body:not(.login):not(.nx) #column_l th, body:not(.login):not(.nx) #xdevices th, body:not(.login):not(.nx) #p10html2 th, body:not(.login):not(.nx) #p20info table th, body:not(.login):not(.nx) #p20info2 table th, body:not(.login):not(.nx) #column_l thead td { font-size: var(--nx-fs-th) !important; font-weight: 700 !important; text-transform: uppercase !important; letter-spacing: .05em; }
+/* abas e sub-abas */
+body:not(.login):not(.nx) #topbar #MainMenuSpan td { font-size: var(--nx-fs-tab) !important; font-family: var(--nx-font) !important; }
+body:not(.login):not(.nx) #topbar #MainSubMenu td, body:not(.login):not(.nx) #topbar #MeshSubMenu td, body:not(.login):not(.nx) #topbar #EventsSubMenu td, body:not(.login):not(.nx) #topbar #UserSubMenu td, body:not(.login):not(.nx) #topbar #UsersSubMenu td, body:not(.login):not(.nx) #topbar #ServerSubMenu td { font-size: var(--nx-fs-sub) !important; }
+body:not(.login):not(.nx) #column_l input[type=button], body:not(.login):not(.nx) #column_l button, body:not(.login):not(.nx) #column_l select, body:not(.login):not(.nx) #column_l input[type=text], body:not(.login):not(.nx) #column_l input:not([type]) { font-size: var(--nx-fs) !important; }
+body:not(.login):not(.nx) #column_l input[type=button], body:not(.login):not(.nx) #column_l button { font-weight: 600; }
+body:not(.login):not(.nx) #xdevices td, body:not(.login):not(.nx) #xdevices td * { font-size: var(--nx-fs) !important; }
+body:not(.login):not(.nx) #xdevices td:not(:first-child), body:not(.login):not(.nx) #xdevices td:not(:first-child) * { font-size: var(--nx-fs-lbl) !important; }
+body:not(.login):not(.nx) .bar18 .style10, body:not(.login):not(.nx) .bar18 .style10 * { font-size: var(--nx-fs) !important; font-weight: 600; }
+body:not(.login):not(.nx) #p20info > a[onclick], body:not(.login):not(.nx) #p20info2 > div a { font-size: var(--nx-fs-lbl) !important; }
+body:not(.login):not(.nx) #MainComputerState, body:not(.login):not(.nx) #MainComputerState * { font-size: var(--nx-fs-lbl) !important; }
+
+/* ============ 10. Aba Detalhes do dispositivo (#p17): cartoes com grade rotulo/valor ============ */
+body:not(.login):not(.nx) #p17info2 { display: flex; flex-direction: column; gap: 14px; margin-top: 6px; }
+body:not(.login):not(.nx) #p17info2 > table { width: 100%; background: var(--nx-pn) !important; border: 1px solid var(--nx-ln) !important; border-radius: 12px; border-collapse: separate; padding: 12px 16px; box-sizing: border-box; display: block; }
+body:not(.login):not(.nx) #p17info2 > table > tbody, body:not(.login):not(.nx) #p17info2 > table > tbody > tr { display: flex; width: 100%; gap: 14px; align-items: flex-start; }
+body:not(.login):not(.nx) #p17info2 > table > tbody > tr > td:first-child { flex: none; width: 40px !important; }
+body:not(.login):not(.nx) #p17info2 > table > tbody > tr > td:first-child img { width: 40px !important; height: 40px !important; opacity: .7; object-fit: contain; }
+body:not(.login):not(.nx) #p17info2 > table > tbody > tr > td:last-child { flex: 1; min-width: 0; }
+body:not(.login):not(.nx) #p17info2 .DevSt { background: transparent !important; border: 0 !important; border-bottom: 1px solid var(--nx-ln) !important; border-radius: 0 !important; padding: 0 0 8px !important; margin: 0 0 6px !important; display: block; }
+body:not(.login):not(.nx) #p17info2 .DevSt, body:not(.login):not(.nx) #p17info2 .DevSt * { font-family: var(--nx-font) !important; font-size: var(--nx-fs) !important; font-weight: 600 !important; color: var(--nx-tx) !important; }
+body:not(.login):not(.nx) #p17info2 .DevSt + div { margin-left: 0 !important; }
+body:not(.login):not(.nx) #p17info2 div > table { display: block; width: 100% !important; }
+body:not(.login):not(.nx) #p17info2 div > table > tbody { display: block; }
+body:not(.login):not(.nx) #p17info2 div > table > tbody > tr { display: grid; grid-template-columns: 200px minmax(0, 1fr); column-gap: 16px; padding: 4px 0; border-bottom: 1px solid #1f293755; }
+body:not(.login):not(.nx) #p17info2 div > table td { display: block; border: 0 !important; padding: 0 !important; background: transparent !important; min-width: 0; }
+body:not(.login):not(.nx) #p17info2 div > table td:first-child, body:not(.login):not(.nx) #p17info2 div > table td:first-child * { color: var(--nx-lbl) !important; font-size: var(--nx-fs-lbl) !important; white-space: normal !important; }
+body:not(.login):not(.nx) #p17info2 div > table td:last-child, body:not(.login):not(.nx) #p17info2 div > table td:last-child * { text-align: left !important; color: var(--nx-val) !important; font-size: var(--nx-fs) !important; word-break: break-all; overflow-wrap: anywhere; }
+body:not(.login):not(.nx) #p17info2 div > table td:only-child { grid-column: 1 / -1; }
+body:not(.login):not(.nx) #p17graph table { background: transparent !important; border: 0 !important; }
+body:not(.login):not(.nx) #p17graph img { width: 40px !important; opacity: .7; }
+body:not(.login):not(.nx) #p17 a { color: #93c5fd; text-decoration: none; }
