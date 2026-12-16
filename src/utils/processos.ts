@@ -4,8 +4,10 @@
 // - Onboarding: o checklist nasce do CATÁLOGO (itens sugeridos) + pedidos do RH.
 //   Nada é obrigatório: a T.I. tira ou acrescenta o que quiser antes de salvar.
 // - Offboarding: o checklist nasce do INVENTÁRIO REAL da pessoa (contas e grupos
-//   concedidos, acessórios, ativos em posse e licenças) + dados do Drive, e-mail
-//   e o recibo de devolução. Assim nada fica esquecido.
+//   concedidos, acessórios, ativos em posse e licenças), agrupado por plataforma:
+//   bloqueio imediato, Microsoft 365 e Google Workspace (e-mail e arquivos antes
+//   de encerrar a conta e liberar a licença), demais contas, equipamentos e o
+//   recibo de devolução. Assim nada fica esquecido — nem fora de ordem.
 // O título do item é o NOME do recurso ("Microsoft 365", "Fone de ouvido"); a
 // ação ("Criar conta", "Entregar"...) vem do tipo.
 // =============================================================================
@@ -59,37 +61,138 @@ export const ACAO_DO_TIPO: Record<TipoItemProcesso, string> = {
   tarefa: 'Tarefa',
 };
 
-export type Etapa = 'Cadastro' | 'Contas e acessos' | 'Equipamentos' | 'Dados' | 'Fechamento';
-export const ORDEM_ETAPAS: Etapa[] = ['Cadastro', 'Contas e acessos', 'Equipamentos', 'Dados', 'Fechamento'];
+export type Etapa =
+  | 'Cadastro'
+  | 'Bloqueio imediato'
+  | 'Microsoft 365'
+  | 'Google Workspace'
+  | 'Contas e acessos'
+  | 'Equipamentos'
+  | 'Fechamento';
+export const ORDEM_ETAPAS: Etapa[] = [
+  'Cadastro',
+  'Bloqueio imediato',
+  'Microsoft 365',
+  'Google Workspace',
+  'Contas e acessos',
+  'Equipamentos',
+  'Fechamento',
+];
 
-/** Em que etapa o passo aparece na tela */
+/** Plataforma de um passo, pelo nome do recurso/licença ("Microsoft 365 E5" → microsoft) */
+export type Plataforma = 'microsoft' | 'google' | 'outra';
+
+export function plataformaDoNome(nome?: string): Plataforma {
+  const n = normalizar(nome || '');
+  if (/microsoft|office 365|onedrive|outlook|exchange|sharepoint|teams/.test(n)) return 'microsoft';
+  if (/google|gmail|meu drive|google drive|workspace/.test(n)) return 'google';
+  return 'outra';
+}
+
+type ItemEtapa = Pick<ProcessoItem, 'tipo' | 'titulo' | 'recursoId' | 'licencaId'>;
+
+/** Plataforma do passo: título, recurso vinculado ou licença vinculada */
+export function plataformaDoItem(
+  item: ItemEtapa,
+  recursos: { id: string; nome?: string }[] = [],
+  licencas: Pick<SoftwareLicense, 'id' | 'nome'>[] = []
+): Plataforma {
+  const doTitulo = plataformaDoNome(item.titulo);
+  if (doTitulo !== 'outra') return doTitulo;
+  const recurso = recursos.find((r) => r.id === item.recursoId);
+  const doRecurso = plataformaDoNome(recurso?.nome);
+  if (doRecurso !== 'outra') return doRecurso;
+  const licenca = licencas.find((l) => l.id === item.licencaId);
+  return plataformaDoNome(licenca?.nome);
+}
+
+/**
+ * Em que etapa o passo aparece na tela. Conta, e-mail, arquivos, grupos e
+ * licença da mesma plataforma ficam juntos (Microsoft 365 / Google Workspace),
+ * na ordem segura: dados antes de encerrar a conta e liberar a licença.
+ */
 export function etapaDoItem(
-  item: Pick<ProcessoItem, 'tipo' | 'recursoId'>,
-  recursos: Pick<ColaboradorRecurso, 'id' | 'tipo'>[] = []
+  item: ItemEtapa,
+  recursos: { id: string; tipo?: ColaboradorRecurso['tipo']; nome?: string }[] = [],
+  licencas: Pick<SoftwareLicense, 'id' | 'nome'>[] = []
 ): Etapa {
   switch (item.tipo) {
     case 'cadastro':
       return 'Cadastro';
-    case 'conta':
-    case 'grupo_email':
-    case 'licenca':
-    case 'liberar_licenca':
-    case 'acesso_nexus':
-    case 'entregar_linha':
-    case 'liberar_linha':
-      return 'Contas e acessos';
     case 'equipamento':
     case 'acessorio':
     case 'devolver_equipamento':
       return 'Equipamentos';
     case 'encerrar_recurso':
-      return recursos.find((r) => r.id === item.recursoId)?.tipo === 'acessorio' ? 'Equipamentos' : 'Contas e acessos';
-    case 'dados_drive':
-    case 'email':
-      return 'Dados';
-    default:
+      if (recursos.find((r) => r.id === item.recursoId)?.tipo === 'acessorio') return 'Equipamentos';
+      break;
+    case 'tarefa':
+      // Passo gerado na abertura do desligamento (ver montarOffboarding)
+      if (normalizar(item.titulo).startsWith('bloquear acessos')) return 'Bloqueio imediato';
       return 'Fechamento';
+    case 'acesso_nexus':
+    case 'entregar_linha':
+    case 'liberar_linha':
+      return 'Contas e acessos';
+    default:
+      break;
   }
+  const plataforma = plataformaDoItem(item, recursos, licencas);
+  if (plataforma === 'microsoft') return 'Microsoft 365';
+  if (plataforma === 'google') return 'Google Workspace';
+  return 'Contas e acessos';
+}
+
+/** Ordem dos passos dentro da etapa: dados primeiro, licença por último */
+const PRIORIDADE_TIPO: Partial<Record<TipoItemProcesso, number>> = {
+  cadastro: 0,
+  email: 1,
+  dados_drive: 2,
+  grupo_email: 3,
+  conta: 4,
+  licenca: 5,
+  encerrar_recurso: 6,
+  liberar_licenca: 7,
+  acesso_nexus: 8,
+  entregar_linha: 9,
+  liberar_linha: 10,
+  equipamento: 11,
+  acessorio: 12,
+  devolver_equipamento: 13,
+  tarefa: 14,
+};
+
+export function prioridadeDoItem(item: Pick<ProcessoItem, 'tipo'>): number {
+  return PRIORIDADE_TIPO[item.tipo] ?? 99;
+}
+
+/**
+ * Dependência do desligamento: não encerrar a conta nem liberar a licença de
+ * uma plataforma enquanto o destino do e-mail/arquivos dela estiver pendente
+ * (depois da exclusão, redirecionar e transferir deixam de ser possíveis).
+ * Devolve a explicação para a tela, ou null quando pode registrar.
+ */
+export function bloqueioDoEncerramento(
+  item: Pick<ProcessoItem, 'id' | 'tipo' | 'titulo' | 'recursoId' | 'licencaId'>,
+  itens: Pick<ProcessoItem, 'id' | 'tipo' | 'titulo' | 'status' | 'recursoId' | 'licencaId'>[],
+  recursos: { id: string; nome?: string }[] = [],
+  licencas: Pick<SoftwareLicense, 'id' | 'nome'>[] = []
+): string | null {
+  if (item.tipo !== 'liberar_licenca' && item.tipo !== 'encerrar_recurso') return null;
+  const plataforma = plataformaDoItem(item, recursos, licencas);
+  if (plataforma === 'outra') return null;
+  const pendentes = itens.filter(
+    (i) =>
+      i.id !== item.id &&
+      i.status === 'pendente' &&
+      (i.tipo === 'email' || i.tipo === 'dados_drive') &&
+      plataformaDoItem(i, recursos, licencas) === plataforma
+  );
+  if (!pendentes.length) return null;
+  const nome = plataforma === 'microsoft' ? 'Microsoft 365' : 'Google Workspace';
+  const oQue = pendentes.map((i) => (i.tipo === 'email' ? 'o destino da caixa de e-mail' : 'o destino dos arquivos')).join(' e ');
+  const acao = item.tipo === 'liberar_licenca' ? 'liberar a licença' : 'encerrar a conta';
+  return `Antes de ${acao} do ${nome}, confirme ${oQue} no passo acima — depois do encerramento não dá mais para redirecionar nem transferir.`;
 }
 
 /** Compara nomes sem acento/caixa ("Fone de Ouvido" = "fone de ouvido") */
@@ -243,33 +346,96 @@ export function montarOffboarding(
   if (!colab) return itens;
 
   const ativosRec = inventario.recursos.filter((r) => r.colaboradorId === colab && r.status === 'ativo');
-  for (const r of ativosRec.filter((x) => x.tipo !== 'acessorio')) {
+  const contas = ativosRec.filter((x) => x.tipo !== 'acessorio');
+  const licencasDaPessoa = inventario.licencas.filter((x) => x.colaboradoresIds.includes(colab));
+
+  // 1) Bloqueio imediato: cortar a entrada sem excluir nada. O login do Nexus
+  //    só cai na conclusão do processo — antes disso a pessoa ainda precisa
+  //    entrar para assinar o recibo de devolução.
+  itens.push(
+    item('tarefa', 'Bloquear acessos', {
+      detalhe:
+        'Bloquear a entrada no Microsoft 365 e no Google Workspace (sem excluir contas nem liberar licenças ainda). O login do Nexus é bloqueado na conclusão, depois do recibo assinado.',
+    })
+  );
+
+  // 2) Por plataforma (Microsoft, depois Google): destino do e-mail e dos
+  //    arquivos, encerramento da conta e, por último, liberação da licença.
+  //    Passo de dados só nasce para a plataforma que a pessoa realmente tem e,
+  //    havendo pedido do RH, só quando ele pediu transferência/redirecionamento
+  //    (desmarcado = decisão já tomada, sem passo pendente para "outro destino").
+  const plataformas: { id: Plataforma; nome: string; caixa: string; arquivos: string }[] = [
+    { id: 'microsoft', nome: 'Microsoft 365', caixa: 'Caixa de e-mail (Microsoft 365)', arquivos: 'Arquivos do OneDrive' },
+    { id: 'google', nome: 'Google Workspace', caixa: 'Caixa de e-mail (Google Workspace)', arquivos: 'Dados do Meu Drive' },
+  ];
+  const temPlataforma = (plataforma: Plataforma) =>
+    contas.some((r) => plataformaDoNome(r.nome) === plataforma) ||
+    licencasDaPessoa.some((l) => plataformaDoNome(l.nome) === plataforma);
+
+  for (const plataforma of plataformas) {
+    if (!temPlataforma(plataforma.id)) continue;
+    if (!off || off.redirecionarEmail) {
+      const destino = off?.redirecionarEmail ? nomeDe(off.redirecionarEmailParaId) : undefined;
+      itens.push(
+        item('email', plataforma.caixa, {
+          sugeridoPor: destino ? 'rh' : 'sistema',
+          detalhe: destino
+            ? `RH sugere dar acesso/importar para ${destino}`
+            : 'Definir o destino da caixa (redirecionar, converter em compartilhada ou arquivar)',
+        })
+      );
+    }
+    if (!off || off.transferirDrive) {
+      const destino = off?.transferirDrive ? nomeDe(off.transferirDriveParaId) : undefined;
+      itens.push(
+        item('dados_drive', plataforma.arquivos, {
+          sugeridoPor: destino ? 'rh' : 'sistema',
+          detalhe: destino ? `RH sugere transferir para ${destino}` : 'Definir quem recebe os arquivos',
+        })
+      );
+    }
+    for (const r of contas.filter((x) => plataformaDoNome(x.nome) === plataforma.id)) {
+      itens.push(item('encerrar_recurso', r.nome, { recursoId: r.id, detalhe: r.identificador, catalogoId: r.catalogoId }));
+    }
+    for (const l of licencasDaPessoa.filter((x) => plataformaDoNome(x.nome) === plataforma.id)) {
+      itens.push(item('liberar_licenca', l.nome, { licencaId: l.id }));
+    }
+  }
+
+  // Pedido do RH sem plataforma identificada no inventário: o destino pedido
+  // não se perde, entra como passo genérico em Contas e acessos.
+  const algumaPlataforma = plataformas.some((p) => temPlataforma(p.id));
+  if (!algumaPlataforma && off?.redirecionarEmail) {
+    const destino = nomeDe(off.redirecionarEmailParaId);
+    itens.push(
+      item('email', 'Caixa de e-mail', {
+        sugeridoPor: 'rh',
+        detalhe: destino ? `RH sugere dar acesso/importar para ${destino}` : 'Liberar acesso ao gestor ou importar a caixa',
+      })
+    );
+  }
+  if (!algumaPlataforma && off?.transferirDrive) {
+    const destino = nomeDe(off.transferirDriveParaId);
+    itens.push(
+      item('dados_drive', 'Dados do Meu Drive', {
+        sugeridoPor: 'rh',
+        detalhe: destino ? `RH sugere transferir para ${destino}` : 'Definir quem recebe os arquivos',
+      })
+    );
+  }
+
+  // 3) Demais contas, licenças e linhas
+  for (const r of contas.filter((x) => plataformaDoNome(x.nome) === 'outra')) {
     itens.push(item('encerrar_recurso', r.nome, { recursoId: r.id, detalhe: r.identificador, catalogoId: r.catalogoId }));
   }
-  for (const l of inventario.licencas.filter((x) => x.colaboradoresIds.includes(colab))) {
+  for (const l of licencasDaPessoa.filter((x) => plataformaDoNome(x.nome) === 'outra')) {
     itens.push(item('liberar_licenca', l.nome, { licencaId: l.id }));
   }
   for (const ln of (inventario.linhas || []).filter((x) => x.colaboradorId === colab && x.status !== 'cancelada')) {
     itens.push(item('liberar_linha', `Linha ${ln.numero}`, { linhaId: ln.id, identificador: ln.numero }));
   }
 
-  const driveDestino = off?.transferirDrive ? nomeDe(off.transferirDriveParaId) : undefined;
-  itens.push(
-    item('dados_drive', 'Dados do Meu Drive', {
-      sugeridoPor: driveDestino ? 'rh' : 'sistema',
-      detalhe: driveDestino ? `RH sugere transferir para ${driveDestino}` : 'Definir quem recebe os arquivos',
-    })
-  );
-  const emailDestino = off?.redirecionarEmail ? nomeDe(off.redirecionarEmailParaId) : undefined;
-  itens.push(
-    item('email', 'Caixa de e-mail', {
-      sugeridoPor: emailDestino ? 'rh' : 'sistema',
-      detalhe: emailDestino
-        ? `RH sugere dar acesso/importar para ${emailDestino}`
-        : 'Liberar acesso ao gestor ou importar a caixa',
-    })
-  );
-
+  // 4) Equipamentos e acessórios (trilha física, em paralelo à digital)
   for (const a of inventario.ativos.filter((x) => x.custodianteId === colab)) {
     itens.push(item('devolver_equipamento', a.nome, { ativoId: a.id, identificador: a.tag }));
   }

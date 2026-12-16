@@ -3,6 +3,7 @@ import type { ColaboradorRecurso, ProcessoItem, Ticket } from '../types/index.ts
 import {
   CATALOGO_PADRAO,
   SEM_TOMBO,
+  bloqueioDoEncerramento,
   etapaDoItem,
   itensDoTermo,
   montarOffboarding,
@@ -110,20 +111,71 @@ describe('montarOffboarding', () => {
   ];
   const licencas = [{ id: 'l1', nome: 'Figma', colaboradoresIds: ['emp-9'] }];
 
-  it('nasce do inventário real: contas ativas, licenças, ativos, acessórios, drive, e-mail e recibo', () => {
+  it('nasce do inventário real, agrupado por plataforma: bloqueio, dados, conta, licença, equipamentos', () => {
     const itens = montarOffboarding(
       { colaboradorId: 'emp-9', offboarding: undefined },
       { recursos, ativos, licencas }
     );
     expect(itens.map((i) => `${i.tipo}:${i.titulo}`)).toEqual([
+      'tarefa:Bloquear acessos',
+      'email:Caixa de e-mail (Microsoft 365)',
+      'dados_drive:Arquivos do OneDrive',
       'encerrar_recurso:Microsoft 365',
       'liberar_licenca:Figma',
-      'dados_drive:Dados do Meu Drive',
-      'email:Caixa de e-mail',
       'devolver_equipamento:Notebook Dell',
       'encerrar_recurso:Fone de ouvido',
     ]);
     expect(itens.find((i) => i.tipo === 'devolver_equipamento')).toMatchObject({ ativoId: 'a1', identificador: '#PAT-1' });
+  });
+
+  it('Microsoft e Google juntos: cada plataforma com e-mail, arquivos, conta e licença na mesma etapa', () => {
+    const itens = montarOffboarding(
+      { colaboradorId: 'emp-9', offboarding: undefined },
+      {
+        recursos: [
+          ...recursos,
+          { id: 'r5', colaboradorId: 'emp-9', tipo: 'conta', nome: 'Google Workspace', identificador: 'ana@x', status: 'ativo', concedidoEm: '' },
+        ],
+        ativos: [],
+        licencas: [
+          { id: 'l2', nome: 'Microsoft 365 Business Standard', colaboradoresIds: ['emp-9'] },
+          { id: 'l3', nome: 'Google Workspace Business Starter', colaboradoresIds: ['emp-9'] },
+        ],
+      }
+    );
+    expect(itens.map((i) => i.titulo)).toEqual([
+      'Bloquear acessos',
+      'Caixa de e-mail (Microsoft 365)',
+      'Arquivos do OneDrive',
+      'Microsoft 365',
+      'Microsoft 365 Business Standard',
+      'Caixa de e-mail (Google Workspace)',
+      'Dados do Meu Drive',
+      'Google Workspace',
+      'Google Workspace Business Starter',
+      'Fone de ouvido',
+    ]);
+    const etapas = itens.map((i) => etapaDoItem({ ...i, recursoId: i.recursoId, licencaId: i.licencaId }, recursos));
+    expect(etapas.slice(1, 5)).toEqual(['Microsoft 365', 'Microsoft 365', 'Microsoft 365', 'Microsoft 365']);
+    expect(etapas.slice(5, 9)).toEqual(['Google Workspace', 'Google Workspace', 'Google Workspace', 'Google Workspace']);
+  });
+
+  it('pedido do RH sem transferência/redirecionamento não gera passo pendente de dados', () => {
+    const itens = montarOffboarding(
+      {
+        offboarding: {
+          colaboradorId: 'emp-9',
+          dataDesligamento: '2026-12-01',
+          redirecionarEmail: false,
+          transferirDrive: false,
+          recolhimentoInstrucoes: '',
+          checklist: [],
+        },
+      },
+      { recursos, ativos, licencas }
+    );
+    expect(itens.some((i) => i.tipo === 'dados_drive' || i.tipo === 'email')).toBe(false);
+    expect(itens[0].titulo).toBe('Bloquear acessos');
   });
 
   it('usa a sugestão do RH para drive e e-mail', () => {
@@ -172,10 +224,42 @@ describe('progresso e regras', () => {
   });
 
   it('etapas e normalização', () => {
-    expect(etapaDoItem({ tipo: 'encerrar_recurso', recursoId: 'r2' }, [{ id: 'r2', tipo: 'acessorio' }])).toBe('Equipamentos');
-    expect(etapaDoItem({ tipo: 'encerrar_recurso', recursoId: 'r1' }, [{ id: 'r1', tipo: 'conta' }])).toBe('Contas e acessos');
+    expect(etapaDoItem({ tipo: 'encerrar_recurso', titulo: 'Fone de ouvido', recursoId: 'r2' }, [{ id: 'r2', tipo: 'acessorio' }])).toBe('Equipamentos');
+    expect(etapaDoItem({ tipo: 'encerrar_recurso', titulo: 'Slack', recursoId: 'r1' }, [{ id: 'r1', tipo: 'conta', nome: 'Slack' }])).toBe('Contas e acessos');
+    expect(etapaDoItem({ tipo: 'encerrar_recurso', titulo: 'Microsoft 365', recursoId: 'r1' }, [{ id: 'r1', tipo: 'conta', nome: 'Microsoft 365' }])).toBe('Microsoft 365');
+    expect(etapaDoItem({ tipo: 'dados_drive', titulo: 'Dados do Meu Drive' })).toBe('Google Workspace');
+    expect(etapaDoItem({ tipo: 'tarefa', titulo: 'Bloquear acessos' })).toBe('Bloqueio imediato');
     expect(normalizar('  Fone  de OUVIDO ')).toBe(normalizar('fone de ouvido'));
     expect(normalizar('Configuração')).toBe('configuracao');
+  });
+});
+
+describe('bloqueioDoEncerramento', () => {
+  const base = (p: Partial<ProcessoItem>): ProcessoItem => ({
+    id: 'x',
+    chamadoId: 't',
+    tipo: 'tarefa',
+    titulo: '',
+    sugeridoPor: 'sistema',
+    status: 'pendente',
+    ordem: 1,
+    criadoEm: '',
+    ...p,
+  });
+
+  it('liberar licença/encerrar conta espera o destino de e-mail e arquivos da plataforma', () => {
+    const licenca = base({ id: 'lic', tipo: 'liberar_licenca', titulo: 'Microsoft 365 Business Standard' });
+    const caixa = base({ id: 'cx', tipo: 'email', titulo: 'Caixa de e-mail (Microsoft 365)' });
+    const driveGoogle = base({ id: 'dr', tipo: 'dados_drive', titulo: 'Dados do Meu Drive' });
+    expect(bloqueioDoEncerramento(licenca, [licenca, caixa])).toContain('destino da caixa de e-mail');
+    // Dados de outra plataforma não travam
+    expect(bloqueioDoEncerramento(licenca, [licenca, driveGoogle])).toBeNull();
+    // Confirmado o destino, libera
+    expect(bloqueioDoEncerramento(licenca, [licenca, { ...caixa, status: 'feito' }])).toBeNull();
+    expect(bloqueioDoEncerramento(licenca, [licenca, { ...caixa, status: 'nao_se_aplica' }])).toBeNull();
+    // Licença sem plataforma conhecida não é travada
+    const figma = base({ id: 'fig', tipo: 'liberar_licenca', titulo: 'Figma' });
+    expect(bloqueioDoEncerramento(figma, [figma, caixa])).toBeNull();
   });
 });
 

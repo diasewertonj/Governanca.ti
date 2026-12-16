@@ -10,6 +10,7 @@ import { isSupabaseConfigured } from '../../services/supabase.ts';
 import type { DadosRegistroItem } from '../../services/supabaseDb.ts';
 import type { ProcessoItem, StatusItemProcesso, Ticket } from '../../types/index.ts';
 import { assentosLivres } from '../../utils/admissao.ts';
+import { bloqueioDoEncerramento } from '../../utils/processos.ts';
 
 export interface OpcoesRegistro {
   observacao?: string;
@@ -27,10 +28,21 @@ export interface OpcoesRegistro {
 export type ResultadoLogin = { email: string; senha: string } | { demo: true } | { erro: string };
 
 export function usePassoProcesso(ticket: Ticket) {
-  const { registrarItemProcesso, allocateLicense, licenses, acessoNexus, processoItens } = useApp();
+  const { registrarItemProcesso, allocateLicense, licenses, acessoNexus, processoItens, recursos } = useApp();
   const { linhas, salvarLinha, movimentarEstoque } = useRecursos();
 
   const registrar = async (item: ProcessoItem, status: StatusItemProcesso, op: OpcoesRegistro = {}): Promise<string | null> => {
+    // Dependência do desligamento (vale na linha do passo e no formulário completo):
+    // dados da plataforma antes de encerrar a conta ou liberar a licença dela.
+    if (status === 'feito') {
+      const bloqueio = bloqueioDoEncerramento(
+        item,
+        processoItens.filter((i) => i.chamadoId === ticket.id),
+        recursos,
+        licenses
+      );
+      if (bloqueio) return bloqueio;
+    }
     const colab = op.colaboradorId || op.dados?.colaborador_id || ticket.colaboradorId || ticket.offboarding?.colaboradorId;
 
     // Acessório: a saída do estoque vem ANTES de marcar o passo. Se não houver saldo (ou o banco

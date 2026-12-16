@@ -39,7 +39,7 @@ test('desligamento: devolução do equipamento e o login deixa de entrar', async
   await page.reload();
   const pop = await abrirProcessoDe(page, 'Diego');
   await pop.getByRole('button', { name: 'Montar checklist' }).click();
-  await expect(pop.getByText('0 de 3')).toBeVisible();
+  await expect(pop.getByText('0 de 4')).toBeVisible();
 
   // Antes de sair, o Diego entra normalmente
   const antes = await browser.newContext();
@@ -48,7 +48,9 @@ test('desligamento: devolução do equipamento e o login deixa de entrar', async
   await expect(diego.getByText('Primeiro acesso: troque a senha provisória')).toBeVisible();
   await antes.close();
 
-  // Devolução do equipamento (em bom estado) e destino das caixas
+  // Bloqueio imediato primeiro; depois devolução do equipamento e destino das caixas
+  await passo(pop, 'Bloquear acessos').getByRole('button', { name: 'Feito' }).click();
+  await expect(passo(pop, 'Bloquear acessos').getByRole('button', { name: 'Desfazer' })).toBeVisible();
   await passo(pop, 'Notebook Dell Latitude 5440').getByRole('button', { name: 'Devolvido em bom estado' }).click();
   await expect(passo(pop, 'Notebook Dell Latitude 5440').getByRole('button', { name: 'Desfazer' })).toBeVisible();
   for (const titulo of ['Dados do Meu Drive', 'Caixa de e-mail']) {
