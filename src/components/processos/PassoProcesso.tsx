@@ -14,7 +14,7 @@ import { FormPedido, pedidoVazio } from '../compras/FormPedido.tsx';
 import { FichaPedido } from '../compras/FichaPedido.tsx';
 import { ROTULO_STATUS_PEDIDO } from '../../utils/compras.ts';
 import type { Asset, AssetCategory, DestinoRecurso, ItemEstoque, PedidoCompra, ProcessoItem, Ticket, TipoAcessorio } from '../../types/index.ts';
-import { ACAO_DO_TIPO, detalheDoPasso, normalizar } from '../../utils/processos.ts';
+import { ACAO_DO_TIPO, bloqueioDoEncerramento, detalheDoPasso, normalizar } from '../../utils/processos.ts';
 import { assentosLivres, licencaDaConta } from '../../utils/admissao.ts';
 import { licencaAtiva } from '../../utils/licencas.ts';
 import { termoCancelado } from '../../utils/termos.ts';
@@ -81,6 +81,8 @@ const dataCurta = (iso: string) => iso.split('-').reverse().slice(0, 2).join('/'
 
 interface Props {
   item: ProcessoItem;
+  /** Todos os passos do processo (dependência: dados antes de encerrar/liberar) */
+  itensProcesso?: ProcessoItem[];
   ticket: Ticket;
   podeEditar: boolean;
   aberto: boolean;
@@ -90,7 +92,7 @@ interface Props {
   onLogin: (r: ResultadoLogin) => void;
 }
 
-export const PassoProcesso: React.FC<Props> = ({ item, ticket, podeEditar, aberto, onAbrir, onFechar, onLogin }) => {
+export const PassoProcesso: React.FC<Props> = ({ item, itensProcesso = [], ticket, podeEditar, aberto, onAbrir, onFechar, onLogin }) => {
   const { employees, assets, licenses, recursos, terms, currentRole, removerItemProcesso, setSelectedTermForPrint, desfazerItemProcesso, corrigirItemProcesso, abrirManutencao } = useApp();
   const { estoque, linhas, movimentos, recarregarRecursos } = useRecursos();
   const { registrar, criarLogin } = usePassoProcesso(ticket);
@@ -103,6 +105,7 @@ export const PassoProcesso: React.FC<Props> = ({ item, ticket, podeEditar, abert
   const nomeDe = (id?: string) => employees.find((e) => e.id === id)?.nome || '—';
   const recurso = recursos.find((r) => r.id === item.recursoId);
   const encerraConta = item.tipo === 'encerrar_recurso' && recurso?.tipo !== 'acessorio';
+  const bloqueio = item.status === 'pendente' ? bloqueioDoEncerramento(item, itensProcesso, recursos, licenses) : null;
   const sugestaoDestino =
     item.tipo === 'dados_drive' && off?.transferirDrive ? off.transferirDriveParaId : item.tipo === 'email' && off?.redirecionarEmail ? off.redirecionarEmailParaId : undefined;
   const pessoas = employees.filter((e) => e.status !== 'desligado' && e.id !== colabId);
@@ -324,6 +327,7 @@ export const PassoProcesso: React.FC<Props> = ({ item, ticket, podeEditar, abert
   };
 
   const liberarLicenca = async () => {
+    if (bloqueio) return bloqueio;
     const lic = licenses.find((l) => l.id === item.licencaId);
     const r = await confirmarMovimento({
       titulo: `Liberar o assento de ${colab?.nome || 'a pessoa'}`,
@@ -345,6 +349,7 @@ export const PassoProcesso: React.FC<Props> = ({ item, ticket, podeEditar, abert
   };
 
   const encerrarConta = async () => {
+    if (bloqueio) return bloqueio;
     if (!destino) return 'Escolha o destino da conta.';
     if (destino === 'transferir' && !destinoColab) return 'Escolha quem recebe.';
     let observacao: string | undefined = destino === 'transferir' ? `Transferido para ${nomeDe(destinoColab)}` : undefined;
@@ -759,6 +764,7 @@ export const PassoProcesso: React.FC<Props> = ({ item, ticket, podeEditar, abert
             </span>
           )}
           {pendente && item.lembreteEm && item.observacao && <span className="texto-aux block">“{item.observacao}”</span>}
+          {pendente && bloqueio && <span className="texto-aux block">{bloqueio}</span>}
         </div>
 
         {editavel && !aberto && (

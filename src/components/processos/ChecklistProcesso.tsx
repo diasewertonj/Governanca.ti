@@ -12,6 +12,7 @@ import {
   etapaDoItem,
   montarOffboarding,
   montarOnboarding,
+  prioridadeDoItem,
   progresso,
 } from '../../utils/processos.ts';
 import { BarraAlteracoes } from '../comum/BarraAlteracoes.tsx';
@@ -79,6 +80,11 @@ export const ChecklistProcesso: React.FC<{ ticket: Ticket }> = ({ ticket }) => {
   // O termo aparece quando há o que constar nele (ou já foi gerado)
   const mostrarTermo = termoDoProc.linhas.length > 0 || !!termoDoProc.termo;
   const termoFalta = mostrarTermo && !termoDoProc.ok;
+  // Desligamento com recibo gerado e pendente de assinatura não conclui: depois
+  // da conclusão o login é bloqueado e assinar pelo sistema deixa de ser possível
+  // (era preciso reativar a pessoa só para assinar). Recibo ainda não gerado segue
+  // o caminho antigo: aviso forte na confirmação e lembrete para o papel.
+  const reciboPendente = !ehOnb && !!termoDoProc.termo && !termoDoProc.ok;
 
   const [rascunho, setRascunho] = useState<ProcessoItemRascunho[] | null>(null);
   const [salvando, setSalvando] = useState(false);
@@ -120,6 +126,10 @@ export const ChecklistProcesso: React.FC<{ ticket: Ticket }> = ({ ticket }) => {
   };
 
   const concluir = async () => {
+    if (reciboPendente) {
+      setMensagem({ ok: false, texto: 'O recibo de devolução ainda não foi assinado. Colha a assinatura antes de concluir: depois do desligamento a pessoa perde o acesso ao Nexus e não consegue assinar pelo sistema.' });
+      return;
+    }
     const acao = ehOnb ? 'a admissão' : `o desligamento${colab ? ` de ${colab.nome}` : ''}`;
     const efeitos = ehOnb ? '' : '\nO colaborador será marcado como desligado.';
     const falta = termoDoProc.termo ? 'assinado' : 'gerado';
@@ -189,7 +199,9 @@ export const ChecklistProcesso: React.FC<{ ticket: Ticket }> = ({ ticket }) => {
   const grupos = ORDEM_ETAPAS.map((etapa) => ({
     etapa,
     // Itens "termo" de processos antigos não aparecem: o termo tem faixa própria
-    itens: itens.filter((i) => i.tipo !== 'termo' && etapaDoItem(i, recursos) === etapa),
+    itens: itens
+      .filter((i) => i.tipo !== 'termo' && etapaDoItem(i, recursos, licenses) === etapa)
+      .sort((a, b) => prioridadeDoItem(a) - prioridadeDoItem(b) || a.ordem - b.ordem),
   })).filter((g) => g.itens.length > 0);
 
   return (
@@ -261,6 +273,7 @@ export const ChecklistProcesso: React.FC<{ ticket: Ticket }> = ({ ticket }) => {
               <PassoProcesso
                 key={item.id}
                 item={item}
+                itensProcesso={itens}
                 ticket={ticket}
                 podeEditar={podeEditar}
                 aberto={abertoId === item.id}
@@ -300,16 +313,22 @@ export const ChecklistProcesso: React.FC<{ ticket: Ticket }> = ({ ticket }) => {
             <button
               type="button"
               onClick={concluir}
-              disabled={!prog.podeConcluir || concluindo}
+              disabled={!prog.podeConcluir || reciboPendente || concluindo}
               className="btn btn-primario"
             >
               {concluindo ? 'Concluindo...' : ehOnb ? 'Concluir admissão' : 'Concluir desligamento'}
             </button>
           </div>
-          {!prog.podeConcluir && (
+          {reciboPendente ? (
             <p className="texto-aux text-right">
-              Para concluir, cada passo precisa estar feito ou como "não se aplica".
+              Para concluir, o recibo de devolução precisa estar assinado — depois do desligamento a pessoa perde o acesso e não assina pelo sistema.
             </p>
+          ) : (
+            !prog.podeConcluir && (
+              <p className="texto-aux text-right">
+                Para concluir, cada passo precisa estar feito ou como "não se aplica".
+              </p>
+            )
           )}
         </div>
       )}
