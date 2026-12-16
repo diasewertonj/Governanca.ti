@@ -134,12 +134,12 @@ select harness.rodar('check_financeiro', 'F30 colaborador e Compras nao salvam r
 select harness.rodar('check_financeiro', 'F31 origem invalida no rateio e recusada', 'erro: Origem de rateio inválida', :'sup', 'authenticated',
   $q$select public.salvar_rateio('xis', 'ct-ckf1', '[]'::jsonb)$q$);
 
--- 6. Custos da minha area (rateio + a pagar)
+-- 6. Custos da minha area (rateio; competencia terminada vira realizado, como no livro do front)
 select harness.rodar('check_financeiro', 'F32 gestor ve pago e a pagar da area, sem rateio', 'ok', :'gestor', 'authenticated',
-  $q$select harness.espera($s$select 1 from public.custos_area_gestor(2026) where categoria = 'software' and previsto = 2000 and realizado = 100 and a_pagar = 100$s$, 1)$q$);
+  $q$select harness.espera($s$select 1 from public.custos_area_gestor(2026) where categoria = 'software' and previsto = 2000 and realizado = 200 and a_pagar = 0$s$, 1)$q$);
 insert into public.rateios (origem_tipo, origem_id, departamento_id, percentual) values ('contrato', 'ct-ckf1', 'dep-ckf2', 60);
 select harness.rodar('check_financeiro', 'F33 gestor ve so a parte que sobra para a area dele (rateio de 60% foi para outra)', 'ok', :'gestor', 'authenticated',
-  $q$select harness.espera($s$select 1 from public.custos_area_gestor(2026) where categoria = 'software' and a_pagar = 40 and realizado = 40$s$, 1)$q$);
+  $q$select harness.espera($s$select 1 from public.custos_area_gestor(2026) where categoria = 'software' and a_pagar = 0 and realizado = 80$s$, 1)$q$);
 update public.faturas set status = 'cancelada' where id = 'fat-ckf1';
 select harness.rodar('check_financeiro', 'F34 fatura cancelada nao entra nos custos da area', 'ok', :'gestor', 'authenticated',
   $q$select harness.espera($s$select 1 from public.custos_area_gestor(2026) where categoria = 'software' and a_pagar = 0 and realizado = 40$s$, 1)$q$);
