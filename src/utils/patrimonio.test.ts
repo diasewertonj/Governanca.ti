@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { depreciacao, erroDuplicadoAtivo, proximaTag, proximasTagsDoTipo } from './patrimonio.ts';
+import { depreciacao, erroDuplicadoAtivo, proximaTag, proximasTagsDoTipo, tagsPeloPadrao } from './patrimonio.ts';
 
 describe('patrimônio sugerido conforme o tipo (achado 12)', () => {
   const por_tipo = [
@@ -49,5 +49,13 @@ describe('tag de patrimônio', () => {
     expect(erroDuplicadoAtivo(ativos, '#pat-1', 'X', undefined)).toMatch(/tag/);
     expect(erroDuplicadoAtivo(ativos, '#PAT-2', 'sn123', undefined)).toMatch(/série/);
     expect(erroDuplicadoAtivo(ativos, '#PAT-1', 'SN 123', 'a1')).toBeNull();
+  });
+});
+
+describe('padrão único de patrimônio (16/12)', () => {
+  it('prefixo sem separador ganha "-" e a contagem reconhece o formato antigo', () => {
+    expect(tagsPeloPadrao([{ tag: 'T.I0003' }, { tag: 'T.I0004' }], { prefixo: 'T.I', digitos: 4 }, 'Mouse', 2)).toEqual(['T.I-0005', 'T.I-0006']);
+    expect(tagsPeloPadrao([{ tag: 'T.I-0005' }], { prefixo: 'T.I', digitos: 4 }, 'Mouse', 1)).toEqual(['T.I-0006']);
+    expect(tagsPeloPadrao([{ tag: 'PAT-0009' }], { prefixo: 'PAT-', digitos: 4 }, 'Notebook', 1)).toEqual(['PAT-0010']);
   });
 });

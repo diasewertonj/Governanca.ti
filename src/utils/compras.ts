@@ -117,7 +117,7 @@ export const ROTULO_FORMA_APROVACAO: Record<FormaAprovacao, string> = {
  * gestor de quem pediu aprova ele mesmo; Compras compra; a T.I. recebe (Compras, no "Outros").
  */
 export type VezPedido = 'solicitante' | 'ti_cotacao' | 'compras_cotacao' | 'aprovacao' | 'compras_compra' | 'recebimento' | null;
-type DadosVez = Pick<PedidoCompra, 'status' | 'gestorId' | 'tipoPedido' | 'cotacoes' | 'itens'>;
+type DadosVez = Pick<PedidoCompra, 'status' | 'gestorId' | 'tipoPedido' | 'cotacoes' | 'itens' | 'cotacaoReaberta'>;
 
 /** Cotação pronta: cada item tem pelo menos uma opção de compra (no fluxo antigo, "aguardando") */
 export function cotacaoPronta(p: Pick<PedidoCompra, 'status' | 'cotacoes' | 'itens'>): boolean {
@@ -133,6 +133,8 @@ export function vezDoPedido(p: DadosVez): VezPedido {
       return 'solicitante';
     case 'em_cotacao':
     case 'aguardando':
+      // Devolvido para ajuste: a vez volta para quem cota, mesmo com a cotação pronta
+      if (p.cotacaoReaberta) return p.tipoPedido === 'outros' ? 'compras_cotacao' : 'ti_cotacao';
       if (cotacaoPronta(p)) return 'aprovacao';
       return p.tipoPedido === 'outros' ? 'compras_cotacao' : 'ti_cotacao';
     case 'aprovado':
@@ -286,3 +288,32 @@ export function minhaVez(p: PedidoCompra, papel: string, eu?: string): string {
       return '';
   }
 }
+/** Quem é avisado em cada etapa (texto da ficha; as notificações derivam de esperaPorMim) */
+export function quemEhAvisado(p: DadosVez & Pick<PedidoCompra, 'gestorNome' | 'solicitanteNome'>): string {
+  switch (vezDoPedido(p)) {
+    case 'solicitante':
+      return p.status === 'recusado' ? 'Quem pediu é avisado da devolução e do motivo.' : '';
+    case 'ti_cotacao':
+      return 'A T.I. é avisada para incluir as opções de compra.';
+    case 'compras_cotacao':
+      return 'Compras é avisado para incluir as opções de compra.';
+    case 'aprovacao':
+      return `Admin da T.I., Compras${p.gestorId ? ` e o gestor${p.gestorNome ? ` ${p.gestorNome}` : ''}` : ''} são avisados para aprovar. Quem pediu não aprova o próprio pedido.`;
+    case 'compras_compra':
+      return 'Compras é avisado para registrar a compra; quem pediu acompanha pela conversa.';
+    case 'recebimento':
+      return p.tipoPedido === 'outros'
+        ? 'Compras é avisado para registrar o recebimento.'
+        : 'A T.I. é avisada para registrar o recebimento; Compras e quem pediu acompanham o resultado.';
+    default:
+      return p.status === 'recebido' ? 'Quem pediu, Compras e a T.I. veem o recebimento concluído.' : '';
+  }
+}
+
+/** Total da compra: itens + frete − desconto (parcelas dividem esse total) */
+export const totalDaCompra = (subtotalItens: number, frete = 0, desconto = 0) =>
+  Math.round((subtotalItens + (frete || 0) - (desconto || 0)) * 100) / 100;
+
+/** Recebimento completo: toda quantidade já chegou */
+export const recebimentoCompleto = (p: Pick<PedidoCompra, 'itens'>) =>
+  p.itens.length > 0 && p.itens.every((i) => (i.quantidadeRecebida ?? 0) >= i.quantidade);

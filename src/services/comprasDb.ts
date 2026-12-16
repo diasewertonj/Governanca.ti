@@ -123,6 +123,8 @@ const deItem = (r: Linha): ItemPedido => ({
   link: txt(r.link),
   valorReferencia: num(r.valor_referencia),
   imagemUrl: txt(r.imagem_url),
+  quantidadeRecebida: num(r.quantidade_recebida),
+  divergencia: txt(r.divergencia),
 });
 
 const deCotacao = (r: Linha): CotacaoPedido => ({
@@ -194,6 +196,12 @@ const dePedido = (r: Linha, itens: ItemPedido[], cotacoes: CotacaoPedido[], even
   aprovadoPor: txt(r.aprovado_por),
   aprovadoEm: txt(r.aprovado_em),
   recebidoPor: txt(r.recebido_por),
+  cotacaoReaberta: !!r.cotacao_reaberta,
+  compraFrete: num(r.compra_frete),
+  compraDesconto: num(r.compra_desconto),
+  compraParcelas: num(r.compra_parcelas),
+  recebimentoObs: txt(r.recebimento_obs),
+  recebimentoAnexo: txt(r.recebimento_anexo),
   recebidoEm: txt(r.recebido_em),
   criadoEm: String(r.criado_em),
   atualizadoEm: txt(r.atualizado_em),
@@ -262,7 +270,12 @@ export async function podePedirCompraDb(): Promise<boolean> {
   return data === true;
 }
 
-const linhaPedido = (p: PedidoCompra) => ({
+// Antes da migration do fluxo de compra a coluna cotacao_reaberta não existe:
+// a gravação tenta com ela e, se o banco recusar por coluna ausente, repete sem.
+const semColunaNova = (e: unknown) =>
+  e instanceof DbError && (e.code === 'PGRST204' || /cotacao_reaberta/.test(e.message));
+
+const linhaPedido = (p: PedidoCompra, comReaberta = true) => ({
   titulo: p.titulo.trim(),
   tipo_pedido: p.tipoPedido || 'ti',
   justificativa: p.justificativa?.trim() || null,
@@ -272,6 +285,7 @@ const linhaPedido = (p: PedidoCompra) => ({
   chamado_id: p.chamadoId || null,
   processo_item_id: p.processoItemId || null,
   necessario_em: p.necessarioEm || null,
+  ...(comReaberta ? { cotacao_reaberta: !!p.cotacaoReaberta } : {}),
 });
 
 const linhaItem = (pedidoId: string, i: ItemPedido) => ({
@@ -320,11 +334,19 @@ const linhaCotacao = (pedidoId: string, c: CotacaoPedido) => ({
 export async function salvarPedidoDb(p: PedidoCompra, novo: boolean): Promise<string | undefined> {
   if (!supabase) return undefined;
   let codigo: string | undefined;
-  if (novo) {
-    const data = await checar(bd().from('pedidos_compra').insert({ id: p.id, ...linhaPedido(p) }).select('codigo'));
-    codigo = (data as Linha[])?.[0]?.codigo as string | undefined;
-  } else {
-    await atualizar('pedidos_compra', p.id, linhaPedido(p));
+  const gravarCabecalho = async (comReaberta: boolean) => {
+    if (novo) {
+      const data = await checar(bd().from('pedidos_compra').insert({ id: p.id, ...linhaPedido(p, comReaberta) }).select('codigo'));
+      codigo = (data as Linha[])?.[0]?.codigo as string | undefined;
+    } else {
+      await atualizar('pedidos_compra', p.id, linhaPedido(p, comReaberta));
+    }
+  };
+  try {
+    await gravarCabecalho(true);
+  } catch (e) {
+    if (!semColunaNova(e)) throw e;
+    await gravarCabecalho(false);
   }
   const idsItens = p.itens.map((i) => i.id);
   const idsCot = p.cotacoes.map((c) => c.id);
@@ -379,9 +401,19 @@ export async function solicitarCompraDb(p: PedidoCompra): Promise<string | undef
 }
 
 /** Seção 15: registra quem aprovou e como (a opção escolhida vira o produto do item) */
-export async function aprovarPedidoDb(id: string, aprovadorId: string, forma: FormaAprovacao, obs?: string) {
+export async function aprovarPedidoDb(id: string, aprovadorId: string, forma: FormaAprovacao, obs?: string, escolhidas?: Record<string, string>) {
   if (!supabase) return;
-  await checar(bd().rpc('aprovar_pedido', { p_pedido: id, p_aprovador: aprovadorId, p_forma: forma, p_obs: obs || null }));
+  try {
+    await checar(
+      bd().rpc('aprovar_pedido', { p_pedido: id, p_aprovador: aprovadorId, p_forma: forma, p_obs: obs || null, p_escolhidas: escolhidas && Object.keys(escolhidas).length ? escolhidas : null })
+    );
+  } catch (e) {
+    // Antes da migration a função só tem 4 argumentos (sem troca de opção):
+    // aprova do jeito antigo em vez de travar o fluxo até o SQL ser rodado.
+    const semFuncaoNova = e instanceof DbError && (e.code === 'PGRST202' || /aprovar_pedido/.test(e.message) && /schema cache|Could not find/.test(e.message));
+    if (!semFuncaoNova) throw e;
+    await checar(bd().rpc('aprovar_pedido', { p_pedido: id, p_aprovador: aprovadorId, p_forma: forma, p_obs: obs || null }));
+  }
 }
 
 /** Nomes para escolher "Aprovado por" (T.I. e Compras) */
@@ -410,6 +442,9 @@ export interface DadosCompra {
   loja?: string;
   link?: string;
   itens: { id: string; valorUnitario: number }[];
+  frete?: number;
+  desconto?: number;
+  parcelas?: number;
 }
 
 export async function registrarCompraDb(id: string, d: DadosCompra): Promise<string | undefined> {
@@ -429,6 +464,9 @@ export async function registrarCompraDb(id: string, d: DadosCompra): Promise<str
         loja: d.loja || '',
         link: d.link || '',
         itens: d.itens.map((i) => ({ id: i.id, valor_unitario: i.valorUnitario })),
+        frete: d.frete || 0,
+        desconto: d.desconto || 0,
+        parcelas: d.parcelas || 1,
       },
     })
   );
@@ -451,7 +489,14 @@ export interface DadosRecebimento {
     dataGarantia?: string;
     sistemaOperacional?: string;
     valorCompra?: number;
+    /** Destino da unidade: colaborador (custódia) ou vazio = estoque */
+    colaboradorId?: string;
   }[];
+  /** Recebimento parcial/divergência por item (quantidade desta entrega) */
+  itensRecebimento?: { itemId: string; quantidade: number; divergencia?: string; observacao?: string }[];
+  dataRecebimento?: string;
+  observacao?: string;
+  anexo?: string;
   /** Seção 14: acessórios sem item de estoque que viram item novo */
   criarEstoque?: string[];
   /** Seção 36: dados fiscais conferidos no recebimento (vazio = como no registro da compra) */
@@ -473,6 +518,15 @@ export async function receberPedidoDb(id: string, d: DadosRecebimento) {
         nf_chave: d.nfChave || '',
         data_compra: d.dataCompra || '',
         fornecedor: d.fornecedor || '',
+        data_recebimento: d.dataRecebimento || '',
+        observacao: d.observacao || '',
+        anexo: d.anexo || '',
+        itens_recebimento: (d.itensRecebimento || []).map((i) => ({
+          item_id: i.itemId,
+          quantidade: i.quantidade,
+          divergencia: i.divergencia || '',
+          observacao: i.observacao || '',
+        })),
         ativos: d.ativos.map((a) => ({
           custom_fields: a.customFields || {},
           data_garantia: a.dataGarantia || '',
@@ -485,6 +539,7 @@ export async function receberPedidoDb(id: string, d: DadosRecebimento) {
           modelo: a.modelo || '',
           nome: a.nome || '',
           tipo_equipamento: a.tipoEquipamento || '',
+          colaborador_id: a.colaboradorId || '',
         })),
       },
     })

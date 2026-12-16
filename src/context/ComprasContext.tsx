@@ -65,7 +65,7 @@ interface ComprasContextType {
   recarregarCompras: () => Promise<void>;
   /** Seção 14: dados públicos do produto pelo link (função no servidor) */
   lerDadosDoLink: (url: string) => Promise<{ dados?: DadosDoLink; erro?: string }>;
-  registrarAprovacao: (id: string, aprovadorId: string, forma: FormaAprovacao, obs?: string) => Promise<string | null>;
+  registrarAprovacao: (id: string, aprovadorId: string, forma: FormaAprovacao, obs?: string, escolhidas?: Record<string, string>) => Promise<string | null>;
   /** Quem pode constar como "Aprovado por" (T.I. e Compras) */
   pessoasAprovacao: { id: string; nome: string; cargo?: string }[];
 }
@@ -255,7 +255,18 @@ export const ComprasProvider: React.FC<{ children: React.ReactNode }> = ({ child
     const fora = new Set<string>();
     for (const e of employees) if (e.tipoVinculo === 'externo') fora.add(e.id);
     for (const t of app.tickets) if (t.tipo === 'offboarding' && !chamadoEncerrado(t)) fora.add(t.colaboradorId || t.offboarding?.colaboradorId || '');
-    const base = pessoasBanco.length ? pessoasBanco : employees.filter((e) => e.status !== 'desligado').map((e) => ({ id: e.id, nome: e.nome, cargo: e.cargo }));
+    const gestores = new Set(employees.filter((e) => e.gestorId && e.gestorId !== e.id && e.status !== 'desligado').map((e) => e.gestorId));
+    // A função do banco já filtra quem pode aprovar; antes da migration ela
+    // devolvia todo mundo, então aqui filtra de novo quando o cadastro é visível.
+    const podeAprovar = (id: string) => {
+      const e = employees.find((x) => x.id === id);
+      return !employees.length || !e || e.role === 'ti_admin' || e.role === 'compras' || gestores.has(id);
+    };
+    const base = pessoasBanco.length
+      ? pessoasBanco.filter((p) => podeAprovar(p.id))
+      : employees
+          .filter((e) => e.status !== 'desligado' && (e.role === 'ti_admin' || e.role === 'compras' || gestores.has(e.id)))
+          .map((e) => ({ id: e.id, nome: e.nome, cargo: e.cargo }));
     return base.filter((p) => !fora.has(p.id));
   }, [pessoasBanco, employees, app.tickets]);
   useEffect(() => {
@@ -528,14 +539,18 @@ export const ComprasProvider: React.FC<{ children: React.ReactNode }> = ({ child
       return null;
     }
     const limpaAprov = { aprovadoPor: undefined, aprovadoEm: undefined, aprovadorId: undefined, aprovacaoForma: undefined, aprovacaoObs: undefined, aprovadoGestorPor: undefined, aprovadoGestorEm: undefined };
-    if (acao === 'enviar') mudarLocal(p.id, 'em_cotacao', { motivo: undefined, ...limpaAprov });
-    else if (acao === 'devolver') mudarLocal(p.id, p.status === 'aprovado' ? 'em_cotacao' : 'recusado', { motivo: motivo?.trim(), ...(p.status === 'aprovado' ? limpaAprov : {}) }, motivo?.trim());
+    if (acao === 'enviar') mudarLocal(p.id, 'em_cotacao', { motivo: undefined, cotacaoReaberta: false, ...limpaAprov });
+    else if (acao === 'devolver') {
+      const pronta = p.itens.length > 0 && p.itens.every((i) => p.cotacoes.some((c) => c.itemId === i.id));
+      const reabre = p.status === 'aprovado' || pronta;
+      mudarLocal(p.id, reabre ? 'em_cotacao' : 'recusado', { motivo: motivo?.trim(), cotacaoReaberta: reabre, ...(reabre ? limpaAprov : {}) }, motivo?.trim());
+    }
     else mudarLocal(p.id, 'cancelado', { motivo: motivo?.trim() }, motivo?.trim());
     return null;
   }
 
   // Seção 15: aprovação registrada — T.I./Compras registram quem aprovou; o gestor de quem pediu aprova ele mesmo
-  const registrarAprovacao: ComprasContextType['registrarAprovacao'] = async (id, aprovadorId, forma, obs) => {
+  const registrarAprovacao: ComprasContextType['registrarAprovacao'] = async (id, aprovadorId, forma, obs, escolhidas) => {
     const p = pedidosTodos.find((x) => x.id === id);
     if (!p) return 'Pedido não encontrado.';
     if (!(isCompras || isAdmin) && !(eu && p.gestorId === eu && aprovadorId === eu)) return 'Só Compras, o administrador da T.I. ou o gestor de quem pediu registram a aprovação.';
@@ -544,23 +559,28 @@ export const ComprasProvider: React.FC<{ children: React.ReactNode }> = ({ child
     if (!aprovadorId) return 'Escolha quem aprovou.';
     if (aprovadorId === p.solicitanteId) return 'Quem pediu não pode aprovar o próprio pedido.';
     // Seção 16: recomendar uma opção é opcional (sem recomendação, Compras escolhe na compra)
-    const erro = await noBanco(() => aprovarPedidoDb(id, aprovadorId, forma, obs));
+    const erro = await noBanco(() => aprovarPedidoDb(id, aprovadorId, forma, obs, escolhidas));
     if (erro) return erro;
     if (!demo) {
       await recarregarCompras();
       return null;
     }
+    // Troca de opção na aprovação (demo): vale a escolhida agora
+    const cotacoes = p.cotacoes.map((c) =>
+      c.itemId && escolhidas?.[c.itemId] ? { ...c, vencedora: c.id === escolhidas[c.itemId] } : c
+    );
+    const pEscolhido = { ...p, cotacoes };
     // A opção escolhida de cada item define o produto (como no banco)
     const itens = p.itens.map((i) => {
-      const o = opcaoEscolhida(p, i.id);
+      const o = opcaoEscolhida(pEscolhido, i.id);
       return o ? { ...i, marca: o.marca || i.marca, modelo: o.modelo || i.modelo, link: o.link || i.link, imagemUrl: o.imagemUrl || i.imagemUrl, valorUnitario: o.valor > 0 ? o.valor : i.valorUnitario } : i;
     });
-    const forn = p.cotacoes.find((c) => c.vencedora && !c.itemId)?.fornecedorId || p.cotacoes.find((c) => c.vencedora && c.fornecedorId)?.fornecedorId;
+    const forn = cotacoes.find((c) => c.vencedora && !c.itemId)?.fornecedorId || cotacoes.find((c) => c.vencedora && c.fornecedorId)?.fornecedorId;
     const nome = employees.find((e) => e.id === aprovadorId)?.nome || 'liderança';
     mudarLocal(
       id,
       'aprovado',
-      { itens, aprovadoPor: eu, aprovadoEm: agoraIso(), aprovadorId, aprovadorNome: nome, aprovacaoForma: forma, aprovacaoObs: obs?.trim() || undefined, motivo: undefined, fornecedorId: forn || p.fornecedorId },
+      { itens, cotacoes, cotacaoReaberta: false, aprovadoPor: eu, aprovadoEm: agoraIso(), aprovadorId, aprovadorNome: nome, aprovacaoForma: forma, aprovacaoObs: obs?.trim() || undefined, motivo: undefined, fornecedorId: forn || p.fornecedorId },
       `Aprovado por ${nome} (${forma})${obs?.trim() ? ` — ${obs.trim()}` : ''}`
     );
     return null;
@@ -579,22 +599,36 @@ export const ComprasProvider: React.FC<{ children: React.ReactNode }> = ({ child
     if (d.nfChave && !/^\d{44}$/.test(d.nfChave)) return 'A chave da NF-e tem 44 dígitos.';
     const valores = new Map(d.itens.map((i) => [i.id, i.valorUnitario]));
     const itens = p.itens.map((i) => ({ ...i, valorUnitario: valores.get(i.id) ?? i.valorUnitario }));
-    const total = Math.round(itens.reduce((s, i) => s + i.quantidade * (i.valorUnitario || 0), 0) * 100) / 100;
+    const subtotal = Math.round(itens.reduce((s, i) => s + i.quantidade * (i.valorUnitario || 0), 0) * 100) / 100;
+    const frete = d.frete || 0;
+    const desconto = d.desconto || 0;
+    const parcelas = Math.max(1, Math.floor(d.parcelas || 1));
+    if (frete < 0 || desconto < 0) return 'Frete e desconto não podem ser negativos.';
+    if (desconto > subtotal + frete) return 'O desconto não pode ser maior que o subtotal mais o frete.';
+    const total = Math.round((subtotal + frete - desconto) * 100) / 100;
     if (itens.some((i) => !((i.valorUnitario || 0) > 0))) return 'Informe o valor pago de cada item (maior que zero).';
     if (!(total > 0)) return 'Informe o valor pago de cada item.';
     const erro = await noBanco(() => registrarCompraDb(id, d));
     if (erro) return erro;
     if (demo) {
-      const f = app.lancarFatura({
-        pedidoId: id,
-        competencia: `${d.dataCompra.slice(0, 7)}-01`,
-        valor: total,
-        vencimento: d.vencimento,
-        status: 'a_pagar',
-        numeroDocumento: d.numeroNf,
-        formaPagamento: d.formaPagamento,
-        observacoes: `Pedido de compra ${p.codigo}`,
-      });
+      const valorParcela = Math.floor((total / parcelas) * 100) / 100;
+      let f: ReturnType<typeof app.lancarFatura> | undefined;
+      for (let n = 0; n < parcelas; n++) {
+        const venc = new Date(`${d.vencimento}T12:00:00`);
+        venc.setMonth(venc.getMonth() + n);
+        const lancada = app.lancarFatura({
+          pedidoId: id,
+          competencia: `${d.dataCompra.slice(0, 7)}-01`,
+          valor: n === parcelas - 1 ? Math.round((total - valorParcela * (parcelas - 1)) * 100) / 100 : valorParcela,
+          vencimento: venc.toISOString().slice(0, 10),
+          status: 'a_pagar',
+          numeroDocumento: d.numeroNf,
+          formaPagamento: d.formaPagamento,
+          observacoes: `Pedido de compra ${p.codigo}${parcelas > 1 ? ` · parcela ${n + 1}/${parcelas}` : ''}`,
+        });
+        if (!f) f = lancada;
+      }
+      f = f!;
       if (d.nfArquivo) app.alterarFatura(f.id, { arquivoCaminho: d.nfArquivo });
       mudarLocal(id, 'comprado', {
         itens,
@@ -610,6 +644,9 @@ export const ComprasProvider: React.FC<{ children: React.ReactNode }> = ({ child
         dataCompra: d.dataCompra,
         vencimento: d.vencimento,
         formaPagamento: d.formaPagamento,
+        compraFrete: frete || undefined,
+        compraDesconto: desconto || undefined,
+        compraParcelas: parcelas > 1 ? parcelas : undefined,
       });
     } else {
       await Promise.all([recarregarCompras(), app.refreshSupabaseData()]);
@@ -621,10 +658,21 @@ export const ComprasProvider: React.FC<{ children: React.ReactNode }> = ({ child
     const p = pedidosTodos.find((x) => x.id === id);
     if (!p || p.status !== 'comprado') return 'Só um pedido comprado pode ser recebido.';
     if (!(isTI || (isCompras && p.tipoPedido === 'outros'))) return 'Só a T.I. registra o recebimento.';
+    // Recebimento parcial: a quantidade desta entrega por item (sem informar, tudo o que falta)
+    const entregaDe = (i: PedidoCompra['itens'][number]) =>
+      d.itensRecebimento?.find((x) => x.itemId === i.id)?.quantidade ?? i.quantidade - (i.quantidadeRecebida ?? 0);
+    for (const i of p.itens) {
+      const q = entregaDe(i);
+      if (!Number.isInteger(q) || q < 0 || q > i.quantidade - (i.quantidadeRecebida ?? 0))
+        return `Quantidade recebida inválida em "${i.descricao}" (faltam ${i.quantidade - (i.quantidadeRecebida ?? 0)}).`;
+    }
+    if (p.itens.every((i) => entregaDe(i) === 0) && !d.itensRecebimento?.some((x) => x.divergencia))
+      return 'Informe ao menos uma unidade recebida ou registre a divergência.';
     for (const i of p.itens.filter((x) => x.tipo === 'equipamento')) {
       const doItem = d.ativos.filter((a) => a.itemId === i.id);
-      if (doItem.length !== patrimoniosDoItem(i) || doItem.some((a) => !a.tag.trim()))
-        return `Informe o patrimônio de cada unidade de "${i.descricao}" (${patrimoniosDoItem(i)} patrimônio(s)).`;
+      const pecasPorUnidade = i.quantidade ? patrimoniosDoItem(i) / i.quantidade : 1;
+      if (doItem.length !== entregaDe(i) * pecasPorUnidade || doItem.some((a) => !a.tag.trim()))
+        return `Informe o patrimônio de cada unidade recebida de "${i.descricao}".`;
     }
     const tags = d.ativos.map((a) => a.tag.trim().toLowerCase());
     if (new Set(tags).size !== tags.length) return 'Há patrimônios repetidos no recebimento.';
@@ -647,9 +695,11 @@ export const ComprasProvider: React.FC<{ children: React.ReactNode }> = ({ child
                 categoria: i.categoriaAtivo || 'hardware',
                 marca: a.marca?.trim() || i.marca || 'A definir',
                 modelo: a.modelo?.trim() || i.modelo || 'A definir',
-                serialNumber: a.serial?.trim() || `A-PREENCHER-${p.codigo}-${i.ordem}-${n + 1}`,
+                serialNumber: a.serial?.trim() || (i.categoriaAtivo === 'periferico' ? '' : `A-PREENCHER-${p.codigo}-${i.ordem}-${n + 1}`),
                 localizacaoFisica: d.localizacao || 'Estoque de T.I.',
-                status: 'disponivel',
+                status: a.colaboradorId ? 'em_uso' : 'disponivel',
+                custodianteId: a.colaboradorId || undefined,
+                dataEntregaAtual: a.colaboradorId ? d.dataRecebimento || hoje() : undefined,
                 fiscal: {
                   numeroNF: d.numeroNf || p.numeroNf || '',
                   chaveAcesso44: d.nfChave || p.nfChave || '',
@@ -661,21 +711,32 @@ export const ComprasProvider: React.FC<{ children: React.ReactNode }> = ({ child
                 fornecedorId: p.fornecedorId,
                 pedidoId: p.id,
                 observacoes: [i.especificacao && `Especificação do pedido: ${i.especificacao}`, i.link && `Produto: ${i.link}`].filter(Boolean).join('\n') || undefined,
-                historicoCustodia: [],
+                historicoCustodia: a.colaboradorId
+                  ? [{ id: novoId('cus'), colaboradorId: a.colaboradorId, colaboradorNome: employees.find((e) => e.id === a.colaboradorId)?.nome || '', dataEntrega: d.dataRecebimento || hoje() }]
+                  : [],
                 historicoManutencao: [],
               })
             );
         } else if (i.tipo === 'acessorio' && !i.estoqueItemId && d.criarEstoque?.includes(i.id)) {
           // Seção 14: cria o acessório no estoque com a quantidade recebida
-          await salvarItemEstoque({ nome: i.descricao, tipo: 'outro', marca: i.marca, modelo: i.modelo, minimo: 0, localizacao: d.localizacao, valorUnitario: i.valorUnitario, fornecedorId: p.fornecedorId, ativo: true, quantidadeInicial: i.quantidade })
+          await salvarItemEstoque({ nome: i.descricao, tipo: 'outro', marca: i.marca, modelo: i.modelo, minimo: 0, localizacao: d.localizacao, valorUnitario: i.valorUnitario, fornecedorId: p.fornecedorId, ativo: true, quantidadeInicial: entregaDe(i) })
         } else if (i.tipo === 'acessorio' && i.estoqueItemId && estoque.some((e) => e.id === i.estoqueItemId)) {
-          await movimentarEstoque({ itemId: i.estoqueItemId, tipo: 'entrada', quantidade: i.quantidade, motivo: `Recebido do pedido ${p.codigo}` });
+          await movimentarEstoque({ itemId: i.estoqueItemId, tipo: 'entrada', quantidade: entregaDe(i), motivo: `Recebido do pedido ${p.codigo}` });
         } else if (i.tipo === 'licenca' && i.licencaId) {
           const l = licenses.find((x) => x.id === i.licencaId);
-          if (l) app.updateLicense(l.id, { assentosTotais: l.assentosTotais + i.quantidade });
+          if (l) app.updateLicense(l.id, { assentosTotais: l.assentosTotais + entregaDe(i) });
         }
       }
-      mudarLocal(id, 'recebido', {
+      const itensAtualizados = p.itens.map((i) => ({
+        ...i,
+        quantidadeRecebida: (i.quantidadeRecebida ?? 0) + entregaDe(i),
+        divergencia: d.itensRecebimento?.find((x) => x.itemId === i.id)?.divergencia || i.divergencia,
+      }));
+      const completo = itensAtualizados.every((i) => (i.quantidadeRecebida ?? 0) >= i.quantidade);
+      mudarLocal(id, completo ? 'recebido' : 'comprado', {
+        itens: itensAtualizados,
+        recebimentoObs: d.observacao || p.recebimentoObs,
+        recebimentoAnexo: d.anexo || p.recebimentoAnexo,
         recebidoPor: eu,
         recebidoEm: agoraIso(),
         ...(d.numeroNf ? { numeroNf: d.numeroNf } : {}),

@@ -393,9 +393,9 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
     return Object.fromEntries(Object.entries(cf).filter(([, v]) => v && v.trim()));
   };
 
-  // Série gravada: a digitada; em periférico simples sem série, um identificador pela tag
-  // (o banco exige série única e preenchida)
-  const serieDe = (t: string, s: string) => s.trim() || (semSerieObrig ? `S/N-${t.trim()}` : '');
+  // Série gravada: só a digitada. Periférico simples sem série fica vazio de
+  // verdade (não inventa 'S/N-<tag>'); o banco aceita série vazia/nula.
+  const serieDe = (_t: string, s: string) => s.trim();
 
   // Lote 1: só fecha depois do banco confirmar; se recusar, o erro aparece aqui e nada se perde
   const handleSubmit = async (e: React.FormEvent) => {
@@ -421,11 +421,12 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
         return setErroSalvar('Para cadastrar em sequência, a tag inicial precisa terminar em número (ex.: #0101).');
       }
       const series = tagsLote.map((t, i) => serieDe(t, seriesLote[i] || ''));
-      if (series.some((s) => !s)) {
+      if (!semSerieObrig && series.some((s) => !s)) {
         setAba('ident');
         return setErroSalvar('Informe o número de série de cada unidade.');
       }
-      if (new Set(series.map((s) => s.toUpperCase())).size !== series.length) {
+      const seriesPreenchidas = series.filter(Boolean);
+      if (new Set(seriesPreenchidas.map((s) => s.toUpperCase())).size !== seriesPreenchidas.length) {
         setAba('ident');
         return setErroSalvar('Há números de série repetidos na lista.');
       }

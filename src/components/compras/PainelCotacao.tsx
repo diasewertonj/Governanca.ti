@@ -5,6 +5,7 @@
  * Tudo fica em rascunho até "Salvar cotação"; cada mudança entra no histórico do pedido.
  */
 import React, { useEffect, useState } from 'react';
+import { Save, Undo2, X } from 'lucide-react';
 import { useCompras } from '../../context/ComprasContext.tsx';
 import type { CotacaoPedido, ItemPedido, PedidoCompra } from '../../types/index.ts';
 import { validarArquivo } from '../../services/supabaseDb.ts';
@@ -69,7 +70,8 @@ export const PainelCotacao: React.FC<{ pedido: PedidoCompra; onAlterado: (altera
   const salvar = async () => {
     if (p.itens.some((i) => !i.descricao.trim())) return setErro('Descreva cada item.');
     setSalvando(true);
-    const r = await salvarPedido({ ...pedido, itens: p.itens, cotacoes: p.cotacoes }, false);
+    // Salvar a cotação fecha a reabertura da devolução para ajuste
+    const r = await salvarPedido({ ...pedido, itens: p.itens, cotacoes: p.cotacoes, cotacaoReaberta: false }, false);
     setSalvando(false);
     setErro(r.erro || '');
     if (!r.erro) onConcluir?.();
@@ -79,24 +81,24 @@ export const PainelCotacao: React.FC<{ pedido: PedidoCompra; onAlterado: (altera
     <section className="cartao space-y-3 p-4" aria-label="Cotação">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="secao-titulo">Cotação ({p.itens.length} {p.itens.length === 1 ? 'item' : 'itens'})</h3>
-        <p className="texto-aux">Cole o link do produto (ou use «Sem link») para incluir uma opção de preço; recomendar uma é opcional.</p>
+        <p className="texto-aux">Cole o link do produto (ou use «Adicionar opção sem link») para incluir uma opção de preço; recomendar uma é opcional.</p>
       </div>
       <ItensDoPedido pedido={p} setP={setP} simples={false} id={id} anexar={anexar} enviandoArquivo={enviandoArquivo} onExcluir={excluirItem} novoItem={novoItem} />
       <div className="flex flex-wrap items-center gap-2">
         <span className="ml-auto" />
         {alterado ? (
           <button type="button" disabled={salvando} onClick={() => setP(pedido)} className="btn btn-sm btn-secundario">
-            Descartar
+            <Undo2 /> Descartar
           </button>
         ) : (
           onConcluir && (
             <button type="button" onClick={onConcluir} className="btn btn-sm btn-secundario">
-              Fechar edição
+              <X /> Fechar edição
             </button>
           )
         )}
         <button type="button" disabled={salvando || !alterado} onClick={salvar} className="btn btn-sm btn-primario">
-          {salvando ? 'Salvando…' : 'Salvar cotação'}
+          <Save /> {salvando ? 'Salvando…' : 'Salvar cotação'}
         </button>
       </div>
       {erro && (

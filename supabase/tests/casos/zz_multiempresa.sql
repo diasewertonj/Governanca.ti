@@ -89,7 +89,7 @@ select harness.rodar('multiempresa', 'ME12 colaborador da 2 vê o próprio equip
   $q$select harness.espera($s$select 1 from public.ativos_visiveis() where id = 'ast-21'$s$, 1)$q$);
 select harness.rodar('multiempresa', 'ME13 listas do servidor mostram só a empresa atual', 'ok', :'admin2', 'authenticated',
   $q$do $x$ begin
-    perform harness.espera($s$select 1 from public.pessoas_para_aprovacao()$s$, 2);
+    perform harness.espera($s$select 1 from public.pessoas_para_aprovacao()$s$, 1); -- só quem pode aprovar (admin da empresa 2)
     perform harness.espera($s$select 1 from public.previa_uso_real() where item = 'Equipamentos' and quantidade = 1$s$, 1);
     perform harness.espera($s$select 1 from public.premissas_financeiras_ler()$s$, 1);
   end $x$$q$);

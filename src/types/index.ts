@@ -940,6 +940,9 @@ export interface ItemPedido {
   link?: string;
   valorReferencia?: number;
   imagemUrl?: string;
+  /** Recebimento parcial: quantas unidades já chegaram e a divergência registrada */
+  quantidadeRecebida?: number;
+  divergencia?: string;
 }
 
 export interface CotacaoPedido {
@@ -1035,6 +1038,15 @@ export interface PedidoCompra {
   aprovadoEm?: string;
   recebidoPor?: string;
   recebidoEm?: string;
+  /** Devolução para ajuste: cotação reaberta (a vez volta para quem cota) */
+  cotacaoReaberta?: boolean;
+  /** Compra: frete, desconto e parcelas (o total final já inclui frete e desconto) */
+  compraFrete?: number;
+  compraDesconto?: number;
+  compraParcelas?: number;
+  /** Recebimento: observação e anexo da última entrega */
+  recebimentoObs?: string;
+  recebimentoAnexo?: string;
   criadoEm: string;
   atualizadoEm?: string;
   itens: ItemPedido[];

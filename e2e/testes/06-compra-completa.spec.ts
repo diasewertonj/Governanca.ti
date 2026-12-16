@@ -19,6 +19,8 @@ test('pedido de compra completo até o recebimento', async ({ browser }) => {
   await form.getByLabel('O que precisa ser comprado').fill(titulo);
   await form.getByLabel(/Para que é/).fill('Segundo monitor para conferir planilhas.');
   await form.getByLabel('Descrição', { exact: true }).first().fill('Monitor 24 polegadas');
+  // Setor não vem pré-preenchido: quem pede escolhe
+  await form.getByLabel(/Setor/).selectOption({ index: 1 });
   await form.getByRole('button', { name: 'Enviar pedido' }).click();
   await expect(form).toBeHidden();
 
@@ -28,7 +30,7 @@ test('pedido de compra completo até o recebimento', async ({ browser }) => {
   await ti.page.getByRole('button', { name: 'Registrar aprovação' }).click();
   await ti.page.getByLabel('Aprovado por').selectOption({ label: 'Gustavo Gestor (gestor de quem pediu)' });
   await ti.page.getByLabel('Como foi a aprovação').selectOption({ label: 'no sistema' });
-  await ti.page.getByRole('button', { name: 'Aprovado: seguir para compra' }).click();
+  await ti.page.getByRole('button', { name: /^Aprovado: seguir para compra/ }).click();
   await expect(ti.page.getByText(/^Aprovado · De /)).toBeVisible({ timeout: 10_000 });
 
   const compras = await sessao(browser, 'compras');

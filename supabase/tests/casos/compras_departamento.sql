@@ -121,14 +121,14 @@ select harness.rodar('compras', 'C6 Compras não recebe pedido de T.I. (a T.I. r
     perform set_config('app.operacao_pedido', '', true);
     perform public.receber_pedido('pcd-1', '{"ativos":[{"item_id":"pdi-1","tag":"#PAT-7001"}]}');
   end $x$$q$);
-select harness.rodar('compras', 'K1 kit teclado + mouse: duas peças por unidade, tipo gravado, série S/N só no periférico simples', 'ok', :'sup', 'authenticated',
+select harness.rodar('compras', 'K1 kit teclado + mouse: duas peças por unidade, tipo gravado, série do periférico simples fica vazia (NULL)', 'ok', :'sup', 'authenticated',
   $q$do $x$ begin
     perform public.receber_pedido('pcd-kit', '{"ativos":[
       {"item_id":"pdi-kit","tag":"#K-0101","nome":"Teclado Logitech MK120","tipo_equipamento":"Teclado"},
       {"item_id":"pdi-kit","tag":"#K-0102","nome":"Mouse Logitech MK120","tipo_equipamento":"Mouse"},
       {"item_id":"pdi-nb","tag":"#K-0200","tipo_equipamento":"Notebook"}]}');
     perform harness.espera($s$select 1 from public.ativos where tag = '#K-0101' and nome = 'Teclado Logitech MK120'
-      and serial_number = 'S/N-#K-0101' and custom_fields ->> 'tipoEquipamento' = 'Teclado' and marca = 'Logitech'$s$, 1);
+      and serial_number is null and custom_fields ->> 'tipoEquipamento' = 'Teclado' and marca = 'Logitech'$s$, 1);
     perform harness.espera($s$select 1 from public.ativos where tag = '#K-0102' and custom_fields ->> 'tipoEquipamento' = 'Mouse'$s$, 1);
     perform harness.espera($s$select 1 from public.ativos where tag = '#K-0200' and serial_number like 'A-PREENCHER-%'$s$, 1);
   end $x$$q$);
