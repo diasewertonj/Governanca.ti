@@ -13,7 +13,8 @@ import { useCompras } from '../../context/ComprasContext.tsx';
 import { FormPedido, pedidoVazio } from '../compras/FormPedido.tsx';
 import { FichaPedido } from '../compras/FichaPedido.tsx';
 import { ROTULO_STATUS_PEDIDO } from '../../utils/compras.ts';
-import type { Asset, AssetCategory, DestinoRecurso, ItemEstoque, PedidoCompra, ProcessoItem, Ticket, TipoAcessorio } from '../../types/index.ts';
+import type { Asset, AssetCategory, DestinoRecurso, ItemEstoque, PedidoCompra, ProcessoItem, SoftwareLicense, Ticket, TipoAcessorio } from '../../types/index.ts';
+import { SoftwareFormModal } from '../assets/SoftwareFormModal.tsx';
 import { ACAO_DO_TIPO, bloqueioDoEncerramento, detalheDoPasso, normalizar } from '../../utils/processos.ts';
 import { assentosLivres, licencaDaConta } from '../../utils/admissao.ts';
 import { licencaAtiva } from '../../utils/licencas.ts';
@@ -118,7 +119,12 @@ export const PassoProcesso: React.FC<Props> = ({ item, itensProcesso = [], ticke
   const tipoAcessorio = tipoAcessorioDoNome(item.titulo);
   const casaEstoque = (i: ItemEstoque) => casa(i.nome) || (tipoAcessorio !== 'outro' && i.tipo === tipoAcessorio);
   const acessoriosEmEstoque = estoque.filter((i) => i.ativo && i.quantidade > 0).sort((a, b) => (casaEstoque(a) ? 0 : 1) - (casaEstoque(b) ? 0 : 1) || a.nome.localeCompare(b.nome));
-  const licencasLivres = licenses.filter((l) => (licencaAtiva(l) && l.assentosAlocados < l.assentosTotais) || l.id === item.licencaId);
+  const [licencasNovas, setLicencasNovas] = useState<SoftwareLicense[]>([]);
+  const [novaLicenca, setNovaLicenca] = useState(false);
+  const todasLicencas = [...licenses, ...licencasNovas.filter((n) => !licenses.some((l) => l.id === n.id))];
+  const licencasLivres = todasLicencas.filter(
+    (l) => (licencaAtiva(l) && l.assentosAlocados < l.assentosTotais) || l.id === item.licencaId || licencasNovas.some((n) => n.id === l.id)
+  );
   const linhasLivres = linhas.filter((l) => l.status === 'ativa' && !l.colaboradorId);
   const linhaDoItem = linhas.find((l) => l.id === item.linhaId);
   const licencaConta =
@@ -128,17 +134,20 @@ export const PassoProcesso: React.FC<Props> = ({ item, itensProcesso = [], ticke
   // Seção 51: conta e licença num passo só — os planos da mesma plataforma (Microsoft 365 → E3, E5…)
   const planosDaConta =
     item.tipo === 'conta'
-      ? licenses.filter(
+      ? todasLicencas.filter(
           (l) =>
             licencaAtiva(l) &&
-            (normalizar(l.nome) === alvo || normalizar(l.nome).startsWith(`${alvo} `) || l.id === licencaConta?.id)
+            (normalizar(l.nome) === alvo ||
+              normalizar(l.nome).startsWith(`${alvo} `) ||
+              l.id === licencaConta?.id ||
+              licencasNovas.some((n) => n.id === l.id))
         )
       : [];
   // Plano sem assento livre não vem pré-selecionado: registrar com ele é recusado
   const [licContaId, setLicContaId] = useState(
     licencaConta && (assentosLivres(licencaConta) > 0 || (colabId && licencaConta.colaboradoresIds.includes(colabId))) ? licencaConta.id : ''
   );
-  const licContaEscolhida = licenses.find((l) => l.id === licContaId);
+  const licContaEscolhida = todasLicencas.find((l) => l.id === licContaId);
   const colabPorEmail = ob ? employees.find((e) => e.email.toLowerCase() === ob.emailColaborador.trim().toLowerCase()) : undefined;
   const termo = terms.filter((t) => t.chamadoId === ticket.id).find((t) => !termoCancelado(t));
   const termoOk = !!termo && !!termo.formaAssinatura && termo.formaAssinatura !== 'pendente';
@@ -600,6 +609,9 @@ export const PassoProcesso: React.FC<Props> = ({ item, itensProcesso = [], ticke
                 ))}
               </select>
             )}
+            <button type="button" onClick={() => setNovaLicenca(true)} title="Cadastrar uma licença nova aqui, sem sair do passo" className="btn btn-sm btn-secundario">
+              <Plus aria-hidden="true" /> Nova licença
+            </button>
             {botao('Registrar')}
           </>
         );
@@ -614,6 +626,9 @@ export const PassoProcesso: React.FC<Props> = ({ item, itensProcesso = [], ticke
                 </option>
               ))}
             </select>
+            <button type="button" onClick={() => setNovaLicenca(true)} title="Cadastrar uma licença nova aqui, sem sair do passo" className="btn btn-sm btn-secundario">
+              <Plus aria-hidden="true" /> Nova licença
+            </button>
             {botao('Registrar')}
           </>
         );
@@ -628,8 +643,8 @@ export const PassoProcesso: React.FC<Props> = ({ item, itensProcesso = [], ticke
               className={`${campoSm} w-full ${ehKit(item.titulo) ? 'sm:w-60' : 'sm:w-80'}`}
               destaque={(a) => (chegouDoPedido(a) ? 'chegou do pedido' : undefined)}
             />
-            <button type="button" onClick={() => setNovoAtivo(true)} title="Cadastrar um equipamento novo aqui" aria-label="Cadastrar equipamento" className="btn-icone">
-              <Plus />
+            <button type="button" onClick={() => setNovoAtivo(true)} title="Cadastrar um equipamento novo aqui" className="btn btn-sm btn-secundario">
+              <Plus aria-hidden="true" /> Novo equipamento
             </button>
             {botao('Registrar')}
             {pedidoDoItem ? (
@@ -644,7 +659,7 @@ export const PassoProcesso: React.FC<Props> = ({ item, itensProcesso = [], ticke
                   title="Abrir um pedido de compra já preenchido para este passo"
                   className={`btn btn-sm ${ativosLivres.length ? 'btn-secundario' : 'btn-primario'}`}
                 >
-                  <ShoppingCart /> Pedir compra
+                  <ShoppingCart /> Novo pedido de compra
                 </button>
               )
             )}
@@ -664,8 +679,8 @@ export const PassoProcesso: React.FC<Props> = ({ item, itensProcesso = [], ticke
             {estoqueId && (
               <input aria-label="Quantidade" type="number" min={1} step={1} value={qtd} onChange={(e) => setQtd(e.target.value)} className={`${campoSm} w-16`} />
             )}
-            <button type="button" onClick={() => setNovoAcessorio(true)} title="Cadastrar o acessório no estoque aqui" aria-label="Cadastrar acessório" className="btn-icone">
-              <Plus />
+            <button type="button" onClick={() => setNovoAcessorio(true)} title="Cadastrar o acessório no estoque aqui" className="btn btn-sm btn-secundario">
+              <Plus aria-hidden="true" /> Novo acessório
             </button>
             {botao('Registrar')}
           </>
@@ -751,6 +766,11 @@ export const PassoProcesso: React.FC<Props> = ({ item, itensProcesso = [], ticke
                 ? ` · ${item.detalhe}`
                 : ''}
           </span>
+          {item.tipo === 'conta' && pendente && planosDaConta.length === 0 && (
+            <span className="texto-aux block">
+              Sem licença cadastrada para esta conta: registrar cria só a conta. Cadastre em "Nova licença" para já ocupar o assento.
+            </span>
+          )}
           {item.tipo === 'conta' && pendente && licContaEscolhida && (
             <span className="texto-aux block">
               {colabId && licContaEscolhida.colaboradoresIds.includes(colabId)
@@ -881,6 +901,16 @@ export const PassoProcesso: React.FC<Props> = ({ item, itensProcesso = [], ticke
             setNovoAcessorio(false);
           }}
           onFechar={() => setNovoAcessorio(false)}
+        />
+      )}
+      {novaLicenca && (
+        <SoftwareFormModal
+          onClose={() => setNovaLicenca(false)}
+          onSalvo={(lic) => {
+            setLicencasNovas((p) => [...p.filter((x) => x.id !== lic.id), lic]);
+            if (item.tipo === 'conta') setLicContaId(lic.id);
+            if (item.tipo === 'licenca') setLicencaId(lic.id);
+          }}
         />
       )}
       {agendando && <JanelaAgendar item={item} onFechar={() => setAgendando(false)} />}

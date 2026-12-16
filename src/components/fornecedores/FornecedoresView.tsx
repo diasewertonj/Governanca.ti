@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ChevronRight, Pencil, Plus } from 'lucide-react';
+import { ChevronRight, Pencil, Plus, Printer } from 'lucide-react';
 import { Busca, CabecalhoTela, Vazio } from '../ui/Tela.tsx';
 import { useApp } from '../../context/AppContext.tsx';
 import { useRecursos } from '../../context/RecursosContext.tsx';
@@ -14,6 +14,7 @@ import {
   temVinculos,
   vinculosDoFornecedor,
 } from '../../utils/contratos.ts';
+import { imprimirTabela } from '../../utils/imprimirTabela.ts';
 import { ContratoFormModal } from './ContratoFormModal.tsx';
 import { FornecedorFormModal } from './FornecedorFormModal.tsx';
 
@@ -74,7 +75,7 @@ const SeloFim: React.FC<{ contrato: Contrato }> = ({ contrato }) => {
  */
 /** Seção 6: telas separadas no menu — Fornecedores e Contratos (linhas telefônicas ficam em Inventário) */
 export const FornecedoresView: React.FC<{ modo?: 'fornecedores' | 'contratos' }> = ({ modo = 'contratos' }) => {
-  const { fornecedores, contratos, assets, licenses, abrirFicha } = useApp();
+  const { fornecedores, contratos, assets, licenses, abrirFicha, settings } = useApp();
   const { linhas } = useRecursos();
   const [busca, setBusca] = useState('');
   const [filtroContrato, setFiltroContrato] = useState<FiltroContrato>('vigentes');
@@ -163,7 +164,48 @@ export const FornecedoresView: React.FC<{ modo?: 'fornecedores' | 'contratos' }>
             : 'Quem cobra a empresa: revendas, fabricantes, operadoras e prestadores'
         }
         // Uma ação principal por tela (o contrato cria fornecedor pelo próprio formulário)
-        acoes={ehContratos ? novoContrato : novoFornecedor}
+        acoes={
+          <>
+            <button
+              type="button"
+              className="btn btn-secundario"
+              onClick={() =>
+                ehContratos
+                  ? imprimirTabela(
+                      'Contratos',
+                      settings.nomeFantasia || settings.razaoSocial || 'Nexus',
+                      ['Contrato', 'Fornecedor', 'Tipo', 'Início', 'Fim', 'Itens cobertos', 'Valor'],
+                      contratosFiltrados.map((c) => [
+                        [c.numero, c.descricao].filter(Boolean).join(' · '),
+                        nomeFornecedor(c.fornecedorId),
+                        ROTULO_TIPO_CONTRATO[c.tipo],
+                        formatDate(c.inicio),
+                        c.fim ? formatDate(c.fim) : 'Sem data',
+                        c.itens.length,
+                        `${formatCurrency(c.valor)}${SUFIXO_PERIODICIDADE[c.periodicidade]}`,
+                      ])
+                    )
+                  : imprimirTabela(
+                      'Fornecedores',
+                      settings.nomeFantasia || settings.razaoSocial || 'Nexus',
+                      ['Fornecedor', 'CNPJ', 'Contato', 'Telefone', 'E-mail', 'Cidade/UF', 'Situação'],
+                      fornecedoresFiltrados.map((f) => [
+                        f.nome,
+                        f.cnpj || '',
+                        f.contato || '',
+                        f.telefone || '',
+                        f.email || '',
+                        [f.cidade, f.uf].filter(Boolean).join('/'),
+                        f.ativo ? 'Ativo' : 'Inativo',
+                      ])
+                    )
+              }
+            >
+              <Printer /> Imprimir
+            </button>
+            {ehContratos ? novoContrato : novoFornecedor}
+          </>
+        }
         filtros={
           <>
             <Busca

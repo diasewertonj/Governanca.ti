@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
-import { Copy, KeyRound, UserPlus } from 'lucide-react';
+import { Copy, KeyRound, Plus, UserPlus } from 'lucide-react';
 import { IconeDado } from '../ui/iconesDado.ts';
 import { useApp } from '../../context/AppContext.tsx';
 import { useRecursos } from '../../context/RecursosContext.tsx';
 import type { DadosRegistroItem } from '../../services/supabaseDb.ts';
 import { assentosLivres, licencaDaConta } from '../../utils/admissao.ts';
 import { NewEmployeeModal } from '../collaborators/NewEmployeeModal.tsx';
-import type { CondicaoItem, DestinoRecurso, ProcessoItem, Ticket } from '../../types/index.ts';
+import type { CondicaoItem, DestinoRecurso, ProcessoItem, SoftwareLicense, Ticket } from '../../types/index.ts';
+import { SoftwareFormModal } from '../assets/SoftwareFormModal.tsx';
 import { usePassoProcesso, type ResultadoLogin } from './usePassoProcesso.ts';
 import { licencaAtiva } from '../../utils/licencas.ts';
 import { ehKit, pecasDoPasso } from '../../utils/perifericos.ts';
@@ -38,17 +39,10 @@ interface Props {
  * valida de novo e aplica os efeitos no inventário numa transação.
  */
 export const FormItemProcesso: React.FC<Props> = ({ item, ticket, onFechar, onLogin }) => {
-  const { criarLogin } = usePassoProcesso(ticket);
-  const {
-    employees,
-    assets,
-    licenses,
-    recursos,
-    currentRole,
-    registrarItemProcesso,
-    acessoNexus,
-    allocateLicense,
-  } = useApp();
+  // Mesmo registro da linha do passo: assento/estoque antes de marcar, com
+  // estorno se o passo não gravar, e a trava de dependência do desligamento.
+  const { registrar: registrarPasso, criarLogin } = usePassoProcesso(ticket);
+  const { employees, assets, licenses, recursos, currentRole, registrarItemProcesso, acessoNexus } = useApp();
 
   const ob = ticket.onboarding;
   const off = ticket.offboarding;
@@ -90,20 +84,24 @@ export const FormItemProcesso: React.FC<Props> = ({ item, ticket, onFechar, onLo
 
   const ativosLivres = assets.filter((a) => a.status === 'disponivel' && !a.custodianteId && !a.usoGeral);
   // Lote 1 (L3): licença inativa sai das listas de atribuição
-  const licencasLivres = licenses.filter(
-    (l) => (licencaAtiva(l) && l.assentosAlocados < l.assentosTotais) || l.id === item.licencaId
+  const [licencasNovas, setLicencasNovas] = useState<SoftwareLicense[]>([]);
+  const [novaLicenca, setNovaLicenca] = useState(false);
+  const licencasLivres = [...licenses, ...licencasNovas.filter((n) => !licenses.some((l) => l.id === n.id))].filter(
+    (l) => (licencaAtiva(l) && l.assentosAlocados < l.assentosTotais) || l.id === item.licencaId || licencasNovas.some((n) => n.id === l.id)
   );
   const pessoas = employees.filter((e) => e.status !== 'desligado' && e.id !== colabId);
 
   // Ajustes da admissão: conta de um software com licença cadastrada já atribui a licença
   // Seção 6: o item guarda qual licença (licencaId); o nome só é usado em itens antigos
+  const [licencaNovaDaConta, setLicencaNovaDaConta] = useState<SoftwareLicense | null>(null);
   const licencaConta =
     item.tipo === 'conta'
-      ? (item.licencaId ? licenses.find((l) => l.id === item.licencaId && licencaAtiva(l)) : undefined) ||
+      ? licencaNovaDaConta ||
+        (item.licencaId ? licenses.find((l) => l.id === item.licencaId && licencaAtiva(l)) : undefined) ||
         licencaDaConta(item.titulo, licenses.filter(licencaAtiva))
       : undefined;
   // Seção 6: linhas e acessórios por quantidade
-  const { linhas, estoque, salvarLinha, movimentarEstoque } = useRecursos();
+  const { linhas, estoque } = useRecursos();
   const linhaDoItem = item.tipo === 'liberar_linha' ? linhas.find((l) => l.id === item.linhaId) : undefined;
   const [destinoLinha, setDestinoLinha] = useState<'estoque' | 'cancelar' | 'transferir'>('estoque');
   const [linhaEscolhida, setLinhaEscolhida] = useState(item.linhaId || '');
@@ -190,34 +188,28 @@ export const FormItemProcesso: React.FC<Props> = ({ item, ticket, onFechar, onLo
     }
     if (lembrete) dados.lembrete_em = lembrete;
     setGravando(true);
-    const falha = await registrarItemProcesso(item.id, status, observacao, dados);
+    // Efeitos (assento da conta, linha, baixa de estoque) vão junto no mesmo
+    // registro do hook: se algo falhar, o passo não fica concluído pela metade.
+    const falha = await registrarPasso(item, status, {
+      observacao,
+      dados,
+      licencaContaId:
+        status === 'feito' && item.tipo === 'conta' && licencaConta && atribuirLicenca && !jaTemLicenca
+          ? licencaConta.id
+          : undefined,
+      estoque:
+        status === 'feito' && item.tipo === 'acessorio' && estoqueItemId
+          ? { itemId: estoqueItemId, quantidade: 1 }
+          : undefined,
+      linha:
+        status === 'feito' && item.tipo === 'entregar_linha'
+          ? { linhaId: linhaEscolhida }
+          : status === 'feito' && item.tipo === 'liberar_linha' && linhaDoItem
+            ? { destino: destinoLinha, para: destinoColab || undefined }
+            : undefined,
+    });
     setGravando(false);
     if (falha) return setErro(falha);
-    // Conta criada: ocupa o assento da licença correspondente (função atômica do banco)
-    if (status === 'feito' && licencaConta && colabId && atribuirLicenca && !jaTemLicenca && livresConta > 0) {
-      const erroAssento = await allocateLicense(licencaConta.id, colabId);
-      if (erroAssento) return setErro(`Passo registrado, mas o assento da licença não foi alocado: ${erroAssento}`);
-    }
-    // Seção 6: linha entregue / devolvida e acessório que sai do estoque
-    if (status === 'feito' && item.tipo === 'entregar_linha' && colabId) {
-      const l = linhas.find((x) => x.id === linhaEscolhida);
-      if (l) {
-        const r = await salvarLinha({ ...l, colaboradorId: colabId });
-        if (r.erro) return setErro(`Passo registrado, mas a linha não foi ligada à pessoa: ${r.erro}`);
-      }
-    }
-    if (status === 'feito' && item.tipo === 'liberar_linha' && linhaDoItem) {
-      const r = await salvarLinha({
-        ...linhaDoItem,
-        colaboradorId: destinoLinha === 'transferir' ? destinoColab : undefined,
-        status: destinoLinha === 'cancelar' ? 'cancelada' : linhaDoItem.status,
-      });
-      if (r.erro) return setErro(`Passo registrado, mas a linha não foi atualizada: ${r.erro}`);
-    }
-    if (status === 'feito' && item.tipo === 'acessorio' && estoqueItemId && colabId) {
-      const falhaEst = await movimentarEstoque({ itemId: estoqueItemId, tipo: 'saida', quantidade: 1, colaboradorId: colabId, chamadoId: ticket.id, motivo: item.titulo });
-      if (falhaEst) return setErro(`Passo registrado, mas o estoque não baixou: ${falhaEst}`);
-    }
     if (!senha) onFechar();
     return true;
   };
@@ -382,6 +374,21 @@ export const FormItemProcesso: React.FC<Props> = ({ item, ticket, onFechar, onLo
               </span>
             </label>
           )}
+        </div>
+      )}
+
+
+      {item.tipo === 'conta' && !licencaConta && (
+        <p className="ajuda">
+          Nenhuma licença cadastrada corresponde a {item.titulo}: ao registrar, só a conta é criada (sem ocupar assento).
+        </p>
+      )}
+      {(item.tipo === 'conta' || item.tipo === 'licenca') && (
+        <div>
+          <button type="button" onClick={() => setNovaLicenca(true)} className="btn btn-sm btn-secundario">
+            <Plus aria-hidden="true" /> Nova licença
+          </button>
+          <span className="texto-aux ml-2">Cadastra sem sair do passo e já volta selecionada.</span>
         </div>
       )}
 
@@ -665,6 +672,19 @@ export const FormItemProcesso: React.FC<Props> = ({ item, ticket, onFechar, onLo
           </>
         )}
       </div>
+      {novaLicenca && (
+        <SoftwareFormModal
+          onClose={() => setNovaLicenca(false)}
+          onSalvo={(lic) => {
+            setLicencasNovas((p) => [...p.filter((x) => x.id !== lic.id), lic]);
+            if (item.tipo === 'licenca') setLicencaId(lic.id);
+            if (item.tipo === 'conta') {
+              setLicencaNovaDaConta(lic);
+              setAtribuirLicenca(true);
+            }
+          }}
+        />
+      )}
     </div>
   );
 };

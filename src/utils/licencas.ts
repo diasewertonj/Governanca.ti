@@ -26,8 +26,36 @@ export function erroLicenca(d: DadosLicencaForm, hoje: string): string | null {
   }
   if (!d.pagaPorContrato && !d.semCusto) {
     if (!d.dataRenovacao) return 'Informe a data de renovação.';
-    if (d.renovacaoMudou && d.dataRenovacao < hoje) return 'A data de renovação precisa ser hoje ou depois.';
+    // Licença já vencida pode ser registrada (regularização): a tela avisa, não bloqueia.
+    void hoje;
   }
+  return null;
+}
+
+/** Dias entre hoje e a data (negativo = já passou); null sem data válida */
+export function diasAte(data: string | undefined, hoje: string): number | null {
+  if (!data) return null;
+  const a = Date.parse(`${data.slice(0, 10)}T12:00:00`);
+  const b = Date.parse(`${hoje.slice(0, 10)}T12:00:00`);
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return null;
+  return Math.round((a - b) / 86400000);
+}
+
+export interface SeloRenovacao {
+  texto: string;
+  classe: 'selo-problema' | 'selo-atencao' | 'selo-info';
+  dias: number;
+}
+
+/** Selo de vencimento da licença/contrato: vencida, vence hoje ou em X dias (até 90) */
+export function seloRenovacao(data: string | undefined, hoje: string): SeloRenovacao | null {
+  const dias = diasAte(data, hoje);
+  if (dias === null) return null;
+  if (dias < 0) return { texto: dias === -1 ? 'Venceu ontem' : `Vencida há ${-dias} dias`, classe: 'selo-problema', dias };
+  if (dias === 0) return { texto: 'Vence hoje', classe: 'selo-problema', dias };
+  if (dias === 1) return { texto: 'Vence amanhã', classe: 'selo-atencao', dias };
+  if (dias <= 30) return { texto: `Vence em ${dias} dias`, classe: 'selo-atencao', dias };
+  if (dias <= 90) return { texto: `Vence em ${dias} dias`, classe: 'selo-info', dias };
   return null;
 }
 

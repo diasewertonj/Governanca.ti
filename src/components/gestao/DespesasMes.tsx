@@ -1,10 +1,10 @@
 /**
  * Seção 48 · Relatórios › Despesas por mês: quanto a T.I. gastou em cada plataforma ou tipo
  * (licenças, assinaturas, serviços, nuvem…) mês a mês, no formato da planilha de despesas.
- * Lê o mesmo livro do orçamento (useGestao): realizado + a pagar, sem o comprometido.
+ * Lê o mesmo livro do orçamento (useGestao): realizado + previsto, sem o comprometido.
  */
 import React, { useMemo, useState } from 'react';
-import { BarChart3, FileSpreadsheet, LayoutGrid } from 'lucide-react';
+import { BarChart3, FileSpreadsheet, LayoutGrid, Printer } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import type { CategoriaDespesa } from '../../types/index.ts';
 import { ROTULO_CATEGORIA, baixarExcel, brl, paraExcelAbas } from '../../utils/financeiro.ts';
@@ -14,6 +14,8 @@ import { useGestao } from './useGestao.ts';
 import { JanelaGastos } from './JanelaGastos.tsx';
 import type { Lancamento } from '../../utils/gestaoFinanceira.ts';
 import { CabecalhoTela, Vazio } from '../ui/Tela.tsx';
+import { AvisoFeedback, useFeedbackExportacao } from './pecas.tsx';
+import { imprimirTabela } from '../../utils/imprimirTabela.ts';
 
 const MESES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 const ANO_ATUAL = new Date().getFullYear();
@@ -41,7 +43,8 @@ interface Linha {
 }
 
 export const DespesasMesView: React.FC<{ abas?: React.ReactNode }> = ({ abas }) => {
-  const { licenses, contratos, assets, abrirFicha } = useApp();
+  const { licenses, contratos, assets, abrirFicha, settings } = useApp();
+  const { feedback, exportarComFeedback } = useFeedbackExportacao();
   const [ano, setAno] = useState(ANO_ATUAL);
   const [agrupar, setAgrupar] = useState<'plataforma' | 'tipo'>('plataforma');
   const [tipo, setTipo] = useState<CategoriaDespesa | ''>('');
@@ -85,15 +88,29 @@ export const DespesasMesView: React.FC<{ abas?: React.ReactNode }> = ({ abas }) 
   const maxCel = Math.max(...visiveis.flatMap((l) => l.meses), 1);
 
   const excel = () =>
-    baixarExcel(
-      `despesas-ti-${ano}.xls`,
-      paraExcelAbas([
-        {
-          nome: `Despesas ${ano}`,
-          cabecalho: [agrupar === 'tipo' ? 'Tipo' : 'Plataforma', 'Tipo', ...MESES, `Total ${ano}`],
-          linhas: [...visiveis.map((l) => [l.nome, ROTULO_CATEGORIA[l.tipo], ...l.meses, l.total]), ['Total geral', '', ...totMes, totVis]],
-        },
-      ])
+    exportarComFeedback('Excel de despesas por mês', () =>
+      baixarExcel(
+        `despesas-ti-${ano}.xls`,
+        paraExcelAbas([
+          {
+            nome: `Despesas ${ano}`,
+            cabecalho: [agrupar === 'tipo' ? 'Tipo' : 'Plataforma', 'Tipo', ...MESES, `Total ${ano}`],
+            linhas: [...visiveis.map((l) => [l.nome, ROTULO_CATEGORIA[l.tipo], ...l.meses, l.total]), ['Total geral', '', ...totMes, totVis]],
+          },
+        ])
+      )
+    );
+  const imprimir = () =>
+    exportarComFeedback('Impressão de despesas por mês', () =>
+      imprimirTabela(
+        `Despesas por mês ${ano}`,
+        settings.nomeFantasia || settings.razaoSocial || '',
+        [agrupar === 'tipo' ? 'Tipo' : 'Plataforma', 'Tipo', ...MESES, `Total ${ano}`],
+        [
+          ...visiveis.map((l) => [l.nome, ROTULO_CATEGORIA[l.tipo], ...l.meses.map((v) => (v ? brl(v) : '–')), brl(l.total)]),
+          ['Total geral', '', ...totMes.map((v) => (v ? brl(v) : '–')), brl(totVis)],
+        ]
+      )
     );
 
   const valorCurto = (v: number) => brl(v).replace('R$', '').trim();
@@ -103,8 +120,13 @@ export const DespesasMesView: React.FC<{ abas?: React.ReactNode }> = ({ abas }) 
     <div className="space-y-3">
       <CabecalhoTela
         titulo="Relatórios"
-        subtitulo="Quanto a T.I. gastou em cada plataforma e tipo, mês a mês · realizado e a pagar, sem pedidos ainda sem nota · clique num valor para ver a descrição do que foi comprado"
-        acoes={<button type="button" onClick={excel} className="btn btn-secundario"><FileSpreadsheet /> Excel</button>}
+        subtitulo="Quanto a T.I. gastou em cada plataforma e tipo, mês a mês · realizado e previsto, sem pedidos ainda sem nota · licença faturada no contrato conta uma vez, pelo contrato · clique num valor para ver a descrição do que foi comprado"
+        acoes={
+          <>
+            <button type="button" onClick={imprimir} className="btn btn-secundario"><Printer /> Imprimir</button>
+            <button type="button" onClick={excel} className="btn btn-secundario"><FileSpreadsheet /> Excel</button>
+          </>
+        }
         abas={abas}
         filtros={
           <>
@@ -119,8 +141,9 @@ export const DespesasMesView: React.FC<{ abas?: React.ReactNode }> = ({ abas }) 
         }
       />
 
+      <AvisoFeedback feedback={feedback} />
       {totalGeral === 0 ? (
-        <Vazio titulo={`Nenhum gasto lançado em ${ano}`}>Quando houver faturas realizadas ou a pagar, a matriz mostra cada plataforma mês a mês; clique num valor para ver a descrição do que foi comprado.</Vazio>
+        <Vazio titulo={`Nenhum gasto lançado em ${ano}`}>Quando houver gastos realizados ou previstos, a matriz mostra cada plataforma mês a mês; clique num valor para ver a descrição do que foi comprado.</Vazio>
       ) : (
         <>
           <div className="cartao p-4 space-y-3">

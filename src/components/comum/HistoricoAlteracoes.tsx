@@ -27,6 +27,43 @@ const ROTULO_CAMPO: Record<string, string> = {
   competencia: 'Competência',
   pago_em: 'Pago em',
   encerramento_motivo: 'Motivo do encerramento',
+  fabricante: 'Fabricante',
+  comprado_direto: 'Comprado direto',
+  centro_custo: 'Setor que paga',
+  categoria_despesa: 'Categoria',
+  responsavel_id: 'Responsável',
+  tipo_licenciamento: 'Tipo de licenciamento',
+  anexo_nome: 'Anexo',
+  dia_vencimento: 'Dia do vencimento',
+  forma_pagamento: 'Forma de pagamento',
+  renovacao_automatica: 'Renovação automática',
+  aviso_cancelamento_dias: 'Avisar (dias antes)',
+  preco_por_assento: 'Preço por assento',
+  valor_assento: 'Valor por assento',
+  url_painel: 'Painel de administração',
+  observacoes: 'Observações',
+  cnpj: 'CNPJ',
+  contato: 'Contato',
+  telefone: 'Telefone',
+  email: 'E-mail',
+  site: 'Site',
+  endereco: 'Endereço',
+  cidade: 'Cidade',
+  uf: 'UF',
+  cep: 'CEP',
+  tipo: 'Tipo',
+  banco: 'Banco',
+  agencia: 'Agência',
+  conta: 'Conta',
+  chave_pix: 'Chave Pix',
+  ativo: 'Ativo',
+  fornecedor: 'Fornecedor',
+  sla: 'SLA',
+  contato_suporte: 'Contato de suporte',
+  reajuste_indice: 'Índice de reajuste',
+  reajuste_mes: 'Mês do reajuste',
+  multa_cancelamento: 'Multa de cancelamento',
+  unidade_id: 'Unidade',
 };
 
 const ROTULO_ACAO: Record<EventoCadastro['acao'], { texto: string; selo: string }> = {
@@ -35,7 +72,17 @@ const ROTULO_ACAO: Record<EventoCadastro['acao'], { texto: string; selo: string 
   excluido: { texto: 'Excluído', selo: 'selo-problema' },
 };
 
-const mostrar = (v: unknown) => (v === null || v === undefined || v === '' ? '—' : typeof v === 'object' ? JSON.stringify(v) : String(v));
+const mostrar = (v: unknown) => {
+  if (v === null || v === undefined || v === '') return '—';
+  if (typeof v === 'boolean') return v ? 'sim' : 'não';
+  if (typeof v === 'object') return JSON.stringify(v);
+  const t = String(v);
+  if (/^\d{4}-\d{2}-\d{2}/.test(t)) {
+    const d = new Date(`${t.slice(0, 10)}T12:00:00`);
+    if (!Number.isNaN(d.getTime())) return d.toLocaleDateString('pt-BR');
+  }
+  return t;
+};
 
 /**
  * Seção 6 · Histórico de alterações de um cadastro (quem, quando, antes → depois).
@@ -47,7 +94,7 @@ export const HistoricoAlteracoes: React.FC<{ entidade: string; registro: string;
   registro,
   semBotao = false,
 }) => {
-  const { employees, isSupabaseConnected } = useApp();
+  const { employees, fornecedores, isSupabaseConnected } = useApp();
   const [aberto, setAberto] = useState(semBotao);
   const [eventos, setEventos] = useState<EventoCadastro[] | null>(null);
 
@@ -91,8 +138,24 @@ export const HistoricoAlteracoes: React.FC<{ entidade: string; registro: string;
                   <ul className="space-y-0.5 text-slate-700">
                     {campos.map((k) => (
                       <li key={k} className="break-words">
-                        <span className="text-slate-500">{ROTULO_CAMPO[k] || k}:</span> {mostrar(ev.antes?.[k])} →{' '}
-                        <span className="font-semibold text-slate-900">{mostrar(ev.depois?.[k])}</span>
+                        <span className="text-slate-500">{ROTULO_CAMPO[k] || k}:</span>{' '}
+                        {mostrar(
+                          k === 'responsavel_id'
+                            ? employees.find((e) => e.id === ev.antes?.[k])?.nome || ev.antes?.[k]
+                            : k === 'fornecedor_id'
+                              ? fornecedores.find((f) => f.id === ev.antes?.[k])?.nome || ev.antes?.[k]
+                              : ev.antes?.[k]
+                        )}{' '}
+                        →{' '}
+                        <span className="font-semibold text-slate-900">
+                          {mostrar(
+                            k === 'responsavel_id'
+                              ? employees.find((e) => e.id === ev.depois?.[k])?.nome || ev.depois?.[k]
+                              : k === 'fornecedor_id'
+                                ? fornecedores.find((f) => f.id === ev.depois?.[k])?.nome || ev.depois?.[k]
+                                : ev.depois?.[k]
+                          )}
+                        </span>
                       </li>
                     ))}
                   </ul>

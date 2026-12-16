@@ -23,6 +23,8 @@ import type {
   Ticket,
   TipoItemProcesso,
 } from '../types/index.ts';
+import { licencaDaConta } from './admissao.ts';
+import { licencaAtiva } from './licencas.ts';
 
 /** Catálogo inicial (o mesmo semeado pela migração; usado no modo demonstração) */
 export const CATALOGO_PADRAO: CatalogoItem[] = [
@@ -228,8 +230,10 @@ function item(
 export function montarOnboarding(
   ticket: Pick<Ticket, 'onboarding'>,
   catalogo: CatalogoItem[],
-  licencas: Pick<SoftwareLicense, 'id' | 'nome'>[] = []
+  licencas: Pick<SoftwareLicense, 'id' | 'nome' | 'status'>[] = []
 ): ProcessoItemRascunho[] {
+  // Licença inativa não recebe assento: não vira passo de licença nem liga na conta
+  const licencasAtivas = licencas.filter(licencaAtiva);
   const ob = ticket.onboarding;
   const ativos = catalogo.filter((c) => c.ativo).sort((a, b) => a.ordem - b.ordem);
   const pedidosRh = [...(ob?.acessosSoftwares || []), ...(ob?.perifericos || [])];
@@ -274,7 +278,7 @@ export function montarOnboarding(
     const n = normalizar(nome);
     if (atendidos.has(n)) continue;
     atendidos.add(n);
-    const lic = licencas.find((l) => normalizar(l.nome) === n);
+    const lic = licencasAtivas.find((l) => normalizar(l.nome) === n);
     // Seção 51: licença de uma plataforma que já tem o passo "Criar conta" (ex.: Microsoft 365 E5
     // com a conta Microsoft 365) vira um passo só — a conta já guarda qual licença ocupa
     const contaDaPlataforma = lic
@@ -290,6 +294,16 @@ export function montarOnboarding(
         ? item('licenca', lic.nome, { licencaId: lic.id, sugeridoPor: 'rh' })
         : item('conta', nome, { sugeridoPor: 'rh' })
     );
+  }
+
+  // Conta marcada no formulário (Microsoft 365, Google Workspace, Slack...) já nasce
+  // ligada à licença real correspondente, quando ela existe e é inequívoca: o passo
+  // guarda o licencaId e, ao registrar, ocupa o assento. Com mais de um plano da
+  // mesma plataforma (E3 e E5), quem decide é a seleção de licenças do RH (acima)
+  // ou a T.I. no próprio passo — aqui não se chuta plano.
+  for (const passoConta of itens.filter((i) => i.tipo === 'conta' && !i.licencaId)) {
+    const lic = licencaDaConta(passoConta.titulo, licencasAtivas);
+    if (lic) passoConta.licencaId = lic.id;
   }
 
   for (const grupo of ob?.gruposEmail || []) {

@@ -42,6 +42,53 @@ describe('montarOnboarding', () => {
     expect(titulos(itens, 'licenca')).toEqual(['GitHub Enterprise']);
   });
 
+  it('conta marcada liga sozinha na licença real correspondente (licencaId no passo)', () => {
+    const itens = montarOnboarding(onb([], ['Microsoft 365', 'Google Workspace', 'Slack']), CATALOGO_PADRAO, [
+      { id: 'lic-e5', nome: 'Microsoft 365 E5 Enterprise' },
+      { id: 'lic-gw', nome: 'Google Workspace Enterprise Plus' },
+      { id: 'lic-slack', nome: 'Slack Business+' },
+    ]);
+    const conta = (titulo: string) => itens.find((i) => i.tipo === 'conta' && i.titulo === titulo);
+    expect(conta('Microsoft 365')?.licencaId).toBe('lic-e5');
+    expect(conta('Google Workspace')?.licencaId).toBe('lic-gw');
+    expect(conta('Slack')?.licencaId).toBe('lic-slack');
+    // Sem passo de licença duplicado para a mesma plataforma
+    expect(titulos(itens, 'licenca')).toEqual([]);
+  });
+
+  it('mais de um plano da plataforma: conta sem licencaId até o RH escolher o plano', () => {
+    const licencas = [
+      { id: 'lic-e3', nome: 'Microsoft 365 E3' },
+      { id: 'lic-e5', nome: 'Microsoft 365 E5' },
+    ];
+    const semEscolha = montarOnboarding(onb([], ['Microsoft 365']), CATALOGO_PADRAO, licencas);
+    expect(semEscolha.find((i) => i.tipo === 'conta')?.licencaId).toBeUndefined();
+    // RH marcou o plano na lista de licenças: entra no passo da conta, sem duplicar
+    const comEscolha = montarOnboarding(onb([], ['Microsoft 365', 'Microsoft 365 E5']), CATALOGO_PADRAO, licencas);
+    expect(comEscolha.find((i) => i.tipo === 'conta')?.licencaId).toBe('lic-e5');
+    expect(titulos(comEscolha, 'licenca')).toEqual([]);
+  });
+
+  it('licença selecionada sem a conta da plataforma vira passo de licença com licencaId', () => {
+    const itens = montarOnboarding(onb([], ['Figma Organization', 'GitHub Enterprise']), CATALOGO_PADRAO, [
+      { id: 'lic-figma', nome: 'Figma Organization' },
+      { id: 'lic-gh', nome: 'GitHub Enterprise' },
+    ]);
+    expect(itens.filter((i) => i.tipo === 'licenca').map((i) => [i.titulo, i.licencaId])).toEqual([
+      ['Figma Organization', 'lic-figma'],
+      ['GitHub Enterprise', 'lic-gh'],
+    ]);
+  });
+
+  it('licença inativa não liga na conta nem vira passo de licença', () => {
+    const itens = montarOnboarding(onb([], ['Slack', 'Figma']), CATALOGO_PADRAO, [
+      { id: 'lic-slack', nome: 'Slack Business+', status: 'inativa' as const },
+      { id: 'lic-figma', nome: 'Figma', status: 'inativa' as const },
+    ]);
+    expect(itens.find((i) => i.tipo === 'conta' && i.titulo === 'Slack')?.licencaId).toBeUndefined();
+    expect(titulos(itens, 'licenca')).toEqual([]);
+  });
+
   it('celular pedido pelo RH: aparelho como equipamento + passo de entregar a linha', () => {
     const itens = montarOnboarding(onb(['Celular corporativo'], []), [], []);
     expect(titulos(itens, 'equipamento')).toContain('Celular corporativo');
@@ -127,6 +174,8 @@ describe('montarOffboarding', () => {
       'encerrar_recurso:Fone de ouvido',
     ]);
     expect(itens.find((i) => i.tipo === 'devolver_equipamento')).toMatchObject({ ativoId: 'a1', identificador: '#PAT-1' });
+    // O passo de liberar guarda a licença: registrar revoga o assento no banco
+    expect(itens.find((i) => i.tipo === 'liberar_licenca')).toMatchObject({ titulo: 'Figma', licencaId: 'l1' });
   });
 
   it('Microsoft e Google juntos: cada plataforma com e-mail, arquivos, conta e licença na mesma etapa', () => {

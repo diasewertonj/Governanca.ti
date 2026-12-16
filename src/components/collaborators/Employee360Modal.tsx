@@ -8,12 +8,14 @@ import { chamadosDaPessoa, papelNoChamado, podeAbrirFicha } from '../../utils/vi
 import { ChamadosVinculados } from '../servicedesk/ChamadosVinculados.tsx';
 import { NewEmployeeModal } from './NewEmployeeModal.tsx';
 import { ConferenciaTermo } from '../terms/ConferenciaTermo.tsx';
-import type { EmployeeStatus, ItemTermo, Ticket } from '../../types/index.ts';
+import type { EmployeeStatus, ItemTermo, SoftwareLicense, Ticket } from '../../types/index.ts';
 import { DOC_DEVOLUCAO_PADRAO, DOC_ENTREGA_PADRAO } from '../../utils/processos.ts';
 import { situacaoTermo, type TomSituacao } from '../../utils/termos.ts';
 import { pendenciaTermo, resumoPendenciaTermo, termoVigente } from '../../utils/inventario.ts';
-import { historicoAssentos } from '../../utils/licencas.ts';
-import { FileText, FilePlus, Pencil, KeyRound, CheckCircle2, AlertCircle, Copy, ShieldOff, FileSpreadsheet, Printer } from 'lucide-react';
+import { historicoAssentos, licencaAtiva } from '../../utils/licencas.ts';
+import { assentosLivres } from '../../utils/admissao.ts';
+import { chamadoEncerrado } from '../../utils/atendimento.ts';
+import { FileText, FilePlus, Pencil, KeyRound, CheckCircle2, AlertCircle, Copy, Plus, ShieldOff, FileSpreadsheet, Printer } from 'lucide-react';
 import { custoPorPessoa } from '../../utils/analises.ts';
 import { brl } from '../../utils/financeiro.ts';
 import { ROTULO_PAPEL } from '../../utils/conversa.ts';
@@ -22,7 +24,7 @@ import { usuariosDaEmpresa, type UsuarioDaEmpresa } from '../../services/empresa
 import { PermissoesPorEmpresa } from '../settings/PermissoesPorEmpresa.tsx';
 import type { UserRole } from '../../types/index.ts';
 import { baixarExcelColaborador, imprimirRelatorioColaborador, type DadosRelatorioColaborador } from './relatorioColaborador.ts';
-import { avisar, confirmar } from '../ui/dialogo.tsx';
+import { avisar, confirmar, confirmarMovimento } from '../ui/dialogo.tsx';
 import { Janela, DadoLinha } from '../ui/Janela.tsx';
 import { CartaoInfo, GradeInfo } from '../ui/CartaoInfo.tsx';
 import { CartaoItem, iconeDoAcessorio, iconeDoAtivo } from '../comum/ItemPatrimonio.tsx';
@@ -98,6 +100,8 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
     contratos,
     souAdminDaConta,
     updateEmployeeRole,
+    allocateLicense,
+    revokeLicense,
     empresas,
   } = useApp();
   const { linhas, atribuicoesLinha, movimentos, estoque } = useRecursos();
@@ -110,6 +114,11 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
   const [anonimizando, setAnonimizando] = useState(false);
   // Fase 7: senha provisória fora do onboarding (esqueceu a senha; não depende de e-mail)
   const [gerandoSenha, setGerandoSenha] = useState(false);
+  // Alocar licença direto da ficha (sem passar pela ficha do software)
+  const [alocandoLicenca, setAlocandoLicenca] = useState(false);
+  const [licencaParaAlocar, setLicencaParaAlocar] = useState('');
+  const [erroLicenca, setErroLicenca] = useState<string | null>(null);
+  const [gravandoLicenca, setGravandoLicenca] = useState(false);
   // 13.2: cadastro criado pelo acesso da conta (sem login próprio): a pessoa entra com o login da empresa de origem
   const [vinculoConta, setVinculoConta] = useState<{ id: string; tem: boolean } | null>(null);
   useEffect(() => {
@@ -257,6 +266,63 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
   // Lote 1 (L4): licenças que a pessoa já teve (histórico de assentos)
   const historicoLicencas = historicoAssentos(atribuicoesLicenca, { colaboradorId: employee.id }).filter((a) => a.fim);
   const nomeLicenca = (id: string) => licenses.find((l) => l.id === id)?.nome || 'Licença removida';
+
+  // Licenças que ainda dá para alocar nesta pessoa (ativas e que ela não tem);
+  // sem vaga aparece desabilitada, para a T.I. ver que existe mas está lotada.
+  const licencasParaAlocar = licenses
+    .filter((l) => licencaAtiva(l) && !l.colaboradoresIds.includes(employee.id))
+    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  const alocarLicencaNaPessoa = async () => {
+    const lic = licenses.find((l) => l.id === licencaParaAlocar);
+    if (!lic) return setErroLicenca('Escolha a licença.');
+    if (assentosLivres(lic) <= 0) return setErroLicenca(`${lic.nome} está sem assento livre (${lic.assentosAlocados} de ${lic.assentosTotais} em uso).`);
+    setGravandoLicenca(true);
+    const erro = await allocateLicense(lic.id, employee.id);
+    setGravandoLicenca(false);
+    if (erro) return setErroLicenca(erro);
+    setErroLicenca(null);
+    setLicencaParaAlocar('');
+    setAlocandoLicenca(false);
+  };
+  const liberarLicencaDaPessoa = async (lic: SoftwareLicense) => {
+    // Com desligamento em andamento, a liberação é pelo passo do checklist (mesma regra da ficha do software)
+    const desligamento = tickets.find(
+      (t) => t.tipo === 'offboarding' && !chamadoEncerrado(t) && (t.colaboradorId || t.offboarding?.colaboradorId) === employee.id
+    );
+    if (desligamento) {
+      const ir = await confirmar({
+        titulo: `${employee.nome} está em desligamento (${desligamento.codigo})`,
+        mensagem: `Libere o assento pelo passo "Liberar licença" do checklist: assim o desligamento registra quem fez, quando e a confirmação de que o acesso foi removido no painel do fornecedor.\n\nNada é alterado aqui.`,
+        confirmar: 'Abrir o desligamento',
+      });
+      if (ir) setSelectedTicketIdForDetail(desligamento.id);
+      return;
+    }
+    const primeiro = employee.nome.split(' ')[0];
+    const r = await confirmarMovimento({
+      titulo: `Liberar o assento de ${employee.nome}`,
+      item: lic.nome,
+      de: employee.nome,
+      para: 'Saldo livre da licença',
+      efeitos: [
+        `A vaga volta ao saldo livre na hora (${lic.assentosAlocados - 1} de ${lic.assentosTotais} em uso)`,
+        'A saída fica no histórico de assentos, com o motivo',
+      ],
+      foraDoNexus: [`Remover o acesso de ${primeiro} no painel do fornecedor (o Nexus não mexe na conta lá)`],
+      motivos: ['Desligamento', 'Troca de licença / plano', 'Não usa mais'],
+      confirmacoes: [
+        {
+          texto: `Removi o acesso de ${primeiro} a ${lic.nome} no painel do fornecedor`,
+          link: lic.urlPainel ? { url: lic.urlPainel, rotulo: `Abrir o painel de ${lic.nome}` } : undefined,
+        },
+      ],
+      desfazer: 'Dá para desfazer alocando o assento de novo; o histórico guarda as duas movimentações.',
+      confirmar: 'Liberar assento',
+      perigo: true,
+    });
+    if (!r) return;
+    revokeLicense(lic.id, employee.id, r.motivo);
+  };
 
   const handleOpenAsset = (assetId: string) => {
     // Fase 9: abre por cima; fechar o equipamento volta para esta ficha
@@ -1011,7 +1077,52 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
             </section>
           )}
           <section className="space-y-2">
-            <h3 className="secao-titulo">Licenças de software e contas ({assignedLicenses.length})</h3>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="secao-titulo">Licenças de software e contas ({assignedLicenses.length})</h3>
+              {isTIFicha && employee.status !== 'desligado' && !alocandoLicenca && (
+                <button type="button" onClick={() => { setAlocandoLicenca(true); setErroLicenca(null); }} className="btn btn-sm btn-secundario">
+                  <Plus aria-hidden="true" /> Alocar licença
+                </button>
+              )}
+            </div>
+            {isTIFicha && alocandoLicenca && (
+              <div className="cartao space-y-2 p-3">
+                <label htmlFor="ficha-licenca-alocar" className="rotulo">
+                  <KeyRound className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" aria-hidden="true" />
+                  Licença para {employee.nome.split(' ')[0]}
+                </label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    id="ficha-licenca-alocar"
+                    value={licencaParaAlocar}
+                    onChange={(e) => setLicencaParaAlocar(e.target.value)}
+                    className="campo campo-sm w-full sm:w-80"
+                  >
+                    <option value="">Escolha a licença…</option>
+                    {licencasParaAlocar.map((l) => {
+                      const livres = assentosLivres(l);
+                      return (
+                        <option key={l.id} value={l.id} disabled={livres === 0}>
+                          {l.nome} · {livres === 0 ? `sem vaga (${l.assentosAlocados}/${l.assentosTotais} em uso)` : `${livres} livre(s) de ${l.assentosTotais}`}
+                        </option>
+                      );
+                    })}
+                  </select>
+                  <button type="button" disabled={gravandoLicenca || !licencaParaAlocar} onClick={() => void alocarLicencaNaPessoa()} className="btn btn-sm btn-primario">
+                    <KeyRound aria-hidden="true" /> {gravandoLicenca ? 'Alocando…' : 'Alocar assento'}
+                  </button>
+                  <button type="button" disabled={gravandoLicenca} onClick={() => { setAlocandoLicenca(false); setLicencaParaAlocar(''); setErroLicenca(null); }} className="btn btn-sm btn-secundario">
+                    Cancelar
+                  </button>
+                </div>
+                {licencasParaAlocar.length === 0 && <p className="texto-aux">Nenhuma licença ativa fora do que a pessoa já tem.</p>}
+                {erroLicenca && (
+                  <p role="alert" className="erro">
+                    {erroLicenca}
+                  </p>
+                )}
+              </div>
+            )}
             {assignedLicenses.length === 0 ? (
               <Vazio>Nenhuma licença vinculada.</Vazio>
             ) : (
@@ -1023,6 +1134,7 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
                       <th>Fornecedor</th>
                       {isTIFicha && <th>Chave / ID</th>}
                       <th className="num">Situação</th>
+                      {isTIFicha && <th className="num">Ação</th>}
                     </tr>
                   </thead>
                   <tbody>
@@ -1048,6 +1160,13 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
                         <td data-label="Situação" className="num">
                           <span className="selo selo-ok">Assento ativo</span>
                         </td>
+                        {isTIFicha && (
+                          <td data-label="Ação" className="num">
+                            <button type="button" onClick={() => void liberarLicencaDaPessoa(lic)} className="btn btn-sm btn-secundario">
+                              <KeyRound aria-hidden="true" /> Liberar assento
+                            </button>
+                          </td>
+                        )}
                       </tr>
                     ))}
                   </tbody>

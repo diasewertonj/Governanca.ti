@@ -217,6 +217,8 @@ export function recorrenteRestante<R extends ItemRecorrente>(
     recorrentes: R[];
     faturas: { status: string; competencia: string; contratoId?: string; licencaId?: string }[];
     reajustePadraoPct?: number;
+    /** Contratos com itens: licença faturada no contrato não volta como "que falta" */
+    contratos?: { id: string; itens?: { licencaId?: string }[] }[];
   },
   ano: number,
   agora: Date = new Date()
@@ -224,12 +226,18 @@ export function recorrenteRestante<R extends ItemRecorrente>(
   const anoAtual = agora.getFullYear();
   if (ano < anoAtual) return [];
   const mesCorrente = mesDe(anoAtual, agora.getMonth());
+  const contratosDaLicenca = (licencaId: string) =>
+    new Set((dados.contratos || []).filter((c) => (c.itens || []).some((i) => i.licencaId === licencaId)).map((c) => c.id));
   const faturado = (r: R, mes: string) =>
     dados.faturas.some(
       (f) =>
         f.status !== 'cancelada' &&
         f.competencia.startsWith(mes) &&
-        (r.origem === 'contrato' ? f.contratoId === r.id : r.origem === 'licenca' ? f.licencaId === r.id : false)
+        (r.origem === 'contrato'
+          ? f.contratoId === r.id
+          : r.origem === 'licenca'
+            ? f.licencaId === r.id || (!!f.contratoId && contratosDaLicenca(r.id).has(f.contratoId))
+            : false)
     );
   const out: { recorrente: R; mes: string; valor: number }[] = [];
   const primeiro = ano === anoAtual ? agora.getMonth() : 0;
@@ -636,8 +644,16 @@ type FaturaLivro = {
   naturezaManual?: boolean;
   departamentoId?: string;
   categoriaDespesa?: CategoriaDespesa | null;
+  origemGeracao?: string;
 };
-type OrigemLivro = { id: string; categoriaDespesa?: CategoriaDespesa | null; centroCusto?: string; departamentoId?: string };
+type OrigemLivro = {
+  id: string;
+  categoriaDespesa?: CategoriaDespesa | null;
+  centroCusto?: string;
+  departamentoId?: string;
+  /** Itens do contrato (para saber quais licenças ele fatura) */
+  itens?: { licencaId?: string }[];
+};
 
 /**
  * O "livro" único do ano: faturas pagas (realizado) e a pagar, pedidos aprovados
@@ -666,6 +682,17 @@ export function lancamentosDoLivro(
   const out: Lancamento[] = [];
   const comFatura = new Set<string>();
   const ativosComFatura = new Set<string>();
+  // Licença faturada no contrato: se a competência já tem fatura do contrato que a
+  // cobre, a fatura lançada na licença é o mesmo gasto — conta uma vez (no contrato).
+  // Gasto adicional da licença (multa, ajuste) continua contando.
+  const licencaFaturadaNoContrato = new Set<string>();
+  dados.faturas.forEach((f) => {
+    if (f.status === 'cancelada' || !f.contratoId) return;
+    const ct = dados.contratos.find((x) => x.id === f.contratoId);
+    (ct?.itens || []).forEach((i) => {
+      if (i.licencaId) licencaFaturadaNoContrato.add(`${i.licencaId}|${f.competencia.slice(0, 7)}`);
+    });
+  });
 
   dados.faturas.forEach((f) => {
     // Fatura cancelada não cobre o pedido nem o equipamento: eles voltam a contar como comprometido/realizado
@@ -674,6 +701,14 @@ export function lancamentosDoLivro(
       if (f.ativoId) ativosComFatura.add(f.ativoId);
     }
     if (f.status === 'cancelada' || !f.competencia.startsWith(prefixo)) return;
+    if (
+      f.licencaId &&
+      !f.contratoId &&
+      !f.pedidoId &&
+      f.origemGeracao !== 'adicional' &&
+      licencaFaturadaNoContrato.has(`${f.licencaId}|${f.competencia.slice(0, 7)}`)
+    )
+      return;
     let categoria: CategoriaDespesa = f.categoriaDespesa || 'outros';
     let ar = nomeDep(f.departamentoId);
     if (f.contratoId) {

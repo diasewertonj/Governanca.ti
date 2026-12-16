@@ -337,7 +337,10 @@ const linhaLicenca = (l: SoftwareLicense): TablesInsert<'licencas_software'> => 
   categoria_despesa: l.categoriaDespesa || 'software',
   responsavel_id: l.responsavelId || null,
   ...diaVencimentoDb(l.diaVencimento),
-});
+  // Colunas novas só vão quando preenchidas (funciona antes da migration)
+  ...(l.tipoLicenciamento && l.tipoLicenciamento !== 'assento' ? { tipo_licenciamento: l.tipoLicenciamento } : {}),
+  ...(l.anexoCaminho ? { anexo_caminho: l.anexoCaminho, anexo_nome: l.anexoNome || null } : {}),
+} as TablesInsert<'licencas_software'>);
 
 /** Seção 26: dia do vencimento só vai quando preenchido (funciona antes da migration) */
 const diaVencimentoDb = (d?: number): Record<string, unknown> => (d ? { dia_vencimento: d } : {});
@@ -933,6 +936,9 @@ export async function fetchLicensesFromDb(): Promise<SoftwareLicense[] | null> {
     categoriaDespesa: (l.categoria_despesa || 'software') as CategoriaDespesa,
     diaVencimento: lerDiaVencimento(l),
     responsavelId: l.responsavel_id || undefined,
+    tipoLicenciamento: ((l as Record<string, unknown>).tipo_licenciamento as SoftwareLicense['tipoLicenciamento']) || undefined,
+    anexoCaminho: ((l as Record<string, unknown>).anexo_caminho as string) || undefined,
+    anexoNome: ((l as Record<string, unknown>).anexo_nome as string) || undefined,
   })) : [];
 }
 
@@ -1069,7 +1075,17 @@ const linhaFornecedor = (f: Fornecedor): TablesInsert<'fornecedores'> => ({
   site: f.site?.trim() || null,
   observacoes: f.observacoes?.trim() || null,
   ativo: f.ativo,
-});
+  // Colunas novas só vão quando preenchidas (funciona antes da migration)
+  ...(f.endereco ? { endereco: f.endereco.trim() } : {}),
+  ...(f.cidade ? { cidade: f.cidade.trim() } : {}),
+  ...(f.uf ? { uf: f.uf.trim().toUpperCase() } : {}),
+  ...(f.cep ? { cep: f.cep.trim() } : {}),
+  ...(f.tipo ? { tipo: f.tipo.trim() } : {}),
+  ...(f.banco ? { banco: f.banco.trim() } : {}),
+  ...(f.agencia ? { agencia: f.agencia.trim() } : {}),
+  ...(f.conta ? { conta: f.conta.trim() } : {}),
+  ...(f.chavePix ? { chave_pix: f.chavePix.trim() } : {}),
+} as TablesInsert<'fornecedores'>);
 
 const fornecedorDeLinha = (l: Tables<'fornecedores'>): Fornecedor => ({
   id: l.id,
@@ -1079,6 +1095,15 @@ const fornecedorDeLinha = (l: Tables<'fornecedores'>): Fornecedor => ({
   telefone: l.telefone || undefined,
   email: l.email || undefined,
   site: l.site || undefined,
+  endereco: ((l as Record<string, unknown>).endereco as string) || undefined,
+  cidade: ((l as Record<string, unknown>).cidade as string) || undefined,
+  uf: ((l as Record<string, unknown>).uf as string) || undefined,
+  cep: ((l as Record<string, unknown>).cep as string) || undefined,
+  tipo: ((l as Record<string, unknown>).tipo as string) || undefined,
+  banco: ((l as Record<string, unknown>).banco as string) || undefined,
+  agencia: ((l as Record<string, unknown>).agencia as string) || undefined,
+  conta: ((l as Record<string, unknown>).conta as string) || undefined,
+  chavePix: ((l as Record<string, unknown>).chave_pix as string) || undefined,
   observacoes: l.observacoes || undefined,
   ativo: l.ativo,
   criadoPor: l.criado_por || undefined,
@@ -2110,6 +2135,14 @@ export async function enviarAnexoPedidoDb(pedidoId: string, arquivo: File): Prom
   if (erro) throw new DbError(erro, 'validacao');
   if (!supabase) return URL.createObjectURL(arquivo);
   return enviar(`pedidos/${pedidoId}/${crypto.randomUUID()}-${nomeSeguro(arquivo.name)}`, arquivo);
+}
+
+/** Anexo da licença (licencas/<licenca_id>/...; só a T.I. envia); devolve o caminho */
+export async function enviarAnexoLicencaDb(licencaId: string, arquivo: File): Promise<string> {
+  const erro = validarArquivo(arquivo);
+  if (erro) throw new DbError(erro, 'validacao');
+  if (!supabase) return URL.createObjectURL(arquivo);
+  return enviar(`licencas/${licencaId}/${crypto.randomUUID()}-${nomeSeguro(arquivo.name)}`, arquivo);
 }
 
 /** 09/12: arquivo do Imobilizado (imobilizado/<lote>/...: NF em PDF/XML ou foto; Compras e o dono da conta enviam) */

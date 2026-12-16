@@ -42,7 +42,7 @@ export function useOrigemDoLancamento() {
     }
     const f = o.fatura ? faturas.find((x) => x.id === o.fatura) : undefined;
     const forn = f?.fornecedorId ? fornecedores.find((x) => x.id === f.fornecedorId) : undefined;
-    return { texto: f?.descricao || forn?.nome || 'Conta avulsa', ficha: forn ? { tipo: 'fornecedor', id: forn.id } : undefined };
+    return { texto: f?.descricao || forn?.nome || 'Gasto avulso', ficha: forn ? { tipo: 'fornecedor', id: forn.id } : undefined };
   };
 }
 

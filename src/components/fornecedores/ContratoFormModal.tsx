@@ -57,7 +57,7 @@ const GRADE = 'grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4';
 export const ContratoFormModal: React.FC<ContratoFormModalProps> = ({ contrato: contratoProp, inicial, onClose }) => {
   const contrato = contratoProp || undefined;
   const base: Partial<Contrato> = contrato ?? inicial ?? {};
-  const { fornecedores, faturas, contratos, licenses, employees, currentRole, cadastrarContrato, editarContrato, excluirContrato, anexarArquivoContrato } =
+  const { fornecedores, faturas, contratos, licenses, employees, departments, currentRole, cadastrarContrato, editarContrato, excluirContrato, anexarArquivoContrato } =
     useApp();
   const { unidades, linhas } = useRecursos();
 
@@ -126,6 +126,18 @@ export const ContratoFormModal: React.FC<ContratoFormModalProps> = ({ contrato: 
 
   // Inativos ficam fora da lista, exceto o fornecedor atual do contrato
   const opcoesFornecedor = fornecedores.filter((f) => f.ativo || f.id === fornecedorId);
+  const setores = [...new Set([...departments.filter((d) => d.ativo).map((d) => d.nome), ...licenses.map((l) => l.centroCusto), ...contratos.map((c) => c.centroCusto), centroCusto].filter(Boolean) as string[])].sort((a, b) => a.localeCompare(b));
+  const licencaVinculada = itens.map((i) => licenses.find((l) => l.id === i.licencaId)).find(Boolean);
+  const usarDadosLicenca = () => {
+    if (!licencaVinculada) return;
+    if (licencaVinculada.fornecedorId) setFornecedorId(licencaVinculada.fornecedorId);
+    if (licencaVinculada.valorMensal) {
+      setValor(licencaVinculada.valorMensal);
+      setPeriodicidade(licencaVinculada.tipoCobranca === 'anual' ? 'anual' : 'mensal');
+    }
+    if (licencaVinculada.centroCusto && !centroCusto) setCentroCusto(licencaVinculada.centroCusto);
+    if (licencaVinculada.dataRenovacao && !fim) setFim(licencaVinculada.dataRenovacao);
+  };
   const exigeFim = TIPOS_QUE_COBREM.includes(tipo);
   const temDetalhes = !!CAMPOS_DETALHES[tipo] || TIPOS_COM_UNIDADE.includes(tipo);
 
@@ -649,7 +661,13 @@ export const ContratoFormModal: React.FC<ContratoFormModalProps> = ({ contrato: 
                   </div>
                   <div>
                     <label htmlFor="ctr-cc" className={CLASSE_ROTULO}><IconeDado rotulo="Setor" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Setor</label>
-                    <input id="ctr-cc" value={centroCusto} onChange={(e) => setCentroCusto(e.target.value)} className={CLASSE_CAMPO} />
+                    <select id="ctr-cc" value={centroCusto} onChange={(e) => setCentroCusto(e.target.value)} className={CLASSE_CAMPO}>
+                      <option value="">Sem setor definido</option>
+                      {setores.map((st) => (
+                        <option key={st} value={st}>{st}</option>
+                      ))}
+                    </select>
+                    <p className="ajuda">Mesma lista de setores das pessoas e licenças. É este setor que entra no custo por setor do contrato.</p>
                   </div>
                   <div>
                     <label htmlFor="ctr-cat" className={CLASSE_ROTULO}><IconeDado rotulo="Categoria da despesa" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Categoria da despesa</label>
@@ -676,6 +694,16 @@ export const ContratoFormModal: React.FC<ContratoFormModalProps> = ({ contrato: 
               <div className="space-y-3">
                 <TituloSecao icone={Laptop} cor={COR_ASSUNTO.equipamento}>Itens cobertos</TituloSecao>
                 <SeletorItensContrato itens={itens} onChange={setItens} fornecedorId={fornecedorId} />
+                {licencaVinculada && (
+                  <div className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2">
+                    <p className="texto-aux">
+                      Software vinculado: <strong>{licencaVinculada.nome}</strong>. Para não redigitar, copie fornecedor, valor mensal, setor e renovação dele para o contrato.
+                    </p>
+                    <button type="button" onClick={usarDadosLicenca} className="btn btn-sm btn-secundario mt-2">
+                      Usar valor e fornecedor da licença
+                    </button>
+                  </div>
+                )}
                 {TIPOS_COM_LINHAS.includes(tipo) && (
                   <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 texto-aux">
                     {contrato

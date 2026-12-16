@@ -6,7 +6,7 @@
 // Equipamento entra pelo valor de compra (sem depreciação).
 // =============================================================================
 import React, { useMemo, useState } from 'react';
-import { Briefcase, FileSpreadsheet, KeyRound, Laptop, PhoneOff, Trash2, UserX, X, type LucideIcon } from 'lucide-react';
+import { Briefcase, FileSpreadsheet, KeyRound, Laptop, PhoneOff, Printer, Trash2, UserX, X, type LucideIcon } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import { useRecursos } from '../../context/RecursosContext.tsx';
 import type { CategoriaDespesa, Employee } from '../../types/index.ts';
@@ -16,7 +16,8 @@ import { DEFINICOES_CUSTO_PESSOA, SEM_SETOR, areaDoEquipamento, custoPorAreaPelo
 import { mediaMensalLicencasLinhas } from '../../utils/gestaoFinanceira.ts';
 import { useGestao } from './useGestao.ts';
 import { CabecalhoTela, Vazio } from '../ui/Tela.tsx';
-import { LinkFicha, Numero } from './pecas.tsx';
+import { AvisoFeedback, LinkFicha, Numero, useFeedbackExportacao } from './pecas.tsx';
+import { imprimirTabela } from '../../utils/imprimirTabela.ts';
 
 export type AbaAnalise = 'pessoas' | 'desperdicio' | 'areas';
 export const ABAS_ANALISE: { id: AbaAnalise; rotulo: string }[] = [
@@ -68,7 +69,8 @@ const Bloco: React.FC<{ titulo: string; icone: LucideIcon; valor: string; vazio:
 
 
 export const AnalisesView: React.FC<{ aba: AbaAnalise; abas: React.ReactNode }> = ({ aba, abas }) => {
-  const { employees, assets, licenses, contratos, departments } = useApp();
+  const { employees, assets, licenses, contratos, departments, settings } = useApp();
+  const { feedback, exportarComFeedback } = useFeedbackExportacao();
   const { linhas } = useRecursos();
   const [f, setF] = useState<Filtros>(INICIAIS);
   const g = useGestao(f.ano);
@@ -212,7 +214,7 @@ export const AnalisesView: React.FC<{ aba: AbaAnalise; abas: React.ReactNode }> 
   }
 
   if (aba === 'desperdicio') {
-    subtitulo = 'O que está pago e sem uso: desligados com recurso, assentos livres, linhas sem pessoa e equipamentos em estoque';
+    subtitulo = 'Recursos com custo e sem uso: desligados com recurso, assentos livres, linhas sem pessoa e equipamentos em estoque';
     const pessoasArea = employees.filter((p) => !f.area || p.setorId === f.area);
     const d = desperdicio({
       pessoas: pessoasArea,
@@ -286,19 +288,19 @@ export const AnalisesView: React.FC<{ aba: AbaAnalise; abas: React.ReactNode }> 
   }
 
   if (aba === 'areas') {
-    subtitulo = `Estimativa pelo uso: gasto (realizado + a pagar) em ${f.ano}, com licenças (e contratos que pagam licenças) no setor de quem tem o assento · o custo por setor oficial, com rateio, está em Exportações`;
+    subtitulo = `Estimativa pelo uso: gasto (realizado + previsto) em ${f.ano}; licenças e contratos que pagam licenças vão para o setor da pessoa que tem o assento, o resto para o setor do contrato/licença ou do gasto · o custo oficial por setor (com rateio) fica em Exportações`;
     const linhasA = custoPorAreaPeloUso(lancs, { pessoas: employees, ativos: assets, licencas: licenses, contratos, departamentos: departments }).filter((a) => !f.area || a.area === f.area);
     const maior = Math.max(0, ...linhasA.map((a) => a.despesas));
     const tot = linhasA.reduce((s, a) => s + a.despesas, 0);
     exportar = {
       nome: `custo-por-area-${f.ano}`,
-      cab: ['Setor', 'Gasto (realizado + a pagar, estimativa pelo uso)', 'Pelo uso de licenças', 'Pessoas', 'Por pessoa', 'Equipamentos (valor de compra)'],
+      cab: ['Setor', 'Gasto (realizado + previsto, estimativa pelo uso)', 'Pelo uso de licenças', 'Pessoas', 'Por pessoa', 'Equipamentos (valor de compra)'],
       linhas: linhasA.map((a) => [a.areaNome, a.despesas, a.peloUso, a.pessoas, a.porPessoa, a.equipamentos]),
     };
     conteudo = (
       <>
         <div className="grade-numeros">
-          <Numero rotulo={`Gasto em ${f.ano} (estimativa)`} valor={brl(tot)} detalhe="realizado + a pagar, pelo uso" />
+          <Numero rotulo={`Gasto em ${f.ano} (estimativa)`} valor={brl(tot)} detalhe="realizado + previsto, pelo uso" />
           <Numero rotulo="Rateado pelo uso de licenças" valor={brl(linhasA.reduce((s, a) => s + a.peloUso, 0))} />
           <Numero rotulo="Equipamentos dos setores" valor={brl(linhasA.reduce((s, a) => s + a.equipamentos, 0))} detalhe="valor de compra" />
         </div>
@@ -352,9 +354,31 @@ export const AnalisesView: React.FC<{ aba: AbaAnalise; abas: React.ReactNode }> 
         abas={abas}
         acoes={
           exp && (
-            <button type="button" onClick={() => baixarExcel(`${exp.nome}.xls`, paraExcel(exp.nome, exp.cab, exp.linhas))} className="btn btn-secundario">
-              <FileSpreadsheet /> Excel
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() =>
+                  exportarComFeedback('Impressão do relatório', () =>
+                    imprimirTabela(
+                      exp.nome,
+                      settings.nomeFantasia || settings.razaoSocial || '',
+                      exp.cab,
+                      exp.linhas.map((l) => l.map((v) => (typeof v === 'number' ? brl(v) : String(v ?? ''))))
+                    )
+                  )
+                }
+                className="btn btn-secundario"
+              >
+                <Printer /> Imprimir
+              </button>
+              <button
+                type="button"
+                onClick={() => exportarComFeedback('Excel do relatório', () => baixarExcel(`${exp.nome}.xls`, paraExcel(exp.nome, exp.cab, exp.linhas)))}
+                className="btn btn-secundario"
+              >
+                <FileSpreadsheet /> Excel
+              </button>
+            </>
           )
         }
         filtros={
@@ -412,6 +436,7 @@ export const AnalisesView: React.FC<{ aba: AbaAnalise; abas: React.ReactNode }> 
           </>
         }
       />
+      <AvisoFeedback feedback={feedback} />
       {conteudo}
     </div>
   );

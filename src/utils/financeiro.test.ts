@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Asset, Contrato, SoftwareLicense } from '../types/index.ts';
 import {
   assentosOciosos,
+  buscaGasto,
   comprasDeEquipamentos,
   dataLimiteCancelamento,
   despesasRecorrentes,
@@ -100,6 +101,26 @@ describe('regras auxiliares', () => {
       agora
     );
     expect(itens.reduce((s, i) => s + i.mensal, 0)).toBe(2940);
+  });
+
+  it('licença vinculada a contrato vigente conta uma vez, pelo contrato, mesmo com cobrança própria no cadastro', () => {
+    const itens = despesasRecorrentes(
+      { licencas: [lic({ formaCobranca: 'propria', valorMensal: 2890 })], contratos: [ctr()], linhas: [] },
+      agora
+    );
+    expect(itens).toHaveLength(1);
+    expect(itens[0]).toMatchObject({ origem: 'contrato', mensal: 2890 });
+  });
+
+  it('busca de gastos acha código do pedido, nota, fornecedor e valor', () => {
+    const campos = ['Pedido PC-2026-0001 · Notebook', 'Revenda Sul', 'NF-98765'];
+    expect(buscaGasto('PC-2026-0001', campos, 1234.56)).toBe(true);
+    expect(buscaGasto('pc20260001', campos, 1234.56)).toBe(true);
+    expect(buscaGasto('98765', campos, 1234.56)).toBe(true);
+    expect(buscaGasto('revenda', campos, 1234.56)).toBe(true);
+    expect(buscaGasto('1.234,56', campos, 1234.56)).toBe(true);
+    expect(buscaGasto('1234', campos, 1234.56)).toBe(true);
+    expect(buscaGasto('outra coisa', campos, 1234.56)).toBe(false);
   });
 
   it('assentos ociosos custam a fração do valor', () => {

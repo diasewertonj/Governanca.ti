@@ -76,7 +76,7 @@ export const INITIAL_DEPARTMENTS: Department[] = [
     id: 'dep-5',
     nome: 'Financeiro & Controladoria',
     codigo: 'FIN',
-    descricao: 'Contas a pagar/receber, conciliação e compliance fiscal',
+    descricao: 'Gastos, notas fiscais, recebimentos e conciliação',
     ativo: true,
   },
   {
