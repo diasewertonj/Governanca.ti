@@ -18,7 +18,8 @@ const ROTULO_FORMA: Record<string, string> = {
 /**
  * Termo do processo (entrega na admissão, recibo de devolução no desligamento).
  * Antes era um passo do checklist; agora é uma faixa no fim dele: o botão abre a
- * conferência direto. Não bloqueia a conclusão (sem assinatura, vira lembrete).
+ * conferência direto. Com equipamento entregue/recolhido, bloqueia a conclusão
+ * até estar assinado (ou com assinatura dispensada).
  */
 export function useTermoDoProcesso(ticket: Ticket) {
   const { terms, processoItens, assets, recursos } = useApp();
@@ -47,7 +48,7 @@ export const TermoProcesso: React.FC<{ ticket: Ticket; podeEditar: boolean }> = 
       ? `${termo.codigo} · ${ROTULO_FORMA[termo.formaAssinatura || 'pendente']}${!ok && tipo === 'devolucao' ? ' · colha antes de concluir' : ''}`
       : tipo === 'devolucao'
         ? 'Ainda não gerado · gere e colha a assinatura antes de concluir: depois a pessoa perde o acesso'
-        : 'Ainda não gerado · pode ficar para depois da conclusão (vira lembrete)';
+        : 'Ainda não gerado · gere e colha a assinatura antes de concluir a admissão';
   const colab = employees.find((e) => e.id === (ticket.colaboradorId || ticket.offboarding?.colaboradorId));
 
   const abrirConferencia = () => {

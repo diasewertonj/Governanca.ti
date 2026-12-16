@@ -14,6 +14,7 @@ import {
   montarOnboarding,
   prioridadeDoItem,
   progresso,
+  termoObrigatorio,
 } from '../../utils/processos.ts';
 import { BarraAlteracoes } from '../comum/BarraAlteracoes.tsx';
 import { useRegistrarPendencias } from '../../hooks/usePendencias.ts';
@@ -80,11 +81,12 @@ export const ChecklistProcesso: React.FC<{ ticket: Ticket }> = ({ ticket }) => {
   // O termo aparece quando há o que constar nele (ou já foi gerado)
   const mostrarTermo = termoDoProc.linhas.length > 0 || !!termoDoProc.termo;
   const termoFalta = mostrarTermo && !termoDoProc.ok;
-  // Desligamento com recibo gerado e pendente de assinatura não conclui: depois
-  // da conclusão o login é bloqueado e assinar pelo sistema deixa de ser possível
-  // (era preciso reativar a pessoa só para assinar). Recibo ainda não gerado segue
-  // o caminho antigo: aviso forte na confirmação e lembrete para o papel.
-  const reciboPendente = !ehOnb && !!termoDoProc.termo && !termoDoProc.ok;
+  // Houve equipamento entregue/recolhido: concluir exige o termo/recibo gerado e
+  // assinado (ou assinatura dispensada com registro). Antes, quem nunca gerava o
+  // documento concluía sem prova; e no desligamento, depois da conclusão o login
+  // é bloqueado e assinar pelo sistema deixa de ser possível.
+  const termoExigido = termoObrigatorio(termoDoProc.tipo, itens, recursos);
+  const reciboPendente = termoExigido && !termoDoProc.ok;
 
   const [rascunho, setRascunho] = useState<ProcessoItemRascunho[] | null>(null);
   const [salvando, setSalvando] = useState(false);
@@ -127,7 +129,12 @@ export const ChecklistProcesso: React.FC<{ ticket: Ticket }> = ({ ticket }) => {
 
   const concluir = async () => {
     if (reciboPendente) {
-      setMensagem({ ok: false, texto: 'O recibo de devolução ainda não foi assinado. Colha a assinatura antes de concluir: depois do desligamento a pessoa perde o acesso ao Nexus e não consegue assinar pelo sistema.' });
+      setMensagem({
+        ok: false,
+        texto: ehOnb
+          ? 'O termo de entrega ainda não foi gerado e assinado (ou com assinatura dispensada). Gere e colha a assinatura antes de concluir a admissão.'
+          : 'O recibo de devolução ainda não foi gerado e assinado (ou com assinatura dispensada). Gere e colha a assinatura antes de concluir: depois do desligamento a pessoa perde o acesso ao Nexus e não consegue assinar pelo sistema.',
+      });
       return;
     }
     const acao = ehOnb ? 'a admissão' : `o desligamento${colab ? ` de ${colab.nome}` : ''}`;
@@ -321,7 +328,9 @@ export const ChecklistProcesso: React.FC<{ ticket: Ticket }> = ({ ticket }) => {
           </div>
           {reciboPendente ? (
             <p className="texto-aux text-right">
-              Para concluir, o recibo de devolução precisa estar assinado — depois do desligamento a pessoa perde o acesso e não assina pelo sistema.
+              {ehOnb
+                ? 'Para concluir, o termo de entrega precisa estar gerado e assinado (ou com assinatura dispensada).'
+                : 'Para concluir, o recibo de devolução precisa estar gerado e assinado (ou com assinatura dispensada) — depois do desligamento a pessoa perde o acesso e não assina pelo sistema.'}
             </p>
           ) : (
             !prog.podeConcluir && (

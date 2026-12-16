@@ -11,6 +11,7 @@ import {
   normalizar,
   podeReabrir,
   progresso,
+  termoObrigatorio,
 } from './processos.ts';
 
 const onb = (perifericos: string[], acessos: string[], grupos: string[] = []): Pick<Ticket, 'onboarding'> => ({
@@ -260,6 +261,8 @@ describe('bloqueioDoEncerramento', () => {
     // Licença sem plataforma conhecida não é travada
     const figma = base({ id: 'fig', tipo: 'liberar_licenca', titulo: 'Figma' });
     expect(bloqueioDoEncerramento(figma, [figma, caixa])).toBeNull();
+    // Passo de dados agendado não trava: agendar é adiar a decisão (continua pendente)
+    expect(bloqueioDoEncerramento(licenca, [licenca, { ...caixa, lembreteEm: '2026-12-17' }])).toBeNull();
   });
 });
 
@@ -318,5 +321,22 @@ describe('itensDoTermo', () => {
       ['Notebook Dell', 'avaria', 'devolvido'],
       ['Fone de ouvido', undefined, 'pendente'],
     ]);
+  });
+});
+
+
+describe('termoObrigatorio', () => {
+  const base = (p: Partial<ProcessoItem>): ProcessoItem => ({
+    id: 'x', chamadoId: 't', tipo: 'tarefa', titulo: '', sugeridoPor: 'sistema',
+    status: 'pendente', ordem: 1, criadoEm: '', ...p,
+  });
+  it('entrega: equipamento/acessório entregue exige termo; nada entregue, não', () => {
+    expect(termoObrigatorio('entrega', [base({ tipo: 'equipamento', status: 'feito' })])).toBe(true);
+    expect(termoObrigatorio('entrega', [base({ tipo: 'equipamento', status: 'nao_se_aplica' })])).toBe(false);
+    expect(termoObrigatorio('entrega', [base({ tipo: 'conta', status: 'feito' })])).toBe(false);
+  });
+  it('devolução: equipamento recolhido exige recibo; não devolvido (N/A), não', () => {
+    expect(termoObrigatorio('devolucao', [base({ tipo: 'devolver_equipamento', status: 'feito' })])).toBe(true);
+    expect(termoObrigatorio('devolucao', [base({ tipo: 'devolver_equipamento', status: 'nao_se_aplica' })])).toBe(false);
   });
 });

@@ -174,17 +174,21 @@ export function prioridadeDoItem(item: Pick<ProcessoItem, 'tipo'>): number {
  */
 export function bloqueioDoEncerramento(
   item: Pick<ProcessoItem, 'id' | 'tipo' | 'titulo' | 'recursoId' | 'licencaId'>,
-  itens: Pick<ProcessoItem, 'id' | 'tipo' | 'titulo' | 'status' | 'recursoId' | 'licencaId'>[],
+  itens: Pick<ProcessoItem, 'id' | 'tipo' | 'titulo' | 'status' | 'recursoId' | 'licencaId' | 'lembreteEm'>[],
   recursos: { id: string; nome?: string }[] = [],
   licencas: Pick<SoftwareLicense, 'id' | 'nome'>[] = []
 ): string | null {
   if (item.tipo !== 'liberar_licenca' && item.tipo !== 'encerrar_recurso') return null;
   const plataforma = plataformaDoItem(item, recursos, licencas);
   if (plataforma === 'outra') return null;
+  // Passo de dados AGENDADO não trava: agendar é justamente adiar a decisão
+  // (o passo continua pendente, com lembrete, e o processo não conclui com ele
+  // pendente). Só o pendente sem agendamento força decidir antes de encerrar.
   const pendentes = itens.filter(
     (i) =>
       i.id !== item.id &&
       i.status === 'pendente' &&
+      !i.lembreteEm &&
       (i.tipo === 'email' || i.tipo === 'dados_drive') &&
       plataformaDoItem(i, recursos, licencas) === plataforma
   );
@@ -477,6 +481,26 @@ export function progresso(todos: Pick<ProcessoItem, 'tipo' | 'status'>[]): Progr
     podeConcluir: total > 0 && pendentes === 0,
     termoPendente: todos.some((i) => i.tipo === 'termo' && i.status === 'pendente'),
   };
+}
+
+/**
+ * Termo/recibo obrigatório para concluir: houve equipamento ou acessório
+ * entregue (admissão) ou recolhido (desligamento). Sem isso, concluir sem
+ * gerar o documento deixaria a movimentação sem prova — a dispensa de
+ * assinatura registrada no próprio termo é a exceção explícita.
+ */
+export function termoObrigatorio(
+  tipo: 'entrega' | 'devolucao',
+  itens: Pick<ProcessoItem, 'tipo' | 'status' | 'recursoId'>[],
+  recursos: Pick<ColaboradorRecurso, 'id' | 'tipo'>[] = []
+): boolean {
+  if (tipo === 'entrega') return itens.some((i) => (i.tipo === 'equipamento' || i.tipo === 'acessorio') && i.status === 'feito');
+  return itens.some(
+    (i) =>
+      i.status === 'feito' &&
+      (i.tipo === 'devolver_equipamento' ||
+        (i.tipo === 'encerrar_recurso' && recursos.find((r) => r.id === i.recursoId)?.tipo === 'acessorio'))
+  );
 }
 
 /** Passos que não mexem no inventário e podem voltar para "pendente" */

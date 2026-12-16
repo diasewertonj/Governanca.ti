@@ -8,7 +8,7 @@ import { ehColaboradorDaEmpresa } from '../../types/index.ts';
 import { emailDaEmpresa, sugerirEmail } from '../../utils/emailEmpresa.ts';
 import { UserPlus, UserCog, User, Briefcase } from 'lucide-react';
 import { Janela } from '../ui/Janela.tsx';
-import { confirmar } from '../ui/dialogo.tsx';
+import { confirmar, confirmarComVolta } from '../ui/dialogo.tsx';
 import { CampoMascara } from '../ui/Campos.tsx';
 import { isoLocal } from '../../utils/formatters.ts';
 
@@ -112,15 +112,17 @@ export const NewEmployeeModal: React.FC<NewEmployeeModalProps> = ({ onClose, ini
   };
 
   // Seção 29: e-mail fora do domínio num colaborador → pergunta se é usuário externo (não bloqueia)
-  const conferirDominio = async (): Promise<TipoVinculo> => {
+  // null = Escape/voltar: não cadastra nada, a pessoa corrige o e-mail
+  const conferirDominio = async (): Promise<TipoVinculo | null> => {
     if (externo || emailDaEmpresa(email, dominios) !== false) return tipo;
     if (editando && !emailMudou && colaborador?.tipoVinculo === tipo) return tipo;
-    const externoAgora = await confirmar({
+    const externoAgora = await confirmarComVolta({
       titulo: 'E-mail fora do domínio da empresa',
       mensagem: `${email.trim()} não é de ${dominios.join(' ou ')}. É alguém de fora que só acessa o sistema (consultor, prestadora, administrador externo)? Usuário externo não entra na contagem de colaboradores nem nas listas de entrega.`,
       confirmar: 'Marcar como usuário externo',
       cancelar: 'É colaborador mesmo',
     });
+    if (externoAgora === null) return null;
     if (externoAgora) setTipo('externo');
     return externoAgora ? 'externo' : 'colaborador';
   };
@@ -130,6 +132,7 @@ export const NewEmployeeModal: React.FC<NewEmployeeModalProps> = ({ onClose, ini
     e.preventDefault();
     if (!nome.trim() || !email.trim() || (!externo && !cargo.trim()) || salvando) return;
     const tipoFinal = podeEscolherTipo ? await conferirDominio() : tipo;
+    if (tipoFinal === null) return; // Escape no diálogo de domínio: voltar sem cadastrar
     if (editando) return salvarEdicao(tipoFinal);
     setErro(null);
     setSalvando(true);

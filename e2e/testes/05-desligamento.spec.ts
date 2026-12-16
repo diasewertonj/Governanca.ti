@@ -63,6 +63,16 @@ test('desligamento: devolução do equipamento e o login deixa de entrar', async
     .poll(async () => (await banco.from('ativos').select('status, custodiante_id').eq('id', idDoNotebook).single()).data)
     .toMatchObject({ status: 'disponivel', custodiante_id: null });
 
+  // Recibo de devolução: sem gerar/assinar, concluir fica bloqueado; dispensa registrada libera
+  await expect(pop.getByRole('button', { name: 'Concluir desligamento' })).toBeDisabled();
+  await pop.getByRole('button', { name: /^Conferir itens e gerar/ }).click();
+  await pop.getByRole('checkbox', { name: /Conferi os itens/ }).check();
+  await pop.getByRole('button', { name: 'Gerar termo', exact: true }).click();
+  await pop.getByRole('button', { name: 'Dispensar assinatura' }).click();
+  await pop.getByLabel('Motivo da dispensa').fill('Assinatura colhida em papel no ato da devolução (E2E)');
+  await pop.getByRole('button', { name: 'Confirmar dispensa' }).click();
+  await pop.getByRole('button', { name: 'Fechar' }).first().click();
+
   // Conclui: a pessoa fica desligada e o login deixa de entrar
   await pop.getByRole('button', { name: 'Concluir desligamento' }).click();
   await pop.getByRole('alertdialog').getByRole('button', { name: /Concluir/ }).click();

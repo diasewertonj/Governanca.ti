@@ -152,6 +152,11 @@ export const FormItemProcesso: React.FC<Props> = ({ item, ticket, onFechar, onLo
         }
         dados.colaborador_id = escolhido;
       }
+      if (item.tipo === 'conta' && licencaConta && colabId && atribuirLicenca && !jaTemLicenca && livresConta <= 0) {
+        return setErro(
+          `${licencaConta.nome} está sem assento livre (${licencaConta.assentosAlocados} de ${licencaConta.assentosTotais} em uso). Compre um assento ou desmarque a atribuição da licença para registrar só a conta.`
+        );
+      }
       if ((item.tipo === 'conta' || item.tipo === 'grupo_email') && !ident.trim())
         return setErro('Informe o login, e-mail ou nome do grupo criado.');
       if (ident.trim()) dados.identificador = ident.trim();
@@ -358,10 +363,16 @@ export const FormItemProcesso: React.FC<Props> = ({ item, ticket, onFechar, onLo
               Licença {licencaConta.nome}: será possível atribuir depois do passo "Cadastrar colaborador".
             </p>
           ) : livresConta === 0 ? (
+            <>
             <p className="ajuda">
-              {licencaConta.nome} está sem assento livre ({licencaConta.assentosAlocados} de {licencaConta.assentosTotais} em uso). A conta
-              será registrada; atribua a licença depois, na ficha do software.
+              {licencaConta.nome} está sem assento livre ({licencaConta.assentosAlocados} de {licencaConta.assentosTotais} em uso). Para
+              registrar a conta sem ocupar assento, desmarque a atribuição abaixo; ou compre um assento antes.
             </p>
+            <label className="flex items-start gap-2 cursor-pointer text-slate-700">
+              <input type="checkbox" checked={atribuirLicenca} onChange={(e) => setAtribuirLicenca(e.target.checked)} className="mt-0.5" />
+              <span>Atribuir a licença <strong>{licencaConta.nome}</strong> ao registrar (sem assento livre, o registro é recusado)</span>
+            </label>
+            </>
           ) : (
             <label className="flex items-start gap-2 cursor-pointer text-slate-700">
               <input type="checkbox" checked={atribuirLicenca} onChange={(e) => setAtribuirLicenca(e.target.checked)} className="mt-0.5" />

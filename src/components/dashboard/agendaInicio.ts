@@ -120,7 +120,12 @@ export function useAgendaInicio(): ItemAgenda[] {
           alvo: { tipo: 'equipamentos', id: '' },
         });
       lembretes
-        .filter((l) => l.status === 'aberto')
+        .filter(
+          (l) =>
+            l.status === 'aberto' &&
+            // Lembrete de passo já concluído é fantasma (agendamento antigo)
+            (!l.itemId || processoItens.some((i) => i.id === l.itemId && i.status === 'pendente'))
+        )
         .forEach((l) => {
           const dias = diasAte(l.venceEm);
           if (dias > HORIZONTE_AGENDA) return;

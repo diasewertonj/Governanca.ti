@@ -134,13 +134,18 @@ export const PassoProcesso: React.FC<Props> = ({ item, itensProcesso = [], ticke
             (normalizar(l.nome) === alvo || normalizar(l.nome).startsWith(`${alvo} `) || l.id === licencaConta?.id)
         )
       : [];
-  const [licContaId, setLicContaId] = useState(licencaConta?.id || '');
+  // Plano sem assento livre não vem pré-selecionado: registrar com ele é recusado
+  const [licContaId, setLicContaId] = useState(
+    licencaConta && (assentosLivres(licencaConta) > 0 || (colabId && licencaConta.colaboradoresIds.includes(colabId))) ? licencaConta.id : ''
+  );
   const licContaEscolhida = licenses.find((l) => l.id === licContaId);
   const colabPorEmail = ob ? employees.find((e) => e.email.toLowerCase() === ob.emailColaborador.trim().toLowerCase()) : undefined;
   const termo = terms.filter((t) => t.chamadoId === ticket.id).find((t) => !termoCancelado(t));
   const termoOk = !!termo && !!termo.formaAssinatura && termo.formaAssinatura !== 'pendente';
 
   const [erro, setErro] = useState<string | null>(null);
+  // Aviso da dependência não fica preso: confirmou o destino, o erro some
+  const erroVisivel = erro && !(erro.startsWith('Antes de ') && !bloqueio) ? erro : null;
   const [gravando, setGravando] = useState(false);
   const [ident, setIdent] = useState(item.identificador || (item.tipo === 'grupo_email' ? item.titulo : ''));
   // Um id por peça (kit teclado + mouse = duas)
@@ -589,7 +594,7 @@ export const PassoProcesso: React.FC<Props> = ({ item, itensProcesso = [], ticke
               <select aria-label="Licença da conta" value={licContaId} onChange={(e) => setLicContaId(e.target.value)} className={`${campoSm} w-full sm:w-52`}>
                 <option value="">Sem licença</option>
                 {planosDaConta.map((l) => (
-                  <option key={l.id} value={l.id} disabled={assentosLivres(l) === 0 && l.id !== licContaId}>
+                  <option key={l.id} value={l.id} disabled={assentosLivres(l) === 0}>
                     {l.nome} · {assentosLivres(l)} livre(s)
                   </option>
                 ))}
@@ -806,9 +811,9 @@ export const PassoProcesso: React.FC<Props> = ({ item, itensProcesso = [], ticke
           </div>
         )}
       </div>
-      {erro && (
+      {erroVisivel && (
         <p role="alert" className="erro px-3 pb-2">
-          {erro}
+          {erroVisivel}
         </p>
       )}
       {aberto && <FormItemProcesso item={item} ticket={ticket} onFechar={onFechar} onLogin={onLogin} />}
