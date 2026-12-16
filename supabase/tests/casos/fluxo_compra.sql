@@ -2,6 +2,7 @@
 \set compras '{"sub":"00000000-0000-0000-0000-000000000008","email":"compras-fc@x.test","role":"authenticated"}'
 
 -- Dados do arquivo (desfeitos no fim). emp-colab é gestor de emp-outro (quem pede).
+-- Itens de pedido já aprovado entram com app.operacao_pedido ligado (proteção de detalhe).
 insert into public.colaboradores (id, matricula, nome, email, cargo, setor_id, status, role, data_admissao)
   values ('emp-fc-compras', 'MFC9', 'Compras FC', 'compras-fc@x.test', 'Comprador', 'dep-1', 'ativo', 'compras', '2026-01-01');
 insert into auth.users (id, email) values
