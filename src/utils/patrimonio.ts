@@ -67,15 +67,19 @@ export const exemploTag = (r: RegraTag, n = 1) => `${r.prefixo}${String(n).padSt
  */
 export function tagsPeloPadrao(ativos: Pick<Asset, 'tag'>[], padrao: PadraoTag, tipo: string, quantidade: number): string[] {
   const { prefixo, digitos } = regraDoTipo(padrao, tipo);
-  const p = prefixo.trim().toLowerCase();
+  // Padrão único: prefixo sem separador (ex.: "T.I") ganha "-" ("T.I-0004"),
+  // em vez de colar no número ("T.I0003"); a contagem reconhece os dois formatos
+  const base = prefixo.trim();
+  const comSeparador = /[-./_#]$/.test(base) ? base : `${base}-`;
+  const p = base.toLowerCase();
   let maior = 0;
   for (const a of ativos) {
     const t = (a.tag || '').trim().toLowerCase();
     if (!t.startsWith(p)) continue;
-    const m = /^(\d+)(?:-[a-z])?$/.exec(t.slice(p.length));
+    const m = /^-?(\d+)(?:-[a-z])?$/.exec(t.slice(p.length));
     if (m) maior = Math.max(maior, Number(m[1]));
   }
-  return Array.from({ length: Math.max(0, quantidade) }, (_, i) => `${prefixo.trim()}${String(maior + 1 + i).padStart(digitos, '0')}`);
+  return Array.from({ length: Math.max(0, quantidade) }, (_, i) => `${comSeparador}${String(maior + 1 + i).padStart(digitos, '0')}`);
 }
 
 /** Padrão configurado e válido (com prefixo); senão segue a regra antiga (maior tag + 1) */

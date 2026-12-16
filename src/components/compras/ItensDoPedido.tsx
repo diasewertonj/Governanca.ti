@@ -12,7 +12,7 @@ import { useRecursos } from '../../context/RecursosContext.tsx';
 import { useCompras } from '../../context/ComprasContext.tsx';
 import type { CotacaoPedido, ItemPedido, PedidoCompra } from '../../types/index.ts';
 import { brl } from '../../utils/financeiro.ts';
-import { opcoesDoItem } from '../../utils/compras.ts';
+import { opcoesDoItem, unitarioDoItem } from '../../utils/compras.ts';
 import { fabricantesDaCategoria } from '../../utils/especificacoes.ts';
 import { camposEspec, descricaoSugerida, lerEspecItem, montarEspecItem, opcoesTipoItem, tipoEquipDoItem, valorTipoItem } from '../../utils/itemPedido.ts';
 import { CampoMoeda, CampoSugestoes } from '../ui/Campos.tsx';
@@ -51,7 +51,9 @@ export const ItensDoPedido: React.FC<Props> = ({ pedido: p, setP, simples, id, a
       {p.itens.map((i, n) => {
         const estaAberto = aberto === i.id;
         const qtdOpcoes = opcoesDoItem(p, i.id).length;
-        const total = i.quantidade * (i.valorUnitario || 0);
+        // Unitário: preço da opção recomendada, senão o estimado (utils/compras)
+        const unitario = unitarioDoItem(p, i);
+        const total = i.quantidade * (unitario || 0);
         const resumo = [
           `${i.quantidade} ${i.quantidade === 1 ? 'unid.' : 'unids.'}`,
           !simples && total ? brl(total) : '',
@@ -80,15 +82,28 @@ export const ItensDoPedido: React.FC<Props> = ({ pedido: p, setP, simples, id, a
                 onClick={() => excluir(i)}
                 aria-label={`Remover o item ${n + 1}`}
                 title={p.itens.length === 1 ? 'O pedido precisa de pelo menos um item' : 'Remover item'}
-                className="btn-icone btn-icone-perigo shrink-0"
+                className="btn btn-sm btn-perigo shrink-0"
               >
-                <Trash2 />
+                <Trash2 /> Remover item
               </button>
             </div>
             {estaAberto && (
               <div className="space-y-3 px-3 pb-3">
                 <CamposDoItem pedido={p} item={i} n={n} simples={simples} outros={outros} id={id} mudarItem={mudarItem} />
                 <ProdutoDoItem pedido={p} item={i} n={n} simples={simples} id={id} mudarItem={mudarItem} setP={setP} anexar={anexar} enviandoArquivo={enviandoArquivo} />
+                {!simples && (
+                  <p className="texto-aux text-right">
+                    Subtotal do item:{' '}
+                    {unitario ? (
+                      <>
+                        <span className="num">{i.quantidade}</span> × <span className="num">{brl(unitario)}</span> ={' '}
+                        <span className="num font-semibold text-slate-900">{brl(total)}</span>
+                      </>
+                    ) : (
+                      <span className="font-semibold text-slate-900">a cotar</span>
+                    )}
+                  </p>
+                )}
               </div>
             )}
           </div>
@@ -117,6 +132,8 @@ const CamposDoItem: React.FC<{
   const { estoque } = useRecursos();
   // Tipo do equipamento: lido da descrição; a descrição segue tipo + marca + modelo até ser editada
   const [tipoEquip, setTipoEquip] = useState(() => tipoEquipDoItem(i));
+  // Item novo (equipamento sem tipo nem descrição) começa sem pré-seleção: "Escolha o tipo…"
+  const [tipoEscolhido, setTipoEscolhido] = useState(() => !(i.tipo === 'equipamento' && !tipoEquipDoItem(i) && !i.descricao.trim()));
   const [descEditada, setDescEditada] = useState(() => !!i.descricao.trim() && i.descricao.trim() !== descricaoSugerida(tipoEquipDoItem(i), i.marca, i.modelo));
   const opcoes = opcoesTipoItem(simples || outros).filter((o) => !outros || o.tipo === 'servico');
   const grupos = [...new Set(opcoes.map((o) => o.grupo))];
@@ -131,6 +148,7 @@ const CamposDoItem: React.FC<{
   const mudarTipo = (valor: string) => {
     const o = opcoes.find((x) => x.valor === valor);
     if (!o) return;
+    setTipoEscolhido(true);
     setTipoEquip(o.tipoEquip || '');
     atualizar(
       { tipo: o.tipo, categoriaAtivo: o.tipo === 'equipamento' ? o.categoria : undefined, estoqueItemId: undefined, licencaId: undefined },
@@ -154,7 +172,9 @@ const CamposDoItem: React.FC<{
         .filter((a) => mesmaMarca(a.marca) && a.modelo.trim().toLowerCase() === i.modelo!.trim().toLowerCase() && a.fiscal?.valorCompra)
         .sort((a, b) => (b.fiscal?.dataAquisicao || '').localeCompare(a.fiscal?.dataAquisicao || ''))[0]
     : undefined;
-  const pedeEspec = equipamento && (categoria === 'hardware' || /smartphone|celular/i.test(tipoEquip));
+  // Especificações (processador/RAM/etc.) só para computador ou smartphone já escolhido
+  const ehSmartphone = /smartphone|celular/i.test(tipoEquip);
+  const pedeEspec = equipamento && (/notebook|desktop|all-in-one|mini pc|workstation|servidor|computador/i.test(tipoEquip) || ehSmartphone);
   const espec = lerEspecItem(i.especificacao);
   const mudarEspec = (chave: string, v: string) => mudarItem(i.id, { especificacao: montarEspecItem({ ...espec, [chave]: v }) || undefined });
 
@@ -165,7 +185,8 @@ const CamposDoItem: React.FC<{
         {!outros && (
           <div>
             <label htmlFor={id(`tipo-${n}`)} className="texto-aux">Tipo</label>
-            <select id={id(`tipo-${n}`)} value={valorTipoItem(i, tipoEquip)} onChange={(e) => mudarTipo(e.target.value)} className="campo campo-sm">
+            <select id={id(`tipo-${n}`)} value={tipoEscolhido ? valorTipoItem(i, tipoEquip) : ''} onChange={(e) => mudarTipo(e.target.value)} className="campo campo-sm">
+              {!tipoEscolhido && <option value="">Escolha o tipo…</option>}
               {grupos.map((g) => (
                 <optgroup key={g} label={g}>
                   {opcoes.filter((o) => o.grupo === g).map((o) => (
@@ -244,7 +265,7 @@ const CamposDoItem: React.FC<{
       {pedeEspec && (
         // Configuração como no cadastro de ativo: cada característica no seu campo (com sugestões)
         <div className="grid grid-cols-2 gap-2 lg:grid-cols-5">
-          {camposEspec(categoria !== 'hardware').map((c) => (
+          {camposEspec(ehSmartphone).map((c) => (
             <div key={c.chave}>
               <label htmlFor={id(`espec-${n}-${c.chave}`)} className="texto-aux">{c.chave}</label>
               <CampoSugestoes
@@ -389,122 +410,200 @@ export const ProdutoDoItem: React.FC<PropsProduto> = ({ pedido: p, item: i, n, s
     setAviso('Dados preenchidos a partir do link. Confira.');
   };
   const botaoBuscar = (alvo: string, url?: string) => (
-    <button type="button" disabled={buscando === alvo || !url} onClick={() => buscar(alvo, url)} aria-label="Buscar dados do link" title="Buscar nome, marca, modelo, imagem e preço na página da loja" className="btn-icone shrink-0">
-      <Search />
+    <button
+      type="button"
+      disabled={buscando === alvo || !url}
+      onClick={() => buscar(alvo, url)}
+      title="Buscar nome, marca, modelo, imagem e preço na página da loja"
+      className="btn btn-sm btn-secundario shrink-0"
+    >
+      <Search /> {buscando === alvo ? 'Buscando…' : 'Buscar dados do link'}
     </button>
   );
-  const linha = 'grid grid-cols-1 items-center gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(9rem,1fr)_8rem_auto]';
+  const botaoAbrir = (url?: string) =>
+    url && /^https?:\/\//i.test(url) ? (
+      <a href={url} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-secundario shrink-0">
+        <ExternalLink /> Abrir link
+      </a>
+    ) : null;
+  // Marcar a recomendada: o valor unitário estimado do item passa a ser o preço dela (alimenta o total)
+  const recomendar = (c: CotacaoPedido) => {
+    setP((x) => ({ ...x, cotacoes: x.cotacoes.map((o) => (o.itemId === i.id ? { ...o, vencedora: o.id === c.id } : o)) }));
+    if (c.valor > 0) mudarItem(i.id, { valorUnitario: c.valor });
+  };
+  const mudarPreco = (c: CotacaoPedido, v?: number) => {
+    mudarOp(c.id, { valor: v || 0 });
+    if (c.vencedora && v) mudarItem(i.id, { valorUnitario: v });
+  };
 
   return (
-    <fieldset className="space-y-2 rounded-md border border-slate-200 bg-white p-3">
+    <fieldset className="space-y-3 rounded-md border border-slate-200 bg-white p-3">
       <legend className="px-1 text-xs font-semibold uppercase tracking-wide text-slate-500">2 · Links e cotações</legend>
-      {/* Cabeçalho das colunas (telas largas) */}
-      <div className={`${linha} hidden px-2 sm:grid`}>
-        <span className="texto-aux">Link do produto</span>
-        <span className="texto-aux">{simples ? 'Loja' : 'Loja / fornecedor'}</span>
-        <span className="texto-aux">Preço unitário</span>
-        <span />
-      </div>
 
-      {/* Link antigo do item (pedidos feitos antes): continua aqui como a primeira linha */}
+      {/* Link antigo do item (pedidos feitos antes): bloco próprio, como as opções */}
       {i.link && (
-        <div className={`${linha} rounded-md border border-slate-200 p-2`}>
-          <div className="flex min-w-0 items-center gap-2">
+        <div className="space-y-2 rounded-md border border-slate-200 p-3">
+          <div className="flex flex-wrap items-center gap-2">
             {i.imagemUrl && <img src={i.imagemUrl} alt="" referrerPolicy="no-referrer" className="h-8 w-8 shrink-0 rounded border border-slate-200 bg-white object-contain" />}
-            <input aria-label="Link do produto" type="url" value={i.link} onChange={(e) => mudarItem(i.id, { link: e.target.value })} className="campo campo-sm min-w-0" />
-            {botaoBuscar('item', i.link)}
-            {/^https?:\/\//i.test(i.link) && (
-              <a href={i.link} target="_blank" rel="noopener noreferrer" aria-label="Abrir o link" className="btn-icone shrink-0">
-                <ExternalLink />
-              </a>
-            )}
+            <span className="font-semibold text-slate-900">Link de referência de quem pediu</span>
           </div>
-          <span className="texto-aux">Referência de quem pediu</span>
-          {simples ? (
-            <CampoMoeda aria-label="Preço que você viu" className="campo campo-sm" valor={i.valorReferencia} onMudar={(v) => mudarItem(i.id, { valorReferencia: v })} />
-          ) : (
-            <span className="texto-aux">{i.valorReferencia != null ? brl(i.valorReferencia) : '—'}</span>
-          )}
-          <button type="button" onClick={() => mudarItem(i.id, { link: undefined, valorReferencia: undefined })} aria-label="Remover o link de referência" title="Remover" className="btn-icone btn-icone-perigo">
-            <Trash2 />
-          </button>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_10rem]">
+            <div>
+              <label htmlFor={id(`link-ref-${n}`)} className="texto-aux">Link</label>
+              <input id={id(`link-ref-${n}`)} type="url" value={i.link} onChange={(e) => mudarItem(i.id, { link: e.target.value })} className="campo campo-sm" />
+            </div>
+            <div>
+              <label htmlFor={id(`link-ref-preco-${n}`)} className="texto-aux">Preço que você viu</label>
+              {simples ? (
+                <CampoMoeda id={id(`link-ref-preco-${n}`)} className="campo campo-sm" valor={i.valorReferencia} onMudar={(v) => mudarItem(i.id, { valorReferencia: v })} />
+              ) : (
+                <p id={id(`link-ref-preco-${n}`)} className="num py-1.5 font-semibold text-slate-900">
+                  {i.valorReferencia != null ? brl(i.valorReferencia) : '—'}
+                </p>
+              )}
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {botaoBuscar('item', i.link)}
+            {botaoAbrir(i.link)}
+            <span className="ml-auto" />
+            <button
+              type="button"
+              onClick={() => mudarItem(i.id, { link: undefined, valorReferencia: undefined })}
+              aria-label="Remover o link de referência"
+              className="btn btn-sm btn-perigo"
+            >
+              <Trash2 /> Remover link de referência
+            </button>
+          </div>
         </div>
       )}
 
+      {/* Cada opção é um bloco numerado, com borda própria e campos rotulados */}
       {opcoes.map((c, k) => (
-        <div key={c.id} className={`${linha} rounded-md border p-2 ${c.vencedora ? 'border-emerald-300 bg-emerald-50/40' : 'border-slate-200'}`}>
-          <div className="flex min-w-0 items-center gap-2">
+        <div key={c.id} className={`space-y-2 rounded-md border p-3 ${c.vencedora ? 'border-emerald-300 bg-emerald-50/40' : 'border-slate-200'}`}>
+          <div className="flex flex-wrap items-center gap-2">
             {c.imagemUrl && <img src={c.imagemUrl} alt="" referrerPolicy="no-referrer" className="h-8 w-8 shrink-0 rounded border border-slate-200 bg-white object-contain" />}
-            <input aria-label={`Link ${k + 1}`} type="url" value={c.link || ''} onChange={(e) => mudarOp(c.id, { link: e.target.value })} placeholder="https://loja.com.br/produto" className="campo campo-sm min-w-0" />
-            {botaoBuscar(c.id, c.link)}
+            <span className="font-semibold text-slate-900">Opção {k + 1}</span>
+            {c.vencedora && !simples && <span className="selo selo-ok">Recomendada</span>}
           </div>
-          {simples ? (
-            <input aria-label={`Loja do link ${k + 1}`} value={c.loja || ''} onChange={(e) => mudarOp(c.id, { loja: e.target.value })} placeholder="Loja (opcional)" className="campo campo-sm" />
-          ) : (
-            <select
-              aria-label={`Fornecedor do link ${k + 1}`}
-              title={fornecedores.find((f) => f.id === c.fornecedorId)?.nome || c.loja || undefined}
-              value={c.fornecedorId}
-              onChange={(e) => mudarOp(c.id, { fornecedorId: e.target.value })}
+          <div>
+            <label htmlFor={id(`op-${n}-${k}-desc`)} className="texto-aux">Título/descrição da opção</label>
+            <input
+              id={id(`op-${n}-${k}-desc`)}
+              value={c.descricao || ''}
+              onChange={(e) => mudarOp(c.id, { descricao: e.target.value })}
+              placeholder="Ex.: Notebook Dell Inspiron 15, Core i5, 16 GB"
               className="campo campo-sm"
-            >
-              <option value="">{c.loja ? `Loja: ${c.loja}` : 'Loja (do link)'}</option>
-              {fornecedores.filter((f) => f.ativo || f.id === c.fornecedorId).map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.nome}
-                </option>
-              ))}
-            </select>
-          )}
-          <CampoMoeda aria-label={`Preço do link ${k + 1}`} className="campo campo-sm" valor={c.valor || undefined} onMudar={(v) => mudarOp(c.id, { valor: v || 0 })} />
-          <div className="flex items-center gap-1">
+            />
+          </div>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div>
+              <label htmlFor={id(`op-${n}-${k}-marca`)} className="texto-aux">Marca</label>
+              <input id={id(`op-${n}-${k}-marca`)} value={c.marca || ''} onChange={(e) => mudarOp(c.id, { marca: e.target.value })} placeholder="Opcional" className="campo campo-sm" />
+            </div>
+            <div>
+              <label htmlFor={id(`op-${n}-${k}-modelo`)} className="texto-aux">Modelo</label>
+              <input id={id(`op-${n}-${k}-modelo`)} value={c.modelo || ''} onChange={(e) => mudarOp(c.id, { modelo: e.target.value })} placeholder="Opcional" className="campo campo-sm" />
+            </div>
+          </div>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_10rem]">
+            <div>
+              <label htmlFor={id(`op-${n}-${k}-loja`)} className="texto-aux">{simples ? 'Loja' : 'Loja/fornecedor'}</label>
+              {simples ? (
+                <input id={id(`op-${n}-${k}-loja`)} value={c.loja || ''} onChange={(e) => mudarOp(c.id, { loja: e.target.value })} placeholder="Loja (opcional)" className="campo campo-sm" />
+              ) : (
+                <select
+                  id={id(`op-${n}-${k}-loja`)}
+                  title={fornecedores.find((f) => f.id === c.fornecedorId)?.nome || c.loja || undefined}
+                  value={c.fornecedorId}
+                  onChange={(e) => mudarOp(c.id, { fornecedorId: e.target.value })}
+                  className="campo campo-sm"
+                >
+                  <option value="">{c.loja ? `Loja: ${c.loja}` : 'Loja (do link)'}</option>
+                  {fornecedores.filter((f) => f.ativo || f.id === c.fornecedorId).map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {f.nome}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+            <div>
+              <label htmlFor={id(`op-${n}-${k}-preco`)} className="texto-aux">Preço unitário</label>
+              <CampoMoeda id={id(`op-${n}-${k}-preco`)} className="campo campo-sm" valor={c.valor || undefined} onMudar={(v) => mudarPreco(c, v)} />
+            </div>
+          </div>
+          <div>
+            <label htmlFor={id(`op-${n}-${k}-link`)} className="texto-aux">Link</label>
+            <input
+              id={id(`op-${n}-${k}-link`)}
+              type="url"
+              value={c.link || ''}
+              onChange={(e) => mudarOp(c.id, { link: e.target.value })}
+              placeholder="https://loja.com.br/produto"
+              className="campo campo-sm"
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
             {!simples && (
-              <label className="inline-flex items-center gap-1 text-slate-700" title="Opção recomendada para Compras (opcional)">
-                <input type="radio" name={id(`escolhida-${n}`)} checked={c.vencedora} onChange={() => setP((x) => ({ ...x, cotacoes: x.cotacoes.map((o) => (o.itemId === i.id ? { ...o, vencedora: o.id === c.id } : o)) }))} />
-                <span className="hidden lg:inline">Recomendada</span>
+              <label className="inline-flex items-center gap-1.5 font-semibold text-slate-700" title="Opção recomendada para Compras (opcional)">
+                <input type="radio" name={id(`escolhida-${n}`)} checked={c.vencedora} onChange={() => recomendar(c)} />
+                Recomendada
               </label>
             )}
+            {botaoBuscar(c.id, c.link)}
+            {botaoAbrir(c.link)}
             {!simples &&
               (c.arquivoCaminho ? (
                 <AbrirArquivo caminho={c.arquivoCaminho} rotulo="Proposta" />
               ) : (
-                <label className="btn-icone cursor-pointer" title="Anexar proposta" aria-label={`Anexar proposta do link ${k + 1}`}>
-                  {enviandoArquivo === c.id ? '…' : <Paperclip />}
+                <label className="btn btn-sm btn-secundario cursor-pointer" aria-label={`Anexar proposta da opção ${k + 1}`}>
+                  <Paperclip /> {enviandoArquivo === c.id ? 'Enviando…' : 'Anexar proposta'}
                   <input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.txt" className="sr-only" onChange={(e) => anexar(c, e.target.files?.[0])} />
                 </label>
               ))}
-            <button type="button" onClick={() => setP((x) => ({ ...x, cotacoes: x.cotacoes.filter((o) => o.id !== c.id) }))} aria-label={`Remover o link ${k + 1}`} title="Remover" className="btn-icone btn-icone-perigo">
-              <Trash2 />
+            <span className="ml-auto" />
+            <button
+              type="button"
+              onClick={() => setP((x) => ({ ...x, cotacoes: x.cotacoes.filter((o) => o.id !== c.id) }))}
+              aria-label={`Remover a opção ${k + 1}`}
+              className="btn btn-sm btn-perigo"
+            >
+              <Trash2 /> Remover opção
             </button>
           </div>
         </div>
       ))}
 
-      {/* Linha para colar um link novo: vira uma opção ao colar ou digitar */}
+      {/* Colar um link novo vira uma opção; sem link, o botão cria a opção em branco */}
       {opcoes.length < 10 && (
-        <div className={`${linha} px-2`}>
-          <input
-            aria-label="Colar link de produto"
-            type="url"
-            value={novoLink}
-            onChange={(e) => setNovoLink(e.target.value)}
-            onBlur={() => {
-              if (!novoLink.trim()) return;
-              const nova = criarOpcao(novoLink.trim());
-              setNovoLink('');
-              if (/^https:\/\//i.test(nova.link || '')) void buscar(nova.id, nova.link);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                (e.target as HTMLInputElement).blur();
-              }
-            }}
-            placeholder="+ Colar link de um produto (ou cotação)"
-            className="campo campo-sm min-w-0"
-          />
-          <button type="button" onClick={() => criarOpcao()} className="btn btn-sm btn-secundario justify-self-start">
-            <Plus /> Sem link
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+          <div className="min-w-0 flex-1">
+            <label htmlFor={id(`novo-link-${n}`)} className="texto-aux">Colar link de um produto (vira uma opção)</label>
+            <input
+              id={id(`novo-link-${n}`)}
+              type="url"
+              value={novoLink}
+              onChange={(e) => setNovoLink(e.target.value)}
+              onBlur={() => {
+                if (!novoLink.trim()) return;
+                const nova = criarOpcao(novoLink.trim());
+                setNovoLink('');
+                if (/^https:\/\//i.test(nova.link || '')) void buscar(nova.id, nova.link);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  (e.target as HTMLInputElement).blur();
+                }
+              }}
+              placeholder="https://loja.com.br/produto"
+              className="campo campo-sm"
+            />
+          </div>
+          <button type="button" onClick={() => criarOpcao()} className="btn btn-sm btn-secundario shrink-0">
+            <Plus /> Adicionar opção sem link
           </button>
         </div>
       )}

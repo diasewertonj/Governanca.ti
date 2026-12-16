@@ -4,7 +4,7 @@
  * (menu Pessoas / Minha área), pedem compra e acompanham a situação, sem valores.
  */
 import React, { useState } from 'react';
-import { ChevronRight, Download, Plus } from 'lucide-react';
+import { CalendarDays, ChevronRight, Download, ListFilter, Plus } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import { useCompras } from '../../context/ComprasContext.tsx';
 import type { PedidoCompra, StatusPedido } from '../../types/index.ts';
@@ -26,7 +26,6 @@ export const PedidosCompraView: React.FC<{ abas?: React.ReactNode; abaInicial?: 
   const { pedidos, podePedirCompra, equipeCompras } = useCompras();
   // T.I. e Compras veem valores e usam o formulário completo
   const isTI = equipeCompras;
-  const ehCompras = currentRole === 'compras';
   // Início › Pedidos para mim abre já em "Esperando por mim"
   const [filtro, setFiltro] = useState<Filtro>(abaInicial === 'meus' ? 'meus' : 'andamento');
   const [busca, setBusca] = useState('');
@@ -66,8 +65,8 @@ export const PedidosCompraView: React.FC<{ abas?: React.ReactNode; abaInicial?: 
         titulo={abas ? 'Financeiro' : 'Pedidos de compra'}
         subtitulo={
           isTI
-            ? 'Cotação (T.I.; no "Outros", Compras) → aprovação registrada (admin da T.I., Compras ou o gestor) → compra com NF (gera a fatura) → recebimento'
-            : 'Peça o que precisa e acompanhe aqui: a T.I. cota, a aprovação é do seu gestor, de Compras ou do admin da T.I., e Compras compra.'
+            ? 'Cotação (T.I.; no "Outros", Compras) → aprovação registrada (admin da T.I., Compras ou o gestor) → compra com NF (gera a fatura) → recebimento; se algo não estiver certo, o pedido é devolvido para ajuste'
+            : 'Peça o que precisa e acompanhe aqui: a T.I. cota, a aprovação é do seu gestor, de Compras ou do admin da T.I., e Compras compra. Se precisar de ajuste, o pedido é devolvido para você corrigir e reenviar.'
         }
         acoes={
           <>
@@ -76,7 +75,7 @@ export const PedidosCompraView: React.FC<{ abas?: React.ReactNode; abaInicial?: 
             </button>
             {podePedirCompra && (
               <button type="button" onClick={() => setNovo(pedidoVazio({ colaboradorDestinoId: currentUser?.id }))} className="btn btn-primario">
-                <Plus /> {isTI && !ehCompras ? 'Novo pedido' : 'Pedir compra'}
+                <Plus /> Pedir compra
               </button>
             )}
           </>
@@ -85,15 +84,21 @@ export const PedidosCompraView: React.FC<{ abas?: React.ReactNode; abaInicial?: 
         filtros={
           <>
             <Busca id="pedidos-busca" valor={busca} onMudar={setBusca} placeholder="Buscar por código, pedido ou item" />
-            <select aria-label="Situação" value={filtro} onChange={(e) => setFiltro(e.target.value as Filtro)} className="campo campo-sm">
-              <option value="andamento">Em andamento</option>
-              <option value="cotacao">Montando a cotação</option>
-              <option value="aguardando">Cotação pronta (aprovar)</option>
-              <option value="meus">Esperando por mim</option>
-              <option value="encerrados">Recebidos e cancelados</option>
-              <option value="todos">Todos</option>
-            </select>
-            {seletor}
+            <span className="inline-flex items-center gap-1.5" title="Situação">
+              <ListFilter className="ico shrink-0 text-slate-500" aria-hidden="true" />
+              <select aria-label="Situação" value={filtro} onChange={(e) => setFiltro(e.target.value as Filtro)} className="campo campo-sm">
+                <option value="andamento">Em andamento</option>
+                <option value="cotacao">Montando a cotação</option>
+                <option value="aguardando">Cotação pronta (aprovar)</option>
+                <option value="meus">Esperando por mim</option>
+                <option value="encerrados">Recebidos e cancelados</option>
+                <option value="todos">Todos</option>
+              </select>
+            </span>
+            <span className="inline-flex items-center gap-1.5" title="Período">
+              <CalendarDays className="ico shrink-0 text-slate-500" aria-hidden="true" />
+              {seletor}
+            </span>
             {periodo && (
               <select aria-label="Data usada no período" value={dataBase} onChange={(e) => setDataBase(e.target.value as typeof dataBase)} className="campo campo-sm">
                 <option value="pedido">pela data do pedido</option>

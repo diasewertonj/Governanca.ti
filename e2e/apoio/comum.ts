@@ -82,10 +82,10 @@ export async function criarAcessoPelaFicha(page: Page, nome: string): Promise<st
 export async function cotarPedido(page: Page, valor: string) {
   await page.getByRole('button', { name: 'Editar cotação' }).click();
   await page.getByLabel('Valor unitário estimado').fill(valor);
-  await page.getByRole('button', { name: 'Sem link' }).first().click();
+  await page.getByRole('button', { name: 'Adicionar opção sem link' }).first().click();
   // Cada opção precisa da loja, do fornecedor ou do link
-  await page.getByLabel('Fornecedor do link 1').selectOption({ label: 'Dell Computadores do Brasil' });
-  await page.getByLabel('Preço do link 1').fill(valor);
+  await page.getByLabel('Loja/fornecedor').selectOption({ label: 'Dell Computadores do Brasil' });
+  await page.getByLabel('Preço unitário').fill(valor);
   await page.getByRole('button', { name: 'Salvar cotação' }).click();
   await expect(page.getByRole('button', { name: 'Salvar cotação' })).toBeHidden();
 }

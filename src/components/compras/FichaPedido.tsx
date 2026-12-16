@@ -5,7 +5,7 @@
  * Quem pediu vê sem valores; o gestor de quem pediu vê os valores para aprovar.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Ban, Check, ExternalLink, PackageCheck, Pencil, Send, ShoppingCart, X } from 'lucide-react';
+import { Ban, Check, ExternalLink, PackageCheck, Paperclip, Pencil, Send, ShoppingCart, Undo2, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import { useCompras } from '../../context/ComprasContext.tsx';
 import { useOrcamentoAtual } from '../gestao/useGestao.ts';
@@ -23,6 +23,8 @@ import {
   ROTULO_TIPO_ITEM,
   impactoNoOrcamento,
   proximoPasso,
+  quemEhAvisado,
+  totalDaCompra,
   valorDoPedido,
 } from '../../utils/compras.ts';
 import { padraoValido, proximasTagsDoTipo, tagsPeloPadrao } from '../../utils/patrimonio.ts';
@@ -99,6 +101,7 @@ export const FichaPedido: React.FC<{ pedidoId: string; onClose: () => void }> = 
   const [painelAlterado, setPainelAlterado] = useState(false);
   const [editandoCotacao, setEditandoCotacao] = useState(false);
   const [erro, setErro] = useState('');
+  const [sucesso, setSucesso] = useState('');
   const [ocupado, setOcupado] = useState(false);
   // T.I. e Compras ("equipe") veem valores e operam; a T.I. recebe; Compras/admin aprovam e compram
   const isTI = equipeCompras;
@@ -124,7 +127,8 @@ export const FichaPedido: React.FC<{ pedidoId: string; onClose: () => void }> = 
   const podeCotar = equipeDoTipo && aberto;
   // Rascunho: quem pediu (ou a equipe que cota) envia; devolvido: só quem pediu responde e reenvia
   const podeEnviar = (p.status === 'rascunho' && (souSolicitante || equipeDoTipo)) || (p.status === 'recusado' && souSolicitante);
-  const podeDevolver = equipeDoTipo && ['em_cotacao', 'aguardando', 'aprovado'].includes(p.status) && !(p.status === 'aprovado' && !(ehCompras || isAdmin));
+  const podeDevolver =
+    ['em_cotacao', 'aguardando', 'aprovado'].includes(p.status) && (equipeDoTipo || ehCompras || isAdmin) && !(p.status === 'aprovado' && !(ehCompras || isAdmin));
   const souGestor = !!eu && p.gestorId === eu && !souSolicitante;
   // Só Compras e o admin da T.I. registram a aprovação (o suporte não); o gestor de quem pediu aprova ele mesmo; quem pediu nunca
   const aprovaPelaEquipe = isAdmin || ehCompras;
@@ -156,10 +160,11 @@ export const FichaPedido: React.FC<{ pedidoId: string; onClose: () => void }> = 
   };
   const devolver = async () => {
     const aprovado = p.status === 'aprovado';
+    const paraAjuste = aprovado || cotacaoPronta(p);
     const motivo = await pedirTexto({
-      titulo: aprovado ? `Devolver ${p.codigo} para a cotação?` : `Devolver ${p.codigo} a quem pediu?`,
-      mensagem: aprovado
-        ? 'Ex.: a opção acabou, o preço mudou. O pedido volta para a cotação e precisa de nova aprovação.'
+      titulo: paraAjuste ? `Devolver ${p.codigo} para ajuste da cotação?` : `Devolver ${p.codigo} a quem pediu?`,
+      mensagem: paraAjuste
+        ? 'Ex.: a opção acabou, o preço mudou, falta uma opção melhor. O pedido volta para a T.I. ajustar itens e opções e precisa de nova aprovação.'
         : 'Ex.: já existe no estoque, falta informação. Quem pediu vê o motivo, responde e reenvia (ou cancela).',
       rotulo: 'Motivo',
       minimo: 5,
@@ -252,7 +257,7 @@ export const FichaPedido: React.FC<{ pedidoId: string; onClose: () => void }> = 
             )}
             {podeDevolver && (
               <button type="button" disabled={ocupado} onClick={devolver} className="btn btn-sm btn-secundario">
-                <X /> Devolver
+                <Undo2 /> Devolver
               </button>
             )}
             {podeCancelar && (
@@ -267,6 +272,11 @@ export const FichaPedido: React.FC<{ pedidoId: string; onClose: () => void }> = 
           {erro && (
             <p role="alert" className="erro">
               {erro}
+            </p>
+          )}
+          {sucesso && (
+            <p role="status" className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-emerald-900">
+              <span className="font-semibold">Pronto:</span> {sucesso}
             </p>
           )}
 
@@ -289,6 +299,8 @@ export const FichaPedido: React.FC<{ pedidoId: string; onClose: () => void }> = 
                     </>
                   )}
                   {p.status === 'recusado' && p.motivo && <span className="block text-sm">Motivo da devolução: {p.motivo}</span>}
+                  {p.cotacaoReaberta && p.motivo && <span className="block text-sm">Devolvido para ajuste: {p.motivo}</span>}
+                  {quemEhAvisado(p) && <span className="block text-sm opacity-80">{quemEhAvisado(p)}</span>}
                 </p>
                 {temBotao && <span className="flex flex-wrap gap-2">{botoes}</span>}
               </div>
@@ -494,7 +506,12 @@ export const FichaPedido: React.FC<{ pedidoId: string; onClose: () => void }> = 
                     </DadoLinha>
                     <DadoLinha rotulo="Nota fiscal">{p.numeroNf || null}</DadoLinha>
                     <DadoLinha rotulo="Data da compra">{p.dataCompra ? <span className="num">{formatDate(p.dataCompra)}</span> : null}</DadoLinha>
-                    <DadoLinha rotulo="Pagamento">{p.formaPagamento ? ROTULO_FORMA_PAGAMENTO[p.formaPagamento] : null}</DadoLinha>
+                    <DadoLinha rotulo="Pagamento">
+                      {p.formaPagamento ? ROTULO_FORMA_PAGAMENTO[p.formaPagamento] : null}
+                      {p.compraParcelas && p.compraParcelas > 1 ? ` · ${p.compraParcelas} parcelas` : ''}
+                      {p.compraFrete ? ` · frete ${brl(p.compraFrete)}` : ''}
+                      {p.compraDesconto ? ` · desconto ${brl(p.compraDesconto)}` : ''}
+                    </DadoLinha>
                     <DadoLinha rotulo="Arquivo da NF">{p.nfArquivo ? <AbrirArquivo caminho={p.nfArquivo} rotulo="Abrir NF" /> : null}</DadoLinha>
                     <DadoLinha rotulo="Fatura">
                       {fatura ? (
@@ -514,6 +531,21 @@ export const FichaPedido: React.FC<{ pedidoId: string; onClose: () => void }> = 
                 </section>
               )}
 
+              {(p.status === 'comprado' || p.status === 'recebido') && p.itens.some((i) => (i.quantidadeRecebida ?? 0) > 0 || i.divergencia) && (
+                <section className="cartao space-y-2 p-4">
+                  <h3 className="secao-titulo">Recebimento {p.status === 'comprado' ? 'parcial' : ''}</h3>
+                  <ul className="space-y-1 text-slate-700">
+                    {p.itens.map((i) => (
+                      <li key={i.id}>
+                        {i.descricao}: <span className="font-semibold">{i.quantidadeRecebida ?? 0} de {i.quantidade}</span> recebido(s)
+                        {i.divergencia && <span className="text-amber-800"> · divergência: {i.divergencia}</span>}
+                      </li>
+                    ))}
+                  </ul>
+                  {p.recebimentoObs && <p className="texto-aux">Observação da entrega: {p.recebimentoObs}</p>}
+                  {p.recebimentoAnexo && <AbrirArquivo caminho={p.recebimentoAnexo} rotulo="Anexo da entrega" />}
+                </section>
+              )}
               {p.status === 'recebido' && (
                 <section className="cartao space-y-2 p-4">
                   <h3 className="secao-titulo">Recebimento {p.recebidoEm ? `em ${dataHora(p.recebidoEm)}` : ''}</h3>
@@ -612,7 +644,7 @@ export const FichaPedido: React.FC<{ pedidoId: string; onClose: () => void }> = 
       </Janela>
       {editando && <FormPedido inicial={p} somenteDados onClose={() => setEditando(false)} />}
       {comprando && <FormCompra pedido={p} onClose={() => setComprando(false)} />}
-      {recebendo && <FormRecebimento pedido={p} onClose={() => setRecebendo(false)} />}
+      {recebendo && <FormRecebimento pedido={p} onClose={(msg) => { setRecebendo(false); if (msg) setSucesso(msg); }} />}
       {registrando && <FormAprovacao pedido={p} impacto={impacto} onClose={() => setRegistrando(false)} />}
     </>
   );
@@ -652,8 +684,13 @@ const FormCompra: React.FC<{ pedido: PedidoCompra; onClose: () => void }> = ({ p
     Object.fromEntries(p.itens.map((i) => [i.id, p.itens.length === 1 && vencedora && !opcaoEscolhida(p, i.id) ? Math.round((vencedora.valor / i.quantidade) * 100) / 100 : i.valorUnitario]))
   );
   const [erro, setErro] = useState('');
+  const [tentou, setTentou] = useState(false);
+  const [frete, setFrete] = useState<number | undefined>();
+  const [desconto, setDesconto] = useState<number | undefined>();
+  const [parcelas, setParcelas] = useState(1);
   const [salvando, setSalvando] = useState(false);
-  const total = p.itens.reduce((s, i) => s + i.quantidade * (valores[i.id] || 0), 0);
+  const subtotal = p.itens.reduce((s, i) => s + i.quantidade * (valores[i.id] || 0), 0);
+  const total = totalDaCompra(subtotal, frete, desconto);
 
   // O erro fica no fim da janela: rola até ele
   const avisoErro = useRef<HTMLParagraphElement>(null);
@@ -662,8 +699,11 @@ const FormCompra: React.FC<{ pedido: PedidoCompra; onClose: () => void }> = ({ p
   }, [erro]);
 
   const salvar = async () => {
+    setTentou(true);
+    setErro('');
     if (!fornecedorId && !loja.trim()) return setErro('Escolha o fornecedor do cadastro ou informe a loja.');
     if (!vencimento) return setErro('Informe o vencimento da fatura.');
+    if ((desconto || 0) > subtotal + (frete || 0)) return setErro('O desconto não pode ser maior que o subtotal mais o frete.');
     if (!(total > 0)) return setErro('Informe o valor pago de cada item.');
     if (trocou && motivoTroca.trim().length < 5) return setErro('Explique por que a compra foi feita em outro fornecedor.');
     const chave = nfChave.replace(/\D/g, '');
@@ -687,6 +727,9 @@ const FormCompra: React.FC<{ pedido: PedidoCompra; onClose: () => void }> = ({ p
       nfArquivo,
       motivoTroca: trocou ? motivoTroca.trim() : undefined,
       itens: p.itens.map((i) => ({ id: i.id, valorUnitario: valores[i.id] || 0 })),
+      frete: frete || undefined,
+      desconto: desconto || undefined,
+      parcelas: parcelas > 1 ? parcelas : undefined,
     });
     setSalvando(false);
     if (r) setErro(r);
@@ -702,10 +745,10 @@ const FormCompra: React.FC<{ pedido: PedidoCompra; onClose: () => void }> = ({ p
       rodape={
         <>
           <button type="button" onClick={onClose} className="btn btn-secundario">
-            Cancelar
+            <X /> Cancelar
           </button>
           <button type="button" disabled={salvando} onClick={salvar} className="btn btn-primario">
-            {salvando ? 'Registrando…' : `Registrar compra (${brl(total)})`}
+            <ShoppingCart /> {salvando ? 'Registrando…' : `Registrar compra (${brl(total)})`}
           </button>
         </>
       }
@@ -722,6 +765,8 @@ const FormCompra: React.FC<{ pedido: PedidoCompra; onClose: () => void }> = ({ p
                 </option>
               ))}
             </select>
+            {sugeridos.includes(fornecedorId) && <p className="ajuda">Veio da opção recomendada na cotação — confira se foi mesmo neste fornecedor.</p>}
+            {tentou && !fornecedorId && !loja.trim() && <p role="alert" className="erro">Escolha o fornecedor ou informe a loja.</p>}
           </div>
           {!fornecedorId && (
             <>
@@ -756,7 +801,7 @@ const FormCompra: React.FC<{ pedido: PedidoCompra; onClose: () => void }> = ({ p
               </span>
             ) : (
               <label className="btn btn-secundario cursor-pointer">
-                {enviandoNf ? 'Enviando…' : 'Anexar NF'}
+                <Paperclip /> {enviandoNf ? 'Enviando…' : 'Anexar NF'}
                 <input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" className="sr-only" onChange={(e) => anexarNf(e.target.files?.[0])} />
               </label>
             )}
@@ -773,12 +818,13 @@ const FormCompra: React.FC<{ pedido: PedidoCompra; onClose: () => void }> = ({ p
           </div>
           <div>
             <label htmlFor="compra-venc" className="rotulo">Vencimento da fatura *</label>
-            <input id="compra-venc" type="date" value={vencimento} min={dataCompra} onChange={(e) => setVencimento(e.target.value)} className="campo" />
+            <input id="compra-venc" type="date" value={vencimento} min={dataCompra} aria-invalid={tentou && !vencimento} onChange={(e) => setVencimento(e.target.value)} className={`campo${tentou && !vencimento ? ' border-red-400' : ''}`} />
+            {tentou && !vencimento && <p role="alert" className="erro">Informe o vencimento da fatura.</p>}
           </div>
           <div>
             <label htmlFor="compra-forma" className="rotulo">Forma de pagamento</label>
             <select id="compra-forma" value={formaPagamento} onChange={(e) => setFormaPagamento(e.target.value as FormaPagamento | '')} className="campo">
-              <option value="">Não informada</option>
+              <option value="">Selecione (opcional)</option>
               {Object.entries(ROTULO_FORMA_PAGAMENTO).map(([k, r]) => (
                 <option key={k} value={k}>
                   {r}
@@ -787,18 +833,45 @@ const FormCompra: React.FC<{ pedido: PedidoCompra; onClose: () => void }> = ({ p
             </select>
           </div>
         </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div>
+            <label htmlFor="compra-frete" className="rotulo">Frete (opcional)</label>
+            <CampoMoeda id="compra-frete" className="campo" valor={frete} onMudar={setFrete} />
+          </div>
+          <div>
+            <label htmlFor="compra-desconto" className="rotulo">Desconto (opcional)</label>
+            <CampoMoeda id="compra-desconto" className="campo" valor={desconto} onMudar={setDesconto} />
+          </div>
+          <div>
+            <label htmlFor="compra-parcelas" className="rotulo">Parcelas</label>
+            <input id="compra-parcelas" type="number" min={1} max={60} step={1} value={parcelas} onChange={(e) => setParcelas(Math.min(60, Math.max(1, Math.floor(Number(e.target.value) || 1))))} className="campo" />
+            <p className="ajuda">Gera uma fatura por parcela, vencendo mês a mês.</p>
+          </div>
+        </div>
         <fieldset className="space-y-2">
-          <legend className="rotulo">Valor pago por unidade *</legend>
+          <legend className="rotulo">Valor pago por item *</legend>
           {p.itens.map((i) => (
-            <div key={i.id} className="grid grid-cols-[minmax(0,1fr)_10rem] items-center gap-2">
-              <label htmlFor={`compra-val-${i.id}`} className="text-slate-700">
+            <div key={i.id} className="grid grid-cols-1 items-end gap-2 sm:grid-cols-[minmax(0,1fr)_10rem_10rem]">
+              <span className="text-slate-700">
                 {i.descricao} <span className="text-slate-500">× {i.quantidade}</span>
-              </label>
-              <CampoMoeda id={`compra-val-${i.id}`} className="campo campo-sm" valor={valores[i.id]} onMudar={(v) => setValores({ ...valores, [i.id]: v })} />
+              </span>
+              <span>
+                <label htmlFor={`compra-val-${i.id}`} className="texto-aux">Unitário</label>
+                <CampoMoeda id={`compra-val-${i.id}`} className="campo campo-sm" valor={valores[i.id]} onMudar={(v) => setValores({ ...valores, [i.id]: v })} />
+              </span>
+              <span>
+                <label htmlFor={`compra-total-${i.id}`} className="texto-aux">Total do item</label>
+                <CampoMoeda
+                  id={`compra-total-${i.id}`}
+                  className="campo campo-sm"
+                  valor={valores[i.id] != null ? Math.round(valores[i.id]! * i.quantidade * 100) / 100 : undefined}
+                  onMudar={(v) => setValores({ ...valores, [i.id]: v != null ? Math.round((v / i.quantidade) * 100) / 100 : undefined })}
+                />
+              </span>
             </div>
           ))}
           <p className="text-right texto-aux">
-            Total da fatura: <span className="num font-semibold text-slate-900">{brl(total)}</span>
+            Subtotal {brl(subtotal)}{frete ? ` + frete ${brl(frete)}` : ''}{desconto ? ` − desconto ${brl(desconto)}` : ''} · Total{parcelas > 1 ? ` em ${parcelas} parcelas` : ' da fatura'}: <span className="num font-semibold text-slate-900">{brl(total)}</span>
             {vencedora && Math.abs(vencedora.valor - total) > 0.009 && <span className="block text-amber-800">Diferente da cotação vencedora ({brl(vencedora.valor)}).</span>}
           </p>
         </fieldset>
@@ -815,6 +888,8 @@ const FormCompra: React.FC<{ pedido: PedidoCompra; onClose: () => void }> = ({ p
 interface LinhaRecebimento {
   chave: string;
   itemId: string;
+  /** Destino da unidade: '' = estoque, senão o colaborador que recebe a custódia */
+  colaboradorId: string;
   categoria: AssetCategory;
   tipoEquipamento: string;
   tag: string;
@@ -833,12 +908,13 @@ const camposConfigDoItem = (categoria: AssetCategory, tipo: string) =>
  * cada item (configuração, garantia, sistema e valor pago) e o pedido (NF, chave, data,
  * fornecedor e local), com alerta de nome divergente e resumo do que será gravado.
  */
-const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: () => void }> = ({ pedido: p, onClose }) => {
-  const { assets, licenses, fornecedores, settings } = useApp();
-  const { receberPedido } = useCompras();
+const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: (sucesso?: string) => void }> = ({ pedido: p, onClose }) => {
+  const { assets, licenses, fornecedores, settings, employees } = useApp();
+  const { receberPedido, anexarCotacao } = useCompras();
   const equipamentos = p.itens.filter((i) => i.tipo === 'equipamento');
   // Kit teclado + mouse: cada unidade vira duas peças, cada uma com seu patrimônio (tags seguidas)
-  const totalUnidades = equipamentos.reduce((s, i) => s + patrimoniosDoItem(i), 0);
+  const faltam = (i: PedidoCompra['itens'][number]) => Math.max(0, i.quantidade - (i.quantidadeRecebida ?? 0));
+  const totalUnidades = equipamentos.reduce((s, i) => s + faltam(i) * (i.quantidade ? patrimoniosDoItem(i) / i.quantidade : 1), 0);
   const [linhas, setLinhas] = useState<LinhaRecebimento[]>(() => {
     // Achado 12: o patrimônio sugerido segue a série do tipo do item (monitor não leva a série dos notebooks)
     const existentes = assets.map((a) => ({ tag: a.tag, tipo: a.customFields?.tipoEquipamento || tipoDoNome(a.nome, a.categoria) }));
@@ -847,14 +923,15 @@ const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: () => void }> =
       const { tipo: tipoEquip, categoria } = tipoECategoriaDoItem(i);
       // 08/12: com padrão da empresa, a série do tipo vem das Configurações › Patrimônio
       const geradas = padraoValido(settings.padraoTag)
-        ? tagsPeloPadrao(existentes, settings.padraoTag, tipoEquip, i.quantidade * pecas.length)
-        : proximasTagsDoTipo(existentes, i.quantidade * pecas.length, tipoEquip);
+        ? tagsPeloPadrao(existentes, settings.padraoTag, tipoEquip, faltam(i) * pecas.length)
+        : proximasTagsDoTipo(existentes, faltam(i) * pecas.length, tipoEquip);
       existentes.push(...geradas.map((tag) => ({ tag, tipo: tipoEquip })));
       let n = 0;
-      return Array.from({ length: i.quantidade }, (_, k) =>
+      return Array.from({ length: faltam(i) }, (_, k) =>
         pecas.map((peca, j) => ({
           chave: `${i.id}-${k}-${j}`,
           itemId: i.id,
+          colaboradorId: k === 0 && j === 0 ? p.colaboradorDestinoId || '' : '',
           categoria,
           tipoEquipamento: peca ? peca.split(' ')[0] : tipoEquip,
           tag: geradas[n++],
@@ -888,6 +965,34 @@ const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: () => void }> =
   const [dataCompra, setDataCompra] = useState(p.dataCompra || hoje());
   const [fornecedor, setFornecedor] = useState(fornecedores.find((f) => f.id === p.fornecedorId)?.nome || p.lojaCompra || '');
   const [localizacao, setLocalizacao] = useState('Estoque de T.I.');
+  const [localNovo, setLocalNovo] = useState('');
+  const locaisConhecidos = [...new Set(['Estoque de T.I.', ...assets.map((a) => a.localizacaoFisica).filter(Boolean)])].sort();
+  // Recebimento parcial/divergência: quanto chegou nesta entrega, por item
+  const [qtdEntrega, setQtdEntrega] = useState<Record<string, number>>(() => Object.fromEntries(p.itens.map((i) => [i.id, faltam(i)])));
+  const [divergencias, setDivergencias] = useState<Record<string, string>>({});
+  const [dataRecebimento, setDataRecebimento] = useState(hoje());
+  const [obsRecebimento, setObsRecebimento] = useState('');
+  const [anexoRecebimento, setAnexoRecebimento] = useState<string | undefined>();
+  const [enviandoAnexo, setEnviandoAnexo] = useState(false);
+  const anexarEntrega = async (arquivo?: File) => {
+    if (!arquivo) return;
+    setEnviandoAnexo(true);
+    const r = await anexarCotacao(p.id, arquivo);
+    setEnviandoAnexo(false);
+    if (r.erro) setErro(`Não foi possível enviar o anexo: ${r.erro}`);
+    else setAnexoRecebimento(r.caminho);
+  };
+  // Linhas visíveis: só as unidades desta entrega (kit: peças por unidade)
+  const linhasEntrega = linhas.filter((l) => {
+    const doItem = linhas.filter((x) => x.itemId === l.itemId);
+    const item = p.itens.find((i) => i.id === l.itemId);
+    const pecas = item && item.quantidade ? patrimoniosDoItem(item) / item.quantidade : 1;
+    return doItem.indexOf(l) < (qtdEntrega[l.itemId] ?? 0) * pecas;
+  });
+  const tagsRepetidas = new Set(
+    linhasEntrega.map((l) => l.tag.trim().toLowerCase()).filter((t, n, todas) => t && todas.indexOf(t) !== n)
+  );
+  const tagEmUso = (tag: string) => assets.some((a) => a.tag.trim().toLowerCase() === tag.trim().toLowerCase());
 
   // Por item: configuração, garantia (null = sugerida), sistema (null = sugerido) e valor pago por unidade
   const [config, setConfig] = useState<Record<string, Record<string, string>>>(() =>
@@ -913,7 +1018,7 @@ const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: () => void }> =
 
   // Sugestões por item: garantia (ativo igual ou 12 meses) e sistema operacional (pela marca)
   const doItem = equipamentos.map((i) => {
-    const ls = linhas.filter((l) => l.itemId === i.id);
+    const ls = linhasEntrega.filter((l) => l.itemId === i.id);
     const primeira = ls[0];
     const ce = tipoECategoriaDoItem(i);
     const categoria: AssetCategory = ce.categoria;
@@ -939,23 +1044,30 @@ const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: () => void }> =
 
   const serieObrigatoria = (l: LinhaRecebimento) => !serieOpcional(l.categoria, l.tipoEquipamento || p.itens.find((i) => i.id === l.itemId)?.descricao || '');
   const sugestaoNome = (l: LinhaRecebimento) => descricaoSugerida(l.tipoEquipamento || tipoDoNome(l.nome, l.categoria), l.marca, l.modelo);
-  const divergentes = linhas.filter((l) => nomeDivergente(l.nome, l.marca, l.modelo));
+  const divergentes = linhasEntrega.filter((l) => nomeDivergente(l.nome, l.marca, l.modelo));
   const faltando = (l: LinhaRecebimento, campo: 'tag' | 'serial' | 'marca' | 'modelo' | 'nome') =>
     tentou && !l[campo].trim() && (campo !== 'serial' || serieObrigatoria(l));
   const classeCampo = (falta: boolean) => `campo campo-sm${falta ? ' border-red-400' : ''}`;
 
+  const unidadesEntrega = linhasEntrega.length;
+  const completo = p.itens.every((i) => (i.quantidadeRecebida ?? 0) + (qtdEntrega[i.id] ?? 0) >= i.quantidade);
   const efeitos = [
-    ...(totalUnidades ? [`Cria ${totalUnidades} equipamento(s) disponível(is) em "${localizacao}", com NF, fornecedor, valor, garantia e configuração conferidos`] : []),
+    ...(unidadesEntrega
+      ? [
+          `Cria ${unidadesEntrega} equipamento(s): ${linhasEntrega.filter((l) => !l.colaboradorId).length} em "${localizacao}" e ${linhasEntrega.filter((l) => l.colaboradorId).length} já entregue(s) ao colaborador escolhido, com NF, fornecedor, valor, garantia e configuração conferidos`,
+        ]
+      : []),
+    completo ? 'O pedido passa a Recebido.' : 'Recebimento parcial: o pedido continua Comprado, esperando o restante.',
     ...outros.map((i) =>
       i.tipo === 'acessorio'
         ? i.estoqueItemId
-          ? `Entrada de ${i.quantidade} em "${i.descricao}" no estoque`
+          ? `Entrada de ${qtdEntrega[i.id] ?? 0} em "${i.descricao}" no estoque`
           : criarEstoque.includes(i.id)
-            ? `Cria "${i.descricao}"${i.marca ? ` (${[i.marca, i.modelo].filter(Boolean).join(' ')})` : ''} no estoque com ${i.quantidade} unidade(s)`
+            ? `Cria "${i.descricao}"${i.marca ? ` (${[i.marca, i.modelo].filter(Boolean).join(' ')})` : ''} no estoque com ${qtdEntrega[i.id] ?? 0} unidade(s)`
             : `"${i.descricao}": sem item de estoque ligado (nada muda no estoque)`
         : i.tipo === 'licenca'
           ? i.licencaId
-            ? `+${i.quantidade} assento(s) em ${licenses.find((l) => l.id === i.licencaId)?.nome || i.descricao}`
+            ? `+${qtdEntrega[i.id] ?? 0} assento(s) em ${licenses.find((l) => l.id === i.licencaId)?.nome || i.descricao}`
             : `"${i.descricao}": licença nova — cadastre em Softwares e licenças`
           : `"${i.descricao}": serviço (nada entra no inventário)`
     ),
@@ -963,18 +1075,25 @@ const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: () => void }> =
 
   const salvar = async () => {
     setTentou(true);
-    if (linhas.some((l) => !l.tag.trim())) return setErro('Informe o patrimônio de cada equipamento.');
-    if (linhas.some((l) => !l.marca.trim() || !l.modelo.trim() || !l.nome.trim())) return setErro('Informe marca, modelo e nome de cada equipamento.');
-    const semSerie = linhas.find((l) => serieObrigatoria(l) && !l.serial.trim());
+    setErro('');
+    if (p.itens.every((i) => (qtdEntrega[i.id] ?? 0) === 0) && !Object.values(divergencias).some((d) => d.trim()))
+      return setErro('Informe ao menos uma unidade recebida ou registre a divergência.');
+    if (tagsRepetidas.size) return setErro('Há patrimônios repetidos nesta entrega. Cada unidade tem o seu.');
+    const emUso = linhasEntrega.find((l) => l.tag.trim() && tagEmUso(l.tag));
+    if (emUso) return setErro(`O patrimônio ${emUso.tag} já está em uso em outro equipamento.`);
+    if (linhasEntrega.some((l) => !l.tag.trim())) return setErro('Informe o patrimônio de cada equipamento recebido.');
+    if (linhasEntrega.some((l) => !l.marca.trim() || !l.modelo.trim() || !l.nome.trim())) return setErro('Informe marca, modelo e nome de cada equipamento recebido.');
+    const semSerie = linhasEntrega.find((l) => serieObrigatoria(l) && !l.serial.trim());
     if (semSerie) return setErro(`Informe o número de série de "${semSerie.nome}" (${semSerie.tag}). Só mouse, teclado, fone e webcam podem ficar sem série.`);
     const chave = nfChave.replace(/\D/g, '');
     if (chave && chave.length !== 44) return setErro('A chave da NF-e tem 44 dígitos.');
-    if (totalUnidades && !dataCompra) return setErro('Informe a data da compra.');
+    if (unidadesEntrega && !dataCompra) return setErro('Informe a data da compra.');
+    if (!dataRecebimento) return setErro('Informe a data do recebimento.');
     const garantiaAntes = doItem.find((d) => d.garantia && d.garantia < dataCompra);
     if (garantiaAntes) return setErro(`A garantia de "${garantiaAntes.item.descricao}" termina antes da data da compra.`);
     const ok = await confirmar({
       titulo: `Registrar o recebimento de ${p.codigo}?`,
-      mensagem: `${efeitos.join('.\n')}.${divergentes.length ? `\n\n${divergentes.length} equipamento(s) com nome diferente da marca e do modelo.` : ''}${totalUnidades && !numeroNf.trim() ? '\n\nSem número da NF: os equipamentos entram sem nota.' : ''}\n\nNão dá para desfazer pela tela: ajuste o cadastro, o estoque ou a licença se algo vier errado.`,
+      mensagem: `${efeitos.join('\n')}${divergentes.length ? `\n\n${divergentes.length} equipamento(s) com nome diferente da marca e do modelo.` : ''}${unidadesEntrega && !numeroNf.trim() ? '\n\nSem número da NF: os equipamentos entram sem nota.' : ''}\n\nNão dá para desfazer pela tela: ajuste o cadastro, o estoque ou a licença se algo vier errado.`,
       confirmar: 'Registrar recebimento',
     });
     if (!ok) return;
@@ -986,7 +1105,7 @@ const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: () => void }> =
       nfChave: chave || undefined,
       dataCompra: dataCompra || undefined,
       fornecedor: fornecedor.trim() || undefined,
-      ativos: linhas.map((l) => {
+      ativos: linhasEntrega.map((l) => {
         const d = porItem[l.itemId];
         return {
           itemId: l.itemId,
@@ -1000,13 +1119,27 @@ const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: () => void }> =
           dataGarantia: d?.garantia || undefined,
           sistemaOperacional: d?.temSo ? d.so.trim() || undefined : undefined,
           valorCompra: valores[l.itemId],
+          colaboradorId: l.colaboradorId || undefined,
         };
       }),
       criarEstoque,
+      itensRecebimento: p.itens.map((i) => ({
+        itemId: i.id,
+        quantidade: qtdEntrega[i.id] ?? 0,
+        divergencia: divergencias[i.id]?.trim() || undefined,
+      })),
+      dataRecebimento,
+      observacao: obsRecebimento.trim() || undefined,
+      anexo: anexoRecebimento,
     });
     setSalvando(false);
     if (r) setErro(r);
-    else onClose();
+    else
+      onClose(
+        completo
+          ? `Recebimento de ${p.codigo} registrado: ${unidadesEntrega} equipamento(s) criado(s) e pedido Recebido.`
+          : `Recebimento parcial de ${p.codigo} registrado. O pedido continua aberto esperando o restante.`
+      );
   };
 
   return (
@@ -1017,16 +1150,77 @@ const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: () => void }> =
       onFechar={onClose}
       rodape={
         <>
-          <button type="button" onClick={onClose} className="btn btn-secundario">
-            Cancelar
+          <button type="button" onClick={() => onClose()} className="btn btn-secundario">
+            <X /> Cancelar
           </button>
           <button type="button" disabled={salvando} onClick={salvar} className="btn btn-primario">
-            {salvando ? 'Registrando…' : 'Registrar recebimento'}
+            <PackageCheck /> {salvando ? 'Registrando…' : completo ? 'Registrar recebimento' : 'Registrar recebimento parcial'}
           </button>
         </>
       }
     >
       <div className="space-y-4">
+        <section className="cartao space-y-3 p-4">
+          <h3 className="secao-titulo">Conferência da entrega</h3>
+          <p className="ajuda">Informe quanto chegou nesta entrega. Se faltou, veio errado ou avariado, registre a divergência: o pedido fica aberto esperando o restante.</p>
+          {p.itens.map((i) => (
+            <div key={i.id} className="grid grid-cols-1 items-end gap-2 sm:grid-cols-[minmax(0,1fr)_9rem_minmax(0,1.4fr)]">
+              <span className="text-slate-700">
+                {i.descricao} <span className="texto-aux">faltam {faltam(i)} de {i.quantidade}</span>
+              </span>
+              <span>
+                <label htmlFor={`rec-qtd-${i.id}`} className="texto-aux">Chegaram agora</label>
+                <input
+                  id={`rec-qtd-${i.id}`}
+                  type="number"
+                  min={0}
+                  max={faltam(i)}
+                  step={1}
+                  value={qtdEntrega[i.id] ?? 0}
+                  onChange={(e) => setQtdEntrega({ ...qtdEntrega, [i.id]: Math.min(faltam(i), Math.max(0, Math.floor(Number(e.target.value) || 0))) })}
+                  className="campo campo-sm"
+                />
+              </span>
+              <span>
+                <label htmlFor={`rec-div-${i.id}`} className="texto-aux">Divergência (opcional)</label>
+                <input
+                  id={`rec-div-${i.id}`}
+                  value={divergencias[i.id] || ''}
+                  onChange={(e) => setDivergencias({ ...divergencias, [i.id]: e.target.value })}
+                  placeholder="Ex.: chegou 1 de 2; um veio avariado"
+                  className="campo campo-sm"
+                />
+              </span>
+            </div>
+          ))}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div>
+              <label htmlFor="rec-data-recebimento" className="rotulo">Data do recebimento *</label>
+              <input id="rec-data-recebimento" type="date" value={dataRecebimento} max={hoje()} onChange={(e) => setDataRecebimento(e.target.value)} className="campo" />
+            </div>
+            <div>
+              <label htmlFor="rec-obs" className="rotulo">Observação (opcional)</label>
+              <input id="rec-obs" value={obsRecebimento} onChange={(e) => setObsRecebimento(e.target.value)} placeholder="Ex.: caixa amassada, conferir" className="campo" />
+            </div>
+            <div>
+              <span className="rotulo">Anexo da entrega (opcional)</span>
+              {anexoRecebimento ? (
+                <span className="inline-flex items-center gap-1">
+                  <AbrirArquivo caminho={anexoRecebimento} rotulo="Abrir anexo" />
+                  <button type="button" onClick={() => setAnexoRecebimento(undefined)} className="btn btn-sm btn-discreto">
+                    Trocar
+                  </button>
+                </span>
+              ) : (
+                <label className="btn btn-secundario cursor-pointer">
+                  <Paperclip /> {enviandoAnexo ? 'Enviando…' : 'Anexar foto/documento'}
+                  <input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" className="sr-only" onChange={(e) => anexarEntrega(e.target.files?.[0])} />
+                </label>
+              )}
+            </div>
+          </div>
+          <p className="ajuda">Quem é avisado: Compras e quem pediu veem o recebimento no pedido; o colaborador que recebe um equipamento vê a custódia na ficha dele.</p>
+        </section>
         {totalUnidades > 0 && (
           <>
             <section className="cartao space-y-3 p-4">
@@ -1055,8 +1249,32 @@ const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: () => void }> =
                   <CampoSugestoes id="rec-forn" value={fornecedor} onChange={setFornecedor} sugestoes={fornecedores.filter((f) => f.ativo).map((f) => f.nome)} className="campo" />
                 </div>
                 <div className="sm:col-span-2">
-                  <label htmlFor="rec-local" className="rotulo">Onde ficam</label>
-                  <input id="rec-local" value={localizacao} onChange={(e) => setLocalizacao(e.target.value)} className="campo" />
+                  <label htmlFor="rec-local" className="rotulo">Onde ficam os do estoque</label>
+                  <select
+                    id="rec-local"
+                    value={locaisConhecidos.includes(localizacao) ? localizacao : '__novo'}
+                    onChange={(e) => setLocalizacao(e.target.value === '__novo' ? localNovo : e.target.value)}
+                    className="campo"
+                  >
+                    {locaisConhecidos.map((l) => (
+                      <option key={l} value={l}>
+                        {l}
+                      </option>
+                    ))}
+                    <option value="__novo">Outro local…</option>
+                  </select>
+                  {!locaisConhecidos.includes(localizacao) && (
+                    <input
+                      aria-label="Nome do novo local"
+                      value={localNovo}
+                      onChange={(e) => {
+                        setLocalNovo(e.target.value);
+                        setLocalizacao(e.target.value);
+                      }}
+                      placeholder="Nome do local (ex.: Almoxarifado 2)"
+                      className="campo mt-2"
+                    />
+                  )}
                 </div>
               </div>
             </section>
@@ -1142,13 +1360,41 @@ const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: () => void }> =
                             <input id={`rec-nome-${l.chave}`} value={l.nome} aria-invalid={faltando(l, 'nome') || divergente} onChange={(e) => mudarLinha(l.chave, 'nome', e.target.value)} className={classeCampo(faltando(l, 'nome'))} />
                           </div>
                         </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <label htmlFor={`rec-destino-${l.chave}`} className="texto-aux">Destino desta unidade</label>
+                          <select
+                            id={`rec-destino-${l.chave}`}
+                            value={l.colaboradorId}
+                            onChange={(e) => mudarLinha(l.chave, 'colaboradorId', e.target.value)}
+                            className="campo campo-sm w-auto"
+                          >
+                            <option value="">Estoque ({localizacao || 'Estoque de T.I.'})</option>
+                            {employees
+                              .filter((e) => e.status !== 'desligado')
+                              .sort((a, b) => a.nome.localeCompare(b.nome))
+                              .map((e) => (
+                                <option key={e.id} value={e.id}>
+                                  Entregar a {e.nome}
+                                  {e.id === p.colaboradorDestinoId ? ' (pessoa do pedido)' : ''}
+                                </option>
+                              ))}
+                          </select>
+                          {l.colaboradorId && <span className="texto-aux">Nasce em uso, com custódia registrada.</span>}
+                        </div>
+                        {(tagsRepetidas.has(l.tag.trim().toLowerCase()) || (l.tag.trim() && tagEmUso(l.tag))) && (
+                          <p role="alert" className="erro">
+                            {tagsRepetidas.has(l.tag.trim().toLowerCase())
+                              ? 'Patrimônio repetido nesta entrega: cada unidade tem o seu.'
+                              : `O patrimônio ${l.tag} já está em uso em outro equipamento.`}
+                          </p>
+                        )}
                         {divergente && (
                           <p role="status" className="flex flex-wrap items-center gap-2 text-amber-900">
                             <span>
                               O nome não bate com {l.marca} {l.modelo}. Sugestão: <span className="font-semibold">{sugestao}</span>.
                             </span>
                             <button type="button" onClick={() => mudarLinha(l.chave, 'nome', sugestao)} className="btn btn-sm btn-secundario">
-                              Usar a sugestão
+                              <Check /> Usar a sugestão
                             </button>
                           </p>
                         )}
@@ -1226,17 +1472,31 @@ const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: () => void }> =
   );
 };
 
-/** Seção 15: registrar a aprovação — quem aprovou (nunca quem pediu), como e quando */
+/** Registrar a aprovação: resumo com item/opção/total, troca de opção e aprovador válido */
 const FormAprovacao: React.FC<{ pedido: PedidoCompra; impacto: ReturnType<typeof impactoNoOrcamento> | null; onClose: () => void }> = ({ pedido: p, impacto, onClose }) => {
   const { pessoasAprovacao, registrarAprovacao } = useCompras();
+  const { fornecedores } = useApp();
   const [aprovador, setAprovador] = useState(p.gestorId && p.gestorId !== p.solicitanteId ? p.gestorId : '');
-  const [forma, setForma] = useState<FormaAprovacao>('pessoalmente');
+  const [forma, setForma] = useState<FormaAprovacao | ''>('');
   const [obs, setObs] = useState('');
   const [erro, setErro] = useState('');
+  const [tentou, setTentou] = useState(false);
   const [salvando, setSalvando] = useState(false);
+  // Opção escolhida por item (começa na recomendada; dá para trocar aqui)
+  const [escolhidas, setEscolhidas] = useState<Record<string, string>>(() =>
+    Object.fromEntries(p.itens.map((i) => [i.id, opcaoEscolhida(p, i.id)?.id || opcoesDoItem(p, i.id)[0]?.id || '']).filter(([, v]) => v))
+  );
+  const total = p.itens.reduce((soma, i) => {
+    const o = opcoesDoItem(p, i.id).find((x) => x.id === escolhidas[i.id]);
+    return soma + i.quantidade * (o?.valor || i.valorUnitario || 0);
+  }, 0);
   const salvar = async () => {
+    setTentou(true);
+    if (!aprovador) return setErro('Escolha quem aprovou.');
+    if (!forma) return setErro('Diga como foi a aprovação.');
+    setErro('');
     setSalvando(true);
-    const r = await registrarAprovacao(p.id, aprovador, forma, obs);
+    const r = await registrarAprovacao(p.id, aprovador, forma, obs, escolhidas);
     setSalvando(false);
     if (r) setErro(r);
     else onClose();
@@ -1245,25 +1505,59 @@ const FormAprovacao: React.FC<{ pedido: PedidoCompra; impacto: ReturnType<typeof
     <Janela
       titulo="Registrar aprovação"
       subtitulo={`${p.codigo} · ${p.titulo}`}
-      tamanho="p"
+      tamanho="m"
       onFechar={onClose}
       rodape={
         <>
           <button type="button" onClick={onClose} className="btn btn-secundario">
-            Cancelar
+            <X /> Cancelar
           </button>
-          <button type="button" disabled={salvando || !aprovador} onClick={salvar} className="btn btn-primario">
-            {salvando ? 'Registrando…' : 'Aprovado: seguir para compra'}
+          <button type="button" disabled={salvando} onClick={salvar} className="btn btn-primario">
+            <Check /> {salvando ? 'Registrando…' : `Aprovado: seguir para compra (${brl(total)})`}
           </button>
         </>
       }
     >
       <div className="space-y-3">
+        <section className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3" aria-label="Resumo do que será aprovado">
+          <p className="font-semibold text-slate-900">O que será aprovado</p>
+          {p.itens.map((i) => (
+            <div key={i.id} className="space-y-1">
+              <p className="text-slate-800">
+                {i.descricao} <span className="texto-aux">× {i.quantidade}</span>
+              </p>
+              {opcoesDoItem(p, i.id).length > 0 ? (
+                <ul className="space-y-1">
+                  {opcoesDoItem(p, i.id).map((o, k) => {
+                    const forn = fornecedores.find((f) => f.id === o.fornecedorId)?.nome || o.loja;
+                    const titulo = o.descricao || [o.marca, o.modelo].filter(Boolean).join(' ');
+                    return (
+                      <li key={o.id}>
+                        <label className={`flex flex-wrap items-center gap-2 rounded-md border p-2 ${escolhidas[i.id] === o.id ? 'border-emerald-300 bg-emerald-50/60' : 'border-slate-200 bg-white'}`}>
+                          <input type="radio" name={`aprov-opcao-${i.id}`} checked={escolhidas[i.id] === o.id} onChange={() => setEscolhidas({ ...escolhidas, [i.id]: o.id })} />
+                          <span className="font-semibold text-slate-900">Opção {k + 1}</span>
+                          {titulo && <span>{titulo}</span>}
+                          {forn && <span className="texto-aux">{forn}</span>}
+                          {o.vencedora && <span className="selo selo-ok">Recomendada</span>}
+                          <span className="num ml-auto font-semibold">{brl(o.valor)} <span className="texto-aux font-normal">× {i.quantidade} = {brl(o.valor * i.quantidade)}</span></span>
+                        </label>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <p className="texto-aux">Sem opções cotadas{i.valorUnitario ? ` · estimado ${brl(i.valorUnitario * i.quantidade)}` : ''}.</p>
+              )}
+            </div>
+          ))}
+          <p className="border-t border-slate-200 pt-2 text-right">
+            Total: <span className="num font-semibold text-slate-900">{brl(total)}</span>
+          </p>
+        </section>
         <div>
-          <label htmlFor="aprov-quem" className="rotulo">Aprovado por</label>
-          <select id="aprov-quem" value={aprovador} onChange={(e) => setAprovador(e.target.value)} className="campo">
+          <label htmlFor="aprov-quem" className="rotulo">Aprovado por *</label>
+          <select id="aprov-quem" value={aprovador} aria-invalid={tentou && !aprovador} onChange={(e) => setAprovador(e.target.value)} className={`campo${tentou && !aprovador ? ' border-red-400' : ''}`}>
             <option value="">Escolha…</option>
-            {/* Gestor de quem pediu primeiro; depois em ordem alfabética */}
             {pessoasAprovacao
               .filter((x) => x.id !== p.solicitanteId)
               .sort((a, b) => Number(b.id === p.gestorId) - Number(a.id === p.gestorId) || a.nome.localeCompare(b.nome))
@@ -1274,17 +1568,20 @@ const FormAprovacao: React.FC<{ pedido: PedidoCompra; impacto: ReturnType<typeof
                 </option>
               ))}
           </select>
-          <p className="ajuda">Quem pediu não pode aprovar o próprio pedido.</p>
+          <p className="ajuda">Só admin da T.I., Compras ou o gestor de quem pediu. Quem pediu não pode aprovar o próprio pedido.</p>
+          {tentou && !aprovador && <p role="alert" className="erro">Escolha quem aprovou.</p>}
         </div>
         <div>
-          <label htmlFor="aprov-forma" className="rotulo">Como foi a aprovação</label>
-          <select id="aprov-forma" value={forma} onChange={(e) => setForma(e.target.value as FormaAprovacao)} className="campo">
+          <label htmlFor="aprov-forma" className="rotulo">Como foi a aprovação *</label>
+          <select id="aprov-forma" value={forma} aria-invalid={tentou && !forma} onChange={(e) => setForma(e.target.value as FormaAprovacao)} className={`campo${tentou && !forma ? ' border-red-400' : ''}`}>
+            <option value="">Escolha…</option>
             {(Object.keys(ROTULO_FORMA_APROVACAO) as FormaAprovacao[]).map((f) => (
               <option key={f} value={f}>
                 {ROTULO_FORMA_APROVACAO[f]}
               </option>
             ))}
           </select>
+          {tentou && !forma && <p role="alert" className="erro">Diga como foi a aprovação.</p>}
         </div>
         <div>
           <label htmlFor="aprov-obs" className="rotulo">Observação (opcional)</label>

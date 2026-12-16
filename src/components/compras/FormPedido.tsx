@@ -8,11 +8,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { IconeDado } from '../ui/iconesDado.ts';
 import { COR_ASSUNTO, TituloSecao } from '../ui/CartaoInfo.tsx';
-import { Paperclip, ShoppingCart, Trash2, ListChecks, Wallet } from 'lucide-react';
+import { Paperclip, Save, Send, ShoppingCart, Trash2, ListChecks, Wallet, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import { useCompras } from '../../context/ComprasContext.tsx';
 import type { CategoriaDespesa, CotacaoPedido, ItemPedido, PedidoCompra } from '../../types/index.ts';
 import { ROTULO_CATEGORIA, brl } from '../../utils/financeiro.ts';
+import { unitarioDoItem } from '../../utils/compras.ts';
 import { validarArquivo } from '../../services/supabaseDb.ts';
 import { Janela } from '../ui/Janela.tsx';
 import { CampoMoeda } from '../ui/Campos.tsx';
@@ -53,12 +54,12 @@ export const FormPedido: React.FC<{
 }> = ({ inicial, simples, somenteDados, onClose, onSalvo }) => {
   const { employees, departments, fornecedores, tickets, currentUser, currentRole } = useApp();
   const { salvarPedido, solicitarCompra, anexarCotacao } = useCompras();
-  // Revisão de usabilidade: o setor vem da lista e já começa com o de quem pede; consultor externo pede só para si
+  // O setor começa vazio ("Escolha o setor", obrigatório): nada de pré-preencher com o de quem pede.
+  // Consultor externo pede só para si (destino = ele mesmo).
   const externo = currentUser?.tipoVinculo === 'externo';
-  const setorDeQuemPede = departments.find((d) => d.id === currentUser?.setorId)?.nome || '';
-  // O ponto de partida (com o setor já preenchido) conta como "sem alteração": Esc fecha sem perguntar
+  // O ponto de partida conta como "sem alteração": Esc fecha sem perguntar
   const [partida] = useState<PedidoCompra>(() =>
-    inicial.codigo ? inicial : { ...inicial, area: inicial.area || setorDeQuemPede, ...(externo ? { colaboradorDestinoId: currentUser?.id } : {}) }
+    inicial.codigo ? inicial : { ...inicial, ...(externo ? { colaboradorDestinoId: currentUser?.id } : {}) }
   );
   const [p, setP] = useState<PedidoCompra>(partida);
   const [erro, setErro] = useState('');
@@ -82,7 +83,8 @@ export const FormPedido: React.FC<{
     escolheQualquer ? ativos : ativos.filter((e) => e.id === currentUser?.id || (!externo && !!currentUser && e.gestorId === currentUser.id))
   ).sort((a, b) => a.nome.localeCompare(b.nome));
   const admissoes = escolheQualquer ? tickets.filter((t) => t.tipo === 'onboarding' && t.status !== 'resolvido' && t.status !== 'cancelado') : [];
-  const estimado = p.itens.reduce((s, i) => s + i.quantidade * (i.valorUnitario || 0), 0);
+  // Estimado pela opção recomendada quando houver (senão o unitário estimado do item)
+  const estimado = p.itens.reduce((s, i) => s + i.quantidade * (unitarioDoItem(p, i) || 0), 0);
 
   const mudarCot = (id: string, mud: Partial<CotacaoPedido>) => setP((x) => ({ ...x, cotacoes: x.cotacoes.map((c) => (c.id === id ? { ...c, ...mud } : c)) }));
 
@@ -135,25 +137,25 @@ export const FormPedido: React.FC<{
       rodape={
         <>
           <button type="button" onClick={fechar} className="btn btn-secundario">
-            Cancelar
+            <X /> Cancelar
           </button>
           {simples ? (
             <button type="button" disabled={salvando} onClick={() => salvar(true)} className="btn btn-primario">
-              {salvando ? 'Enviando…' : 'Enviar pedido'}
+              <Send /> {salvando ? 'Enviando…' : 'Enviar pedido'}
             </button>
           ) : (
             <>
               <button type="button" disabled={salvando} onClick={() => salvar(false)} className="btn btn-secundario">
-                {p.status === 'rascunho' || !p.codigo ? 'Salvar rascunho' : 'Salvar'}
+                <Save /> {p.status === 'rascunho' || !p.codigo ? 'Salvar rascunho' : 'Salvar'}
               </button>
               {(p.status === 'rascunho' || p.status === 'recusado') && (
                 <button type="button" disabled={salvando} onClick={() => salvar(true)} className="btn btn-primario">
-                  {salvando ? 'Salvando…' : 'Salvar e enviar para cotação'}
+                  <Send /> {salvando ? 'Salvando…' : 'Salvar e enviar para cotação'}
                 </button>
               )}
               {p.status === 'aguardando' && (
                 <button type="button" disabled={salvando} onClick={() => salvar(false)} className="btn btn-primario">
-                  {salvando ? 'Salvando…' : 'Salvar'}
+                  <Save /> {salvando ? 'Salvando…' : 'Salvar'}
                 </button>
               )}
             </>
@@ -253,7 +255,7 @@ export const FormPedido: React.FC<{
           <section className="cartao space-y-3 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <TituloSecao icone={Wallet} cor={COR_ASSUNTO.gasto}>Cotações do pedido inteiro (formato antigo)</TituloSecao>
-              <p className="texto-aux">Cole o link do produto (ou use «Sem link») para incluir uma opção de preço; recomendar uma é opcional.</p>
+              <p className="texto-aux">Cole o link do produto (ou use «Adicionar opção sem link») para incluir uma opção de preço; recomendar uma é opcional.</p>
             </div>
             {p.cotacoes.filter((c) => !c.itemId).map((c, n) => (
               <div key={c.id} className={`space-y-2 rounded-lg border p-3 ${c.vencedora ? 'border-emerald-300 bg-emerald-50/50' : 'border-slate-200'}`}>
@@ -282,8 +284,8 @@ export const FormPedido: React.FC<{
                     <input id={id(`cvalid-${n}`)} type="date" value={c.validade || ''} onChange={(e) => mudarCot(c.id, { validade: e.target.value || undefined })} className="campo campo-sm" />
                   </div>
                   <div className="flex items-end gap-1">
-                    <button type="button" onClick={() => setP({ ...p, cotacoes: p.cotacoes.filter((x) => x.id !== c.id) })} aria-label={`Remover a cotação ${n + 1}`} title="Remover cotação" className="btn-icone btn-icone-perigo">
-                      <Trash2 />
+                    <button type="button" onClick={() => setP({ ...p, cotacoes: p.cotacoes.filter((x) => x.id !== c.id) })} aria-label={`Remover a cotação ${n + 1}`} title="Remover cotação" className="btn btn-sm btn-perigo">
+                      <Trash2 /> Remover cotação
                     </button>
                   </div>
                 </div>

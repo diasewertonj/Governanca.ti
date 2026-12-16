@@ -12,6 +12,9 @@ import {
   esperaPorMim,
   vezDoPedido,
   itensSemEscolha,
+  quemEhAvisado,
+  recebimentoCompleto,
+  totalDaCompra,
 } from './compras.ts';
 import { listarVencimentos, valorPatrimonio } from './financeiro.ts';
 
@@ -212,5 +215,30 @@ describe('Fase 11 · Precisa de atenção', () => {
     const v = listarVencimentos({ ...base, alertasOrcamento: [{ id: 'orc-x', nivel: 'estourado', titulo: 'Hardware · TI', detalhe: '105%' }] }, 30);
     expect(v[0].tipo).toBe('orcamento');
     expect(v[0].detalhe).toContain('Acima do orçamento');
+  });
+});
+
+describe('Fluxo de compra (16/12)', () => {
+  it('devolvido para ajuste: a vez volta para quem cota, mesmo com a cotação pronta', () => {
+    const pronta = pedido({ status: 'em_cotacao', cotacoes: [{ id: 'o1', itemId: 'i1', fornecedorId: '', valor: 10, vencedora: true }] });
+    expect(vezDoPedido(pronta)).toBe('aprovacao');
+    expect(vezDoPedido({ ...pronta, cotacaoReaberta: true })).toBe('ti_cotacao');
+    expect(vezDoPedido({ ...pronta, cotacaoReaberta: true, tipoPedido: 'outros' })).toBe('compras_cotacao');
+    expect(esperaPorMim({ ...pronta, cotacaoReaberta: true }, 'ti_suporte')).toBe(true);
+    expect(esperaPorMim({ ...pronta, cotacaoReaberta: true }, 'compras')).toBe(false);
+  });
+  it('total da compra soma frete e tira o desconto', () => {
+    expect(totalDaCompra(99.8, 20, 9.8)).toBe(110);
+    expect(totalDaCompra(100)).toBe(100);
+  });
+  it('recebimento completo só quando tudo chegou', () => {
+    const itens = [{ quantidade: 2, quantidadeRecebida: 1 }, { quantidade: 1, quantidadeRecebida: 1 }] as PedidoCompra['itens'];
+    expect(recebimentoCompleto({ itens })).toBe(false);
+    expect(recebimentoCompleto({ itens: itens.map((i) => ({ ...i, quantidadeRecebida: i.quantidade })) })).toBe(true);
+  });
+  it('quem é avisado por etapa, com o gestor nomeado', () => {
+    const p = pedido({ status: 'em_cotacao', gestorId: 'g1', gestorNome: 'Maria Gestora', cotacoes: [{ id: 'o1', itemId: 'i1', fornecedorId: '', valor: 10, vencedora: true }] });
+    expect(quemEhAvisado(p)).toContain('Maria Gestora');
+    expect(quemEhAvisado(pedido({ status: 'comprado' }))).toContain('T.I.');
   });
 });
