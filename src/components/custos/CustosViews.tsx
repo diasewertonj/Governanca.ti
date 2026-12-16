@@ -1,34 +1,24 @@
 /**
- * Seção 42 · Custos da T.I.: Visão geral (modelo A), Projeção do ano atual e do seguinte
- * (modelo B, com simulador) e Valor do inventário (modelo A, agrupando por tipo, setor ou
- * unidade). Tudo lê do mesmo livro (useGestao) e das regras de utils/custosTi.
+ * Seção 42 · Custos da T.I.: Projeção do ano atual e do seguinte (com simulador) e
+ * Imobilizado e inventário (agrupando por tipo, setor ou unidade). A antiga Saúde
+ * financeira virou a Visão financeira (VisaoFinanceiraView), que também resume o
+ * planejamento. Tudo lê do mesmo livro (useGestao) e das regras de utils/custosTi.
  */
 import React, { useMemo, useState } from 'react';
-import { AlertTriangle, CalendarRange, Download, FileSpreadsheet, FileText, Sparkles } from 'lucide-react';
-import { GastoMensal, MedidorOrcamento, RoscaCategorias } from '../gestao/graficos.tsx';
-import { JanelaGastos } from '../gestao/JanelaGastos.tsx';
+import { Building2, CalendarRange, Download, FileSpreadsheet, FileText, Laptop, Layers, MapPin, PackageCheck, PackageX, SlidersHorizontal, Sparkles, TrendingUp } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import { CampoMoeda } from '../ui/Campos.tsx';
 import { useCompras } from '../../context/ComprasContext.tsx';
-import type { CategoriaDespesa, Orcamento } from '../../types/index.ts';
-import { ROTULO_CATEGORIA, baixarExcel, brl, brlOuTraco, paraExcelAbas } from '../../utils/financeiro.ts';
-import { diasAte, formatDate } from '../../utils/formatters.ts';
-import { DIAS_ALERTA_CONTRATO, nomeContrato, situacaoContrato } from '../../utils/contratos.ts';
+import type { Orcamento } from '../../types/index.ts';
+import { baixarExcel, brl, brlOuTraco, paraExcelAbas } from '../../utils/financeiro.ts';
+import { formatDate } from '../../utils/formatters.ts';
 import { ROTULO_GRUPO_DEPRECIACAO } from '../../utils/patrimonio.ts';
 import { ROTULO_MOTIVO_BAIXA } from '../../utils/cicloVida.ts';
-import { distribuirMensal } from '../../utils/compras.ts';
-import { LIMITE_CAPITALIZACAO_PADRAO, type Lancamento } from '../../utils/gestaoFinanceira.ts';
-import {
-  custoMedioPorPessoa,
-  dadosFaltando,
-  fechamentoDoAno,
-  projecaoAnoSeguinte,
-  reposicoesNoPeriodo,
-  valorDoInventario,
-  type GrupoValor,
-} from '../../utils/custosTi.ts';
+import { DEFINICOES_CUSTO_PESSOA, LIMITE_CAPITALIZACAO_PADRAO, linhasGeradasDaProjecao, type Lancamento } from '../../utils/gestaoFinanceira.ts';
+import { custoMedioPorPessoa, projecaoAnoSeguinte, valorDoInventario, type GrupoValor } from '../../utils/custosTi.ts';
 import { useGestao } from '../gestao/useGestao.ts';
 import { LinkFicha, Numero, pct } from '../gestao/pecas.tsx';
+export { VisaoFinanceiraView, VisaoFinanceiraView as VisaoGeralCustosView } from './VisaoFinanceiraView.tsx';
 import { confirmar } from '../ui/dialogo.tsx';
 import { Janela } from '../ui/Janela.tsx';
 import { CabecalhoTela, Vazio } from '../ui/Tela.tsx';
@@ -36,133 +26,6 @@ import { CabecalhoTela, Vazio } from '../ui/Tela.tsx';
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const rotuloMes = (aaaamm: string) => `${MESES[Number(aaaamm.slice(5, 7)) - 1]}/${aaaamm.slice(2, 4)}`;
 const ANO_ATUAL = new Date().getFullYear();
-const mesIso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-const DIAS_RENOVACAO = 60;
-
-// -----------------------------------------------------------------------------
-// Visão geral
-// -----------------------------------------------------------------------------
-export const VisaoGeralCustosView: React.FC<{ onNavigate: (v: string) => void }> = ({ onNavigate }) => {
-  const { faturas, contratos, licenses, assets } = useApp();
-  const g = useGestao(ANO_ATUAL);
-  const mes = new Date().getMonth();
-  const usados = g.lancamentos.filter((l) => l.situacao !== 'comprometido');
-  const doAno = usados.reduce((s, l) => s + l.valor, 0);
-  const doMes = usados.filter((l) => l.mes === mes).reduce((s, l) => s + l.valor, 0);
-  const comprometido = g.lancamentos.filter((l) => l.situacao === 'comprometido').reduce((s, l) => s + l.valor, 0);
-  const orcado = g.orcamentoDoAno.reduce((s, o) => s + o.valorAnual, 0);
-  const pctUsado = orcado > 0 ? (doAno + comprometido) / orcado : undefined;
-  const porPessoa = g.colaboradoresAtivos > 0 ? doAno / g.colaboradoresAtivos : undefined;
-  const [recorte, setRecorte] = useState<{ titulo: string; lancamentos: Lancamento[] }>();
-  const porMes = MESES.map((_, i) => usados.filter((l) => l.mes === i).reduce((s, l) => s + l.valor, 0));
-  const porCategoria = (Object.keys(ROTULO_CATEGORIA) as CategoriaDespesa[]).map((c) => ({
-    chave: c,
-    rotulo: ROTULO_CATEGORIA[c],
-    valor: usados.filter((l) => l.categoria === c).reduce((s, l) => s + l.valor, 0),
-  }));
-  const faltando = useMemo(() => dadosFaltando({ ativos: assets, gastos: faturas }), [assets, faturas]);
-
-  // Vencimentos e renovações: contratos na janela de alerta e licenças que renovam em 60 dias
-  const proximos = useMemo(() => {
-    const ct = contratos
-      .filter((c) => situacaoContrato(c).situacao === 'vencendo')
-      .map((c) => ({ chave: `c-${c.id}`, nome: nomeContrato(c), data: c.fim || '', tipo: 'Contrato vence', ficha: { tipo: 'contrato' as const, id: c.id } }));
-    const lic = licenses
-      .filter((l) => l.status !== 'inativa' && l.dataRenovacao && diasAte(l.dataRenovacao) >= 0 && diasAte(l.dataRenovacao) <= DIAS_RENOVACAO)
-      .map((l) => ({ chave: `l-${l.id}`, nome: l.nome, data: l.dataRenovacao, tipo: 'Licença renova', ficha: { tipo: 'software' as const, id: l.id } }));
-    return [...ct, ...lic].sort((a, b) => a.data.localeCompare(b.data)).slice(0, 10);
-  }, [contratos, licenses]);
-  const trocas = useMemo(() => {
-    const hoje = new Date();
-    return reposicoesNoPeriodo(assets, mesIso(hoje), mesIso(new Date(hoje.getFullYear(), hoje.getMonth() + 3, 1)), g.vida, g.premissas.reposicao).slice(0, 8);
-  }, [assets, g.vida, g.premissas.reposicao]);
-
-  return (
-    <div className="space-y-4">
-      <CabecalhoTela titulo="Saúde financeira" subtitulo={`Quanto a T.I. custa em ${ANO_ATUAL} · gasto = realizado + previsto já lançado · cada número abre a lista`} />
-      <div className="grade-numeros">
-        <Numero rotulo={`Gasto em ${MESES[mes]}`} valor={brl(doMes)} detalhe="ver gastos e notas fiscais" onAbrir={() => onNavigate('financeiro')} />
-        <Numero rotulo={`Gasto em ${ANO_ATUAL}`} valor={brl(doAno)} detalhe={`${brl(comprometido)} comprometido em pedidos`} onAbrir={() => onNavigate('orcamento')} />
-        <Numero rotulo="Custo por pessoa no ano" valor={porPessoa !== undefined ? brl(porPessoa) : 'Sem colaboradores'} detalhe={`${g.colaboradoresAtivos} colaboradores ativos`} onAbrir={() => onNavigate('relatorios#pessoas')} />
-        <Numero
-          rotulo="Orçamento usado"
-          valor={pct(pctUsado)}
-          detalhe={
-            <>
-              <span className="block">{orcado ? `de ${brl(orcado)}, com o comprometido` : 'sem orçamento no ano'}</span>
-              <span className="mt-1.5 block"><MedidorOrcamento usado={pctUsado} /></span>
-            </>
-          }
-          tom={pctUsado !== undefined && pctUsado >= 1 ? 'problema' : pctUsado !== undefined && pctUsado >= 0.9 ? 'atencao' : undefined}
-          onAbrir={() => onNavigate('orcamento')}
-        />
-      </div>
-
-      <div className="grid items-stretch grid-cols-1 xl:grid-cols-5 gap-3">
-        <div className="cartao p-4 space-y-2 xl:col-span-3">
-          <h3 className="secao-titulo">Gasto mês a mês em {ANO_ATUAL}</h3>
-          <GastoMensal valores={porMes} orcadoMes={orcado ? orcado / 12 : undefined} mesAtual={mes} onAbrir={(m) => setRecorte({ titulo: `Gastos de ${MESES[m]}/${String(ANO_ATUAL).slice(2)}`,lancamentos: usados.filter((l) => l.mes === m) })} />
-        </div>
-        <div className="cartao p-4 space-y-2 xl:col-span-2">
-          <h3 className="secao-titulo">Para onde vai o dinheiro</h3>
-          <RoscaCategorias fatias={porCategoria} onAbrir={(chaves, rotulo) => setRecorte({ titulo: `${rotulo} em ${ANO_ATUAL}`,lancamentos: usados.filter((l) => chaves.includes(l.categoria)) })} />
-        </div>
-      </div>
-
-      {(faltando.semValorCompra > 0 || faltando.comprasSemNota > 0) && (
-        <div className="flex flex-wrap gap-2" role="status">
-          {faltando.semValorCompra > 0 && (
-            <button type="button" onClick={() => onNavigate('assets')} className="selo selo-atencao">
-              <AlertTriangle aria-hidden="true" /> {faltando.semValorCompra} equipamento(s) sem valor de compra
-            </button>
-          )}
-          {faltando.comprasSemNota > 0 && (
-            <button type="button" onClick={() => onNavigate('financeiro')} className="selo selo-atencao">
-              <AlertTriangle aria-hidden="true" /> {faltando.comprasSemNota} compra(s) sem nota
-            </button>
-          )}
-        </div>
-      )}
-
-      <div className="grid items-start grid-cols-1 xl:grid-cols-2 gap-3">
-        <div className="cartao p-3 space-y-2">
-          <h3 className="secao-titulo">Vencimentos e renovações ({DIAS_ALERTA_CONTRATO} dias)</h3>
-          {proximos.length === 0 ? (
-            <p className="texto-aux">Nenhum contrato vence e nenhuma licença renova nos próximos {DIAS_RENOVACAO} dias.</p>
-          ) : (
-            <ul className="space-y-1">
-              {proximos.map((p) => (
-                <li key={p.chave} className="flex justify-between gap-2">
-                  <span className="min-w-0 truncate">
-                    <LinkFicha ficha={p.ficha}>{p.nome}</LinkFicha> <span className="texto-aux">· {p.tipo}</span>
-                  </span>
-                  <span className="num text-slate-600">{formatDate(p.data)} ({diasAte(p.data)} dias)</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-        <div className="cartao p-3 space-y-2">
-          <h3 className="secao-titulo">Trocas previstas nos próximos 3 meses</h3>
-          {trocas.length === 0 ? (
-            <p className="texto-aux">Nenhum equipamento chega ao tempo de troca nos próximos 3 meses.</p>
-          ) : (
-            <ul className="space-y-1">
-              {trocas.map((r) => (
-                <li key={r.ativoId} className="flex justify-between gap-2">
-                  <LinkFicha ficha={{ tipo: 'ativo', id: r.ativoId }}>{r.nome}</LinkFicha>
-                  <span className="num">{rotuloMes(r.mes)} · {brl(r.valor)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-          <button type="button" onClick={() => onNavigate('projecao')} className="link">Ver a projeção</button>
-        </div>
-      </div>
-      {recorte && <JanelaGastos titulo={recorte.titulo} lancamentos={recorte.lancamentos} ano={ANO_ATUAL} onFechar={() => setRecorte(undefined)} />}
-    </div>
-  );
-};
 
 // -----------------------------------------------------------------------------
 // Projeção: ano atual (fechamento estimado) e ano seguinte (simulador)
@@ -182,19 +45,9 @@ export const ProjecaoCustosView: React.FC<{ abas?: React.ReactNode }> = ({ abas 
   const [aviso, setAviso] = useState('');
   const [mesAberto, setMesAberto] = useState<string | null>(null);
 
-  // Ano atual
-  const soma = (s: 'realizado' | 'a_pagar' | 'comprometido') => g.lancamentos.filter((l) => l.situacao === s).reduce((t, l) => t + l.valor, 0);
-  const recorrenteQueFalta = g.linhasGestao.reduce((s, l) => s + Math.max(0, l.projecaoDezembro - (l.realizado + l.aPagar + l.comprometido)), 0);
-  const hoje = new Date();
-  const trocasAteDez = reposicoesNoPeriodo(assets, mesIso(new Date(hoje.getFullYear(), hoje.getMonth() + 1, 1)), `${ANO_ATUAL}-12`, g.vida, g.premissas.reposicao);
-  const atual = fechamentoDoAno({
-    realizado: soma('realizado'),
-    previstoLancado: soma('a_pagar'),
-    comprometido: soma('comprometido'),
-    recorrenteQueFalta,
-    reposicoesQueFaltam: trocasAteDez.reduce((s, r) => s + r.valor, 0),
-    orcado: g.orcamentoDoAno.reduce((s, o) => s + o.valorAnual, 0),
-  });
+  // Ano atual: o fechamento estimado único do useGestao (o mesmo da Visão
+  // financeira e do Orçamento; recorrente que falta + trocas, sem dupla contagem)
+  const atual = g.fechamento;
   const base = Math.max(atual.fechamento, atual.orcado, 1);
 
   // Ano seguinte: avulsos = gastos sem contrato, licença ou linha e que não são equipamento
@@ -220,43 +73,44 @@ export const ProjecaoCustosView: React.FC<{ abas?: React.ReactNode }> = ({ abas 
   const maior = Math.max(1, ...seguinte.meses.map((m) => m.total));
 
   const gerarOrcamento = async () => {
-    const porCategoria = new Map<CategoriaDespesa, number>();
-    const fator = 1 + reajuste / 100;
-    g.recorrentesProj.forEach((r) => porCategoria.set(r.categoria, (porCategoria.get(r.categoria) || 0) + r.mensal * fator * 12));
+    // Linhas da simulação pela conta única (linhasGeradasDaProjecao): recorrentes
+    // mês a mês respeitando o fim da vigência, trocas no mês da troca, novas
+    // pessoas e avulsos espalhados por 12 — a soma bate com o total simulado.
+    const geradas = linhasGeradasDaProjecao({
+      ano: proximo,
+      recorrentes: g.recorrentesProj,
+      reajustePct: reajuste,
+      trocas: seguinte.itensReposicao,
+      novasPessoas: seguinte.novasPessoas,
+      avulsos: seguinte.avulsos,
+    });
     const existentes = orcamentos.filter((o) => o.ano === proximo && !o.area.trim());
     const ok = await confirmar({
       titulo: `Gerar o orçamento de ${proximo} a partir da projeção`,
-      mensagem: `Cria as linhas gerais (sem setor): uma por categoria recorrente, uma de equipamentos (${brl(seguinte.reposicoes + seguinte.novasPessoas)}) e uma de outros gastos (${brl(seguinte.avulsos)}).${existentes.length ? ` As ${existentes.length} linha(s) gerais que ${proximo} já tem nessas categorias são substituídas.` : ''}`,
+      mensagem: `Cria as linhas gerais (sem setor), uma por categoria, somando ${brl(seguinte.total)} — o total simulado, com os meses de cada linha.${existentes.length ? ` As ${existentes.length} linha(s) gerais que ${proximo} já tem nessas categorias são substituídas.` : ''}`,
       confirmar: 'Gerar orçamento',
       cancelar: 'Voltar',
     });
     if (!ok) return;
-    const linha = (categoria: CategoriaDespesa, natureza: 'capex' | 'opex', valor: number): Orcamento => {
-      const anual = Math.round(valor * 100) / 100;
-      return {
-        id: existentes.find((o) => o.categoria === categoria)?.id || `orc-${crypto.randomUUID()}`,
-        ano: proximo,
-        categoria,
-        area: '',
-        valorAnual: anual,
-        meses: distribuirMensal(anual),
-        natureza,
-        origem: 'projecao',
-        observacoes: `Gerado da projeção em ${formatDate(new Date().toISOString())} (reajuste ${reajuste}%)`,
-      };
-    };
-    const linhas: Orcamento[] = [...porCategoria.entries()].filter(([cat]) => cat !== 'hardware' && cat !== 'outros').map(([cat, v]) => linha(cat, 'opex', v));
-    linhas.push(linha('hardware', 'capex', seguinte.reposicoes + seguinte.novasPessoas + (porCategoria.get('hardware') || 0)));
-    linhas.push(linha('outros', 'opex', seguinte.avulsos + (porCategoria.get('outros') || 0)));
-    const validas = linhas.filter((l) => l.valorAnual > 0);
+    const validas: Orcamento[] = geradas.map((l) => ({
+      id: existentes.find((o) => o.categoria === l.categoria)?.id || `orc-${crypto.randomUUID()}`,
+      ano: proximo,
+      categoria: l.categoria,
+      area: '',
+      valorAnual: l.valorAnual,
+      meses: l.meses,
+      natureza: l.natureza,
+      origem: 'projecao',
+      observacoes: `Gerado da projeção em ${formatDate(new Date().toISOString())} (reajuste ${reajuste}%)`,
+    }));
     const falha = await salvarOrcamentos(validas);
-    setAviso(falha ? `Não foi possível gerar: ${falha}` : `Orçamento de ${proximo} gerado (${validas.length} linhas). Ajuste na aba Orçamento.`);
+    setAviso(falha ? `Não foi possível gerar: ${falha}` : `Orçamento de ${proximo} gerado (${validas.length} linhas). Ajuste no Orçamento detalhado.`);
   };
 
   return (
     <div className="space-y-3">
       <CabecalhoTela
-        titulo="Planejamento"
+        titulo="Projeção"
         subtitulo="Fechamento estimado do ano e o próximo ano, com o reajuste e as contratações que você simular · sem índices externos"
         abas={abas}
         acoes={isAdmin ? <button type="button" onClick={gerarOrcamento} className="btn btn-primario"><Sparkles /> Gerar orçamento de {proximo}</button> : undefined}
@@ -264,7 +118,7 @@ export const ProjecaoCustosView: React.FC<{ abas?: React.ReactNode }> = ({ abas 
       {aviso && <p className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-slate-700" role="status">{aviso}</p>}
 
       <section className="cartao p-3 space-y-2" aria-label={`Ano atual, ${ANO_ATUAL}`}>
-        <h3 className="secao-titulo">{ANO_ATUAL} · fechamento estimado {brl(atual.fechamento)}</h3>
+        <h3 className="secao-titulo flex items-center gap-1.5"><TrendingUp className="ico-sm" aria-hidden="true" /> {ANO_ATUAL} · fechamento estimado {brl(atual.fechamento)}</h3>
         <div className="flex h-3 rounded-full overflow-hidden bg-slate-100" aria-hidden="true">
           <span className="block h-full bg-blue-700" style={{ width: `${(atual.realizado / base) * 100}%` }} />
           <span className="block h-full bg-blue-300" style={{ width: `${(atual.falta / base) * 100}%` }} />
@@ -274,9 +128,9 @@ export const ProjecaoCustosView: React.FC<{ abas?: React.ReactNode }> = ({ abas 
           <Numero
             rotulo="Falta até dezembro"
             valor={brl(atual.falta)}
-            detalhe={`recorrentes ${brl(atual.recorrenteQueFalta + atual.previstoLancado)} · trocas ${brl(atual.reposicoesQueFaltam)} · pedidos ${brl(atual.comprometido)}`}
+            detalhe={`recorrentes ${brl(atual.recorrenteQueFalta + atual.previstoLancado)} · trocas ${brl(atual.trocasQueFaltam)} · pedidos ${brl(atual.comprometido)}`}
           />
-          <Numero rotulo="Orçamento do ano" valor={atual.orcado ? brl(atual.orcado) : 'Sem orçamento'} detalhe={atual.orcado ? `${pct(atual.pctOrcamento)} com o fechamento estimado` : 'cadastre na aba Orçamento'} />
+          <Numero rotulo="Orçamento do ano" valor={atual.orcado ? brl(atual.orcado) : 'Sem orçamento'} detalhe={atual.orcado ? `${pct(atual.pctFechamento)} com o fechamento estimado` : 'cadastre no Orçamento detalhado'} />
           <Numero
             rotulo={atual.diferenca < 0 ? 'Acima do orçamento' : 'Sobra estimada'}
             valor={atual.orcado ? brl(Math.abs(atual.diferenca)) : 'Sem orçamento'}
@@ -288,14 +142,14 @@ export const ProjecaoCustosView: React.FC<{ abas?: React.ReactNode }> = ({ abas 
       <section className="grid items-start grid-cols-1 lg:grid-cols-[minmax(0,1fr)_16rem] gap-3" aria-label={`Ano seguinte, ${proximo}`}>
         <div className="cartao p-3 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="secao-titulo">{proximo} · mês a mês</h3>
+            <h3 className="secao-titulo flex items-center gap-1.5"><CalendarRange className="ico-sm" aria-hidden="true" /> {proximo} · mês a mês</h3>
             <span className="texto-aux">
               <span className="inline-block w-2.5 h-2.5 bg-emerald-600 rounded-sm align-middle" /> Investimento{' '}
               <span className="inline-block w-2.5 h-2.5 bg-blue-600 rounded-sm align-middle ml-2" /> Recorrente{' '}
               <span className="inline-block w-2.5 h-2.5 bg-slate-400 rounded-sm align-middle ml-2" /> Avulsos
             </span>
           </div>
-          <div className="flex items-end gap-1 h-32" role="img" aria-label={`Gasto previsto por mês em ${proximo}`}>
+          <div className="flex items-end gap-1 h-32" role="img" aria-label={`Gasto estimado por mês em ${proximo}`}>
             {seguinte.meses.map((m) => (
               <button
                 key={m.mes}
@@ -346,7 +200,7 @@ export const ProjecaoCustosView: React.FC<{ abas?: React.ReactNode }> = ({ abas 
           </div>
         </div>
         <aside className="cartao p-3 space-y-3" aria-label="Simulação">
-          <h3 className="secao-titulo">Simulação de {proximo}</h3>
+          <h3 className="secao-titulo flex items-center gap-1.5"><SlidersHorizontal className="ico-sm" aria-hidden="true" /> Simulação de {proximo}</h3>
           <label className="block space-y-1">
             <span className="flex justify-between"><span>Reajuste estimado</span><span className="num font-semibold">{reajuste}%</span></span>
             <input type="range" min={0} max={20} step={0.5} value={reajuste} onChange={(e) => setReajuste(Number(e.target.value))} className="w-full" />
@@ -357,7 +211,7 @@ export const ProjecaoCustosView: React.FC<{ abas?: React.ReactNode }> = ({ abas 
             <input type="number" min={0} step={1} value={contratacoes} onChange={(e) => setContratacoes(Math.max(0, Math.round(Number(e.target.value) || 0)))} className="campo campo-sm w-full" />
           </label>
           <label className="block space-y-1">
-            <span>Custo para equipar uma pessoa</span>
+            <span>{DEFINICOES_CUSTO_PESSOA.equiparPessoa.rotulo}</span>
             <CampoMoeda valor={custoPessoa ?? sugestaoPessoa} onMudar={(v) => setCustoPessoa(Math.max(0, v ?? 0))} className="campo campo-sm w-full" />
             <span className="texto-aux">Média de hoje: {brl(sugestaoPessoa)} por pessoa com equipamento</span>
           </label>
@@ -392,7 +246,7 @@ const JanelaMes: React.FC<{ mes: string; projecao: ReturnType<typeof projecaoAno
         <p className="flex justify-between"><span>Custo recorrente (contratos, softwares e linhas, com reajuste)</span><span className="num">{brl(m.recorrente)}</span></p>
         <p className="flex justify-between"><span>Avulsos (média mensal dos últimos 12 meses)</span><span className="num">{brl(m.avulsos)}</span></p>
         <section className="space-y-1">
-          <h3 className="secao-titulo flex justify-between"><span>Investimento</span><span className="num">{brl(m.investimento)}</span></h3>
+          <h3 className="secao-titulo flex items-center justify-between"><span className="flex items-center gap-1.5"><Laptop className="ico-sm" aria-hidden="true" /> Investimento</span><span className="num">{brl(m.investimento)}</span></h3>
           {trocas.length === 0 ? (
             <p className="texto-aux">Nenhum equipamento chega ao tempo de troca neste mês.</p>
           ) : (
@@ -445,12 +299,12 @@ export const ValorInventarioView: React.FC<{ abas?: React.ReactNode }> = ({ abas
     { nome: 'Baixados', cabecalho: ['Patrimônio', 'Equipamento', 'Data', 'Motivo', 'Valor de compra'], linhas: v.baixados.map((b) => [b.tag, b.nome, formatDate(b.data), ROTULO_MOTIVO_BAIXA[b.motivo], b.valor]) },
   ];
   const excel = () => baixarExcel(`valor-do-inventario-${ano}.xls`, paraExcelAbas(abas()));
-  const pdf = () => imprimirInventario(`Valor do inventário ${ano}`, settings.nomeFantasia || settings.razaoSocial || '', abas());
+  const pdf = () => imprimirInventario(`Imobilizado e inventário ${ano}`, settings.nomeFantasia || settings.razaoSocial || '', abas());
 
   return (
     <div className="space-y-3">
       <CabecalhoTela
-        titulo={abasTela ? 'Relatórios' : 'Valor do inventário'}
+        titulo="Imobilizado e inventário"
         abas={abasTela}
         subtitulo={`Quanto a T.I. tem investido em equipamentos e o que entrou e saiu em ${ano} · imobilizado a partir de ${brl(limite)} (limite da legislação do IR)`}
         acoes={
@@ -485,7 +339,7 @@ export const ValorInventarioView: React.FC<{ abas?: React.ReactNode }> = ({ abas
         <div className="flex gap-1 p-2" role="tablist" aria-label="Agrupar por">
           {(Object.keys(ROTULO_AGRUPAR) as Agrupar[]).map((k) => (
             <button key={k} type="button" role="tab" aria-selected={agrupar === k} onClick={() => setAgrupar(k)} className={`btn btn-sm ${agrupar === k ? 'btn-primario' : 'btn-secundario'}`}>
-              {ROTULO_AGRUPAR[k]}
+              {k === 'tipo' ? <Layers /> : k === 'setor' ? <MapPin /> : <Building2 />} {ROTULO_AGRUPAR[k]}
             </button>
           ))}
         </div>
@@ -517,7 +371,7 @@ export const ValorInventarioView: React.FC<{ abas?: React.ReactNode }> = ({ abas
 
       <div className="grid items-start grid-cols-1 xl:grid-cols-2 gap-3">
         <div className="cartao-tabela">
-          <h3 className="secao-titulo p-3 pb-0">Adquiridos em {ano}</h3>
+          <h3 className="secao-titulo flex items-center gap-1.5 p-3 pb-0"><PackageCheck className="ico-sm" aria-hidden="true" /> Adquiridos em {ano}</h3>
           {v.adquiridos.length === 0 ? (
             <p className="texto-aux p-3">Nenhum equipamento comprado em {ano}.</p>
           ) : (
@@ -546,7 +400,7 @@ export const ValorInventarioView: React.FC<{ abas?: React.ReactNode }> = ({ abas
           )}
         </div>
         <div className="cartao-tabela">
-          <h3 className="secao-titulo p-3 pb-0">Baixados em {ano}</h3>
+          <h3 className="secao-titulo flex items-center gap-1.5 p-3 pb-0"><PackageX className="ico-sm" aria-hidden="true" /> Baixados em {ano}</h3>
           {v.baixados.length === 0 ? (
             <p className="texto-aux p-3">Nenhuma baixa em {ano}.</p>
           ) : (

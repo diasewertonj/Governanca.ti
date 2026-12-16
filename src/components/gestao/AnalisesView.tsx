@@ -1,40 +1,29 @@
 // =============================================================================
-// Seção 23 · Análises cruzadas (só o admin): pessoas, desperdício, áreas,
-// fornecedores e equipamentos, com a mesma barra de filtros combinados.
+// Seção 23 · Análises cruzadas (só o admin): custo por pessoa, desperdício e custo
+// por setor, com a mesma barra de filtros combinados. Fornecedores e equipamentos
+// saíram daqui: o recorte de cada um vive na própria ficha (gastos do fornecedor,
+// linha do tempo do equipamento); as contas seguem em utils/analises.
 // Equipamento entra pelo valor de compra (sem depreciação).
 // =============================================================================
 import React, { useMemo, useState } from 'react';
-import { FileSpreadsheet, X } from 'lucide-react';
+import { Briefcase, FileSpreadsheet, KeyRound, Laptop, PhoneOff, Trash2, UserX, X, type LucideIcon } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import { useRecursos } from '../../context/RecursosContext.tsx';
-import { useCompras } from '../../context/ComprasContext.tsx';
 import type { CategoriaDespesa, Employee } from '../../types/index.ts';
 import { ehColaboradorDaEmpresa } from '../../types/index.ts';
 import { baixarExcel, brl, brlOuTraco, paraExcel, ROTULO_CATEGORIA } from '../../utils/financeiro.ts';
-import { formatDate } from '../../utils/formatters.ts';
-import {
-  areaDoEquipamento,
-  custoPorAreaPeloUso,
-  custoPorFornecedor,
-  custoPorPessoa,
-  desperdicio,
-  LIMITE_MANUTENCAO,
-  manutencaoPorModelo,
-  mediaPorCargo,
-  situacaoEquipamentos,
-} from '../../utils/analises.ts';
+import { DEFINICOES_CUSTO_PESSOA, SEM_SETOR, areaDoEquipamento, custoPorAreaPeloUso, custoPorPessoa, desperdicio, mediaPorCargo } from '../../utils/analises.ts';
+import { mediaMensalLicencasLinhas } from '../../utils/gestaoFinanceira.ts';
 import { useGestao } from './useGestao.ts';
 import { CabecalhoTela, Vazio } from '../ui/Tela.tsx';
-import { LinkFicha, Numero, pct } from './pecas.tsx';
+import { LinkFicha, Numero } from './pecas.tsx';
 
-export type AbaAnalise = 'pessoas' | 'desperdicio' | 'areas' | 'fornecedores' | 'equipamentos';
+export type AbaAnalise = 'pessoas' | 'desperdicio' | 'areas';
 export const ABAS_ANALISE: { id: AbaAnalise; rotulo: string }[] = [
   { id: 'pessoas', rotulo: 'Custo por pessoa' },
   { id: 'desperdicio', rotulo: 'Desperdício' },
-  // Seção 27: o custo oficial por área (rateio + departamento) está em Exportações; aqui é a estimativa pelo uso
-  { id: 'areas', rotulo: 'Custo por setor (estimativa pelo uso)' },
-  { id: 'fornecedores', rotulo: 'Fornecedores' },
-  { id: 'equipamentos', rotulo: 'Equipamentos' },
+  // Seção 27: o custo oficial por setor (rateio + departamento) está em Exportações; aqui é a estimativa pelo uso
+  { id: 'areas', rotulo: 'Custo por setor' },
 ];
 
 const ANO_ATUAL = new Date().getFullYear();
@@ -46,19 +35,15 @@ interface Filtros {
   area: string;
   cargo: string;
   situacao: Situacao;
-  fornecedor: string;
   categoria: '' | CategoriaDespesa;
-  soAlerta: boolean;
 }
-const INICIAIS: Filtros = { ano: ANO_ATUAL, area: '', cargo: '', situacao: 'nao_desligados', fornecedor: '', categoria: '', soAlerta: false };
+const INICIAIS: Filtros = { ano: ANO_ATUAL, area: '', cargo: '', situacao: 'nao_desligados', categoria: '' };
 
 /** Filtros que valem em cada análise */
 const USA: Record<AbaAnalise, (keyof Filtros)[]> = {
   pessoas: ['area', 'cargo', 'situacao'],
   desperdicio: ['area'],
   areas: ['ano', 'area', 'categoria'],
-  fornecedores: ['ano', 'fornecedor', 'categoria'],
-  equipamentos: ['area', 'fornecedor', 'soAlerta'],
 };
 
 /** Barra proporcional (visual rápido do peso de cada linha) */
@@ -69,10 +54,12 @@ const Barra: React.FC<{ valor: number; maior: number }> = ({ valor, maior }) => 
 );
 
 /** Bloco de uma lista de desperdício: título, total e itens */
-const Bloco: React.FC<{ titulo: string; valor: string; vazio: string; children: React.ReactNode; n: number }> = ({ titulo, valor, vazio, children, n }) => (
+const Bloco: React.FC<{ titulo: string; icone: LucideIcon; valor: string; vazio: string; children: React.ReactNode; n: number }> = ({ titulo, icone: Icone, valor, vazio, children, n }) => (
   <div className="cartao p-3 space-y-2">
     <div className="flex items-baseline justify-between gap-2">
-      <h3 className="secao-titulo">{titulo} ({n})</h3>
+      <h3 className="secao-titulo flex items-center gap-1.5">
+        <Icone className="ico-sm" aria-hidden="true" /> {titulo} ({n})
+      </h3>
       <span className="num font-semibold text-amber-800">{valor}</span>
     </div>
     {n === 0 ? <p className="texto-aux">{vazio}</p> : <ul className="space-y-1">{children}</ul>}
@@ -81,31 +68,18 @@ const Bloco: React.FC<{ titulo: string; valor: string; vazio: string; children: 
 
 
 export const AnalisesView: React.FC<{ aba: AbaAnalise; abas: React.ReactNode }> = ({ aba, abas }) => {
-  const { employees, assets, licenses, contratos, faturas, fornecedores, departments, settings } = useApp();
+  const { employees, assets, licenses, contratos, departments } = useApp();
   const { linhas } = useRecursos();
-  const { pedidos } = useCompras();
   const [f, setF] = useState<Filtros>(INICIAIS);
   const g = useGestao(f.ano);
   const muda = <K extends keyof Filtros>(k: K, v: Filtros[K]) => setF((x) => ({ ...x, [k]: v }));
   const usa = (k: keyof Filtros) => USA[aba].includes(k);
 
   const pessoasPorId = useMemo(() => new Map(employees.map((e) => [e.id, e])), [employees]);
-  const nomeArea = (id?: string) => departments.find((d) => d.id === id)?.nome || 'Sem setor';
-  const nomeForn = (id?: string) => fornecedores.find((x) => x.id === id)?.nome || 'Sem fornecedor';
+  const nomeArea = (id?: string) => departments.find((d) => d.id === id)?.nome || SEM_SETOR;
   const cargos = useMemo(() => [...new Set(employees.map((e) => e.cargo?.trim()).filter(Boolean))].sort(), [employees]);
 
   const lancs = useMemo(() => g.lancamentos.filter((l) => !f.categoria || l.categoria === f.categoria), [g.lancamentos, f.categoria]);
-  const fornecedorDaFatura = (id: string) => {
-    const fat = faturas.find((x) => x.id === id);
-    if (!fat) return '';
-    return (
-      fat.fornecedorId ||
-      (fat.pedidoId && pedidos.find((p) => p.id === fat.pedidoId)?.fornecedorId) ||
-      (fat.contratoId && contratos.find((c) => c.id === fat.contratoId)?.fornecedorId) ||
-      (fat.licencaId && licenses.find((l) => l.id === fat.licencaId)?.fornecedorId) ||
-      ''
-    );
-  };
 
   const passaPessoa = (p: Employee) =>
     (!f.area || p.setorId === f.area) &&
@@ -117,9 +91,7 @@ export const AnalisesView: React.FC<{ aba: AbaAnalise; abas: React.ReactNode }> 
   if (usa('area') && f.area) etiquetas.push({ rotulo: `Setor: ${nomeArea(f.area)}`, limpar: () => muda('area', '') });
   if (usa('cargo') && f.cargo) etiquetas.push({ rotulo: `Cargo: ${f.cargo}`, limpar: () => muda('cargo', '') });
   if (usa('situacao') && f.situacao !== INICIAIS.situacao) etiquetas.push({ rotulo: ROTULO_SITUACAO[f.situacao], limpar: () => muda('situacao', INICIAIS.situacao) });
-  if (usa('fornecedor') && f.fornecedor) etiquetas.push({ rotulo: `Fornecedor: ${nomeForn(f.fornecedor)}`, limpar: () => muda('fornecedor', '') });
   if (usa('categoria') && f.categoria) etiquetas.push({ rotulo: `Categoria: ${ROTULO_CATEGORIA[f.categoria]}`, limpar: () => muda('categoria', '') });
-  if (usa('soAlerta') && f.soAlerta) etiquetas.push({ rotulo: 'Só com alerta', limpar: () => muda('soAlerta', false) });
 
   // Cada análise devolve o conteúdo e o que vai para o Excel
   let conteudo: React.ReactNode = null;
@@ -146,7 +118,11 @@ export const AnalisesView: React.FC<{ aba: AbaAnalise; abas: React.ReactNode }> 
           <Numero rotulo="Pessoas" valor={String(linhasP.length)} />
           <Numero rotulo="Equipamentos com elas" valor={brl(totEq)} detalhe="valor de compra" />
           <Numero rotulo="Licenças e linhas por mês" valor={brl(totMes)} detalhe={`${brl(totMes * 12)} por ano`} />
-          <Numero rotulo="Média por pessoa" valor={linhasP.length ? brl(totMes / linhasP.length) : '—'} detalhe={linhasP.length ? `por mês · equipamentos ${brl(totEq / linhasP.length)}` : undefined} />
+          <Numero
+            rotulo={DEFINICOES_CUSTO_PESSOA.mensalLicencasLinhas.rotulo}
+            valor={mediaMensalLicencasLinhas(linhasP) !== undefined ? brl(mediaMensalLicencasLinhas(linhasP) as number) : '—'}
+            detalhe={linhasP.length ? `${DEFINICOES_CUSTO_PESSOA.mensalLicencasLinhas.descricao} · equipamentos ${brl(totEq / linhasP.length)} por pessoa` : undefined}
+          />
         </div>
         {semValorCompra > 0 && (
           <p className="texto-aux">
@@ -155,7 +131,7 @@ export const AnalisesView: React.FC<{ aba: AbaAnalise; abas: React.ReactNode }> 
         )}
         {cargosMedia.length > 0 && (
           <div className="cartao p-3 space-y-2">
-            <h3 className="secao-titulo">Quanto custa equipar cada cargo (média)</h3>
+            <h3 className="secao-titulo flex items-center gap-1.5"><Briefcase className="ico-sm" aria-hidden="true" /> Quanto custa equipar cada cargo (média)</h3>
             <ul className="grid gap-x-6 gap-y-1 sm:grid-cols-2 xl:grid-cols-3">
               {cargosMedia.slice(0, 12).map((c) => (
                 <li key={c.cargo} className="flex justify-between gap-2">
@@ -264,7 +240,7 @@ export const AnalisesView: React.FC<{ aba: AbaAnalise; abas: React.ReactNode }> 
           <Numero rotulo="Equipamentos em estoque" valor={String(d.emEstoque.length)} detalhe={`${brl(d.valorEmEstoque)} parados (compra)`} />
         </div>
         <div className="grid items-start grid-cols-1 xl:grid-cols-2 gap-3">
-          <Bloco titulo="Desligados que ainda têm recurso" valor={`${brl(d.mensal.desligados)}/mês`} vazio="Nenhum." n={d.desligados.length}>
+          <Bloco icone={UserX} titulo="Desligados que ainda têm recurso" valor={`${brl(d.mensal.desligados)}/mês`} vazio="Nenhum." n={d.desligados.length}>
             {d.desligados.map((c) => (
               <li key={c.pessoa.id} className="flex justify-between gap-2">
                 <span className="min-w-0">
@@ -277,7 +253,7 @@ export const AnalisesView: React.FC<{ aba: AbaAnalise; abas: React.ReactNode }> 
               </li>
             ))}
           </Bloco>
-          <Bloco titulo="Licenças com assento livre" valor={`${brl(d.mensal.assentosLivres)}/mês`} vazio="Nenhuma." n={d.assentosLivres.length}>
+          <Bloco icone={KeyRound} titulo="Licenças com assento livre" valor={`${brl(d.mensal.assentosLivres)}/mês`} vazio="Nenhuma." n={d.assentosLivres.length}>
             {d.assentosLivres.map((o) => (
               <li key={o.licenca.id} className="flex justify-between gap-2">
                 <span className="min-w-0">
@@ -287,7 +263,7 @@ export const AnalisesView: React.FC<{ aba: AbaAnalise; abas: React.ReactNode }> 
               </li>
             ))}
           </Bloco>
-          <Bloco titulo="Linhas ativas sem pessoa" valor={`${brl(d.mensal.linhasSemPessoa)}/mês`} vazio="Nenhuma." n={d.linhasSemPessoa.length}>
+          <Bloco icone={PhoneOff} titulo="Linhas ativas sem pessoa" valor={`${brl(d.mensal.linhasSemPessoa)}/mês`} vazio="Nenhuma." n={d.linhasSemPessoa.length}>
             {d.linhasSemPessoa.map((l) => (
               <li key={l.id} className="flex justify-between gap-2">
                 <span>{l.numero} {l.plano && <span className="texto-aux">{l.plano}</span>}</span>
@@ -295,7 +271,7 @@ export const AnalisesView: React.FC<{ aba: AbaAnalise; abas: React.ReactNode }> 
               </li>
             ))}
           </Bloco>
-          <Bloco titulo="Equipamentos em estoque" valor={brl(d.valorEmEstoque)} vazio="Nenhum." n={d.emEstoque.length}>
+          <Bloco icone={Laptop} titulo="Equipamentos em estoque" valor={brl(d.valorEmEstoque)} vazio="Nenhum." n={d.emEstoque.length}>
             {d.emEstoque.slice(0, 30).map((a) => (
               <li key={a.id} className="flex justify-between gap-2">
                 <LinkFicha className="" ficha={{ tipo: 'ativo', id: a.id }}>{a.tag} · {a.nome}</LinkFicha>
@@ -310,19 +286,19 @@ export const AnalisesView: React.FC<{ aba: AbaAnalise; abas: React.ReactNode }> 
   }
 
   if (aba === 'areas') {
-    subtitulo = `Pago + a pagar em ${f.ano}; licenças (e contratos que pagam licenças) vão para o setor de quem tem o assento`;
-    const linhasA = custoPorAreaPeloUso(lancs, { pessoas: employees, ativos: assets, licencas: licenses, contratos }).filter((a) => !f.area || a.area === f.area);
+    subtitulo = `Estimativa pelo uso: gasto (realizado + a pagar) em ${f.ano}, com licenças (e contratos que pagam licenças) no setor de quem tem o assento · o custo por setor oficial, com rateio, está em Exportações`;
+    const linhasA = custoPorAreaPeloUso(lancs, { pessoas: employees, ativos: assets, licencas: licenses, contratos, departamentos: departments }).filter((a) => !f.area || a.area === f.area);
     const maior = Math.max(0, ...linhasA.map((a) => a.despesas));
     const tot = linhasA.reduce((s, a) => s + a.despesas, 0);
     exportar = {
       nome: `custo-por-area-${f.ano}`,
-      cab: ['Setor', 'Despesas', 'Pelo uso de licenças', 'Pessoas', 'Por pessoa', 'Equipamentos (valor de compra)'],
-      linhas: linhasA.map((a) => [nomeArea(a.area), a.despesas, a.peloUso, a.pessoas, a.porPessoa, a.equipamentos]),
+      cab: ['Setor', 'Gasto (realizado + a pagar, estimativa pelo uso)', 'Pelo uso de licenças', 'Pessoas', 'Por pessoa', 'Equipamentos (valor de compra)'],
+      linhas: linhasA.map((a) => [a.areaNome, a.despesas, a.peloUso, a.pessoas, a.porPessoa, a.equipamentos]),
     };
     conteudo = (
       <>
         <div className="grade-numeros">
-          <Numero rotulo={`Despesas em ${f.ano}`} valor={brl(tot)} />
+          <Numero rotulo={`Gasto em ${f.ano} (estimativa)`} valor={brl(tot)} detalhe="realizado + a pagar, pelo uso" />
           <Numero rotulo="Rateado pelo uso de licenças" valor={brl(linhasA.reduce((s, a) => s + a.peloUso, 0))} />
           <Numero rotulo="Equipamentos dos setores" valor={brl(linhasA.reduce((s, a) => s + a.equipamentos, 0))} detalhe="valor de compra" />
         </div>
@@ -346,9 +322,9 @@ export const AnalisesView: React.FC<{ aba: AbaAnalise; abas: React.ReactNode }> 
                   <tr key={a.area || 'sem'}>
                     <td data-label="Setor">
                       {a.area ? (
-                        <button type="button" onClick={() => muda('area', a.area)} className="link text-left">{nomeArea(a.area)}</button>
+                        <button type="button" onClick={() => muda('area', a.area)} className="link text-left">{a.areaNome}</button>
                       ) : (
-                        'Sem setor'
+                        a.areaNome
                       )}
                       <Barra valor={a.despesas} maior={maior} />
                     </td>
@@ -361,142 +337,6 @@ export const AnalisesView: React.FC<{ aba: AbaAnalise; abas: React.ReactNode }> 
                 ))}
               </tbody>
             </table>
-          </div>
-        )}
-      </>
-    );
-  }
-
-  if (aba === 'fornecedores') {
-    subtitulo = `Faturas pagas e a pagar de ${f.ano} por fornecedor (contratos, licenças, compras e avulsas), com contratos e licenças ativos`;
-    const linhasF = custoPorFornecedor(lancs, fornecedorDaFatura, { contratos, licencas: licenses }).filter((x) => !f.fornecedor || x.fornecedorId === f.fornecedor);
-    const maior = Math.max(0, ...linhasF.map((x) => x.total));
-    const cats = (x: (typeof linhasF)[number]) =>
-      (Object.entries(x.porCategoria) as [CategoriaDespesa, number][]).sort((a, b) => b[1] - a[1]);
-    exportar = {
-      nome: `fornecedores-${f.ano}`,
-      cab: ['Fornecedor', 'Total', 'Pago', 'A pagar', 'Categorias', 'Contratos ativos', 'Licenças ativas'],
-      linhas: linhasF.map((x) => [nomeForn(x.fornecedorId), x.total, x.pago, x.aPagar, cats(x).map(([c, v]) => `${ROTULO_CATEGORIA[c]} ${brl(v)}`).join(' · '), x.contratos, x.licencas]),
-    };
-    conteudo = (
-      <>
-        <div className="grade-numeros">
-          <Numero rotulo={`Total em ${f.ano}`} valor={brl(linhasF.reduce((s, x) => s + x.total, 0))} />
-          <Numero rotulo="Fornecedores" valor={String(linhasF.filter((x) => x.fornecedorId).length)} />
-          <Numero rotulo="Os 5 maiores" valor={pct(linhasF.reduce((s, x) => s + x.total, 0) ? linhasF.slice(0, 5).reduce((s, x) => s + x.total, 0) / linhasF.reduce((s, x) => s + x.total, 0) : undefined)} detalhe="do total" />
-        </div>
-        {linhasF.length === 0 ? (
-          <Vazio>Nenhuma fatura em {f.ano} com esses filtros.</Vazio>
-        ) : (
-          <div className="cartao-tabela">
-            <table className="tabela tabela-cartoes">
-              <thead>
-                <tr>
-                  <th>Fornecedor</th>
-                  <th className="num">Total</th>
-                  <th className="num">Pago</th>
-                  <th className="num">A pagar</th>
-                  <th>Categorias</th>
-                  <th className="num">Contratos · licenças</th>
-                </tr>
-              </thead>
-              <tbody>
-                {linhasF.map((x) => (
-                  <tr key={x.fornecedorId || 'sem'}>
-                    <td data-label="Fornecedor">
-                      <LinkFicha className="" ficha={x.fornecedorId ? { tipo: 'fornecedor', id: x.fornecedorId } : undefined}>{nomeForn(x.fornecedorId)}</LinkFicha>
-                      <Barra valor={x.total} maior={maior} />
-                    </td>
-                    <td data-label="Total" className="num font-semibold">{brl(x.total)}</td>
-                    <td data-label="Pago" className="num">{brlOuTraco(x.pago)}</td>
-                    <td data-label="A pagar" className="num">{brlOuTraco(x.aPagar)}</td>
-                    <td data-label="Categorias" className="texto-aux">
-                      {cats(x).map(([c, v], i) => (
-                        <React.Fragment key={c}>
-                          {i > 0 && ' · '}
-                          <button type="button" onClick={() => muda('categoria', c)} className="link">{ROTULO_CATEGORIA[c]}</button> {brl(v)}
-                        </React.Fragment>
-                      ))}
-                    </td>
-                    <td data-label="Contratos · licenças" className="num">{x.contratos} · {x.licencas}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </>
-    );
-  }
-
-  if (aba === 'equipamentos') {
-    subtitulo = `Idade, fim da vida útil e manutenção (fora da garantia) comparada ao valor de compra; alerta a partir de ${Math.round(LIMITE_MANUTENCAO * 100)}% ou com a vida útil vencida`;
-    const todas = situacaoEquipamentos(
-      assets.filter((a) => (!f.area || areaDoEquipamento(a, pessoasPorId) === f.area) && (!f.fornecedor || a.fornecedorId === f.fornecedor)),
-      settings.vidaUtil
-    );
-    const linhasE = todas.filter((x) => !f.soAlerta || x.alerta).sort((a, b) => Number(!!b.alerta) - Number(!!a.alerta) || (b.pctDoValor || 0) - (a.pctDoValor || 0) || (a.fimVida || '9').localeCompare(b.fimVida || '9'));
-    const modelos = manutencaoPorModelo(todas);
-    exportar = {
-      nome: 'equipamentos-idade-manutencao',
-      cab: ['Tag', 'Equipamento', 'Modelo', 'Setor', 'Valor de compra', 'Compra', 'Idade (meses)', 'Fim da vida útil', 'Manutenções', 'Custo de manutenção', '% da compra', 'Alerta'],
-      linhas: linhasE.map((x) => [x.ativo.tag, x.ativo.nome, [x.ativo.marca, x.ativo.modelo].filter(Boolean).join(' '), nomeArea(areaDoEquipamento(x.ativo, pessoasPorId)), x.ativo.fiscal?.valorCompra || 0, x.ativo.fiscal?.dataAquisicao, x.idadeMeses, x.fimVida, x.manutencoes, x.custoManutencao, x.pctDoValor !== undefined ? Math.round(x.pctDoValor * 100) : undefined, x.alerta === 'manutencao' ? 'Manutenção alta' : x.alerta === 'vida' ? 'Vida útil vencida' : '']),
-    };
-    conteudo = (
-      <>
-        <div className="grade-numeros">
-          <Numero rotulo="Equipamentos" valor={String(todas.length)} detalhe={brl(todas.reduce((s, x) => s + (x.ativo.fiscal?.valorCompra || 0), 0))} />
-          <Numero rotulo="Vida útil vencida" valor={String(todas.filter((x) => x.alerta === 'vida').length)} tom={todas.some((x) => x.alerta === 'vida') ? 'atencao' : undefined} />
-          <Numero rotulo={`Manutenção ≥ ${Math.round(LIMITE_MANUTENCAO * 100)}% da compra`} valor={String(todas.filter((x) => x.alerta === 'manutencao').length)} tom={todas.some((x) => x.alerta === 'manutencao') ? 'atencao' : undefined} />
-          <Numero rotulo="Gasto com manutenção" valor={brl(todas.reduce((s, x) => s + x.custoManutencao, 0))} detalhe="fora da garantia, desde a compra" />
-        </div>
-        {modelos.length > 0 && (
-          <div className="cartao p-3 space-y-2">
-            <h3 className="secao-titulo">Modelos que mais vão para a manutenção</h3>
-            <ul className="grid gap-x-6 gap-y-1 sm:grid-cols-2 xl:grid-cols-3">
-              {modelos.slice(0, 9).map((m) => (
-                <li key={m.modelo} className="flex justify-between gap-2">
-                  <span className="truncate">{m.modelo}</span>
-                  <span className="num text-slate-700 whitespace-nowrap">{m.manutencoes} em {m.unidades} un. · {brl(m.custo)}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-        {linhasE.length === 0 ? (
-          <Vazio>Nenhum equipamento com esses filtros.</Vazio>
-        ) : (
-          <div className="cartao-tabela">
-            <table className="tabela tabela-cartoes">
-              <thead>
-                <tr>
-                  <th>Equipamento</th>
-                  <th>Setor</th>
-                  <th className="num">Compra</th>
-                  <th className="num">Idade</th>
-                  <th>Fim da vida útil</th>
-                  <th className="num">Manutenção</th>
-                  <th className="num">% da compra</th>
-                </tr>
-              </thead>
-              <tbody>
-                {linhasE.slice(0, 300).map((x) => (
-                  <tr key={x.ativo.id}>
-                    <td data-label="Equipamento">
-                      <LinkFicha className="" ficha={{ tipo: 'ativo', id: x.ativo.id }}>{x.ativo.tag} · {x.ativo.nome}</LinkFicha>
-                      {x.alerta && <span className="selo selo-atencao ml-2">{x.alerta === 'vida' ? 'Vida útil vencida' : 'Manutenção alta'}</span>}
-                    </td>
-                    <td data-label="Setor">{nomeArea(areaDoEquipamento(x.ativo, pessoasPorId))}</td>
-                    <td data-label="Compra" className="num">{brlOuTraco(x.ativo.fiscal?.valorCompra || 0)}</td>
-                    <td data-label="Idade" className="num">{x.idadeMeses !== undefined ? `${Math.floor(x.idadeMeses / 12)}a ${x.idadeMeses % 12}m` : '—'}</td>
-                    <td data-label="Fim da vida útil">{x.fimVida ? formatDate(x.fimVida) : '—'}</td>
-                    <td data-label="Manutenção" className="num">{x.manutencoes ? `${x.manutencoes} · ${brl(x.custoManutencao)}` : '—'}</td>
-                    <td data-label="% da compra" className="num">{pct(x.pctDoValor)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {linhasE.length > 300 && <p className="texto-aux p-3">Mostrando 300 de {linhasE.length}. O Excel traz todos.</p>}
           </div>
         )}
       </>
@@ -549,14 +389,6 @@ export const AnalisesView: React.FC<{ aba: AbaAnalise; abas: React.ReactNode }> 
                 ))}
               </select>
             )}
-            {usa('fornecedor') && (
-              <select aria-label="Fornecedor" value={f.fornecedor} onChange={(e) => muda('fornecedor', e.target.value)} className="campo campo-sm w-auto">
-                <option value="">Todos os fornecedores</option>
-                {[...fornecedores].sort((a, b) => a.nome.localeCompare(b.nome)).map((x) => (
-                  <option key={x.id} value={x.id}>{x.nome}</option>
-                ))}
-              </select>
-            )}
             {usa('categoria') && (
               <select aria-label="Categoria" value={f.categoria} onChange={(e) => muda('categoria', e.target.value as Filtros['categoria'])} className="campo campo-sm w-auto">
                 <option value="">Todas as categorias</option>
@@ -564,11 +396,6 @@ export const AnalisesView: React.FC<{ aba: AbaAnalise; abas: React.ReactNode }> 
                   <option key={c} value={c}>{ROTULO_CATEGORIA[c]}</option>
                 ))}
               </select>
-            )}
-            {usa('soAlerta') && (
-              <label className="flex items-center gap-2 text-sm">
-                <input type="checkbox" checked={f.soAlerta} onChange={(e) => muda('soAlerta', e.target.checked)} /> Só com alerta
-              </label>
             )}
             {etiquetas.length > 0 && (
               <div className="flex flex-wrap items-center gap-1.5 w-full">
@@ -578,7 +405,7 @@ export const AnalisesView: React.FC<{ aba: AbaAnalise; abas: React.ReactNode }> 
                   </button>
                 ))}
                 {etiquetas.length > 1 && (
-                  <button type="button" onClick={() => setF((x) => ({ ...INICIAIS, ano: x.ano }))} className="link text-sm">Limpar filtros</button>
+                  <button type="button" onClick={() => setF((x) => ({ ...INICIAIS, ano: x.ano }))} className="link inline-flex items-center gap-1 text-sm"><Trash2 className="ico-sm" aria-hidden="true" /> Limpar filtros</button>
                 )}
               </div>
             )}

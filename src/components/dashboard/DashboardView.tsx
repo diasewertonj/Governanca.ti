@@ -10,10 +10,13 @@ import { formatDate, isoLocal, rotuloStatus } from '../../utils/formatters.ts';
 import { esperaPorMim } from '../../utils/compras.ts';
 import { comAba } from '../../utils/navegacao.ts';
 import { useCompras } from '../../context/ComprasContext.tsx';
-import { garantiaEfetiva } from '../../utils/contratos.ts';
+import { garantiaVencendo } from '../../utils/contratos.ts';
+import { totalLembretesParaHoje } from '../../utils/lembretes.ts';
 import { licencaAtiva } from '../../utils/licencas.ts';
+import { ROTULO_ESCOPO_CHAMADOS } from '../../utils/sla.ts';
+import { ROTULO_CONTAGEM_EQUIPAMENTOS, contagemEquipamentos } from '../../utils/usoGeral.ts';
 import { useRecursos } from '../../context/RecursosContext.tsx';
-import { entregaDeDesligado, termoAberto, termoContestadoAberto } from '../../utils/termos.ts';
+import { termosAguardandoAssinatura } from '../../utils/termos.ts';
 import { IndicadoresAtendimento } from './IndicadoresAtendimento.tsx';
 import { ConfiguracaoInicial } from './ConfiguracaoInicial.tsx';
 import { useAgendaInicio, type ItemAgenda, type QuandoAgir, type TipoAgenda } from './agendaInicio.ts';
@@ -103,7 +106,7 @@ const quandoTexto = (i: ItemAgenda) =>
 const ALTURA_LISTAS = 'h-[24rem]';
 
 export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onAbrirChamado }) => {
-  const { assets, tickets, licenses, contratos, setSelectedTicketIdForDetail, currentRole, terms, employees, abrirFicha, currentUser, lembretes } = useApp();
+  const { assets, tickets, licenses, contratos, setSelectedTicketIdForDetail, currentRole, terms, employees, abrirFicha, currentUser, lembretes, processoItens } = useApp();
   const { pedidos } = useCompras();
   const { estoque } = useRecursos();
   const isTI = currentRole === 'ti_admin' || currentRole === 'ti_suporte';
@@ -131,32 +134,31 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onAbri
     else if (a.tipo === 'contrato') abrirFicha({ tipo: 'contrato', id: a.id });
     else if (a.tipo === 'pedido') abrirFicha({ tipo: 'pedido', id: a.id });
     else if (a.tipo === 'linha') onNavigate('linhas');
-    else if (a.tipo === 'orcamento') onNavigate('orcamento');
+    else if (a.tipo === 'orcamento') onNavigate(comAba('visao-financeira', 'planejamento'));
     else if (a.tipo === 'lembretes') onNavigate('lembretes');
     else onNavigate('assets');
   };
 
-  // Inventário (visual médio): números neutros, cada um leva à tela do assunto
+  // Inventário (visual médio): números neutros, cada um leva à tela do assunto.
+  // Contagem única (contagemEquipamentos): vigentes = sem baixados e sem software.
   const naoDescartados = assets.filter((a) => a.status !== 'descartado');
-  const pessoais = naoDescartados.filter((a) => !a.usoGeral);
-  const emUso = pessoais.filter((a) => a.status === 'em_uso').length;
-  const emEstoque = pessoais.filter((a) => a.status === 'disponivel').length;
-  const usoGeral = naoDescartados.filter((a) => a.usoGeral).length;
-  const emManutencao = naoDescartados.filter((a) => a.status === 'manutencao').length;
-  const garantiaVencendo = naoDescartados.filter((a) => garantiaEfetiva(a, contratos).status === 'expirando').length;
+  const contagem = contagemEquipamentos(assets);
+  // Mesma regra da Agenda: garantia vencendo só de equipamento em uso (utils/contratos.ts)
+  const qtdGarantiaVencendo = naoDescartados.filter((a) => garantiaVencendo(a, contratos)).length;
   const estoqueBaixo = estoque.filter((i) => i.ativo && i.minimo > 0 && i.quantidade <= i.minimo).length;
   const ativas = licenses.filter(licencaAtiva);
   const assentosLivres = ativas.reduce((s, l) => s + Math.max(l.assentosTotais - l.assentosAlocados, 0), 0);
-  const termosAguardando = terms.filter((t) => termoAberto(t) && !termoContestadoAberto(t) && !entregaDeDesligado(t, employees)).length;
-  const inventario: { rotulo: string; valor: string; icone: LucideIcon; vista: string; tom?: 'atencao'; oculto?: boolean }[] = [
-    { rotulo: 'em uso', valor: `${emUso}/${pessoais.length}`, icone: Laptop, vista: 'assets' },
-    { rotulo: 'em estoque', valor: String(emEstoque), icone: Boxes, vista: 'assets' },
-    { rotulo: 'de uso geral', valor: String(usoGeral), icone: MonitorSpeaker, vista: 'assets', oculto: !usoGeral },
-    { rotulo: 'em manutenção', valor: String(emManutencao), icone: Wrench, vista: 'assets', oculto: !emManutencao },
-    { rotulo: 'garantia vencendo', valor: String(garantiaVencendo), icone: ShieldAlert, vista: 'assets', tom: 'atencao', oculto: !garantiaVencendo },
+  // Contexto do Início: todos os termos aguardando assinatura (colaborador ou T.I.), não só os meus
+  const termosAguardando = termosAguardandoAssinatura(terms, employees).length;
+  const inventario: { rotulo: string; valor: string; icone: LucideIcon; vista: string; tom?: 'atencao'; oculto?: boolean; dica?: string }[] = [
+    { rotulo: ROTULO_CONTAGEM_EQUIPAMENTOS.emUso.toLowerCase(), valor: `${contagem.emUso}/${contagem.vigentes}`, icone: Laptop, vista: 'assets', dica: ROTULO_CONTAGEM_EQUIPAMENTOS.vigentes },
+    { rotulo: ROTULO_CONTAGEM_EQUIPAMENTOS.disponiveis.toLowerCase(), valor: String(contagem.disponiveis), icone: Boxes, vista: 'assets' },
+    { rotulo: ROTULO_CONTAGEM_EQUIPAMENTOS.usoGeral.toLowerCase(), valor: String(contagem.usoGeral), icone: MonitorSpeaker, vista: 'assets', oculto: !contagem.usoGeral },
+    { rotulo: ROTULO_CONTAGEM_EQUIPAMENTOS.emManutencao.toLowerCase(), valor: String(contagem.emManutencao), icone: Wrench, vista: 'assets', oculto: !contagem.emManutencao },
+    { rotulo: 'garantia vencendo em uso', valor: String(qtdGarantiaVencendo), icone: ShieldAlert, vista: 'assets', tom: 'atencao', oculto: !qtdGarantiaVencendo, dica: 'Equipamentos em uso com garantia vencendo nos próximos 30 dias (mesma regra da Agenda de prazos)' },
     { rotulo: 'estoque abaixo do mínimo', valor: String(estoqueBaixo), icone: PackageMinus, vista: 'assets', tom: 'atencao', oculto: !estoqueBaixo },
     { rotulo: 'assentos livres', valor: String(assentosLivres), icone: KeyRound, vista: 'softwares' },
-    { rotulo: 'termos a assinar', valor: String(termosAguardando), icone: FileSignature, vista: 'collaborators', tom: 'atencao', oculto: !termosAguardando },
+    { rotulo: 'termos aguardando assinatura', valor: String(termosAguardando), icone: FileSignature, vista: 'collaborators', tom: 'atencao', oculto: !termosAguardando, dica: 'Termos abertos de colaboradores ativos, falte a assinatura do colaborador ou da T.I. (contestados não contam)' },
   ];
 
   // Indicadores do topo: o que pede ação de quem abriu o sistema
@@ -166,26 +168,30 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onAbri
   const pedidosParaMim = pedidos.filter((p) => esperaPorMim(p, currentRole, currentUser?.id));
   const veContas = currentRole === 'ti_admin' || currentRole === 'compras';
   const processosAbertos = tickets.filter((t) => t.tipo !== 'suporte' && (t.status === 'aberto' || t.status === 'em_andamento' || t.status === 'aguardando_terceiro'));
-  const lembretesHoje = lembretes.filter((l) => l.status === 'aberto' && l.venceEm <= hojeIso).length;
+  // Um total só de lembretes em todo lugar: para hoje (vencidos ou vencendo hoje)
+  const lembretesHoje = totalLembretesParaHoje(lembretes, hojeIso, processoItens);
 
   const indicadores: Indicador[] = [
     ...(isTI
       ? [
-          { rotulo: 'Sem responsável', valor: String(semResponsavel.length), detalhe: 'chamados para assumir', cor: semResponsavel.length ? '#dc2626' : '#64748b', icone: UserX, vista: 'servicedesk' },
-          { rotulo: 'Comigo', valor: String(comigo.length), detalhe: lembretesHoje ? `chamados · ${lembretesHoje} lembrete(s) hoje` : 'chamados que eu atendo', cor: '#2563eb', icone: UserCheck, vista: 'servicedesk' },
+          { rotulo: 'Sem responsável', valor: String(semResponsavel.length), detalhe: `chamados para assumir · ${ROTULO_ESCOPO_CHAMADOS.empresa_ativa}`, cor: semResponsavel.length ? '#dc2626' : '#64748b', icone: UserX, vista: 'servicedesk' },
+          { rotulo: 'Comigo', valor: String(comigo.length), detalhe: `chamados que eu atendo · ${ROTULO_ESCOPO_CHAMADOS.empresa_ativa}`, cor: '#2563eb', icone: UserCheck, vista: 'servicedesk' },
+          // Lembretes têm cartão próprio (não embutidos no Comigo), com o total único "para hoje"
+          { rotulo: 'Lembretes para hoje', valor: String(lembretesHoje), detalhe: 'vencidos ou vencendo hoje', cor: lembretesHoje ? '#d97706' : '#64748b', icone: Bell, vista: 'lembretes' },
         ]
       : [
           {
             rotulo: 'Chamados em aberto',
             valor: String(abertos.length),
-            detalhe: urgentes.length ? `${urgentes.length} crítico(s)` : 'nenhum crítico',
+            detalhe: `${urgentes.length ? `${urgentes.length} crítico(s)` : 'nenhum crítico'} · ${ROTULO_ESCOPO_CHAMADOS.empresa_ativa}`,
             cor: urgentes.length ? '#dc2626' : '#0891b2',
             icone: LifeBuoy,
             vista: 'servicedesk',
           },
         ]),
+    // Pedidos: o número fica no badge do menu e na Agenda; aqui é só atalho, sem contagem nova
     ...(pedidosParaMim.length || veContas || isTI
-      ? [{ rotulo: 'Pedidos para mim', valor: String(pedidosParaMim.length), detalhe: 'cotar, aprovar, comprar ou receber', cor: '#7c3aed', icone: ShoppingCart, vista: comAba('pedidos_compra', 'meus') }]
+      ? [{ rotulo: 'Pedidos de compra', valor: 'Meus pedidos', detalhe: 'cotar, aprovar, comprar ou receber', cor: '#7c3aed', icone: ShoppingCart, vista: comAba('pedidos_compra', 'meus') }]
       : []),
     { rotulo: 'Admissões e desligamentos', valor: String(processosAbertos.length), detalhe: 'em andamento', cor: '#db2777', icone: ArrowLeftRight, vista: 'rh_processes' },
   ];
@@ -199,7 +205,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onAbri
       {/* 07/12: sem a barra de título; a data fica no topo do sistema */}
 
       {/* Indicadores compactos: cada um leva à tela do assunto */}
-      <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-3 xl:grid-cols-5">
         {indicadores.map((k) => (
           <button key={k.rotulo} type="button" onClick={() => onNavigate(k.vista)} className="cartao flex min-w-0 items-center gap-2.5 p-2.5 text-left transition hover:border-blue-300 hover:shadow-md sm:p-3">
             <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-white sm:h-9 sm:w-9" style={{ background: k.cor }} aria-hidden="true">
@@ -207,7 +213,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onAbri
             </span>
             <span className="min-w-0">
               <span className="block texto-aux leading-tight">{k.rotulo}</span>
-              <span className="block text-base font-semibold leading-tight sm:text-lg" style={{ color: 'var(--cor-texto-forte)' }}>{k.valor}</span>
+              <span className="block truncate text-base font-semibold leading-tight sm:text-lg" style={{ color: 'var(--cor-texto-forte)' }}>{k.valor}</span>
               <span className="hidden truncate texto-aux sm:block">{k.detalhe}</span>
             </span>
           </button>
@@ -227,6 +233,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onAbri
               <button
                 key={c.rotulo}
                 type="button"
+                title={c.dica}
                 onClick={() => onNavigate(c.vista)}
                 className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-sm text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
               >

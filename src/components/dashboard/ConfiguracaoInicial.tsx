@@ -1,7 +1,8 @@
 /**
- * Seção 64 · Início › "Configuração inicial: N de 6" (só o Administrador da T.I.).
- * Substitui a tela Implantação: mostra só o que falta, cada item leva à tela certa, e numa
- * linha a contagem de "Completar cadastros" (abre a lista numa janela). Some quando tudo feito.
+ * Seção 64 · Início › "Configuração inicial: N de 6" (Administrador da T.I.).
+ * Substitui a tela Implantação: mostra só o que falta, cada item leva à tela certa.
+ * "Completar cadastros" tem lugar permanente e discreto nesta faixa (admin e suporte):
+ * não some quando a configuração fecha 6 de 6 — vira uma linha só, com a contagem.
  */
 import React, { useState } from 'react';
 import { ChevronRight, ClipboardCheck, ListChecks } from 'lucide-react';
@@ -15,7 +16,8 @@ import { CompletarCadastros } from './CompletarCadastros.tsx';
 export const ConfiguracaoInicial: React.FC<{ onNavigate: (v: string) => void }> = ({ onNavigate }) => {
   const { settings, departments, employees, assets, fornecedores, licenses, contratos, currentRole } = useApp();
   const [cadastrosAbertos, setCadastrosAbertos] = useState(false);
-  if (currentRole !== 'ti_admin') return null;
+  const isAdmin = currentRole === 'ti_admin';
+  if (!isAdmin && currentRole !== 'ti_suporte') return null;
 
   const ativos = employees.filter((e) => e.status !== 'desligado');
   const itens: { titulo: string; detalhe: string; feito: boolean; ir: string }[] = [
@@ -52,9 +54,42 @@ export const ConfiguracaoInicial: React.FC<{ onNavigate: (v: string) => void }> 
     (s, g) => s + g.itens.length,
     0
   );
-  // so configuracoes basicas: concluidas as 6, o cartao some (pendencias de cadastro tem lugar proprio)
-  if (feitos === itens.length) return null;
   const faltam = itens.filter((i) => !i.feito);
+  const configuracaoFeita = feitos === itens.length;
+  // Lugar permanente de "Completar cadastros": sempre alcançável, mesmo com tudo em dia
+  const botaoCadastros = (
+    <button
+      type="button"
+      onClick={() => setCadastrosAbertos(true)}
+      title="Cadastros com dados principais faltando (fornecedores, softwares, equipamentos e acessos)"
+      className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2 py-0.5 text-sm text-slate-700 transition hover:border-slate-300 hover:bg-slate-50"
+    >
+      <ClipboardCheck className={`ico-sm ${cadastros ? 'text-amber-600' : 'text-slate-400'}`} aria-hidden="true" />
+      Completar cadastros{cadastros ? ` (${cadastros})` : ' · em dia'}
+    </button>
+  );
+  const janelaCadastros = cadastrosAbertos && (
+    <Janela titulo="Completar cadastros" subtitulo="Cada item abre a ficha para completar os dados principais" icone={<ClipboardCheck />} tamanho="g" onFechar={() => setCadastrosAbertos(false)}>
+      <CompletarCadastros naTela />
+    </Janela>
+  );
+
+  // Suporte não vê a configuração inicial, mas mantém o acesso permanente aos cadastros
+  if (!isAdmin || configuracaoFeita)
+    return (
+      <section className="cartao px-3 py-2.5" aria-label="Completar cadastros">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          {isAdmin && (
+            <span className="flex items-center gap-2 text-sm text-slate-500">
+              <ListChecks className="ico-sm text-slate-400" aria-hidden="true" />
+              Configuração inicial concluída
+            </span>
+          )}
+          {botaoCadastros}
+        </div>
+        {janelaCadastros}
+      </section>
+    );
 
   return (
     <section className="cartao px-3 py-2.5" aria-labelledby="inicio-configuracao">
@@ -80,25 +115,10 @@ export const ConfiguracaoInicial: React.FC<{ onNavigate: (v: string) => void }> 
               </button>
             </li>
           ))}
-          {cadastros > 0 && (
-            <li>
-              <button
-                type="button"
-                onClick={() => setCadastrosAbertos(true)}
-                className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2 py-0.5 text-sm text-slate-700 transition hover:border-slate-300 hover:bg-slate-50"
-              >
-                <ClipboardCheck className="ico-sm text-amber-600" aria-hidden="true" />
-                Completar cadastros ({cadastros})
-              </button>
-            </li>
-          )}
+          <li>{botaoCadastros}</li>
         </ul>
       </div>
-      {cadastrosAbertos && (
-        <Janela titulo="Completar cadastros" subtitulo="Cada item abre a ficha para completar os dados principais" icone={<ClipboardCheck />} tamanho="g" onFechar={() => setCadastrosAbertos(false)}>
-          <CompletarCadastros naTela />
-        </Janela>
-      )}
+      {janelaCadastros}
     </section>
   );
 };

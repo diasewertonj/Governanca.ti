@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { csvImobilizado, depreciacaoMensal, imobilizadoDoAno, indicadoresExecutivos, lancamentosDoLivro, naturezaDoAtivo, naturezaDoLancamento, orcamentoDeGestao, projecaoGastos, recorrentesParaProjecao, totaisImobilizado } from './gestaoFinanceira.ts';
+import { csvImobilizado, depreciacaoMensal, fechamentoEstimado, imobilizadoDoAno, lancamentosDoLivro, naturezaDoAtivo, naturezaDoLancamento, orcamentoDeGestao, recorrenteRestante, recorrentesParaProjecao, reposicoesNoPeriodo, totaisImobilizado } from './gestaoFinanceira.ts';
 
 const ativo = (id: string, valor: number, data: string, extra: Record<string, unknown> = {}) =>
   ({ id, tag: id, nome: id, status: 'em_uso', categoria: 'notebook', fiscal: { valorCompra: valor, dataAquisicao: data }, ...extra }) as never;
@@ -17,32 +17,40 @@ describe('natureza CAPEX/OPEX', () => {
   });
 });
 
-describe('projeção de gastos', () => {
-  const agora = new Date(2025, 10, 15); // nov/2025 → projeta de dez/2025 em diante
-  it('contrato sem renovação para no fim; com renovação reajusta em 12 meses', () => {
-    const p = projecaoGastos(
+describe('fechamento estimado (recorrente que falta + trocas)', () => {
+  const agora = new Date(2025, 10, 15); // nov/2025
+  it('contrato sem renovação para no fim; com renovação segue até dezembro', () => {
+    const r = recorrenteRestante(
       {
         recorrentes: [
-          { origem: 'contrato', id: 'x', nome: 'Link', categoria: 'internet', mensal: 100, fim: '2026-02-28', renova: false },
+          { origem: 'contrato', id: 'x', nome: 'Link', categoria: 'internet', mensal: 100, fim: '2025-11-30', renova: false },
           { origem: 'licenca', id: 'y', nome: 'Office', categoria: 'software', mensal: 1000, renova: true, reajustePct: 10 },
         ],
-        ativos: [],
-        pedidosAprovados: [{ codigo: 'PC-1', titulo: 'Notebook', valor: 6000 }],
+        faturas: [],
       },
-      14,
-      {},
-      undefined,
+      2025,
       agora
     );
-    expect(p.meses[0]).toEqual({ mes: '2025-12', opex: 1100, capex: 6000, total: 7100 });
-    expect(p.meses[3].opex).toBe(1000); // mar/2026: link já acabou
-    expect(p.meses[12].opex).toBe(1100); // dez/2026: Office reajustado 10%
+    expect(r.filter((x) => x.recorrente.id === 'x').map((x) => x.mes)).toEqual(['2025-11']);
+    expect(r.filter((x) => x.recorrente.id === 'y').map((x) => x.mes)).toEqual(['2025-11', '2025-12']);
   });
-  it('reposição de equipamento CAPEX no mês em que zera', () => {
-    const p = projecaoGastos({ recorrentes: [], ativos: [ativo('nb', 5000, '2022-03-10')], pedidosAprovados: [] }, 36, { reposicao: { notebook: 7000 } }, undefined, agora);
-    const capex = p.itens.filter((i) => i.natureza === 'capex');
-    expect(capex).toHaveLength(1);
-    expect(capex[0].valor).toBe(7000);
+  it('troca de equipamento no mês do tempo de troca, com custo de reposição', () => {
+    const t = reposicoesNoPeriodo([ativo('nb', 5000, '2020-12-10')], '2025-12', '2025-12', undefined, { notebook: 7000 });
+    expect(t).toHaveLength(1);
+    expect(t[0].valor).toBe(7000);
+  });
+  it('fechamento soma realizado, previsto, comprometido, recorrente e trocas', () => {
+    const f = fechamentoEstimado({
+      lancamentos: [
+        { situacao: 'realizado', natureza: 'opex', categoria: 'software', area: '', mes: 0, valor: 1000 },
+        { situacao: 'a_pagar', natureza: 'capex', categoria: 'hardware', area: '', mes: 11, valor: 3000 },
+        { situacao: 'comprometido', natureza: 'capex', categoria: 'hardware', area: '', mes: 11, valor: 9000 },
+      ],
+      detalhe: [{ tipo: 'troca', mes: '2025-12', nome: 'NB', categoria: 'hardware', natureza: 'capex', area: '', valor: 2000 }],
+      orcado: 30000,
+    });
+    expect(f.fechamento).toBe(15000);
+    expect(f.pctFechamento).toBe(0.5);
   });
 });
 
@@ -68,20 +76,9 @@ describe('exportações e painel', () => {
     const somaMensal = Math.round(mensal.reduce((s, g) => s + g.meses.reduce((a, b) => a + b, 0), 0) * 100) / 100;
     expect(somaMensal).toBe(totaisImobilizado(imobilizadoDoAno(ativos, 2025)).depreciacaoAno);
   });
-  it('CSV do imobilizado tem uma linha por ativo e indicadores separam CAPEX/OPEX', () => {
+  it('CSV do imobilizado tem uma linha por ativo', () => {
     const linhas = imobilizadoDoAno([ativo('x', 12000, '2024-01-01')], 2025);
     expect(csvImobilizado(linhas).linhas).toHaveLength(1);
-    const ind = indicadoresExecutivos(
-      [
-        { situacao: 'realizado', natureza: 'opex', categoria: 'software', area: '', mes: 0, valor: 1000 },
-        { situacao: 'comprometido', natureza: 'capex', categoria: 'hardware', area: '', mes: 0, valor: 9000 },
-        { situacao: 'a_pagar', natureza: 'capex', categoria: 'hardware', area: '', mes: 0, valor: 3000 },
-      ],
-      8000,
-      10,
-      { meses: [{ mes: '2025-12', opex: 100, capex: 0, total: 100 }], itens: [] }
-    );
-    expect(ind).toMatchObject({ opexAno: 1000, capexAno: 3000, totalAno: 4000, pctOrcamento: 0.5, custoPorColaborador: 100, projecao12m: 100 });
   });
 });
 
@@ -159,22 +156,6 @@ describe('livro único', () => {
       2025
     );
     expect(l[0]).toMatchObject({ natureza: 'opex', valor: 1250 });
-  });
-});
-
-describe('projeção · pedido aprovado fora da janela', () => {
-  const agora = new Date(2025, 10, 15);
-  const projeta = (previstoPara?: string) =>
-    projecaoGastos({ recorrentes: [], ativos: [], pedidosAprovados: [{ codigo: 'PC', titulo: 'x', valor: 500, previstoPara }] }, 12, {}, undefined, agora);
-  it('data passada ou sem data vai para o 1º mês; dentro da janela fica no mês; além dela sai', () => {
-    expect(projeta('2025-01-10').itens[0].mes).toBe('2025-12');
-    expect(projeta(undefined).itens[0].mes).toBe('2025-12');
-    expect(projeta('2026-05-10').itens[0].mes).toBe('2026-05');
-    expect(projeta('2028-01-10').itens).toHaveLength(0);
-  });
-  it('itens recorrentes carregam o id da origem', () => {
-    const p = projecaoGastos({ recorrentes: [{ origem: 'contrato', id: 'c9', nome: 'Link', categoria: 'internet', mensal: 10, renova: true }], ativos: [], pedidosAprovados: [] }, 2, {}, undefined, agora);
-    expect(p.itens[0].origemId).toBe('c9');
   });
 });
 

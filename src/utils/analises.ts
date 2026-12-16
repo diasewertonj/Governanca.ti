@@ -6,13 +6,16 @@
 // =============================================================================
 import type { Asset, CategoriaDespesa, Contrato, Employee, LinhaTelefonica, SoftwareLicense, VidaUtil } from '../types/index.ts';
 import { assentosOciosos, fonteCustoLicenca } from './financeiro.ts';
-import type { Lancamento } from './gestaoFinanceira.ts';
+import { DEFINICOES_CUSTO_PESSOA, SEM_SETOR, type Lancamento } from './gestaoFinanceira.ts';
+
+export { DEFINICOES_CUSTO_PESSOA, SEM_SETOR };
 import { anosDeVida, grupoDoAtivo } from './patrimonio.ts';
 
 const r2 = (v: number) => Math.round(v * 100) / 100;
 
-/** Equipamento que ainda conta (não descartado, não software) */
-export const equipamentoVigente = (a: Asset) => a.status !== 'descartado' && a.categoria !== 'software';
+/** Equipamento vigente (definição única em usoGeral) */
+export { equipamentoVigente } from './usoGeral.ts';
+import { equipamentoVigente } from './usoGeral.ts';
 /** Linha que ainda custa */
 const linhaVigente = (l: LinhaTelefonica) => l.status !== 'cancelada';
 const licencaVigente = (l: SoftwareLicense) => l.status !== 'inativa';
@@ -28,7 +31,9 @@ export function areaDoEquipamento(a: Asset, pessoas: Map<string, Employee>): str
   return (a.custodianteId && pessoas.get(a.custodianteId)?.setorId) || a.setorId || '';
 }
 
-// --- 1. Custo por pessoa ------------------------------------------------------
+// --- 1. Custo por pessoa (definição mensalLicencasLinhas + equipamentos) ----
+// Rótulo da tela: DEFINICOES_CUSTO_PESSOA.mensalLicencasLinhas.rotulo.
+// Não confundir com gastoAnoPorPessoa (Visão geral) nem equiparPessoa (Projeção).
 export interface CustoPessoa {
   pessoa: Employee;
   equipamentos: Asset[];
@@ -111,9 +116,17 @@ export function desperdicio(d: { pessoas: Employee[]; ativos: Asset[]; licencas:
   };
 }
 
-// --- 3. Custo por área (licença rateada pelo uso) -------------------------------
+// --- 3. Custo por setor pelo uso (estimativa; detalhe do custo por setor) ----
+// O custo por setor OFICIAL é gestaoFinanceira › custoPorSetor (rateio
+// cadastrado). Aqui é a estimativa: licença vai para o setor de quem tem o
+// assento. Chave é sempre o ID do setor ('' = Sem setor) — despesa cujo
+// lançamento traz o NOME do setor é resolvida pelo cadastro de setores,
+// nunca cai em Sem setor por divergência id × nome.
 export interface CustoArea {
+  /** ID do setor; '' = Sem setor */
   area: string;
+  /** Nome para exibição (SEM_SETOR quando area é '') */
+  areaNome: string;
   /** Pago + a pagar no ano (comprometido fica fora) */
   despesas: number;
   /** Parte das despesas que veio de licenças, pelo uso (quem tem o assento paga) */
@@ -134,29 +147,43 @@ function usuariosDaDespesa(l: Lancamento, licencas: Map<string, SoftwareLicense>
 
 export function custoPorAreaPeloUso(
   lancamentos: Lancamento[],
-  d: { pessoas: Employee[]; ativos: Asset[]; licencas: SoftwareLicense[]; contratos: Contrato[] }
+  d: {
+    pessoas: Employee[];
+    ativos: Asset[];
+    licencas: SoftwareLicense[];
+    contratos: Contrato[];
+    /** Cadastro de setores para resolver o nome que vem no lançamento para o ID */
+    departamentos?: { id: string; nome: string }[];
+  }
 ): CustoArea[] {
   const pessoas = new Map(d.pessoas.map((p) => [p.id, p]));
   const licencas = new Map(d.licencas.map((l) => [l.id, l]));
   const contratos = new Map(d.contratos.map((c) => [c.id, c]));
-  const m = new Map<string, CustoArea>();
+  const nomePorId = new Map((d.departamentos || []).map((x) => [x.id, x.nome]));
+  const idPorNome = new Map((d.departamentos || []).map((x) => [x.nome.trim().toLowerCase(), x.id]));
+  /** Setor do lançamento: nome cadastrado → ID; ID conhecido → ele mesmo; texto livre fica como está; vazio = Sem setor */
+  const setorDoLancamento = (area: string) => {
+    const texto = (area || '').trim();
+    if (!texto) return '';
+    return idPorNome.get(texto.toLowerCase()) || texto;
+  };
+  const m = new Map<string, Omit<CustoArea, 'areaNome'>>();
   const linha = (area: string) => {
     if (!m.has(area)) m.set(area, { area, despesas: 0, peloUso: 0, pessoas: 0, equipamentos: 0 });
-    return m.get(area) as CustoArea;
+    return m.get(area) as Omit<CustoArea, 'areaNome'>;
   };
   lancamentos
     .filter((l) => l.situacao !== 'comprometido')
     .forEach((l) => {
-      const areas = usuariosDaDespesa(l, licencas, contratos)
-        .map((id) => pessoas.get(id)?.setorId)
-        .filter((a): a is string => !!a);
-      if (!areas.length) {
-        linha(l.area || '').despesas += l.valor;
+      const usuarios = usuariosDaDespesa(l, licencas, contratos);
+      if (!usuarios.length) {
+        linha(setorDoLancamento(l.area)).despesas += l.valor;
         return;
       }
-      const parte = l.valor / areas.length;
-      areas.forEach((a) => {
-        const x = linha(a);
+      // Quem usa sem setor conta na parte de Sem setor (não infla os outros)
+      const parte = l.valor / usuarios.length;
+      usuarios.forEach((id) => {
+        const x = linha(pessoas.get(id)?.setorId || '');
         x.despesas += parte;
         x.peloUso += parte;
       });
@@ -166,6 +193,7 @@ export function custoPorAreaPeloUso(
   return [...m.values()]
     .map((x) => ({
       ...x,
+      areaNome: x.area ? nomePorId.get(x.area) || x.area : SEM_SETOR,
       despesas: r2(x.despesas),
       peloUso: r2(x.peloUso),
       equipamentos: r2(x.equipamentos),

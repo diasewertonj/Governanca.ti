@@ -32,8 +32,10 @@ describe('relatório de chamados', () => {
   it('resume o período', () => {
     const r = resumir(lista, agora);
     expect(r).toMatchObject({ total: 4, resolvidos: 1, emAberto: 2, cancelados: 1, reabertos: 1, avaliados: 2, nota: 4.5 });
-    // Só suporte não cancelado tem prazo: o 1 (cumprido) e o 2 (ainda no prazo)
-    expect(r.medidos).toBe(2);
+    // Regra única com o Início: só resolvido mede (o 1, cumprido); aberto no prazo não infla
+    expect(r.medidos).toBe(1);
+    expect(r.noPrazo).toBe(1);
+    expect(r.abertosAtrasados).toBe(0);
     expect(r.pctNoPrazo).toBe(1);
     expect(r.primeiraRespostaMin).toBe(30);
     expect(r.resolucaoMin).toBe(120);

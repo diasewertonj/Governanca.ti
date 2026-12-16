@@ -473,7 +473,7 @@ export const FichaPedido: React.FC<{ pedidoId: string; onClose: () => void }> = 
                   <dl className="grid grid-cols-2 gap-3 lg:grid-cols-5">
                     {(
                       [
-                        ['Previsto no ano', impacto.previsto],
+                        ['Orçado no ano', impacto.previsto],
                         ['Já realizado', impacto.realizado],
                         ['Outros pedidos aprovados', impacto.comprometido],
                         ['Este pedido', impacto.pedido],

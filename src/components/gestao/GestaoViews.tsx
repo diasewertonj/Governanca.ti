@@ -4,13 +4,13 @@
  * Relatórios/exportações. Tudo lê do mesmo livro (useGestao) — nada é somado à parte.
  */
 import React, { useEffect, useMemo, useState } from 'react';
-import { Copy, Download, FileSpreadsheet, Pencil, Plus, Search, Split, Trash2 } from 'lucide-react';
+import { BarChart3, Building2, Check, Copy, Download, FileSpreadsheet, Pencil, Plus, RotateCcw, Search, Split, Target, Trash2, TrendingUp, User, Wallet, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import { useCompras } from '../../context/ComprasContext.tsx';
 import type { CategoriaDespesa, Orcamento, Rateio } from '../../types/index.ts';
 import { baixarCsv, baixarExcel, brl, brlOuTraco, paraCsv, paraExcel, ROTULO_CATEGORIA } from '../../utils/financeiro.ts';
 import { distribuirMensal } from '../../utils/compras.ts';
-import { csvLancamentos, custoPorArea, lancamentosDaLinha, type Lancamento, type LinhaGestao } from '../../utils/gestaoFinanceira.ts';
+import { SEM_SETOR, csvLancamentos, custoPorSetor, lancamentosDaLinha, orcamentoPorMes, rotuloSetor, type Lancamento, type LinhaGestao } from '../../utils/gestaoFinanceira.ts';
 import { listarRateios, salvarRateioDe } from '../../services/financeiroDb.ts';
 import { supabase } from '../../services/supabase.ts';
 import { areaDoOrcamento, useGestao } from './useGestao.ts';
@@ -20,7 +20,6 @@ import { copiarOrcamentos } from '../../utils/compras.ts';
 import { ABAS_ANALISE, AnalisesView, type AbaAnalise } from './AnalisesView.tsx';
 import { DespesasMesView } from './DespesasMes.tsx';
 import { JanelaGastos } from './JanelaGastos.tsx';
-import { ValorInventarioView } from '../custos/CustosViews.tsx';
 import { ProjecaoCustosView } from '../custos/CustosViews.tsx';
 import { Abas } from '../ui/Abas.tsx';
 import { confirmar } from '../ui/dialogo.tsx';
@@ -60,8 +59,8 @@ export const OrcamentoGestaoView: React.FC<{ abaInicial?: AbaOrcamento }> = ({ a
       ativa={aba}
       onMudar={setAba}
       itens={[
-        { id: 'acompanhamento' as const, rotulo: 'Orçamento' },
-        { id: 'projecao' as const, rotulo: 'Projeção' },
+        { id: 'acompanhamento' as const, rotulo: 'Orçamento', icone: <Target className="ico-sm" aria-hidden="true" /> },
+        { id: 'projecao' as const, rotulo: 'Projeção', icone: <TrendingUp className="ico-sm" aria-hidden="true" /> },
       ]}
     />
   );
@@ -76,15 +75,14 @@ const AcompanhamentoOrcamento: React.FC<{ abas: React.ReactNode }> = ({ abas }) 
   const { orcamentos, salvarOrcamentos, excluirOrcamento } = useCompras();
   const isAdmin = currentRole === 'ti_admin';
   const [ano, setAno] = useState(ANO_ATUAL);
-  const regime = 'competencia';
   const [natureza, setNatureza] = useState<'' | 'capex' | 'opex'>('');
   const [visao, setVisao] = useState<'linhas' | 'meses'>('linhas');
   const [editando, setEditando] = useState<Orcamento | null>(null);
   const [copiando, setCopiando] = useState(false);
   const [erro, setErro] = useState('');
-  const g = useGestao(ano, regime);
+  const g = useGestao(ano);
   // Base "o que foi gasto" da cópia: o ano anterior na mesma conta
-  const gAnterior = useGestao(ano - 1, regime);
+  const gAnterior = useGestao(ano - 1);
   const mapa = settings.premissasFinanceiras?.mapaAreas;
   const linhas = g.linhasGestao.filter((l) => !natureza || l.natureza === natureza);
   const areas = useMemo(
@@ -110,7 +108,7 @@ const AcompanhamentoOrcamento: React.FC<{ abas: React.ReactNode }> = ({ abas }) 
     if (!o) return;
     const ok = await confirmar({
       titulo: `Excluir o orçamento de ${ROTULO_CATEGORIA[l.categoria]}${l.area ? ` · ${l.area}` : ''} em ${ano}?`,
-      mensagem: 'O previsto desta linha deixa de existir; os gastos continuam aparecendo, sem previsto. Não dá para desfazer: cadastre de novo se precisar.',
+      mensagem: 'O orçado desta linha deixa de existir; os gastos continuam aparecendo, sem orçado. Não dá para desfazer: cadastre de novo se precisar.',
       confirmar: 'Excluir',
       cancelar: 'Voltar',
       perigo: true,
@@ -118,13 +116,12 @@ const AcompanhamentoOrcamento: React.FC<{ abas: React.ReactNode }> = ({ abas }) 
     if (!ok) return;
     setErro((await excluirOrcamento(o.id)) || '');
   };
-  // Mês a mês: previsto (meses do orçamento) × realizado + a pagar (livro)
+  // Mês a mês: orçado de cada mês (orcamentoPorMes: meses cadastrados, com o
+  // fallback anual÷12 só sem cadastro mensal) × gasto (realizado + a pagar)
+  const orcadoMeses = natureza ? orcamentoPorMes(g.orcamentoDoAno.filter((o) => naturezaDoOrcamento(o) === natureza)) : g.orcamentoMeses;
   const porMes = MESES.map((_, i) => {
-    const previsto = g.orcamentoDoAno
-      .filter((o) => !natureza || naturezaDoOrcamento(o) === natureza)
-      .reduce((s, o) => s + (o.meses.length === 12 ? o.meses[i] : o.valorAnual / 12), 0);
     const usado = g.lancamentos.filter((x) => x.mes === i && x.situacao !== 'comprometido' && (!natureza || x.natureza === natureza)).reduce((s, x) => s + x.valor, 0);
-    return { previsto, usado };
+    return { previsto: orcadoMeses[i] || 0, usado };
   });
   const soma = (ls: LinhaGestao[]) => ({
     previsto: ls.reduce((s, l) => s + l.previsto, 0),
@@ -143,7 +140,7 @@ const AcompanhamentoOrcamento: React.FC<{ abas: React.ReactNode }> = ({ abas }) 
 
   const exportar = (excel: boolean) => {
     const cab = ['Tipo de gasto', 'Categoria', 'Setor', 'Orçado', 'Comprometido', 'Gasto', 'Disponível', 'Fechamento estimado', '% usado'];
-    const ls = linhas.map((l) => [ROTULO_NATUREZA[l.natureza], ROTULO_CATEGORIA[l.categoria], l.area || 'Geral', l.previsto, l.comprometido, l.realizado + l.aPagar, l.disponivel, l.projecaoDezembro, l.pct !== undefined ? Math.round(l.pct * 100) : undefined]);
+    const ls = linhas.map((l) => [ROTULO_NATUREZA[l.natureza], ROTULO_CATEGORIA[l.categoria], rotuloSetor(l.area), l.previsto, l.comprometido, l.realizado + l.aPagar, l.disponivel, l.projecaoDezembro, l.pct !== undefined ? Math.round(l.pct * 100) : undefined]);
     if (excel) baixarExcel(`orcamento-${ano}.xls`, paraExcel(`Orçamento ${ano}`, cab, ls));
     else baixarCsv(`orcamento-${ano}.csv`, paraCsv(cab, ls));
   };
@@ -155,7 +152,7 @@ const AcompanhamentoOrcamento: React.FC<{ abas: React.ReactNode }> = ({ abas }) 
       <td data-label="Categoria">
         <button type="button" onClick={(e) => { e.stopPropagation(); setAberta(l); }} className="link text-left">{ROTULO_CATEGORIA[l.categoria]}</button>
       </td>
-      {comArea && <td data-label="Setor">{l.area || 'Geral'}</td>}
+      {comArea && <td data-label="Setor">{rotuloSetor(l.area)}</td>}
       <ValoresGestao s={l} pctUso={l.pct} />
       {isAdmin && (
         <td data-label="Ações" className="col-acoes" onClick={(e) => e.stopPropagation()}>
@@ -177,8 +174,8 @@ const AcompanhamentoOrcamento: React.FC<{ abas: React.ReactNode }> = ({ abas }) 
   return (
     <div className="space-y-3">
       <CabecalhoTela
-        titulo="Planejamento"
-        subtitulo={`Comprometido = pedido aprovado sem nota · gasto = realizado + previsto já lançado · setor do gasto · clique na linha para ver os gastos${isAdmin ? '' : ' · só o administrador edita o orçado'}`}
+        titulo="Orçamento"
+        subtitulo={`Comprometido = pedido aprovado sem nota · gasto = realizado + a pagar já lançado · setor do gasto · clique na linha para ver os gastos${isAdmin ? '' : ' · só o administrador edita o orçado'}`}
         abas={abas}
         acoes={
           <>
@@ -221,7 +218,7 @@ const AcompanhamentoOrcamento: React.FC<{ abas: React.ReactNode }> = ({ abas }) 
         <Numero
           rotulo="Fechamento estimado"
           valor={brl(total.projecaoDezembro)}
-          detalhe={passado ? 'ano encerrado: igual ao gasto' : 'gasto + recorrente que falta até 31/12'}
+          detalhe={passado ? 'ano encerrado: igual ao gasto' : 'gasto + comprometido + recorrente e trocas que faltam até 31/12'}
           tom={total.previsto && total.projecaoDezembro > total.previsto ? 'atencao' : undefined}
         />
       </div>
@@ -367,40 +364,57 @@ const ValoresGestao: React.FC<{ s: SomaGestao; pctUso?: number; forte?: boolean 
 
 
 /** Orçamento: a linha (categoria · área) abre os lançamentos daquele recorte, cada um com link para a origem */
-const JanelaRecorte: React.FC<{ linha: LinhaGestao; lancamentos: Lancamento[]; ano: number; onFechar: () => void }> = ({ linha, lancamentos, ano, onFechar }) => {
-  const falta = Math.round((linha.projecaoDezembro - (linha.realizado + linha.aPagar + linha.comprometido)) * 100) / 100;
-  return (
-    <JanelaGastos
-      titulo={`${ROTULO_CATEGORIA[linha.categoria]} · ${linha.area || 'Geral'}`}
-      subtitulo={`${ROTULO_NATUREZA[linha.natureza]} · ${ano} · ${lancamentos.length} gasto(s)`}
-      lancamentos={lancamentos}
-      ano={ano}
-      vazio={`Nenhum lançamento em ${ano} nesta linha${linha.previsto ? ' (só o previsto)' : ''}.`}
-      rodape={falta > 0.004 && <p className="texto-aux">Recorrente que falta até 31/12 (projeção, ainda sem gasto lançado): <span className="num">{brl(falta)}</span></p>}
-      onFechar={onFechar}
-    />
-  );
-};
+const JanelaRecorte: React.FC<{ linha: LinhaGestao; lancamentos: Lancamento[]; ano: number; onFechar: () => void }> = ({ linha, lancamentos, ano, onFechar }) => (
+  <JanelaGastos
+    titulo={`${ROTULO_CATEGORIA[linha.categoria]} · ${rotuloSetor(linha.area)}`}
+    subtitulo={`${ROTULO_NATUREZA[linha.natureza]} · ${ano} · ${lancamentos.length} gasto(s)`}
+    lancamentos={lancamentos}
+    ano={ano}
+    vazio={`Nenhum lançamento em ${ano} nesta linha${linha.previsto ? ' (só o orçado)' : ''}.`}
+    rodape={
+      (linha.faltaRecorrente > 0.004 || linha.faltaTrocas > 0.004) && (
+        <div className="space-y-0.5">
+          {linha.faltaRecorrente > 0.004 && (
+            <p className="texto-aux">Recorrente que falta até 31/12 (ainda sem gasto lançado): <span className="num">{brl(linha.faltaRecorrente)}</span></p>
+          )}
+          {linha.faltaTrocas > 0.004 && (
+            <p className="texto-aux">Trocas de equipamentos que faltam até 31/12: <span className="num">{brl(linha.faltaTrocas)}</span></p>
+          )}
+        </div>
+      )
+    }
+    onFechar={onFechar}
+  />
+);
 
 
 // -----------------------------------------------------------------------------
 // Relatórios e exportações para a contabilidade (decisão 12)
 // -----------------------------------------------------------------------------
-// Seção 23: o admin vê as análises cruzadas em abas, antes das exportações; Compras vê só as exportações
+// Relatórios em 5 abas: Despesas por mês, Custo por pessoa, Desperdício, Custo por
+// setor e Exportações. Imobilizado e inventário voltou ao grupo Inventário
+// (ValorInventarioView, em custos/CustosViews); fornecedores e equipamentos viraram
+// recorte nas fichas. Compras vê só as exportações.
+type AbaRelatorio = AbaAnalise | 'despesas' | 'exportacoes';
+const ABAS_RELATORIO: AbaRelatorio[] = ['despesas', 'pessoas', 'desperdicio', 'areas', 'exportacoes'];
+const ICONE_ABA: Record<AbaRelatorio, React.ReactNode> = {
+  despesas: <BarChart3 className="ico-sm" aria-hidden="true" />,
+  pessoas: <User className="ico-sm" aria-hidden="true" />,
+  desperdicio: <Wallet className="ico-sm" aria-hidden="true" />,
+  areas: <Building2 className="ico-sm" aria-hidden="true" />,
+  exportacoes: <Download className="ico-sm" aria-hidden="true" />,
+};
 export const RelatoriosView: React.FC<{ abaInicial?: string }> = ({ abaInicial }) => {
   const { currentRole } = useApp();
-  const [aba, setAba] = useState<AbaAnalise | 'despesas' | 'inventario' | 'exportacoes'>((abaInicial as AbaAnalise) || 'despesas');
+  const inicial = ABAS_RELATORIO.includes(abaInicial as AbaRelatorio) ? (abaInicial as AbaRelatorio) : 'despesas';
+  const [aba, setAba] = useState<AbaRelatorio>(inicial);
   if (currentRole !== 'ti_admin') return <ExportacoesView />;
+  const rotuloDe = (id: AbaRelatorio) =>
+    id === 'despesas' ? 'Despesas por mês' : id === 'exportacoes' ? 'Exportações' : ABAS_ANALISE.find((a) => a.id === id)!.rotulo;
   const abas = (
-    <Abas
-      rotulo="Relatórios"
-      ativa={aba}
-      onMudar={setAba}
-      itens={[{ id: 'despesas' as const, rotulo: 'Despesas por mês' }, { id: 'inventario' as const, rotulo: 'Imobilizado e inventário' }, ...ABAS_ANALISE, { id: 'exportacoes' as const, rotulo: 'Exportações' }]}
-    />
+    <Abas rotulo="Relatórios" ativa={aba} onMudar={setAba} itens={ABAS_RELATORIO.map((id) => ({ id, rotulo: rotuloDe(id), icone: ICONE_ABA[id] }))} />
   );
   if (aba === 'despesas') return <DespesasMesView abas={abas} />;
-  if (aba === 'inventario') return <ValorInventarioView abas={abas} />;
   return aba === 'exportacoes' ? <ExportacoesView abas={abas} /> : <AnalisesView aba={aba} abas={abas} />;
 };
 
@@ -428,8 +442,8 @@ const ExportacoesView: React.FC<{ abas?: React.ReactNode }> = ({ abas }) => {
       vivo = false;
     };
   }, [isTI, tentativaRateios]);
-  const nomeDep = (id?: string) => departments.find((d) => d.id === id)?.nome || 'Sem setor';
-  const porArea = custoPorArea(g.lancamentos, rateios, nomeDep);
+  const nomeDep = (id?: string) => departments.find((d) => d.id === id)?.nome || SEM_SETOR;
+  const porSetor = custoPorSetor(g.lancamentos, rateios, nomeDep);
 
   const baixar = (nome: string, aba: string, cab: string[], ls: (string | number | undefined)[][], excel: boolean) =>
     excel ? baixarExcel(`${nome}.xls`, paraExcel(aba, cab, ls)) : baixarCsv(`${nome}.csv`, paraCsv(cab, ls));
@@ -438,7 +452,7 @@ const ExportacoesView: React.FC<{ abas?: React.ReactNode }> = ({ abas }) => {
   const relatorios: { titulo: string; descricao: string; gerar: (excel: boolean) => void; so?: 'ti'; bloqueado?: boolean }[] = [
     {
       titulo: `Gastos de ${ano} (tipo, categoria e setor)`,
-      descricao: 'Gastos realizados e previstos e pedidos comprometidos, por competência.',
+      descricao: 'Gastos realizados e a pagar e pedidos comprometidos, por competência.',
       gerar: (excel) => {
         const r = csvLancamentos(g.lancamentos, ano);
         baixar(`lancamentos-${ano}`, `Lançamentos ${ano}`, r.cabecalho, r.linhas, excel);
@@ -447,10 +461,17 @@ const ExportacoesView: React.FC<{ abas?: React.ReactNode }> = ({ abas }) => {
     {
       titulo: `Custo por setor de ${ano} (${isTI ? 'com rateio' : 'sem rateio'})`,
       descricao: isTI
-        ? 'Realizado de cada setor; contratos e licenças rateados entram pela porcentagem de cada setor.'
-        : 'Realizado de cada setor, sem o rateio de contratos e licenças (o rateio é da T.I.).',
+        ? 'Gasto (realizado + a pagar) de cada setor; contratos e licenças rateados entram pela porcentagem de cada setor. Comprometido vai à parte.'
+        : 'Gasto (realizado + a pagar) de cada setor, sem o rateio de contratos e licenças (o rateio é da T.I.). Comprometido vai à parte.',
       bloqueado: isTI && rateiosErro,
-      gerar: (excel) => baixar(`custo-por-setor-${ano}`, `Custo por setor ${ano}`, ['Setor', 'Realizado'], porArea.map((a) => [a.area, a.valor]), excel),
+      gerar: (excel) =>
+        baixar(
+          `custo-por-setor-${ano}`,
+          `Custo por setor ${ano}`,
+          ['Setor', 'Gasto (realizado + a pagar)', 'Realizado', 'A pagar', 'Comprometido (pedido sem nota)'],
+          porSetor.map((a) => [a.setor, a.valor, a.realizado, a.aPagar, a.comprometido]),
+          excel
+        ),
     },
   ];
 
@@ -459,7 +480,7 @@ const ExportacoesView: React.FC<{ abas?: React.ReactNode }> = ({ abas }) => {
   const recorrentesRateaveis = g.recorrentes
     .filter((r) => r.origem !== 'linha' && (!termo || r.nome.toLowerCase().includes(termo)))
     .sort((a, b) => b.mensal - a.mensal);
-  const totalPorArea = porArea.reduce((s, a) => s + a.valor, 0);
+  const totalPorSetor = porSetor.reduce((s, a) => s + a.valor, 0);
   const AVISO_RATEIO = 'Os rateios não carregaram (falha de conexão ou de permissão). Clique em "Tentar de novo"; se continuar, recarregue a página. Os outros relatórios funcionam normalmente.';
 
   return (
@@ -481,7 +502,7 @@ const ExportacoesView: React.FC<{ abas?: React.ReactNode }> = ({ abas }) => {
                 {r.bloqueado && <p className="erro" role="alert">Este relatório espera os rateios: sem eles, o custo por setor sairia errado. {AVISO_RATEIO}</p>}
               </div>
               <span className="flex gap-2">
-                {r.bloqueado && <button type="button" onClick={() => setTentativaRateios((n) => n + 1)} className="btn btn-sm btn-secundario">Tentar de novo</button>}
+                {r.bloqueado && <button type="button" onClick={() => setTentativaRateios((n) => n + 1)} className="btn btn-sm btn-secundario"><RotateCcw /> Tentar de novo</button>}
                 <button type="button" disabled={r.bloqueado} onClick={() => r.gerar(false)} className="btn btn-sm btn-secundario"><Download /> CSV</button>
                 <button type="button" disabled={r.bloqueado} onClick={() => r.gerar(true)} className="btn btn-sm btn-secundario"><FileSpreadsheet /> Excel</button>
               </span>
@@ -489,10 +510,10 @@ const ExportacoesView: React.FC<{ abas?: React.ReactNode }> = ({ abas }) => {
           ))}
       </div>
       <div className="grid items-start grid-cols-1 xl:grid-cols-2 gap-3">
-        {porArea.length === 0 ? (
+        {porSetor.length === 0 ? (
           <div className="cartao p-3 space-y-2">
-            <h3 className="secao-titulo">Custo por setor ({ano}, realizado)</h3>
-            <p className="texto-aux">Nada pago no ano.</p>
+            <h3 className="secao-titulo flex items-center gap-1.5"><Building2 className="ico-sm" aria-hidden="true" /> Custo por setor ({ano})</h3>
+            <p className="texto-aux">Nenhum gasto no ano.</p>
           </div>
         ) : (
           <div className="cartao-tabela">
@@ -500,21 +521,27 @@ const ExportacoesView: React.FC<{ abas?: React.ReactNode }> = ({ abas }) => {
               <thead>
                 <tr>
                   <th>Custo por setor ({ano}){isTI && rateiosErro ? ' · sem rateio' : ''}</th>
+                  <th className="num">Gasto (realizado + a pagar)</th>
                   <th className="num">Realizado</th>
+                  <th className="num">A pagar</th>
                 </tr>
               </thead>
               <tbody>
-                {porArea.map((a) => (
-                  <tr key={a.area}>
-                    <td data-label="Setor">{a.area}</td>
-                    <td data-label="Realizado" className="num">{brlOuTraco(a.valor)}</td>
+                {porSetor.map((a) => (
+                  <tr key={a.setor}>
+                    <td data-label="Setor">{a.setor}</td>
+                    <td data-label="Gasto (realizado + a pagar)" className="num font-semibold">{brlOuTraco(a.valor)}</td>
+                    <td data-label="Realizado" className="num">{brlOuTraco(a.realizado)}</td>
+                    <td data-label="A pagar" className="num">{brlOuTraco(a.aPagar)}</td>
                   </tr>
                 ))}
               </tbody>
               <tfoot>
                 <tr>
                   <td className="font-semibold text-slate-900">Total</td>
-                  <td className="num font-semibold">{brl(totalPorArea)}</td>
+                  <td className="num font-semibold">{brl(totalPorSetor)}</td>
+                  <td className="num font-semibold">{brl(porSetor.reduce((s, a) => s + a.realizado, 0))}</td>
+                  <td className="num font-semibold">{brl(porSetor.reduce((s, a) => s + a.aPagar, 0))}</td>
                 </tr>
               </tfoot>
             </table>
@@ -522,12 +549,12 @@ const ExportacoesView: React.FC<{ abas?: React.ReactNode }> = ({ abas }) => {
         )}
         {isTI && (
           <div className="cartao p-3 space-y-2">
-            <h3 className="secao-titulo">Rateio entre setores</h3>
+            <h3 className="secao-titulo flex items-center gap-1.5"><Split className="ico-sm" aria-hidden="true" /> Rateio entre setores</h3>
             <p className="ajuda">Divide o custo de um contrato ou licença entre os setores que usam. Não é cobrança: só muda o relatório de custo por setor.</p>
             {rateiosErro ? (
               <div className="space-y-2" role="alert">
                 <p className="erro">{AVISO_RATEIO}</p>
-                <button type="button" onClick={() => setTentativaRateios((n) => n + 1)} className="btn btn-sm btn-secundario">Tentar de novo</button>
+                <button type="button" onClick={() => setTentativaRateios((n) => n + 1)} className="btn btn-sm btn-secundario"><RotateCcw /> Tentar de novo</button>
               </div>
             ) : (
               <>
@@ -615,8 +642,8 @@ const JanelaRateio: React.FC<{
       onFechar={onFechar}
       rodape={
         <div className="ml-auto flex gap-2">
-          <button type="button" onClick={onFechar} className="btn btn-secundario">Cancelar</button>
-          <button type="button" onClick={salvar} disabled={salvando} className="btn btn-primario">{salvando ? 'Salvando…' : 'Salvar'}</button>
+          <button type="button" onClick={onFechar} className="btn btn-secundario"><X /> Cancelar</button>
+          <button type="button" onClick={salvar} disabled={salvando} className="btn btn-primario"><Check /> {salvando ? 'Salvando…' : 'Salvar'}</button>
         </div>
       }
     >
@@ -630,10 +657,10 @@ const JanelaRateio: React.FC<{
               ))}
             </select>
             <input aria-label={`Porcentagem ${i + 1}`} type="number" min={0} max={100} step="0.01" value={p.percentual} onChange={(e) => setPartes(partes.map((x, j) => (j === i ? { ...x, percentual: Number(e.target.value) } : x)))} className={`${CLASSE_CAMPO} font-mono`} />
-            <button type="button" onClick={() => setPartes(partes.filter((_, j) => j !== i))} className="btn btn-sm btn-secundario" aria-label={`Tirar o setor ${i + 1}`}>Tirar</button>
+            <button type="button" onClick={() => setPartes(partes.filter((_, j) => j !== i))} className="btn btn-sm btn-secundario" aria-label={`Tirar o setor ${i + 1}`}><Trash2 /> Tirar</button>
           </div>
         ))}
-        <button type="button" onClick={() => setPartes([...partes, { departamentoId: '', percentual: Math.max(0, 100 - soma) }])} className="btn btn-sm btn-secundario">Mais um setor</button>
+        <button type="button" onClick={() => setPartes([...partes, { departamentoId: '', percentual: Math.max(0, 100 - soma) }])} className="btn btn-sm btn-secundario"><Plus /> Mais um setor</button>
         <p className={` ${soma > 100 ? 'text-red-700' : 'text-slate-600'}`}>Total: {soma.toFixed(2)}% {soma < 100 ? `(os ${(100 - soma).toFixed(2)}% restantes ficam no setor do cadastro)` : ''}</p>
         {erro && <p className="erro" role="alert">{erro}</p>}
       </div>
@@ -689,7 +716,7 @@ export const CustosMinhaAreaView: React.FC = () => {
       {linhas === null ? null : erro ? (
         <div className="cartao p-3 space-y-2" role="alert">
           <p className="erro">Não foi possível carregar os custos do seu setor agora.</p>
-          <button type="button" className="btn btn-sm btn-secundario" onClick={() => { setErro(false); setLinhas(null); setTentativa((n) => n + 1); }}>Tentar de novo</button>
+          <button type="button" className="btn btn-sm btn-secundario" onClick={() => { setErro(false); setLinhas(null); setTentativa((n) => n + 1); }}><RotateCcw /> Tentar de novo</button>
         </div>
       ) : linhas.length === 0 ? (
         <Vazio>
@@ -734,3 +761,4 @@ export const CustosMinhaAreaView: React.FC = () => {
     </div>
   );
 };
+

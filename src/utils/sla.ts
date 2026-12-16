@@ -177,3 +177,52 @@ export const COR_ESTADO_SLA: Record<EstadoSla, string> = {
   cumprido: 'selo-ok',
   fora_do_prazo: 'selo-problema',
 };
+
+/**
+ * Escopo de cada conta de "no prazo" (documentado na fonte de dados):
+ * Início lê os chamados da empresa ativa; o Relatório de chamados lê a conta
+ * inteira (todas as empresas em que o login é da T.I.). A REGRA é a mesma
+ * (resumoNoPrazo); o que muda é o escopo — a tela rotula o seu.
+ */
+export type EscopoChamados = 'empresa_ativa' | 'conta_inteira';
+export const ROTULO_ESCOPO_CHAMADOS: Record<EscopoChamados, string> = {
+  empresa_ativa: 'empresa ativa',
+  conta_inteira: 'conta inteira (todas as empresas)',
+};
+
+export interface ResumoNoPrazo {
+  /** Chamados resolvidos com prazo medido (cumprido + fora do prazo) */
+  medidos: number;
+  noPrazo: number;
+  foraDoPrazo: number;
+  /** Abertos já atrasados (à parte: ainda não entraram na % ) */
+  abertosAtrasados: number;
+  /** 0 a 1; undefined sem chamado medido */
+  pctNoPrazo?: number;
+}
+
+/**
+ * A ÚNICA conta de "no prazo" (Início e Relatório de chamados): entre os
+ * chamados de suporte RESOLVIDOS com prazo medido, quantos cumpriram.
+ * Aberto ainda no prazo/pausado não infla a %; aberto atrasado vem à parte.
+ */
+export function resumoNoPrazo(
+  itens: {
+    ticket: Parameters<typeof situacaoSla>[0];
+    eventos: Pick<EventoChamado, 'tipo' | 'de' | 'para' | 'criadoEm'>[];
+    prazos: PrazosSla;
+  }[],
+  agora: Date = new Date()
+): ResumoNoPrazo {
+  let noPrazo = 0;
+  let foraDoPrazo = 0;
+  let abertosAtrasados = 0;
+  for (const i of itens) {
+    const estado = situacaoSla(i.ticket, i.eventos, i.prazos, agora)?.solucao.estado;
+    if (estado === 'cumprido') noPrazo++;
+    else if (estado === 'fora_do_prazo') foraDoPrazo++;
+    else if (estado === 'atrasado') abertosAtrasados++;
+  }
+  const medidos = noPrazo + foraDoPrazo;
+  return { medidos, noPrazo, foraDoPrazo, abertosAtrasados, pctNoPrazo: medidos ? noPrazo / medidos : undefined };
+}

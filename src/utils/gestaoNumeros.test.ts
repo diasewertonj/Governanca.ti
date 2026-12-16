@@ -1,7 +1,7 @@
 /** Seção 21 · números que batem entre as telas do Financeiro e da Gestão de T.I. */
 import { describe, expect, it } from 'vitest';
 import { brlOuTraco, previstoRealizadoAteHoje } from './financeiro.ts';
-import { chaveGestao, lancamentosDaLinha, orcamentoDeGestao, projecaoGastos, projecaoPorAno, recorrenteRestante, type ItemRecorrente, type Lancamento } from './gestaoFinanceira.ts';
+import { chaveGestao, lancamentosDaLinha, orcamentoDeGestao, recorrenteRestante, type ItemRecorrente, type Lancamento } from './gestaoFinanceira.ts';
 
 describe('Custos do período: previsto × realizado no mesmo recorte', () => {
   const agora = new Date(2026, 10, 24); // nov/2026
@@ -28,45 +28,22 @@ describe('Custos do período: previsto × realizado no mesmo recorte', () => {
   });
 });
 
-describe('Projeção por ano', () => {
-  it('agrupa os meses por ano, na coluna do mês, com o total do ano', () => {
-    const p = projecaoGastos({ recorrentes: [{ origem: 'contrato', id: 'c', nome: 'Link', categoria: 'internet', mensal: 10, renova: true }], ativos: [], pedidosAprovados: [] }, 14, {}, undefined, new Date(2026, 10, 15));
-    const anos = projecaoPorAno(p.meses);
-    expect(anos.map((a) => a.ano)).toEqual([2026, 2027, 2028]);
-    expect(anos[0].meses[11]?.total).toBe(10); // dez/2026
-    expect(anos[0].meses[0]).toBeUndefined();
-    expect(anos[0].total).toBe(10);
-    expect(anos[1].meses.filter(Boolean)).toHaveLength(12);
-    expect(anos[2].meses[0]?.mes).toBe('2028-01');
-    expect(anos.reduce((s, a) => s + a.total, 0)).toBeCloseTo(p.meses.reduce((s, m) => s + m.total, 0), 2);
-  });
-  it('reposição e pedido carregam o id da origem (link na composição do mês)', () => {
-    const p = projecaoGastos(
-      { recorrentes: [], ativos: [], pedidosAprovados: [{ id: 'p1', codigo: 'PC-1', titulo: 'x', valor: 500 }] },
-      3,
-      {},
-      undefined,
-      new Date(2026, 10, 15)
-    );
-    expect(p.itens[0].origemId).toBe('p1');
-  });
-});
-
-describe('Projeção até dezembro: recorrente que falta', () => {
+describe('Fechamento até dezembro: recorrente que falta', () => {
   const agora = new Date(2026, 10, 15); // nov/2026
   const rec: ItemRecorrente = { origem: 'contrato', id: 'c1', nome: 'Link', categoria: 'internet', mensal: 100, renova: true };
-  const projecao = projecaoGastos({ recorrentes: [rec], ativos: [], pedidosAprovados: [] }, 36, {}, undefined, agora);
   it('ano corrente: mês corrente (sem fatura) + meses seguintes até dezembro', () => {
-    const r = recorrenteRestante({ projecao, recorrentes: [rec], faturas: [] }, 2026, agora);
+    const r = recorrenteRestante({ recorrentes: [rec], faturas: [] }, 2026, agora);
     expect(r.map((x) => x.mes).sort()).toEqual(['2026-11', '2026-12']);
   });
   it('competência já faturada não conta de novo', () => {
-    const r = recorrenteRestante({ projecao, recorrentes: [rec], faturas: [{ status: 'a_pagar', competencia: '2026-11-01', contratoId: 'c1' }] }, 2026, agora);
+    const r = recorrenteRestante({ recorrentes: [rec], faturas: [{ status: 'a_pagar', competencia: '2026-11-01', contratoId: 'c1' }] }, 2026, agora);
     expect(r.map((x) => x.mes)).toEqual(['2026-12']);
   });
-  it('ano passado: nada; ano seguinte: os 12 meses da projeção', () => {
-    expect(recorrenteRestante({ projecao, recorrentes: [rec], faturas: [] }, 2025, agora)).toEqual([]);
-    expect(recorrenteRestante({ projecao, recorrentes: [rec], faturas: [] }, 2027, agora)).toHaveLength(12);
+  it('ano passado: nada; ano seguinte: os 12 meses (com reajuste no aniversário)', () => {
+    expect(recorrenteRestante({ recorrentes: [rec], faturas: [] }, 2025, agora)).toEqual([]);
+    const r = recorrenteRestante({ recorrentes: [rec], faturas: [] }, 2027, agora);
+    expect(r).toHaveLength(12);
+    expect(r.find((x) => x.mes === '2027-11')?.valor).toBe(105); // reajuste padrão 5%
   });
 });
 

@@ -12,7 +12,7 @@ export type Vista =
   | 'linhas'
   | 'fornecedores'
   | 'contratos'
-  | 'despesas'
+  // Gastos e notas fiscais: sem item próprio; abre de dentro da Visão financeira (admin e Compras)
   | 'financeiro'
   | 'collaborators'
   | 'servicedesk'
@@ -21,7 +21,6 @@ export type Vista =
   // 07/12: relatório de chamados (todas as empresas em que o login é da T.I.)
   | 'relatorio_chamados'
   | 'rh_processes'
-  | 'terms'
   | 'lembretes'
   | 'settings'
   | 'my_assets'
@@ -29,14 +28,13 @@ export type Vista =
   | 'pedidos_compra'
   // 09/12: Imobilizado (no lugar do Inventário físico), equipamentos de T.I. para a contabilidade e relatório contábil
   | 'imobilizado'
+  // Valor do inventário (ValorInventarioView): item do grupo Inventário, para
+  // quem já via Imobilizado e o relatório contábil
+  | 'imobilizado-inventario'
   | 'contabil_ti'
   | 'relatorio_contabil'
-  // Seção 17: Financeiro e Gestão de T.I.
-  | 'recebimentos'
-  | 'painel_executivo'
-  | 'orcamento'
-  | 'projecao'
-  | 'patrimonio'
+  // Custos da T.I. em 2 itens: Visão financeira (Saúde financeira + Planejamento + gastos) e Relatórios
+  | 'visao-financeira'
   | 'relatorios'
   | 'custos_area'
   // Seção 31: implantação. Seção 64: saiu do menu (boas-vindas + cartão no Início); o nome antigo abre o Início
@@ -60,28 +58,22 @@ export const TITULO_VISTA: Record<Vista, string> = {
   linhas: 'Linhas telefônicas',
   fornecedores: 'Fornecedores',
   contratos: 'Contratos',
-  despesas: 'Custos do período',
-  // Seção 27: Contas a pagar e Recebimentos num item só, com duas abas
   financeiro: 'Gastos e notas fiscais',
   collaborators: 'Colaboradores',
   servicedesk: 'Chamados',
   monitoramento: 'Monitoramento',
   relatorio_chamados: 'Relatório de chamados',
   rh_processes: 'Admissões e desligamentos',
-  terms: 'Termos',
   lembretes: 'Lembretes',
   settings: 'Empresa e configurações',
   my_assets: 'Meu perfil',
   my_tickets: 'Meus chamados',
   pedidos_compra: 'Pedidos de compra',
   imobilizado: 'Imobilizado',
+  'imobilizado-inventario': 'Imobilizado e inventário',
   contabil_ti: 'Equipamentos de T.I.',
   relatorio_contabil: 'Relatório contábil',
-  recebimentos: 'Gastos e notas fiscais',
-  painel_executivo: 'Saúde financeira',
-  orcamento: 'Planejamento',
-  projecao: 'Planejamento',
-  patrimonio: 'Valor do inventário',
+  'visao-financeira': 'Visão financeira',
   relatorios: 'Relatórios',
   custos_area: 'Custos do meu setor',
   implantacao: 'Implantação',
@@ -101,27 +93,19 @@ export type Icone =
   | 'lembretes'
   | 'colaboradores'
   | 'admissoes'
-  | 'termos'
   | 'ativos'
   | 'fornecedores'
   | 'softwares'
   | 'linhas'
   | 'contratos'
-  | 'vencimentos'
-  | 'contas_pagar'
-  | 'despesas'
-  | 'conciliar'
   | 'meus_equipamentos'
   | 'meus_chamados'
   | 'configuracoes'
   | 'compras'
   | 'imobilizado'
   | 'contabil'
-  | 'recebimentos'
-  | 'painel'
   | 'orcamento'
-  | 'projecao'
-  | 'patrimonio'
+  | 'visao_financeira'
   | 'relatorios'
   | 'implantacao'
   | 'empresas'
@@ -183,7 +167,7 @@ export function menuDoPapel(papel: UserRole, opcoes: OpcoesMenu = {}): GrupoMenu
  */
 const INVENTARIO_CONTABIL: GrupoMenu = {
   titulo: 'Inventário',
-  itens: [item('contabil_ti', 'ativos'), item('imobilizado', 'imobilizado'), item('relatorio_contabil', 'contabil')],
+  itens: [item('contabil_ti', 'ativos'), item('imobilizado', 'imobilizado'), item('imobilizado-inventario', 'imobilizado'), item('relatorio_contabil', 'contabil')],
 };
 
 function menuDoPerfil(papel: UserRole, opcoes: OpcoesMenu): GrupoMenu[] {
@@ -202,8 +186,8 @@ function menuDoPerfil(papel: UserRole, opcoes: OpcoesMenu): GrupoMenu[] {
       { itens: [item('pedidos_compra', 'compras', 'pedidos')] },
       { itens: [item('fornecedores', 'fornecedores')] },
       INVENTARIO_CONTABIL,
-      // Seção 42: Compras só consulta os custos (gastos, orçamento e exportações)
-      { titulo: 'Custos da T.I.', itens: [item('financeiro', 'contas_pagar'), item('orcamento', 'orcamento'), item('relatorios', 'relatorios')] },
+      // Custos da T.I. em 2 itens (a tela filtra por papel: Compras vê planejamento e gastos)
+      { titulo: 'Custos da T.I.', itens: [item('visao-financeira', 'visao_financeira'), item('relatorios', 'relatorios')] },
       MINHA_AREA,
     ];
   }
@@ -245,7 +229,7 @@ function menuDoPerfil(papel: UserRole, opcoes: OpcoesMenu): GrupoMenu[] {
         item('assets', 'ativos'),
         item('softwares', 'softwares'),
         item('linhas', 'linhas'),
-        ...(opcoes.adminConta ? [item('imobilizado', 'imobilizado'), item('relatorio_contabil', 'contabil')] : []),
+        ...(opcoes.adminConta ? [item('imobilizado', 'imobilizado'), item('imobilizado-inventario', 'imobilizado'), item('relatorio_contabil', 'contabil')] : []),
       ],
     },
     {
@@ -259,16 +243,11 @@ function menuDoPerfil(papel: UserRole, opcoes: OpcoesMenu): GrupoMenu[] {
   // Pente fino (30/11): Financeiro e Gestão de T.I. só para o admin; o suporte fica com o operacional
   if (papel === 'ti_admin')
     grupos.push(
-      // Seção 42: Custos da T.I. num grupo só (o Nexus não controla pagamento)
+      // Custos da T.I. em 2 itens: Visão financeira funde Saúde financeira e Planejamento
+      // e é de onde abrem Gastos e notas fiscais; Relatórios guarda as análises e exportações
       {
         titulo: 'Custos da T.I.',
-        itens: [
-          // Seção 48: 3 itens. Gastos e notas abrem pelos números da Saúde financeira;
-          // o Valor do inventário virou aba de Relatórios
-          item('painel_executivo', 'painel'),
-          item('orcamento', 'orcamento'),
-          item('relatorios', 'relatorios'),
-        ],
+        itens: [item('visao-financeira', 'visao_financeira'), item('relatorios', 'relatorios')],
       }
     );
   // Administração enxuta: cada função num lugar só. O papel só muda em Pessoas e acessos;
@@ -286,7 +265,24 @@ function menuDoPerfil(papel: UserRole, opcoes: OpcoesMenu): GrupoMenu[] {
 }
 
 /** Telas que abrem como aba de outro item do menu (seção 23): a tela → o item que fica marcado */
-export const VISTA_NO_MENU: Partial<Record<Vista, Vista>> = { projecao: 'orcamento', recebimentos: 'financeiro', empresas: 'assinatura' };
+export const VISTA_NO_MENU: Partial<Record<Vista, Vista>> = { financeiro: 'visao-financeira', empresas: 'assinatura' };
+
+/**
+ * Nomes antigos de tela (links e cliques de telas ainda não migradas): caem no lugar
+ * equivalente de hoje, sem virar rota própria. A aba pedida no nome antigo é descartada.
+ */
+export const VISTA_ANTIGA: Record<string, string> = {
+  painel_executivo: 'visao-financeira#saude',
+  orcamento: 'visao-financeira#planejamento',
+  projecao: 'visao-financeira#projecao',
+  recebimentos: 'financeiro',
+  despesas: 'relatorios#despesas',
+  patrimonio: 'imobilizado-inventario',
+  terms: 'collaborators',
+};
+
+/** Pedido de navegação já traduzido dos nomes antigos ("orcamento" → "visao-financeira#planejamento") */
+export const normalizarPedido = (pedido: string): string => VISTA_ANTIGA[pedido.split('#')[0]] || pedido;
 
 /** Abre uma tela já numa aba: "settings#financeiro" (a aba é da própria tela) */
 export const comAba = (vista: Vista, aba: string) => `${vista}#${aba}`;

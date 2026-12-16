@@ -86,3 +86,19 @@ export function erroConferenciaTermo(
 export function erroCancelarTermo(motivo: string): string | null {
   return motivo.trim().length < 5 ? 'Explique o motivo do cancelamento.' : null;
 }
+
+/**
+ * "Termos a assinar" tem dois contextos, cada um com seu rótulo — não misturar:
+ * - para você assinar: os termos desta pessoa, aguardando o aceite dela
+ *   (menu da conta, Minha área e Meu perfil);
+ * - aguardando assinatura: todos os termos abertos da empresa, falte a assinatura
+ *   do colaborador ou da T.I. (resumo do Início). Contestados (bola com a T.I.) e
+ *   termos de entrega de quem já foi desligado não contam em nenhum dos dois.
+ */
+export const termosParaVoceAssinar = <T extends TermoBase & Pick<ResponsibilityTerm, 'colaboradorId'>>(terms: T[], colaboradorId?: string): T[] =>
+  terms.filter((t) => t.colaboradorId === colaboradorId && termoAberto(t) && !t.aceiteColaboradorEm && !termoContestadoAberto(t));
+
+export const termosAguardandoAssinatura = <T extends TermoBase & Pick<ResponsibilityTerm, 'tipo' | 'colaboradorId'>>(
+  terms: T[],
+  pessoas: { id: string; status: string }[]
+): T[] => terms.filter((t) => termoAberto(t) && !termoContestadoAberto(t) && !entregaDeDesligado(t, pessoas));

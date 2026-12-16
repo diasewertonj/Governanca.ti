@@ -1,7 +1,7 @@
 import React from 'react';
 import { useApp } from '../../context/AppContext.tsx';
 import { formatDate } from '../../utils/formatters.ts';
-import { situacaoTermo, termoAberto, termoContestadoAberto } from '../../utils/termos.ts';
+import { situacaoTermo, termosParaVoceAssinar } from '../../utils/termos.ts';
 import { Laptop, Key, FileText, LifeBuoy, Plus, QrCode } from 'lucide-react';
 import { CabecalhoTela, Vazio } from '../ui/Tela.tsx';
 import { MeuPerfil } from './MeuPerfil.tsx';
@@ -20,8 +20,8 @@ export const MyAssetsView: React.FC<MyAssetsViewProps> = ({ onOpenNewTicketForAs
   const myAssets = assets.filter((a) => a.custodianteId === currentUser.id);
   const myLicenses = licenses.filter((l) => l.colaboradoresIds.includes(currentUser.id));
   const myTerms = terms.filter((t) => t.colaboradorId === currentUser.id);
-  // Fase 6: termos aguardando o "Li e concordo" do colaborador
-  const termosParaAssinar = myTerms.filter((t) => termoAberto(t) && !t.aceiteColaboradorEm && !termoContestadoAberto(t));
+  // Contexto pessoal: termos para você assinar (aguardando o seu "Li e concordo")
+  const termosParaAssinar = termosParaVoceAssinar(myTerms, currentUser.id);
 
   return (
     <div className="space-y-4">

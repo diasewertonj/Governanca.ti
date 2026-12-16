@@ -12,7 +12,7 @@ import type { Asset, Contrato, SoftwareLicense } from '../../types/index.ts';
 import { EstoqueAcessorios } from './EstoqueAcessorios.tsx';
 import { Building2, Copy, Download, LayoutGrid, List, MapPin, Upload, Key, Pencil, Plus, QrCode, ShieldAlert, ShieldCheck, User, Wrench, Archive, Laptop, X } from 'lucide-react';
 import { useRecursos } from '../../context/RecursosContext.tsx';
-import { agruparAtivos, agruparPorLocal, grupoPorLocal, ondeFica, rotuloSituacao } from '../../utils/usoGeral.ts';
+import { ROTULO_CONTAGEM_EQUIPAMENTOS, agruparAtivos, agruparPorLocal, contagemEquipamentos, grupoPorLocal, ondeFica, rotuloSituacao } from '../../utils/usoGeral.ts';
 import { Numero } from '../gestao/pecas.tsx';
 import { COR_ASSUNTO } from '../ui/CartaoInfo.tsx';
 import { NewAssetModal } from './NewAssetModal.tsx';
@@ -170,6 +170,9 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo
   const vigentesDaAba = vigentes.filter((a) => a.categoria === categoryFilter);
   const grupos = visao === 'lista' ? [] : agruparAtivos(filteredAssets, (a) => grupoDaVisao(visao, a));
   const vigentesNum = categoryFilter === 'todos' ? vigentes : vigentesDaAba;
+  // Totais dos cartões pela contagem única (vigentes: sem baixados, sem software)
+  const contagem = contagemEquipamentos(vigentesNum);
+  const contagemAba = contagemEquipamentos(vigentesDaAba);
   const garantiaVencendo = vigentesNum.filter((a) => garantiaEfetiva(a, contratos).status === 'expirando').length;
   const abasHardware = ABAS_HARDWARE.map((a) =>
     infoAba(a.id) ? { ...a, contador: vigentes.filter((x) => x.categoria === a.id).length } : a
@@ -248,7 +251,7 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo
               <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label="Filtrar por status" className="campo campo-sm">
                 <option value="ativos">Todos (exceto baixados)</option>
                 <option value="em_uso">{abaUsoGeral ? 'Em operação' : 'Em uso (alocado / em operação)'}</option>
-                <option value="disponivel">{abaUsoGeral ? 'Guardado (reserva)' : 'Disponível em estoque'}</option>
+                <option value="disponivel">Em estoque</option>
                 <option value="manutencao">Em manutenção</option>
                 <option value="descartado">Baixados</option>
               </select>
@@ -325,24 +328,24 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo
       {!softwares && !acessorios && !abaCat?.usoGeral && (
         <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
           <Numero
-            rotulo={abaCat?.rotulo || 'Equipamentos'}
-            valor={String(vigentesNum.length)}
+            rotulo={abaCat?.rotulo || ROTULO_CONTAGEM_EQUIPAMENTOS.vigentes}
+            valor={String(contagem.vigentes)}
             icone={Laptop}
             cor={COR_ASSUNTO.equipamento}
-            detalhe={abaCat?.exemplos || 'Todos, sem os baixados'}
+            detalhe={abaCat?.exemplos || 'Sem baixados e sem software'}
             onAbrir={() => { setStatusFilter('ativos'); setGarantiaFilter('todas'); setSearchTerm(''); setVinculoFilter('todos'); setGrupoSel(null); }}
           />
           <Numero
-            rotulo="Em uso"
-            valor={String(vigentesNum.filter((a) => a.status === 'em_uso').length)}
+            rotulo={ROTULO_CONTAGEM_EQUIPAMENTOS.emUso}
+            valor={String(contagem.emUso)}
             icone={User}
             cor={COR_ASSUNTO.pessoa}
             detalhe="Com uma pessoa ou em operação"
             onAbrir={() => { setStatusFilter('em_uso'); setVisao('pessoa'); }}
           />
           <Numero
-            rotulo="Em estoque"
-            valor={String(vigentesNum.filter((a) => a.status === 'disponivel').length)}
+            rotulo={ROTULO_CONTAGEM_EQUIPAMENTOS.disponiveis}
+            valor={String(contagem.disponiveis)}
             icone={Archive}
             cor={COR_ASSUNTO.equipamento}
             detalhe="Prontos para entregar"
@@ -353,7 +356,7 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo
             valor={String(garantiaVencendo)}
             icone={ShieldAlert}
             tom={garantiaVencendo > 0 ? 'atencao' : undefined}
-            detalhe="Nos próximos meses"
+            detalhe="Nos próximos 30 dias"
             onAbrir={() => { setGarantiaFilter('expirando'); setStatusFilter('ativos'); setVisao('lista'); }}
           />
         </div>
@@ -364,7 +367,7 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo
         <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
           <Numero
             rotulo={abaCat.rotulo}
-            valor={String(vigentesDaAba.length)}
+            valor={String(contagemAba.vigentes)}
             icone={Building2}
             cor={COR_ASSUNTO.equipamento}
             detalhe={abaCat.exemplos}
@@ -379,16 +382,16 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo
             onAbrir={() => { setVisao('local'); setStatusFilter('ativos'); }}
           />
           <Numero
-            rotulo="Em manutenção"
-            valor={String(vigentesDaAba.filter((a) => a.status === 'manutencao').length)}
+            rotulo={ROTULO_CONTAGEM_EQUIPAMENTOS.emManutencao}
+            valor={String(contagemAba.emManutencao)}
             icone={Wrench}
             tom={vigentesDaAba.some((a) => a.status === 'manutencao') ? 'atencao' : undefined}
             detalhe="Fora de operação agora"
             onAbrir={() => { setVisao('lista'); setStatusFilter('manutencao'); }}
           />
           <Numero
-            rotulo="Guardados (reserva)"
-            valor={String(vigentesDaAba.filter((a) => a.status === 'disponivel').length)}
+            rotulo={ROTULO_CONTAGEM_EQUIPAMENTOS.disponiveis}
+            valor={String(contagemAba.disponiveis)}
             icone={Archive}
             cor={COR_ASSUNTO.equipamento}
             detalhe="Prontos para instalar"

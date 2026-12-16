@@ -24,10 +24,11 @@ import type {
   VidaUtil,
 } from '../types/index.ts';
 import { contratoQuePagaLicenca, contratoVigente, fimCoberturaEfetiva, nomeContrato } from './contratos.ts';
-import { diasAte, formatCurrency, isoLocal } from './formatters.ts';
+import { diasAte, formatCurrency, formatDate, isoLocal } from './formatters.ts';
 import { ACAO_DO_TIPO, progresso } from './processos.ts';
 import { resumoPendenciaTermo, type PendenciaTermo } from './inventario.ts';
 import { depreciacao } from './patrimonio.ts';
+import { contagemEquipamentos, equipamentoVigente, type ContagemEquipamentos } from './usoGeral.ts';
 
 export const ROTULO_FORMA_COBRANCA: Record<FormaCobranca, string> = {
   sem_custo: 'Sem custo',
@@ -285,7 +286,7 @@ export interface Vencimento {
 
 export const ROTULO_VENCIMENTO: Record<TipoVencimento, string> = {
   garantia: 'Garantia',
-  contrato: 'Fim de contrato',
+  contrato: 'Contrato',
   cancelamento: 'Prazo para cancelar',
   licenca: 'Renovação de licença',
   fatura: 'Fatura',
@@ -351,20 +352,27 @@ export function listarVencimentos(
       if (renovado) return;
       const dias = dentro(c.fim);
       const cobertos = c.itens.length;
-      if (dias !== undefined && dias >= -30)
+      const cobre = cobertos ? `cobre ${cobertos} ${cobertos === 1 ? 'item' : 'itens'}` : undefined;
+      const limite = dataLimiteCancelamento(c.fim, c.pagamento?.avisoCancelamentoDias);
+      const dl = dentro(limite);
+      const temFim = dias !== undefined && dias >= -30;
+      const temLimite = !!limite && dl !== undefined && dl >= 0;
+      if (temFim && temLimite) {
+        // Um item só por contrato, com as duas datas; a data que manda é a de agir (cancelar)
         out.push({
           id: `c-${c.id}`,
           tipo: 'contrato',
-          data: c.fim,
-          dias,
+          data: limite,
+          dias: dl,
           titulo: nomeContrato(c),
-          detalhe: cobertos ? `cobre ${cobertos} ${cobertos === 1 ? 'item' : 'itens'}` : undefined,
+          detalhe: [`fim em ${formatDate(c.fim)}`, `último dia para cancelar ${formatDate(limite)}`, cobre].filter(Boolean).join(' · '),
           alvo: { tipo: 'contrato', id: c.id },
         });
-      const limite = dataLimiteCancelamento(c.fim, c.pagamento?.avisoCancelamentoDias);
-      const dl = dentro(limite);
-      if (limite && dl !== undefined && dl >= 0)
+      } else if (temFim) {
+        out.push({ id: `c-${c.id}`, tipo: 'contrato', data: c.fim, dias, titulo: nomeContrato(c), detalhe: cobre, alvo: { tipo: 'contrato', id: c.id } });
+      } else if (temLimite) {
         out.push({ id: `x-${c.id}`, tipo: 'cancelamento', data: limite, dias: dl, titulo: nomeContrato(c), detalhe: 'último dia para pedir cancelamento', alvo: { tipo: 'contrato', id: c.id } });
+      }
     });
 
   dados.licencas
@@ -379,12 +387,26 @@ export function listarVencimentos(
       }
       if (forma !== 'propria') return;
       const dias = dentro(l.dataRenovacao);
-      if (dias !== undefined && dias >= -30)
-        out.push({ id: `l-${l.id}`, tipo: 'licenca', data: l.dataRenovacao, dias, titulo: l.nome, alvo: { tipo: 'licenca', id: l.id } });
       const limite = dataLimiteCancelamento(l.dataRenovacao, l.pagamento?.avisoCancelamentoDias);
       const dl = dentro(limite);
-      if (limite && dl !== undefined && dl >= 0)
+      const temRenovacao = dias !== undefined && dias >= -30;
+      const temLimite = !!limite && dl !== undefined && dl >= 0;
+      if (temRenovacao && temLimite) {
+        // Mesmo critério do contrato: um item só, com renovação e limite de cancelamento
+        out.push({
+          id: `l-${l.id}`,
+          tipo: 'licenca',
+          data: limite,
+          dias: dl,
+          titulo: l.nome,
+          detalhe: `renova em ${formatDate(l.dataRenovacao)} · último dia para cancelar ${formatDate(limite)}`,
+          alvo: { tipo: 'licenca', id: l.id },
+        });
+      } else if (temRenovacao) {
+        out.push({ id: `l-${l.id}`, tipo: 'licenca', data: l.dataRenovacao, dias, titulo: l.nome, alvo: { tipo: 'licenca', id: l.id } });
+      } else if (temLimite) {
         out.push({ id: `y-${l.id}`, tipo: 'cancelamento', data: limite, dias: dl, titulo: l.nome, detalhe: 'último dia para cancelar a assinatura', alvo: { tipo: 'licenca', id: l.id } });
+      }
     });
 
   dados.faturas
@@ -667,8 +689,11 @@ export interface ValorPatrimonio {
   /** Fase 11: valor atual dos equipamentos (depreciação linear) e o quanto já depreciou */
   equipamentosAtual: number;
   depreciacaoAcumulada: number;
+  /** Equipamentos vigentes (contagemEquipamentos; sem baixados, sem software) */
   qtdEquipamentos: number;
-  semValor: number; // equipamentos ativos sem valor de compra informado
+  /** Contagem rotulada por uso (vigentes, baixados, em uso, disponíveis…) */
+  contagem: ContagemEquipamentos;
+  semValor: number; // equipamentos vigentes sem valor de compra informado
   acessorios: number;
   qtdAcessorios: number;
   total: number;
@@ -676,14 +701,15 @@ export interface ValorPatrimonio {
   totalAtual: number;
 }
 
-/** Equipamentos ativos (sem baixa) pelo valor de compra + acessórios em estoque × valor unitário */
+/** Equipamentos vigentes (sem baixados, sem software) pelo valor de compra + acessórios em estoque × valor unitário */
 export function valorPatrimonio(
   ativos: (Pick<Asset, 'status' | 'fiscal'> & Partial<Pick<Asset, 'categoria' | 'nome' | 'modelo' | 'grupoDepreciacao'>>)[],
   estoque: Pick<ItemEstoque, 'ativo' | 'quantidade' | 'valorUnitario'>[],
   vida?: VidaUtil,
   agora: Date = new Date()
 ): ValorPatrimonio {
-  const vivos = ativos.filter((a) => a.status !== 'descartado');
+  const contagem = contagemEquipamentos(ativos);
+  const vivos = ativos.filter(equipamentoVigente);
   const equipamentos = vivos.reduce((s, a) => s + (Number(a.fiscal?.valorCompra) || 0), 0);
   const equipamentosAtual = Math.round(vivos.reduce((s, a) => s + depreciacao(a, vida, agora).valorAtual, 0) * 100) / 100;
   const itens = estoque.filter((i) => i.ativo && i.quantidade > 0);
@@ -692,7 +718,8 @@ export function valorPatrimonio(
     equipamentos,
     equipamentosAtual,
     depreciacaoAcumulada: Math.round((equipamentos - equipamentosAtual) * 100) / 100,
-    qtdEquipamentos: vivos.length,
+    qtdEquipamentos: contagem.vigentes,
+    contagem,
     semValor: vivos.filter((a) => !(Number(a.fiscal?.valorCompra) > 0)).length,
     acessorios,
     qtdAcessorios: itens.reduce((s, i) => s + i.quantidade, 0),

@@ -210,3 +210,20 @@ export function contratoQuePagaLicenca(
 /** Nome curto do contrato: número e descrição (ex.: "#CT-88 · Dell ProSupport") */
 export const nomeContrato = (c: Pick<Contrato, 'numero' | 'descricao'>) =>
   c.numero ? `${c.numero} · ${c.descricao}` : c.descricao;
+
+/**
+ * Garantia vencendo/vencida: uma regra só no Início (resumo e Agenda).
+ * Só conta equipamento em uso — com uma pessoa ou de uso geral em operação;
+ * equipamento em estoque, em manutenção ou baixado não vira pendência de garantia.
+ * "Vencendo" é a janela do alerta (DIAS_ALERTA_GARANTIA dias, ver formatters.ts).
+ */
+export const contaParaGarantia = (a: Pick<Asset, 'status' | 'usoGeral'>): boolean =>
+  a.status === 'em_uso' || (!!a.usoGeral && a.status !== 'descartado' && a.status !== 'disponivel' && a.status !== 'manutencao');
+
+type AtivoGarantia = Pick<Asset, 'id' | 'status' | 'usoGeral'> & { fiscal?: { dataGarantia?: string } };
+
+export const garantiaVencendo = (a: AtivoGarantia, contratos: Contrato[], agora: Date = new Date()): boolean =>
+  contaParaGarantia(a) && garantiaEfetiva(a as Pick<Asset, 'id' | 'fiscal'>, contratos, agora).status === 'expirando';
+
+export const garantiaVencidaEmUso = (a: AtivoGarantia, contratos: Contrato[], agora: Date = new Date()): boolean =>
+  contaParaGarantia(a) && garantiaEfetiva(a as Pick<Asset, 'id' | 'fiscal'>, contratos, agora).status === 'expirada';

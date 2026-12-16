@@ -3,6 +3,7 @@ import { CheckCircle2, Plus, XCircle, Bell } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import type { Lembrete } from '../../types/index.ts';
 import { formatDate, formatDateTime, isoLocal } from '../../utils/formatters.ts';
+import { lembreteFantasma, totalLembretesParaHoje } from '../../utils/lembretes.ts';
 import { Abas } from '../ui/Abas.tsx';
 import { Janela } from '../ui/Janela.tsx';
 import { CabecalhoTela, Vazio } from '../ui/Tela.tsx';
@@ -23,7 +24,7 @@ export function situacaoLembrete(l: Pick<Lembrete, 'status' | 'venceEm'>, hoje =
  * ou são criados à mão. Concluir pede um registro do que foi feito.
  */
 export const LembretesView: React.FC = () => {
-  const { lembretes, tickets, employees, criarLembrete, encerrarLembrete, setSelectedTicketIdForDetail, abrirFicha } = useApp();
+  const { lembretes, tickets, employees, processoItens, criarLembrete, encerrarLembrete, setSelectedTicketIdForDetail, abrirFicha } = useApp();
   const [filtro, setFiltro] = useState<'abertos' | 'encerrados'>('abertos');
   const [novo, setNovo] = useState<{ titulo: string; descricao: string; venceEm: string } | null>(null);
   const [encerrando, setEncerrando] = useState<{ id: string; status: 'feito' | 'cancelado'; obs: string } | null>(null);
@@ -31,10 +32,11 @@ export const LembretesView: React.FC = () => {
 
   const hoje = hojeISO();
   const lista = lembretes
-    .filter((l) => (filtro === 'abertos' ? l.status === 'aberto' : l.status !== 'aberto'))
+    // Lembrete de passo já concluído é fantasma: fora da lista e do total (utils/lembretes.ts)
+    .filter((l) => (filtro === 'abertos' ? l.status === 'aberto' && !lembreteFantasma(l, processoItens) : l.status !== 'aberto'))
     .sort((a, b) => (filtro === 'abertos' ? a.venceEm.localeCompare(b.venceEm) : b.venceEm.localeCompare(a.venceEm)));
-  const vencidos = lembretes.filter((l) => situacaoLembrete(l, hoje) === 'vencido').length;
-  const qtdAbertos = lembretes.filter((l) => l.status === 'aberto').length;
+  // Um total só de lembretes em todo lugar: para hoje (o mesmo do menu e do Início)
+  const paraHoje = totalLembretesParaHoje(lembretes, hoje, processoItens);
   const nomeDe = (id?: string) => employees.find((e) => e.id === id)?.nome;
   const chamado = (id?: string) => tickets.find((t) => t.id === id);
   const lembreteEncerrando = encerrando ? lembretes.find((l) => l.id === encerrando.id) : undefined;
@@ -63,7 +65,9 @@ export const LembretesView: React.FC = () => {
         subtitulo={
           <>
             Lembretes com data para a equipe de T.I.: exclusões programadas, transferência de dados, assinaturas a coletar.
-            {vencidos > 0 && <span className="ml-1 font-semibold text-red-700">{vencidos} vencido(s).</span>}
+            <span className={`ml-1 font-semibold ${paraHoje ? 'text-red-700' : ''}`}>
+              {paraHoje ? `${paraHoje} para hoje (vencidos ou vencendo hoje).` : 'Nenhum para hoje.'}
+            </span>
           </>
         }
         acoes={
@@ -77,7 +81,7 @@ export const LembretesView: React.FC = () => {
             ativa={filtro}
             onMudar={setFiltro}
             itens={[
-              { id: 'abertos', rotulo: 'Em aberto', contador: qtdAbertos },
+              { id: 'abertos', rotulo: 'Em aberto', contador: paraHoje },
               { id: 'encerrados', rotulo: 'Encerrados' },
             ]}
           />

@@ -15,7 +15,7 @@ import { LinkFicha } from './pecas.tsx';
 import { Janela } from '../ui/Janela.tsx';
 
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
-const ROTULO_SITUACAO: Record<Lancamento['situacao'], string> = { realizado: 'Realizado', a_pagar: 'Previsto', comprometido: 'Comprometido' };
+const ROTULO_SITUACAO: Record<Lancamento['situacao'], string> = { realizado: 'Realizado', a_pagar: 'A pagar', comprometido: 'Comprometido' };
 const SELO_SITUACAO: Record<Lancamento['situacao'], string> = { realizado: 'selo-ok', a_pagar: 'selo-atencao', comprometido: 'selo-neutro' };
 
 /** Texto e ficha de onde veio um lançamento do livro (fatura de contrato, licença, pedido, equipamento ou avulsa) */

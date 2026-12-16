@@ -5,6 +5,7 @@
 // =============================================================================
 import type { CategoriaDespesa, Fatura, Orcamento, PedidoCompra, StatusPedido, TipoItemPedido, FormaAprovacao } from '../types/index.ts';
 import { ROTULO_CATEGORIA, brl } from './financeiro.ts';
+import { pctDoOrcamento } from './gestaoFinanceira.ts';
 
 export const MESES_CURTOS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const centavos = (v: number) => Math.round(v * 100) / 100;
@@ -53,7 +54,7 @@ export interface AlertaOrcamento {
   detalhe: string;
 }
 
-/** Categoria/área acima de 90% (perto) ou de 100% (estourado) do previsto no ano */
+/** Categoria/área acima de 90% (perto) ou de 100% (estourado): pct é o % usado único (com comprometido, pctDoOrcamento) */
 export function alertasOrcamento(linhas: LinhaOrcamento[], ano: number): AlertaOrcamento[] {
   return linhas
     .filter((l) => l.pct !== undefined && l.pct >= 0.9)
@@ -242,7 +243,7 @@ export function impactoNoOrcamento(
     comprometido,
     pedido,
     saldoDepois,
-    pctDepois: previsto > 0 ? (realizado + comprometido + pedido) / previsto : undefined,
+    pctDepois: pctDoOrcamento(realizado + comprometido + pedido, previsto),
     semOrcamento: !linha || previsto === 0,
   };
 }
