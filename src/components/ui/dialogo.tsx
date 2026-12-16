@@ -61,6 +61,8 @@ export interface RespostaMovimento {
 
 type Pedido =
   | { tipo: 'confirmar'; op: OpcoesConfirmar; resolver: (v: boolean) => void }
+  // Escolha entre duas saídas + voltar (Escape): null = voltou sem escolher
+  | { tipo: 'escolha'; op: OpcoesConfirmar; resolver: (v: boolean | null) => void }
   | { tipo: 'texto'; op: OpcoesTexto; resolver: (v: string | null) => void }
   | { tipo: 'aviso'; op: OpcoesConfirmar; resolver: () => void }
   | { tipo: 'movimento'; op: OpcoesMovimento; resolver: (v: RespostaMovimento | null) => void };
@@ -80,6 +82,13 @@ export function confirmar(x: string | OpcoesConfirmar): Promise<boolean> {
   const op = normalizar(x);
   if (!mostrar) return Promise.resolve(window.confirm([op.titulo, op.mensagem].filter(Boolean).join('\n\n')));
   return new Promise((resolver) => mostrar!({ tipo: 'confirmar', op, resolver }));
+}
+
+/** Como confirmar, mas Escape/fechar devolve null (voltar), distinto do botão cancelar */
+export function confirmarComVolta(x: string | OpcoesConfirmar): Promise<boolean | null> {
+  const op = normalizar(x);
+  if (!mostrar) return Promise.resolve(window.confirm([op.titulo, op.mensagem].filter(Boolean).join('\n\n')));
+  return new Promise((resolver) => mostrar!({ tipo: 'escolha', op, resolver }));
 }
 
 export function pedirTexto(x: string | OpcoesTexto): Promise<string | null> {
@@ -293,8 +302,9 @@ const Caixa: React.FC<{ pedido: Exclude<Pedido, { tipo: 'movimento' }>; onFim: (
 
   const { op } = pedido;
   const minimo = pedido.tipo === 'texto' ? pedido.op.minimo || 0 : 0;
-  const fechar = (ok: boolean) => {
-    if (pedido.tipo === 'confirmar') pedido.resolver(ok);
+  const fechar = (ok: boolean | null) => {
+    if (pedido.tipo === 'confirmar') pedido.resolver(ok === true);
+    else if (pedido.tipo === 'escolha') pedido.resolver(ok);
     else if (pedido.tipo === 'texto') pedido.resolver(ok ? texto.trim() : null);
     else pedido.resolver();
     onFim();
@@ -308,7 +318,8 @@ const Caixa: React.FC<{ pedido: Exclude<Pedido, { tipo: 'movimento' }>; onFim: (
         if (e.key === 'Escape') {
           e.stopPropagation();
           e.preventDefault();
-          fechar(false);
+          // Escape é voltar, nunca confirmar nem escolher pelo botão cancelar
+          fechar(pedido.tipo === 'escolha' ? null : false);
         }
       }}
     >

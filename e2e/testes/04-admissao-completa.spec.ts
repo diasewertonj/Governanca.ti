@@ -66,12 +66,9 @@ test('admissão completa: checklist, entregas, termo, assinatura do colaborador 
   await pop.getByRole('checkbox', { name: /Conferi os itens/ }).check();
   await pop.getByRole('button', { name: 'Gerar termo', exact: true }).click();
   await expect(pop.getByRole('button', { name: 'Abrir termo' }).first()).toBeVisible();
-  // A admissão conclui com o termo aguardando assinatura (vira lembrete)
+  // Com equipamento entregue, concluir exige o termo assinado (ou dispensado)
   await expect(pop.getByText(/aguardando assinatura/).first()).toBeVisible();
-
-  await pop.getByRole('button', { name: 'Concluir admissão' }).click();
-  await pop.getByRole('alertdialog').getByRole('button', { name: /Concluir/ }).click();
-  await expect(pop.getByText('Concluído').first()).toBeVisible({ timeout: 15_000 });
+  await expect(pop.getByRole('button', { name: 'Concluir admissão' })).toBeDisabled();
 
   // O colaborador entra com a senha provisória, define a senha e assina o termo
   const ctx = await browser.newContext();
@@ -89,5 +86,12 @@ test('admissão completa: checklist, entregas, termo, assinatura do colaborador 
   await colab.getByRole('alertdialog').getByRole('button').last().click();
   await expect(colab.getByText(/colaborador ✓/)).toBeVisible({ timeout: 15_000 });
   await ctx.close();
+
+  // Termo assinado: agora a T.I. conclui a admissão
+  await tiPage.reload();
+  const pop2 = await abrirProcessoDe(tiPage, nome);
+  await pop2.getByRole('button', { name: 'Concluir admissão' }).click();
+  await pop2.getByRole('alertdialog').getByRole('button', { name: /Concluir/ }).click();
+  await expect(pop2.getByText('Concluído').first()).toBeVisible({ timeout: 15_000 });
   await ti.close();
 });

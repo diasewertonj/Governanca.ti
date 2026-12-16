@@ -2693,9 +2693,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
     observacao: string | undefined,
     dados: DadosRegistroItem
   ): Promise<string | null> => {
+    // Passo concluído (ou N/A) não gera lembrete: cancela o agendamento aberto dele
+    const cancelarLembretesDoPasso = async () => {
+      if (status === 'pendente') return;
+      for (const l of lembretes.filter((x) => x.itemId === itemId && x.status === 'aberto')) {
+        await encerrarLembrete(l.id, 'cancelado', 'Passo concluído no checklist');
+      }
+    };
     if (isProduction) {
       try {
         await registrarItemProcessoDb(itemId, status, observacao, dados);
+        await cancelarLembretesDoPasso();
         await recarregarProcesso();
         return null;
       } catch (err) {
@@ -2734,8 +2742,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
             }
       )
     );
+    await cancelarLembretesDoPasso();
     // Mesmo efeito do banco: data informada vira lembrete do passo
-    if (dados.lembrete_em) {
+    if (dados.lembrete_em && status === 'pendente') {
       setLembretes((prev) => [
         ...prev,
         {

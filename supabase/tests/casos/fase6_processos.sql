@@ -227,9 +227,28 @@ select harness.rodar('fase6', 'F3 offboarding completo: conta suspensa, fone dev
     perform harness.espera($s$select 1 from public.ativos where id = 'ast-2' and custodiante_id is null and status = 'manutencao'$s$, 1);
     perform harness.espera($s$select 1 from public.historico_custodia where id = 'h-2' and data_devolucao = current_date and motivo_devolucao like '%avaria%'$s$, 1);
     perform harness.espera($s$select 1 from public.lembretes where chamado_id = 'tkt-off6' and vence_em = '2026-12-10'$s$, 1);
+    insert into public.termos_responsabilidade (id, codigo, tipo, colaborador_id, colaborador_nome, colaborador_matricula,
+      colaborador_cargo, colaborador_setor_nome, status_assinatura, responsavel_ti_id, responsavel_ti_nome, chamado_id, forma_assinatura)
+    values ('tr-off6', '#TR-OFF6', 'devolucao', 'emp-outro', 'Outro', 'M6', 'A', 'TI', 'assinado', 'emp-sup', 'Sup', 'tkt-off6', 'documento');
     perform public.concluir_processo('tkt-off6');
     perform harness.espera($s$select 1 from public.colaboradores where id = 'emp-outro' and status = 'desligado'$s$, 1);
     perform harness.espera($s$select 1 from public.chamados where id = 'tkt-off6' and status = 'resolvido'$s$, 1);
+  end $x$$q$);
+select harness.rodar('fase6', 'F6 concluir sem recibo gerado é recusado; passo concluído cancela o lembrete', 'ok', :'sup', 'authenticated',
+  $q$do $x$ begin
+    perform public.registrar_item_processo('o-drive', 'pendente', null, '{"lembrete_em":"2026-12-20"}');
+    perform harness.espera($s$select 1 from public.lembretes where item_id = 'o-drive' and status = 'aberto'$s$, 1);
+    perform public.registrar_item_processo('o-conta', 'feito', null, '{"destino":"suspender"}');
+    perform public.registrar_item_processo('o-fone', 'feito', null, '{"condicao":"bom"}');
+    perform public.registrar_item_processo('o-equip', 'feito', null, '{"condicao":"bom"}');
+    perform public.registrar_item_processo('o-drive', 'feito', null, '{"destino_colaborador_id":"emp-sup"}');
+    perform harness.espera($s$select 1 from public.lembretes where item_id = 'o-drive' and status = 'aberto'$s$, 0);
+    begin
+      perform public.concluir_processo('tkt-off6');
+      raise exception 'concluiu sem recibo';
+    exception when others then
+      if sqlerrm not like 'O recibo de devolução ainda não foi gerado e assinado%' then raise; end if;
+    end;
   end $x$$q$);
 select harness.rodar('fase6', 'F5 desfazer no desligamento: conta volta ativa e notebook volta para a pessoa', 'ok', :'sup', 'authenticated',
   $q$do $x$ begin

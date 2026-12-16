@@ -45,6 +45,15 @@ export function usePassoProcesso(ticket: Ticket) {
     }
     const colab = op.colaboradorId || op.dados?.colaborador_id || ticket.colaboradorId || ticket.offboarding?.colaboradorId;
 
+    // Conta com licença escolhida e sem assento livre não registra: antes o passo
+    // concluía e o assento simplesmente não era ocupado, sem nenhum erro.
+    if (status === 'feito' && op.licencaContaId && colab) {
+      const lic = licenses.find((l) => l.id === op.licencaContaId);
+      if (lic && !lic.colaboradoresIds.includes(colab) && assentosLivres(lic) <= 0) {
+        return `${lic.nome} está sem assento livre (${lic.assentosAlocados}/${lic.assentosTotais} em uso). Compre um assento, escolha outro plano ou registre a conta sem licença.`;
+      }
+    }
+
     // Acessório: a saída do estoque vem ANTES de marcar o passo. Se não houver saldo (ou o banco
     // recusar), o passo continua pendente; se o passo não gravar, a saída é devolvida ao estoque.
     const saidaEstoque = status === 'feito' && colab && item.tipo === 'acessorio' && op.estoque?.itemId ? op.estoque : null;

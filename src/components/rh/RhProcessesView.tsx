@@ -20,6 +20,8 @@ import {
   Send,
 } from 'lucide-react';
 
+const daquiA = (dias: number) => isoLocal(new Date(Date.now() + dias * 24 * 60 * 60 * 1000));
+
 export const RhProcessesView: React.FC = () => {
   const {
     employees,
@@ -109,8 +111,13 @@ export const RhProcessesView: React.FC = () => {
   const desligamentoJaAberto = selectedColabId ? desligamentoAberto(selectedColabId) : undefined;
 
   // O botão desabilitado diz o que falta (achado 14)
+  const ultimoDiaAntesDaAdmissao =
+    !!selectedColaborador?.dataAdmissao && !!dataDesligamento && dataDesligamento < selectedColaborador.dataAdmissao;
   const faltasDesligamento = [
     !selectedColaborador ? 'escolher quem sai' : '',
+    ultimoDiaAntesDaAdmissao
+      ? `o último dia (${formatDate(dataDesligamento)}) não pode ser antes da admissão (${formatDate(selectedColaborador!.dataAdmissao)})`
+      : '',
     desligamentoJaAberto ? `já existe o desligamento ${desligamentoJaAberto.codigo} em andamento para esta pessoa` : '',
     selectedColaborador && redirecionarEmail && !destinatarioEmailId ? 'escolher quem recebe os e-mails (ou desmarcar o redirecionamento)' : '',
     selectedColaborador && transferirDrive && !destinatarioDriveId ? 'escolher quem recebe os arquivos do Drive (ou desmarcar a transferência)' : '',
@@ -123,7 +130,7 @@ export const RhProcessesView: React.FC = () => {
   // Submissão do Offboarding Inteligente
   const handleOffboardingSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedColaborador || desligamentoJaAberto) return;
+    if (!selectedColaborador || desligamentoJaAberto || ultimoDiaAntesDaAdmissao) return;
 
     // Fase 6: o checklist é montado pela T.I. no chamado, a partir do inventário
     // real da pessoa (contas, grupos, equipamentos, acessórios e licenças).
@@ -158,6 +165,13 @@ export const RhProcessesView: React.FC = () => {
 
     setSuccessMessage(`Requisição de Offboarding aberta com sucesso (${ticket.codigo})!`);
     setSelectedColabId('');
+    setDataDesligamento(daquiA(5));
+    setRedirecionarEmail(true);
+    setDestinatarioEmailId('');
+    setTransferirDrive(true);
+    setDestinatarioDriveId('');
+    setObservacoesOff('');
+    setPrioridadeOff('alta');
     setTimeout(() => {
       setSuccessMessage(null);
       setSelectedTicketIdForDetail(ticket.id);
@@ -334,10 +348,16 @@ export const RhProcessesView: React.FC = () => {
                 <input id="rh-campo-2"
                   type="date"
                   required
+                  min={selectedColaborador?.dataAdmissao || undefined}
                   value={dataDesligamento}
                   onChange={(e) => setDataDesligamento(e.target.value)}
                   className="campo w-full"
                 />
+                {selectedColaborador?.dataAdmissao && (
+                  <p className={ultimoDiaAntesDaAdmissao ? 'erro' : 'ajuda'}>
+                    Admissão em {formatDate(selectedColaborador.dataAdmissao)}: o último dia não pode ser antes disso.
+                  </p>
+                )}
               </div>
 
               <div>
@@ -484,10 +504,13 @@ export const RhProcessesView: React.FC = () => {
                         .filter((e) => e.id !== selectedColabId && !desligamentoAberto(e.id))
                         .map((emp) => (
                           <option key={emp.id} value={emp.id}>
-                            {emp.nome} ({emp.cargo})
+                            {emp.nome} ({emp.cargo}){emp.id === selectedColaborador?.gestorId ? ' · gestor direto' : ''}
                           </option>
                         ))}
                     </select>
+                    {destinatarioEmailId && destinatarioEmailId === selectedColaborador?.gestorId && (
+                      <p className="ajuda">Sugerido: o gestor direto de quem sai. Troque se for outra pessoa.</p>
+                    )}
                   </div>
                 )}
               </div>
@@ -526,10 +549,13 @@ export const RhProcessesView: React.FC = () => {
                         .filter((e) => e.id !== selectedColabId && !desligamentoAberto(e.id))
                         .map((emp) => (
                           <option key={emp.id} value={emp.id}>
-                            {emp.nome} ({emp.cargo})
+                            {emp.nome} ({emp.cargo}){emp.id === selectedColaborador?.gestorId ? ' · gestor direto' : ''}
                           </option>
                         ))}
                     </select>
+                    {destinatarioDriveId && destinatarioDriveId === selectedColaborador?.gestorId && (
+                      <p className="ajuda">Sugerido: o gestor direto de quem sai. Troque se for outra pessoa.</p>
+                    )}
                   </div>
                 )}
               </div>
