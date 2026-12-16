@@ -4,7 +4,7 @@
  * Lê o mesmo livro do orçamento (useGestao): realizado + a pagar, sem o comprometido.
  */
 import React, { useMemo, useState } from 'react';
-import { FileSpreadsheet } from 'lucide-react';
+import { BarChart3, FileSpreadsheet, LayoutGrid } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import type { CategoriaDespesa } from '../../types/index.ts';
 import { ROTULO_CATEGORIA, baixarExcel, brl, paraExcelAbas } from '../../utils/financeiro.ts';
@@ -103,7 +103,7 @@ export const DespesasMesView: React.FC<{ abas?: React.ReactNode }> = ({ abas }) 
     <div className="space-y-3">
       <CabecalhoTela
         titulo="Relatórios"
-        subtitulo="Quanto a T.I. gastou em cada plataforma e tipo, mês a mês · realizado e a pagar, sem pedidos ainda sem nota · clique no tipo para filtrar"
+        subtitulo="Quanto a T.I. gastou em cada plataforma e tipo, mês a mês · realizado e a pagar, sem pedidos ainda sem nota · clique num valor para ver a descrição do que foi comprado"
         acoes={<button type="button" onClick={excel} className="btn btn-secundario"><FileSpreadsheet /> Excel</button>}
         abas={abas}
         filtros={
@@ -120,12 +120,12 @@ export const DespesasMesView: React.FC<{ abas?: React.ReactNode }> = ({ abas }) 
       />
 
       {totalGeral === 0 ? (
-        <Vazio titulo={`Nenhum gasto lançado em ${ano}`} />
+        <Vazio titulo={`Nenhum gasto lançado em ${ano}`}>Quando houver faturas realizadas ou a pagar, a matriz mostra cada plataforma mês a mês; clique num valor para ver a descrição do que foi comprado.</Vazio>
       ) : (
         <>
           <div className="cartao p-4 space-y-3">
             <div className="flex items-baseline justify-between gap-2">
-              <h3 className="secao-titulo">Gasto por tipo em {ano}</h3>
+              <h3 className="secao-titulo flex items-center gap-1.5"><BarChart3 className="ico-sm" aria-hidden="true" /> Gasto por tipo em {ano}</h3>
               <span className="font-mono font-semibold">{brl(totalGeral)}</span>
             </div>
             <div className="flex h-2.5 gap-0.5 overflow-hidden rounded-full" aria-hidden="true">
@@ -133,7 +133,7 @@ export const DespesasMesView: React.FC<{ abas?: React.ReactNode }> = ({ abas }) 
             </div>
             <div className="flex flex-wrap gap-2">
               <button type="button" onClick={() => setTipo('')} aria-pressed={tipo === ''} className={`btn btn-sm ${tipo === '' ? 'btn-primario' : 'btn-secundario'}`}>
-                Todos
+                <LayoutGrid /> Todos
               </button>
               {porTipo.map(([t, v]) => (
                 <button key={t} type="button" onClick={() => setTipo(tipo === t ? '' : t)} aria-pressed={tipo === t} className={`btn btn-sm ${tipo === t ? 'btn-primario' : 'btn-secundario'}`}>
@@ -149,7 +149,17 @@ export const DespesasMesView: React.FC<{ abas?: React.ReactNode }> = ({ abas }) 
               <thead>
                 <tr>
                   <th style={fixa}>{agrupar === 'tipo' ? 'Tipo' : 'Plataforma'}</th>
-                  {MESES.map((m) => <th key={m} className="num">{m}</th>)}
+                  {MESES.map((m, i) => (
+                    <th key={m} className={`num ${ano === ANO_ATUAL && i === new Date().getMonth() ? 'text-slate-900 underline decoration-2 underline-offset-4' : ''}`}>
+                      {totMes[i] ? (
+                        <button type="button" className="hover:underline" title={`Ver todos os gastos de ${m.toLowerCase()}/${String(ano).slice(2)}`} onClick={() => setRecorte({ titulo: `Gastos de ${m.toLowerCase()}/${String(ano).slice(2)}`, lancamentos: visiveis.flatMap((l) => l.lancamentos.filter((x) => x.mes === i)) })}>
+                          {m}
+                        </button>
+                      ) : (
+                        m
+                      )}
+                    </th>
+                  ))}
                   <th className="num">Total {ano}</th>
                 </tr>
               </thead>
@@ -175,12 +185,22 @@ export const DespesasMesView: React.FC<{ abas?: React.ReactNode }> = ({ abas }) 
                         )}
                       </td>
                     ))}
-                    <td className="num font-semibold">{brl(l.total)}</td>
+                    <td className="num font-semibold"><button type="button" className="w-full text-right hover:underline" title={`Ver todos os gastos de ${l.nome} em ${ano}`} onClick={() => abrir(l)}>{brl(l.total)}</button></td>
                   </tr>
                 ))}
                 <tr className="font-semibold">
                   <td style={fixa}>Total</td>
-                  {totMes.map((v, i) => <td key={i} className="num">{v ? valorCurto(v) : <span className="texto-aux">–</span>}</td>)}
+                  {totMes.map((v, i) => (
+                    <td key={i} className="num">
+                      {v ? (
+                        <button type="button" className="w-full text-right hover:underline" title={`Ver todos os gastos de ${MESES[i].toLowerCase()}/${String(ano).slice(2)}`} onClick={() => setRecorte({ titulo: `Gastos de ${MESES[i].toLowerCase()}/${String(ano).slice(2)}`, lancamentos: visiveis.flatMap((l) => l.lancamentos.filter((x) => x.mes === i)) })}>
+                          {valorCurto(v)}
+                        </button>
+                      ) : (
+                        <span className="texto-aux">–</span>
+                      )}
+                    </td>
+                  ))}
                   <td className="num">{brl(totVis)}</td>
                 </tr>
               </tbody>

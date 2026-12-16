@@ -1090,7 +1090,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
                         <label htmlFor="ativo-situacao-uso" className="rotulo"><IconeDado rotulo="Situação" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Situação</label>
                         <select id="ativo-situacao-uso" value={guardado ? 'guardado' : 'operacao'} onChange={(e) => setGuardado(e.target.value === 'guardado')} className="campo">
                           <option value="operacao">Em operação (instalado)</option>
-                          <option value="guardado">Guardado (reserva)</option>
+                          <option value="guardado">Em estoque</option>
                         </select>
                       </div>
                     )}

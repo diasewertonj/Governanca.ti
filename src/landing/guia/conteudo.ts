@@ -191,7 +191,7 @@ export const PERFIS: SecaoPerfil[] = [
       'Inventário: Equipamentos, Softwares e licenças, Linhas telefônicas, Inventário físico',
       'Monitoramento: máquinas online e offline, alertas e acesso remoto',
       'Fornecedores e contratos; Compras',
-      'Custos da T.I. (administrador): Saúde financeira, Planejamento, Relatórios',
+      'Custos da T.I. (administrador): Visão financeira (saúde, planejamento e gastos), Relatórios',
       'Administração (administrador): Empresa e configurações, Pessoas e acessos e, para o responsável pela conta, Minha conta',
     ],
     primeiros: [
@@ -282,7 +282,7 @@ export const PERFIS: SecaoPerfil[] = [
     menu: [
       'Pedidos de compra',
       'Fornecedores',
-      'Custos da T.I. (consulta): Gastos e notas fiscais, Planejamento, Relatórios',
+      'Custos da T.I. (consulta): Visão financeira (planejamento e gastos), Relatórios',
       'Minha área: Meu perfil e Meus chamados',
     ],
     primeiros: ['Confira os fornecedores cadastrados.', 'Veja os pedidos que esperam por você (o número aparece no menu).'],

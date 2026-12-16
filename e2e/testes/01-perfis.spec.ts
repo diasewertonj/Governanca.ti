@@ -5,22 +5,22 @@ import { clienteDe, entrar, menu, type Perfil } from '../apoio/comum';
 const MENUS: Record<Exclude<Perfil, 'plataforma'>, { tem: string[]; naoTem: string[] }> = {
   // A fonte da verdade é src/utils/navegacao.ts (menuDoPapel). O admin é também o responsável pela conta.
   admin: {
-    tem: ['Chamados', 'Equipamentos', 'Imobilizado', 'Relatório contábil', 'Contratos', 'Saúde financeira', 'Planejamento', 'Empresa e configurações', 'Pessoas e acessos', 'Minha conta'],
-    naoTem: ['Plataforma', 'Meus chamados', 'Inventário físico'],
+    tem: ['Chamados', 'Equipamentos', 'Imobilizado', 'Imobilizado e inventário', 'Relatório contábil', 'Contratos', 'Visão financeira', 'Relatórios', 'Empresa e configurações', 'Pessoas e acessos', 'Minha conta'],
+    naoTem: ['Plataforma', 'Meus chamados', 'Inventário físico', 'Saúde financeira', 'Planejamento', 'Gastos e notas fiscais'],
   },
   suporte: {
     tem: ['Chamados', 'Equipamentos', 'Softwares e licenças', 'Linhas telefônicas', 'Pedidos de compra', 'Material de apoio'],
-    naoTem: ['Saúde financeira', 'Planejamento', 'Pessoas e acessos', 'Empresa e configurações', 'Imobilizado', 'Minha conta'],
+    naoTem: ['Visão financeira', 'Relatórios', 'Pessoas e acessos', 'Empresa e configurações', 'Imobilizado', 'Imobilizado e inventário', 'Minha conta'],
   },
   rh: { tem: ['Admissões e desligamentos', 'Colaboradores', 'Meus chamados'], naoTem: ['Chamados', 'Equipamentos', 'Gastos e notas fiscais', 'Pessoas e acessos', 'Imobilizado'] },
   compras: {
-    tem: ['Pedidos de compra', 'Gastos e notas fiscais', 'Fornecedores', 'Planejamento', 'Relatórios', 'Equipamentos de T.I.', 'Imobilizado', 'Relatório contábil'],
-    naoTem: ['Chamados', 'Equipamentos', 'Pessoas e acessos', 'Softwares e licenças'],
+    tem: ['Pedidos de compra', 'Visão financeira', 'Fornecedores', 'Relatórios', 'Equipamentos de T.I.', 'Imobilizado', 'Imobilizado e inventário', 'Relatório contábil'],
+    naoTem: ['Chamados', 'Equipamentos', 'Pessoas e acessos', 'Softwares e licenças', 'Gastos e notas fiscais', 'Planejamento'],
   },
   gestor: { tem: ['Meu perfil', 'Meus chamados', 'Pedidos de compra', 'Custos do meu setor'], naoTem: ['Chamados', 'Equipamentos', 'Colaboradores'] },
   colaborador: { tem: ['Meu perfil', 'Meus chamados', 'Pedidos de compra'], naoTem: ['Custos do meu setor', 'Chamados', 'Equipamentos', 'Colaboradores'] },
   externo: { tem: ['Meu perfil', 'Meus chamados'], naoTem: ['Chamados', 'Equipamentos', 'Colaboradores', 'Custos do meu setor'] },
-  multi: { tem: ['Chamados', 'Equipamentos'], naoTem: ['Pessoas e acessos', 'Saúde financeira'] },
+  multi: { tem: ['Chamados', 'Equipamentos'], naoTem: ['Pessoas e acessos', 'Visão financeira'] },
 };
 
 test.describe('Menu de cada perfil', () => {

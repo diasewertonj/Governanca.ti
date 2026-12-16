@@ -13,7 +13,7 @@ import { ComprasProvider, useCompras } from './context/ComprasContext.tsx';
 import { NotificacoesProvider } from './context/NotificacoesContext.tsx';
 import { PopupsNotificacoes } from './components/layout/Notificacoes.tsx';
 import { vistaPermitida } from './utils/permissoes.ts';
-import { EVENTO_NAVEGAR, separarAba } from './utils/navegacao.ts';
+import { EVENTO_NAVEGAR, normalizarPedido, separarAba } from './utils/navegacao.ts';
 import { avisoDaConta } from './services/plataformaDb.ts';
 import { ehSessaoVencida } from './services/supabaseDb.ts';
 import { avisarAlteracaoProcesso, ouvirAlteracoesProcesso, processoDestaJanela } from './utils/janelaProcesso.ts';
@@ -31,18 +31,14 @@ const DashboardView = lazy(() => import('./components/dashboard/DashboardView.ts
 const AssetsView = lazy(() => import('./components/assets/AssetsView.tsx').then((m) => ({ default: m.AssetsView })));
 const LinhasView = lazy(() => import('./components/fornecedores/LinhasView.tsx').then((m) => ({ default: m.LinhasView })));
 const FornecedoresView = lazy(() => import('./components/fornecedores/FornecedoresView.tsx').then((m) => ({ default: m.FornecedoresView })));
-const FinanceiroView = lazy(() => import('./components/financeiro/DespesasView.tsx').then((m) => ({ default: m.FinanceiroView })));
 const ContasView = lazy(() => import('./components/financeiro/FinanceiroViews.tsx').then((m) => ({ default: m.ContasView })));
-const VisaoGeralCustosView = lazy(() => import('./components/custos/CustosViews.tsx').then((m) => ({ default: m.VisaoGeralCustosView })));
-const OrcamentoGestaoView = lazy(() => import('./components/gestao/GestaoViews.tsx').then((m) => ({ default: m.OrcamentoGestaoView })));
-const ValorInventarioView = lazy(() => import('./components/custos/CustosViews.tsx').then((m) => ({ default: m.ValorInventarioView })));
 const RelatoriosView = lazy(() => import('./components/gestao/GestaoViews.tsx').then((m) => ({ default: m.RelatoriosView })));
+const VisaoFinanceiraView = lazy(() => import('./components/custos/VisaoFinanceiraView.tsx').then((m) => ({ default: m.VisaoFinanceiraView })));
 const BoasVindas = lazy(() => import('./components/dashboard/BoasVindas.tsx').then((m) => ({ default: m.BoasVindas })));
 const CustosMinhaAreaView = lazy(() => import('./components/gestao/GestaoViews.tsx').then((m) => ({ default: m.CustosMinhaAreaView })));
 const CollaboratorsView = lazy(() => import('./components/collaborators/CollaboratorsView.tsx').then((m) => ({ default: m.CollaboratorsView })));
 const ServiceDeskView = lazy(() => import('./components/servicedesk/ServiceDeskView.tsx').then((m) => ({ default: m.ServiceDeskView })));
 const RhProcessesView = lazy(() => import('./components/rh/RhProcessesView.tsx').then((m) => ({ default: m.RhProcessesView })));
-const TermsView = lazy(() => import('./components/terms/TermsView.tsx').then((m) => ({ default: m.TermsView })));
 const RhInicioView = lazy(() => import('./components/rh/RhInicioView.tsx').then((m) => ({ default: m.RhInicioView })));
 const RelatorioChamadosView = lazy(() => import('./components/servicedesk/RelatorioChamadosView.tsx').then((m) => ({ default: m.RelatorioChamadosView })));
 const MateriaisView = lazy(() => import('./components/materiais/MateriaisView.tsx').then((m) => ({ default: m.MateriaisView })));
@@ -67,6 +63,7 @@ const PedidosCompraView = lazy(() => import('./components/compras/PedidosCompraV
 const ImobilizadoView = lazy(() => import('./components/imobilizado/ImobilizadoView.tsx').then((m) => ({ default: m.ImobilizadoView })));
 const ContabilTiView = lazy(() => import('./components/imobilizado/ContabilTiView.tsx').then((m) => ({ default: m.ContabilTiView })));
 const RelatorioContabilView = lazy(() => import('./components/imobilizado/RelatorioContabilView.tsx').then((m) => ({ default: m.RelatorioContabilView })));
+const ValorInventarioView = lazy(() => import('./components/custos/CustosViews.tsx').then((m) => ({ default: m.ValorInventarioView })));
 const ContratoFicha = lazy(() => import('./components/fornecedores/ContratoFicha.tsx').then((m) => ({ default: m.ContratoFicha })));
 const FornecedorFicha = lazy(() => import('./components/fornecedores/FornecedorFicha.tsx').then((m) => ({ default: m.FornecedorFicha })));
 const FichaPedido = lazy(() => import('./components/compras/FichaPedido.tsx').then((m) => ({ default: m.FichaPedido })));
@@ -191,7 +188,7 @@ function MainApp() {
   // RBAC de interface: a tela exibida é calculada a partir do papel (sem efeito
   // e sem renderização extra). A proteção real está no banco (RLS das Fases 0-1).
   // "vista#aba" abre a tela já na aba pedida (atalhos das boas-vindas, da ficha e do Início)
-  const pedido = separarAba(viewSolicitada === 'conferencia' ? 'imobilizado' : viewSolicitada);
+  const pedido = separarAba(normalizarPedido(viewSolicitada === 'conferencia' ? 'imobilizado' : viewSolicitada));
   const currentView = vistaPermitida(currentRole, pedido.vista, { pedeCompra: podePedirCompra, gestor: ehGestor, adminConta: souAdminDaConta, plataforma: souPlataforma });
   const abaPedida = currentView === pedido.vista ? pedido.aba : undefined;
   const avisoConta = avisoDaConta(contaAtual);
@@ -349,18 +346,10 @@ function MainApp() {
           {currentView === 'linhas' && <LinhasView />}
           {currentView === 'fornecedores' && <FornecedoresView key="fornecedores" modo="fornecedores" />}
           {currentView === 'contratos' && <FornecedoresView key="contratos" modo="contratos" />}
-          {/* Seção 17: Financeiro (executar e pagar) e Gestão de T.I. (planejar e prestar contas) */}
-          {/* Seção 27: Contas a pagar e a receber num item só (Recebimentos é a segunda aba) */}
-          {(currentView === 'financeiro' || currentView === 'recebimentos') && (
-            <ContasView key={currentView} abaInicial={currentView === 'recebimentos' ? 'receber' : 'pagar'} />
-          )}
-          {currentView === 'despesas' && <FinanceiroView />}
-          {currentView === 'painel_executivo' && <VisaoGeralCustosView onNavigate={navegar} />}
-          {/* Seção 23: a projeção abre como aba de Orçamento e projeção */}
-          {(currentView === 'orcamento' || currentView === 'projecao') && (
-            <OrcamentoGestaoView key={currentView} abaInicial={currentView === 'projecao' ? 'projecao' : 'acompanhamento'} />
-          )}
-          {currentView === 'patrimonio' && <ValorInventarioView />}
+          {/* Custos da T.I.: Visão financeira (saúde + planejamento) e Relatórios;
+              Gastos e notas fiscais abre de dentro da Visão, para admin e Compras */}
+          {currentView === 'visao-financeira' && <VisaoFinanceiraView key={abaPedida} onNavigate={navegar} abaInicial={abaPedida} />}
+          {currentView === 'financeiro' && <ContasView />}
           {currentView === 'relatorios' && <RelatoriosView key={abaPedida} abaInicial={abaPedida} />}
           {currentView === 'custos_area' && <CustosMinhaAreaView />}
           {currentView === 'collaborators' && <CollaboratorsView />}
@@ -369,7 +358,6 @@ function MainApp() {
           )}
           {currentView === 'monitoramento' && <MonitoramentoView key={abaPedida} abaInicial={abaPedida} />}
           {currentView === 'rh_processes' && <RhProcessesView />}
-          {currentView === 'terms' && <TermsView />}
           {currentView === 'lembretes' && <LembretesView />}
           {currentView === 'relatorio_chamados' && <RelatorioChamadosView />}
           {currentView === 'materiais' && <MateriaisView />}
@@ -384,6 +372,7 @@ function MainApp() {
           {currentView === 'imobilizado' && <ImobilizadoView />}
           {currentView === 'contabil_ti' && <ContabilTiView />}
           {currentView === 'relatorio_contabil' && <RelatorioContabilView />}
+          {currentView === 'imobilizado-inventario' && <ValorInventarioView />}
           {currentView === 'my_assets' && (
             <MyAssetsView
               onOpenNewTicketForAsset={(ativoId) => {

@@ -5,20 +5,13 @@ import {
   Activity,
   ArrowLeftRight,
   Bell,
-  ChartLine,
   FileBarChart,
-  Gauge,
-  HandCoins,
-  Landmark,
   Target,
-  CalendarClock,
   ChevronDown,
   FileSignature,
-  GitMerge,
   Rocket,
   BookOpen,
   KeyRound,
-  PieChart,
   Phone,
   Wallet,
   Briefcase,
@@ -28,7 +21,6 @@ import {
   Calculator,
   CreditCard,
   ShoppingCart,
-  FileText,
   Handshake,
   House,
   Laptop,
@@ -43,11 +35,13 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { itemDoMenu, menuDoPapel, type Contador, type Icone } from '../../utils/navegacao.ts';
-import { termoAberto, termoContestadoAberto } from '../../utils/termos.ts';
+import { termosParaVoceAssinar } from '../../utils/termos.ts';
+import { ROTULO_LEMBRETES_HOJE, totalLembretesParaHoje } from '../../utils/lembretes.ts';
 import { useCompras } from '../../context/ComprasContext.tsx';
 import { useAgendaInicio } from '../dashboard/agendaInicio.ts';
 import { esperaPorMim } from '../../utils/compras.ts';
 import { useQtdAlertasConta } from '../../hooks/useMonitoramento.ts';
+import { ROTULO_ESCOPO_MONITOR } from '../../utils/monitoramento.ts';
 
 const ICONES: Record<Icone, LucideIcon> = {
   inicio: House,
@@ -56,15 +50,10 @@ const ICONES: Record<Icone, LucideIcon> = {
   lembretes: Bell,
   colaboradores: Users,
   admissoes: ArrowLeftRight,
-  termos: FileText,
   ativos: Laptop,
   fornecedores: Handshake,
   softwares: KeyRound,
   contratos: FileSignature,
-  vencimentos: CalendarClock,
-  contas_pagar: Wallet,
-  despesas: PieChart,
-  conciliar: GitMerge,
   linhas: Phone,
   meus_equipamentos: Briefcase,
   meus_chamados: Ticket,
@@ -74,11 +63,8 @@ const ICONES: Record<Icone, LucideIcon> = {
   compras: ShoppingCart,
   imobilizado: Armchair,
   contabil: Calculator,
-  recebimentos: HandCoins,
-  painel: Gauge,
   orcamento: Target,
-  projecao: ChartLine,
-  patrimonio: Landmark,
+  visao_financeira: Wallet,
   relatorios: FileBarChart,
   empresas: Building2,
   acessos: UserCog,
@@ -103,7 +89,7 @@ interface SidebarProps {
  * à esquerda; abaixo de 1024px vira gaveta aberta pelo botão do cabeçalho.
  */
 export const Sidebar: React.FC<SidebarProps> = ({ currentView, onNavigate, recolhido = false, onAlternarRecolhido, aberto, onFechar }) => {
-  const { currentRole, tickets, currentUser, lembretes, terms, souAdminDaConta, souPlataforma } = useApp();
+  const { currentRole, tickets, currentUser, lembretes, terms, processoItens, souAdminDaConta, souPlataforma } = useApp();
   const { podePedirCompra, ehGestor, pedidos } = useCompras();
   // Seção 13: pedidos que esperam uma ação desta pessoa (cotar, aprovar, comprar, receber)
   const pedidosParaMim = useMemo(() => pedidos.filter((p) => esperaPorMim(p, currentRole, currentUser?.id)), [pedidos, currentRole, currentUser?.id]);
@@ -128,12 +114,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentView, onNavigate, recol
     // A RLS já limita o que cada perfil enxerga (RH: os próprios e os de admissão/desligamento)
     chamados: tickets.filter((t) => t.tipo === 'suporte' && emAberto(t.status)).length,
     processos: tickets.filter((t) => t.tipo !== 'suporte' && emAberto(t.status)).length,
-    lembretes: lembretes.filter((l) => l.status === 'aberto' && l.venceEm <= hoje).length,
+    // Um total só de lembretes em todo lugar: para hoje (vencidos ou vencendo hoje)
+    lembretes: totalLembretesParaHoje(lembretes, hoje, processoItens),
     meus_chamados: tickets.filter((t) => t.solicitanteId === currentUser?.id && emAberto(t.status)).length,
-    // Lote 1: termo cancelado/substituído não conta (mesma regra de "Meus termos")
-    termos_para_assinar: terms.filter(
-      (t) => t.colaboradorId === currentUser?.id && termoAberto(t) && !t.aceiteColaboradorEm && !termoContestadoAberto(t)
-    ).length,
+    // Contexto "para você assinar" (utils/termos.ts): só os termos desta pessoa
+    termos_para_assinar: termosParaVoceAssinar(terms, currentUser?.id).length,
     vencimentos: qtdVencimentos,
     pedidos: pedidosParaMim.length,
   };
@@ -149,12 +134,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentView, onNavigate, recol
     processos: '',
   };
   const dicaContador: Record<Contador, string> = {
-    alertas: 'alertas do monitoramento abertos',
+    alertas: `alertas do monitoramento abertos · ${ROTULO_ESCOPO_MONITOR.conta_inteira}`,
     chamados: 'chamados em aberto',
     meus_chamados: 'chamados seus em aberto',
-    lembretes: 'lembretes vencidos ou para hoje',
+    lembretes: ROTULO_LEMBRETES_HOJE,
     termos_para_assinar: 'termos para você assinar',
-    vencimentos: 'vencimentos nos próximos 30 dias ou pendências',
+    vencimentos: 'pendências de hoje',
     pedidos: 'pedidos de compra esperando por você',
     processos: 'admissões e desligamentos em andamento',
   };
@@ -214,10 +199,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentView, onNavigate, recol
         <div className={`flex-1 ${estreito ? 'px-2 py-3' : 'p-3'}`}>
           <nav className={estreito ? 'space-y-2' : 'space-y-2.5'}>
             {menuDoPapel(currentRole, { pedeCompra: podePedirCompra, gestor: ehGestor, adminConta: souAdminDaConta, plataforma: souPlataforma }).map((grupo, gi) => {
-              // Grupos recolhíveis: o do item atual fica sempre aberto; recolhido mostra a soma dos contadores
+              // Grupos recolhíveis: o do item atual fica sempre aberto (sem soma de contadores no grupo fechado)
               const temAtual = grupo.itens.some((it) => it.vista === itemDoMenu(currentView));
               const fechado = !estreito && !!grupo.titulo && !temAtual && recolhidos.includes(grupo.titulo);
-              const somaGrupo = grupo.itens.reduce((s, it) => s + (it.contador ? contadores[it.contador] : 0), 0);
               return (
               <div key={grupo.titulo || gi} className={estreito && gi > 0 ? 'space-y-0.5 border-t border-slate-100 pt-2' : 'space-y-0.5'}>
                 {grupo.titulo && !estreito && (
@@ -229,7 +213,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentView, onNavigate, recol
                   >
                     <ChevronDown className={`ico-sm transition-transform ${fechado ? "-rotate-90" : ""}`} aria-hidden="true" />
                     <span className="flex-1 text-left">{grupo.titulo}</span>
-                    {fechado && somaGrupo > 0 && <span className="contador normal-case tracking-normal">{somaGrupo}</span>}
                   </button>
                 )}
                 {!fechado && grupo.itens.map((it) => {

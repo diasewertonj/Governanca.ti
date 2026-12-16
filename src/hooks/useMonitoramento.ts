@@ -21,7 +21,7 @@ import {
 } from '../services/monitorDb.ts';
 import { fichaDemo, montarDemoMonitor } from '../data/demoMonitoramento.ts';
 import { useApp } from '../context/AppContext.tsx';
-import { daEmpresa, type AlertaMonitor, type DispositivoMonitor, type FichaMaquina, type PainelMonitor, type RegrasMonitor, type Vigilancia } from '../utils/monitoramento.ts';
+import { alertasAbertos, daEmpresa, ROTULO_ESCOPO_MONITOR, type AlertaMonitor, type DispositivoMonitor, type FichaMaquina, type PainelMonitor, type RegrasMonitor, type Vigilancia } from '../utils/monitoramento.ts';
 
 const demo = !isSupabaseConfigured;
 
@@ -64,11 +64,15 @@ const assinar = (f: () => void) => {
 const mudarDemo = (f: (p: PainelMonitor) => PainelMonitor) => painel && publicar(f(painel));
 const idDemo = (prefixo: string) => `${prefixo}-${Math.random().toString(36).slice(2, 10)}`;
 
-/** Contador do menu: alertas abertos (crítico e atenção) de tudo que a tela Monitoramento mostra */
+/**
+ * Contador do menu: alertas abertos da CONTA INTEIRA (o mesmo retrato do
+ * Início e da tela Monitoramento). A aba Alertas de Chamados mostra só a
+ * empresa ativa — escopos rotulados em utils/monitoramento.
+ */
 export function useQtdAlertasConta(ativo: boolean): number {
   const { painelConta } = useMonitoramento(ativo);
   if (!ativo || !painelConta) return 0;
-  return painelConta.alertas.filter((a) => a.status === 'aberto' && a.gravidade !== 'info').length;
+  return alertasAbertos(painelConta.alertas).length;
 }
 
 /** Usa o monitoramento (só para a T.I.: as funções do banco recusam os outros perfis) */
@@ -243,6 +247,13 @@ export function useMonitoramento(ativo = true) {
     painel: painelEmpresa,
     /** Na principal, todas as empresas da conta (menu Monitoramento e Início) */
     painelConta,
+    /** Alertas abertos por escopo (conta única: alertasAbertos) + rótulos para a tela */
+    alertas: {
+      contaInteira: painelConta ? alertasAbertos(painelConta.alertas).length : 0,
+      empresaAtiva: painelEmpresa ? alertasAbertos(painelEmpresa.alertas).length : 0,
+      rotuloConta: ROTULO_ESCOPO_MONITOR.conta_inteira,
+      rotuloEmpresa: ROTULO_ESCOPO_MONITOR.empresa_ativa,
+    },
     erro: estado.erro,
     vincularFichaNova,
     recarregar,

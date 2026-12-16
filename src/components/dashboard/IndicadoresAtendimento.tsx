@@ -3,7 +3,7 @@ import { AlarmClock, CheckCircle2, Clock, LifeBuoy, MessageSquare, RotateCcw, St
 import { Numero } from '../gestao/pecas.tsx';
 import { useApp } from '../../context/AppContext.tsx';
 import { indicadoresAtendimento, JANELA_DIAS } from '../../utils/indicadores.ts';
-import { duracaoUtil } from '../../utils/sla.ts';
+import { ROTULO_ESCOPO_CHAMADOS, duracaoUtil } from '../../utils/sla.ts';
 import { ROTULO_CAUSA } from '../../utils/atendimento.ts';
 
 /** Fase 10 C1: como está o atendimento (chamados de suporte) */
@@ -14,7 +14,7 @@ export const IndicadoresAtendimento: React.FC = () => {
   const traco = 'Sem dados';
 
   const cartoes: { rotulo: string; valor: string; icone: LucideIcon; tom?: 'problema' }[] = [
-    { rotulo: 'Em atendimento', valor: String(i.abertos), icone: LifeBuoy },
+    { rotulo: 'Em aberto', valor: String(i.abertos), icone: LifeBuoy },
     { rotulo: 'Atrasados', valor: String(i.atrasados), icone: AlarmClock, tom: i.atrasados ? 'problema' : undefined },
     { rotulo: 'Encerrados no mês', valor: String(i.encerradosNoMes), icone: CheckCircle2 },
     { rotulo: 'No prazo', valor: i.pctNoPrazo === undefined ? traco : `${i.pctNoPrazo}%`, icone: Clock },
@@ -34,7 +34,7 @@ export const IndicadoresAtendimento: React.FC = () => {
           <Clock className="ico" aria-hidden="true" />
           Atendimento
         </h3>
-        <span className="texto-aux">Chamados de suporte · médias e rankings dos últimos {JANELA_DIAS} dias · horas úteis</span>
+        <span className="texto-aux">Chamados de suporte da {ROTULO_ESCOPO_CHAMADOS.empresa_ativa} · médias e rankings dos últimos {JANELA_DIAS} dias · horas úteis</span>
       </div>
 
       {/* Seção 50: mesmos cartões compactos do Início */}

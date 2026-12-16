@@ -2,17 +2,78 @@
  * 07/12 · Equipamento de uso geral (infraestrutura e salas): fica num local, não com uma pessoa.
  * Ex.: switch, roteador, impressora, projetor, TV e caixa de som da sala de reunião.
  */
-import type { Asset, Unidade } from '../types/index.ts';
+import type { Asset, AssetStatus, Unidade } from '../types/index.ts';
 
 type ComSituacao = Pick<Asset, 'status' | 'usoGeral'>;
 
-/** Situação em palavras: no uso geral "em uso" é "em operação" e "disponível" é "guardado" */
-export const rotuloSituacao = (a: ComSituacao): string => {
-  if (a.status === 'descartado') return 'Baixado';
-  if (a.status === 'manutencao') return 'Em manutenção';
-  if (a.status === 'em_uso') return a.usoGeral ? 'Em operação' : 'Em uso';
-  return a.usoGeral ? 'Guardado' : 'Disponível';
+/**
+ * Nome ÚNICO de cada status de equipamento (todas as utils e exportações).
+ * No uso geral, rotuloSituacao troca só duas palavras: "em uso" vira
+ * "em operação" e "disponível" vira "em estoque" (o equipamento fica num local).
+ */
+export const ROTULO_STATUS_ATIVO: Record<AssetStatus, string> = {
+  disponivel: 'Disponível',
+  em_uso: 'Em uso',
+  manutencao: 'Em manutenção',
+  descartado: 'Baixado',
 };
+
+/** Situação em palavras: no uso geral "em uso" é "em operação" e "disponível" é "em estoque" */
+export const rotuloSituacao = (a: ComSituacao): string => {
+  if (a.usoGeral && a.status === 'em_uso') return 'Em operação';
+  if (a.usoGeral && a.status === 'disponivel') return 'Em estoque';
+  return ROTULO_STATUS_ATIVO[a.status];
+};
+
+/**
+ * Definições rotuladas de "total de equipamentos" (contas diferentes, nomes
+ * diferentes — nenhuma tela chama tudo de "total"):
+ * vigentes = não baixados e não software; emUso/disponiveis/manutencao são
+ * recortes dos vigentes; comValor/semValor recortam pelo valor de compra.
+ */
+export interface ContagemEquipamentos {
+  cadastrados: number;
+  vigentes: number;
+  baixados: number;
+  emUso: number;
+  disponiveis: number;
+  emManutencao: number;
+  usoGeral: number;
+  comPessoa: number;
+  semValorCompra: number;
+}
+
+export const ROTULO_CONTAGEM_EQUIPAMENTOS: Record<keyof ContagemEquipamentos, string> = {
+  cadastrados: 'Equipamentos cadastrados (com baixados)',
+  vigentes: 'Equipamentos vigentes (sem baixados, sem software)',
+  baixados: 'Equipamentos baixados',
+  emUso: 'Em uso ou em operação',
+  disponiveis: 'Disponíveis ou em estoque',
+  emManutencao: 'Em manutenção',
+  usoGeral: 'De uso geral (num local)',
+  comPessoa: 'Com uma pessoa',
+  semValorCompra: 'Vigentes sem valor de compra',
+};
+
+/** Equipamento que ainda conta (não baixado, não software) — definição única */
+export const equipamentoVigente = (a: Pick<Asset, 'status'> & Partial<Pick<Asset, 'categoria'>>) => a.status !== 'descartado' && a.categoria !== 'software';
+
+export function contagemEquipamentos(
+  ativos: (Pick<Asset, 'status'> & Partial<Pick<Asset, 'categoria' | 'usoGeral' | 'custodianteId' | 'fiscal'>>)[]
+): ContagemEquipamentos {
+  const vigentes = ativos.filter(equipamentoVigente);
+  return {
+    cadastrados: ativos.length,
+    vigentes: vigentes.length,
+    baixados: ativos.filter((a) => a.status === 'descartado').length,
+    emUso: vigentes.filter((a) => a.status === 'em_uso').length,
+    disponiveis: vigentes.filter((a) => a.status === 'disponivel').length,
+    emManutencao: vigentes.filter((a) => a.status === 'manutencao').length,
+    usoGeral: vigentes.filter((a) => a.usoGeral).length,
+    comPessoa: vigentes.filter((a) => a.custodianteId).length,
+    semValorCompra: vigentes.filter((a) => !(Number(a.fiscal?.valorCompra) > 0)).length,
+  };
+}
 
 /** Onde fica: "Sala de reunião 2 · Matriz" (o local e, se houver, a unidade) */
 export const ondeFica = (a: Pick<Asset, 'localizacaoFisica' | 'unidadeId'>, unidades: Pick<Unidade, 'id' | 'nome'>[]): string =>

@@ -11,8 +11,9 @@ import { relatorioChamadosDb } from '../../services/relatorioChamadosDb.ts';
 import { mensagemDeErro } from '../../services/supabaseDb.ts';
 import { baixarExcel, paraExcelAbas } from '../../utils/financeiro.ts';
 import { formatDate } from '../../utils/formatters.ts';
-import { prazosEfetivos } from '../../utils/sla.ts';
+import { ROTULO_ESCOPO_CHAMADOS, prazosEfetivos } from '../../utils/sla.ts';
 import {
+  ESCOPO_RELATORIO_CHAMADOS,
   QUEBRA,
   ROTULO_AGRUPAR,
   ROTULO_PERIODO,
@@ -154,7 +155,7 @@ export const RelatorioChamadosView: React.FC = () => {
     );
   };
 
-  const subtitulo = `Chamados abertos de ${formatDate(datas.inicio)} a ${formatDate(datas.fim)}${opcoesEmpresa.length > 1 ? ` · ${opcoesEmpresa.length} empresas` : ''} · prazos e tempos em horário útil`;
+  const subtitulo = `Chamados abertos de ${formatDate(datas.inicio)} a ${formatDate(datas.fim)} · escopo: ${ROTULO_ESCOPO_CHAMADOS[ESCOPO_RELATORIO_CHAMADOS]}${opcoesEmpresa.length > 1 ? ` (${opcoesEmpresa.length} empresas)` : ''} · prazos e tempos em horário útil`;
 
   return (
     <div className="space-y-4">

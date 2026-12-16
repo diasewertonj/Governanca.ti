@@ -1,7 +1,10 @@
 /**
  * Seção 17 · Dados da Gestão de T.I. num lugar só: premissas, recorrente de hoje,
- * livro do ano (comprometido · a pagar · realizado), orçamento de gestão e projeção.
- * Todas as telas (painel, orçamento, projeção, relatórios) leem daqui.
+ * livro do ano (comprometido · a pagar · realizado), orçamento de gestão e o
+ * fechamento estimado único (com trocas). Todas as telas (Saúde financeira,
+ * Orçamento, Projeção, Relatórios) leem daqui — nenhum número é somado à parte.
+ * Sem motor de projeção invisível: a simulação do ano seguinte é a da tela
+ * (utils/custosTi), que delega para utils/gestaoFinanceira.
  */
 import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../../context/AppContext.tsx';
@@ -13,14 +16,19 @@ import { ehColaboradorDaEmpresa } from '../../types/index.ts';
 import { CATEGORIA_DO_TIPO, despesasRecorrentes, type LinhaDespesa } from '../../utils/financeiro.ts';
 import { alertasOrcamento, comprometidoNoOrcamento, valorDoPedido, type AlertaOrcamento, type LinhaOrcamento } from '../../utils/compras.ts';
 import {
+  type ComponenteFechamento,
   type ItemRecorrente,
   LIMITE_CAPITALIZACAO_PADRAO,
+  fechamentoEstimado,
+  gastoAnoPorPessoa,
   lancamentosDoLivro,
   orcamentoDeGestao,
-  projecaoGastos,
+  orcamentoPorMes,
+  pctDoOrcamento,
   recorrentesParaProjecao,
   recorrenteRestante,
-  type Natureza,
+  reposicoesNoPeriodo,
+  usadoDoOrcamento,
   type Premissas,
 } from '../../utils/gestaoFinanceira.ts';
 
@@ -39,10 +47,15 @@ export const areaDoOrcamento = (o: Pick<Orcamento, 'area' | 'departamentoId'>, d
 /** Linha de custo recorrente; `departamentoId` vem do resumo do banco (Compras) */
 type RecorrenteGestao = LinhaDespesa & { departamentoId?: string };
 
-/** Decisão 6: por competência (padrão) ou por caixa (data do pagamento) */
-export type Regime = 'competencia' | 'caixa';
+/**
+ * @deprecated O regime caixa saiu (sem uso): o livro é sempre por competência.
+ * O 2º argumento antigo ('competencia') é aceito e ignorado até as telas
+ * chamarem useGestao(ano) ou useGestao(ano, agora).
+ */
+export type Regime = 'competencia';
 
-export function useGestao(ano: number, regime: Regime = 'competencia', agora: Date = new Date()) {
+export function useGestao(ano: number, regimeOuAgora: Regime | Date = new Date(), agoraArg?: Date) {
+  const agora = regimeOuAgora instanceof Date ? regimeOuAgora : agoraArg || new Date();
   const { faturas, contratos: contratosApp, licenses: licensesApp, assets, departments, employees, settings, currentRole } = useApp();
   const { linhas } = useRecursos();
   const { orcamentos, pedidos } = useCompras();
@@ -106,24 +119,6 @@ export function useGestao(ano: number, regime: Regime = 'competencia', agora: Da
 
   const pedidosEmAberto = useMemo(() => pedidos.filter((p) => comprometidoNoOrcamento(p, faturas)), [pedidos, faturas]);
 
-  // Projeção sempre de 36 meses; as telas recortam 12, 24 ou 36
-  const projecao = useMemo(
-    () =>
-      projecaoGastos(
-        {
-          recorrentes: recorrentesProj,
-          ativos: assets,
-          pedidosAprovados: pedidosEmAberto.map((p) => ({ id: p.id, codigo: p.codigo, titulo: p.titulo, valor: valorDoPedido(p), previstoPara: p.necessarioEm, categoria: p.categoria })),
-        },
-        36,
-        premissas,
-        vida,
-        agora
-      ),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [recorrentesProj, assets, pedidosEmAberto, premissas, vida]
-  );
-
   // Origens para classificar faturas (categoria e área): as do cadastro; para Compras, as do resumo
   const origensLivro = useMemo(() => {
     const dep = (texto?: string, id?: string) => id || depDoTexto(mapa, texto);
@@ -142,8 +137,7 @@ export function useGestao(ano: number, regime: Regime = 'competencia', agora: Da
     () =>
       lancamentosDoLivro(
         {
-          // Caixa: a fatura paga conta no mês em que saiu o dinheiro
-          faturas: regime === 'caixa' ? faturas.map((f) => (f.status === 'paga' && f.pagoEm ? { ...f, competencia: `${f.pagoEm.slice(0, 7)}-01` } : f)) : faturas,
+          faturas,
           contratos: origensLivro.contratos,
           licencas: origensLivro.licencas,
           pedidos: pedidos.map((p) => ({ id: p.id, status: p.status, categoria: p.categoria, area: p.area, departamentoId: depDoTexto(mapa, p.area), valor: valorDoPedido(p), competencia: competenciaDoPedido(p) })),
@@ -156,42 +150,94 @@ export function useGestao(ano: number, regime: Regime = 'competencia', agora: Da
         agora
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [faturas, origensLivro, pedidos, assets, departments, ano, limite, regime, mapa]
+    [faturas, origensLivro, pedidos, assets, departments, ano, limite, mapa]
   );
 
-  // "Projeção até dezembro" = usado + recorrente que falta (utils/gestaoFinanceira › recorrenteRestante):
-  // sai da própria projeção mês a mês, com fim de contrato, renovação e reajuste; o mês corrente
-  // entra se ainda não foi faturado; ano futuro usa os meses dele que a projeção cobre.
-  const restanteDoAno = useMemo(() => {
+  // Fechamento estimado ÚNICO (Orçamento = Projeção): o que falta até 31/12 é
+  // recorrente ainda sem fatura + trocas de equipamento, com detalhe aberto.
+  // Ano passado: nada falta (fechamento = gasto + comprometido do livro).
+  const detalheFechamento: ComponenteFechamento[] = useMemo(() => {
     const nome = (r: RecorrenteGestao) => {
       const dep = r.departamentoId || depDoTexto(mapa, r.centroCusto);
       return (dep && departments.find((d) => d.id === dep)?.nome) || (r.centroCusto || '').trim();
     };
     const porChave = new Map(recorrentes.map((r) => [`${r.origem}|${r.id}`, r]));
-    const out: { natureza: Natureza; categoria: CategoriaDespesa; area: string; valor: number }[] = [];
-    recorrenteRestante({ projecao, recorrentes: recorrentesProj, faturas }, ano, new Date(anoAtual, mesAtual, 15)).forEach(({ recorrente, valor }) => {
+    const out: ComponenteFechamento[] = [];
+    recorrenteRestante(
+      { recorrentes: recorrentesProj, faturas, reajustePadraoPct: premissas.reajustePadraoPct },
+      ano,
+      new Date(anoAtual, mesAtual, 15)
+    ).forEach(({ recorrente, mes, valor }) => {
       const r = porChave.get(`${recorrente.origem}|${recorrente.id}`);
-      if (r) out.push({ natureza: 'opex', categoria: r.categoria, area: nome(r), valor });
+      if (r) out.push({ tipo: 'recorrente', mes, nome: r.nome, categoria: r.categoria, natureza: 'opex', area: nome(r), valor, origemId: r.id });
     });
+    if (ano >= anoAtual) {
+      const de = ano === anoAtual ? `${ano}-${String(mesAtual + 2).padStart(2, '0')}` : `${ano}-01`;
+      if (mesAtual < 11 || ano > anoAtual)
+        reposicoesNoPeriodo(assets, de, `${ano}-12`, vida, premissas.reposicao, limite).forEach((t) =>
+          out.push({
+            tipo: 'troca',
+            mes: t.mes,
+            nome: t.nome,
+            categoria: 'hardware',
+            natureza: t.natureza,
+            area: (t.setorId && departments.find((d) => d.id === t.setorId)?.nome) || '',
+            valor: t.valor,
+            origemId: t.ativoId,
+          })
+        );
+    }
     return out;
-  }, [recorrentes, recorrentesProj, projecao, faturas, ano, anoAtual, mesAtual, mapa, departments]);
+  }, [recorrentes, recorrentesProj, faturas, assets, ano, anoAtual, mesAtual, mapa, departments, premissas, vida, limite]);
 
   const orcamentoDoAno = useMemo(() => orcamentos.filter((o) => o.ano === ano), [orcamentos, ano]);
+  const orcado = useMemo(() => orcamentoDoAno.reduce((t, o) => t + (Number(o.valorAnual) || 0), 0), [orcamentoDoAno]);
+  /** Orçamento mês a mês pelos meses cadastrados (fallback anual÷12 documentado na util) */
+  const orcamentoMeses = useMemo(() => orcamentoPorMes(orcamentoDoAno), [orcamentoDoAno]);
 
   const linhasGestao = useMemo(
     () =>
       orcamentoDeGestao(
         orcamentoDoAno.map((o) => ({ natureza: o.natureza, categoria: o.categoria, area: areaDoOrcamento(o, departments, mapa), valorAnual: o.valorAnual })),
         lancamentos,
-        restanteDoAno
+        detalheFechamento
       ),
-    [orcamentoDoAno, lancamentos, restanteDoAno, departments, mapa]
+    [orcamentoDoAno, lancamentos, detalheFechamento, departments, mapa]
+  );
+
+  /** O fechamento do ano (soma das linhas do Orçamento; a Projeção lê o mesmo) */
+  const fechamento = useMemo(
+    () => fechamentoEstimado({ lancamentos, detalhe: detalheFechamento, orcado }),
+    [lancamentos, detalheFechamento, orcado]
+  );
+  /** % usado do orçamento do ano (com comprometido; pctDoOrcamento) */
+  const pctUsado = pctDoOrcamento(
+    usadoDoOrcamento({ realizado: fechamento.realizado, aPagar: fechamento.previstoLancado, comprometido: fechamento.comprometido }),
+    orcado
   );
 
   // Seção 29: usuário externo (só acessa o sistema) não conta como colaborador
   const colaboradoresAtivos = useMemo(() => employees.filter((e) => e.status !== 'desligado' && ehColaboradorDaEmpresa(e)).length, [employees]);
+  /** Custo por pessoa no ano (definição rotulada em DEFINICOES_CUSTO_PESSOA) */
+  const custoPorPessoaAno = gastoAnoPorPessoa(lancamentos, colaboradoresAtivos);
 
-  return { premissas, limite, vida, recorrentes, recorrentesProj, projecao, lancamentos, linhasGestao, orcamentoDoAno, colaboradoresAtivos, pedidosEmAberto };
+  return {
+    premissas,
+    limite,
+    vida,
+    recorrentes,
+    recorrentesProj,
+    lancamentos,
+    linhasGestao,
+    orcamentoDoAno,
+    orcado,
+    orcamentoMeses,
+    fechamento,
+    pctUsado,
+    colaboradoresAtivos,
+    custoPorPessoaAno,
+    pedidosEmAberto,
+  };
 }
 
 /**
@@ -202,7 +248,7 @@ export function useGestao(ano: number, regime: Regime = 'competencia', agora: Da
 export function useOrcamentoAtual(agora: Date = new Date()) {
   const ano = agora.getFullYear();
   const { equipeCompras } = useCompras();
-  const g = useGestao(ano, 'competencia', agora);
+  const g = useGestao(ano, agora);
   return useMemo(() => {
     if (!equipeCompras) return { ano, linhas: [] as LinhaOrcamento[], alertas: [] as AlertaOrcamento[] };
     const chave = (l: { categoria: string; area: string }) => `${l.categoria}|${l.area.trim().toLowerCase()}`;
@@ -215,8 +261,8 @@ export function useOrcamentoAtual(agora: Date = new Date()) {
       x.comprometido += l.comprometido;
       m.set(k, x);
     });
-    const linhas: LinhaOrcamento[] = [...m.values()].map(({ comprometido, ...x }) => ({ ...x, pct: x.previsto > 0 ? (x.realizado + comprometido) / x.previsto : undefined }));
-    const usados = [...m.values()].map(({ comprometido, ...x }) => ({ ...x, realizado: x.realizado + comprometido, pct: x.previsto > 0 ? (x.realizado + comprometido) / x.previsto : undefined }));
+    const linhas: LinhaOrcamento[] = [...m.values()].map(({ comprometido, ...x }) => ({ ...x, pct: pctDoOrcamento(x.realizado + comprometido, x.previsto) }));
+    const usados = [...m.values()].map(({ comprometido, ...x }) => ({ ...x, realizado: x.realizado + comprometido, pct: pctDoOrcamento(x.realizado + comprometido, x.previsto) }));
     return { ano, linhas, alertas: alertasOrcamento(usados, ano) };
   }, [equipeCompras, g.linhasGestao, ano]);
 }

@@ -7,6 +7,7 @@ import { useRegistrarPendencias } from '../../hooks/usePendencias.ts';
 import { validarArquivo } from '../../services/supabaseDb.ts';
 import { formatCurrency, formatDate, isoLocal } from '../../utils/formatters.ts';
 import { ROTULO_PERIODICIDADE, ROTULO_TIPO_CONTRATO, nomeContrato, resumoItens, situacaoContrato } from '../../utils/contratos.ts';
+import { rotuloSituacao } from '../../utils/usoGeral.ts';
 import {
   CAMPOS_DETALHES,
   CATEGORIA_DO_TIPO,
@@ -35,7 +36,6 @@ const ROTULO_ANEXO: Record<TipoAnexoContrato, string> = { proposta: 'Proposta', 
 const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 const ROTULO_STATUS_LINHA: Record<LinhaTelefonica['status'], string> = { ativa: 'Ativa', suspensa: 'Suspensa', cancelada: 'Cancelada' };
 const SELO_STATUS_LINHA: Record<LinhaTelefonica['status'], string> = { ativa: 'selo-ok', suspensa: 'selo-atencao', cancelada: 'selo-neutro' };
-const ROTULO_STATUS_ATIVO: Record<string, string> = { disponivel: 'Disponível', em_uso: 'Em uso', manutencao: 'Em manutenção', descartado: 'Baixado' };
 
 /** Selo da situação do contrato hoje (vigente, vence em N dias, a iniciar, encerrado) */
 export const SeloContrato: React.FC<{ contrato: Pick<Contrato, 'inicio' | 'fim' | 'status'> }> = ({ contrato }) => {
@@ -470,7 +470,7 @@ export const ContratoFicha: React.FC<{ contratoId: string; onClose: () => void }
                               </span>
                             </td>
                             <td data-label="Detalhe">{a ? `${a.marca} ${a.modelo}`.trim() || '-' : '-'}</td>
-                            <td data-label="Situação">{a ? ROTULO_STATUS_ATIVO[a.status] || a.status : '-'}</td>
+                            <td data-label="Situação">{a ? rotuloSituacao(a) : '-'}</td>
                           </tr>
                         );
                       }

@@ -7,7 +7,7 @@ import React from 'react';
 import { CircleAlert, FilePlus2, MonitorCheck, type LucideIcon } from 'lucide-react';
 import { useMonitoramento } from '../../hooks/useMonitoramento.ts';
 import { comAba } from '../../utils/navegacao.ts';
-import { numerosMonitoramento } from '../../utils/monitoramento.ts';
+import { ROTULO_ESCOPO_MONITOR, numerosMonitoramento } from '../../utils/monitoramento.ts';
 
 export const CartoesMonitoramento: React.FC<{ onNavigate: (vista: string) => void }> = ({ onNavigate }) => {
   const { painelConta: p } = useMonitoramento();
@@ -20,7 +20,7 @@ export const CartoesMonitoramento: React.FC<{ onNavigate: (vista: string) => voi
     {
       rotulo: 'Alertas abertos',
       valor: String(n.abertos),
-      detalhe: n.criticos ? `${n.criticos} crítico${n.criticos > 1 ? 's' : ''}` : 'nenhum crítico',
+      detalhe: `${n.criticos ? `${n.criticos} crítico${n.criticos > 1 ? 's' : ''}` : 'nenhum crítico'} · ${ROTULO_ESCOPO_MONITOR.conta_inteira}`,
       icone: CircleAlert,
       cor: n.criticos ? '#dc2626' : n.abertos ? '#d97706' : '#64748b',
       aba: 'alertas',

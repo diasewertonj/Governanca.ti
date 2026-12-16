@@ -12,7 +12,8 @@ import { useCompras } from '../../context/ComprasContext.tsx';
 import { useRecursos } from '../../context/RecursosContext.tsx';
 import { useOrcamentoAtual } from '../gestao/useGestao.ts';
 import { esperaPorMim } from '../../utils/compras.ts';
-import { garantiaEfetiva } from '../../utils/contratos.ts';
+import { contaParaGarantia, garantiaVencidaEmUso } from '../../utils/contratos.ts';
+import { lembreteFantasma } from '../../utils/lembretes.ts';
 import { listarVencimentos, ROTULO_VENCIMENTO, type TipoVencimento, type Vencimento } from '../../utils/financeiro.ts';
 import { diasAte } from '../../utils/formatters.ts';
 
@@ -65,8 +66,8 @@ export function useAgendaInicio(): ItemAgenda[] {
   return useMemo(() => {
     const pedidosParaMim = pedidos.filter((p) => esperaPorMim(p, currentRole, currentUser?.id));
     const vistos = isTI ? TIPOS_AGENDA : TIPOS_FORA_DA_TI;
-    // Garantia só interessa em equipamento que está sendo usado (por pessoa ou de uso geral)
-    const emUso = new Set(assets.filter((a) => a.status === 'em_uso' || (a.usoGeral && a.status !== 'descartado')).map((a) => a.id));
+    // Garantia: mesma regra do resumo do Início — só equipamento em uso (utils/contratos.ts)
+    const emUso = new Set(assets.filter(contaParaGarantia).map((a) => a.id));
     const out: ItemAgenda[] = listarVencimentos(
       {
         ativos: assets,
@@ -107,7 +108,7 @@ export function useAgendaInicio(): ItemAgenda[] {
       }));
 
     if (isTI) {
-      const vencidas = assets.filter((a) => emUso.has(a.id) && garantiaEfetiva(a, contratos).status === 'expirada').length;
+      const vencidas = assets.filter((a) => garantiaVencidaEmUso(a, contratos)).length;
       if (vencidas > 0)
         out.push({
           id: 'garantias-vencidas',
@@ -120,12 +121,8 @@ export function useAgendaInicio(): ItemAgenda[] {
           alvo: { tipo: 'equipamentos', id: '' },
         });
       lembretes
-        .filter(
-          (l) =>
-            l.status === 'aberto' &&
-            // Lembrete de passo já concluído é fantasma (agendamento antigo)
-            (!l.itemId || processoItens.some((i) => i.id === l.itemId && i.status === 'pendente'))
-        )
+        // Lembrete de passo já concluído é fantasma e não entra (mesma regra do total "para hoje")
+        .filter((l) => l.status === 'aberto' && !lembreteFantasma(l, processoItens))
         .forEach((l) => {
           const dias = diasAte(l.venceEm);
           if (dias > HORIZONTE_AGENDA) return;

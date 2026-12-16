@@ -3,7 +3,7 @@ import { useApp } from '../../context/AppContext.tsx';
 import { LogOut, ChevronDown, Menu, Check, Building2, KeyRound, Landmark, UserRound } from 'lucide-react';
 import { TrocarSenhaModal } from '../auth/TrocarSenhaModal.tsx';
 import { RESPONSAVEL_CONTA, ROTULO_PAPEL } from '../../utils/papeis.ts';
-import { termoAberto, termoContestadoAberto } from '../../utils/termos.ts';
+import { termosParaVoceAssinar } from '../../utils/termos.ts';
 import { comAba, TITULO_VISTA, type Vista } from '../../utils/navegacao.ts';
 import { SeletorTema } from '../ui/Tela.tsx';
 import { SinoNotificacoes } from './Notificacoes.tsx';
@@ -184,9 +184,9 @@ const OpcaoEmpresa: React.FC<{ e: EmpresaDoLogin; principal?: boolean; onEscolhe
  */
 export const Header: React.FC<HeaderProps> = ({ currentView, onAbrirMenu, menuAberto, menuRecolhido, onNavigate }) => {
   const { currentUser, currentRole, supabaseUser, logout, podeDescartarPendencias, settings, terms, empresas, souAdminDaConta, isSupabaseConnected } = useApp();
-  // Meu perfil fica no menu da conta, com o aviso de termo a assinar
+  // Meu perfil fica no menu da conta, com o aviso de termos para você assinar (contexto pessoal)
   const isTI = currentRole === 'ti_admin' || currentRole === 'ti_suporte';
-  const termosParaAssinar = terms.filter((t) => t.colaboradorId === currentUser?.id && termoAberto(t) && !t.aceiteColaboradorEm && !termoContestadoAberto(t)).length;
+  const termosParaAssinar = termosParaVoceAssinar(terms, currentUser?.id).length;
   const [showSwitchMenu, setShowSwitchMenu] = useState(false);
   const [trocarSenha, setTrocarSenha] = useState(false);
   const caixaConta = useRef<HTMLDivElement>(null);
@@ -304,7 +304,7 @@ export const Header: React.FC<HeaderProps> = ({ currentView, onAbrirMenu, menuAb
                 >
                   <UserRound aria-hidden="true" />
                   <span className="flex-1">Meu perfil</span>
-                  {termosParaAssinar > 0 && <span className="contador contador-atencao">{termosParaAssinar} a assinar</span>}
+                  {termosParaAssinar > 0 && <span className="contador contador-atencao">{termosParaAssinar} para você assinar</span>}
                 </button>
               )}
               {isSupabaseConnected && (

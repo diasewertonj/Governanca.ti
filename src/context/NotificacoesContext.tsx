@@ -8,7 +8,7 @@ import { useApp } from './AppContext.tsx';
 import { useCompras } from './ComprasContext.tsx';
 import { supabase } from '../services/supabase.ts';
 import { esperaPorMim } from '../utils/compras.ts';
-import { termoAberto, termoContestadoAberto } from '../utils/termos.ts';
+import { termosParaVoceAssinar } from '../utils/termos.ts';
 import { novidades, type Foto, type Notificacao } from '../utils/notificacoes.ts';
 import { pendenciasTermo } from '../utils/inventario.ts';
 
@@ -69,9 +69,7 @@ export const NotificacoesProvider: React.FC<{ children: React.ReactNode }> = ({ 
           ultimaMsg: m ? { id: m.id, autorId: m.autorId, autorNome: m.autorNome, interna: m.ehNotaInterna } : undefined,
         };
       }),
-      termosParaAssinar: terms
-        .filter((t) => t.colaboradorId === currentUser?.id && termoAberto(t) && !t.aceiteColaboradorEm && !termoContestadoAberto(t))
-        .map((t) => ({ id: t.id, codigo: t.codigo })),
+      termosParaAssinar: termosParaVoceAssinar(terms, currentUser?.id).map((t) => ({ id: t.id, codigo: t.codigo })),
       pedidosParaMim: pedidos
         .filter((p) => esperaPorMim(p, currentRole, currentUser?.id))
         .map((p) => ({ id: p.id, codigo: p.codigo, titulo: p.titulo, status: p.status })),

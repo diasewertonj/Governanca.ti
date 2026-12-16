@@ -10,9 +10,9 @@ const item = (tag: string, local: string, extra: Partial<Asset> = {}) =>
   ({ id: tag, tag, nome: `Item ${tag}`, modelo: '', categoria: 'periferico', localizacaoFisica: local, status: 'em_uso', usoGeral: true, ...extra }) as Asset;
 
 describe('07/12 · equipamento de uso geral', () => {
-  it('situação em palavras: em operação e guardado no uso geral; em uso e disponível com pessoa', () => {
+  it('situação em palavras: em operação e em estoque no uso geral; em uso e disponível com pessoa', () => {
     expect(rotuloSituacao({ status: 'em_uso', usoGeral: true })).toBe('Em operação');
-    expect(rotuloSituacao({ status: 'disponivel', usoGeral: true })).toBe('Guardado');
+    expect(rotuloSituacao({ status: 'disponivel', usoGeral: true })).toBe('Em estoque');
     expect(rotuloSituacao({ status: 'em_uso' })).toBe('Em uso');
     expect(rotuloSituacao({ status: 'disponivel' })).toBe('Disponível');
     expect(rotuloSituacao({ status: 'manutencao', usoGeral: true })).toBe('Em manutenção');

@@ -8,11 +8,17 @@ import { brl } from '../../utils/financeiro.ts';
 
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
-/** Barras dos 12 meses; a linha tracejada é o orçamento do mês (anual ÷ 12) */
-export const GastoMensal: React.FC<{ valores: number[]; orcadoMes?: number; mesAtual: number; onAbrir: (mes: number) => void }> = ({ valores, orcadoMes, mesAtual, onAbrir }) => {
+/**
+ * Barras dos 12 meses; a linha tracejada é o orçamento de cada mês
+ * (orcamentoMeses do useGestao: meses cadastrados, com o fallback anual÷12
+ * só quando não há cadastro mensal — nunca um anual÷12 calculado na tela).
+ */
+export const GastoMensal: React.FC<{ valores: number[]; orcadoMeses?: number[]; mesAtual: number; onAbrir: (mes: number) => void }> = ({ valores, orcadoMeses, mesAtual, onAbrir }) => {
   const id = useId();
   const [foco, setFoco] = useState<number>();
-  const max = Math.max(...valores, orcadoMes || 0, 1) * 1.12;
+  const orcadoDoMes = (i: number) => orcadoMeses?.[i] || 0;
+  const temOrcado = (orcadoMeses || []).some((v) => v > 0);
+  const max = Math.max(...valores, ...(orcadoMeses || []), 1) * 1.12;
   const A = 150; // altura útil
   const y = (v: number) => 10 + A - (v / max) * A;
   const L = 44; // largura de cada mês
@@ -31,7 +37,7 @@ export const GastoMensal: React.FC<{ valores: number[]; orcadoMes?: number; mesA
         </defs>
         <line x1="4" x2={12 * L + 4} y1={10 + A} y2={10 + A} className="stroke-slate-300" />
         {valores.map((v, i) => {
-          const acima = orcadoMes !== undefined && orcadoMes > 0 && v > orcadoMes;
+          const acima = orcadoDoMes(i) > 0 && v > orcadoDoMes(i);
           const futuro = i > mesAtual;
           const x = 4 + i * L + 9;
           return (
@@ -55,8 +61,15 @@ export const GastoMensal: React.FC<{ valores: number[]; orcadoMes?: number; mesA
             </g>
           );
         })}
-        {orcadoMes !== undefined && orcadoMes > 0 && (
-          <line x1="4" x2={12 * L + 4} y1={y(orcadoMes)} y2={y(orcadoMes)} stroke="#ef4444" strokeWidth="1.5" strokeDasharray="6 5" pointerEvents="none" />
+        {temOrcado && (
+          <polyline
+            points={valores.map((_, i) => `${4 + i * L + L / 2},${y(orcadoDoMes(i))}`).join(' ')}
+            fill="none"
+            stroke="#ef4444"
+            strokeWidth="1.5"
+            strokeDasharray="6 5"
+            pointerEvents="none"
+          />
         )}
       </svg>
       {foco !== undefined && (
@@ -65,13 +78,13 @@ export const GastoMensal: React.FC<{ valores: number[]; orcadoMes?: number; mesA
           style={{ left: `${((4 + foco * L + L / 2) / (12 * L + 8)) * 100}%` }}
         >
           <b className="font-semibold">{MESES[foco]}</b> · {brl(valores[foco])}
-          {orcadoMes ? <span className="block text-gray-300">orçamento {brl(orcadoMes)}</span> : null}
+          {orcadoDoMes(foco) > 0 ? <span className="block text-gray-300">orçamento do mês {brl(orcadoDoMes(foco))}</span> : null}
         </div>
       )}
       <div className="mt-1 flex flex-wrap gap-4 texto-aux">
         <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-blue-600" /> Gasto do mês</span>
         <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-red-600" /> Acima do orçamento</span>
-        {orcadoMes ? <span className="flex items-center gap-1.5"><span className="w-4 border-t-2 border-dashed border-red-500" /> Orçamento do mês ({brl(orcadoMes)})</span> : null}
+        {temOrcado ? <span className="flex items-center gap-1.5"><span className="w-4 border-t-2 border-dashed border-red-500" /> Orçamento de cada mês</span> : null}
       </div>
     </div>
   );

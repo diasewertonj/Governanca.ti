@@ -164,7 +164,24 @@ export interface PainelMonitor {
   empresas?: EmpresaMonitor[];
 }
 
-/** Só o que é da empresa ativa (as telas de sempre: aba Alertas, ficha, Configurações) */
+/**
+ * Escopo dos alertas (documentado na fonte de dados): menu, Início e a tela
+ * Monitoramento leem a CONTA INTEIRA (painelConta; na principal, todas as
+ * empresas); a aba Alertas de Chamados, a ficha e Configurações leem só a
+ * EMPRESA ATIVA (daEmpresa). A conta de "alertas abertos" é uma só
+ * (alertasAbertos); a tela rotula o escopo que está mostrando.
+ */
+export type EscopoMonitor = 'conta_inteira' | 'empresa_ativa';
+export const ROTULO_ESCOPO_MONITOR: Record<EscopoMonitor, string> = {
+  conta_inteira: 'conta inteira (todas as empresas)',
+  empresa_ativa: 'empresa ativa',
+};
+
+/** A ÚNICA conta de alertas abertos: abertos, sem os informativos */
+export const alertasAbertos = (alertas: AlertaMonitor[]) =>
+  alertas.filter((a) => a.status === 'aberto' && a.gravidade !== 'info');
+
+/** Só o que é da empresa ativa (aba Alertas, ficha, Configurações) */
 export function daEmpresa(p: PainelMonitor): PainelMonitor {
   const e = p.empresaAtual;
   if (!e || !p.principal) return p;
@@ -321,7 +338,7 @@ export function tempoRelativo(iso: string | undefined, agora: number = Date.now(
 
 /** Os 3 números do topo da aba Alertas */
 export function numerosPainel(p: Pick<PainelMonitor, 'dispositivos' | 'alertas' | 'ignoradosHoje'>) {
-  const abertos = p.alertas.filter((a) => a.status === 'aberto' && a.gravidade !== 'info');
+  const abertos = alertasAbertos(p.alertas);
   return {
     online: p.dispositivos.filter((d) => d.online).length,
     total: p.dispositivos.length,
@@ -343,7 +360,7 @@ export const semContatoHa = (d: Pick<DispositivoMonitor, 'online' | 'ultimoConta
 
 /** Os 4 números do topo: online, alertas abertos, sem contato há N dias e sem ficha */
 export function numerosMonitoramento(p: Pick<PainelMonitor, 'dispositivos' | 'alertas' | 'config'>, agora: number = Date.now()) {
-  const abertos = p.alertas.filter((a) => a.status === 'aberto' && a.gravidade !== 'info');
+  const abertos = alertasAbertos(p.alertas);
   const semContato = p.dispositivos.filter((d) => semContatoHa(d, p.config.semContatoDias, agora));
   return {
     online: p.dispositivos.filter((d) => d.online).length,

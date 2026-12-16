@@ -1,7 +1,9 @@
 // Fase 10 · C1: indicadores do atendimento (chamados de suporte) para o Início da T.I.
+// Escopo: empresa ativa (os chamados que o AppContext carrega). A regra de "no prazo"
+// é a mesma do Relatório de chamados (conta inteira): sla › resumoNoPrazo.
 import type { CausaChamado, EventoChamado, Ticket } from '../types/index.ts';
 import { chamadoEncerrado } from './atendimento.ts';
-import { minutosUteisEntre, situacaoSla, type PrazosSla } from './sla.ts';
+import { minutosUteisEntre, resumoNoPrazo, situacaoSla, type EscopoChamados, type PrazosSla } from './sla.ts';
 
 export const JANELA_DIAS = 90;
 
@@ -12,8 +14,10 @@ export interface IndicadoresAtendimento {
   /** médias em minutos úteis (janela de 90 dias); undefined = sem dados */
   mediaPrimeiraRespostaMin?: number;
   mediaSolucaoMin?: number;
-  /** % dos encerrados (90 dias) dentro do prazo */
+  /** % no prazo (0–100): resolvidos cumpridos ÷ resolvidos medidos, 90 dias — regra única em sla › resumoNoPrazo */
   pctNoPrazo?: number;
+  /** Escopo dos chamados lidos (Início: empresa ativa) */
+  escopo: EscopoChamados;
   avaliacaoMedia?: number;
   avaliacoes: number;
   reabertos: number;
@@ -55,7 +59,7 @@ export function indicadoresAtendimento(
   const solucoes = encerradosJanela.map((t) =>
     minutosUteisEntre(new Date(t.dataCriacao), new Date(t.resolucao?.resolvidoEm as string))
   );
-  const noPrazo = encerradosJanela.filter((t) => sla(t)?.solucao.estado === 'cumprido').length;
+  const prazo = resumoNoPrazo(encerradosJanela.map((t) => ({ ticket: t, eventos: eventos[t.id] || [], prazos })), agora);
   const notas = encerradosJanela.flatMap((t) => (t.avaliacao ? [t.avaliacao.nota] : []));
 
   return {
@@ -66,7 +70,8 @@ export function indicadoresAtendimento(
     ).length,
     mediaPrimeiraRespostaMin: media(primeiras),
     mediaSolucaoMin: media(solucoes),
-    pctNoPrazo: encerradosJanela.length ? Math.round((noPrazo / encerradosJanela.length) * 100) : undefined,
+    pctNoPrazo: prazo.pctNoPrazo === undefined ? undefined : Math.round(prazo.pctNoPrazo * 100),
+    escopo: 'empresa_ativa',
     avaliacaoMedia: media(notas),
     avaliacoes: notas.length,
     reabertos: recentes.filter((t) => (t.reaberturas || 0) > 0).length,

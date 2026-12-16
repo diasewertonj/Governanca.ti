@@ -1,5 +1,5 @@
 /**
- * Orçamento: janelas de edição (linha do previsto, 12 meses) e de cópia do ano anterior.
+ * Orçamento: janelas de edição (linha do orçado, 12 meses) e de cópia do ano anterior.
  * Seção 27: a tela "Planejamento" saiu — a edição acontece na própria linha do
  * Orçamento (Gestão de T.I. › Orçamento e projeção), com a mesma conta do Acompanhamento.
  */
@@ -88,7 +88,7 @@ export const FormOrcamento: React.FC<{
           </div>
         </div>
         <fieldset>
-          <legend className="rotulo">Previsto por mês</legend>
+          <legend className="rotulo">Orçado por mês</legend>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
             {MESES_CURTOS.map((m, i) => (
               <div key={m}>
@@ -154,7 +154,7 @@ export const CopiarOrcamento: React.FC<{
         <fieldset className="space-y-2">
           <legend className="rotulo">Base</legend>
           <label className="flex items-center gap-2 text-slate-700">
-            <input type="radio" name="base-copia" checked={base === 'previsto'} onChange={() => setBase('previsto')} /> Orçamento (previsto) de {anoDestino - 1}
+            <input type="radio" name="base-copia" checked={base === 'previsto'} onChange={() => setBase('previsto')} /> Orçado de {anoDestino - 1}
           </label>
           <label className="flex items-center gap-2 text-slate-700">
             <input type="radio" name="base-copia" checked={base === 'realizado'} onChange={() => setBase('realizado')} /> O que foi gasto (realizado) em {anoDestino - 1}

@@ -2,9 +2,12 @@
  * 07/12 · Relatório de chamados (mix dos modelos A e B): números do período no topo e a tabela
  * cruzada (empresa, técnico ou categoria), cada linha abrindo a quebra seguinte. Tudo conta os
  * chamados ABERTOS no período; o prazo segue a mesma regra da ficha do chamado (horário útil).
+ * Escopo: conta inteira (todas as empresas em que o login é da T.I.) — diferente do
+ * Início (empresa ativa), com a MESMA regra de "no prazo" (sla › resumoNoPrazo).
  */
+export const ESCOPO_RELATORIO_CHAMADOS: EscopoChamados = 'conta_inteira';
 import type { EventoChamado, TicketPriority, TicketStatus, TicketType } from '../types/index.ts';
-import { minutosUteisEntre, prazosEfetivos, situacaoSla, type PrazosSla } from './sla.ts';
+import { minutosUteisEntre, prazosEfetivos, resumoNoPrazo, type EscopoChamados, type PrazosSla } from './sla.ts';
 
 export interface ChamadoRelatorio {
   id: string;
@@ -47,9 +50,11 @@ export interface Resumo {
   resolvidos: number;
   emAberto: number;
   cancelados: number;
-  /** Chamados de suporte com prazo medido (no prazo + fora do prazo) */
+  /** Resolvidos com prazo medido (cumprido + fora do prazo) — regra única sla › resumoNoPrazo */
   medidos: number;
   noPrazo: number;
+  /** Abertos já atrasados (fora da % até resolverem) */
+  abertosAtrasados: number;
   /** 0 a 1; undefined sem chamado medido */
   pctNoPrazo?: number;
   /** Minutos úteis (média) */
@@ -63,17 +68,14 @@ export interface Resumo {
 const media = (v: number[]) => (v.length ? v.reduce((s, x) => s + x, 0) / v.length : undefined);
 
 export function resumir(lista: ChamadoRelatorio[], agora: Date = new Date()): Resumo {
-  let medidos = 0;
-  let noPrazo = 0;
+  const prazo = resumoNoPrazo(
+    lista.map((c) => ({ ticket: { ...c, resolucao: undefined, dataResolucao: c.resolvidoEm }, eventos: c.eventos, prazos: c.prazos })),
+    agora
+  );
   const respostas: number[] = [];
   const resolucoes: number[] = [];
   const notas: number[] = [];
   for (const c of lista) {
-    const s = situacaoSla({ ...c, resolucao: undefined, dataResolucao: c.resolvidoEm }, c.eventos, c.prazos, agora);
-    if (s) {
-      medidos++;
-      if (s.solucao.estado !== 'fora_do_prazo' && s.solucao.estado !== 'atrasado') noPrazo++;
-    }
     if (c.primeiraRespostaEm) respostas.push(minutosUteisEntre(new Date(c.dataCriacao), new Date(c.primeiraRespostaEm)));
     if (c.status === 'resolvido' && c.resolvidoEm) resolucoes.push(minutosUteisEntre(new Date(c.dataCriacao), new Date(c.resolvidoEm)));
     if (c.avaliacao) notas.push(c.avaliacao);
@@ -83,9 +85,10 @@ export function resumir(lista: ChamadoRelatorio[], agora: Date = new Date()): Re
     resolvidos: lista.filter((c) => c.status === 'resolvido').length,
     emAberto: lista.filter((c) => c.status !== 'resolvido' && c.status !== 'cancelado').length,
     cancelados: lista.filter((c) => c.status === 'cancelado').length,
-    medidos,
-    noPrazo,
-    pctNoPrazo: medidos ? noPrazo / medidos : undefined,
+    medidos: prazo.medidos,
+    noPrazo: prazo.noPrazo,
+    abertosAtrasados: prazo.abertosAtrasados,
+    pctNoPrazo: prazo.pctNoPrazo,
     primeiraRespostaMin: media(respostas),
     resolucaoMin: media(resolucoes),
     nota: media(notas),

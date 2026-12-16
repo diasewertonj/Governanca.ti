@@ -1,11 +1,23 @@
 /**
  * Seção 42 · Custos da T.I.: regras únicas das telas Visão geral, Gastos e notas fiscais,
  * Orçamento e projeção e Valor do inventário. O Nexus não controla pagamento: o gasto é
- * "previsto" até a competência terminar e vira "realizado" sozinho, sem baixa manual.
+ * "a pagar" até a competência terminar e vira "realizado" sozinho, sem baixa manual.
  */
 import type { Asset, CategoriaDespesa, GrupoDepreciacao, MotivoBaixa, VidaUtil } from '../types/index.ts';
-import { LIMITE_CAPITALIZACAO_PADRAO, naturezaDoAtivo } from './gestaoFinanceira.ts';
-import { anosDeVida, depreciacao, grupoDoAtivo, somarMeses } from './patrimonio.ts';
+import {
+  LIMITE_CAPITALIZACAO_PADRAO,
+  custoEquiparPessoa,
+  fechamentoEstimado,
+  naturezaDoAtivo,
+  reposicoesNoPeriodo as reposicoesUnicas,
+  trocaPrevistaEm as trocaUnica,
+  valorRecorrenteNoMes,
+  type Lancamento,
+  type Reposicao,
+} from './gestaoFinanceira.ts';
+import { depreciacao, grupoDoAtivo } from './patrimonio.ts';
+
+export type { Reposicao };
 
 const c = (v: number) => Math.round(v * 100) / 100;
 const mesIso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
@@ -15,10 +27,10 @@ const mesIso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padSt
 // -----------------------------------------------------------------------------
 export type SituacaoGasto = 'previsto' | 'realizado' | 'cancelado';
 
-export const ROTULO_SITUACAO_GASTO: Record<SituacaoGasto, string> = { previsto: 'Previsto', realizado: 'Realizado', cancelado: 'Cancelado' };
+export const ROTULO_SITUACAO_GASTO: Record<SituacaoGasto, string> = { previsto: 'A pagar', realizado: 'Realizado', cancelado: 'Cancelado' };
 
 /**
- * Previsto enquanto a competência não terminou; realizado depois (ou se já foi marcado
+ * A pagar enquanto a competência não terminou; realizado depois (ou se já foi marcado
  * como pago no passado). Cancelado continua cancelado.
  */
 export function situacaoDoGasto(f: { status: string; competencia: string }, agora: Date = new Date()): SituacaoGasto {
@@ -48,6 +60,10 @@ export interface FechamentoAno {
   pctOrcamento?: number;
 }
 
+/**
+ * Compatibilidade: a conta é fechamentoEstimado (utils/gestaoFinanceira),
+ * a mesma do Orçamento. Aqui só entram os componentes já somados.
+ */
 export function fechamentoDoAno(d: {
   realizado: number;
   previstoLancado: number;
@@ -56,15 +72,16 @@ export function fechamentoDoAno(d: {
   reposicoesQueFaltam: number;
   orcado: number;
 }): FechamentoAno {
-  const falta = c(d.previstoLancado + d.comprometido + d.recorrenteQueFalta + d.reposicoesQueFaltam);
-  const fechamento = c(d.realizado + falta);
-  return {
-    ...d,
-    falta,
-    fechamento,
-    diferenca: c(d.orcado - fechamento),
-    pctOrcamento: d.orcado > 0 ? fechamento / d.orcado : undefined,
-  };
+  const lanc = (situacao: Lancamento['situacao'], valor: number): Lancamento => ({ situacao, natureza: 'opex', categoria: 'outros', area: '', mes: 0, valor });
+  const f = fechamentoEstimado({
+    lancamentos: [lanc('realizado', d.realizado), lanc('a_pagar', d.previstoLancado), lanc('comprometido', d.comprometido)],
+    detalhe: [
+      { tipo: 'recorrente', mes: '', nome: '', categoria: 'outros', natureza: 'opex', area: '', valor: d.recorrenteQueFalta },
+      { tipo: 'troca', mes: '', nome: '', categoria: 'hardware', natureza: 'capex', area: '', valor: d.reposicoesQueFaltam },
+    ],
+    orcado: d.orcado,
+  });
+  return { ...d, falta: f.falta, fechamento: f.fechamento, diferenca: f.diferenca, pctOrcamento: f.pctFechamento };
 }
 
 // -----------------------------------------------------------------------------
@@ -81,39 +98,15 @@ export interface RecorrenteAno {
   renova?: boolean;
 }
 
+const baixaVigente = (a: Pick<Asset, 'baixas'>) => (a.baixas || []).find((b) => !b.estornadaEm);
+
 type AtivoTroca = Pick<Asset, 'id' | 'tag' | 'nome' | 'fiscal' | 'status'> & Partial<Pick<Asset, 'categoria' | 'modelo' | 'grupoDepreciacao' | 'baixas' | 'setorId'>>;
 
-export interface Reposicao {
-  ativoId: string;
-  nome: string;
-  grupo: GrupoDepreciacao;
-  /** AAAA-MM em que chega ao tempo de troca */
-  mes: string;
-  valor: number;
-}
+/** Mês (AAAA-MM) em que o equipamento chega ao tempo de troca (conta única em gestaoFinanceira) */
+export const trocaPrevistaEm = trocaUnica;
 
-const baixaVigente = (a: Pick<AtivoTroca, 'baixas'>) => (a.baixas || []).find((b) => !b.estornadaEm);
-
-/** Mês (AAAA-MM) em que o equipamento chega ao tempo de troca; sem data de compra ou sem troca: indefinido */
-export function trocaPrevistaEm(a: AtivoTroca, vida?: VidaUtil): string | undefined {
-  const anos = anosDeVida(grupoDoAtivo(a), vida);
-  const compra = a.fiscal?.dataAquisicao;
-  if (!anos || !compra) return undefined;
-  return somarMeses(compra, anos * 12).slice(0, 7);
-}
-
-/** Equipamentos em uso que chegam ao tempo de troca entre `de` e `ate` (AAAA-MM, inclusive) */
-export function reposicoesNoPeriodo(ativos: AtivoTroca[], de: string, ate: string, vida?: VidaUtil, custoReposicao: Record<string, number> = {}): Reposicao[] {
-  const out: Reposicao[] = [];
-  ativos.forEach((a) => {
-    if (a.status === 'descartado' || baixaVigente(a)) return;
-    const mes = trocaPrevistaEm(a, vida);
-    if (!mes || mes < de || mes > ate) return;
-    const valor = custoReposicao[a.categoria || ''] ?? (Number(a.fiscal?.valorCompra) || 0);
-    if (valor > 0) out.push({ ativoId: a.id, nome: `${a.tag} · ${a.nome}`, grupo: grupoDoAtivo(a), mes, valor: c(valor) });
-  });
-  return out.sort((x, y) => x.mes.localeCompare(y.mes) || y.valor - x.valor);
-}
+/** Equipamentos em uso que chegam ao tempo de troca no período (conta única em gestaoFinanceira) */
+export const reposicoesNoPeriodo = reposicoesUnicas;
 
 export interface Tendencia {
   mediaMensal: number;
@@ -177,9 +170,8 @@ export function projecaoAnoSeguinte(d: {
   const tendencia = tendenciaAvulsos(d.avulsos, d.agora);
   const novasPessoas = c(Math.max(0, Number(d.contratacoes) || 0) * Math.max(0, Number(d.custoPorPessoa) || 0));
   const lista = meses.map((mes) => {
-    const recorrente = c(
-      d.recorrentes.filter((r) => r.mensal > 0 && !(r.fim && r.renova === false && mes > r.fim.slice(0, 7))).reduce((s, r) => s + r.mensal * fator, 0)
-    );
+    // Mesma conta do "Gerar orçamento": um reajuste, parando no fim sem renovação
+    const recorrente = c(d.recorrentes.reduce((s, r) => s + valorRecorrenteNoMes({ mensal: r.mensal, fim: r.fim, renova: r.renova !== false }, mes, fator), 0));
     const investimento = c(itensReposicao.filter((r) => r.mes === mes).reduce((s, r) => s + r.valor, 0) + novasPessoas / 12);
     const avulsos = tendencia.mediaMensal;
     return { mes, investimento, recorrente, avulsos, total: c(investimento + recorrente + avulsos) };
@@ -190,16 +182,8 @@ export function projecaoAnoSeguinte(d: {
   return { ano: d.ano, meses: lista, recorrentes, reposicoes, avulsos, novasPessoas, total: c(recorrentes + reposicoes + avulsos + novasPessoas), itensReposicao, tendencia };
 }
 
-/** Custo médio para equipar uma pessoa: valor de compra dos equipamentos em posse ÷ pessoas com equipamento */
-export function custoMedioPorPessoa(ativos: Pick<Asset, 'custodianteId' | 'status' | 'fiscal'>[]): number {
-  const porPessoa = new Map<string, number>();
-  ativos.forEach((a) => {
-    if (!a.custodianteId || a.status === 'descartado') return;
-    porPessoa.set(a.custodianteId, (porPessoa.get(a.custodianteId) || 0) + (Number(a.fiscal?.valorCompra) || 0));
-  });
-  const comValor = [...porPessoa.values()].filter((v) => v > 0);
-  return comValor.length ? c(comValor.reduce((s, v) => s + v, 0) / comValor.length) : 0;
-}
+/** Custo para equipar uma pessoa (definição equiparPessoa em gestaoFinanceira) */
+export const custoMedioPorPessoa = custoEquiparPessoa;
 
 // -----------------------------------------------------------------------------
 // Valor do inventário (no lugar do Patrimônio): investido, entradas e saídas do ano

@@ -5,6 +5,7 @@ import { useRecursos } from '../../context/RecursosContext.tsx';
 import type { Fatura, PeriodicidadeContrato } from '../../types/index.ts';
 import { formatCurrency, formatDate } from '../../utils/formatters.ts';
 import { ROTULO_TIPO_CONTRATO, nomeContrato, resumoVinculos, vinculosDoFornecedor } from '../../utils/contratos.ts';
+import { rotuloSituacao } from '../../utils/usoGeral.ts';
 import { ROTULO_FORMA_COBRANCA, despesasRecorrentes, formaCobrancaDe, valorDaFatura, valorEfetivo } from '../../utils/financeiro.ts';
 import { rotuloCompetencia } from '../../utils/faturas.ts';
 import { ROTULO_SITUACAO_GASTO, situacaoDoGasto } from '../../utils/custosTi.ts';
@@ -22,7 +23,6 @@ import { CartaoInfo, GradeInfo } from '../ui/CartaoInfo.tsx';
 type AbaFicha = 'resumo' | 'contratos' | 'softwares' | 'equipamentos' | 'faturas';
 
 const SUFIXO_PERIODICIDADE: Record<PeriodicidadeContrato, string> = { mensal: '/mês', anual: '/ano', unico: ' (único)' };
-const ROTULO_STATUS_ATIVO: Record<string, string> = { disponivel: 'Disponível', em_uso: 'Em uso', manutencao: 'Em manutenção', descartado: 'Baixado' };
 const SELO_STATUS_ATIVO: Record<string, string> = { disponivel: 'selo-ok', em_uso: 'selo-info', manutencao: 'selo-atencao', descartado: 'selo-neutro' };
 const ROTULO_ORIGEM: Record<'licenca' | 'contrato' | 'linha', string> = { licenca: 'Software', contrato: 'Contrato', linha: 'Linha' };
 
@@ -359,7 +359,7 @@ export const FornecedorFicha: React.FC<{ fornecedorId: string; onClose: () => vo
                       <td data-label="Equipamento">{a.nome}</td>
                       <td data-label="Marca / modelo">{`${a.marca} ${a.modelo}`.trim() || '-'}</td>
                       <td data-label="Situação">
-                        <span className={`selo ${SELO_STATUS_ATIVO[a.status] || 'selo-neutro'}`}>{ROTULO_STATUS_ATIVO[a.status] || a.status}</span>
+                        <span className={`selo ${SELO_STATUS_ATIVO[a.status] || 'selo-neutro'}`}>{rotuloSituacao(a)}</span>
                       </td>
                     </tr>
                   ))}
