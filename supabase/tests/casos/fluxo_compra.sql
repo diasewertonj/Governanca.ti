@@ -16,7 +16,6 @@ insert into public.pedidos_compra (id, titulo, justificativa, categoria, area, s
   ('pfc-2', 'Cadeira', 'Posto novo', 'hardware', 'TI', 'em_cotacao', 'ti', 'emp-outro'),
   ('pfc-3', 'Mouses', 'Reposição', 'hardware', 'TI', 'aprovado', 'ti', 'emp-outro'),
   ('pfc-6', 'Cabos', 'Reposição', 'hardware', 'TI', 'aprovado', 'ti', 'emp-outro');
-select set_config('app.operacao_pedido', '', false);
 insert into public.pedido_itens (id, pedido_id, tipo, descricao, categoria_ativo, quantidade, ordem, valor_unitario, estoque_item_id) values
   ('pfc-i1', 'pfc-1', 'equipamento', 'Notebook', 'hardware', 2, 1, null, null),
   ('pfc-i2', 'pfc-2', 'acessorio', 'Cadeira', null, 1, 1, null, null),
@@ -25,6 +24,7 @@ insert into public.pedido_itens (id, pedido_id, tipo, descricao, categoria_ativo
 insert into public.pedido_cotacoes (id, pedido_id, item_id, fornecedor_id, marca, modelo, valor, vencedora) values
   ('pfc-c1', 'pfc-1', 'pfc-i1', 'for-fc1', 'MarcaA', 'A1', 3000, true),
   ('pfc-c2', 'pfc-1', 'pfc-i1', 'for-fc1', 'MarcaB', 'B2', 2800, false);
+select set_config('app.operacao_pedido', '', false);
 
 -- Quem pode aprovar ----------------------------------------------------------------------------
 select harness.rodar('fluxo_compra', 'F1 pessoas_para_aprovacao só lista quem pode aprovar', 'ok', :'compras', 'authenticated',
