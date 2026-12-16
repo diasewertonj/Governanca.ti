@@ -164,7 +164,7 @@ export function useGestao(ano: number, regimeOuAgora: Regime | Date = new Date()
     const porChave = new Map(recorrentes.map((r) => [`${r.origem}|${r.id}`, r]));
     const out: ComponenteFechamento[] = [];
     recorrenteRestante(
-      { recorrentes: recorrentesProj, faturas, reajustePadraoPct: premissas.reajustePadraoPct },
+      { recorrentes: recorrentesProj, faturas, contratos, reajustePadraoPct: premissas.reajustePadraoPct },
       ano,
       new Date(anoAtual, mesAtual, 15)
     ).forEach(({ recorrente, mes, valor }) => {
@@ -188,7 +188,7 @@ export function useGestao(ano: number, regimeOuAgora: Regime | Date = new Date()
         );
     }
     return out;
-  }, [recorrentes, recorrentesProj, faturas, assets, ano, anoAtual, mesAtual, mapa, departments, premissas, vida, limite]);
+  }, [recorrentes, recorrentesProj, faturas, assets, ano, anoAtual, mesAtual, mapa, departments, premissas, vida, limite, contratos]);
 
   const orcamentoDoAno = useMemo(() => orcamentos.filter((o) => o.ano === ano), [orcamentos, ano]);
   const orcado = useMemo(() => orcamentoDoAno.reduce((t, o) => t + (Number(o.valorAnual) || 0), 0), [orcamentoDoAno]);
@@ -242,8 +242,8 @@ export function useGestao(ano: number, regimeOuAgora: Regime | Date = new Date()
 
 /**
  * Seção 27: orçamento do ano corrente por categoria × área, na MESMA conta do Acompanhamento
- * (pago + a pagar + comprometido). Alimenta os alertas de 90%/100% e o impacto do pedido.
- * `realizado` = pago + a pagar (o impacto soma os comprometidos à parte, sem o próprio pedido).
+ * (realizado + previsto + comprometido). Alimenta os alertas de 90%/100% e o impacto do pedido.
+ * `realizado` = realizado + previsto (o impacto soma os comprometidos à parte, sem o próprio pedido).
  */
 export function useOrcamentoAtual(agora: Date = new Date()) {
   const ano = agora.getFullYear();

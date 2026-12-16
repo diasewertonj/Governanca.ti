@@ -100,7 +100,7 @@ const ABAS_AGENDA: { id: QuandoAgir; rotulo: string; vazio: string }[] = [
 
 /** Quando: "Atrasado 3 d", "Hoje", "Sem data" ou a data */
 const quandoTexto = (i: ItemAgenda) =>
-  i.dias === undefined ? 'Sem data' : i.dias < 0 ? `Atrasado ${-i.dias} d` : i.dias === 0 ? 'Hoje' : formatDate(i.data!).slice(0, 5);
+  i.dias === undefined ? 'Sem data' : i.dias < 0 ? `Atrasado ${-i.dias} d` : i.dias === 0 ? 'Hoje' : i.dias === 1 ? 'Amanhã' : `Em ${i.dias} dias`;
 
 /** As duas listas lado a lado têm sempre a mesma altura e rolam por dentro */
 const ALTURA_LISTAS = 'h-[24rem]';

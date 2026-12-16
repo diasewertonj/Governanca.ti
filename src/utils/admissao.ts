@@ -1,5 +1,6 @@
 // Ajustes da admissão: descrição curta do pedido e casamento conta ↔ licença.
 import type { SoftwareLicense } from '../types/index.ts';
+import { licencaAtiva } from './licencas.ts';
 
 /** Descrição curta do chamado de admissão (o resto já fica organizado no pedido) */
 export function descricaoAdmissao(d: { nome: string; cargo: string; setor?: string; gestor?: string; inicio: string }): string {
@@ -19,9 +20,10 @@ export const normalizarNome = (s: string) =>
 /**
  * Licença cadastrada que corresponde à conta pedida ("Microsoft 365" casa com
  * "Microsoft 365 E5 Enterprise"). Prefere o nome exato; senão, o nome da licença
- * que começa com o da conta (ou o contrário). Mais de uma candidata: nenhuma.
+ * que começa com o da conta (ou o contrário). Mais de uma candidata: nenhuma
+ * (quem escolhe o plano é a pessoa, na lista de licenças da admissão).
  */
-export function licencaDaConta(nomeConta: string, licencas: SoftwareLicense[]): SoftwareLicense | undefined {
+export function licencaDaConta<T extends { nome: string }>(nomeConta: string, licencas: T[]): T | undefined {
   const alvo = normalizarNome(nomeConta);
   if (!alvo) return undefined;
   const exata = licencas.find((l) => normalizarNome(l.nome) === alvo);
@@ -35,3 +37,14 @@ export function licencaDaConta(nomeConta: string, licencas: SoftwareLicense[]): 
 
 export const assentosLivres = (l: Pick<SoftwareLicense, 'assentosTotais' | 'assentosAlocados'>) =>
   Math.max(0, l.assentosTotais - l.assentosAlocados);
+
+/**
+ * Licenças que a admissão oferece como sugestão: cadastradas, ativas e com
+ * assento livre, em ordem alfabética. Licença inativa ou lotada não entra —
+ * pedir o que não dá para alocar só gera passo travado no checklist.
+ */
+export function sugestoesLicencasAdmissao(licencas: SoftwareLicense[]): SoftwareLicense[] {
+  return licencas
+    .filter((l) => licencaAtiva(l) && assentosLivres(l) > 0)
+    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+}

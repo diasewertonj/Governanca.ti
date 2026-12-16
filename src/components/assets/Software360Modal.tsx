@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext.tsx';
-import { formatCurrency, formatDate } from '../../utils/formatters.ts';
-import { Key, ExternalLink, Pencil, UserPlus, UserMinus, CheckCircle2, AlertCircle, Ban, ChevronRight, Minus, Plus } from 'lucide-react';
+import { formatCurrency, formatDate, isoLocal } from '../../utils/formatters.ts';
+import { Key, ExternalLink, Pencil, RefreshCw, Paperclip, UserPlus, UserMinus, CheckCircle2, AlertCircle, Ban, ChevronRight, Minus, Plus } from 'lucide-react';
 import { CampoMoeda } from '../ui/Campos.tsx';
 import { FaturasSecao } from '../financeiro/FaturasSecao.tsx';
 import { chamadosDoSoftware } from '../../utils/vinculos.ts';
@@ -121,6 +121,7 @@ export const Software360Modal: React.FC<Software360ModalProps> = ({ softwareId, 
     contratos,
     atribuicoesLicenca,
     mudarSituacaoLicenca,
+    editarLicenca,
     faturas,
   } = useApp();
   const [aba, setAba] = useState<AbaSoftware>(entregarPara ? 'pessoas' : 'resumo');
@@ -209,6 +210,22 @@ export const Software360Modal: React.FC<Software360ModalProps> = ({ softwareId, 
     if (!(await confirmar(`Reativar ${license.nome}?\n\nEla volta às listas de atribuição. Dá para inativar de novo depois, com motivo.`))) return;
     const falha = await mudarSituacaoLicenca(license.id, true);
     setFeedbackMsg(falha ? { text: falha, type: 'error' } : { text: 'Licença reativada.', type: 'success' });
+  };
+  // Renovar (cobrança própria): avança a data pelo ciclo; o lembrete acompanha sozinho
+  const renovar = async () => {
+    const atual = license.dataRenovacao;
+    const base = atual && atual >= isoLocal(new Date()) ? new Date(`${atual}T12:00:00`) : new Date();
+    if (license.tipoCobranca === 'anual') base.setFullYear(base.getFullYear() + 1);
+    else base.setMonth(base.getMonth() + 1);
+    const nova = isoLocal(base);
+    const ok = await confirmar({
+      titulo: `Renovar ${license.nome}?`,
+      mensagem: `A próxima renovação passa para ${formatDate(nova)} e o lembrete é reagendado automaticamente. Para mudar valor ou assentos, use Editar/Ajustar assentos.`,
+      confirmar: 'Renovar',
+    });
+    if (!ok) return;
+    const falha = await editarLicenca(license.id, { dataRenovacao: nova });
+    setFeedbackMsg(falha ? { text: falha, type: 'error' } : { text: `Renovada: próxima renovação em ${formatDate(nova)}.`, type: 'success' });
   };
   // Fase 8: nome do cadastro de fornecedores; sem vínculo, o texto antigo
   const nomeFornecedor = fornecedores.find((f) => f.id === license.fornecedorId)?.nome || license.fornecedor;
@@ -451,6 +468,12 @@ export const Software360Modal: React.FC<Software360ModalProps> = ({ softwareId, 
                 <Rotulo texto="Reativar" />
               </button>
             )}
+            {isTI && ativa && fonte.forma === 'propria' && (
+              <button type="button" title="Renovar" aria-label="Renovar" onClick={renovar} className="btn btn-sm btn-secundario">
+                <RefreshCw />
+                <Rotulo texto="Renovar" />
+              </button>
+            )}
             {isTI && ativa && (
               <button type="button" title="Inativar" aria-label="Inativar" onClick={inativar} className="btn btn-sm btn-perigo">
                 <Ban />
@@ -514,6 +537,26 @@ export const Software360Modal: React.FC<Software360ModalProps> = ({ softwareId, 
                 <span className={`selo ${ativa ? 'selo-ok' : 'selo-neutro'}`}>{ativa ? 'Ativa' : 'Inativa'}</span>
               </Dado>
               <Dado rotulo="Fabricante">{license.fabricante || '—'}</Dado>
+              <Dado rotulo="Tipo de licenciamento">
+                {license.tipoLicenciamento === 'dispositivo' ? 'Por dispositivo' : license.tipoLicenciamento === 'ilimitada' ? 'Ilimitada' : 'Por assento (pessoa)'}
+              </Dado>
+              <Dado rotulo="Responsável pelo aviso">
+                {employees.find((e) => e.id === license.responsavelId)?.nome || 'T.I.'}
+              </Dado>
+              {license.anexoCaminho && (
+                <Dado rotulo="Anexo">
+                  <button
+                    type="button"
+                    className="link inline-flex items-center gap-1"
+                    onClick={async () => {
+                      const { linkTemporarioDb } = await import('../../services/supabaseDb.ts');
+                      window.open(await linkTemporarioDb(license.anexoCaminho as string), '_blank', 'noopener');
+                    }}
+                  >
+                    <Paperclip className="ico-sm" aria-hidden="true" /> {license.anexoNome || 'Abrir anexo'}
+                  </button>
+                </Dado>
+              )}
               {isTI && (
                 <Dado rotulo="Chave / ID do contrato">
                   {license.chaveContrato ? <span className="font-mono break-all">{license.chaveContrato}</span> : '—'}

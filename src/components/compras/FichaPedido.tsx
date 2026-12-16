@@ -710,7 +710,7 @@ const FormCompra: React.FC<{ pedido: PedidoCompra; onClose: () => void }> = ({ p
     if (chave && chave.length !== 44) return setErro('A chave da NF-e tem 44 dígitos.');
     const ok = await confirmar({
       titulo: `Registrar a compra de ${p.codigo}?`,
-      mensagem: `Gera a fatura de ${brl(total)} em Contas a pagar (vence em ${formatDate(vencimento)}). Os valores do pedido ficam fixos. Não dá para desfazer pela tela: a fatura pode ser cancelada em Contas a pagar.`,
+      mensagem: `Gera o gasto de ${brl(total)} em Gastos e notas fiscais (vence em ${formatDate(vencimento)}). Os valores do pedido ficam fixos. Não dá para desfazer pela tela: o gasto pode ser cancelado em Gastos e notas fiscais.`,
       confirmar: 'Registrar compra',
     });
     if (!ok) return;
@@ -805,7 +805,7 @@ const FormCompra: React.FC<{ pedido: PedidoCompra; onClose: () => void }> = ({ p
                 <input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" className="sr-only" onChange={(e) => anexarNf(e.target.files?.[0])} />
               </label>
             )}
-            <p className="ajuda">Vai junto com a fatura em Contas a pagar.</p>
+            <p className="ajuda">Vai junto com o gasto em Gastos e notas fiscais.</p>
           </div>
           <div className="sm:col-span-2">
             <label htmlFor="compra-chave" className="rotulo">Chave de acesso da NF-e (44 dígitos)</label>

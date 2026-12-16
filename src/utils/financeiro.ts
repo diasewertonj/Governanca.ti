@@ -551,7 +551,14 @@ export function despesasRecorrentes(
 ): LinhaDespesa[] {
   const out: LinhaDespesa[] = [];
   dados.licencas
-    .filter((l) => l.status !== 'inativa' && formaCobrancaDe(l, dados.contratos) === 'propria')
+    // Licença vinculada a contrato de licenciamento vigente é faturada no contrato:
+    // conta uma vez só (no contrato), mesmo se o cadastro ainda diz "cobrança própria".
+    .filter(
+      (l) =>
+        l.status !== 'inativa' &&
+        formaCobrancaDe(l, dados.contratos) === 'propria' &&
+        !contratoQuePagaLicenca(l.id, dados.contratos, undefined, agora)
+    )
     .forEach((l) =>
       out.push({
         origem: 'licenca',
@@ -615,14 +622,18 @@ export function paraCsv(cabecalho: string[], linhas: (string | number | undefine
   return [cabecalho, ...linhas].map((l) => l.map(esc).join(';')).join('\n');
 }
 
-export function baixarCsv(nome: string, conteudo: string) {
+/** Baixa o arquivo; devolve true para a tela mostrar o feedback de sucesso */
+export function baixarCsv(nome: string, conteudo: string): boolean {
   const blob = new Blob(['﻿' + conteudo], { type: 'text/csv;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
   a.download = nome;
+  document.body.appendChild(a);
   a.click();
+  a.remove();
   URL.revokeObjectURL(url);
+  return true;
 }
 
 /**
@@ -650,14 +661,40 @@ export function paraExcelAbas(abas: { nome: string; cabecalho: string[]; linhas:
   );
 }
 
-export function baixarExcel(nome: string, conteudo: string) {
+export function baixarExcel(nome: string, conteudo: string): boolean {
   const blob = new Blob([conteudo], { type: 'application/vnd.ms-excel;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
   a.download = nome;
+  document.body.appendChild(a);
   a.click();
+  a.remove();
   URL.revokeObjectURL(url);
+  return true;
+}
+
+/**
+ * Busca de Gastos e notas fiscais: acha por origem (ex.: código do pedido
+ * "PC-2026-0001"), fornecedor, número da nota e valor ("1234", "1.234,56",
+ * "R$ 1.234,56"). Texto sem acento/caixa; valor compara os dígitos.
+ */
+export function buscaGasto(termo: string, campos: (string | undefined)[], valor: number): boolean {
+  const t = termo.trim();
+  if (!t) return true;
+  const texto = normalizarNome(campos.filter(Boolean).join(' '));
+  const busca = normalizarNome(t);
+  if (busca && texto.includes(busca)) return true;
+  // Código com hífen/pontuação: compara também só letras e números ("pc20260001")
+  const compacto = (s: string) => s.replace(/[^a-z0-9]/gi, '').toLowerCase();
+  if (compacto(t).length >= 3 && compacto(campos.filter(Boolean).join(' ')).includes(compacto(t))) return true;
+  const digitos = t.replace(/\D/g, '');
+  if (digitos.length >= 2 && /[0-9]/.test(t) && !/[a-zA-ZÀ-ÿ]/.test(t.replace(/r\$/i, ''))) {
+    const centavos = String(Math.round(Math.abs(valor) * 100));
+    const reais = String(Math.trunc(Math.abs(valor)));
+    if (centavos.includes(digitos) || reais === digitos) return true;
+  }
+  return false;
 }
 
 export const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });

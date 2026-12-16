@@ -3,8 +3,8 @@
  * Patrimônio e Análises): número de painel, percentual e link para a ficha.
  * Antes cada tela tinha a sua cópia. Seção 48: o número ganhou cor e ícone.
  */
-import React from 'react';
-import type { LucideIcon } from 'lucide-react';
+import React, { useState } from 'react';
+import { CheckCircle2, XCircle, type LucideIcon } from 'lucide-react';
 import { COR_ALERTA as ALERTA, assuntoDe } from '../ui/CartaoInfo.tsx';
 import { useApp } from '../../context/AppContext.tsx';
 import type { FichaAberta } from '../../utils/fichas.ts';
@@ -72,3 +72,40 @@ export const LinkFicha: React.FC<{ ficha?: FichaAberta; children: React.ReactNod
     <span className={className}>{children}</span>
   );
 };
+
+/** Feedback visível de exportação/impressão (sucesso ou erro), igual em custos/financeiro/gestão */
+export type FeedbackExportacao = { tipo: 'ok' | 'erro'; texto: string } | null;
+
+export function useFeedbackExportacao() {
+  const [feedback, setFeedback] = useState<FeedbackExportacao>(null);
+  /** Roda a exportação; retorno false (ex.: janela de impressão bloqueada) vira erro visível */
+  const exportarComFeedback = (rotulo: string, acao: () => boolean | void) => {
+    try {
+      const ok = acao();
+      setFeedback(
+        ok === false
+          ? { tipo: 'erro', texto: `Não foi possível gerar ${rotulo}: o navegador bloqueou a janela. Libere pop-ups deste site e tente de novo.` }
+          : { tipo: 'ok', texto: `${rotulo} gerado. Confira o download/impressão do navegador.` }
+      );
+    } catch (e) {
+      setFeedback({ tipo: 'erro', texto: `Não foi possível gerar ${rotulo}: ${e instanceof Error ? e.message : String(e)}` });
+    }
+  };
+  return { feedback, exportarComFeedback };
+}
+
+export const AvisoFeedback: React.FC<{ feedback: FeedbackExportacao }> = ({ feedback }) =>
+  feedback ? (
+    <p
+      role={feedback.tipo === 'erro' ? 'alert' : 'status'}
+      className="flex items-center gap-2 rounded-lg border p-3 text-sm"
+      style={
+        feedback.tipo === 'ok'
+          ? { background: 'var(--ok-fundo)', borderColor: 'var(--ok-borda)', color: 'var(--ok-texto)' }
+          : { background: 'var(--problema-fundo, #fef2f2)', borderColor: 'var(--problema-borda, #fecaca)', color: 'var(--problema-texto, #991b1b)' }
+      }
+    >
+      {feedback.tipo === 'ok' ? <CheckCircle2 aria-hidden="true" className="ico-sm shrink-0" /> : <XCircle aria-hidden="true" className="ico-sm shrink-0" />}
+      {feedback.texto}
+    </p>
+  ) : null;

@@ -121,7 +121,7 @@ export const ImportarLicencas: React.FC<{ onFechar: () => void }> = ({ onFechar 
   return (
     <Janela
       titulo="Importar do Microsoft 365 e do Google"
-      subtitulo="Cria os softwares (ou atualiza os que já existem) com assentos, cobrança, renovação e fornecedor"
+      subtitulo="Por arquivo CSV ou texto colado, sem conectar a conta. Cria os softwares (ou atualiza os que já existem) com assentos, cobrança, renovação e fornecedor"
       icone={<Upload className="ico" />}
       tamanho="g"
       noCaminho={false}

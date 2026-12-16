@@ -1,9 +1,9 @@
 import React from 'react';
 import { useApp } from '../../context/AppContext.tsx';
 import type { SoftwareLicense } from '../../types/index.ts';
-import { dataDoLembrete, diasAte, formatDate } from '../../utils/formatters.ts';
+import { diasAte, formatDate } from '../../utils/formatters.ts';
 import { dataLimiteCancelamento, fonteCustoLicenca } from '../../utils/financeiro.ts';
-import { BotaoLembrete } from '../lembretes/BotaoLembrete.tsx';
+
 
 /**
  * Seção 6 · "Criar lembrete" da renovação do software (cobrança própria): no prazo
@@ -11,7 +11,7 @@ import { BotaoLembrete } from '../lembretes/BotaoLembrete.tsx';
  * lembrete é o do contrato. Só a T.I.
  */
 export const LembreteLicenca: React.FC<{ licenca: SoftwareLicense }> = ({ licenca }) => {
-  const { lembretes, criarLembrete, contratos } = useApp();
+  const { lembretes, contratos, employees } = useApp();
   const fonte = fonteCustoLicenca(licenca, contratos);
   if (fonte.forma !== 'propria' || !fonte.renovacao) return null;
   const fim = fonte.renovacao;
@@ -24,19 +24,11 @@ export const LembreteLicenca: React.FC<{ licenca: SoftwareLicense }> = ({ licenc
         <span className="font-semibold text-slate-900">{formatDate(fim)}</span>
         {limite && ` · cancelar até ${formatDate(limite)}`}
       </span>
-      <BotaoLembrete
-        jaExiste={lembretes.some((l) => l.status === 'aberto' && l.licencaId === licenca.id)}
-        criar={() =>
-          criarLembrete({
-            titulo: `Renovação de ${licenca.nome} em ${formatDate(fim)}`,
-            descricao: limite
-              ? `Último dia para cancelar sem renovar: ${formatDate(limite)}.`
-              : 'Decidir se renova, muda o plano ou cancela.',
-            venceEm: limite || dataDoLembrete(fim, 30),
-            licencaId: licenca.id,
-          })
-        }
-      />
+      <span className="texto-aux">
+        {lembretes.some((l) => l.status === 'aberto' && l.licencaId === licenca.id)
+          ? `Lembrete automático ativo para ${employees.find((e) => e.id === licenca.responsavelId)?.nome || 'a T.I.'} (acompanha a renovação).`
+          : 'O lembrete é criado automaticamente ao salvar a licença.'}
+      </span>
     </div>
   );
 };

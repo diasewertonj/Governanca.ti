@@ -17,7 +17,7 @@ import { ROTULO_MOTIVO_BAIXA } from '../../utils/cicloVida.ts';
 import { DEFINICOES_CUSTO_PESSOA, LIMITE_CAPITALIZACAO_PADRAO, linhasGeradasDaProjecao, type Lancamento } from '../../utils/gestaoFinanceira.ts';
 import { custoMedioPorPessoa, projecaoAnoSeguinte, valorDoInventario, type GrupoValor } from '../../utils/custosTi.ts';
 import { useGestao } from '../gestao/useGestao.ts';
-import { LinkFicha, Numero, pct } from '../gestao/pecas.tsx';
+import { AvisoFeedback, LinkFicha, Numero, pct, useFeedbackExportacao } from '../gestao/pecas.tsx';
 export { VisaoFinanceiraView, VisaoFinanceiraView as VisaoGeralCustosView } from './VisaoFinanceiraView.tsx';
 import { confirmar } from '../ui/dialogo.tsx';
 import { Janela } from '../ui/Janela.tsx';
@@ -298,8 +298,12 @@ export const ValorInventarioView: React.FC<{ abas?: React.ReactNode }> = ({ abas
     },
     { nome: 'Baixados', cabecalho: ['Patrimônio', 'Equipamento', 'Data', 'Motivo', 'Valor de compra'], linhas: v.baixados.map((b) => [b.tag, b.nome, formatDate(b.data), ROTULO_MOTIVO_BAIXA[b.motivo], b.valor]) },
   ];
-  const excel = () => baixarExcel(`valor-do-inventario-${ano}.xls`, paraExcelAbas(abas()));
-  const pdf = () => imprimirInventario(`Imobilizado e inventário ${ano}`, settings.nomeFantasia || settings.razaoSocial || '', abas());
+  const { feedback, exportarComFeedback } = useFeedbackExportacao();
+  const excel = () => exportarComFeedback('Excel do imobilizado e inventário', () => baixarExcel(`valor-do-inventario-${ano}.xls`, paraExcelAbas(abas())));
+  const pdf = () =>
+    exportarComFeedback('Impressão do imobilizado e inventário', () =>
+      imprimirInventario(`Imobilizado e inventário ${ano}`, settings.nomeFantasia || settings.razaoSocial || '', abas())
+    );
 
   return (
     <div className="space-y-3">
@@ -324,6 +328,7 @@ export const ValorInventarioView: React.FC<{ abas?: React.ReactNode }> = ({ abas
           </>
         }
       />
+      <AvisoFeedback feedback={feedback} />
       <div className="grade-numeros">
         <Numero rotulo="Total investido em uso" valor={brl(v.investido)} detalhe={`${v.emUso} equipamentos · imobilizado ${brl(v.imobilizado)} · despesa ${brl(v.despesa)}`} />
         <Numero rotulo={`Adquiridos em ${ano}`} valor={brl(totalAdq)} detalhe={`${v.adquiridos.length} equipamento(s)`} />
@@ -435,7 +440,7 @@ export const ValorInventarioView: React.FC<{ abas?: React.ReactNode }> = ({ abas
 const esc = (s: string) => s.replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch] as string);
 
 /** PDF pelo diálogo de impressão do navegador (mesmo jeito dos outros relatórios) */
-function imprimirInventario(titulo: string, empresa: string, abas: { nome: string; cabecalho: string[]; linhas: (string | number | undefined)[][] }[]) {
+function imprimirInventario(titulo: string, empresa: string, abas: { nome: string; cabecalho: string[]; linhas: (string | number | undefined)[][] }[]): boolean {
   const cel = (x: string | number | undefined) => (typeof x === 'number' ? `<td class="n">${esc(brl(x))}</td>` : `<td>${esc(String(x ?? ''))}</td>`);
   const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(titulo)}</title><style>
 body{font:12px system-ui,sans-serif;color:#0f172a;margin:16mm}h1{font-size:18px;margin:0}h2{font-size:14px;margin:16px 0 6px}
@@ -445,10 +450,11 @@ table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid #e2e8f0;
 ${abas.map((a) => `<h2>${esc(a.nome)}</h2>${a.linhas.length ? `<table><thead><tr>${a.cabecalho.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${a.linhas.map((l) => `<tr>${l.map(cel).join('')}</tr>`).join('')}</tbody></table>` : '<p class="meta">Nada no período.</p>'}`).join('')}
 </body></html>`;
   const janela = window.open('', '_blank');
-  if (!janela) return;
+  if (!janela) return false;
   janela.opener = null;
   janela.document.write(html);
   janela.document.close();
   janela.focus();
   janela.print();
+  return true;
 }

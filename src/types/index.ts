@@ -217,6 +217,11 @@ export interface SoftwareLicense {
   centroCusto?: string;
   categoriaDespesa?: CategoriaDespesa;
   responsavelId?: string;
+  /** Como o uso é contado: por pessoa (assento), por dispositivo ou ilimitado */
+  tipoLicenciamento?: 'assento' | 'dispositivo' | 'ilimitada';
+  /** Contrato/NF anexado no cadastro (caminho no Storage) */
+  anexoCaminho?: string;
+  anexoNome?: string;
 }
 
 /** Seção 6: sem custo / cobrança própria (valor na licença) / pelo contrato (valor no contrato) */
@@ -263,6 +268,15 @@ export interface Fornecedor {
   telefone?: string;
   email?: string;
   site?: string;
+  endereco?: string;
+  cidade?: string;
+  uf?: string;
+  cep?: string;
+  tipo?: string;
+  banco?: string;
+  agencia?: string;
+  conta?: string;
+  chavePix?: string;
   observacoes?: string;
   ativo: boolean;
   criadoPor?: string;

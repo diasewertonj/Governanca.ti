@@ -484,12 +484,12 @@ export const SeloGeracao: React.FC<{ f: Pick<Fatura, 'origemGeracao' | 'motivoAd
     </span>
   ) : null;
 
-/** Dados que já vêm preenchidos na avulsa (ex.: "lançar conta a pagar" da ficha do ativo) */
+/** Dados que já vêm preenchidos na avulsa (ex.: "lançar gasto" da ficha do ativo) */
 export type AvulsaInicial = Partial<Pick<Fatura, 'fornecedorId' | 'descricao' | 'categoriaDespesa' | 'departamentoId' | 'ativoId' | 'valor' | 'competencia'>>;
 
 /** Janela de fatura nova (ou edição), já preenchida com a próxima competência, o valor e o vencimento no dia 10 */
 export const FormFatura: React.FC<{
-  alvo?: AlvoFatura; // sem alvo: Contas a pagar escolhe licença, contrato ou avulsa
+  alvo?: AlvoFatura; // sem alvo: Gastos e notas fiscais escolhe licença, contrato ou avulsa
   periodicidade: PeriodicidadeContrato;
   valorPadrao: number;
   doMesmoAlvo: Fatura[];
@@ -500,7 +500,7 @@ export const FormFatura: React.FC<{
 }> = ({ alvo: alvoFixo, periodicidade, valorPadrao, doMesmoAlvo: doMesmoAlvoFixo, editando, avulsaInicial, onFechar }) => {
   const { cadastrarFatura, editarFatura, anexarArquivoFatura, faturas, contratos, licenses, fornecedores, departments, settings } = useApp();
   const [salvando, setSalvando] = useState(false);
-  // Seção 6: em Contas a pagar a pessoa escolhe de quem é a fatura (licença paga por contrato vai para o contrato)
+  // Seção 6: em Gastos e notas fiscais a pessoa escolhe de quem é a fatura (licença paga por contrato vai para o contrato)
   // Seção 17: ou "avulsa" (fornecedor + descrição), para o que não tem contrato, licença nem pedido
   const [alvoEscolhido, setAlvoEscolhido] = useState(avulsaInicial || (editando && ehAvulsa(editando)) ? 'avulsa' : '');
   const avulsa = !alvoFixo && alvoEscolhido === 'avulsa';
@@ -523,7 +523,7 @@ export const FormFatura: React.FC<{
   const pedidoId = !alvoFixo && alvoEscolhido.startsWith('p:') ? alvoEscolhido.slice(2) : '';
   const pedidoEscolhido = pedidoId ? pedidosCompra.find((p) => p.id === pedidoId) : undefined;
   const doMesmoAlvo = alvoFixo ? doMesmoAlvoFixo : alvo ? faturasDoAlvo(faturas, alvo) : pedidoId ? faturas.filter((f) => f.pedidoId === pedidoId) : [];
-  // Seção 21: em Contas a pagar a competência padrão é o mês atual; na ficha, a próxima da sequência
+  // Seção 21: em Gastos e notas fiscais a competência padrão é o mês atual; na ficha, a próxima da sequência
   const [sugerida] = useState(() => editando?.competencia || (alvoFixo ? proximaCompetencia(doMesmoAlvo, periodicidade) : competenciaDe(isoLocal(new Date()))));
   const [filtroOrigem, setFiltroOrigem] = useState('');
   // Origens possíveis, em grupos: contratos ativos, licenças com cobrança própria e pedidos comprados sem fatura

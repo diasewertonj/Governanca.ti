@@ -129,7 +129,7 @@ export const FormPedido: React.FC<{
 
   return (
     <Janela
-      titulo={novo ? (simples ? 'Pedir compra' : 'Novo pedido de compra') : `Editar ${p.codigo}`}
+      titulo={novo ? 'Novo pedido de compra' : `Editar ${p.codigo}`}
       subtitulo={`${p.tipoPedido === 'outros' ? 'Compras cota' : 'A T.I. cota'}, a aprovação é do gestor, de Compras ou do admin da T.I., e Compras compra`}
       icone={<ShoppingCart className="ico" />}
       tamanho="g"

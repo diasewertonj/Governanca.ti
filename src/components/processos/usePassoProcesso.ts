@@ -28,7 +28,7 @@ export interface OpcoesRegistro {
 export type ResultadoLogin = { email: string; senha: string } | { demo: true } | { erro: string };
 
 export function usePassoProcesso(ticket: Ticket) {
-  const { registrarItemProcesso, allocateLicense, licenses, acessoNexus, processoItens, recursos } = useApp();
+  const { registrarItemProcesso, allocateLicense, revokeLicense, licenses, acessoNexus, processoItens, recursos } = useApp();
   const { linhas, salvarLinha, movimentarEstoque } = useRecursos();
 
   const registrar = async (item: ProcessoItem, status: StatusItemProcesso, op: OpcoesRegistro = {}): Promise<string | null> => {
@@ -70,8 +70,43 @@ export function usePassoProcesso(ticket: Ticket) {
       if (falhaEst) return `O passo não foi marcado: ${falhaEst}`;
     }
 
-    const falha = await registrarItemProcesso(item.id, status, op.observacao, op.dados || {});
+    // Conta com licença: o assento é ocupado ANTES de marcar o passo (mesma ordem
+    // do acessório/estoque). Se a alocação falhar, o passo continua pendente —
+    // nunca conclui "feito" sem assento e só um aviso depois. Se o passo não
+    // gravar, o assento é liberado de volta (estorno).
+    const licConta =
+      status === 'feito' && op.licencaContaId && colab ? licenses.find((l) => l.id === op.licencaContaId) : undefined;
+    // Licença escolhida que não está na lista (ex.: acabou de ser criada e ainda
+    // não recarregou): não registra sem assento em silêncio.
+    if (status === 'feito' && op.licencaContaId && colab && !licConta) {
+      return 'O passo não foi marcado: a licença escolhida ainda não apareceu na lista. Aguarde um instante e tente de novo, ou registre a conta sem licença.';
+    }
+    const alocarAssento = !!licConta && !!colab && !licConta.colaboradoresIds.includes(colab);
+    if (alocarAssento && licConta && colab) {
+      const erroAssento = await allocateLicense(licConta.id, colab);
+      if (erroAssento) {
+        if (saidaEstoque) {
+          await movimentarEstoque({
+            itemId: saidaEstoque.itemId,
+            tipo: 'devolucao',
+            quantidade: saidaEstoque.quantidade,
+            colaboradorId: colab,
+            chamadoId: ticket.id,
+            motivo: `Estorno: o assento de ${licConta.nome} não foi alocado`,
+          });
+        }
+        return `O passo não foi marcado: não foi possível alocar o assento de ${licConta.nome} (${erroAssento}). Escolha outro plano, compre um assento ou registre a conta sem licença.`;
+      }
+    }
+
+    // O passo guarda qual licença ocupou (licenca_id): no modo demonstração fica
+    // gravado no item; no banco, a função do passo "licenca" usa o mesmo campo.
+    const dados = licConta ? { ...(op.dados || {}), licenca_id: licConta.id } : op.dados || {};
+    const falha = await registrarItemProcesso(item.id, status, op.observacao, dados);
     if (falha) {
+      if (alocarAssento && licConta && colab) {
+        revokeLicense(licConta.id, colab, `Estorno: o passo "${item.titulo}" não foi gravado`);
+      }
       if (saidaEstoque) {
         await movimentarEstoque({
           itemId: saidaEstoque.itemId,
@@ -87,12 +122,18 @@ export function usePassoProcesso(ticket: Ticket) {
     if (status !== 'feito') return null;
     if (!colab) return null;
 
-    if (op.licencaContaId) {
-      const lic = licenses.find((l) => l.id === op.licencaContaId);
-      if (lic && !lic.colaboradoresIds.includes(colab) && assentosLivres(lic) > 0) {
+    // Modo demonstração (sem banco): registrar_item_processo não existe, então o
+    // efeito no assento dos passos de licença é feito aqui. Com banco, a função
+    // aloca/revoga na mesma transação do passo — nada a fazer.
+    if (!isSupabaseConfigured && item.tipo === 'licenca' && dados.licenca_id) {
+      const lic = licenses.find((l) => l.id === dados.licenca_id);
+      if (lic && !lic.colaboradoresIds.includes(colab)) {
         const erroAssento = await allocateLicense(lic.id, colab);
         if (erroAssento) return `Passo registrado, mas o assento da licença não foi alocado: ${erroAssento}`;
       }
+    }
+    if (!isSupabaseConfigured && item.tipo === 'liberar_licenca' && item.licencaId) {
+      revokeLicense(item.licencaId, colab, 'Liberado no desligamento');
     }
     if (item.tipo === 'entregar_linha' && op.linha?.linhaId) {
       const l = linhas.find((x) => x.id === op.linha?.linhaId);

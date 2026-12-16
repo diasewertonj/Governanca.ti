@@ -218,6 +218,11 @@
   input:disabled {
     cursor: not-allowed;
   }
+  /* Desativado tem cara de desativado (não fica azul como se desse para clicar) */
+  button:disabled {
+    opacity: 0.45;
+    filter: grayscale(0.6);
+  }
 
   /* Campos numéricos sem as setinhas de subir/descer (padrão do sistema; o teclado numérico continua) */
   input[type='number']::-webkit-inner-spin-button,

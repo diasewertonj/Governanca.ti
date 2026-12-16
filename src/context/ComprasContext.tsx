@@ -447,7 +447,7 @@ export const ComprasProvider: React.FC<{ children: React.ReactNode }> = ({ child
   };
 
   const salvarPedido: ComprasContextType['salvarPedido'] = async (dados, enviar) => {
-    if (!equipe) return { erro: 'Só a T.I. ou Compras editam o pedido. Use "Pedir compra".' };
+    if (!equipe) return { erro: 'Só a T.I. ou Compras editam o pedido. Use "Novo pedido de compra".' };
     const invalido = validarPedido(dados);
     if (invalido) return { erro: invalido };
     const existente = pedidosTodos.find((p) => p.id === dados.id);

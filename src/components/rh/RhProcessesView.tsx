@@ -3,9 +3,12 @@ import { HistoricoProcessos, type FiltroSituacaoProcesso, type FiltroTipoProcess
 import { Busca, CabecalhoTela } from '../ui/Tela.tsx';
 import { useApp } from '../../context/AppContext.tsx';
 import { formatDate, isoLocal, rotuloPrioridade } from '../../utils/formatters.ts';
-import { descricaoAdmissao } from '../../utils/admissao.ts';
+import { assentosLivres, descricaoAdmissao, licencaDaConta, normalizarNome, sugestoesLicencasAdmissao } from '../../utils/admissao.ts';
+import { licencaAtiva } from '../../utils/licencas.ts';
+import { brl, fonteCustoLicenca } from '../../utils/financeiro.ts';
+import { SoftwareFormModal } from '../assets/SoftwareFormModal.tsx';
 import { chamadoEncerrado } from '../../utils/atendimento.ts';
-import type { CatalogoItem, TicketPriority } from '../../types/index.ts';
+import type { CatalogoItem, SoftwareLicense, TicketPriority } from '../../types/index.ts';
 import { ROTULO_PAPEL } from '../../utils/papeis.ts';
 import { ehColaboradorDaEmpresa } from '../../types/index.ts';
 import {
@@ -17,6 +20,8 @@ import {
   Truck,
   CheckCircle2,
   ExternalLink,
+  KeyRound,
+  Plus,
   Send,
 } from 'lucide-react';
 
@@ -28,6 +33,7 @@ export const RhProcessesView: React.FC = () => {
     departments,
     assets,
     licenses,
+    contratos,
     catalogo,
     tickets,
     currentUser,
@@ -82,7 +88,12 @@ export const RhProcessesView: React.FC = () => {
   // o RH marca/desmarca e a T.I. decide o pacote final no checklist.
   const [kitEscolha, setKitEscolha] = useState<Record<string, boolean>>({});
   const [onbGruposEmail, setOnbGruposEmail] = useState('');
-  const [onbOutrosAcessos, setOnbOutrosAcessos] = useState('');
+  // Licenças cadastradas escolhidas na admissão (substituem o antigo texto livre
+  // "Outros sistemas"): o nome vai em acessosSoftwares, como antes, e o checklist
+  // transforma em passo de licença (ou liga na conta da mesma plataforma).
+  const [licencasEscolhidas, setLicencasEscolhidas] = useState<Record<string, boolean>>({});
+  const [licencasNovas, setLicencasNovas] = useState<SoftwareLicense[]>([]);
+  const [novaLicenca, setNovaLicenca] = useState(false);
   const [onbObservacoes, setOnbObservacoes] = useState('');
 
   const separarLista = (texto: string) =>
@@ -96,7 +107,22 @@ export const RhProcessesView: React.FC = () => {
   const itensKit = catalogoAtivo.filter((c) => c.tipo === 'equipamento' || c.tipo === 'acessorio');
   const itensAcesso = catalogoAtivo.filter((c) => c.tipo === 'conta');
   const onbPerifericos = itensKit.filter(marcado).map((c) => c.nome);
-  const onbAcessos = [...itensAcesso.filter(marcado).map((c) => c.nome), ...separarLista(onbOutrosAcessos)];
+  const todasLicencas = [...licenses, ...licencasNovas.filter((n) => !licenses.some((l) => l.id === n.id))];
+  const sugestoesLicencas = sugestoesLicencasAdmissao(todasLicencas);
+  const contasMarcadas = itensAcesso.filter(marcado).map((c) => c.nome);
+  const licencasMarcadas = sugestoesLicencas.filter((l) => licencasEscolhidas[l.id]);
+  const onbAcessos = [...contasMarcadas, ...licencasMarcadas.map((l) => l.nome).filter((n) => !contasMarcadas.includes(n))];
+  // Conta marcada já ocupa o assento da licença correspondente (quando inequívoca)
+  const licencaDaContaMarcada = (nomeConta: string) => licencaDaConta(nomeConta, todasLicencas.filter(licencaAtiva));
+  const temPlanoDaConta = (nomeConta: string) =>
+    todasLicencas.some((l) => licencaAtiva(l) && normalizarNome(l.nome).startsWith(`${normalizarNome(nomeConta)} `));
+  const custoAssento = (l: SoftwareLicense): string => {
+    const fonte = fonteCustoLicenca(l, contratos, new Date(), todasLicencas);
+    if (fonte.semContratoVigente) return 'custo pelo contrato (sem contrato vigente)';
+    if (fonte.forma === 'sem_custo' || fonte.mensalDaLicenca <= 0) return 'sem custo';
+    const porAssento = l.assentosTotais > 0 ? fonte.mensalDaLicenca / l.assentosTotais : fonte.mensalDaLicenca;
+    return `${brl(Math.round(porAssento * 100) / 100)}/mês por assento`;
+  };
 
   const activeEmployees = employees.filter((e) => e.status === 'ativo' && ehColaboradorDaEmpresa(e));
   const selectedColaborador = employees.find((e) => e.id === selectedColabId);
@@ -229,7 +255,7 @@ export const RhProcessesView: React.FC = () => {
     setOnbCargo('');
     setKitEscolha({});
     setOnbGruposEmail('');
-    setOnbOutrosAcessos('');
+    setLicencasEscolhidas({});
     setTimeout(() => {
       setSuccessMessage(null);
       setActiveTab('lista');
@@ -802,52 +828,107 @@ export const RhProcessesView: React.FC = () => {
                 </span>
               </div>
 
-            {/* Fase 6: contas (catálogo) + outros acessos + grupos de e-mail */}
+            {/* Contas do catálogo: marcadas, já ocupam o assento da licença real correspondente */}
             <div>
               <label className="rotulo">Contas e acessos</label>
               <div className="flex flex-wrap gap-2">
                 {itensAcesso.map((c) => {
                   const selected = marcado(c);
+                  const lic = licencaDaContaMarcada(c.nome);
+                  const detalhe = lic
+                    ? assentosLivres(lic) > 0
+                      ? `ocupa 1 assento de ${lic.nome} (${assentosLivres(lic)} livre(s))`
+                      : `${lic.nome} sem assento livre`
+                    : temPlanoDaConta(c.nome)
+                      ? 'mais de um plano: escolha em Licenças abaixo'
+                      : 'sem licença cadastrada';
                   return (
                     <button
                       key={c.id}
                       type="button"
                       onClick={() => alternar(c)}
                       aria-pressed={selected}
-                      className={`px-3 py-2 rounded-lg border transition-colors ${
+                      className={`px-3 py-2 rounded-lg border text-left transition-colors ${
                         selected
                           ? 'bg-blue-50 text-blue-700 border-blue-300'
                           : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
                       }`}
                     >
-                      {selected ? '✓ ' : '+ '}
-                      {c.nome}
+                      <span className="block font-medium">
+                        {selected ? '✓ ' : '+ '}
+                        {c.nome}
+                      </span>
+                      <span className="texto-aux block">{detalhe}</span>
                     </button>
                   );
                 })}
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3">
-                <div>
-                  <label htmlFor="rh-campo-13" className="rotulo">Outros sistemas (opcional)</label>
-                  <input id="rh-campo-13"
-                    value={onbOutrosAcessos}
-                    onChange={(e) => setOnbOutrosAcessos(e.target.value)}
-                    placeholder="Ex.: Figma, VPN, ERP (separe por vírgula)"
-                    className="campo w-full"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="rh-campo-14" className="rotulo">
-                    Grupos de e-mail sugeridos (opcional)
-                  </label>
-                  <input id="rh-campo-14"
-                    value={onbGruposEmail}
-                    onChange={(e) => setOnbGruposEmail(e.target.value)}
-                    placeholder="Ex.: comercial@empresa.com.br, todos@..."
-                    className="campo w-full"
-                  />
-                </div>
+            </div>
+
+            {/* Licenças cadastradas com assento livre: seleção estruturada (sem texto livre) */}
+            <div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="rotulo flex items-center gap-2">
+                  <KeyRound className="ico text-slate-600" aria-hidden="true" />
+                  Licenças disponíveis
+                </label>
+                {sugereTI && (
+                  <button type="button" onClick={() => setNovaLicenca(true)} className="btn btn-sm btn-secundario">
+                    <Plus aria-hidden="true" /> Nova licença
+                  </button>
+                )}
               </div>
+              <p className="texto-aux mb-2">
+                Marque as licenças que a pessoa vai usar: cada uma vira um passo no checklist e ocupa o assento ao ser registrada.
+                Licença da mesma plataforma de uma conta marcada entra no passo da conta, sem duplicar.
+              </p>
+              {sugestoesLicencas.length === 0 ? (
+                <p className="texto-aux italic">
+                  Nenhuma licença cadastrada com assento livre.
+                  {sugereTI ? ' Cadastre em "Nova licença" ou peça para a T.I. liberar um assento.' : ' Peça para a T.I. cadastrar ou liberar um assento.'}
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+                  {sugestoesLicencas.map((l) => {
+                    const selected = !!licencasEscolhidas[l.id];
+                    const contaDaLicenca = contasMarcadas.find((nome) => licencaDaContaMarcada(nome)?.id === l.id);
+                    return (
+                      <button
+                        key={l.id}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => setLicencasEscolhidas((p) => ({ ...p, [l.id]: !selected }))}
+                        className={`px-3 py-2 rounded-lg border text-left transition-colors ${
+                          selected
+                            ? 'bg-blue-50 text-blue-700 border-blue-300'
+                            : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                        }`}
+                      >
+                        <span className="block font-medium">
+                          {selected ? '✓ ' : '+ '}
+                          {l.nome}
+                        </span>
+                        <span className="texto-aux block">
+                          {custoAssento(l)} · {assentosLivres(l)} livre(s) de {l.assentosTotais}
+                          {contaDaLicenca ? ` · já incluída na conta ${contaDaLicenca}` : ''}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            <div>
+              <label htmlFor="rh-campo-14" className="rotulo">
+                Grupos de e-mail sugeridos (opcional)
+              </label>
+              <input id="rh-campo-14"
+                value={onbGruposEmail}
+                onChange={(e) => setOnbGruposEmail(e.target.value)}
+                placeholder="Ex.: comercial@empresa.com.br, todos@..."
+                className="campo w-full"
+              />
             </div>
             </div>
 
@@ -878,6 +959,15 @@ export const RhProcessesView: React.FC = () => {
             </div>
           </div>
         </form>
+      )}
+      {novaLicenca && (
+        <SoftwareFormModal
+          onClose={() => setNovaLicenca(false)}
+          onSalvo={(lic) => {
+            setLicencasNovas((p) => [...p.filter((x) => x.id !== lic.id), lic]);
+            setLicencasEscolhidas((p) => ({ ...p, [lic.id]: true }));
+          }}
+        />
       )}
     </div>
   );

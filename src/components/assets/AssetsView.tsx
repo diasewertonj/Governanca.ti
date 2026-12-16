@@ -2,7 +2,9 @@ import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext.tsx';
 import { formatDate, formatCurrency } from '../../utils/formatters.ts';
 import { garantiaEfetiva } from '../../utils/contratos.ts';
-import { licencaAtiva } from '../../utils/licencas.ts';
+import { licencaAtiva, seloRenovacao } from '../../utils/licencas.ts';
+import { isoLocal } from '../../utils/formatters.ts';
+import { imprimirTabela } from '../../utils/imprimirTabela.ts';
 import { assentosOciosos, fonteCustoLicenca, ROTULO_FORMA_COBRANCA } from '../../utils/financeiro.ts';
 import { totaisEquipamentos } from '../../utils/exportarInventario.ts';
 import { ExportarInventario } from './ExportarInventario.tsx';
@@ -10,7 +12,7 @@ import { ImportarLicencas } from './ImportarLicencas.tsx';
 import { ATALHOS_FUTURO, dentroDoPeriodo, usePeriodo } from '../ui/FiltroPeriodo.tsx';
 import type { Asset, Contrato, SoftwareLicense } from '../../types/index.ts';
 import { EstoqueAcessorios } from './EstoqueAcessorios.tsx';
-import { Building2, Copy, Download, LayoutGrid, List, MapPin, Upload, Key, Pencil, Plus, QrCode, ShieldAlert, ShieldCheck, User, Wrench, Archive, Laptop, X } from 'lucide-react';
+import { Building2, Copy, Download, Printer, LayoutGrid, List, MapPin, Upload, Key, Pencil, Plus, QrCode, ShieldAlert, ShieldCheck, User, Wrench, Archive, Laptop, X } from 'lucide-react';
 import { useRecursos } from '../../context/RecursosContext.tsx';
 import { ROTULO_CONTAGEM_EQUIPAMENTOS, agruparAtivos, agruparPorLocal, contagemEquipamentos, grupoPorLocal, ondeFica, rotuloSituacao } from '../../utils/usoGeral.ts';
 import { Numero } from '../gestao/pecas.tsx';
@@ -214,6 +216,34 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo
         }
         acoes={
           <>
+            {softwares && (
+              <button
+                type="button"
+                className="btn btn-secundario"
+                onClick={() =>
+                  imprimirTabela(
+                    'Softwares e licenças',
+                    settings.nomeFantasia || settings.razaoSocial || 'Nexus',
+                    ['Software', 'Fornecedor', 'Assentos', 'Em uso', 'Livres', 'Renovação', 'Custo/mês', 'Cobrança'],
+                    licencasFiltradas.map((l) => {
+                      const f = fonteCustoLicenca(l, contratos, undefined, licenses);
+                      return [
+                        l.nome,
+                        fornecedores.find((x) => x.id === l.fornecedorId)?.nome || l.fornecedor || '',
+                        l.assentosTotais,
+                        l.assentosAlocados,
+                        Math.max(0, l.assentosTotais - l.assentosAlocados),
+                        f.renovacao ? formatDate(f.renovacao) : '',
+                        formatCurrency(f.mensalDaLicenca),
+                        origemCurta(l, contratos),
+                      ];
+                    })
+                  )
+                }
+              >
+                <Printer /> Imprimir
+              </button>
+            )}
             <button type="button" onClick={() => setExportando(true)} className="btn btn-secundario">
               <Download /> Exportar inventário
             </button>
@@ -306,6 +336,9 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo
                 </span>
               )}
               {periodoRenovacao && <span>Renovam em {formatDate(periodoRenovacao.de)} a {formatDate(periodoRenovacao.ate)}</span>}
+              <span title="Quem não usa há 30+ dias só aparece depois de importar a lista de usuários do Microsoft 365/Google (CSV ou colagem, sem conectar a conta)">
+                Uso real por pessoa: importe do Microsoft 365/Google
+              </span>
             </>
           ) : (
             <>
@@ -423,6 +456,8 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo
               .map((lic) => {
                 const perc = Math.round((lic.assentosAlocados / lic.assentosTotais) * 100);
                 const freeCount = Math.max(0, lic.assentosTotais - lic.assentosAlocados);
+                const renovacao = fonteCustoLicenca(lic, contratos, undefined, licenses).renovacao;
+                const selo = licencaAtiva(lic) ? seloRenovacao(renovacao, isoLocal(new Date())) : null;
                 return (
                   /* Seção 19: cartão compacto — a lista de pessoas fica na ficha (aba Pessoas e assentos), que aguenta centenas */
                   <div key={lic.id} className={`cartao relative flex flex-col gap-3 p-3 transition-colors hover:border-blue-300 ${licencaAtiva(lic) ? '' : 'opacity-60'}`}>
@@ -439,6 +474,7 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo
                           {lic.nome}
                         </button>
                         <p className="texto-aux truncate">{fornecedores.find((f) => f.id === lic.fornecedorId)?.nome || lic.fornecedor}</p>
+                        {renovacao && <p className="texto-aux">Renova em {formatDate(renovacao)}</p>}
                       </div>
                       <div className="shrink-0 text-right">
                         <span className="num block font-semibold text-slate-900">
@@ -472,6 +508,7 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo
                         <span className="relative z-10 flex items-center gap-1">
                           {!licencaAtiva(lic) && <span className="selo selo-neutro">Inativa</span>}
                           {freeCount === 0 && licencaAtiva(lic) && <span className="selo selo-problema">Esgotado</span>}
+                          {selo && <span className={`selo ${selo.classe}`}>{selo.texto}</span>}
                           {isTI && (
                             <button
                               type="button"

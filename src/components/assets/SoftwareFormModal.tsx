@@ -20,6 +20,7 @@ import {
   nomesParecidos,
 } from '../../utils/financeiro.ts';
 import { confirmar } from '../ui/dialogo.tsx';
+import { enviarAnexoLicencaDb, mensagemDeErro, validarArquivo } from '../../services/supabaseDb.ts';
 import { CampoMoeda, CampoSugestoes } from '../ui/Campos.tsx';
 import { FABRICANTES } from '../../utils/especificacoes.ts';
 
@@ -28,6 +29,8 @@ interface SoftwareFormModalProps {
   softwareToEdit?: SoftwareLicense | null;
   /** Seção 28: cadastro novo já com o fornecedor (atalho da ficha do fornecedor) */
   fornecedorInicial?: string;
+  /** Atalho da admissão: devolve a licença criada para pré-selecionar no passo */
+  onSalvo?: (licenca: SoftwareLicense) => void;
 }
 
 const CAMPO = 'campo';
@@ -47,7 +50,7 @@ const ABAS_SOFT: AbaSoft[] = ['ident', 'pagto'];
  * contrato existente / criar contrato agora, já preenchido) → assentos → área.
  * Só fecha depois de o banco confirmar.
  */
-export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, softwareToEdit, fornecedorInicial }) => {
+export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, softwareToEdit, fornecedorInicial, onSalvo }) => {
   const {
     cadastrarLicenca,
     editarLicenca,
@@ -59,6 +62,7 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
     licenses,
     departments,
     currentRole,
+    employees,
   } = useApp();
 
   const isEditing = Boolean(softwareToEdit);
@@ -120,8 +124,10 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
   );
   const avisoDias = avisoManual ?? (renovacaoAutomatica ? '30' : '');
   const [centroCusto, setCentroCusto] = useState(softwareToEdit?.centroCusto || '');
-  // Responsável interno saiu do formulário (pedido do dono); o que já estava gravado é mantido
-  const responsavelId = softwareToEdit?.responsavelId || '';
+  // Responsável interno: quem recebe o aviso de renovação
+  const [responsavelId, setResponsavelId] = useState(softwareToEdit?.responsavelId || '');
+  const [tipoLicenciamento, setTipoLicenciamento] = useState<NonNullable<SoftwareLicense['tipoLicenciamento']>>(softwareToEdit?.tipoLicenciamento || 'assento');
+  const [arquivoAnexo, setArquivoAnexo] = useState<File | null>(null);
   const [urlPainel, setUrlPainel] = useState(softwareToEdit?.urlPainel || '');
   const [observacoes, setObservacoes] = useState(softwareToEdit?.observacoes || '');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -274,6 +280,9 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
       categoriaDespesa: categoria,
       centroCusto: centroCusto.trim() || undefined,
       responsavelId: responsavelId || undefined,
+      tipoLicenciamento,
+      anexoCaminho: softwareToEdit?.anexoCaminho,
+      anexoNome: softwareToEdit?.anexoNome,
       urlPainel: urlPainel.trim() || undefined,
       observacoes: observacoes.trim() || undefined,
     };
@@ -306,7 +315,22 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
         return setErrorMsg(`Software salvo, mas não foi incluído no contrato: ${falha}`);
       }
     }
+    // Anexo do cadastro (contrato/NF): sobe depois de gravar, com a licença já tendo id
+    if (arquivoAnexo) {
+      try {
+        const caminho = await enviarAnexoLicencaDb(licencaId, arquivoAnexo);
+        await editarLicenca(licencaId, { anexoCaminho: caminho, anexoNome: arquivoAnexo.name });
+      } catch (err) {
+        setSalvando(false);
+        return setErrorMsg(`Software salvo, mas o anexo não subiu: ${mensagemDeErro(err)}`);
+      }
+    }
     setSalvando(false);
+    if (onSalvo && !isEditing) {
+      onSalvo({ ...dados, id: licencaId, assentosAlocados: 0, colaboradoresIds: [] });
+      onClose();
+      return;
+    }
 
     if (escolha === 'novo_contrato') {
       setLicencaCriadaId(licencaId);
@@ -375,7 +399,7 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
           />
         }
       >
-        <form id="form-software" noValidate onSubmit={handleSubmit} className="space-y-4">
+        <form id="form-software" noValidate onSubmit={handleSubmit} onChange={() => { setAbasComErro([]); setErrorMsg(null); }} className="space-y-4">
           {errorMsg && (
             <div role="alert" className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-red-800">
               <AlertCircle className="ico text-red-600" />
@@ -390,8 +414,8 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
               <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
                 {/* Fabricante primeiro; a licença sugere os planos dele (ou aceita digitar) */}
                 <div>
-                  <label htmlFor="licenca-fabricante" className={ROTULO}><IconeDado rotulo="Fabricante" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Fabricante</label>
-                  <CampoSugestoes id="licenca-fabricante" value={fabricante} onChange={setFabricante} sugestoes={sugestoesFabricante} placeholder="Ex.: Microsoft, Google, Adobe" className={CAMPO} />
+                  <label htmlFor="licenca-fabricante" className={ROTULO}><IconeDado rotulo="Fabricante" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Fabricante (opcional)</label>
+                  <CampoSugestoes id="licenca-fabricante" value={fabricante} onChange={setFabricante} sugestoes={sugestoesFabricante} placeholder="Quem faz o software (opcional)" className={CAMPO} />
                 </div>
                 <div className="sm:col-span-2">
                   <label htmlFor="licenca-nome" className={ROTULO}><IconeDado rotulo="Licença / plano *" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Licença / plano *</label>
@@ -461,6 +485,39 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
                   <label htmlFor="licenca-chave" className={ROTULO}><IconeDado rotulo="Chave / ID da assinatura" className={ICONE_ROTULO} />Chave / ID da assinatura</label>
                   <input id="licenca-chave" type="text" value={chaveContrato} onChange={(e) => setChaveContrato(e.target.value)} placeholder="Opcional" className={`${CAMPO} font-mono`} />
                 </div>
+                <div>
+                  <label htmlFor="licenca-responsavel" className={ROTULO}><IconeDado rotulo="Responsável" className={ICONE_ROTULO} />Responsável interno</label>
+                  <select id="licenca-responsavel" value={responsavelId} onChange={(e) => setResponsavelId(e.target.value)} className={CAMPO}>
+                    <option value="">T.I. (padrão)</option>
+                    {employees.filter((e) => e.status !== 'desligado').map((e) => (
+                      <option key={e.id} value={e.id}>{e.nome}</option>
+                    ))}
+                  </select>
+                  <p className="ajuda">Quem recebe o aviso de renovação.</p>
+                </div>
+                <div>
+                  <label htmlFor="licenca-tipo-lic" className={ROTULO}><IconeDado rotulo="Tipo de licenciamento" className={ICONE_ROTULO} />Tipo de licenciamento</label>
+                  <select id="licenca-tipo-lic" value={tipoLicenciamento} onChange={(e) => setTipoLicenciamento(e.target.value as typeof tipoLicenciamento)} className={CAMPO}>
+                    <option value="assento">Por assento (pessoa)</option>
+                    <option value="dispositivo">Por dispositivo</option>
+                    <option value="ilimitada">Ilimitada</option>
+                  </select>
+                </div>
+                <div className="sm:col-span-2">
+                  <label htmlFor="licenca-anexo" className={ROTULO}><IconeDado rotulo="Anexo" className={ICONE_ROTULO} />Anexo (contrato ou NF)</label>
+                  <input
+                    id="licenca-anexo"
+                    type="file"
+                    className={CAMPO}
+                    onChange={(e) => {
+                      const f = e.target.files?.[0] || null;
+                      const erro = f ? validarArquivo(f) : null;
+                      if (erro) setErrorMsg(erro);
+                      setArquivoAnexo(erro ? null : f);
+                    }}
+                  />
+                  <p className="ajuda">{softwareToEdit?.anexoNome ? `Atual: ${softwareToEdit.anexoNome}. Escolher outro substitui.` : 'Opcional; sobe ao salvar.'}</p>
+                </div>
                 <div className="sm:col-span-2 lg:col-span-4">
                   <label htmlFor="licenca-obs" className={ROTULO}><IconeDado rotulo="Observações" className={ICONE_ROTULO} />Observações</label>
                   <textarea id="licenca-obs" rows={2} value={observacoes} onChange={(e) => setObservacoes(e.target.value)} className={`${CAMPO} p-3`} />
@@ -529,8 +586,8 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
                   </select>
                   <p className="ajuda">
                     {escolha === 'sem_custo' && 'Gratuito: sem valor nem faturas.'}
-                    {escolha === 'propria' && 'Valor, renovação e faturas ficam no próprio software.'}
-                    {escolha === 'contrato' && 'Valor, renovação e faturas vêm do contrato escolhido.'}
+                    {escolha === 'propria' && 'Cobrança própria: valor, renovação e faturas ficam no próprio software.'}
+                    {escolha === 'contrato' && 'Faturado no contrato: o valor mora no contrato (não soma duas vezes); aqui ficam só os assentos.'}
                     {escolha === 'novo_contrato' && 'Ao salvar, abre o contrato já preenchido com este software.'}
                   </p>
                 </div>
@@ -662,6 +719,9 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
                       {escolha === 'novo_contrato' ? 'Fim do contrato' : 'Próxima renovação *'}
                     </label>
                     <input id="licenca-renovacao" type="date" required={propria} value={dataRenovacao} onChange={(e) => setDataRenovacao(e.target.value)} className={CAMPO} />
+                    {dataRenovacao && dataRenovacao < isoLocal(new Date()) && (
+                      <p className="ajuda text-amber-800">Data no passado: a licença entra como vencida, para regularizar/renovar.</p>
+                    )}
                   </div>
                   {propria && (
                     <>

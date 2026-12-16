@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { erroAjusteAssentos, erroLicenca, historicoAssentos, licencaAtiva, quantidadeContratadaDaLicenca, valorProporcional } from './licencas.ts';
+import { diasAte, erroAjusteAssentos, erroLicenca, historicoAssentos, licencaAtiva, quantidadeContratadaDaLicenca, seloRenovacao, valorProporcional } from './licencas.ts';
 import type { Contrato } from '../types/index.ts';
 
 const base = {
@@ -19,10 +19,17 @@ describe('formulário de licença', () => {
     expect(erroLicenca({ ...base, assentosTotais: 1 }, hoje)).toMatch(/2 em uso/);
     expect(erroLicenca(base, hoje)).toBeNull();
   });
-  it('renovação futura só quando tem custo próprio e a data mudou', () => {
-    expect(erroLicenca({ ...base, dataRenovacao: '2026-01-01' }, hoje)).toMatch(/renovação/);
-    expect(erroLicenca({ ...base, dataRenovacao: '2026-01-01', renovacaoMudou: false }, hoje)).toBeNull();
-    expect(erroLicenca({ ...base, dataRenovacao: '2026-01-01', pagaPorContrato: true }, hoje)).toBeNull();
+  it('licença já vencida pode ser registrada (a tela avisa, não bloqueia)', () => {
+    expect(erroLicenca({ ...base, dataRenovacao: '2026-01-01' }, hoje)).toBeNull();
+    expect(erroLicenca({ ...base, dataRenovacao: '' }, hoje)).toMatch(/renovação/);
+  });
+  it('selo de vencimento', () => {
+    expect(diasAte('2026-11-17', hoje)).toBe(4);
+    expect(seloRenovacao('2026-11-17', hoje)?.texto).toBe('Vence em 4 dias');
+    expect(seloRenovacao(hoje, hoje)?.texto).toBe('Vence hoje');
+    expect(seloRenovacao('2026-11-01', hoje)?.texto).toBe('Vencida há 12 dias');
+    expect(seloRenovacao('2027-11-13', hoje)).toBeNull();
+    expect(seloRenovacao('', hoje)).toBeNull();
   });
   it('situação e histórico', () => {
     expect(licencaAtiva({})).toBe(true);

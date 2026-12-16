@@ -146,6 +146,27 @@ describe('livro único', () => {
     expect(l.map((x) => x.natureza)).toEqual(['opex', 'opex', 'capex']);
   });
 
+  it('licença faturada no contrato conta uma vez (no contrato); adicional da licença conta à parte', () => {
+    const l = lancamentosDoLivro(
+      {
+        ...base,
+        faturas: [
+          { id: 'f1', status: 'a_pagar', competencia: '2025-03-01', valor: 2890, contratoId: 'c1' },
+          { id: 'f2', status: 'a_pagar', competencia: '2025-03-01', valor: 2890, licencaId: 'l1' },
+          { id: 'f3', status: 'a_pagar', competencia: '2025-03-01', valor: 50, licencaId: 'l1', origemGeracao: 'adicional' },
+          { id: 'f4', status: 'a_pagar', competencia: '2025-04-01', valor: 2890, licencaId: 'l1' },
+        ],
+        contratos: [{ id: 'c1', itens: [{ licencaId: 'l1' }] }],
+        licencas: [{ id: 'l1' }],
+      },
+      2025,
+      undefined,
+      new Date(2025, 2, 15)
+    );
+    expect(l.map((x) => x.valor)).toEqual([2890, 50, 2890]);
+    expect(l[0].origem).toMatchObject({ contrato: 'c1' });
+  });
+
   it('a natureza da fatura de pedido usa o valor da fatura, não o pago com juros', () => {
     const l = lancamentosDoLivro(
       {

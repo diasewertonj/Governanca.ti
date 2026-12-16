@@ -35,12 +35,21 @@ export const FornecedorFormModal: React.FC<FornecedorFormModalProps> = ({ fornec
   const [telefone, setTelefone] = useState(fornecedor?.telefone ?? '');
   const [email, setEmail] = useState(fornecedor?.email ?? '');
   const [site, setSite] = useState(fornecedor?.site ?? '');
+  const [endereco, setEndereco] = useState(fornecedor?.endereco ?? '');
+  const [cidade, setCidade] = useState(fornecedor?.cidade ?? '');
+  const [uf, setUf] = useState(fornecedor?.uf ?? '');
+  const [cep, setCep] = useState(fornecedor?.cep ?? '');
+  const [tipo, setTipo] = useState(fornecedor?.tipo ?? '');
+  const [banco, setBanco] = useState(fornecedor?.banco ?? '');
+  const [agencia, setAgencia] = useState(fornecedor?.agencia ?? '');
+  const [conta, setConta] = useState(fornecedor?.conta ?? '');
+  const [chavePix, setChavePix] = useState(fornecedor?.chavePix ?? '');
   const [observacoes, setObservacoes] = useState(fornecedor?.observacoes ?? '');
   const [ativo, setAtivo] = useState(fornecedor?.ativo ?? true);
   const [erro, setErro] = useState('');
 
   // Aviso ao fechar com alterações não salvas
-  const valores = JSON.stringify([nome, cnpj, contato, telefone, email, site, observacoes, ativo]);
+  const valores = JSON.stringify([nome, cnpj, contato, telefone, email, site, endereco, cidade, uf, cep, tipo, banco, agencia, conta, chavePix, observacoes, ativo]);
   const [valoresIniciais] = useState(valores);
   const itensPendentes =
     valores !== valoresIniciais ? [fornecedor ? `Edição do fornecedor ${fornecedor.nome} não salva` : 'Fornecedor novo não cadastrado'] : [];
@@ -56,6 +65,10 @@ export const FornecedorFormModal: React.FC<FornecedorFormModalProps> = ({ fornec
     setNome((v) => (v.trim() ? v : d.razaoSocial || d.nomeFantasia || ''));
     setTelefone((v) => (v.trim() ? v : d.telefone ? formatarTelefone(d.telefone) : ''));
     setEmail((v) => (v.trim() ? v : d.email || ''));
+    setEndereco((v) => (v.trim() ? v : d.endereco || ''));
+    setCidade((v) => (v.trim() ? v : d.cidade || ''));
+    setUf((v) => (v.trim() ? v : d.uf || ''));
+    setCep((v) => (v.trim() ? v : d.cep || ''));
   };
 
   const vinculos = fornecedor ? vinculosDoFornecedor(fornecedor.id, { contratos, ativos: assets, licencas: licenses }) : null;
@@ -84,6 +97,15 @@ export const FornecedorFormModal: React.FC<FornecedorFormModalProps> = ({ fornec
       telefone: telefone.trim() || undefined,
       email: email.trim() || undefined,
       site: site.trim() || undefined,
+      endereco: endereco.trim() || undefined,
+      cidade: cidade.trim() || undefined,
+      uf: uf.trim().toUpperCase() || undefined,
+      cep: cep.trim() || undefined,
+      tipo: tipo.trim() || undefined,
+      banco: banco.trim() || undefined,
+      agencia: agencia.trim() || undefined,
+      conta: conta.trim() || undefined,
+      chavePix: chavePix.trim() || undefined,
       observacoes: observacoes.trim() || undefined,
       ativo,
     };
@@ -229,6 +251,53 @@ export const FornecedorFormModal: React.FC<FornecedorFormModalProps> = ({ fornec
               placeholder="Ex.: https://www.fornecedor.com.br"
               className={CLASSE_CAMPO}
             />
+          </div>
+          <div className="sm:col-span-2">
+            <label htmlFor="forn-endereco" className={CLASSE_ROTULO}>Endereço</label>
+            <input id="forn-endereco" type="text" value={endereco} onChange={(e) => setEndereco(e.target.value)} placeholder="Rua, número, bairro" className={CLASSE_CAMPO} />
+          </div>
+          <div>
+            <label htmlFor="forn-cidade" className={CLASSE_ROTULO}>Cidade</label>
+            <input id="forn-cidade" type="text" value={cidade} onChange={(e) => setCidade(e.target.value)} className={CLASSE_CAMPO} />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label htmlFor="forn-uf" className={CLASSE_ROTULO}>UF</label>
+              <input id="forn-uf" type="text" maxLength={2} value={uf} onChange={(e) => setUf(e.target.value.toUpperCase())} placeholder="SP" className={CLASSE_CAMPO} />
+            </div>
+            <div>
+              <label htmlFor="forn-cep" className={CLASSE_ROTULO}>CEP</label>
+              <CampoMascara id="forn-cep" tipo="cep" value={cep} onChange={setCep} className={CLASSE_CAMPO} />
+            </div>
+          </div>
+          <div>
+            <label htmlFor="forn-tipo" className={CLASSE_ROTULO}>Tipo de fornecedor</label>
+            <select id="forn-tipo" value={tipo} onChange={(e) => setTipo(e.target.value)} className={CLASSE_CAMPO}>
+              <option value="">Não informado</option>
+              <option value="software">Software / assinaturas</option>
+              <option value="hardware">Hardware / equipamentos</option>
+              <option value="servicos">Serviços</option>
+              <option value="internet_telefonia">Internet / telefonia</option>
+              <option value="outro">Outro</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="forn-pix" className={CLASSE_ROTULO}>Chave Pix</label>
+            <input id="forn-pix" type="text" value={chavePix} onChange={(e) => setChavePix(e.target.value)} placeholder="Para pagamento" className={CLASSE_CAMPO} />
+          </div>
+          <div>
+            <label htmlFor="forn-banco" className={CLASSE_ROTULO}>Banco</label>
+            <input id="forn-banco" type="text" value={banco} onChange={(e) => setBanco(e.target.value)} className={CLASSE_CAMPO} />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label htmlFor="forn-agencia" className={CLASSE_ROTULO}>Agência</label>
+              <input id="forn-agencia" type="text" value={agencia} onChange={(e) => setAgencia(e.target.value)} className={CLASSE_CAMPO} />
+            </div>
+            <div>
+              <label htmlFor="forn-conta" className={CLASSE_ROTULO}>Conta</label>
+              <input id="forn-conta" type="text" value={conta} onChange={(e) => setConta(e.target.value)} className={CLASSE_CAMPO} />
+            </div>
           </div>
           <div className="sm:col-span-2">
             <label htmlFor="forn-obs" className={CLASSE_ROTULO}>

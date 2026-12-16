@@ -19,8 +19,12 @@ import { Dado, Janela } from '../ui/Janela.tsx';
 import { Abas, type ItemAba } from '../ui/Abas.tsx';
 import { Vazio } from '../ui/Tela.tsx';
 import { CartaoInfo, GradeInfo } from '../ui/CartaoInfo.tsx';
+import { useCompras } from '../../context/ComprasContext.tsx';
+import { ROTULO_STATUS_PEDIDO, SELO_STATUS_PEDIDO } from '../../utils/compras.ts';
+import { imprimirTabela } from '../../utils/imprimirTabela.ts';
+import { Printer } from 'lucide-react';
 
-type AbaFicha = 'resumo' | 'contratos' | 'softwares' | 'equipamentos' | 'faturas';
+type AbaFicha = 'resumo' | 'contratos' | 'softwares' | 'equipamentos' | 'pedidos' | 'faturas';
 
 const SUFIXO_PERIODICIDADE: Record<PeriodicidadeContrato, string> = { mensal: '/mês', anual: '/ano', unico: ' (único)' };
 const SELO_STATUS_ATIVO: Record<string, string> = { disponivel: 'selo-ok', em_uso: 'selo-info', manutencao: 'selo-atencao', descartado: 'selo-neutro' };
@@ -39,6 +43,7 @@ export const FornecedorFicha: React.FC<{ fornecedorId: string; onClose: () => vo
   const { fornecedores, contratos, licenses, assets, faturas, editarFornecedor, abrirFicha, currentRole } = useApp();
   const isTIFicha = currentRole === 'ti_admin' || currentRole === 'ti_suporte';
   const { linhas } = useRecursos();
+  const { pedidos } = useCompras();
   const [aba, setAba] = useState<AbaFicha>('resumo');
   const [editando, setEditando] = useState(false);
   const [novoContrato, setNovoContrato] = useState(false);
@@ -59,8 +64,16 @@ export const FornecedorFicha: React.FC<{ fornecedorId: string; onClose: () => vo
   const seusEquipamentos = assets.filter(doFornecedor).sort((a, b) => a.tag.localeCompare(b.tag));
   const idsContratos = new Set(seusContratos.map((c) => c.id));
   const idsSoftwares = new Set(seusSoftwares.map((l) => l.id));
+  const seusPedidos = pedidos.filter((pd) => pd.fornecedorId === fornecedor.id).sort((a, b) => b.criadoEm.localeCompare(a.criadoEm));
+  const idsPedidos = new Set(seusPedidos.map((pd) => pd.id));
   const suasFaturas = faturas
-    .filter((f) => (f.contratoId && idsContratos.has(f.contratoId)) || (f.licencaId && idsSoftwares.has(f.licencaId)))
+    .filter(
+      (f) =>
+        f.fornecedorId === fornecedor.id ||
+        (f.pedidoId && idsPedidos.has(f.pedidoId)) ||
+        (f.contratoId && idsContratos.has(f.contratoId)) ||
+        (f.licencaId && idsSoftwares.has(f.licencaId))
+    )
     .sort((a, b) => b.competencia.localeCompare(a.competencia) || b.vencimento.localeCompare(a.vencimento));
   const custoMensal = despesasRecorrentes({ licencas: licenses, contratos, linhas }).filter(doFornecedor);
   const totalMensal = custoMensal.reduce((s, d) => s + d.mensal, 0);
@@ -71,11 +84,12 @@ export const FornecedorFicha: React.FC<{ fornecedorId: string; onClose: () => vo
   const fechar = () => onClose();
 
   const origemFatura = (f: Fatura) => {
+    if (f.pedidoId) return seusPedidos.find((pd) => pd.id === f.pedidoId)?.codigo || 'Pedido de compra';
     if (f.contratoId) {
       const c = seusContratos.find((x) => x.id === f.contratoId);
       return c ? nomeContrato(c) : 'Contrato';
     }
-    return seusSoftwares.find((l) => l.id === f.licencaId)?.nome || 'Software';
+    return seusSoftwares.find((l) => l.id === f.licencaId)?.nome || f.descricao || 'Gasto';
   };
 
   const mudarSituacao = async () => {
@@ -101,6 +115,7 @@ export const FornecedorFicha: React.FC<{ fornecedorId: string; onClose: () => vo
     { id: 'contratos', rotulo: 'Contratos', contador: seusContratos.length },
     { id: 'softwares', rotulo: 'Softwares', contador: seusSoftwares.length },
     { id: 'equipamentos', rotulo: 'Equipamentos', contador: seusEquipamentos.length },
+    { id: 'pedidos', rotulo: 'Pedidos', contador: seusPedidos.length },
     { id: 'faturas', rotulo: 'Gastos', contador: suasFaturas.length },
   ];
 
@@ -109,6 +124,28 @@ export const FornecedorFicha: React.FC<{ fornecedorId: string; onClose: () => vo
 
   const acoes = (
     <>
+      <button
+        type="button"
+        title="Imprimir"
+        aria-label="Imprimir ficha do fornecedor"
+        className="btn btn-sm btn-secundario"
+        onClick={() =>
+          imprimirTabela(
+            `Fornecedor · ${fornecedor.nome}`,
+            fornecedor.cnpj || '',
+            ['Tipo', 'Item', 'Detalhe', 'Valor'],
+            [
+              ...seusContratos.map((c) => ['Contrato', nomeContrato(c), c.fim ? `até ${formatDate(c.fim)}` : 'sem fim', formatCurrency(c.valor)]),
+              ...seusSoftwares.map((l) => ['Software', l.nome, `${l.colaboradoresIds.length}/${l.assentosTotais} assentos`, '']),
+              ...seusPedidos.map((pd) => ['Pedido', `${pd.codigo} · ${pd.titulo}`, ROTULO_STATUS_PEDIDO[pd.status], pd.valorFinal ? formatCurrency(pd.valorFinal) : '']),
+              ...suasFaturas.map((f) => ['Gasto', origemFatura(f), rotuloCompetencia(f.competencia), valorDaFatura(f)]),
+            ]
+          )
+        }
+      >
+        <Printer aria-hidden="true" />
+        <span className="hidden sm:inline">Imprimir</span>
+      </button>
       <button type="button" onClick={() => setEditando(true)} title="Editar" aria-label="Editar fornecedor" className="btn btn-sm btn-secundario">
         <Pencil aria-hidden="true" />
         <span className="hidden sm:inline">Editar</span>
@@ -193,6 +230,10 @@ export const FornecedorFicha: React.FC<{ fornecedorId: string; onClose: () => vo
                     </a>
                   ) : undefined}
                 </Dado>
+                <Dado rotulo="Endereço">{[fornecedor.endereco, fornecedor.cidade, fornecedor.uf, fornecedor.cep].filter(Boolean).join(' · ') || undefined}</Dado>
+                <Dado rotulo="Tipo">{fornecedor.tipo || undefined}</Dado>
+                <Dado rotulo="Chave Pix">{fornecedor.chavePix || undefined}</Dado>
+                <Dado rotulo="Banco / agência / conta">{[fornecedor.banco, fornecedor.agencia, fornecedor.conta].filter(Boolean).join(' · ') || undefined}</Dado>
                 <Dado rotulo="Situação">{fornecedor.ativo ? 'Ativo' : 'Inativo (fora das listas de escolha)'}</Dado>
                 <Dado rotulo="Cadastrado em">{formatDate(fornecedor.criadoEm ? fornecedor.criadoEm.slice(0, 10) : undefined)}</Dado>
               </dl>
@@ -368,6 +409,41 @@ export const FornecedorFicha: React.FC<{ fornecedorId: string; onClose: () => vo
             </div>
           ))}
 
+        {aba === 'pedidos' &&
+          (seusPedidos.length === 0 ? (
+            <Vazio>Nenhum pedido de compra deste fornecedor.</Vazio>
+          ) : (
+            <div className="cartao-tabela">
+              <table className="tabela tabela-cartoes">
+                <thead>
+                  <tr>
+                    <th>Pedido</th>
+                    <th>Situação</th>
+                    <th>Compra</th>
+                    <th className="num">Valor</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {seusPedidos.map((pd) => (
+                    <tr key={pd.id} className={LINHA_CLICAVEL}>
+                      <td data-label="Pedido">
+                        <button type="button" onClick={() => abrirFicha({ tipo: 'pedido', id: pd.id })} className={BOTAO_LINHA}>
+                          <span className="mr-2 font-mono">{pd.codigo}</span>
+                          {pd.titulo}
+                        </button>
+                      </td>
+                      <td data-label="Situação">
+                        <span className={`selo ${SELO_STATUS_PEDIDO[pd.status]}`}>{ROTULO_STATUS_PEDIDO[pd.status]}</span>
+                      </td>
+                      <td data-label="Compra">{pd.dataCompra ? formatDate(pd.dataCompra) : '—'}{pd.numeroNf ? ` · NF ${pd.numeroNf}` : ''}</td>
+                      <td data-label="Valor" className="num">{pd.valorFinal ? formatCurrency(pd.valorFinal) : '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ))}
+
         {aba === 'faturas' && (
           <>
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -396,14 +472,20 @@ export const FornecedorFicha: React.FC<{ fornecedorId: string; onClose: () => vo
                       return (
                         <tr key={f.id} className={situacao === 'cancelado' ? 'opacity-60' : ''}>
                           <td data-label="Origem" className="font-semibold text-slate-900">
-                            {f.contratoId ? (
+                            {f.pedidoId ? (
+                              <button type="button" onClick={() => abrirFicha({ tipo: 'pedido', id: f.pedidoId as string })} className="link text-left">
+                                {origemFatura(f)}
+                              </button>
+                            ) : f.contratoId ? (
                               <button type="button" onClick={() => abrirFicha({ tipo: 'contrato', id: f.contratoId as string })} className="link text-left">
                                 {origemFatura(f)}
                               </button>
-                            ) : (
+                            ) : f.licencaId ? (
                               <button type="button" onClick={() => abrirFicha({ tipo: 'software', id: f.licencaId as string })} className="link text-left">
                                 {origemFatura(f)}
                               </button>
+                            ) : (
+                              origemFatura(f)
                             )}
                           </td>
                           <td data-label="Nota fiscal">

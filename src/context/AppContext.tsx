@@ -170,7 +170,8 @@ import { erroAjusteAssentos, quantidadeContratadaDaLicenca } from '../utils/lice
 import { formaCobrancaDe } from '../utils/financeiro.ts';
 import { ehProcesso, erroCancelamento, erroResolucao, passosAReverter, podeCancelar } from '../utils/atendimento.ts';
 import { prazosEfetivos, type PrazosSla } from '../utils/sla.ts';
-import { isoLocal } from '../utils/formatters.ts';
+import { dataDoLembrete, formatDate, isoLocal } from '../utils/formatters.ts';
+import { dataLimiteCancelamento } from '../utils/financeiro.ts';
 import { contratoQuePagaLicenca, resumoVinculos, temVinculos, vinculosDoFornecedor } from '../utils/contratos.ts';
 import { erroDuplicadoAtivo } from '../utils/patrimonio.ts';
 
@@ -1818,6 +1819,50 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
     return null;
   };
 
+
+  // Renovação de licença (cobrança própria): o lembrete é automático e acompanha
+  // a data — salvar/renovar cancela o lembrete aberto antigo e cria o novo.
+  const sincronizarLembreteLicenca = async (lic: SoftwareLicense) => {
+    try {
+      const abertos = lembretes.filter((l) => l.licencaId === lic.id && l.status === 'aberto');
+      const forma = lic.formaCobranca || 'propria';
+      const aviso = lic.pagamento?.avisoCancelamentoDias;
+      const quer = forma === 'propria' && lic.status !== 'inativa' && Boolean(lic.dataRenovacao);
+      const limite = quer ? dataLimiteCancelamento(lic.dataRenovacao, aviso) : null;
+      const venceEm = quer ? limite || dataDoLembrete(lic.dataRenovacao, aviso ?? 30) : '';
+      const titulo = `Renovação de ${lic.nome} em ${formatDate(lic.dataRenovacao)}`;
+      if (quer && abertos.length === 1 && abertos[0].venceEm === venceEm && abertos[0].titulo === titulo) return;
+      for (const l of abertos) {
+        if (isProduction) await encerrarLembreteDb(l.id, 'cancelado', 'Substituído pela sincronização da renovação');
+      }
+      if (!isProduction) {
+        setLembretes((prev) => prev.map((l) => (abertos.some((a) => a.id === l.id) ? { ...l, status: 'cancelado' as const } : l)));
+      }
+      if (quer) {
+        const novo = {
+          titulo,
+          descricao: limite
+            ? `Último dia para cancelar sem renovar: ${formatDate(limite)}. Responsável: ${employees.find((e) => e.id === lic.responsavelId)?.nome || 'T.I.'}.`
+            : `Decidir se renova, muda o plano ou cancela. Responsável: ${employees.find((e) => e.id === lic.responsavelId)?.nome || 'T.I.'}.`,
+          venceEm,
+          licencaId: lic.id,
+        };
+        if (isProduction) await criarLembreteDb(novo);
+        else
+          setLembretes((prev) => [
+            ...prev,
+            { ...novo, id: novoId('lem'), status: 'aberto' as const, criadoEm: new Date().toISOString(), criadoPor: currentUserId || undefined },
+          ]);
+      }
+      if (isProduction) {
+        const lems = await fetchLembretesFromDb();
+        if (lems) setLembretes(lems);
+      }
+    } catch {
+      // Lembrete é acessório: falhar aqui não desfaz o cadastro da licença.
+    }
+  };
+
   const cadastrarLicenca: AppContextType['cadastrarLicenca'] = async (data) => {
     const nova: SoftwareLicense = {
       ...data,
@@ -1829,6 +1874,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
     const erro = await confirmarNoBanco(() => insertLicenseDb(nova), 'Cadastrar licença');
     if (erro) return { erro };
     setLicenses((prev) => [nova, ...prev]);
+    await sincronizarLembreteLicenca(nova);
     return { item: nova };
   };
 
@@ -1843,6 +1889,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
     const erro = await confirmarNoBanco(() => updateLicenseDb(antes, depois), 'Salvar licença');
     if (erro) return erro;
     setLicenses((prev) => trocar(prev, depois));
+    await sincronizarLembreteLicenca(depois);
     return null;
   };
 
