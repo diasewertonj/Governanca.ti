@@ -370,8 +370,6 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
     (i) => i.rotulo !== ROTULO_CHAVE[CHAVE.serviceTag] && i.rotulo !== ROTULO_CHAVE[CHAVE.imei]
   );
   const temEspecificacoes = asset.categoria === 'hardware' || especificacoes.length > 0;
-  // Especificação curta (ex.: mouse com só "Tipo") divide a linha com Dados; a longa fica em largura cheia
-  const especCurta = temEspecificacoes && asset.categoria !== 'hardware' && especificacoes.length <= 4;
 
   return (
     <>
@@ -500,12 +498,9 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
           {/* 14/12: monitoramento (MeshCentral) — só a T.I. e só se o equipamento tiver agente */}
           {isTI && <MonitoramentoAtivo asset={asset} />}
 
-          {/* 17/12: seções curtas lado a lado (Dados + Especificações) em vez de
-              empilhadas com metade da largura vazia — a janela continua tamanho ficha */}
-          <div className={especCurta ? 'grid items-start gap-3 xl:grid-cols-5' : 'space-y-3'}>
-          <section className={`cartao space-y-3 p-4 ${especCurta ? 'xl:col-span-3' : ''}`}>
+          <section className="cartao space-y-3 p-4">
             <h3 className="secao-titulo">Dados do equipamento</h3>
-            <dl className="grid grid-cols-2 gap-3 lg:grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))]">
+            <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               <Dado rotulo="Situação">
                 <span className={`selo ${situacao.selo}`}>{situacao.rotulo}</span>
               </Dado>
@@ -545,7 +540,7 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
 
           {/* Especificações técnicas: SO/BitLocker (hardware) + atributos personalizados */}
           {temEspecificacoes && (
-            <section className={`cartao space-y-3 p-4 ${especCurta ? 'xl:col-span-2' : ''}`}>
+            <section className="cartao space-y-3 p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="secao-titulo">Especificações técnicas</h3>
                 {asset.categoria === 'hardware' && isTI && !descartado && !isEditingSecurity && (
@@ -627,7 +622,7 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
                 ))}
 
               {especificacoes.length > 0 && (
-                <dl className={`grid grid-cols-2 gap-3 ${asset.categoria === 'hardware' ? 'border-t border-slate-100 pt-3' : ''}`}>
+                <dl className={`grid grid-cols-2 gap-3 lg:grid-cols-4 ${asset.categoria === 'hardware' ? 'border-t border-slate-100 pt-3' : ''}`}>
                   {especificacoes.map((i, n) => (
                     <Dado key={`${n}-${i.rotulo}`} rotulo={i.rotulo}>
                       <span className="break-words">{i.valor}</span>
@@ -637,8 +632,6 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
               )}
             </section>
           )}
-
-          </div>
 
           {/* Compra e garantia (antes: abas Garantia e Documentos) */}
           <section className="cartao space-y-3 p-4">
@@ -652,7 +645,7 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
                 {(warranty.status === 'expirando' || warranty.status === 'expirada') && !descartado && <LembreteGarantia asset={asset} />}
               </span>
             </div>
-            <dl className="grid grid-cols-2 gap-3 lg:grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))]">
+            <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               {isTI && (
                 <Dado rotulo="Nota fiscal">
                   Nº {asset.fiscal?.numeroNF || 'S/N'}
