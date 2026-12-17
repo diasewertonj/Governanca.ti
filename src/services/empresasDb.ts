@@ -164,7 +164,7 @@ export interface UsuarioDaEmpresa {
 
 export async function usuariosDaEmpresa(): Promise<Record<string, UsuarioDaEmpresa>> {
   if (!supabase) return {};
-  const { data, error } = await supabase.rpc('usuarios_da_empresa' as never);
+  const { data, error } = await supabase.rpc('usuarios_da_empresa');
   // Antes do SQL (ou sem permissão): sem marcas; o banco continua barrando o que não pode
   if (error || !data) return {};
   const linhas = data as { colaborador_id: string; eh_dono: boolean; origem: string | null; empresas: number; pode_alterar: boolean; motivo_senha: string | null }[];

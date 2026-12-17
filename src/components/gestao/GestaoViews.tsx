@@ -717,7 +717,7 @@ export const CustosMinhaAreaView: React.FC = () => {
     let vivo = true;
     (async () => {
       if (!supabase) return setLinhas([]);
-      const { data, error } = await supabase.rpc('custos_area_gestor' as never, { p_ano: ano } as never);
+      const { data, error } = await supabase.rpc('custos_area_gestor', { p_ano: ano });
       if (!vivo) return;
       if (error) {
         setErro(true);

@@ -168,9 +168,9 @@ export const NotificacoesProvider: React.FC<{ children: React.ReactNode }> = ({ 
     // Nome único por montagem: reaproveitar o mesmo nome pegava o canal que estava sendo fechado
     const canal = supabase.channel(`nexus-notificacoes-${meuId}-${Math.random().toString(36).slice(2, 8)}`);
     for (const tabela of ['chamados', 'chamado_mensagens', 'termos_responsabilidade', 'pedidos_compra'])
-      canal.on('postgres_changes' as never, { event: '*', schema: 'public', table: tabela } as never, () => reler(1500));
+      canal.on('postgres_changes', { event: '*', schema: 'public', table: tabela }, () => reler(1500));
     // Conversa do pedido de compra: atualiza a conversa aberta e avisa (a RLS só entrega o que a pessoa pode ler)
-    canal.on('postgres_changes' as never, { event: 'INSERT', schema: 'public', table: 'pedido_mensagens' } as never, (payload: unknown) => {
+    canal.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'pedido_mensagens' }, (payload: unknown) => {
       const m = (payload as { new?: { id: string; pedido_id: string; autor_id?: string; texto?: string } }).new;
       if (!m?.pedido_id) return;
       const r = refreshRef.current;

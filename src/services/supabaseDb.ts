@@ -90,7 +90,8 @@ import {
 // genéricos de UPDATE/DELETE usam o cliente sem tipo, pois recebem a tabela
 // como parâmetro.
 const bd = () => supabase as unknown as SupabaseClient;
-const json = (v: unknown) => v as Json;
+// NonNullable: o gerador marca colunas jsonb NOT NULL assim; o valor passado nunca é null.
+const json = (v: unknown) => v as NonNullable<Json>;
 
 /**
  * SERVIÇO DE PERSISTÊNCIA EM BANCO SUPABASE POSTGRESQL
@@ -128,7 +129,7 @@ async function checar<T>(op: PromiseLike<{ data: T; error: { message: string; co
 /** Meu perfil: a própria pessoa grava telefone/ramal e foto (função do banco, só a própria linha) */
 export async function atualizarMeuContatoDb(telefone: string, foto: string): Promise<void> {
   if (!supabase) return;
-  await checar(supabase.rpc('atualizar_meu_contato' as never, { p_telefone: telefone, p_foto: foto } as never));
+  await checar(supabase.rpc('atualizar_meu_contato', { p_telefone: telefone, p_foto: foto }));
 }
 
 /** Só as colunas cujo valor mudou (compara por JSON; null e undefined são iguais) */
@@ -278,7 +279,7 @@ const linhaAtivo = (a: Asset): TablesInsert<'ativos'> => ({
   categoria: a.categoria,
   marca: a.marca,
   modelo: a.modelo,
-  serial_number: a.serialNumber,
+  serial_number: a.serialNumber || null,
   status: a.status,
   localizacao_fisica: a.localizacaoFisica,
   setor_id: a.setorId || null,
@@ -353,7 +354,7 @@ const lerDiaVencimento = (l: unknown): number | undefined => {
 /** Seção 26: gera as faturas previstas (contratos, licenças e linhas); devolve quantas criou */
 export async function gerarFaturasPrevistasDb(): Promise<number> {
   if (!supabase) return 0;
-  const r = await supabase.rpc('gerar_faturas_previstas' as never);
+  const r = await supabase.rpc('gerar_faturas_previstas');
   // Antes da migration a função não existe: segue sem gerar
   if (r.error) return 0;
   return Number(r.data) || 0;
@@ -612,7 +613,7 @@ export async function fetchAssetsFromDb(): Promise<Asset[] | null> {
     categoria: a.categoria as AssetCategory,
     marca: a.marca,
     modelo: a.modelo,
-    serialNumber: a.serial_number,
+    serialNumber: a.serial_number ?? '',
     status: a.status as AssetStatus,
     localizacaoFisica: a.localizacao_fisica,
     setorId: a.setor_id || undefined,
@@ -1007,7 +1008,7 @@ export async function ajustarAssentosLicencaDb(id: string, total: number, valorM
     supabase.rpc('ajustar_assentos_licenca', {
       p_licenca: id,
       p_total: total,
-      p_valor_mensal: valorMensal ?? null,
+      p_valor_mensal: valorMensal ?? undefined,
       p_motivo: motivo.trim(),
     })
   );
@@ -1233,7 +1234,8 @@ export async function situacaoContratoDb(id: string, status: 'ativo' | 'encerrad
 export async function renovarContratoDb(id: string, inicio: string, fim: string | undefined, valor: number, numero?: string): Promise<string> {
   if (!supabase) return '';
   return (await checar(
-    supabase.rpc('renovar_contrato', { p_contrato: id, p_inicio: inicio, p_fim: fim || null, p_valor: valor, p_numero: numero || null })
+    // p_fim aceita NULL no SQL (contrato sem prazo); o gerador de tipos não expressa isso
+    supabase.rpc('renovar_contrato', { p_contrato: id, p_inicio: inicio, p_fim: (fim || null) as string, p_valor: valor, p_numero: numero || undefined })
   )) as string;
 }
 
@@ -1987,17 +1989,17 @@ export async function fetchSettingsFromDb(): Promise<CompanySettings | null> {
 /** Seção 29: site, domínios e padrão do e-mail (consulta à parte: antes da migration as colunas não existem) */
 async function lerDominiosEmpresa(): Promise<Partial<CompanySettings>> {
   if (!supabase) return {};
-  const r = await supabase.from('configuracoes_empresa').select('site, dominios_email, padrao_email' as never).limit(1).maybeSingle();
+  const r = await supabase.from('configuracoes_empresa').select('site, dominios_email, padrao_email').limit(1).maybeSingle();
   if (r.error || !r.data) return {};
   const d = r.data as { site?: string | null; dominios_email?: string[] | null; padrao_email?: string | null };
   // 13.4b: domínio sugerido pelo sistema fica a confirmar (consulta à parte: antes do SQL a coluna não existe)
-  const c = await supabase.from('configuracoes_empresa').select('dominios_confirmados' as never).limit(1).maybeSingle();
+  const c = await supabase.from('configuracoes_empresa').select('dominios_confirmados').limit(1).maybeSingle();
   const confirmados = c.error || !c.data ? true : (c.data as { dominios_confirmados?: boolean }).dominios_confirmados !== false;
   // 08/12: padrão da tag (consulta à parte: antes do SQL a coluna não existe)
-  const pt = await supabase.from('configuracoes_empresa').select('padrao_tag' as never).limit(1).maybeSingle();
+  const pt = await supabase.from('configuracoes_empresa').select('padrao_tag').limit(1).maybeSingle();
   const padraoTag = pt.error || !pt.data ? undefined : ((pt.data as { padrao_tag?: CompanySettings['padraoTag'] | null }).padrao_tag || undefined);
   // Seção 64: boas-vindas já vistas (consulta à parte: antes do SQL a coluna não existe; aí não mostra)
-  const bv = await supabase.from('configuracoes_empresa').select('boas_vindas_em' as never).limit(1).maybeSingle();
+  const bv = await supabase.from('configuracoes_empresa').select('boas_vindas_em').limit(1).maybeSingle();
   const boasVindasEm = bv.error || !bv.data ? undefined : (bv.data as { boas_vindas_em?: string | null }).boas_vindas_em ?? null;
   return {
     boasVindasEm,
@@ -2049,10 +2051,10 @@ export async function saveSettingsDb(st: CompanySettings) {
   // Vida útil e premissas financeiras (seção 17) não vão no upsert: a leitura por coluna as esconde da tabela
   if (st.vidaUtil || st.premissasFinanceiras) {
     await checar(
-      supabase.rpc('salvar_premissas_financeiras' as never, {
+      supabase.rpc('salvar_premissas_financeiras', {
         p_premissas: st.premissasFinanceiras ? json(st.premissasFinanceiras) : null,
         p_vida_util: st.vidaUtil ? json(st.vidaUtil) : null,
-      } as never) as unknown as PromiseLike<{ data: unknown; error: { message: string; code?: string } | null }>
+      })
     );
   }
 }
@@ -2510,7 +2512,7 @@ export interface ItemPreviaUsoReal {
 }
 export async function previaUsoRealDb(): Promise<ItemPreviaUsoReal[]> {
   if (!supabase) throw new DbError('Disponível apenas com o Supabase configurado.', 'validacao');
-  const r = await supabase.rpc('previa_uso_real' as never);
+  const r = await supabase.rpc('previa_uso_real');
   if (r.error) throw new DbError(mensagemDeErro(r.error), 'validacao');
   return ((r.data as { grupo: string; item: string; quantidade: number }[]) || []).map((x) => ({
     grupo: x.grupo as ItemPreviaUsoReal['grupo'],
