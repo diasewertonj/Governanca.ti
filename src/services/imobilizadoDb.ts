@@ -23,6 +23,7 @@ import type {
   TipoImobilizado,
 } from '../types/index.ts';
 import type { RegraTag } from '../utils/patrimonio.ts';
+import { numeroFiscal } from '../utils/ativoFiscal.ts';
 
 type Linha = Record<string, unknown>;
 const bd = () => supabase as unknown as SupabaseClient;
@@ -200,6 +201,12 @@ export async function listarAtivosContabeisDb(): Promise<AtivoContabil[]> {
       fornecedor: String(f.fornecedor || ''),
       dataAquisicao: String(f.dataAquisicao || ''),
       dataGarantia: String(f.dataGarantia || ''),
+      // 17/12 (planilha ONKOS)
+      serieNF: txt(f.serieNF),
+      dataEmissaoNF: txt(f.dataEmissaoNF),
+      cnpjFornecedor: txt(f.cnpjFornecedor),
+      ipi: numeroFiscal(f.ipi),
+      arquivoNFDrive: txt(f.arquivoNFDrive),
     };
     const baixas = ((r.baixas || []) as Linha[]).map(
       (b): BaixaAtivo => ({
