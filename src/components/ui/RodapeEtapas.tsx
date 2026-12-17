@@ -19,9 +19,11 @@ interface Props<T extends string> {
   onCancelar: () => void;
   /** Botões extras à esquerda (ex.: Excluir) */
   extra?: React.ReactNode;
+  /** Validação da etapa atual antes de Continuar; false = fica na etapa */
+  onContinuar?: (atual: T) => boolean;
 }
 
-export function RodapeEtapas<T extends string>({ etapas, atual, onMudar, editando, salvando, formId, rotuloFinal, onCancelar, extra }: Props<T>) {
+export function RodapeEtapas<T extends string>({ etapas, atual, onMudar, editando, salvando, formId, rotuloFinal, onCancelar, extra, onContinuar }: Props<T>) {
   const i = etapas.indexOf(atual);
   const ultima = i === etapas.length - 1;
   return (
@@ -42,7 +44,7 @@ export function RodapeEtapas<T extends string>({ etapas, atual, onMudar, editand
             {salvando ? 'Salvando…' : rotuloFinal}
           </button>
         ) : (
-          <button type="button" onClick={() => onMudar(etapas[i + 1])} className="btn btn-primario">
+          <button type="button" onClick={() => { if (!onContinuar || onContinuar(atual)) onMudar(etapas[i + 1]); }} className="btn btn-primario">
             Continuar <ArrowRight aria-hidden="true" />
           </button>
         )}

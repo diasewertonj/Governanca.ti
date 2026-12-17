@@ -112,10 +112,12 @@ export function erroDuplicadoAtivo(
 ): string | null {
   const outros = ativos.filter((a) => a.id !== ignorarId);
   const mesmaTag = tag.trim() && outros.find((a) => normalizar(a.tag) === normalizar(tag));
-  if (mesmaTag) return `A tag ${tag.trim()} já está em uso em outro ativo.`;
   const mesmoSerial = serial.trim() && outros.find((a) => a.serialNumber && normalizar(a.serialNumber) === normalizar(serial));
-  if (mesmoSerial) return `O número de série ${serial.trim()} já está cadastrado no ativo ${mesmoSerial.tag}.`;
-  return null;
+  // 17/12: cita os dois quando ambos duplicados (antes parava no patrimônio)
+  const partes: string[] = [];
+  if (mesmaTag) partes.push(`o patrimônio (tag) ${tag.trim()} já está em uso em outro ativo`);
+  if (mesmoSerial) partes.push(`o número de série ${serial.trim()} já está cadastrado no ativo ${mesmoSerial.tag}`);
+  return partes.length ? `Duplicado: ${partes.join(' e ')}.` : null;
 }
 
 // -----------------------------------------------------------------------------

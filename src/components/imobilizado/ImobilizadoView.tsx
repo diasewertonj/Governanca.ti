@@ -5,6 +5,7 @@
  * Cadastro em 2 passos (item; nota fiscal opcional), em lote com tags seguidas.
  */
 import React, { useMemo, useState } from 'react';
+import { IconeDado } from '../ui/iconesDado.ts';
 import { AlertTriangle, Armchair, FileSpreadsheet, Hash, Plus, Undo2 } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import { isSupabaseConfigured } from '../../services/supabase.ts';
@@ -476,28 +477,28 @@ const FormImobilizado: React.FC<{
           <>
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="sm:col-span-2">
-                <label htmlFor="imb-descricao" className="rotulo">Descrição *</label>
+                <label htmlFor="imb-descricao" className="rotulo"><IconeDado rotulo="Descrição" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Descrição *</label>
                 <input id="imb-descricao" value={r.descricao} onChange={(e) => mudar('descricao', e.target.value)} className="campo" placeholder="Ex.: Cadeira giratória" maxLength={200} />
               </div>
               <div>
-                <label htmlFor="imb-tipo" className="rotulo">Tipo *</label>
+                <label htmlFor="imb-tipo" className="rotulo"><IconeDado rotulo="Tipo" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Tipo *</label>
                 <select id="imb-tipo" value={r.tipo} onChange={(e) => mudar('tipo', e.target.value as TipoImobilizado)} className="campo">
                   {TIPOS_IMOBILIZADO.map((t) => <option key={t} value={t}>{ROTULO_TIPO_IMOBILIZADO[t]}</option>)}
                 </select>
               </div>
               <div>
-                <label htmlFor="imb-fabricante" className="rotulo">Fabricante</label>
+                <label htmlFor="imb-fabricante" className="rotulo"><IconeDado rotulo="Fabricante" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Fabricante</label>
                 <CampoSugestoes id="imb-fabricante" value={r.fabricante} onChange={(v) => mudar('fabricante', v)} sugestoes={fabricantes} className="campo" />
               </div>
               {!item && (
                 <div>
-                  <label htmlFor="imb-qtd" className="rotulo">Quantidade</label>
+                  <label htmlFor="imb-qtd" className="rotulo"><IconeDado rotulo="Quantidade" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Quantidade</label>
                   <input id="imb-qtd" type="number" min={1} max={200} value={r.quantidade} onChange={(e) => mudar('quantidade', Number(e.target.value))} className="campo" />
-                  <p className="ajuda">{qtd > 1 ? `Tags ${tags[0]} a ${tags[tags.length - 1]}` : `Tag ${tags[0]}`}</p>
+                  <p className="ajuda min-h-[1.25em]">{qtd > 1 ? `Tags ${tags[0]} a ${tags[tags.length - 1]}` : `Tag ${tags[0]} · cada unidade ganha uma tag`}</p>
                 </div>
               )}
               <div>
-                <label htmlFor="imb-setor" className="rotulo">Setor</label>
+                <label htmlFor="imb-setor" className="rotulo"><IconeDado rotulo="Setor" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Setor</label>
                 <select id="imb-setor" value={r.setorId} onChange={(e) => mudar('setorId', e.target.value)} className="campo">
                   <option value="">Sem setor</option>
                   {departments.map((d) => <option key={d.id} value={d.id}>{d.nome}</option>)}
@@ -515,7 +516,7 @@ const FormImobilizado: React.FC<{
                 />
               </div>
               <div>
-                <span className="rotulo" id="imb-estado">Estado</span>
+                <span className="rotulo" id="imb-estado"><IconeDado rotulo="Estado" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Estado</span>
                 <div className="abas" role="radiogroup" aria-labelledby="imb-estado">
                   {(['bom', 'regular', 'ruim'] as EstadoImobilizado[]).map((e) => (
                     <button key={e} type="button" role="radio" aria-checked={r.estado === e} onClick={() => mudar('estado', e)} className="aba">
@@ -526,7 +527,7 @@ const FormImobilizado: React.FC<{
               </div>
               {item?.situacao !== 'baixado' && (
                 <div>
-                  <span className="rotulo" id="imb-situacao">Situação</span>
+                  <span className="rotulo" id="imb-situacao"><IconeDado rotulo="Situação" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Situação</span>
                   <div className="abas" role="radiogroup" aria-labelledby="imb-situacao">
                     {(['em_uso', 'guardado'] as SituacaoImobilizado[]).map((s) => (
                       <button key={s} type="button" role="radio" aria-checked={r.situacao === s} onClick={() => mudar('situacao', s)} className="aba">
@@ -537,11 +538,11 @@ const FormImobilizado: React.FC<{
                 </div>
               )}
               <div className="sm:col-span-2">
-                <label htmlFor="imb-obs" className="rotulo">Observação</label>
+                <label htmlFor="imb-obs" className="rotulo"><IconeDado rotulo="Observação" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Observação</label>
                 <textarea id="imb-obs" rows={2} value={r.observacao} onChange={(e) => mudar('observacao', e.target.value)} className="campo" />
               </div>
               <div className="sm:col-span-2">
-                <label htmlFor="imb-foto" className="rotulo">Foto {r.fotos.length > 0 && <span className="texto-aux">({r.fotos.length} já anexada{r.fotos.length > 1 ? 's' : ''})</span>}</label>
+                <label htmlFor="imb-foto" className="rotulo"><IconeDado rotulo="Foto" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Foto {r.fotos.length > 0 && <span className="texto-aux">({r.fotos.length} já anexada{r.fotos.length > 1 ? 's' : ''})</span>}</label>
                 <input id="imb-foto" type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => setFoto(e.target.files?.[0] || null)} className="campo" />
               </div>
             </div>
@@ -550,40 +551,40 @@ const FormImobilizado: React.FC<{
           <>
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <label htmlFor="imb-valor" className="rotulo">Valor unitário</label>
+                <label htmlFor="imb-valor" className="rotulo"><IconeDado rotulo="Valor unitário" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Valor unitário</label>
                 <CampoMoeda id="imb-valor" valor={r.valorUnitario} onMudar={(v) => mudar('valorUnitario', v)} />
-                <p className="ajuda">Vazio ou zero = sem nota fiscal (não deprecia).</p>
+                <p className="ajuda min-h-[1.25em]">Vazio ou zero = sem nota fiscal (não deprecia).</p>
               </div>
               <div>
-                <label htmlFor="imb-data" className="rotulo">Data da compra</label>
+                <label htmlFor="imb-data" className="rotulo"><IconeDado rotulo="Data da compra" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Data da compra</label>
                 <input id="imb-data" type="date" value={r.dataCompra} onChange={(e) => mudar('dataCompra', e.target.value)} className="campo" />
               </div>
               <div>
-                <label htmlFor="imb-fornecedor" className="rotulo">Fornecedor</label>
+                <label htmlFor="imb-fornecedor" className="rotulo"><IconeDado rotulo="Fornecedor" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Fornecedor</label>
                 <CampoSugestoes id="imb-fornecedor" value={r.fornecedor} onChange={(v) => mudar('fornecedor', v)} sugestoes={nomesFornecedores} className="campo" />
               </div>
               <div>
-                <label htmlFor="imb-nf" className="rotulo">Número da NF</label>
+                <label htmlFor="imb-nf" className="rotulo"><IconeDado rotulo="Número da NF" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Número da NF</label>
                 <input id="imb-nf" value={r.numeroNf} onChange={(e) => mudar('numeroNf', e.target.value)} className="campo" maxLength={30} />
               </div>
               <div className="sm:col-span-2">
-                <label htmlFor="imb-chave" className="rotulo">Chave de acesso (44 números)</label>
+                <label htmlFor="imb-chave" className="rotulo"><IconeDado rotulo="Chave de acesso (44 números)" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Chave de acesso (44 números)</label>
                 <input id="imb-chave" inputMode="numeric" value={r.chaveAcesso} onChange={(e) => mudar('chaveAcesso', e.target.value.replace(/[^\d ]/g, ''))} className="campo font-mono" maxLength={60} aria-invalid={!chaveValida(r.chaveAcesso) || undefined} />
               </div>
               <div>
-                <label htmlFor="imb-garantia" className="rotulo">Garantia até</label>
+                <label htmlFor="imb-garantia" className="rotulo"><IconeDado rotulo="Garantia até" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Garantia até</label>
                 <input id="imb-garantia" type="date" value={r.garantiaAte} onChange={(e) => mudar('garantiaAte', e.target.value)} className="campo" />
               </div>
               <div>
-                <label htmlFor="imb-vida" className="rotulo">Vida útil (anos)</label>
+                <label htmlFor="imb-vida" className="rotulo"><IconeDado rotulo="Vida útil (anos)" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Vida útil (anos)</label>
                 <input id="imb-vida" type="number" min={1} max={100} value={r.vidaUtilAnos} onChange={(e) => mudar('vidaUtilAnos', Number(e.target.value))} className="campo" />
               </div>
               <div className="sm:col-span-2">
-                <label htmlFor="imb-anexo" className="rotulo">Nota fiscal (PDF ou XML) {r.anexoNome && !anexo && <span className="texto-aux">· atual: {r.anexoNome}</span>}</label>
+                <label htmlFor="imb-anexo" className="rotulo"><IconeDado rotulo="Nota fiscal (PDF ou XML)" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Nota fiscal (PDF ou XML) {r.anexoNome && !anexo && <span className="texto-aux">· atual: {r.anexoNome}</span>}</label>
                 <input id="imb-anexo" type="file" accept="application/pdf,.xml,application/xml,text/xml" onChange={(e) => setAnexo(e.target.files?.[0] || null)} className="campo" />
               </div>
             </div>
-            <p className="cartao p-3 text-sm" aria-live="polite">
+            <p className="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-3 text-sm text-slate-700" aria-live="polite">
               {r.valorUnitario ? (
                 conta.semDados ? (
                   <>Informe a data da compra para calcular a depreciação.</>
@@ -800,7 +801,7 @@ const FormBaixaImobilizado: React.FC<{ item: Imobilizado; onFechar: () => void; 
     <Janela
       titulo={`Baixa de ${item.tag}`}
       subtitulo={item.descricao}
-      tamanho="p"
+      tamanho="m"
       onFechar={onFechar}
       rodape={
         <>
@@ -812,29 +813,29 @@ const FormBaixaImobilizado: React.FC<{ item: Imobilizado; onFechar: () => void; 
       <div className="space-y-3">
         {erro && <p role="alert" className="selo-problema rounded-lg border p-2 text-sm">{erro}</p>}
         <div>
-          <label htmlFor="bx-data" className="rotulo">Data *</label>
+          <label htmlFor="bx-data" className="rotulo"><IconeDado rotulo="Data" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Data *</label>
           <input id="bx-data" type="date" value={b.data} onChange={(e) => setB({ ...b, data: e.target.value })} className="campo" />
         </div>
         <div>
-          <label htmlFor="bx-motivo" className="rotulo">Motivo *</label>
+          <label htmlFor="bx-motivo" className="rotulo"><IconeDado rotulo="Motivo" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Motivo *</label>
           <select id="bx-motivo" value={b.motivo} onChange={(e) => setB({ ...b, motivo: e.target.value as MotivoBaixa })} className="campo">
             {MOTIVOS.map((m) => <option key={m} value={m}>{ROTULO_MOTIVO_BAIXA[m]}</option>)}
           </select>
         </div>
         <div>
-          <label htmlFor="bx-destino" className="rotulo">Destino *</label>
+          <label htmlFor="bx-destino" className="rotulo"><IconeDado rotulo="Destino" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Destino *</label>
           <select id="bx-destino" value={b.destino} onChange={(e) => setB({ ...b, destino: e.target.value as DestinoBaixa })} className="campo">
             {DESTINOS.map((m) => <option key={m} value={m}>{ROTULO_DESTINO_BAIXA[m]}</option>)}
           </select>
         </div>
         {b.destino === 'venda' && (
           <div>
-            <label htmlFor="bx-venda" className="rotulo">Valor de venda</label>
+            <label htmlFor="bx-venda" className="rotulo"><IconeDado rotulo="Valor de venda" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Valor de venda</label>
             <CampoMoeda id="bx-venda" valor={b.valorVenda} onMudar={(v) => setB({ ...b, valorVenda: v })} />
           </div>
         )}
         <div>
-          <label htmlFor="bx-obs" className="rotulo">Observação</label>
+          <label htmlFor="bx-obs" className="rotulo"><IconeDado rotulo="Observação" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Observação</label>
           <textarea id="bx-obs" rows={2} value={b.observacao || ''} onChange={(e) => setB({ ...b, observacao: e.target.value })} className="campo" />
         </div>
         {!semNf(item) && <p className="ajuda">Valor contábil na data da baixa: {brl(naBaixa)}.</p>}
@@ -872,11 +873,11 @@ const PadraoTag: React.FC<{ atual: RegraTag; onFechar: () => void; onSalvo: (p: 
         {erro && <p role="alert" className="selo-problema rounded-lg border p-2 text-sm">{erro}</p>}
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label htmlFor="tag-prefixo" className="rotulo">Prefixo</label>
+            <label htmlFor="tag-prefixo" className="rotulo"><IconeDado rotulo="Prefixo" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Prefixo</label>
             <input id="tag-prefixo" value={p.prefixo} maxLength={12} onChange={(e) => setP({ ...p, prefixo: e.target.value })} className="campo" />
           </div>
           <div>
-            <label htmlFor="tag-digitos" className="rotulo">Dígitos</label>
+            <label htmlFor="tag-digitos" className="rotulo"><IconeDado rotulo="Dígitos" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Dígitos</label>
             <input id="tag-digitos" type="number" min={1} max={8} value={p.digitos} onChange={(e) => setP({ ...p, digitos: Math.min(8, Math.max(1, Number(e.target.value) || 4)) })} className="campo" />
           </div>
         </div>

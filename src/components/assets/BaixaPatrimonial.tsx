@@ -1,4 +1,5 @@
 import { confirmar } from '../ui/dialogo.tsx';
+import { IconeDado } from '../ui/iconesDado.ts';
 import React, { useState } from 'react';
 import { RotateCcw } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
@@ -107,7 +108,7 @@ export const BaixaPatrimonial: React.FC<{ asset: Asset }> = ({ asset }) => {
           {estornando && (
             <form onSubmit={confirmarEstorno} className="space-y-2 border-t border-slate-100 pt-3">
               <label htmlFor={`estorno-${vigente.id}`} className="rotulo">
-                Motivo do estorno *
+                <IconeDado rotulo="Motivo" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Motivo do estorno *
               </label>
               <textarea
                 id={`estorno-${vigente.id}`}

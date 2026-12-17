@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { IconeDado } from '../ui/iconesDado.ts';
 import { Paperclip, X } from 'lucide-react';
 import type { CategoriaAnexoAtivo } from '../../types/index.ts';
 import { TIPOS_ARQUIVO_ACEITOS, formatarTamanho, validarArquivo } from '../../services/supabaseDb.ts';
@@ -62,7 +63,7 @@ export const ArquivosParaEnviar: React.FC<ArquivosParaEnviarProps> = ({ id, rotu
   return (
     <div className="space-y-2">
       <label htmlFor={id} className="rotulo">
-        {rotulo}
+        <IconeDado rotulo={rotulo} className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />{rotulo}
       </label>
       <input
         key={chaveInput}

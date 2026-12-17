@@ -1,4 +1,5 @@
 import { avisar, confirmarMovimento } from '../ui/dialogo.tsx';
+import { IconeDado } from '../ui/iconesDado.ts';
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext.tsx';
 import { formatCurrency, formatDate, formatChaveNFe } from '../../utils/formatters.ts';
@@ -88,6 +89,8 @@ const Rotulo: React.FC<{ texto: string }> = ({ texto }) => <span className="hidd
 interface EventoAtivo {
   id: string;
   data: string;
+  /** Desempate no mesmo dia: compra < entrega < manutenção < devolução < baixa */
+  ordem: number;
   rotulo: string;
   selo: string;
   texto: string;
@@ -100,6 +103,7 @@ function eventosDoAtivo(asset: Asset, nomeFornecedor?: string): EventoAtivo[] {
   if (asset.fiscal?.dataAquisicao) {
     ev.push({
       id: 'compra',
+      ordem: 0,
       data: asset.fiscal.dataAquisicao,
       rotulo: 'Compra',
       selo: 'selo-info',
@@ -107,10 +111,11 @@ function eventosDoAtivo(asset: Asset, nomeFornecedor?: string): EventoAtivo[] {
     });
   }
   for (const h of asset.historicoCustodia || []) {
-    if (h.dataEntrega) ev.push({ id: `${h.id}-e`, data: h.dataEntrega, rotulo: 'Entrega', selo: 'selo-info', texto: `Entregue a ${h.colaboradorNome}` });
+    if (h.dataEntrega) ev.push({ id: `${h.id}-e`, ordem: 1, data: h.dataEntrega, rotulo: 'Entrega', selo: 'selo-info', texto: `Entregue a ${h.colaboradorNome}` });
     if (h.dataDevolucao) {
       ev.push({
         id: `${h.id}-d`,
+        ordem: 3,
         data: h.dataDevolucao,
         rotulo: 'Devolução',
         selo: 'selo-neutro',
@@ -122,25 +127,27 @@ function eventosDoAtivo(asset: Asset, nomeFornecedor?: string): EventoAtivo[] {
   for (const m of asset.historicoManutencao || []) {
     ev.push({
       id: `${m.id}-a`,
+      ordem: 2,
       data: m.abertaEm,
       rotulo: 'Manutenção',
       selo: 'selo-atencao',
       texto: `${ROTULO_TIPO_MANUTENCAO[m.tipo]} aberta: ${m.descricao}`,
     });
     if (m.status === 'concluida' && m.concluidaEm) {
-      ev.push({ id: `${m.id}-c`, data: m.concluidaEm, rotulo: 'Manutenção', selo: 'selo-ok', texto: `Manutenção concluída: ${m.descricao}` });
+      ev.push({ id: `${m.id}-c`, ordem: 2, data: m.concluidaEm, rotulo: 'Manutenção', selo: 'selo-ok', texto: `Manutenção concluída: ${m.descricao}` });
     }
     if (m.status === 'cancelada' && m.encerradoEm) {
-      ev.push({ id: `${m.id}-x`, data: m.encerradoEm, rotulo: 'Manutenção', selo: 'selo-neutro', texto: `Manutenção cancelada: ${m.descricao}` });
+      ev.push({ id: `${m.id}-x`, ordem: 2, data: m.encerradoEm, rotulo: 'Manutenção', selo: 'selo-neutro', texto: `Manutenção cancelada: ${m.descricao}` });
     }
   }
   for (const b of asset.baixas || []) {
-    ev.push({ id: `${b.id}-b`, data: b.dataBaixa, rotulo: 'Baixa', selo: 'selo-problema', texto: `Baixa patrimonial: ${ROTULO_MOTIVO_BAIXA[b.motivo]}` });
+    ev.push({ id: `${b.id}-b`, ordem: 4, data: b.dataBaixa, rotulo: 'Baixa', selo: 'selo-problema', texto: `Baixa patrimonial: ${ROTULO_MOTIVO_BAIXA[b.motivo]}` });
     if (b.estornadaEm) {
-      ev.push({ id: `${b.id}-e`, data: b.estornadaEm, rotulo: 'Estorno', selo: 'selo-neutro', texto: 'Baixa estornada', detalhe: b.motivoEstorno });
+      ev.push({ id: `${b.id}-e`, ordem: 5, data: b.estornadaEm, rotulo: 'Estorno', selo: 'selo-neutro', texto: 'Baixa estornada', detalhe: b.motivoEstorno });
     }
   }
-  return ev.sort((a, b) => b.data.localeCompare(a.data));
+  // 17/12: ordem cronológica (do mais antigo ao mais recente), não agrupada por tipo
+  return ev.sort((a, b) => a.data.localeCompare(b.data) || a.ordem - b.ordem);
 }
 
 export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutencaoDoChamado, entregarPara, onClose }) => {
@@ -197,6 +204,9 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
   const localCompleto = ondeFica(asset, unidades);
   const baixa = baixaVigente(asset);
   const chamados = chamadosDoAtivo(tickets, asset.id);
+  const termoPendente = terms.find(
+    (t) => t.ativoIds?.includes(asset.id) && t.statusAssinatura !== 'assinado' && !t.canceladoEm && (!t.formaAssinatura || t.formaAssinatura === 'pendente')
+  );
   const seloGarantia =
     warranty.status === 'valida' ? 'selo-ok' : warranty.status === 'expirando' ? 'selo-atencao' : 'selo-neutro';
 
@@ -555,13 +565,13 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
                     <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                       <div>
                         <label htmlFor={`so-${asset.id}`} className="rotulo">
-                          Sistema operacional
+                          <IconeDado rotulo="Sistema operacional" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Sistema operacional
                         </label>
                         <CampoSugestoes id={`so-${asset.id}`} value={tempSO} onChange={setTempSO} sugestoes={SISTEMAS_OPERACIONAIS} placeholder="Ex.: Windows 11 Pro 64-bit" />
                       </div>
                       <div>
                         <label htmlFor={`bitlocker-${asset.id}`} className="rotulo">
-                          Chave de recuperação BitLocker (48 dígitos)
+                          <IconeDado rotulo="Chave BitLocker" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Chave de recuperação BitLocker (48 dígitos)
                         </label>
                         <input
                           id={`bitlocker-${asset.id}`}
@@ -718,6 +728,14 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
                 </button>
               )}
             </div>
+            {termoPendente && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900">
+                <span>Termo {termoPendente.codigo} aguardando assinatura de {termoPendente.colaboradorNome}.</span>
+                <button type="button" onClick={() => setSelectedTermForPrint(termoPendente)} className="btn btn-sm btn-secundario">
+                  <FileText /> Abrir o termo
+                </button>
+              </div>
+            )}
             {usoGeral ? (
               <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                 <Dado rotulo="Local">{asset.localizacaoFisica || '—'}</Dado>
@@ -757,7 +775,7 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                   <div>
                     <label htmlFor={`destino-${asset.id}`} className="rotulo">
-                      Novo destino do equipamento *
+                      <IconeDado rotulo="Destino" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Novo destino do equipamento *
                     </label>
                     <select
                       id={`destino-${asset.id}`}
@@ -782,7 +800,7 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
                   {currentCustodian && (
                     <div>
                       <label htmlFor={`motivo-${asset.id}`} className="rotulo">
-                        Motivo da devolução por {currentCustodian.nome} *
+                        <IconeDado rotulo="Motivo" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Motivo da devolução por {currentCustodian.nome} *
                       </label>
                       <input
                         id={`motivo-${asset.id}`}
@@ -821,7 +839,7 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
                       <th>Entrega</th>
                       <th>Devolução</th>
                       <th>Motivo</th>
-                      <th className="col-acoes">Ações</th>
+                      {asset.historicoCustodia.some((e) => e.termoId) && <th className="col-acoes">Ações</th>}
                     </tr>
                   </thead>
                   <tbody>
@@ -835,16 +853,20 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
                         <td data-label="Motivo" className="break-words">
                           {entry.motivoDevolucao || '—'}
                         </td>
+                        {asset.historicoCustodia.some((e) => e.termoId) && (
                         <td data-label="Ações" className="col-acoes">
-                          {entry.termoId && (
+                          {entry.termoId ? (
                             <span className="acoes-linha">
                               <button type="button" onClick={() => handleViewTerm(entry.termoId)} className="btn btn-sm btn-secundario">
                                 <FileText />
                                 Ver termo
                               </button>
                             </span>
+                          ) : (
+                            '—'
                           )}
                         </td>
+                        )}
                       </tr>
                     ))}
                   </tbody>
