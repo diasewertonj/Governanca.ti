@@ -36,7 +36,7 @@ export const ContabilTiView: React.FC = () => {
 
   const linhas = useMemo(
     () =>
-      (ativos || []).map((a) => ({ a, g: grupoDoAtivo({ fiscal: a.fiscal, categoria: a.categoria, nome: a.nome, modelo: a.modelo, grupoDepreciacao: a.grupoDepreciacao }), d: depreciacaoTi(a, vida), b: a.status === 'descartado' ? baixaVigenteContabil(a) : undefined })),
+      (ativos || []).map((a) => ({ a, g: grupoDoAtivo({ fiscal: a.fiscal, categoria: a.categoria, nome: a.nome, modelo: a.modelo, grupoDepreciacao: a.grupoDepreciacao, customFields: a.customFields }), d: depreciacaoTi(a, vida), b: a.status === 'descartado' ? baixaVigenteContabil(a) : undefined })),
     [ativos, vida]
   );
   const visiveis = useMemo(() => {

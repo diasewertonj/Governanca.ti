@@ -235,6 +235,11 @@
     appearance: textfield;
   }
 
+  /* 17/12: a calha da barra de rolagem fica reservada — trocar de aba/tela não
+     desloca o conteúdo para o lado quando a página ganha ou perde rolagem */
+  html {
+    scrollbar-gutter: stable;
+  }
   body {
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     font-size: var(--fs-corpo);
@@ -504,6 +509,21 @@
   }
   .aba svg {
     @apply h-4 w-4 shrink-0;
+  }
+  /* 17/12: a aba ativa fica em negrito, e negrito é mais largo — sem reservar a
+     largura do negrito, trocar de aba empurra as abas seguintes para o lado.
+     O ::after invisível em negrito fixa a largura do rótulo nos dois estados. */
+  .aba-rotulo {
+    display: inline-grid;
+    justify-items: center;
+  }
+  .aba-rotulo::after {
+    content: attr(data-rotulo);
+    font-weight: 600;
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+    pointer-events: none;
   }
   .aba:hover {
     color: var(--cor-texto-forte);

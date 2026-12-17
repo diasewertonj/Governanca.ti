@@ -262,7 +262,10 @@ export function descricaoVigilancia(v: Vigilancia, r: RegrasMonitor): string {
 export function vigilanciaSugerida(asset?: Pick<Asset, 'categoria' | 'nome' | 'usoGeral' | 'customFields'>): Vigilancia {
   if (!asset) return 'pessoal';
   const tipo = asset.customFields?.tipoEquipamento || '';
-  if (asset.categoria === 'rede') return 'sempre_ligado';
+  // 17/12: Infraestrutura ('rede') mistura rede/CFTV (sempre ligado) com salas/impressão (expediente)
+  if (/^(switch|roteador|access point|firewall|modem|nobreak|storage \/ nas|câmera ip|dvr\/nvr|controle de acesso)/i.test(tipo)) return 'sempre_ligado';
+  if (/^(projetor|tv|caixa de som|câmera de videoconferência|kit de videoconferência|microfone|tela de projeção|impressora|multifuncional|scanner|plotter|rack|patch panel)/i.test(tipo)) return 'expediente';
+  if (asset.categoria === 'rede' && !/projetor|\btv\b|televis|impressora|multifuncional|scanner|plotter|caixa de som/i.test(asset.nome)) return 'sempre_ligado';
   if (asset.categoria === 'hardware' && (tipo === 'Servidor' || tipo === 'Storage / NAS' || /(servidor|server|\bnas\b)/i.test(asset.nome)))
     return 'sempre_ligado';
   if (asset.categoria === 'impressao' || asset.categoria === 'audiovisual' || asset.usoGeral) return 'expediente';

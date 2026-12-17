@@ -38,7 +38,7 @@ export interface Department {
   responsavelId?: string;
 }
 
-/** 07/12: rede, audiovisual (salas) e impressão saíram de telefonia/periférico */
+/** 'rede' = Infraestrutura (17/12: fundiu rede + salas/TVs + impressão); 'audiovisual'/'impressao' são legado lido como Infraestrutura */
 export type AssetCategory = 'hardware' | 'software' | 'periferico' | 'telefonia' | 'rede' | 'audiovisual' | 'impressao';
 
 export type AssetStatus = 'disponivel' | 'em_uso' | 'manutencao' | 'descartado';
@@ -401,7 +401,7 @@ export interface AtribuicaoLinha {
   fim?: string;
 }
 
-export type TipoAcessorio = 'monitor' | 'mouse' | 'teclado' | 'cabo' | 'headset' | 'adaptador' | 'carregador' | 'webcam' | 'outro';
+export type TipoAcessorio = 'monitor' | 'mouse' | 'teclado' | 'cabo' | 'headset' | 'adaptador' | 'carregador' | 'webcam' | 'hub_usb' | 'suporte' | 'hd_externo' | 'outro';
 export interface ItemEstoque {
   id: string;
   nome: string;
@@ -1148,6 +1148,8 @@ export interface AtivoContabil {
   status: AssetStatus;
   fiscal: FiscalData;
   grupoDepreciacao?: GrupoDepreciacao | '';
+  /** Só o tipo (para o grupo de depreciação da Infraestrutura); vem da RPC quando disponível */
+  customFields?: Record<string, string>;
   baixas: BaixaAtivo[];
   /** Arquivos de nota fiscal anexados ao equipamento */
   notas: { nome: string; caminho: string }[];

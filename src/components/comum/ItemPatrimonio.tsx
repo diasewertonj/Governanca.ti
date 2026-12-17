@@ -8,6 +8,7 @@ import {
   BatteryCharging,
   Cable,
   Cpu,
+  HardDrive,
   Headphones,
   Keyboard,
   Laptop,
@@ -21,6 +22,7 @@ import {
   Server,
   Smartphone,
   Tablet,
+  Usb,
   Webcam,
 } from 'lucide-react';
 import type { Asset, TipoAcessorio } from '../../types/index.ts';
@@ -66,6 +68,9 @@ const ICONE_ACESSORIO: Record<TipoAcessorio, LucideIcon> = {
   adaptador: Plug,
   carregador: BatteryCharging,
   webcam: Webcam,
+  hub_usb: Usb,
+  suporte: Monitor,
+  hd_externo: HardDrive,
   outro: Package,
 };
 export const iconeDoAcessorio = (tipo?: TipoAcessorio): LucideIcon => ICONE_ACESSORIO[tipo || 'outro'] || Package;

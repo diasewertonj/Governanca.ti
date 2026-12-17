@@ -14,7 +14,7 @@ import {
   lerEspecificacoes,
 } from './especificacoes.ts';
 import { normalizar } from './processos.ts';
-import { CATEGORIAS_ATIVO } from './categoriasAtivo.ts';
+import { CATEGORIAS_ATIVO, normalizarCategoria, type CategoriaEquipamento } from './categoriasAtivo.ts';
 
 export interface OpcaoTipoItem {
   valor: string;
@@ -26,13 +26,13 @@ export interface OpcaoTipoItem {
   tipoEquip?: string;
 }
 
-const GRUPO_CAT: Record<Exclude<AssetCategory, 'software'>, string> = Object.fromEntries(
+const GRUPO_CAT: Record<CategoriaEquipamento, string> = Object.fromEntries(
   CATEGORIAS_ATIVO.map((c) => [c.id, c.rotulo])
-) as Record<Exclude<AssetCategory, 'software'>, string>;
+) as Record<CategoriaEquipamento, string>;
 
 /** Opções do campo "Tipo" do item (agrupadas) */
 export function opcoesTipoItem(simples: boolean): OpcaoTipoItem[] {
-  const equip: OpcaoTipoItem[] = (['periferico', 'hardware', 'telefonia', 'rede', 'audiovisual', 'impressao'] as const).flatMap((c) => [
+  const equip: OpcaoTipoItem[] = (['periferico', 'hardware', 'telefonia', 'rede'] as const).flatMap((c) => [
     ...TIPOS_EQUIPAMENTO[c]
       .filter((t) => t !== 'Outro')
       .map((t) => ({ valor: `eq:${c}:${t}`, rotulo: t, grupo: GRUPO_CAT[c], tipo: 'equipamento' as const, categoria: c, tipoEquip: t })),
@@ -50,14 +50,14 @@ export function opcoesTipoItem(simples: boolean): OpcaoTipoItem[] {
 export function tipoEquipDoItem(i: Pick<ItemPedido, 'tipo' | 'descricao' | 'categoriaAtivo'>): string {
   if (i.tipo !== 'equipamento') return '';
   const d = normalizar(i.descricao || '');
-  const lista = TIPOS_EQUIPAMENTO[i.categoriaAtivo || 'hardware'] || [];
+  const lista = TIPOS_EQUIPAMENTO[normalizarCategoria(i.categoriaAtivo || 'hardware') as CategoriaEquipamento] || [];
   return [...lista].sort((a, b) => b.length - a.length).find((t) => t !== 'Outro' && d.startsWith(normalizar(t))) || '';
 }
 
 /** Valor do campo "Tipo" para o item */
 export function valorTipoItem(i: Pick<ItemPedido, 'tipo' | 'descricao' | 'categoriaAtivo'>, tipoEquip?: string): string {
   if (i.tipo !== 'equipamento') return i.tipo;
-  return `eq:${i.categoriaAtivo || 'hardware'}:${tipoEquip ?? tipoEquipDoItem(i)}`;
+  return `eq:${normalizarCategoria(i.categoriaAtivo || 'hardware')}:${tipoEquip ?? tipoEquipDoItem(i)}`;
 }
 
 /** Descrição montada: tipo + marca + modelo */
@@ -164,7 +164,7 @@ export function nomeDivergente(nome: string, marca: string, modelo: string): boo
 /** Tipo do equipamento pelo começo do nome ("Notebook Gamer…" → "Notebook") */
 export function tipoDoNome(nome: string, categoria: AssetCategory = 'hardware'): string {
   const n = normalizar(nome);
-  return [...(TIPOS_EQUIPAMENTO[categoria] || [])].sort((a, b) => b.length - a.length).find((t) => t !== 'Outro' && n.startsWith(normalizar(t))) || '';
+  return [...(TIPOS_EQUIPAMENTO[normalizarCategoria(categoria) as CategoriaEquipamento] || [])].sort((a, b) => b.length - a.length).find((t) => t !== 'Outro' && n.startsWith(normalizar(t))) || '';
 }
 
 /**

@@ -23,6 +23,9 @@ const ROTULO_TIPO: Record<TipoAcessorio, string> = {
   adaptador: 'Adaptador',
   carregador: 'Carregador',
   webcam: 'Webcam',
+  hub_usb: 'Hub USB',
+  suporte: 'Suporte (monitor/notebook)',
+  hd_externo: 'HD externo',
   outro: 'Outro',
 };
 
@@ -71,6 +74,10 @@ export const EstoqueAcessorios: React.FC<{
 
   return (
     <div className="space-y-4">
+      <p className="ajuda">
+        Estoque por quantidade: item fungível ou de reposição (cabo, carregador, mouse de gaveta). Item com série e custódia individual
+        (monitor, dock, headset de valor) é patrimônio e vai em Equipamentos.
+      </p>
       {!controlado && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <label className="inline-flex items-center gap-2 text-slate-700">
@@ -280,7 +287,7 @@ const FormItem: React.FC<{
     <Janela
       tamanho="p"
       titulo={item ? `Editar ${item.nome}` : 'Novo acessório'}
-      subtitulo="Item de estoque controlado por quantidade"
+      subtitulo="Item de estoque por quantidade, sem patrimônio — item com tag/série própria vai em Equipamentos"
       icone={<Package className="ico" />}
       onFechar={onCancelar}
       idTitulo="janela-acessorio"

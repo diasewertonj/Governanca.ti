@@ -128,7 +128,7 @@ const ORDEM_TI = ['computadores', 'celulares', 'servidores', 'perifericos', 'mov
 
 export function bensDeTi(ativos: AtivoContabil[], vida?: VidaUtil): BemContabil[] {
   return ativos.map((a) => {
-    const g = grupoDoAtivo({ fiscal: a.fiscal, categoria: a.categoria, nome: a.nome, modelo: a.modelo, grupoDepreciacao: a.grupoDepreciacao });
+    const g = grupoDoAtivo({ fiscal: a.fiscal, categoria: a.categoria, nome: a.nome, modelo: a.modelo, grupoDepreciacao: a.grupoDepreciacao, customFields: a.customFields });
     const b = a.status === 'descartado' ? baixaVigenteContabil(a) : undefined;
     return {
       origem: 'ti',
