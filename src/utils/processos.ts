@@ -183,14 +183,13 @@ export function bloqueioDoEncerramento(
   if (item.tipo !== 'liberar_licenca' && item.tipo !== 'encerrar_recurso') return null;
   const plataforma = plataformaDoItem(item, recursos, licencas);
   if (plataforma === 'outra') return null;
-  // Passo de dados AGENDADO não trava: agendar é justamente adiar a decisão
-  // (o passo continua pendente, com lembrete, e o processo não conclui com ele
-  // pendente). Só o pendente sem agendamento força decidir antes de encerrar.
+  // Passo de dados AGENDADO continua travando: agendar só adia a decisão do
+  // destino (o lembrete aparece na data); encerrar/liberar esperam o destino
+  // resolvido (feito ou não se aplica). O resto do checklist segue normal.
   const pendentes = itens.filter(
     (i) =>
       i.id !== item.id &&
       i.status === 'pendente' &&
-      !i.lembreteEm &&
       (i.tipo === 'email' || i.tipo === 'dados_drive') &&
       plataformaDoItem(i, recursos, licencas) === plataforma
   );
@@ -198,7 +197,40 @@ export function bloqueioDoEncerramento(
   const nome = plataforma === 'microsoft' ? 'Microsoft 365' : 'Google Workspace';
   const oQue = pendentes.map((i) => (i.tipo === 'email' ? 'o destino da caixa de e-mail' : 'o destino dos arquivos')).join(' e ');
   const acao = item.tipo === 'liberar_licenca' ? 'liberar a licença' : 'encerrar a conta';
-  return `Antes de ${acao} do ${nome}, confirme ${oQue} no passo acima — depois do encerramento não dá mais para redirecionar nem transferir.`;
+  const explicacao = `Antes de ${acao} do ${nome}, confirme ${oQue} no passo acima — depois do encerramento não dá mais para redirecionar nem transferir.`;
+  const agendadoPara = pendentes
+    .map((i) => i.lembreteEm)
+    .filter((d): d is string => !!d)
+    .sort()[0];
+  return agendadoPara ? `${AGUARDANDO_DESTINO} (agendado para ${diaMes(agendadoPara)}). ${explicacao}` : explicacao;
+}
+
+export const AGUARDANDO_DESTINO = 'Aguardando o destino dos dados';
+
+/** "2026-12-20" → "20/12" */
+function diaMes(data: string): string {
+  const [, m, d] = data.slice(0, 10).split('-');
+  return d && m ? `${d}/${m}` : data;
+}
+
+/**
+ * Situação do desligamento enquanto algum encerramento de conta/licença espera
+ * o destino do e-mail/arquivos: o processo segue (equipamentos, recibo etc.),
+ * mas fica "aguardando o destino dos dados". Devolve a data agendada mais
+ * próxima (quando houver) ou null quando nada está esperando.
+ */
+export function aguardandoDestinoDados(
+  itens: Pick<ProcessoItem, 'id' | 'tipo' | 'titulo' | 'status' | 'recursoId' | 'licencaId' | 'lembreteEm'>[],
+  recursos: { id: string; nome?: string }[] = [],
+  licencas: Pick<SoftwareLicense, 'id' | 'nome'>[] = []
+): { agendadoPara?: string } | null {
+  const esperando = itens.some((i) => i.status === 'pendente' && bloqueioDoEncerramento(i, itens, recursos, licencas));
+  if (!esperando) return null;
+  const agendadoPara = itens
+    .filter((i) => i.status === 'pendente' && (i.tipo === 'email' || i.tipo === 'dados_drive') && i.lembreteEm)
+    .map((i) => i.lembreteEm as string)
+    .sort()[0];
+  return agendadoPara ? { agendadoPara } : {};
 }
 
 /** Compara nomes sem acento/caixa ("Fone de Ouvido" = "fone de ouvido") */
@@ -373,7 +405,7 @@ export function montarOffboarding(
   itens.push(
     item('tarefa', 'Bloquear acessos', {
       detalhe:
-        'Bloquear a entrada no Microsoft 365 e no Google Workspace (sem excluir contas nem liberar licenças ainda). O login do Nexus é bloqueado na conclusão, depois do recibo assinado.',
+        'Bloquear a entrada no painel de administração do Microsoft 365 e do Google Workspace (sem excluir contas nem liberar licenças ainda) e confirmar aqui: o Nexus não bloqueia sozinho. O login do Nexus é bloqueado na conclusão, depois do recibo assinado.',
     })
   );
 
