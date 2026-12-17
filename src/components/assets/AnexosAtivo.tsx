@@ -1,6 +1,6 @@
 import { confirmar } from '../ui/dialogo.tsx';
 import React, { useState } from 'react';
-import { ExternalLink, Trash2, Upload } from 'lucide-react';
+import { ExternalLink, Plus, Trash2, Upload, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import { Asset, CategoriaAnexoAtivo } from '../../types/index.ts';
 import { formatDate } from '../../utils/formatters.ts';
@@ -12,7 +12,6 @@ import {
   validarArquivo,
 } from '../../services/supabaseDb.ts';
 import { CLASSE_ARQUIVO } from '../comum/campos.ts';
-import { Vazio } from '../ui/Tela.tsx';
 
 export const ROTULO_CATEGORIA_ANEXO: Record<CategoriaAnexoAtivo, string> = {
   nota_fiscal: 'Nota fiscal',
@@ -32,6 +31,8 @@ export const AnexosAtivo: React.FC<{ asset: Asset; podeEditar: boolean }> = ({ a
   const [erro, setErro] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [chaveInput, setChaveInput] = useState(0);
+  // 17/12: o formulário fica recolhido atrás do botão, para a aba não abrir ocupada
+  const [mostrarForm, setMostrarForm] = useState(false);
   const anexos = asset.anexos || [];
 
   const escolher = (f: File | undefined) => {
@@ -49,6 +50,7 @@ export const AnexosAtivo: React.FC<{ asset: Asset; podeEditar: boolean }> = ({ a
     if (ok) {
       setArquivo(null);
       setChaveInput((k) => k + 1);
+      setMostrarForm(false);
     }
   };
 
@@ -68,10 +70,23 @@ export const AnexosAtivo: React.FC<{ asset: Asset; podeEditar: boolean }> = ({ a
 
   return (
     <section className="space-y-2">
-      <h3 className="secao-titulo">Anexos ({anexos.length})</h3>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="secao-titulo">Anexos ({anexos.length})</h3>
+        {podeEditar && (
+          <button
+            type="button"
+            aria-expanded={mostrarForm}
+            onClick={() => setMostrarForm((v) => !v)}
+            className="btn btn-sm btn-secundario"
+          >
+            {mostrarForm ? <X aria-hidden="true" /> : <Plus aria-hidden="true" />}
+            {mostrarForm ? 'Fechar' : 'Anexar arquivo'}
+          </button>
+        )}
+      </div>
 
       {anexos.length === 0 ? (
-        <Vazio>Nenhum arquivo anexado.</Vazio>
+        <p className="cartao px-4 py-3 texto-aux">Nenhum arquivo anexado.</p>
       ) : (
         <div className="cartao-tabela">
           <table className="tabela tabela-cartoes">
@@ -120,7 +135,7 @@ export const AnexosAtivo: React.FC<{ asset: Asset; podeEditar: boolean }> = ({ a
         </div>
       )}
 
-      {podeEditar && (
+      {podeEditar && mostrarForm && (
         <div className="cartao space-y-3 p-4">
           <h4 className="secao-titulo">Anexar arquivo</h4>
           <div className="grid grid-cols-1 items-end gap-3 md:grid-cols-[12rem_1fr_auto]">
