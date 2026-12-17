@@ -552,7 +552,10 @@ export const FichaPedido: React.FC<{ pedidoId: string; onClose: () => void }> = 
                   {ativosRecebidos.length > 0 ? (
                     <ul className="flex flex-wrap gap-2">
                       {ativosRecebidos.map((a) => {
-                        const entregar = ehTI && p.colaboradorDestinoId && a.status === 'disponivel' && !a.usoGeral && employees.find((e) => e.id === p.colaboradorDestinoId)?.status !== 'desligado';
+                        // Unidade no estoque de propósito não é entrega pendente: o selo só
+                        // aparece quando nenhuma unidade do pedido chegou à pessoa indicada
+                        const jaEntregue = ativosRecebidos.some((x) => x.custodianteId === p.colaboradorDestinoId);
+                        const entregar = ehTI && p.colaboradorDestinoId && !jaEntregue && a.status === 'disponivel' && !a.usoGeral && employees.find((e) => e.id === p.colaboradorDestinoId)?.status !== 'desligado';
                         return (
                           <li key={a.id}>
                             <button type="button" className="btn btn-sm btn-secundario" onClick={() => (ehTI ? abrirFicha({ tipo: 'ativo', id: a.id }) : undefined)} disabled={!ehTI}>
@@ -927,20 +930,27 @@ const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: (sucesso?: stri
         : proximasTagsDoTipo(existentes, faltam(i) * pecas.length, tipoEquip);
       existentes.push(...geradas.map((tag) => ({ tag, tipo: tipoEquip })));
       let n = 0;
+      // Revisão 04/12: sem marca/modelo no item, vale o da opção escolhida (ou da única opção) da cotação
+      const marca = i.marca || opcaoDoItem(p, i.id)?.marca || '';
+      const modelo = i.modelo || opcaoDoItem(p, i.id)?.modelo || '';
       return Array.from({ length: faltam(i) }, (_, k) =>
-        pecas.map((peca, j) => ({
-          chave: `${i.id}-${k}-${j}`,
-          itemId: i.id,
-          colaboradorId: k === 0 && j === 0 ? p.colaboradorDestinoId || '' : '',
-          categoria,
-          tipoEquipamento: peca ? peca.split(' ')[0] : tipoEquip,
-          tag: geradas[n++],
-          serial: '',
-          // Revisão 04/12: sem marca/modelo no item, vale o da opção escolhida (ou da única opção) da cotação
-          marca: i.marca || opcaoDoItem(p, i.id)?.marca || '',
-          modelo: i.modelo || opcaoDoItem(p, i.id)?.modelo || '',
-          nome: peca || i.descricao,
-        }))
+        pecas.map((peca, j) => {
+          const tipoUnidade = peca ? peca.split(' ')[0] : tipoEquip;
+          return {
+            chave: `${i.id}-${k}-${j}`,
+            itemId: i.id,
+            // Destino padrão previsível: a 1ª unidade vai para a pessoa do pedido, as demais para o estoque
+            colaboradorId: k === 0 && j === 0 ? p.colaboradorDestinoId || '' : '',
+            categoria,
+            tipoEquipamento: tipoUnidade,
+            tag: geradas[n++],
+            serial: '',
+            marca,
+            modelo,
+            // Nome já nasce "tipo marca modelo" (sem divergência nem clique em sugestão)
+            nome: marca.trim() && modelo.trim() ? descricaoSugerida(tipoUnidade, marca, modelo) : peca || i.descricao,
+          };
+        })
       ).flat();
     });
   });
@@ -1166,7 +1176,12 @@ const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: (sucesso?: stri
           {p.itens.map((i) => (
             <div key={i.id} className="grid grid-cols-1 items-end gap-2 sm:grid-cols-[minmax(0,1fr)_9rem_minmax(0,1.4fr)]">
               <span className="text-slate-700">
-                {i.descricao} <span className="texto-aux">faltam {faltam(i)} de {i.quantidade}</span>
+                {i.descricao}{' '}
+                <span className="texto-aux">
+                  {(i.quantidadeRecebida ?? 0) > 0 ? `${i.quantidadeRecebida} de ${i.quantidade} já recebido(s) · ` : ''}
+                  chegando agora {qtdEntrega[i.id] ?? 0} de {faltam(i)} que faltava(m)
+                  {faltam(i) - (qtdEntrega[i.id] ?? 0) > 0 ? ` · restam ${faltam(i) - (qtdEntrega[i.id] ?? 0)} depois desta entrega` : ' · completa o pedido'}
+                </span>
               </span>
               <span>
                 <label htmlFor={`rec-qtd-${i.id}`} className="texto-aux">Chegaram agora</label>
@@ -1330,12 +1345,16 @@ const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: (sucesso?: stri
                 </div>
                 <fieldset className="space-y-2">
                   <legend className="rotulo">Cada unidade</legend>
-                  {d.linhas.map((l) => {
+                  {p.colaboradorDestinoId && d.linhas.length > 1 && (
+                    <p className="ajuda">Destino padrão: a unidade 1 vai para a pessoa do pedido e as demais para o estoque. Troque abaixo se for diferente.</p>
+                  )}
+                  {d.linhas.map((l, idxUnidade) => {
                     const divergente = nomeDivergente(l.nome, l.marca, l.modelo);
                     const sugestao = sugestaoNome(l);
                     const obrigatoria = serieObrigatoria(l);
                     return (
                       <div key={l.chave} className={`space-y-2 rounded-lg border p-2 ${divergente ? 'border-amber-300 bg-amber-50' : 'border-slate-200'}`}>
+                        <p className="texto-aux font-semibold">Unidade {idxUnidade + 1} de {d.linhas.length}</p>
                         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-[8rem_10rem_8rem_9rem_minmax(0,1fr)] lg:items-end">
                           <div>
                             <label htmlFor={`rec-tag-${l.chave}`} className="texto-aux">Patrimônio</label>

@@ -218,7 +218,7 @@ const DEMO_MENSAGENS: Record<string, MensagemPedido[]> = {
 
 export const ComprasProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const app = useApp();
-  const { currentRole, currentUser, employees, assets, licenses, fornecedores } = app;
+  const { currentRole, currentUser, employees, assets, licenses, fornecedores, departments } = app;
   const { estoque, movimentarEstoque, recarregarRecursos, salvarItemEstoque } = useRecursos();
   const isTI = currentRole === 'ti_admin' || currentRole === 'ti_suporte';
   const isAdmin = currentRole === 'ti_admin';
@@ -706,7 +706,13 @@ export const ComprasProvider: React.FC<{ children: React.ReactNode }> = ({ child
                 marca: a.marca?.trim() || i.marca || 'A definir',
                 modelo: a.modelo?.trim() || i.modelo || 'A definir',
                 serialNumber: a.serial?.trim() || (i.categoriaAtivo === 'periferico' ? '' : `A-PREENCHER-${p.codigo}-${i.ordem}-${n + 1}`),
-                localizacaoFisica: d.localizacao || 'Estoque de T.I.',
+                // Entregue ao colaborador: o local é o setor dele (não o estoque)
+                localizacaoFisica: a.colaboradorId
+                  ? departments.find((dep) => dep.id === employees.find((e) => e.id === a.colaboradorId)?.setorId)?.nome ||
+                    employees.find((e) => e.id === a.colaboradorId)?.nome ||
+                    d.localizacao ||
+                    'Estoque de T.I.'
+                  : d.localizacao || 'Estoque de T.I.',
                 status: a.colaboradorId ? 'em_uso' : 'disponivel',
                 custodianteId: a.colaboradorId || undefined,
                 dataEntregaAtual: a.colaboradorId ? d.dataRecebimento || hoje() : undefined,
