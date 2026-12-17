@@ -6,6 +6,7 @@
  * Sem Supabase (modo demonstração) as funções não fazem nada.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { lerTudo } from './lerTudo.ts';
 import { supabase } from './supabase.ts';
 import { DbError } from './supabaseDb.ts';
 import type {
@@ -69,7 +70,7 @@ const deOrcamento = (r: Linha): Orcamento => ({
 
 export async function fetchOrcamentosDb(): Promise<Orcamento[] | null> {
   if (!supabase) return null;
-  const data = await ler(bd().from('orcamentos').select('*').order('ano', { ascending: false }));
+  const data = await ler(lerTudo(() => bd().from('orcamentos').select('*').order('ano', { ascending: false }).order('id')));
   return data ? (data as Linha[]).map(deOrcamento) : null;
 }
 
@@ -215,10 +216,10 @@ const dePedido = (r: Linha, itens: ItemPedido[], cotacoes: CotacaoPedido[], even
 export async function fetchPedidosDb(): Promise<PedidoCompra[] | null> {
   if (!supabase) return null;
   const [p, i, c, e] = await Promise.all([
-    ler(bd().from('pedidos_compra').select('*').order('criado_em', { ascending: false })),
-    ler(bd().from('pedido_itens').select('*')),
-    ler(bd().from('pedido_cotacoes').select('*').order('criado_em')),
-    ler(bd().from('pedido_eventos').select('*')),
+    ler(lerTudo(() => bd().from('pedidos_compra').select('*').order('criado_em', { ascending: false }).order('id'))),
+    ler(lerTudo(() => bd().from('pedido_itens').select('*').order('id'))),
+    ler(lerTudo(() => bd().from('pedido_cotacoes').select('*').order('criado_em').order('id'))),
+    ler(lerTudo(() => bd().from('pedido_eventos').select('*').order('id'))),
   ]);
   if (!p) return null;
   const itens = ((i || []) as Linha[]).map((r) => ({ pedido: String(r.pedido_id), v: deItem(r) }));
@@ -551,7 +552,7 @@ export async function receberPedidoDb(id: string, d: DadosRecebimento) {
 // -----------------------------------------------------------------------------
 export async function fetchMensagensPedidoDb(pedidoId: string): Promise<MensagemPedido[] | null> {
   if (!supabase) return null;
-  const data = await ler(bd().from('pedido_mensagens').select('*').eq('pedido_id', pedidoId).order('criado_em'));
+  const data = await ler(lerTudo(() => bd().from('pedido_mensagens').select('*').eq('pedido_id', pedidoId).order('criado_em').order('id')));
   if (!data) return null;
   return (data as Linha[]).map((r) => ({
     id: String(r.id),

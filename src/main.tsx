@@ -1,5 +1,7 @@
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
+import { ErrorBoundary } from './components/comum/ErrorBoundary.tsx';
+import { ouvirErrosGlobais } from './utils/registrarErro.ts';
 import './index.css';
 import { traduzirValidacaoNativa } from './utils/validacaoPt.ts';
 import { acompanharSistema, aplicarTema, lerTema } from './utils/tema.ts';
@@ -24,4 +26,10 @@ window.addEventListener('vite:preloadError', (e) => {
   window.location.reload();
 });
 
-createRoot(document.getElementById('root')!).render(<App />);
+// 17/12: erro de tela não vira tela branca; todo erro passa por registrarErro
+ouvirErrosGlobais();
+createRoot(document.getElementById('root')!).render(
+  <ErrorBoundary area="global" telaCheia>
+    <App />
+  </ErrorBoundary>
+);
