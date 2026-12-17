@@ -51,6 +51,14 @@ export interface FiscalData {
   dataAquisicao: string;
   dataGarantia: string;
   suporteContato?: string;
+  /** 17/12 (planilha ONKOS): série da NF, emissão (aaaa-mm-dd), CNPJ do emitente, IPI em R$ */
+  serieNF?: string;
+  dataEmissaoNF?: string;
+  cnpjFornecedor?: string;
+  /** Pode chegar como texto da importação ("691.18"); ler com numeroFiscal() */
+  ipi?: number | string;
+  /** Id do PDF da nota no Google Drive (importação); o arquivo próprio fica nos anexos */
+  arquivoNFDrive?: string;
 }
 
 /** Fase 8: arquivo ligado ao ativo (NF, orçamento, OS, laudo, foto, evidência de baixa) */

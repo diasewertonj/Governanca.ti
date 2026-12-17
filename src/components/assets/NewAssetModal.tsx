@@ -18,8 +18,12 @@ import { TIPOS_ARQUIVO_ACEITOS, validarArquivo } from '../../services/supabaseDb
 import { isoLocal } from '../../utils/formatters.ts';
 import { erroDuplicadoAtivo, padraoValido, proximaTag, tagsPeloPadrao } from '../../utils/patrimonio.ts';
 import { MASCARAS, aplicarMascara, soDigitos } from '../../utils/mascaras.ts';
+import { erroCnpjFornecedor, linkNotaDrive, numeroFiscal } from '../../utils/ativoFiscal.ts';
 import {
   CHAVE,
+  CHAVE_CONSERVACAO,
+  CHAVE_PATRIMONIO_ANTIGO,
+  ESTADOS_CONSERVACAO,
   CPU_FABRICANTES,
   CPU_LINHAS,
   DICA_CPU_MODELO,
@@ -99,7 +103,7 @@ const ABAS_ATIVO: [AbaAtivo, string][] = [
 /** Duplicar: mantém o que é do lote e limpa o que é único de cada aparelho */
 function copiaDoLote(a: Asset): Partial<Asset> {
   const cf = { ...(a.customFields || {}) };
-  for (const k of [CHAVE.serviceTag, CHAVE.imei, CHAVE.mac, CHAVE.nomeMaquina]) delete cf[k];
+  for (const k of [CHAVE.serviceTag, CHAVE.imei, CHAVE.mac, CHAVE.nomeMaquina, CHAVE_PATRIMONIO_ANTIGO]) delete cf[k];
   return {
     nome: a.nome,
     categoria: a.categoria,
@@ -256,6 +260,14 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
   const [garantiaManual, setDataGarantia] = useState<string | null>(fiscalAtual?.dataGarantia ?? (ativo ? '' : null));
   const dataGarantia = garantiaManual ?? garantiaSugerida(dataAquisicao);
   const [suporteContato, setSuporteContato] = useState(fiscalAtual?.suporteContato ?? '');
+  // 17/12: dados da nota vindos da planilha da ONKOS
+  const [serieNF, setSerieNF] = useState(fiscalAtual?.serieNF ?? '');
+  const [dataEmissaoNF, setDataEmissaoNF] = useState((fiscalAtual?.dataEmissaoNF ?? '').slice(0, 10));
+  const [cnpjFornecedor, setCnpjFornecedor] = useState(() => aplicarMascara('cnpj', fiscalAtual?.cnpjFornecedor ?? ''));
+  const [ipi, setIpi] = useState<number | undefined>(numeroFiscal(fiscalAtual?.ipi));
+  const linkNfDrive = linkNotaDrive(fiscalAtual?.arquivoNFDrive);
+  const [conservacao, setConservacao] = useState(cfOrigem[CHAVE_CONSERVACAO] ?? '');
+  const [patrimonioAntigo, setPatrimonioAntigo] = useState(cfOrigem[CHAVE_PATRIMONIO_ANTIGO] ?? '');
 
   // Segurança e SO: sugerido pela categoria, tipo e marca (Apple → macOS, servidor → Windows Server,
   // celular → Android/iOS) enquanto a pessoa não escolher outro
@@ -351,7 +363,8 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
   // Aviso ao fechar com alterações não salvas
   const valores = JSON.stringify([tag, nome, categoria, marca, modelo, serialNumber, serviceTag, nomeMaquina, imei, mac, espec,
     localizacaoFisica, localId, setorId, custodianteId, usoGeral, unidadeId, guardado, tecnicos, numeroNF, chaveNfe, valorCompra, fornecedorId, fornecedor, dataAquisicao,
-    dataGarantia, suporteContato, sistemaOperacional, bitlockerKey, customFields, observacoes]);
+    dataGarantia, suporteContato, sistemaOperacional, bitlockerKey, customFields, observacoes,
+    serieNF, dataEmissaoNF, cnpjFornecedor, ipi, conservacao, patrimonioAntigo]);
   const [valoresIniciais] = useState(valores);
   const itensPendentes =
     valores !== valoresIniciais || notaFiscal
@@ -378,6 +391,9 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
       else delete cf[chave];
     };
     por(CHAVE.serviceTag, serviceTag);
+    por(CHAVE_CONSERVACAO, conservacao);
+    // Em lote, cada unidade tem a sua etiqueta antiga: não replica
+    por(CHAVE_PATRIMONIO_ANTIGO, emLote ? '' : patrimonioAntigo);
     por(CHAVE.nomeMaquina, comNomeMaquina ? nomeMaquina : '');
     // IMEI: só os dígitos quando a máscara entendeu; texto diferente fica como foi digitado
     if (temImei) por(CHAVE.imei, MASCARAS.imei.aceita.test(imei) ? soDigitos(imei) : imei);
@@ -406,10 +422,14 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
     // Em lote, o número de série vem de cada linha e o kit dá nome às peças
     if ((modoLote !== 'kit' && !nome.trim()) || !tag.trim() || (comNomeMaquina && !nomeMaquina.trim()) || !marca.trim() || (!emLote && !semSerieObrig && !serialNumber.trim())) faltas.push('ident');
     if (usoGeral && !localizacaoFisica.trim()) faltas.push('custodia');
+    const erroCnpj = erroCnpjFornecedor(cnpjFornecedor, fiscalAtual?.cnpjFornecedor);
+    if (erroCnpj) faltas.push('fiscal');
     if (faltas.length) {
       setAbasComErro(faltas);
       setAba(faltas[0]);
-      return setErroSalvar('Preencha os campos obrigatórios (*) das etapas marcadas.');
+      return setErroSalvar(
+        erroCnpj && faltas.length === 1 ? `CNPJ do fornecedor: ${erroCnpj}` : 'Preencha os campos obrigatórios (*) das etapas marcadas.'
+      );
     }
     if (emLote) {
       if (custodianteId) {
@@ -464,6 +484,10 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
       dataAquisicao,
       dataGarantia,
       suporteContato: suporteContato.trim(),
+      serieNF: serieNF.trim() || undefined,
+      dataEmissaoNF: dataEmissaoNF || undefined,
+      cnpjFornecedor: cnpjFornecedor.trim() || undefined,
+      ipi,
     };
 
     // 07/12: campos do uso geral só vão ao banco quando usados (antes da migration as colunas não existem)
@@ -812,6 +836,22 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
                     <input id="ativo-serie" type="text" value={serialNumber} onChange={(e) => setSerialNumber(e.target.value)} placeholder={semSerieObrig ? 'A tag de patrimônio já identifica' : 'Ex.: CN084920M12'} className="campo font-mono" />
                   </div>
                 )}
+                {/* 17/12: estado de conservação e patrimônio antigo (vieram da planilha da ONKOS) */}
+                <div>
+                  <label htmlFor="ativo-conservacao" className="rotulo">Estado de conservação</label>
+                  <select id="ativo-conservacao" value={conservacao} onChange={(e) => setConservacao(e.target.value)} className="campo">
+                    <option value="">Não informado</option>
+                    {comAtual([...ESTADOS_CONSERVACAO], conservacao).map((e) => (
+                      <option key={e} value={e}>{e}</option>
+                    ))}
+                  </select>
+                </div>
+                {!emLote && (
+                  <div>
+                    <label htmlFor="ativo-patrimonio-antigo" className="rotulo">Patrimônio antigo</label>
+                    <input id="ativo-patrimonio-antigo" type="text" value={patrimonioAntigo} onChange={(e) => setPatrimonioAntigo(e.target.value)} placeholder="Número da etiqueta anterior, se houver" className="campo font-mono" />
+                  </div>
+                )}
                 {!ativo && (
                   <div>
                     <label htmlFor="ativo-qtd" className="rotulo">{modoLote === 'kit' ? 'Quantidade de kits' : 'Quantidade (cada unidade ganha uma tag)'}</label>
@@ -1158,6 +1198,19 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
                 <div>
                   <label htmlFor="ativo-nf" className="rotulo"><IconeDado rotulo="Número da nota fiscal (NF-e)" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Número da nota fiscal (NF-e)</label>
                   <input id="ativo-nf" type="text" value={numeroNF} onChange={(e) => setNumeroNF(e.target.value)} placeholder="Ex.: 004821" className="campo" />
+                  {linkNfDrive && (
+                    <p className="ajuda">
+                      <a href={linkNfDrive} target="_blank" rel="noopener noreferrer" className="link">Ver nota fiscal</a> (Google Drive)
+                    </p>
+                  )}
+                </div>
+                <div>
+                  <label htmlFor="ativo-nf-serie" className="rotulo">Série da NF</label>
+                  <input id="ativo-nf-serie" type="text" value={serieNF} onChange={(e) => setSerieNF(e.target.value)} placeholder="Ex.: 1" className="campo" />
+                </div>
+                <div>
+                  <label htmlFor="ativo-nf-emissao" className="rotulo">Data de emissão da NF</label>
+                  <input id="ativo-nf-emissao" type="date" value={dataEmissaoNF} onChange={(e) => setDataEmissaoNF(e.target.value)} className="campo" />
                 </div>
                 <div>
                   <label htmlFor="ativo-valor" className="rotulo"><IconeDado rotulo="Valor de compra" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Valor de compra</label>
@@ -1185,6 +1238,14 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
                       Registro antigo: "{fornecedor}" (texto). Escolha o fornecedor do cadastro para vincular.
                     </p>
                   )}
+                </div>
+                <div>
+                  <label htmlFor="ativo-cnpj-fornecedor" className="rotulo">CNPJ do fornecedor (emitente da NF)</label>
+                  <CampoMascara id="ativo-cnpj-fornecedor" tipo="cnpj" value={cnpjFornecedor} onChange={setCnpjFornecedor} />
+                </div>
+                <div>
+                  <label htmlFor="ativo-ipi" className="rotulo">IPI</label>
+                  <CampoMoeda id="ativo-ipi" valor={ipi} onMudar={setIpi} />
                 </div>
                 <div>
                   <label htmlFor="ativo-aquisicao" className="rotulo"><IconeDado rotulo="Data de aquisição" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Data de aquisição</label>

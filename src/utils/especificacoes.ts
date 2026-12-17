@@ -127,6 +127,13 @@ export const temNomeMaquina = (categoria: string, tipo = '', nome = '') =>
 /** Chaves que o formulário estruturado cuida (não aparecem de novo como campo personalizado) */
 export const CHAVES_ESTRUTURADAS = new Set(Object.values(CHAVE));
 
+/** 17/12 (planilha ONKOS): campos próprios gravados em customFields com o nome da coluna */
+export const CHAVE_CONSERVACAO = 'Estado de conservação';
+export const CHAVE_PATRIMONIO_ANTIGO = 'Patrimônio antigo';
+export const ESTADOS_CONSERVACAO = ['Novo', 'Bom', 'Regular', 'Ruim'] as const;
+/** Não aparecem soltos no resumo das especificações (têm lugar próprio na ficha) */
+const CHAVES_COM_LUGAR = new Set([CHAVE_CONSERVACAO, CHAVE_PATRIMONIO_ANTIGO]);
+
 /** Rótulos das chaves conhecidas (as outras usam o rótulo do campo personalizado ou a própria chave) */
 export const ROTULO_CHAVE: Record<string, string> = {
   tipoEquipamento: 'Tipo',
@@ -254,7 +261,7 @@ export function resumoEspecificacoes(cf: Record<string, string> = {}, definicoes
   const disco = textoDisco(e) || cf[CHAVE.armazenamento];
   if (disco) itens.push({ rotulo: 'Armazenamento', valor: disco });
   for (const [k, v] of Object.entries(cf)) {
-    if (!v || (CHAVES_ESTRUTURADAS.has(k) && !['serviceTag', 'imei', 'macAddress'].includes(k))) continue;
+    if (!v || CHAVES_COM_LUGAR.has(k) || (CHAVES_ESTRUTURADAS.has(k) && !['serviceTag', 'imei', 'macAddress'].includes(k))) continue;
     itens.push({ rotulo: rotuloDaChave(k, definicoes), valor: valorCampo(k, v) });
   }
   return itens;
