@@ -3,7 +3,15 @@ import { HistoricoProcessos, type FiltroSituacaoProcesso, type FiltroTipoProcess
 import { Busca, CabecalhoTela } from '../ui/Tela.tsx';
 import { useApp } from '../../context/AppContext.tsx';
 import { formatDate, isoLocal, rotuloPrioridade } from '../../utils/formatters.ts';
-import { assentosLivres, descricaoAdmissao, licencaDaConta, normalizarNome, sugestoesLicencasAdmissao } from '../../utils/admissao.ts';
+import {
+  assentosLivres,
+  descricaoAdmissao,
+  licencaDaConta,
+  licencasSemConta,
+  normalizarNome,
+  sugestoesLicencasAdmissao,
+  ultimoDiaPadrao,
+} from '../../utils/admissao.ts';
 import { licencaAtiva } from '../../utils/licencas.ts';
 import { brl, fonteCustoLicenca } from '../../utils/financeiro.ts';
 import { SoftwareFormModal } from '../assets/SoftwareFormModal.tsx';
@@ -102,18 +110,31 @@ export const RhProcessesView: React.FC = () => {
       .map((x) => x.trim())
       .filter(Boolean);
   const catalogoAtivo = catalogo.filter((c) => c.ativo).sort((a, b) => a.ordem - b.ordem);
-  const marcado = (c: CatalogoItem) => kitEscolha[c.id] ?? c.sugeridoOnboarding;
-  const alternar = (c: CatalogoItem) => setKitEscolha((p) => ({ ...p, [c.id]: !marcado(c) }));
   const itensKit = catalogoAtivo.filter((c) => c.tipo === 'equipamento' || c.tipo === 'acessorio');
   const itensAcesso = catalogoAtivo.filter((c) => c.tipo === 'conta');
-  const onbPerifericos = itensKit.filter(marcado).map((c) => c.nome);
   const todasLicencas = [...licenses, ...licencasNovas.filter((n) => !licenses.some((l) => l.id === n.id))];
-  const sugestoesLicencas = sugestoesLicencasAdmissao(todasLicencas);
+  // Conta marcada já ocupa o assento da licença correspondente (quando inequívoca)
+  const licencaDaContaMarcada = (nomeConta: string) => licencaDaConta(nomeConta, todasLicencas.filter(licencaAtiva));
+  const marcado = (c: CatalogoItem) => {
+    if (kitEscolha[c.id] !== undefined) return kitEscolha[c.id];
+    if (!c.sugeridoOnboarding) return false;
+    // Conta cuja licença está lotada não nasce marcada: geraria passo travado
+    // ("sem assento livre") sem ninguém ter pedido. Marcar continua possível.
+    const lic = c.tipo === 'conta' ? licencaDaContaMarcada(c.nome) : undefined;
+    return !(lic && assentosLivres(lic) === 0);
+  };
+  const alternar = (c: CatalogoItem) => setKitEscolha((p) => ({ ...p, [c.id]: !marcado(c) }));
+  const onbPerifericos = itensKit.filter(marcado).map((c) => c.nome);
+  // Lista única: a licença que já é a da conta do catálogo não se repete como
+  // item separado; aqui ficam só as demais licenças com assento livre.
+  const sugestoesLicencas = licencasSemConta(
+    sugestoesLicencasAdmissao(todasLicencas),
+    itensAcesso.map((c) => c.nome),
+    todasLicencas.filter(licencaAtiva)
+  );
   const contasMarcadas = itensAcesso.filter(marcado).map((c) => c.nome);
   const licencasMarcadas = sugestoesLicencas.filter((l) => licencasEscolhidas[l.id]);
   const onbAcessos = [...contasMarcadas, ...licencasMarcadas.map((l) => l.nome).filter((n) => !contasMarcadas.includes(n))];
-  // Conta marcada já ocupa o assento da licença correspondente (quando inequívoca)
-  const licencaDaContaMarcada = (nomeConta: string) => licencaDaConta(nomeConta, todasLicencas.filter(licencaAtiva));
   const temPlanoDaConta = (nomeConta: string) =>
     todasLicencas.some((l) => licencaAtiva(l) && normalizarNome(l.nome).startsWith(`${normalizarNome(nomeConta)} `));
   const custoAssento = (l: SoftwareLicense): string => {
@@ -243,6 +264,9 @@ export const RhProcessesView: React.FC = () => {
         tipoComputador: onbTipoComputador.trim(),
         perifericos: onbPerifericos,
         acessosSoftwares: onbAcessos,
+        // Kit/contas escolhidos item a item: o checklist reflete os toggles,
+        // mesmo se tudo foi desmarcado (sem remontar os sugeridos)
+        selecaoDefinida: true,
         gruposEmail: separarLista(onbGruposEmail),
         observacoes: onbObservacoes,
       },
@@ -337,6 +361,13 @@ export const RhProcessesView: React.FC = () => {
                   onChange={(e) => {
                     setSelectedColabId(e.target.value);
                     const colab = employees.find((emp) => emp.id === e.target.value);
+                    // Último dia padrão nunca antes da admissão (admissão futura
+                    // fazia o formulário nascer com erro)
+                    if (colab?.dataAdmissao) {
+                      setDataDesligamento((atual) =>
+                        atual < colab.dataAdmissao! ? ultimoDiaPadrao(colab.dataAdmissao, isoLocal(new Date())) : atual
+                      );
+                    }
                     // Sugerir o gestor como destinatário se existir; a própria pessoa nunca recebe
                     const novoId = e.target.value;
                     setDestinatarioEmailId((atual) => (colab?.gestorId && colab.gestorId !== novoId ? colab.gestorId : atual === novoId ? '' : atual));
@@ -377,6 +408,7 @@ export const RhProcessesView: React.FC = () => {
                   min={selectedColaborador?.dataAdmissao || undefined}
                   value={dataDesligamento}
                   onChange={(e) => setDataDesligamento(e.target.value)}
+                  onInput={(e) => setDataDesligamento((e.target as HTMLInputElement).value)}
                   className="campo w-full"
                 />
                 {selectedColaborador?.dataAdmissao && (
@@ -828,19 +860,24 @@ export const RhProcessesView: React.FC = () => {
                 </span>
               </div>
 
-            {/* Contas do catálogo: marcadas, já ocupam o assento da licença real correspondente */}
+            {/* Lista única de contas e licenças: a conta do catálogo já carrega a
+                licença real correspondente (marcar ocupa o assento); abaixo ficam
+                só as licenças que não são de nenhuma conta. */}
             <div>
-              <label className="rotulo">Contas e acessos</label>
+              <label className="rotulo">Contas e licenças</label>
+              <p className="texto-aux mb-2">
+                Marque o que a pessoa vai usar. Conta com licença cadastrada já ocupa o assento dela ao ser registrada no checklist.
+              </p>
               <div className="flex flex-wrap gap-2">
                 {itensAcesso.map((c) => {
                   const selected = marcado(c);
                   const lic = licencaDaContaMarcada(c.nome);
                   const detalhe = lic
                     ? assentosLivres(lic) > 0
-                      ? `ocupa 1 assento de ${lic.nome} (${assentosLivres(lic)} livre(s))`
-                      : `${lic.nome} sem assento livre`
+                      ? `inclui a licença ${lic.nome} · ${custoAssento(lic)} · ${assentosLivres(lic)} livre(s)`
+                      : `licença ${lic.nome} sem assento livre`
                     : temPlanoDaConta(c.nome)
-                      ? 'mais de um plano: escolha em Licenças abaixo'
+                      ? 'mais de um plano: escolha o plano abaixo'
                       : 'sem licença cadastrada';
                   return (
                     <button
@@ -865,12 +902,12 @@ export const RhProcessesView: React.FC = () => {
               </div>
             </div>
 
-            {/* Licenças cadastradas com assento livre: seleção estruturada (sem texto livre) */}
+            {/* Demais licenças com assento livre (as das contas acima não se repetem) */}
             <div>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <label className="rotulo flex items-center gap-2">
                   <KeyRound className="ico text-slate-600" aria-hidden="true" />
-                  Licenças disponíveis
+                  Outras licenças disponíveis
                 </label>
                 {sugereTI && (
                   <button type="button" onClick={() => setNovaLicenca(true)} className="btn btn-sm btn-secundario">
@@ -878,20 +915,15 @@ export const RhProcessesView: React.FC = () => {
                   </button>
                 )}
               </div>
-              <p className="texto-aux mb-2">
-                Marque as licenças que a pessoa vai usar: cada uma vira um passo no checklist e ocupa o assento ao ser registrada.
-                Licença da mesma plataforma de uma conta marcada entra no passo da conta, sem duplicar.
-              </p>
               {sugestoesLicencas.length === 0 ? (
                 <p className="texto-aux italic">
-                  Nenhuma licença cadastrada com assento livre.
+                  Nenhuma outra licença cadastrada com assento livre.
                   {sugereTI ? ' Cadastre em "Nova licença" ou peça para a T.I. liberar um assento.' : ' Peça para a T.I. cadastrar ou liberar um assento.'}
                 </p>
               ) : (
                 <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
                   {sugestoesLicencas.map((l) => {
                     const selected = !!licencasEscolhidas[l.id];
-                    const contaDaLicenca = contasMarcadas.find((nome) => licencaDaContaMarcada(nome)?.id === l.id);
                     return (
                       <button
                         key={l.id}
@@ -910,7 +942,6 @@ export const RhProcessesView: React.FC = () => {
                         </span>
                         <span className="texto-aux block">
                           {custoAssento(l)} · {assentosLivres(l)} livre(s) de {l.assentosTotais}
-                          {contaDaLicenca ? ` · já incluída na conta ${contaDaLicenca}` : ''}
                         </span>
                       </button>
                     );
@@ -966,6 +997,12 @@ export const RhProcessesView: React.FC = () => {
           onSalvo={(lic) => {
             setLicencasNovas((p) => [...p.filter((x) => x.id !== lic.id), lic]);
             setLicencasEscolhidas((p) => ({ ...p, [lic.id]: true }));
+            // Se a licença nova é a de uma conta do catálogo, ela some da lista
+            // separada e quem fica marcado é a conta (que ocupa o assento)
+            const conta = itensAcesso.find(
+              (c) => licencaDaConta(c.nome, [...todasLicencas.filter(licencaAtiva), lic])?.id === lic.id
+            );
+            if (conta) setKitEscolha((p) => ({ ...p, [conta.id]: true }));
           }}
         />
       )}

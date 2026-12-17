@@ -602,6 +602,9 @@ export interface OnboardingData {
   tipoComputador: string;
   perifericos: string[];
   acessosSoftwares: string[];
+  /** Formulário novo: kit/contas foram escolhidos item a item (mesmo que nenhum).
+   *  Sem esta marca, pedido antigo ganha os sugeridos do catálogo no checklist. */
+  selecaoDefinida?: boolean;
   gruposEmail?: string[]; // Fase 6: sugestão do RH, a TI confirma
   observacoes?: string;
 }

@@ -139,6 +139,22 @@ describe('montarOnboarding', () => {
     expect(grupo).toMatchObject({ titulo: 'comercial@empresa.test', identificador: 'comercial@empresa.test' });
   });
 
+  it('seleção definida com tudo desmarcado: checklist não remonta os sugeridos', () => {
+    const pedido = onb([], ['Licença TESTE Ciclo B', 'Licença TESTE Ciclo C']);
+    pedido.onboarding!.selecaoDefinida = true;
+    pedido.onboarding!.tipoComputador = 'precisa de dois monitores';
+    const itens = montarOnboarding(pedido, CATALOGO_PADRAO, [
+      { id: 'lic-b', nome: 'Licença TESTE Ciclo B' },
+      { id: 'lic-c', nome: 'Licença TESTE Ciclo C' },
+    ]);
+    expect(titulos(itens, 'conta')).toEqual([]);
+    expect(titulos(itens, 'equipamento')).toEqual([]);
+    expect(titulos(itens, 'acessorio')).toEqual([]);
+    expect(titulos(itens, 'licenca')).toEqual(['Licença TESTE Ciclo B', 'Licença TESTE Ciclo C']);
+    expect(itens.map((i) => i.tipo)).toContain('cadastro');
+    expect(itens.map((i) => i.tipo)).toContain('acesso_nexus');
+  });
+
   it('ignora itens inativos do catálogo e gera chaves únicas', () => {
     const cat = CATALOGO_PADRAO.map((c) => (c.nome === 'Slack' ? { ...c, ativo: false } : c));
     const itens = montarOnboarding(onb([], []), cat);

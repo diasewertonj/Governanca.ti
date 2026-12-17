@@ -271,9 +271,11 @@ export function montarOnboarding(
   const pedidosRh = [...(ob?.acessosSoftwares || []), ...(ob?.perifericos || [])];
   const pedidosNorm = new Set(pedidosRh.map(normalizar));
   const atendidos = new Set<string>();
-  // Pedido feito pelo formulário novo (itens do catálogo): vale exatamente o que
-  // o RH marcou. Pedido antigo (nomes livres): entram os sugeridos do catálogo.
-  const rhUsouCatalogo = ativos.some((c) => pedidosNorm.has(normalizar(c.nome)));
+  // Pedido feito pelo formulário novo: vale exatamente o que foi marcado —
+  // inclusive nada (selecaoDefinida). Sem a marca, só dá para inferir pelo nome
+  // de algum item do catálogo no pedido; pedido antigo (nomes livres) ganha os
+  // sugeridos. Sem isso, desmarcar tudo remontava o kit sugerido inteiro.
+  const rhUsouCatalogo = ob?.selecaoDefinida === true || ativos.some((c) => pedidosNorm.has(normalizar(c.nome)));
 
   const itens: ProcessoItemRascunho[] = [
     item('cadastro', ob?.nomeColaborador || 'Novo colaborador', {
@@ -287,8 +289,11 @@ export function montarOnboarding(
       const pedido = pedidosNorm.has(normalizar(c.nome));
       if (pedido) atendidos.add(normalizar(c.nome));
       // Seção 9.2: o RH descreveu o computador ("precisa de dois monitores", "notebook 32 GB"):
-      // o equipamento sugerido entra mesmo que não tenha sido marcado no kit
-      const descreveuComputador = tipo === 'equipamento' && c.sugeridoOnboarding && !!ob?.tipoComputador?.trim();
+      // o equipamento sugerido entra mesmo que não tenha sido marcado no kit.
+      // No formulário novo (selecaoDefinida), quem manda é o toggle: observação
+      // preenchida não remonta equipamento desmarcado.
+      const descreveuComputador =
+        tipo === 'equipamento' && c.sugeridoOnboarding && ob?.selecaoDefinida !== true && !!ob?.tipoComputador?.trim();
       if (!pedido && !descreveuComputador && !(c.sugeridoOnboarding && !rhUsouCatalogo)) continue;
       itens.push(
         item(tipoItem, c.nome, {
