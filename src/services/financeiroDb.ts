@@ -5,6 +5,7 @@
  * (antes da migration as tabelas não existem). Sem Supabase, nada acontece.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { lerTudo } from './lerTudo.ts';
 import { supabase } from './supabase.ts';
 import { DbError } from './supabaseDb.ts';
 import type { FechamentoImobilizado, Rateio, Recebimento, StatusRecebimento, TipoRecebimento } from '../types/index.ts';
@@ -50,7 +51,7 @@ const paraRecebimento = (r: Linha): Recebimento => ({
 
 export async function listarRecebimentos(): Promise<Recebimento[] | null> {
   if (!supabase) return null;
-  const d = await ler(bd().from('recebimentos').select('*').order('criado_em', { ascending: false }));
+  const d = await ler(lerTudo(() => bd().from('recebimentos').select('*').order('criado_em', { ascending: false }).order('id')));
   return d ? (d as Linha[]).map(paraRecebimento) : null;
 }
 
@@ -90,7 +91,7 @@ const paraRateio = (r: Linha): Rateio => ({
 export async function listarRateios(): Promise<Rateio[] | null> {
   // Modo demonstração: sem rateios cadastrados (não é falha de carregamento)
   if (!supabase) return [];
-  const d = await ler(bd().from('rateios').select('*'));
+  const d = await ler(lerTudo(() => bd().from('rateios').select('*').order('id')));
   return d ? (d as Linha[]).map(paraRateio) : null;
 }
 
@@ -110,7 +111,7 @@ export async function salvarRateioDe(origemTipo: Rateio['origemTipo'], origemId:
 // Imobilizado ------------------------------------------------------------------
 export async function listarFechamentos(): Promise<FechamentoImobilizado[] | null> {
   if (!supabase) return null;
-  const d = await ler(bd().from('imobilizado_fechamentos').select('*').order('fechado_em', { ascending: false }));
+  const d = await ler(lerTudo(() => bd().from('imobilizado_fechamentos').select('*').order('fechado_em', { ascending: false }).order('id')));
   return d
     ? (d as Linha[]).map((r) => ({
         id: String(r.id),

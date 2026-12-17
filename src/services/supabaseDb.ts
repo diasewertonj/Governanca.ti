@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from './supabase.ts';
 import { isoLocal } from '../utils/formatters.ts';
+import { lerTudo } from './lerTudo.ts';
 import type { Json, Tables, TablesInsert } from '../types/database.types.ts';
 import {
   AnexoAtivo,
@@ -469,7 +470,8 @@ const linhaTermo = (tm: ResponsibilityTerm): TablesInsert<'termos_responsabilida
 // ---------------------------------------------------------------------------
 export async function fetchDepartmentsFromDb(): Promise<Department[] | null> {
   if (!supabase) return null;
-  const { data, error } = await supabase.from('departamentos').select('*').order('nome');
+  const sb = supabase;
+  const { data, error } = await lerTudo(() => sb.from('departamentos').select('*').order('nome').order('id'));
   if (error) {
     console.error('Erro ao buscar departamentos do Supabase:', error);
     return null;
@@ -502,7 +504,8 @@ export async function deleteDepartmentDb(id: string) {
 // ---------------------------------------------------------------------------
 export async function fetchEmployeesFromDb(): Promise<Employee[] | null> {
   if (!supabase) return null;
-  const { data, error } = await supabase.from('colaboradores').select('*').order('nome');
+  const sb = supabase;
+  const { data, error } = await lerTudo(() => sb.from('colaboradores').select('*').order('nome').order('id'));
   if (error) {
     console.error('Erro ao buscar colaboradores do Supabase:', error);
     return null;
@@ -545,23 +548,23 @@ export async function fetchAssetsFromDb(): Promise<Asset[] | null> {
   if (!supabase) return null;
   // A função do banco entrega tudo à T.I.; ao RH e ao colaborador, sem custo, nota e fornecedor
   // (colaborador: só os que estão com ele). Antes da migration, lê a tabela direto.
-  let { data, error } = await supabase.rpc('ativos_visiveis');
+  const sb = supabase;
+  let { data, error } = await lerTudo(() => sb.rpc('ativos_visiveis').order('tag').order('id'));
   if (error && /ativos_visiveis|PGRST202/i.test(`${error.code} ${error.message}`)) {
-    ({ data, error } = await supabase.from('ativos').select('*').order('tag'));
+    ({ data, error } = await lerTudo(() => sb.from('ativos').select('*').order('tag').order('id')));
   }
   if (error) {
     console.error('Erro ao buscar ativos do Supabase:', error);
     return null;
   }
 
-  const { data: custodyData, error: custodyError } = await supabase
-    .from('historico_custodia')
-    .select('*')
-    .order('data_entrega', { ascending: true });
+  const { data: custodyData, error: custodyError } = await lerTudo(() =>
+    sb.from('historico_custodia').select('*').order('data_entrega', { ascending: true }).order('id')
+  );
   if (custodyError) console.error('Erro ao buscar histórico de custódia:', custodyError);
 
   // Chaves BitLocker ficam em ativos_segredos (só TI enxerga; para os demais a RLS devolve vazio)
-  const { data: segredosData } = await supabase.from('ativos_segredos').select('ativo_id, bitlocker_key');
+  const { data: segredosData } = await lerTudo(() => sb.from('ativos_segredos').select('ativo_id, bitlocker_key').order('ativo_id'));
   const bitlockerByAssetId: Record<string, string> = {};
   (segredosData || []).forEach((s) => {
     if (s.bitlocker_key) bitlockerByAssetId[s.ativo_id] = s.bitlocker_key;
@@ -570,9 +573,9 @@ export async function fetchAssetsFromDb(): Promise<Asset[] | null> {
   // Fase 8: anexos, manutenções e baixas (só TI; para os demais a RLS devolve vazio, e
   // antes da migration as tabelas não existem: o erro é ignorado e as listas ficam vazias)
   const [{ data: anexosData }, { data: manutencoesData }, { data: baixasData }] = await Promise.all([
-    supabase.from('ativo_anexos').select('*').order('criado_em'),
-    supabase.from('manutencoes').select('*').order('aberta_em'),
-    supabase.from('ativo_baixas').select('*').order('criado_em'),
+    lerTudo(() => sb.from('ativo_anexos').select('*').order('criado_em').order('id')),
+    lerTudo(() => sb.from('manutencoes').select('*').order('aberta_em').order('id')),
+    lerTudo(() => sb.from('ativo_baixas').select('*').order('criado_em').order('id')),
   ]);
   const anexosPorAtivo: Record<string, AnexoAtivo[]> = {};
   (anexosData || []).forEach((l) => {
@@ -895,17 +898,18 @@ export async function fetchLicensesFromDb(): Promise<SoftwareLicense[] | null> {
   if (!supabase) return null;
   // A função do banco entrega tudo à T.I.; ao RH e ao colaborador só nome, fabricante e fornecedor
   // (sem valores, pagamento ou cartão; colaborador só as dele). Antes da migration, lê a tabela direto.
-  let { data, error } = await supabase.rpc('licencas_visiveis');
+  const sb = supabase;
+  let { data, error } = await lerTudo(() => sb.rpc('licencas_visiveis').order('nome').order('id'));
   if (error && /licencas_visiveis|PGRST202/i.test(`${error.code} ${error.message}`)) {
     // Antes da migration: lê a tabela direto (depois dela, as colunas de pagamento só saem pela função)
-    ({ data, error } = await supabase.from('licencas_software').select('*').order('nome'));
+    ({ data, error } = await lerTudo(() => sb.from('licencas_software').select('*').order('nome').order('id')));
   }
   if (error) {
     console.error('Erro ao buscar licenças do Supabase:', error);
     return null;
   }
   // Chaves de contrato ficam em licencas_segredos (só TI)
-  const { data: segredosData } = await supabase.from('licencas_segredos').select('licenca_id, chave_contrato');
+  const { data: segredosData } = await lerTudo(() => sb.from('licencas_segredos').select('licenca_id, chave_contrato').order('licenca_id'));
   const chaveByLicId: Record<string, string> = {};
   (segredosData || []).forEach((s) => {
     if (s.chave_contrato) chaveByLicId[s.licenca_id] = s.chave_contrato;
@@ -945,10 +949,10 @@ export async function fetchLicensesFromDb(): Promise<SoftwareLicense[] | null> {
 /** Lote 1 (L4): histórico de assentos (a RLS entrega tudo à T.I. e só o próprio aos demais) */
 export async function fetchAtribuicoesLicencaFromDb(): Promise<AtribuicaoLicenca[] | null> {
   if (!supabase) return null;
-  const { data, error } = await supabase
-    .from('licenca_atribuicoes')
-    .select('*')
-    .order('inicio', { ascending: false, nullsFirst: false });
+  const sb = supabase;
+  const { data, error } = await lerTudo(() =>
+    sb.from('licenca_atribuicoes').select('*').order('inicio', { ascending: false, nullsFirst: false }).order('id')
+  );
   if (error) {
     if (!tabelaAusente(error)) console.error('Erro ao buscar histórico de assentos:', error);
     return null;
@@ -1112,7 +1116,8 @@ const fornecedorDeLinha = (l: Tables<'fornecedores'>): Fornecedor => ({
 
 export async function fetchFornecedoresFromDb(): Promise<Fornecedor[] | null> {
   if (!supabase) return null;
-  const { data, error } = await supabase.from('fornecedores').select('*').order('nome');
+  const sb = supabase;
+  const { data, error } = await lerTudo(() => sb.from('fornecedores').select('*').order('nome').order('id'));
   return error ? [] : (data || []).map(fornecedorDeLinha);
 }
 
@@ -1158,15 +1163,20 @@ const linhaContrato = (c: Contrato): TablesInsert<'contratos'> => ({
 
 export async function fetchContratosFromDb(): Promise<Contrato[] | null> {
   if (!supabase) return null;
+  const sb = supabase;
+  type ConsultaContratos = {
+    order(c: string, o?: { ascending: boolean }): ConsultaContratos;
+    range(de: number, ate: number): PromiseLike<{ data: Tables<'contratos'>[] | null; error: { code?: string; message: string } | null }>;
+  };
   const [contratosRes, { data: itensData }] = await Promise.all([
     // A função do banco entrega o pagamento só ao administrador (suporte recebe nulo)
-    supabase.rpc('contratos_visiveis' as never) as unknown as PromiseLike<{ data: Tables<'contratos'>[] | null; error: { code?: string; message: string } | null }>,
-    supabase.from('contrato_itens').select('contrato_id, ativo_id, licenca_id, quantidade_contratada'),
+    lerTudo(() => (sb.rpc('contratos_visiveis' as never) as unknown as ConsultaContratos).order('inicio', { ascending: false }).order('id')),
+    lerTudo(() => sb.from('contrato_itens').select('contrato_id, ativo_id, licenca_id, quantidade_contratada').order('id')),
   ]);
   let { data, error } = contratosRes;
   if (error && /contratos_visiveis|PGRST202/i.test(`${error.code} ${error.message}`)) {
     // Antes da migration: lê a tabela direto
-    ({ data, error } = await supabase.from('contratos').select('*').order('inicio', { ascending: false }));
+    ({ data, error } = await lerTudo(() => sb.from('contratos').select('*').order('inicio', { ascending: false }).order('id')));
   }
   if (error) return erroDeLeitura(error);
   const itensPorContrato: Record<string, ItemContrato[]> = {};
@@ -1301,7 +1311,8 @@ function secao17Fatura(f: Fatura): Record<string, unknown> {
 
 export async function fetchFaturasFromDb(): Promise<Fatura[] | null> {
   if (!supabase) return null;
-  const { data, error } = await supabase.from('faturas').select('*').order('competencia', { ascending: false });
+  const sb = supabase;
+  const { data, error } = await lerTudo(() => sb.from('faturas').select('*').order('competencia', { ascending: false }).order('id'));
   if (error) return erroDeLeitura(error);
   return (data || []).map((l) => ({
     id: l.id,
@@ -1361,7 +1372,8 @@ const linhaUnidade = (u: Unidade): TablesInsert<'unidades'> => ({
 
 export async function fetchUnidadesFromDb(): Promise<Unidade[] | null> {
   if (!supabase) return null;
-  const { data, error } = await supabase.from('unidades').select('*').order('nome');
+  const sb = supabase;
+  const { data, error } = await lerTudo(() => sb.from('unidades').select('*').order('nome').order('id'));
   if (error) return erroDeLeitura(error);
   return (data || []).map((l) => ({
     id: l.id,
@@ -1384,7 +1396,8 @@ export async function updateUnidadeDb(antes: Unidade, depois: Unidade) {
 
 export async function fetchAnexosContratoFromDb(): Promise<AnexoContrato[] | null> {
   if (!supabase) return null;
-  const { data, error } = await supabase.from('contrato_anexos').select('*').order('criado_em', { ascending: false });
+  const sb = supabase;
+  const { data, error } = await lerTudo(() => sb.from('contrato_anexos').select('*').order('criado_em', { ascending: false }).order('id'));
   if (error) return erroDeLeitura(error);
   return (data || []).map((l) => ({
     id: l.id,
@@ -1440,7 +1453,8 @@ const linhaLinha = (l: LinhaTelefonica): TablesInsert<'linhas_telefonicas'> => (
 
 export async function fetchLinhasFromDb(): Promise<LinhaTelefonica[] | null> {
   if (!supabase) return null;
-  const { data, error } = await supabase.from('linhas_telefonicas').select('*').order('numero');
+  const sb = supabase;
+  const { data, error } = await lerTudo(() => sb.from('linhas_telefonicas').select('*').order('numero').order('id'));
   if (error) return erroDeLeitura(error);
   return (data || []).map((l) => ({
     id: l.id,
@@ -1473,7 +1487,8 @@ export async function deleteLinhaDb(id: string) {
 
 export async function fetchAtribuicoesLinhaFromDb(): Promise<AtribuicaoLinha[] | null> {
   if (!supabase) return null;
-  const { data, error } = await supabase.from('linha_atribuicoes').select('*').order('inicio', { ascending: false });
+  const sb = supabase;
+  const { data, error } = await lerTudo(() => sb.from('linha_atribuicoes').select('*').order('inicio', { ascending: false }).order('id'));
   if (error) return erroDeLeitura(error);
   return (data || []).map((a) => ({
     id: a.id,
@@ -1500,7 +1515,8 @@ const linhaEstoque = (i: ItemEstoque): TablesInsert<'estoque_itens'> => ({
 
 export async function fetchEstoqueFromDb(): Promise<ItemEstoque[] | null> {
   if (!supabase) return null;
-  const { data, error } = await supabase.from('estoque_itens').select('*').order('nome');
+  const sb = supabase;
+  const { data, error } = await lerTudo(() => sb.from('estoque_itens').select('*').order('nome').order('id'));
   if (error) return erroDeLeitura(error);
   return (data || []).map((l) => ({
     id: l.id,
@@ -1531,7 +1547,8 @@ export async function deleteItemEstoqueDb(id: string) {
 
 export async function fetchMovimentosEstoqueFromDb(): Promise<MovimentoEstoque[] | null> {
   if (!supabase) return null;
-  const { data, error } = await supabase.from('estoque_movimentos').select('*').order('criado_em', { ascending: false }).limit(2000);
+  const sb = supabase;
+  const { data, error } = await lerTudo(() => sb.from('estoque_movimentos').select('*').order('criado_em', { ascending: false }).order('id'));
   if (error) return erroDeLeitura(error);
   return (data || []).map((l) => ({
     id: l.id,
@@ -1645,9 +1662,11 @@ export async function fetchTicketsFromDb(): Promise<Ticket[] | null> {
   }
 
   const maisAntigo = data && data.length > 0 ? data[data.length - 1].data_criacao : null;
-  let consultaMsgs = supabase.from('chamado_mensagens').select('*').order('data_envio', { ascending: true });
-  if (maisAntigo) consultaMsgs = consultaMsgs.gte('data_envio', maisAntigo);
-  const { data: msgsData, error: msgsError } = await consultaMsgs;
+  const sb = supabase;
+  const { data: msgsData, error: msgsError } = await lerTudo(() => {
+    const q = sb.from('chamado_mensagens').select('*');
+    return (maisAntigo ? q.gte('data_envio', maisAntigo) : q).order('data_envio', { ascending: true }).order('id');
+  });
   if (msgsError) console.error('Erro ao buscar mensagens dos chamados:', msgsError);
 
   const messagesByTicketId: Record<string, TicketMessage[]> = {};
@@ -1729,11 +1748,15 @@ function camposAtendimento(t: Tables<'chamados'>): Partial<Ticket> {
 /** Fase 10 C1: mudanças de situação de todos os chamados visíveis (pausas do prazo) */
 export async function fetchEventosStatusDb(): Promise<Record<string, EventoChamado[]>> {
   if (!supabase) return {};
-  const { data, error } = await supabase
-    .from('chamado_eventos')
-    .select('*')
-    .in('tipo', ['status', 'reaberto', 'resolvido', 'cancelado'])
-    .order('criado_em', { ascending: true });
+  const sb = supabase;
+  const { data, error } = await lerTudo(() =>
+    sb
+      .from('chamado_eventos')
+      .select('*')
+      .in('tipo', ['status', 'reaberto', 'resolvido', 'cancelado'])
+      .order('criado_em', { ascending: true })
+      .order('id')
+  );
   if (error || !data) return {};
   const porChamado: Record<string, EventoChamado[]> = {};
   for (const e of data) {
@@ -1803,11 +1826,10 @@ export async function fetchChamadoDb(chamadoId: string): Promise<Partial<Ticket>
 
 export async function fetchEventosChamadoDb(chamadoId: string): Promise<EventoChamado[]> {
   if (!supabase) return [];
-  const { data, error } = await supabase
-    .from('chamado_eventos')
-    .select('*')
-    .eq('chamado_id', chamadoId)
-    .order('criado_em', { ascending: true });
+  const sb = supabase;
+  const { data, error } = await lerTudo(() =>
+    sb.from('chamado_eventos').select('*').eq('chamado_id', chamadoId).order('criado_em', { ascending: true }).order('id')
+  );
   if (error || !data) return [];
   return data.map((e) => ({
     id: e.id,
@@ -1843,7 +1865,8 @@ export async function insertTicketMessageDb(chamadoId: string, msg: TicketMessag
 // ---------------------------------------------------------------------------
 export async function fetchTermsFromDb(): Promise<ResponsibilityTerm[] | null> {
   if (!supabase) return null;
-  const { data, error } = await supabase.from('termos_responsabilidade').select('*').order('data_emissao', { ascending: false });
+  const sb = supabase;
+  const { data, error } = await lerTudo(() => sb.from('termos_responsabilidade').select('*').order('data_emissao', { ascending: false }).order('id'));
   if (error) {
     console.error('Erro ao buscar termos do Supabase:', error);
     return null;
@@ -2187,7 +2210,8 @@ export async function anonimizarColaboradorDb(colaboradorId: string) {
 // ---------------------------------------------------------------------------
 export async function fetchCatalogoFromDb(): Promise<CatalogoItem[] | null> {
   if (!supabase) return null;
-  const { data, error } = await supabase.from('catalogo_itens').select('*').order('tipo').order('ordem');
+  const sb = supabase;
+  const { data, error } = await lerTudo(() => sb.from('catalogo_itens').select('*').order('tipo').order('ordem').order('id'));
   if (error) {
     console.error('Erro ao buscar catálogo:', error);
     return null;
@@ -2256,7 +2280,8 @@ const mapearItem = (i: {
 
 export async function fetchProcessoItensFromDb(): Promise<ProcessoItem[] | null> {
   if (!supabase) return null;
-  const { data, error } = await supabase.from('processo_itens').select('*').order('chamado_id').order('ordem');
+  const sb = supabase;
+  const { data, error } = await lerTudo(() => sb.from('processo_itens').select('*').order('chamado_id').order('ordem').order('id'));
   if (error) {
     console.error('Erro ao buscar checklists:', error);
     return null;
@@ -2354,7 +2379,8 @@ export async function concluirProcessoDb(chamadoId: string) {
 
 export async function fetchRecursosFromDb(): Promise<ColaboradorRecurso[] | null> {
   if (!supabase) return null;
-  const { data, error } = await supabase.from('colaborador_recursos').select('*').order('concedido_em');
+  const sb = supabase;
+  const { data, error } = await lerTudo(() => sb.from('colaborador_recursos').select('*').order('concedido_em').order('id'));
   if (error) {
     console.error('Erro ao buscar inventário de acessos:', error);
     return null;
@@ -2379,7 +2405,8 @@ export async function fetchRecursosFromDb(): Promise<ColaboradorRecurso[] | null
 
 export async function fetchLembretesFromDb(): Promise<Lembrete[] | null> {
   if (!supabase) return null;
-  const { data, error } = await supabase.from('lembretes').select('*').order('vence_em');
+  const sb = supabase;
+  const { data, error } = await lerTudo(() => sb.from('lembretes').select('*').order('vence_em').order('id'));
   if (error) {
     // RH e colaborador não têm acesso aos lembretes (são tarefas da TI)
     return [];

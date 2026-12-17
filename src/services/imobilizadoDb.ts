@@ -4,6 +4,7 @@
  * Gravação confere o erro e lança DbError. Sem Supabase (demonstração) as telas usam os dados de exemplo.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { lerTudo } from './lerTudo.ts';
 import { supabase } from './supabase.ts';
 import { DbError } from './supabaseDb.ts';
 import type {
@@ -133,7 +134,7 @@ export const linhaImobilizado = (i: Omit<Imobilizado, 'id' | 'criadoEm' | 'criad
 
 export async function listarImobilizadoDb(): Promise<Imobilizado[]> {
   if (!supabase) return [];
-  const data = (await checar(bd().from('imobilizados').select('*').order('tag'))) as Linha[] | null;
+  const data = (await checar(lerTudo(() => bd().from('imobilizados').select('*').order('tag').order('id')))) as Linha[] | null;
   return (data || []).map(deImobilizado);
 }
 
