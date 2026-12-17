@@ -50,7 +50,7 @@ if (simular) {
   // Memória e CPU: só de quem está online; se o agente não responder no prazo, o retrato segue sem esses valores
   const coletor = criarColetor((o) => mesh.enviar(o));
   // Ampliado (hardware, BitLocker, usuários, programas, atualizações, bateria): script leve a cada retrato, completo a cada 6 h
-  const comandos = criarColetorComandos((o) => mesh.enviar(o));
+  const comandos = criarColetorComandos((o) => mesh.enviar(o), { log });
   const memoria = criarMemoria();
   let coletando = false;
   const enviarRetrato = async (msg) => {

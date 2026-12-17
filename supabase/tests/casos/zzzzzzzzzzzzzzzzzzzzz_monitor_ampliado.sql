@@ -150,3 +150,15 @@ select harness.rodar('monitor_ampliado', 'MA10 conector antigo (sem "ampliado") 
     perform harness.espera($s$select 1 from public.monitor_dispositivos where node_id = 'node//ma10' and so = 'Windows 10' and ampliado_em is null and bitlocker_estado is null$s$, 1);
     perform harness.espera($s$select 1 from public.monitor_alertas where tipo in ('bitlocker', 'bateria')$s$, 0);
   end $x$$q$);
+
+select harness.rodar('monitor_ampliado', 'MA11 retrato sem "pendentes" não inventa 100000 atualizações e mantém o último valor lido', 'ok', null, null,
+  $q$do $x$ begin
+    perform harness.mon_cenario();
+    perform harness.mon_snap('node//ma11', '{"ampliado": {"hardware": {"tipo": "desktop"}}}');
+    perform harness.espera($s$select 1 from public.monitor_dispositivos where node_id = 'node//ma11' and atualizacoes_pendentes is null and ampliado_em is not null$s$, 1);
+    perform harness.mon_snap('node//ma11', '{"ampliado": {"atualizacoes": {"pendentes": 4}}}');
+    perform harness.mon_snap('node//ma11', '{"ampliado": {"hardware": {"tipo": "desktop"}}}');
+    perform harness.espera($s$select 1 from public.monitor_dispositivos where node_id = 'node//ma11' and atualizacoes_pendentes = 4$s$, 1);
+    perform harness.mon_snap('node//ma11', '{"ampliado": {"atualizacoes": {"pendentes": 0}}}');
+    perform harness.espera($s$select 1 from public.monitor_dispositivos where node_id = 'node//ma11' and atualizacoes_pendentes = 0$s$, 1);
+  end $x$$q$);

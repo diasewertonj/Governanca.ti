@@ -3,6 +3,7 @@ import type { ColaboradorRecurso, ProcessoItem, Ticket } from '../types/index.ts
 import {
   CATALOGO_PADRAO,
   SEM_TOMBO,
+  aguardandoDestinoDados,
   bloqueioDoEncerramento,
   etapaDoItem,
   itensDoTermo,
@@ -310,8 +311,49 @@ describe('bloqueioDoEncerramento', () => {
     // Licença sem plataforma conhecida não é travada
     const figma = base({ id: 'fig', tipo: 'liberar_licenca', titulo: 'Figma' });
     expect(bloqueioDoEncerramento(figma, [figma, caixa])).toBeNull();
-    // Passo de dados agendado não trava: agendar é adiar a decisão (continua pendente)
-    expect(bloqueioDoEncerramento(licenca, [licenca, { ...caixa, lembreteEm: '2026-12-17' }])).toBeNull();
+  });
+
+  it('destino agendado NÃO libera encerrar/liberar; resolvido libera', () => {
+    const licenca = base({ id: 'lic', tipo: 'liberar_licenca', titulo: 'Microsoft 365 Business Standard' });
+    const conta = base({ id: 'ct', tipo: 'encerrar_recurso', titulo: 'Microsoft 365' });
+    const caixa = base({ id: 'cx', tipo: 'email', titulo: 'Caixa de e-mail (Microsoft 365)', lembreteEm: '2026-12-20' });
+    const drive = base({ id: 'dr', tipo: 'dados_drive', titulo: 'Arquivos do OneDrive', lembreteEm: '2026-12-22' });
+    const msg = bloqueioDoEncerramento(licenca, [licenca, conta, caixa, drive]);
+    expect(msg).toContain('Aguardando o destino dos dados (agendado para 20/12)');
+    expect(msg).toContain('o destino da caixa de e-mail e o destino dos arquivos');
+    expect(bloqueioDoEncerramento(conta, [licenca, conta, caixa, drive])).toContain('encerrar a conta');
+    // Um resolvido e outro ainda agendado: continua esperando (data do que falta)
+    expect(bloqueioDoEncerramento(licenca, [licenca, { ...caixa, status: 'feito' }, drive])).toContain('agendado para 22/12');
+    // Ambos resolvidos: libera
+    expect(bloqueioDoEncerramento(licenca, [licenca, { ...caixa, status: 'feito' }, { ...drive, status: 'nao_se_aplica' }])).toBeNull();
+  });
+});
+
+describe('aguardandoDestinoDados', () => {
+  const base = (p: Partial<ProcessoItem>): ProcessoItem => ({
+    id: 'x',
+    chamadoId: 't',
+    tipo: 'tarefa',
+    titulo: '',
+    sugeridoPor: 'sistema',
+    status: 'pendente',
+    ordem: 1,
+    criadoEm: '',
+    ...p,
+  });
+  const licenca = base({ id: 'lic', tipo: 'liberar_licenca', titulo: 'Google Workspace Business Starter' });
+  const caixa = base({ id: 'cx', tipo: 'email', titulo: 'Caixa de e-mail (Google Workspace)' });
+  const equipamento = base({ id: 'eq', tipo: 'devolver_equipamento', titulo: 'Notebook' });
+
+  it('fica aguardando com a data agendada; o resto do checklist não interfere', () => {
+    expect(aguardandoDestinoDados([licenca, { ...caixa, lembreteEm: '2026-12-21' }, equipamento])).toEqual({ agendadoPara: '2026-12-21' });
+    expect(aguardandoDestinoDados([licenca, caixa])).toEqual({});
+  });
+
+  it('não aguarda quando o destino foi resolvido ou já não há o que encerrar', () => {
+    expect(aguardandoDestinoDados([licenca, { ...caixa, status: 'feito' }])).toBeNull();
+    expect(aguardandoDestinoDados([{ ...licenca, status: 'feito' }, caixa])).toBeNull();
+    expect(aguardandoDestinoDados([caixa, equipamento])).toBeNull();
   });
 });
 

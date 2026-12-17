@@ -13,6 +13,8 @@ import { baixaVigenteContabil, depreciacaoTi, linhaDoTempo } from '../../utils/i
 import { ROTULO_DESTINO_BAIXA, ROTULO_MOTIVO_BAIXA } from '../../utils/cicloVida.ts';
 import { baixarExcel, brl, paraExcelAbas } from '../../utils/financeiro.ts';
 import { formatDate, isoLocal } from '../../utils/formatters.ts';
+import { formatarCnpj } from '../../utils/mascaras.ts';
+import { linkNotaDrive, numeroFiscal } from '../../utils/ativoFiscal.ts';
 import { CabecalhoTela, Busca, Carregando, Vazio } from '../ui/Tela.tsx';
 import { DadoLinha, Janela } from '../ui/Janela.tsx';
 import { Numero } from '../gestao/pecas.tsx';
@@ -58,10 +60,12 @@ export const ContabilTiView: React.FC = () => {
       paraExcelAbas([
         {
           nome: 'Equipamentos de T.I.',
-          cabecalho: ['Tag', 'Descrição', 'Tipo', 'Setor', 'Fornecedor', 'Nota fiscal', 'Data da compra', 'Valor', 'Vida útil (anos)', '% ao ano', 'Depreciação acumulada', 'Valor contábil', 'Situação', 'Data da baixa', 'Motivo da baixa', 'Valor de venda'],
+          cabecalho: ['Tag', 'Descrição', 'Tipo', 'Setor', 'Fornecedor', 'CNPJ do fornecedor', 'Nota fiscal', 'Série', 'Emissão da NF', 'Data da compra', 'Valor', 'IPI', 'Vida útil (anos)', '% ao ano', 'Depreciação acumulada', 'Valor contábil', 'Situação', 'Data da baixa', 'Motivo da baixa', 'Valor de venda'],
           linhas: visiveis.map(({ a, g, d, b }) => [
-            a.tag, [a.nome, a.marca, a.modelo].filter(Boolean).join(' '), ROTULO_GRUPO_DEPRECIACAO[g], nomeSetor(a.setorId), a.fiscal.fornecedor, a.fiscal.numeroNF,
-            a.fiscal.dataAquisicao ? formatDate(a.fiscal.dataAquisicao) : '', a.fiscal.valorCompra || '', d.anos || '', d.anos ? Math.round(10000 / d.anos) / 100 : '',
+            a.tag, [a.nome, a.marca, a.modelo].filter(Boolean).join(' '), ROTULO_GRUPO_DEPRECIACAO[g], nomeSetor(a.setorId), a.fiscal.fornecedor,
+            a.fiscal.cnpjFornecedor ? formatarCnpj(a.fiscal.cnpjFornecedor) : '', a.fiscal.numeroNF, a.fiscal.serieNF || '',
+            a.fiscal.dataEmissaoNF ? formatDate(a.fiscal.dataEmissaoNF.slice(0, 10)) : '',
+            a.fiscal.dataAquisicao ? formatDate(a.fiscal.dataAquisicao) : '', a.fiscal.valorCompra || '', numeroFiscal(a.fiscal.ipi) ?? '', d.anos || '', d.anos ? Math.round(10000 / d.anos) / 100 : '',
             d.acumulada, d.valorAtual, ROTULO_SITUACAO[a.status], b ? formatDate(b.dataBaixa) : '', b ? ROTULO_MOTIVO_BAIXA[b.motivo] : '', b?.valorVenda,
           ]),
         },
@@ -194,7 +198,18 @@ const FichaContabilTi: React.FC<{
             <DadoLinha rotulo="Equipamento">{[a.marca, a.modelo].filter(Boolean).join(' ')}</DadoLinha>
             <DadoLinha rotulo="Setor">{nomeSetor}</DadoLinha>
             <DadoLinha rotulo="Fornecedor">{a.fiscal.fornecedor}</DadoLinha>
-            <DadoLinha rotulo="Nota fiscal">{a.fiscal.numeroNF}</DadoLinha>
+            {a.fiscal.cnpjFornecedor && <DadoLinha rotulo="CNPJ do fornecedor"><span className="font-mono">{formatarCnpj(a.fiscal.cnpjFornecedor)}</span></DadoLinha>}
+            <DadoLinha rotulo="Nota fiscal">
+              {a.fiscal.numeroNF}
+              {a.fiscal.serieNF ? ` · série ${a.fiscal.serieNF}` : ''}
+            </DadoLinha>
+            {a.fiscal.dataEmissaoNF && <DadoLinha rotulo="Emissão da NF">{formatDate(a.fiscal.dataEmissaoNF.slice(0, 10))}</DadoLinha>}
+            {numeroFiscal(a.fiscal.ipi) !== undefined && <DadoLinha rotulo="IPI">{brl(numeroFiscal(a.fiscal.ipi) as number)}</DadoLinha>}
+            {linkNotaDrive(a.fiscal.arquivoNFDrive) && (
+              <DadoLinha rotulo="Nota no Drive">
+                <a href={linkNotaDrive(a.fiscal.arquivoNFDrive) as string} target="_blank" rel="noopener noreferrer" className="link">Ver nota fiscal</a>
+              </DadoLinha>
+            )}
             <DadoLinha rotulo="Chave de acesso" largo><span className="font-mono text-xs break-all">{a.fiscal.chaveAcesso44}</span></DadoLinha>
             <DadoLinha rotulo="Data da compra">{a.fiscal.dataAquisicao ? formatDate(a.fiscal.dataAquisicao) : ''}</DadoLinha>
             <DadoLinha rotulo="Valor de compra">{a.fiscal.valorCompra ? brl(a.fiscal.valorCompra) : ''}</DadoLinha>

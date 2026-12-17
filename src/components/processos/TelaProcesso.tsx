@@ -11,6 +11,7 @@ import type { AguardandoMotivo, Ticket, TicketStatus } from '../../types/index.t
 import { formatDate, formatDateTime } from '../../utils/formatters.ts';
 import { chamadoEncerrado, rotuloSituacao } from '../../utils/atendimento.ts';
 import { situacaoSla } from '../../utils/sla.ts';
+import { AGUARDANDO_DESTINO, aguardandoDestinoDados } from '../../utils/processos.ts';
 import { useRegistrarPendencias } from '../../hooks/usePendencias.ts';
 import { ChecklistProcesso, TrilhaAuditoria } from './ChecklistProcesso.tsx';
 import { PedidoDesligamento } from '../servicedesk/PedidoDesligamento.tsx';
@@ -57,6 +58,7 @@ export const TelaProcesso: React.FC<{ chamadoId: string; onVoltar: () => void; e
     setSelectedEmployeeIdFor360,
     assets,
     licenses,
+    recursos,
     terms,
     settings,
   } = useApp();
@@ -108,6 +110,8 @@ export const TelaProcesso: React.FC<{ chamadoId: string; onVoltar: () => void; e
   const proximo = itens
     .filter((i) => i.status === 'pendente' && i.lembreteEm)
     .sort((a, b) => (a.lembreteEm || '').localeCompare(b.lembreteEm || ''))[0];
+  // Desligamento segue com o resto do checklist enquanto o destino do e-mail/arquivos não sai
+  const esperaDestino = !ehOnb ? aguardandoDestinoDados(itens, recursos, licenses) : null;
   const usaChecklistLegado = !ehOnb && itens.length === 0 && (ticket.offboarding?.checklist.length || 0) > 0;
   const tecnicos = employees.filter((e) => (e.role === 'ti_admin' || e.role === 'ti_suporte') && e.status !== 'desligado');
   const data = ehOnb ? ticket.onboarding?.dataAdmissao : ticket.offboarding?.dataDesligamento;
@@ -190,6 +194,16 @@ export const TelaProcesso: React.FC<{ chamadoId: string; onVoltar: () => void; e
           <p className="texto-aux inline-flex items-center gap-2">
             <CalendarClock className="ico-sm" aria-hidden="true" />
             Próximo agendado: {proximo.titulo} em <span className="num">{formatDate(proximo.lembreteEm)}</span>
+          </p>
+        )}
+        {esperaDestino && !encerrado && (
+          <p className="texto-aux">
+            <span className="selo selo-atencao">
+              <CalendarClock aria-hidden="true" />
+              {AGUARDANDO_DESTINO}
+              {esperaDestino.agendadoPara ? ` (agendado para ${formatDate(esperaDestino.agendadoPara)})` : ''}
+            </span>{' '}
+            Encerrar a conta e liberar a licença esperam essa decisão; o resto do checklist segue normal.
           </p>
         )}
         {isTI && !encerrado && (

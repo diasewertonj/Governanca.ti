@@ -5,7 +5,9 @@
  */
 import type { Asset, Contrato, Department, Employee, ItemEstoque, LinhaTelefonica, SoftwareLicense, VidaUtil } from '../types/index.ts';
 import { rotuloCategoria } from './categoriasAtivo.ts';
-import { CHAVE, resumoEspecificacoes } from './especificacoes.ts';
+import { CHAVE, CHAVE_CONSERVACAO, CHAVE_PATRIMONIO_ANTIGO, resumoEspecificacoes } from './especificacoes.ts';
+import { linkNotaDrive, numeroFiscal } from './ativoFiscal.ts';
+import { formatarCnpj } from './mascaras.ts';
 import { garantiaEfetiva } from './contratos.ts';
 import { fonteCustoLicenca } from './financeiro.ts';
 import { depreciacao, grupoDoAtivo, ROTULO_GRUPO_DEPRECIACAO } from './patrimonio.ts';
@@ -61,6 +63,8 @@ export const COLUNAS_EQUIPAMENTO: Coluna<Asset>[] = [
   { chave: 'marca', rotulo: 'Marca e modelo', nivel: 'basico', valor: (a) => [a.marca, a.modelo].filter(Boolean).join(' ') },
   { chave: 'serie', rotulo: 'Número de série', nivel: 'basico', valor: (a) => a.serialNumber },
   { chave: 'status', rotulo: 'Situação', nivel: 'basico', valor: (a) => rotuloSituacao(a) },
+  { chave: 'conservacao', rotulo: 'Estado de conservação', nivel: 'basico', valor: (a) => a.customFields?.[CHAVE_CONSERVACAO] || '' },
+  { chave: 'patrimonioAntigo', rotulo: 'Patrimônio antigo', nivel: 'completo', valor: (a) => a.customFields?.[CHAVE_PATRIMONIO_ANTIGO] || '' },
   // 07/12: uso geral (sala, rack, recepção) não fica com pessoa: sai "Uso geral · local"
   { chave: 'pessoa', rotulo: 'Com quem está', nivel: 'basico', valor: (a, c) => (a.usoGeral ? ['Uso geral', a.localizacaoFisica].filter(Boolean).join(' · ') : nomePessoa(c, a.custodianteId)) },
   { chave: 'area', rotulo: 'Setor', nivel: 'basico', valor: (a, c) => nomeArea(c, a.setorId) },
@@ -68,6 +72,11 @@ export const COLUNAS_EQUIPAMENTO: Coluna<Asset>[] = [
   { chave: 'valor', rotulo: 'Valor de compra (R$)', nivel: 'financeiro', financeira: true, valor: (a) => n(a.fiscal?.valorCompra) },
   { chave: 'fornecedor', rotulo: 'Fornecedor', nivel: 'financeiro', valor: (a) => a.fiscal?.fornecedor || '' },
   { chave: 'nf', rotulo: 'Nota fiscal', nivel: 'financeiro', valor: (a) => a.fiscal?.numeroNF || '' },
+  // 17/12 (planilha ONKOS): dados da nota
+  { chave: 'serieNf', rotulo: 'Série da NF', nivel: 'financeiro', valor: (a) => a.fiscal?.serieNF || '' },
+  { chave: 'emissaoNf', rotulo: 'Emissão da NF', nivel: 'financeiro', valor: (a) => dia(a.fiscal?.dataEmissaoNF) },
+  { chave: 'cnpjFornecedor', rotulo: 'CNPJ do fornecedor', nivel: 'financeiro', valor: (a) => (a.fiscal?.cnpjFornecedor ? formatarCnpj(a.fiscal.cnpjFornecedor) : '') },
+  { chave: 'ipi', rotulo: 'IPI (R$)', nivel: 'financeiro', financeira: true, valor: (a) => n(numeroFiscal(a.fiscal?.ipi)) },
   { chave: 'natureza', rotulo: 'CAPEX ou OPEX', nivel: 'financeiro', financeira: true, valor: (a, c) => naturezaDoAtivo(a, c.limite).toUpperCase() },
   { chave: 'grupo', rotulo: 'Grupo de depreciação', nivel: 'financeiro', valor: (a) => ROTULO_GRUPO_DEPRECIACAO[grupoDoAtivo(a)] },
   { chave: 'depAcum', rotulo: 'Depreciação acumulada (R$)', nivel: 'financeiro', financeira: true, valor: (a, c) => depreciacao(a, c.vida, c.agora).acumulada },
@@ -77,6 +86,7 @@ export const COLUNAS_EQUIPAMENTO: Coluna<Asset>[] = [
   { chave: 'so', rotulo: 'Sistema operacional', nivel: 'completo', valor: (a) => a.sistemaOperacional || '' },
   // 07/12: especificações do tipo (portas, PoE, IP, lumens, toner...) numa coluna só
   { chave: 'espec', rotulo: 'Especificações', nivel: 'completo', valor: (a) => resumoEspecificacoes(a.customFields).filter((e) => e.rotulo !== 'Tipo').map((e) => `${e.rotulo}: ${e.valor}`).join(' · ') },
+  { chave: 'linkNf', rotulo: 'Link da nota fiscal', nivel: 'completo', valor: (a) => linkNotaDrive(a.fiscal?.arquivoNFDrive) || '' },
   { chave: 'obs', rotulo: 'Observações', nivel: 'completo', valor: (a) => a.observacoes || '' },
 ];
 
