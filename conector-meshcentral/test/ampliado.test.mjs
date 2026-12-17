@@ -11,7 +11,9 @@ import {
   familiaSO,
   criarMemoria,
   criarColetorComandos,
+  interpretarRespostaComando,
   COMPLETO_MS,
+  SCRIPT_WINDOWS_LEVE,
   SCRIPT_WINDOWS_COMPLETO,
   SCRIPT_LINUX_COMPLETO,
 } from "../src/ampliado.mjs";
@@ -248,8 +250,97 @@ test("memória: completo na 1ª vez e a cada 6 h; programas só vão na rodada e
   assert.equal(mem.planos(disp)[0].completo, true);
 });
 
-test("coletor de comandos: envia runcommands, correlaciona a resposta e dá prazo", async () => {
+// Resposta real do agente MeshCentral 1.3.2 ao reply: true (formato capturado no servidor de teste)
+const respostaAgente = (responseid, result) => ({
+  action: "msg",
+  type: "runcommands",
+  result,
+  responseid,
+  nodeid: "node//abc",
+});
+const logMudo = () => {
+  const linhas = [];
+  return {
+    linhas,
+    info: (m) => linhas.push(`i ${m}`),
+    warn: (m) => linhas.push(`w ${m}`),
+  };
+};
+
+test("interpretarRespostaComando: saída do agente, recusa do servidor e mensagens alheias", () => {
+  assert.deepEqual(
+    interpretarRespostaComando(respostaAgente("nexus-run:1", "##up 10\n")),
+    {
+      tipo: "saida",
+      responseid: "nexus-run:1",
+      saida: "##up 10\n",
+      nodeid: "node//abc",
+    },
+  );
+  assert.deepEqual(
+    interpretarRespostaComando({
+      action: "runcommands",
+      responseid: "nexus-run:2",
+      result: "Agent not connected",
+    }),
+    { tipo: "recusa", responseid: "nexus-run:2", motivo: "Agent not connected" },
+  );
+  // o formato antigo suposto (action: runcommands com a saída) não é saída
+  assert.equal(
+    interpretarRespostaComando({
+      action: "runcommands",
+      responseid: "nexus-run:3",
+      result: "",
+    }).tipo,
+    "recusa",
+  );
+  assert.equal(interpretarRespostaComando({ action: "msg", type: "runcommands", responseid: "outro" }), null);
+  assert.equal(interpretarRespostaComando({ action: "msg", type: "cpuinfo", responseid: "nexus-run:9" }), null);
+  assert.equal(interpretarRespostaComando(null), null);
+});
+
+test("saída real do Linux (Debian) vira boot, fuso, atualizações e programas", () => {
+  const saida = [
+    "##up 32593.56",
+    "##tz Etc/UTC",
+    "##chassi ",
+    "##bateria ",
+    "##upd 0",
+    "##pkg\tadduser\t3.134\tDebian Adduser Developers <adduser@packages.debian.org>",
+    "##pkg\tbash\t5.2.15-2+b13\tMatthias Klose <doko@debian.org>",
+    "",
+  ].join("\n");
+  const agora = new Date("2026-12-17T12:00:00Z");
+  const r = mapearSaidaLinux(saida, agora);
+  assert.equal(r.hardware.ultimo_boot, new Date(agora.getTime() - 32593560).toISOString());
+  assert.equal(r.hardware.fuso, "Etc/UTC");
+  assert.equal(r.atualizacoes.pendentes, 0);
+  assert.equal(r.programas.length, 2);
+  assert.deepEqual(r.programas[1], { nome: "bash", versao: "5.2.15-2+b13", editor: "Matthias Klose <doko@debian.org>" });
+  assert.equal(r.usuarios, undefined); // sem sessão de login, nada de usuários
+});
+
+test("script do Windows: uma instrução completa por linha (o agente lê com -command -)", () => {
+  for (const script of [SCRIPT_WINDOWS_LEVE, SCRIPT_WINDOWS_COMPLETO]) {
+    const linhas = script.split("\r\n\r\n");
+    assert.ok(linhas.length > 10);
+    for (const l of linhas) {
+      assert.equal(l, l.trim());
+      assert.ok(l.length > 0);
+      assert.ok(!/^(else|elseif|catch|finally)\b/i.test(l), l);
+      // chaves, parênteses e colchetes fechados na própria linha (ignorando o que está entre aspas simples)
+      const sem = l.replace(/'[^']*'/g, "''");
+      for (const [a, f] of [["{", "}"], ["(", ")"], ["[", "]"]])
+        assert.equal(sem.split(a).length, sem.split(f).length, `${a}${f} em: ${l.slice(0, 80)}`);
+    }
+    assert.ok(linhas[0].includes("UTF8"));
+    assert.ok(linhas.at(-1).startsWith("Write-Output ('###NEXUS###'"));
+  }
+});
+
+test("coletor de comandos: envia runcommands e lê a resposta real do agente", async () => {
   const enviados = [];
+  const log = logMudo();
   let coletor;
   coletor = criarColetorComandos(
     (o) => {
@@ -257,25 +348,91 @@ test("coletor de comandos: envia runcommands, correlaciona a resposta e dá praz
       if (o.nodeids[0] === "n1")
         setTimeout(
           () =>
+            coletor.tratar(
+              respostaAgente(
+                o.responseid,
+                `Aviso qualquer\r\n###NEXUS###${JSON.stringify({ bateria: { saude_pct: 70 } })}\r\n`,
+              ),
+            ),
+          5,
+        );
+      if (o.nodeids[0] === "n3")
+        setTimeout(
+          () =>
             coletor.tratar({
               action: "runcommands",
               responseid: o.responseid,
-              result: `###NEXUS###${JSON.stringify({ bateria: { saude_pct: 70 } })}`,
+              result: "Access denied",
             }),
           5,
         );
     },
-    { prazoLeveMs: 60, prazoCompletoMs: 60 },
+    { prazoLeveMs: 60, prazoCompletoMs: 60, log },
   );
   assert.equal(coletor.tratar({ action: "outra" }), false);
   const r = await coletor.coletar([
-    { node_id: "n1", familia: "windows", completo: false },
-    { node_id: "n2", familia: "windows", completo: true },
+    { node_id: "n1", familia: "windows", completo: false, nome: "PC-01" },
+    { node_id: "n2", familia: "windows", completo: true, nome: "PC-02" },
+    { node_id: "n3", familia: "linux", completo: false, nome: "SRV" },
   ]);
   assert.deepEqual(Object.keys(r), ["n1"]);
   assert.equal(r.n1.dados.bateria.saude_pct, 70);
   assert.equal(enviados[0].type, 2);
   assert.equal(enviados[0].reply, true);
+  assert.equal(enviados[0].runAsUser, 0);
+  assert.equal(enviados[2].type, 3);
+  assert.notEqual(enviados[0].responseid, enviados[1].responseid);
+  const texto = log.linhas.join("\n");
+  assert.match(texto, /PC-02 \(completo\): sem resposta em 0 s/);
+  assert.match(texto, /SRV \(leve\): recusado pelo MeshCentral \(Access denied\)/);
+  assert.match(texto, /1 de 3 dispositivo\(s\) responderam/);
+});
+
+test("coletor de comandos: saída sem dados vai ao log sem o conteúdo", async () => {
+  const log = logMudo();
+  let coletor;
+  coletor = criarColetorComandos(
+    (o) => setTimeout(() => coletor.tratar(respostaAgente(o.responseid, "erro com C:\\Users\\ana\\segredo")), 1),
+    { prazoLeveMs: 60, log },
+  );
+  const r = await coletor.coletar([{ node_id: "n1", familia: "windows", completo: false, nome: "PC" }]);
+  assert.deepEqual(r, {});
+  const texto = log.linhas.join("\n");
+  assert.match(texto, /respondeu sem dados reconhecíveis \(\d+ caracteres\)/);
+  assert.doesNotMatch(texto, /segredo|ana/);
+});
+
+test("coletor de comandos: resposta atrasada entra na rodada seguinte e agente ocupado não recebe outro", async () => {
+  const enviados = [];
+  const log = logMudo();
+  let t = 0;
+  const coletor = criarColetorComandos((o) => enviados.push(o), {
+    prazoLeveMs: 20,
+    prazoCompletoMs: 20,
+    ocupadoMaxMs: 1000,
+    log,
+    agora: () => t,
+  });
+  const plano = { node_id: "n1", familia: "linux", completo: true, nome: "PC" };
+  assert.deepEqual(await coletor.coletar([plano]), {});
+  assert.equal(enviados.length, 1);
+  // ainda rodando no agente: não manda outro (o agente descartaria em silêncio)
+  assert.deepEqual(await coletor.coletar([plano]), {});
+  assert.equal(enviados.length, 1);
+  assert.match(log.linhas.join("\n"), /o anterior ainda está rodando/);
+  // a resposta chega depois do prazo: guardada para a próxima rodada
+  assert.equal(coletor.tratar(respostaAgente(enviados[0].responseid, "##up 100\n##pkg\tbash\t5\tX\n")), true);
+  const r = await coletor.coletar([plano]);
+  assert.equal(enviados.length, 1);
+  assert.equal(r.n1.completo, true);
+  assert.equal(r.n1.dados.programas[0].nome, "bash");
+  // sem resposta por muito tempo: desiste e pede de novo
+  await coletor.coletar([plano]);
+  assert.equal(enviados.length, 2);
+  t += 2000;
+  await coletor.coletar([plano]);
+  assert.equal(enviados.length, 3);
+  assert.match(log.linhas.join("\n"), /desisti e vou pedir de novo/);
 });
 
 test("lotes por tamanho respeitam o limite", () => {
