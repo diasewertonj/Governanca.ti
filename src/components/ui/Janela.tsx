@@ -14,6 +14,9 @@ import { IconeDado, iconeDoDado } from './iconesDado.ts';
 import { BotaoVoltar, Caminho, useNivelNavegacao } from './navegacao.tsx';
 import { useFocoJanela } from './foco.ts';
 
+/** Os 4 tamanhos padrão do sistema (17/12): p = cadastro rápido/motivo (lg),
+ *  m = formulário médio (4xl), g = formulário grande em etapas (6xl),
+ *  ficha = ficha 360 (7xl). Não criar largura avulsa por tela. */
 export type TamanhoJanela = 'p' | 'm' | 'g' | 'ficha';
 
 export const Janela: React.FC<{
