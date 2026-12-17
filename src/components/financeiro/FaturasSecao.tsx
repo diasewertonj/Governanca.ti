@@ -25,12 +25,12 @@ import {
 } from '../../utils/faturas.ts';
 import { CLASSE_ARQUIVO, CLASSE_CAMPO, CLASSE_ROTULO } from '../comum/campos.ts';
 import { nomeContrato } from '../../utils/contratos.ts';
-import { formaCobrancaDe, ROTULO_CATEGORIA, valorEfetivo } from '../../utils/financeiro.ts';
+import { buscaGasto, formaCobrancaDe, ROTULO_CATEGORIA, valorEfetivo } from '../../utils/financeiro.ts';
 import { confirmar } from '../ui/dialogo.tsx';
 import { CampoMoeda } from '../ui/Campos.tsx';
 import { Janela } from '../ui/Janela.tsx';
 import { MenuAcoes } from '../ui/MenuAcoes.tsx';
-import { Vazio } from '../ui/Tela.tsx';
+import { Busca, Vazio } from '../ui/Tela.tsx';
 
 interface FaturasSecaoProps {
   /** Licença OU contrato dono dos gastos. Sem alvo = tela Gastos e notas fiscais (todos, com filtros) */
@@ -94,6 +94,7 @@ export const FaturasSecao: React.FC<FaturasSecaoProps> = ({ alvo, periodicidade 
   // Nota de um gasto já lançado sem arquivo: janela própria, só sobe ao clicar em "Enviar"
   const [anexando, setAnexando] = useState<Fatura | null>(null);
   const [erro, setErro] = useState('');
+  const [busca, setBusca] = useState('');
   const { pedidos: pedidosCompra } = useCompras();
   const { linhas } = useRecursos();
 
@@ -132,6 +133,18 @@ export const FaturasSecao: React.FC<FaturasSecaoProps> = ({ alvo, periodicidade 
           : f.contratoId
             ? contratos.find((c) => c.id === f.contratoId)?.fornecedorId
             : licenses.find((l) => l.id === f.licencaId)?.fornecedorId);
+
+  // Busca dentro da ficha (licença/contrato): pedido, nota, fornecedor ou valor.
+  // Na tela Gastos e notas fiscais a busca já vem da tela (listaGlobal filtrada).
+  const listaExibida = listaGlobal
+    ? lista
+    : lista.filter((f) =>
+        buscaGasto(
+          busca,
+          [origem(f), fornecedores.find((x) => x.id === fornecedorDaFatura(f))?.nome, f.numeroDocumento, f.descricao, f.competencia.slice(0, 7)],
+          valorEfetivo(f)
+        )
+      );
 
   // Tudo leva ao item: a origem abre a ficha do contrato, do software, do pedido ou do equipamento
   const fichaDaOrigem = (f: Fatura): FichaAberta | undefined => {
@@ -184,7 +197,7 @@ export const FaturasSecao: React.FC<FaturasSecaoProps> = ({ alvo, periodicidade 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="secao-titulo inline-flex items-center gap-2">
           <Receipt className="ico-sm" aria-hidden="true" />
-          Gastos ({lista.length})
+          Gastos ({listaExibida.length}{busca.trim() && listaExibida.length !== lista.length ? ` de ${lista.length}` : ''})
         </h3>
         <div className="flex flex-wrap items-center gap-3">
           {alvo && (
@@ -209,8 +222,14 @@ export const FaturasSecao: React.FC<FaturasSecaoProps> = ({ alvo, periodicidade 
 
       {bloqueioLancamento && <p className="rounded-lg border border-slate-200 bg-slate-50 p-3 texto-aux">{bloqueioLancamento}</p>}
 
+      {!listaGlobal && lista.length > 0 && (
+        <Busca id="faturas-busca" valor={busca} onMudar={setBusca} placeholder="Buscar código do pedido, nota fiscal, fornecedor ou valor..." />
+      )}
+
       {lista.length === 0 ? (
         <Vazio>Nenhum gasto lançado.</Vazio>
+      ) : listaExibida.length === 0 ? (
+        <Vazio>Nenhum gasto encontrado para “{busca.trim()}”. Confira o código do pedido, o número da nota, o fornecedor ou o valor.</Vazio>
       ) : (
         <div className="cartao-tabela">
           <table className="tabela tabela-cartoes">
@@ -226,7 +245,7 @@ export const FaturasSecao: React.FC<FaturasSecaoProps> = ({ alvo, periodicidade 
               </tr>
             </thead>
             <tbody>
-              {lista.map((f) => {
+              {listaExibida.map((f) => {
                 const situacao = situacaoDoGasto(f, agora);
                 const comp = rotuloCompetencia(f.competencia);
                 const editavel = podeEditar(f);

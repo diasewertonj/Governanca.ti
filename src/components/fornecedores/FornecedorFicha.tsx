@@ -6,7 +6,7 @@ import type { Fatura, PeriodicidadeContrato } from '../../types/index.ts';
 import { formatCurrency, formatDate } from '../../utils/formatters.ts';
 import { ROTULO_TIPO_CONTRATO, nomeContrato, resumoVinculos, vinculosDoFornecedor } from '../../utils/contratos.ts';
 import { rotuloSituacao } from '../../utils/usoGeral.ts';
-import { ROTULO_FORMA_COBRANCA, despesasRecorrentes, formaCobrancaDe, valorDaFatura, valorEfetivo } from '../../utils/financeiro.ts';
+import { ROTULO_FORMA_COBRANCA, buscaGasto, despesasRecorrentes, formaCobrancaDe, valorDaFatura, valorEfetivo } from '../../utils/financeiro.ts';
 import { rotuloCompetencia } from '../../utils/faturas.ts';
 import { ROTULO_SITUACAO_GASTO, situacaoDoGasto } from '../../utils/custosTi.ts';
 import { BotaoArquivo, SELO_SITUACAO } from '../financeiro/FaturasSecao.tsx';
@@ -17,7 +17,7 @@ import { SoftwareFormModal } from '../assets/SoftwareFormModal.tsx';
 import { confirmar } from '../ui/dialogo.tsx';
 import { Dado, Janela } from '../ui/Janela.tsx';
 import { Abas, type ItemAba } from '../ui/Abas.tsx';
-import { Vazio } from '../ui/Tela.tsx';
+import { Busca, Vazio } from '../ui/Tela.tsx';
 import { CartaoInfo, GradeInfo } from '../ui/CartaoInfo.tsx';
 import { useCompras } from '../../context/ComprasContext.tsx';
 import { ROTULO_STATUS_PEDIDO, SELO_STATUS_PEDIDO } from '../../utils/compras.ts';
@@ -50,6 +50,7 @@ export const FornecedorFicha: React.FC<{ fornecedorId: string; onClose: () => vo
   const [novoSoftware, setNovoSoftware] = useState(false);
   const [mudandoSituacao, setMudandoSituacao] = useState(false);
   const [erro, setErro] = useState('');
+  const [buscaGastoFicha, setBuscaGastoFicha] = useState('');
 
   const fornecedor = fornecedores.find((f) => f.id === fornecedorId);
   // Fornecedor excluído (pelo cadastro): fecha a ficha
@@ -91,6 +92,10 @@ export const FornecedorFicha: React.FC<{ fornecedorId: string; onClose: () => vo
     }
     return seusSoftwares.find((l) => l.id === f.licencaId)?.nome || f.descricao || 'Gasto';
   };
+
+  const faturasExibidas = suasFaturas.filter((f) =>
+    buscaGasto(buscaGastoFicha, [origemFatura(f), fornecedor.nome, f.numeroDocumento, f.descricao, f.competencia.slice(0, 7)], valorEfetivo(f))
+  );
 
   const mudarSituacao = async () => {
     if (mudandoSituacao) return;
@@ -452,8 +457,13 @@ export const FornecedorFicha: React.FC<{ fornecedorId: string; onClose: () => vo
                 Realizado em {ano}: <span className="num font-semibold text-slate-900">{formatCurrency(suasFaturas.filter((f) => f.competencia.startsWith(String(ano)) && situacaoDoGasto(f, agora) === 'realizado').reduce((s, f) => s + valorEfetivo(f), 0))}</span>
               </span>
             </div>
+            {suasFaturas.length > 0 && (
+              <Busca id="fornecedor-gastos-busca" valor={buscaGastoFicha} onMudar={setBuscaGastoFicha} placeholder="Buscar código do pedido, nota fiscal, fornecedor ou valor..." />
+            )}
             {suasFaturas.length === 0 ? (
               <Vazio>Nenhum gasto lançado.</Vazio>
+            ) : faturasExibidas.length === 0 ? (
+              <Vazio>Nenhum gasto encontrado para “{buscaGastoFicha.trim()}”. Confira o código do pedido, o número da nota, o fornecedor ou o valor.</Vazio>
             ) : (
               <div className="cartao-tabela">
                 <table className="tabela tabela-cartoes">
@@ -467,7 +477,7 @@ export const FornecedorFicha: React.FC<{ fornecedorId: string; onClose: () => vo
                     </tr>
                   </thead>
                   <tbody>
-                    {suasFaturas.map((f) => {
+                    {faturasExibidas.map((f) => {
                       const situacao = situacaoDoGasto(f, agora);
                       return (
                         <tr key={f.id} className={situacao === 'cancelado' ? 'opacity-60' : ''}>

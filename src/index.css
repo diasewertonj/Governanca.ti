@@ -649,6 +649,12 @@
   .janela .cartao-tabela .tabela th {
     top: 0;
   }
+  /* Matriz (Despesas por mês): a rolagem horizontal é da própria caixa, então o
+     cabeçalho gruda no topo dela — sem o deslocamento da barra superior, que
+     empurrava os meses para entre a 1ª e a 2ª linha */
+  .cartao-tabela .tabela-matriz th {
+    top: 0;
+  }
   .tabela td {
     @apply align-middle;
     padding: var(--tabela-py) var(--tabela-px);

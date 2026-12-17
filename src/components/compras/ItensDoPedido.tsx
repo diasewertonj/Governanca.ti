@@ -518,9 +518,11 @@ export const ProdutoDoItem: React.FC<PropsProduto> = ({ pedido: p, item: i, n, s
                   title={fornecedores.find((f) => f.id === c.fornecedorId)?.nome || c.loja || undefined}
                   value={c.fornecedorId}
                   onChange={(e) => mudarOp(c.id, { fornecedorId: e.target.value })}
+                  aria-invalid={!c.fornecedorId && !(c.loja || '').trim() && !(c.link || '').trim() ? true : undefined}
+                  aria-describedby={!c.fornecedorId && !(c.loja || '').trim() && !(c.link || '').trim() ? id(`op-${n}-${k}-loja-erro`) : undefined}
                   className="campo campo-sm"
                 >
-                  <option value="">{c.loja ? `Loja: ${c.loja}` : 'Loja (do link)'}</option>
+                  <option value="">{c.loja ? `Loja: ${c.loja} (fora do cadastro)` : 'Escolha a loja/fornecedor'}</option>
                   {fornecedores.filter((f) => f.ativo || f.id === c.fornecedorId).map((f) => (
                     <option key={f.id} value={f.id}>
                       {f.nome}
@@ -534,6 +536,11 @@ export const ProdutoDoItem: React.FC<PropsProduto> = ({ pedido: p, item: i, n, s
               <CampoMoeda id={id(`op-${n}-${k}-preco`)} className="campo campo-sm" valor={c.valor || undefined} onMudar={(v) => mudarPreco(c, v)} />
             </div>
           </div>
+          {!c.fornecedorId && !(c.loja || '').trim() && !(c.link || '').trim() && (
+            <p id={id(`op-${n}-${k}-loja-erro`)} role="alert" className="erro">
+              Informe a loja, o fornecedor ou o link desta opção.
+            </p>
+          )}
           <div>
             <label htmlFor={id(`op-${n}-${k}-link`)} className="texto-aux">Link</label>
             <input
