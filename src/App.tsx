@@ -21,6 +21,7 @@ import { avisarAlteracaoProcesso, ouvirAlteracoesProcesso, processoDestaJanela }
 // Seção 19: esta aba é a janela própria de um processo (aberta pelo sistema)
 const JANELA_DO_PROCESSO = processoDestaJanela();
 import { Header } from './components/layout/Header.tsx';
+import { ErrorBoundary } from './components/comum/ErrorBoundary.tsx';
 import { Sidebar } from './components/layout/Sidebar.tsx';
 import { LoginView } from './components/auth/LoginView.tsx';
 import { DefinirSenhaView } from './components/auth/DefinirSenhaView.tsx';
@@ -326,6 +327,8 @@ function MainApp() {
         )}
 
         <main className="flex-1 min-w-0 p-3 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full overflow-x-clip">
+          {/* 17/12: erro numa tela fica só nela (menu e topo continuam); trocar de tela zera o erro */}
+          <ErrorBoundary key={currentView} area={`tela:${currentView}`} onVoltarInicio={() => navegar('dashboard')}>
           <Suspense fallback={<Carregando />}>
           {/* Seção 51: o processo abre numa janela por cima da tela atual (sem trocar de tela) */}
           {mostrarProcesso && (
@@ -387,6 +390,7 @@ function MainApp() {
           </>
           )}
           </Suspense>
+          </ErrorBoundary>
         </main>
       </div>
 

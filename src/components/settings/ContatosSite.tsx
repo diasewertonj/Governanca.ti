@@ -5,6 +5,7 @@
 import React, { useEffect, useState } from 'react';
 import { Building2, Check, Mail, Trash2 } from 'lucide-react';
 import { supabase } from '../../services/supabase.ts';
+import { lerTudo } from '../../services/lerTudo.ts';
 import { confirmar } from '../ui/dialogo.tsx';
 import { Vazio } from '../ui/Tela.tsx';
 
@@ -27,11 +28,9 @@ export const ContatosSite: React.FC<{ onConverter?: (c: ContatoSite) => void; ve
 
   useEffect(() => {
     if (!supabase) return;
+    const sb = supabase;
     let vivo = true;
-    supabase
-      .from('contatos_site')
-      .select('*')
-      .order('criado_em', { ascending: false })
+    void lerTudo(() => sb.from('contatos_site').select('*').order('criado_em', { ascending: false }).order('id'))
       .then(({ data, error }) => {
         if (!vivo) return;
         if (error) setErro(/contatos_site|PGRST205|42P01/i.test(`${error.code} ${error.message}`) ? 'Rode o SQL dos contatos do site para ver a lista.' : error.message);

@@ -4,6 +4,7 @@
  * Gravação confere o erro e lança DbError. Sem Supabase (demonstração) as telas usam os dados de exemplo.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { lerTudo } from './lerTudo.ts';
 import { supabase } from './supabase.ts';
 import { DbError } from './supabaseDb.ts';
 import type {
@@ -23,6 +24,7 @@ import type {
   TipoImobilizado,
 } from '../types/index.ts';
 import type { RegraTag } from '../utils/patrimonio.ts';
+import { numeroFiscal } from '../utils/ativoFiscal.ts';
 
 type Linha = Record<string, unknown>;
 const bd = () => supabase as unknown as SupabaseClient;
@@ -132,7 +134,7 @@ export const linhaImobilizado = (i: Omit<Imobilizado, 'id' | 'criadoEm' | 'criad
 
 export async function listarImobilizadoDb(): Promise<Imobilizado[]> {
   if (!supabase) return [];
-  const data = (await checar(bd().from('imobilizados').select('*').order('tag'))) as Linha[] | null;
+  const data = (await checar(lerTudo(() => bd().from('imobilizados').select('*').order('tag').order('id')))) as Linha[] | null;
   return (data || []).map(deImobilizado);
 }
 
@@ -200,6 +202,12 @@ export async function listarAtivosContabeisDb(): Promise<AtivoContabil[]> {
       fornecedor: String(f.fornecedor || ''),
       dataAquisicao: String(f.dataAquisicao || ''),
       dataGarantia: String(f.dataGarantia || ''),
+      // 17/12 (planilha ONKOS)
+      serieNF: txt(f.serieNF),
+      dataEmissaoNF: txt(f.dataEmissaoNF),
+      cnpjFornecedor: txt(f.cnpjFornecedor),
+      ipi: numeroFiscal(f.ipi),
+      arquivoNFDrive: txt(f.arquivoNFDrive),
     };
     const baixas = ((r.baixas || []) as Linha[]).map(
       (b): BaixaAtivo => ({

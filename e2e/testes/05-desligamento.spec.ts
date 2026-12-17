@@ -48,7 +48,10 @@ test('desligamento: devolução do equipamento e o login deixa de entrar', async
   await expect(diego.getByText('Primeiro acesso: troque a senha provisória')).toBeVisible();
   await antes.close();
 
-  // Bloqueio imediato primeiro; depois devolução do equipamento e destino das caixas
+  // Bloqueio imediato primeiro (feito no painel de cada plataforma e confirmado aqui);
+  // depois devolução do equipamento e destino das caixas
+  await expect(passo(pop, 'Bloquear acessos').getByRole('link', { name: 'Microsoft 365 admin' })).toBeVisible();
+  await expect(passo(pop, 'Bloquear acessos').getByRole('link', { name: 'Google Admin' })).toBeVisible();
   await passo(pop, 'Bloquear acessos').getByRole('button', { name: 'Feito' }).click();
   await expect(passo(pop, 'Bloquear acessos').getByRole('button', { name: 'Desfazer' })).toBeVisible();
   await passo(pop, 'Notebook Dell Latitude 5440').getByRole('button', { name: 'Devolvido em bom estado' }).click();

@@ -2,7 +2,8 @@ import { avisar, confirmarMovimento } from '../ui/dialogo.tsx';
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext.tsx';
 import { formatCurrency, formatDate, formatChaveNFe } from '../../utils/formatters.ts';
-import { CHAVE, ROTULO_CHAVE, SISTEMAS_OPERACIONAIS, resumoEspecificacoes } from '../../utils/especificacoes.ts';
+import { CHAVE, CHAVE_CONSERVACAO, CHAVE_PATRIMONIO_ANTIGO, ROTULO_CHAVE, SISTEMAS_OPERACIONAIS, resumoEspecificacoes } from '../../utils/especificacoes.ts';
+import { linkNotaDrive, numeroFiscal } from '../../utils/ativoFiscal.ts';
 import { avisoSegundoAtivo, classeDoAtivo, exigeTermo, temProcessoAberto } from '../../utils/inventario.ts';
 import { aplicarMascara } from '../../utils/mascaras.ts';
 import { CampoSugestoes } from '../ui/Campos.tsx';
@@ -350,6 +351,10 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
   // Seção 9.3: Service Tag e IMEI ficam em "Dados do equipamento"; o resto das especificações com rótulos legíveis
   const serviceTag = asset.customFields?.[CHAVE.serviceTag] || '';
   const nomeMaquina = asset.customFields?.[CHAVE.nomeMaquina] || '';
+  const conservacao = asset.customFields?.[CHAVE_CONSERVACAO] || '';
+  const patrimonioAntigo = asset.customFields?.[CHAVE_PATRIMONIO_ANTIGO] || '';
+  const linkNfDrive = linkNotaDrive(asset.fiscal?.arquivoNFDrive);
+  const ipi = numeroFiscal(asset.fiscal?.ipi);
   const imei = asset.customFields?.[CHAVE.imei] ? aplicarMascara('imei', asset.customFields[CHAVE.imei]) : '';
   const especificacoes = resumoEspecificacoes(asset.customFields, settings.camposPersonalizados).filter(
     (i) => i.rotulo !== ROTULO_CHAVE[CHAVE.serviceTag] && i.rotulo !== ROTULO_CHAVE[CHAVE.imei]
@@ -514,6 +519,12 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
               <Dado rotulo="Categoria">
                 <span className="capitalize">{asset.categoria}</span>
               </Dado>
+              {conservacao && <Dado rotulo="Estado de conservação">{conservacao}</Dado>}
+              {patrimonioAntigo && (
+                <Dado rotulo="Patrimônio antigo">
+                  <span className="font-mono break-all">{patrimonioAntigo}</span>
+                </Dado>
+              )}
             </dl>
           </section>
 
@@ -625,9 +636,29 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
               </span>
             </div>
             <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              {isTI && <Dado rotulo="Nota fiscal">Nº {asset.fiscal?.numeroNF || 'S/N'}</Dado>}
+              {isTI && (
+                <Dado rotulo="Nota fiscal">
+                  Nº {asset.fiscal?.numeroNF || 'S/N'}
+                  {asset.fiscal?.serieNF ? ` · série ${asset.fiscal.serieNF}` : ''}
+                  {linkNfDrive && (
+                    <>
+                      {' · '}
+                      <a href={linkNfDrive} target="_blank" rel="noopener noreferrer" className="link">
+                        Ver nota fiscal
+                      </a>
+                    </>
+                  )}
+                </Dado>
+              )}
               <Dado rotulo="Fornecedor">{nomeFornecedor || '—'}</Dado>
+              {isTI && asset.fiscal?.cnpjFornecedor && (
+                <Dado rotulo="CNPJ do fornecedor">
+                  <span className="font-mono">{aplicarMascara('cnpj', asset.fiscal.cnpjFornecedor)}</span>
+                </Dado>
+              )}
               <Dado rotulo="Data de compra">{formatDate(asset.fiscal?.dataAquisicao)}</Dado>
+              {isTI && asset.fiscal?.dataEmissaoNF && <Dado rotulo="Emissão da NF">{formatDate(asset.fiscal.dataEmissaoNF.slice(0, 10))}</Dado>}
+              {isTI && ipi !== undefined && <Dado rotulo="IPI">{formatCurrency(ipi)}</Dado>}
               {asset.fiscal?.suporteContato && <Dado rotulo="Suporte do fabricante">{asset.fiscal.suporteContato}</Dado>}
             </dl>
             {asset.fiscal?.chaveAcesso44 && (
