@@ -234,7 +234,12 @@ export function ampliadoDoSysinfo(node, sys) {
 // --- Scripts rodados no agente (runcommands) -------------------------------------------------------
 const MARCA = "###NEXUS###";
 
+// O agente roda o PowerShell com "-command -" e escreve o script na entrada padrão: cada linha é lida como
+// no console, e instruções que continuam na linha seguinte (blocos abertos, elseif/else/catch numa linha nova)
+// quebram ou ficam esperando. Por isso cada linha abaixo é uma instrução completa (test/ampliado.test.mjs confere)
+// e as linhas vão separadas por linha em branco. Saída em UTF-8 para acentos nos nomes de programas.
 const PS_LEVE = String.raw`
+[Console]::OutputEncoding=[Text.Encoding]::UTF8
 $ErrorActionPreference='SilentlyContinue'
 $o=@{hardware=@{};usuarios=@{};seguranca=@{};bateria=@{}}
 $os=Get-CimInstance Win32_OperatingSystem
@@ -243,28 +248,12 @@ if($os){$o.hardware.ultimo_boot=$os.LastBootUpTime.ToUniversalTime().ToString('o
 $o.hardware.fuso=(Get-TimeZone).Id
 if($cs -and $cs.UserName){$o.usuarios.atual=$cs.UserName}
 $bl=@()
-foreach($v in @(Get-BitLockerVolume)){
-  if($v.VolumeType -ne 'OperatingSystem' -and $v.VolumeType -ne 'Data'){continue}
-  $st='desligado'
-  if("$($v.ProtectionStatus)" -eq 'On' -or "$($v.ProtectionStatus)" -eq '1'){$st='protegido'}
-  elseif("$($v.VolumeStatus)" -notmatch 'Decrypted'){$st='suspenso'}
-  $bl+=@{unidade=$v.MountPoint;estado=$st;pct=[int]$v.EncryptionPercentage}
-}
+foreach($v in @(Get-BitLockerVolume)){if($v.VolumeType -ne 'OperatingSystem' -and $v.VolumeType -ne 'Data'){continue};$st='desligado';if("$($v.ProtectionStatus)" -eq 'On' -or "$($v.ProtectionStatus)" -eq '1'){$st='protegido'}elseif("$($v.VolumeStatus)" -notmatch 'Decrypted'){$st='suspenso'};$bl+=@{unidade=$v.MountPoint;estado=$st;pct=[int]$v.EncryptionPercentage}}
 $o.seguranca.bitlocker=$bl
 $av=@(Get-CimInstance -Namespace root\SecurityCenter2 -ClassName AntiVirusProduct)
-if($av.Count){
-  $a=$av|Where-Object{(($_.productState -shr 12) -band 0xF) -eq 1}|Select-Object -First 1
-  if(-not $a){$a=$av[0]}
-  $o.seguranca.antivirus=@{nome=$a.displayName;ativo=((($a.productState -shr 12) -band 0xF) -eq 1);atualizado=((($a.productState -shr 4) -band 0xF) -eq 0)}
-}
+if($av.Count){$a=$av|Where-Object{(($_.productState -shr 12) -band 0xF) -eq 1}|Select-Object -First 1;if(-not $a){$a=$av[0]};$o.seguranca.antivirus=@{nome=$a.displayName;ativo=((($a.productState -shr 12) -band 0xF) -eq 1);atualizado=((($a.productState -shr 4) -band 0xF) -eq 0)}}
 $b=Get-CimInstance Win32_Battery|Select-Object -First 1
-if($b){
-  $o.bateria.carga_pct=[int]$b.EstimatedChargeRemaining
-  $f=(Get-CimInstance -Namespace root\wmi -ClassName BatteryFullChargedCapacity|Select-Object -First 1).FullChargedCapacity
-  $d=(Get-CimInstance -Namespace root\wmi -ClassName BatteryStaticData|Select-Object -First 1).DesignedCapacity
-  if($f -gt 0 -and $d -gt 0){$o.bateria.saude_pct=[math]::Min(100,[math]::Round(100*$f/$d,1))}
-  $o.hardware.tem_bateria=$true
-}else{$o.hardware.tem_bateria=$false}
+if($b){$o.bateria.carga_pct=[int]$b.EstimatedChargeRemaining;$f=(Get-CimInstance -Namespace root\wmi -ClassName BatteryFullChargedCapacity|Select-Object -First 1).FullChargedCapacity;$d=(Get-CimInstance -Namespace root\wmi -ClassName BatteryStaticData|Select-Object -First 1).DesignedCapacity;if($f -gt 0 -and $d -gt 0){$o.bateria.saude_pct=[math]::Min(100,[math]::Round(100*$f/$d,1))};$o.hardware.tem_bateria=$true}else{$o.hardware.tem_bateria=$false}
 `;
 
 const PS_COMPLETO_EXTRA = String.raw`
@@ -275,26 +264,13 @@ if($bi){$o.hardware.bios=($bi.Manufacturer+' '+$bi.SMBIOSBIOSVersion).Trim();if(
 $bb=Get-CimInstance Win32_BaseBoard
 if($bb){$o.hardware.placa_mae=($bb.Manufacturer+' '+$bb.Product).Trim()}
 $o.hardware.video=@(Get-CimInstance Win32_VideoController|Where-Object{$_.Name}|ForEach-Object{$_.Name}|Select-Object -Unique)
-$o.hardware.monitores=@(Get-CimInstance -Namespace root\wmi -ClassName WmiMonitorID|ForEach-Object{
-  $n=-join ($_.UserFriendlyName|Where-Object{$_ -ne 0}|ForEach-Object{[char]$_})
-  $m=-join ($_.ManufacturerName|Where-Object{$_ -ne 0}|ForEach-Object{[char]$_})
-  (($m+' '+$n).Trim())}|Where-Object{$_})
+$o.hardware.monitores=@(Get-CimInstance -Namespace root\wmi -ClassName WmiMonitorID|ForEach-Object{$n=-join ($_.UserFriendlyName|Where-Object{$_ -ne 0}|ForEach-Object{[char]$_});$m=-join ($_.ManufacturerName|Where-Object{$_ -ne 0}|ForEach-Object{[char]$_});(($m+' '+$n).Trim())}|Where-Object{$_})
 $us=@()
-foreach($p in @(Get-CimInstance Win32_UserProfile|Where-Object{-not $_.Special -and $_.LastUseTime}|Sort-Object LastUseTime -Descending|Select-Object -First 6)){
-  try{$c=(New-Object Security.Principal.SecurityIdentifier($p.SID)).Translate([Security.Principal.NTAccount]).Value}catch{$c=$null}
-  if($c){$us+=@{conta=$c;em=$p.LastUseTime.ToUniversalTime().ToString('o')}}
-}
+foreach($p in @(Get-CimInstance Win32_UserProfile|Where-Object{-not $_.Special -and $_.LastUseTime}|Sort-Object LastUseTime -Descending|Select-Object -First 6)){try{$c=(New-Object Security.Principal.SecurityIdentifier($p.SID)).Translate([Security.Principal.NTAccount]).Value}catch{$c=$null};if($c){$us+=@{conta=$c;em=$p.LastUseTime.ToUniversalTime().ToString('o')}}}
 $o.usuarios.ultimos=$us
 $pend=$null;$ult=$null
-try{
-  $sess=New-Object -ComObject Microsoft.Update.Session
-  $se=$sess.CreateUpdateSearcher()
-  $pend=$se.Search('IsInstalled=0 and IsHidden=0').Updates.Count
-  $h=$se.QueryHistory(0,60)|Where-Object{$_.ResultCode -eq 2}|Sort-Object Date -Descending|Select-Object -First 1
-  if($h){$ult=$h.Date.ToUniversalTime().ToString('yyyy-MM-dd')}
-}catch{}
-try{$hf=Get-HotFix|Where-Object{$_.InstalledOn}|Sort-Object InstalledOn -Descending|Select-Object -First 1
-  if($hf){$d=$hf.InstalledOn.ToString('yyyy-MM-dd');if(-not $ult -or $d -gt $ult){$ult=$d}}}catch{}
+try{$sess=New-Object -ComObject Microsoft.Update.Session;$se=$sess.CreateUpdateSearcher();$pend=$se.Search('IsInstalled=0 and IsHidden=0').Updates.Count;$h=$se.QueryHistory(0,60)|Where-Object{$_.ResultCode -eq 2}|Sort-Object Date -Descending|Select-Object -First 1;if($h){$ult=$h.Date.ToUniversalTime().ToString('yyyy-MM-dd')}}catch{}
+try{$hf=Get-HotFix|Where-Object{$_.InstalledOn}|Sort-Object InstalledOn -Descending|Select-Object -First 1;if($hf){$d=$hf.InstalledOn.ToString('yyyy-MM-dd');if(-not $ult -or $d -gt $ult){$ult=$d}}}catch{}
 $o.atualizacoes=@{pendentes=$pend;ultima_instalada=$ult}
 $o.programas=@('HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*','HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*')|ForEach-Object{Get-ItemProperty $_}|Where-Object{$_.DisplayName -and -not $_.SystemComponent -and -not $_.ParentKeyName}|ForEach-Object{@{nome=$_.DisplayName;versao=$_.DisplayVersion;editor=$_.Publisher;instalado_em=$_.InstallDate}}
 `;
@@ -303,8 +279,18 @@ const PS_FIM = String.raw`
 Write-Output ('${MARCA}'+($o|ConvertTo-Json -Depth 6 -Compress))
 `;
 
-export const SCRIPT_WINDOWS_LEVE = PS_LEVE + PS_FIM;
-export const SCRIPT_WINDOWS_COMPLETO = PS_LEVE + PS_COMPLETO_EXTRA + PS_FIM;
+/** Uma instrução por linha, separadas por linha em branco (o "-command -" executa cada uma ao ler) */
+const linhaALinha = (s) =>
+  s
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .join("\r\n\r\n");
+
+export const SCRIPT_WINDOWS_LEVE = linhaALinha(PS_LEVE + PS_FIM);
+export const SCRIPT_WINDOWS_COMPLETO = linhaALinha(
+  PS_LEVE + PS_COMPLETO_EXTRA + PS_FIM,
+);
 
 const SH_LEVE = String.raw`
 echo "##up $(cut -d' ' -f1 /proc/uptime 2>/dev/null)"
@@ -508,51 +494,111 @@ export function juntarAmpliado(...fontes) {
 }
 
 // --- Coletor ativo (runcommands) ----------------------------------------------------------------------
+const PREFIXO_ID = "nexus-run:";
+
 /**
- * Pede a saída do script a cada agente com limite de concorrência e prazo; quem não responde fica de fora.
+ * Lê uma mensagem do MeshCentral (v1.3.x) e diz se é resposta de um runcommands nosso.
+ * Conferido no código do servidor (meshuser.js, meshagent.js, agents/meshcore.js) e em teste real:
+ *  - saída do agente (reply: true): { action: 'msg', type: 'runcommands', result: <stdout+stderr>, responseid, nodeid }
+ *  - recusa do servidor:            { action: 'runcommands', responseid, result: 'Access denied' | 'Agent not connected' |
+ *                                     'Invalid command type' | 'Invalid nodeid' | 'Invalid domain' }
+ *  - o agente que ainda está rodando um comando ignora o novo SEM responder ("already busy").
+ * -> { tipo: 'saida', responseid, saida, nodeid } | { tipo: 'recusa', responseid, motivo } | null
+ */
+export function interpretarRespostaComando(msg) {
+  const id = msg?.responseid;
+  if (typeof id !== "string" || !id.startsWith(PREFIXO_ID)) return null;
+  if (msg.action === "msg" && msg.type === "runcommands")
+    return {
+      tipo: "saida",
+      responseid: id,
+      saida: typeof msg.result === "string" ? msg.result : "",
+      nodeid: typeof msg.nodeid === "string" ? msg.nodeid : null,
+    };
+  if (msg.action === "runcommands")
+    return {
+      tipo: "recusa",
+      responseid: id,
+      // mensagens fixas do servidor; corta para não levar nada inesperado ao log
+      motivo: texto(msg.result, 60) || "sem motivo",
+    };
+  return null;
+}
+
+const rotulo = (plano) =>
+  `${texto(plano.nome, 60) || String(plano.node_id).slice(-8)} (${plano.completo ? "completo" : "leve"})`;
+
+/**
+ * Pede a saída do script a cada agente com limite de concorrência e prazo.
  * enviar(obj) manda ao MeshCentral; tratar(msg) deve receber toda mensagem que chegar.
- * Resposta esperada: { action: 'runcommands', responseid, result } (como no meshctrl "run --reply").
+ * Quem não responde no prazo fica de fora da rodada; se a resposta chegar depois, é guardada e
+ * entra na rodada seguinte. Enquanto o agente ainda roda o comando anterior, não se pede outro
+ * (ele descartaria em silêncio). Falhas e prazos vão para o log, sem a saída do comando.
  */
 export function criarColetorComandos(
   enviar,
-  { limite = 6, prazoLeveMs = 20000, prazoCompletoMs = 150000 } = {},
+  {
+    limite = 6,
+    prazoLeveMs = 20000,
+    prazoCompletoMs = 150000,
+    ocupadoMaxMs = 20 * 60 * 1000,
+    log = console,
+    agora = () => Date.now(),
+  } = {},
 ) {
-  const pendentes = new Map(); // responseid -> resolver
+  const pedidos = new Map(); // responseid -> { plano, em, resolver | null, timer }
+  const atrasados = new Map(); // node_id -> { completo, dados }
+  let seq = 0;
+
+  const mapear = (plano, saida) =>
+    plano.familia === "windows"
+      ? mapearSaidaWindows(saida)
+      : mapearSaidaLinux(saida);
+
+  const emCurso = (nodeId) => {
+    for (const [id, p] of pedidos) {
+      if (p.plano.node_id !== nodeId) continue;
+      if (agora() - p.em < ocupadoMaxMs) return true;
+      pedidos.delete(id);
+      log.warn?.(
+        `comando ${rotulo(p.plano)}: sem resposta há mais de ${Math.round(ocupadoMaxMs / 60000)} min; desisti e vou pedir de novo`,
+      );
+    }
+    return false;
+  };
 
   function pedir(plano) {
-    const familia = plano.familia;
+    if (emCurso(plano.node_id)) {
+      log.info?.(
+        `comando ${rotulo(plano)}: o anterior ainda está rodando no agente; fica para a próxima rodada`,
+      );
+      return Promise.resolve(null);
+    }
     const script =
-      familia === "windows"
+      plano.familia === "windows"
         ? plano.completo
           ? SCRIPT_WINDOWS_COMPLETO
           : SCRIPT_WINDOWS_LEVE
         : plano.completo
           ? SCRIPT_LINUX_COMPLETO
           : SCRIPT_LINUX_LEVE;
-    const id = `nexus-run:${plano.node_id}:${plano.completo ? "c" : "l"}`;
+    const id = `${PREFIXO_ID}${++seq}`;
+    const prazo = plano.completo ? prazoCompletoMs : prazoLeveMs;
     return new Promise((resolve) => {
-      const timer = setTimeout(
-        () => {
-          pendentes.delete(id);
-          resolve(null);
-        },
-        plano.completo ? prazoCompletoMs : prazoLeveMs,
-      );
-      pendentes.set(id, (msg) => {
-        clearTimeout(timer);
-        pendentes.delete(id);
-        const saida = msg.result ?? msg.output ?? "";
-        resolve(
-          familia === "windows"
-            ? mapearSaidaWindows(saida)
-            : mapearSaidaLinux(saida),
+      const p = { plano, em: agora(), resolver: resolve, timer: null };
+      p.timer = setTimeout(() => {
+        p.resolver = null; // continua em curso: se a resposta vier depois, guarda para a próxima rodada
+        log.warn?.(
+          `comando ${rotulo(plano)}: sem resposta em ${Math.round(prazo / 1000)} s; se chegar depois, entra no próximo retrato`,
         );
-      });
-      // type 2 = PowerShell, 3 = shell (Linux/macOS); sem terminal interativo
+        resolve(null);
+      }, prazo);
+      pedidos.set(id, p);
+      // type 2 = PowerShell, 3 = shell (Linux/macOS); runAsUser 0 = conta do agente; sem terminal interativo
       enviar({
         action: "runcommands",
         nodeids: [plano.node_id],
-        type: familia === "windows" ? 2 : 3,
+        type: plano.familia === "windows" ? 2 : 3,
         cmds: script,
         runAsUser: 0,
         reply: true,
@@ -564,19 +610,41 @@ export function criarColetorComandos(
   return {
     /** true se a mensagem era resposta de um comando nosso */
     tratar(msg) {
-      if (
-        msg?.action !== "runcommands" ||
-        typeof msg.responseid !== "string" ||
-        !msg.responseid.startsWith("nexus-run:")
-      )
-        return false;
-      pendentes.get(msg.responseid)?.(msg);
+      const r = interpretarRespostaComando(msg);
+      if (!r) return false;
+      const p = pedidos.get(r.responseid);
+      if (!p) return true; // já descartado
+      pedidos.delete(r.responseid);
+      clearTimeout(p.timer);
+      let dados = null;
+      if (r.tipo === "recusa")
+        log.warn?.(
+          `comando ${rotulo(p.plano)}: recusado pelo MeshCentral (${r.motivo})`,
+        );
+      else {
+        dados = mapear(p.plano, r.saida);
+        if (!dados || !Object.keys(dados).length) {
+          dados = null;
+          log.warn?.(
+            `comando ${rotulo(p.plano)}: respondeu sem dados reconhecíveis (${r.saida.length} caracteres)`,
+          );
+        }
+      }
+      if (p.resolver) p.resolver(dados);
+      else if (dados) {
+        atrasados.set(p.plano.node_id, { completo: p.plano.completo, dados });
+        log.info?.(
+          `comando ${rotulo(p.plano)}: resposta atrasada guardada para o próximo retrato`,
+        );
+      }
       return true;
     },
-    /** planos: [{ node_id, familia, completo }] -> { node_id: { completo, dados } } de quem respondeu */
+    /** planos: [{ node_id, familia, completo, nome? }] -> { node_id: { completo, dados } } de quem respondeu */
     async coletar(planos) {
-      const fila = [...planos];
       const saida = {};
+      for (const [id, r] of atrasados) saida[id] = r;
+      atrasados.clear();
+      const fila = planos.filter((p) => !saida[p.node_id]);
       const trabalhador = async () => {
         for (let p = fila.shift(); p !== undefined; p = fila.shift()) {
           const dados = await pedir(p);
@@ -586,6 +654,15 @@ export function criarColetorComandos(
       await Promise.all(
         Array.from({ length: Math.min(limite, fila.length) }, trabalhador),
       );
+      if (planos.length) {
+        const prog = Object.values(saida).reduce(
+          (n, r) => n + (r.dados.programas?.length || 0),
+          0,
+        );
+        log.info?.(
+          `dados ampliados: ${Object.keys(saida).length} de ${planos.length} dispositivo(s) responderam${prog ? `, ${prog} programa(s)` : ""}`,
+        );
+      }
       return saida;
     },
   };
@@ -604,6 +681,7 @@ export function criarMemoria(agora = () => Date.now()) {
         .filter((d) => d.online && familiaSO(d.so))
         .map((d) => ({
           node_id: d.node_id,
+          ...(d.nome ? { nome: d.nome } : {}),
           familia: familiaSO(d.so),
           completo:
             !completoEm.has(d.node_id) ||
