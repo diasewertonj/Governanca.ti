@@ -15,7 +15,6 @@ import {
   FileText,
   Wrench,
   Pencil,
-  ShieldAlert,
   ShieldCheck,
   Copy,
   Check,
@@ -44,15 +43,15 @@ import { ManutencoesAtivo } from './ManutencoesAtivo.tsx';
 import { FormManutencao } from './FormManutencao.tsx';
 import { FormBaixa } from './FormBaixa.tsx';
 import { BaixaPatrimonial } from './BaixaPatrimonial.tsx';
-import { ROTULO_MOTIVO_BAIXA, ROTULO_TIPO_MANUTENCAO, baixaVigente, podeEnviarParaManutencao, statusAoMudarCustodia } from '../../utils/cicloVida.ts';
+import { ROTULO_MOTIVO_BAIXA, baixaVigente, podeEnviarParaManutencao, statusAoMudarCustodia } from '../../utils/cicloVida.ts';
+import { contarAtendimentoAberto, eventosDoAtivo, filtrarEventosDoAtivo, type FiltroHistoricoAtivo } from '../../utils/historicoAtivo.ts';
 import { chamadosDoAtivo } from '../../utils/vinculos.ts';
 import { ChamadosVinculados } from '../servicedesk/ChamadosVinculados.tsx';
 import { ContratoPorId } from '../financeiro/FinanceiroViews.tsx';
 import { Janela, Dado } from '../ui/Janela.tsx';
 import { Abas, type ItemAba } from '../ui/Abas.tsx';
-import { Vazio } from '../ui/Tela.tsx';
 import { CartaoInfo, GradeInfo } from '../ui/CartaoInfo.tsx';
-import type { Asset, AssetCategory, AssetStatus } from '../../types/index.ts';
+import type { AssetCategory, AssetStatus } from '../../types/index.ts';
 import { MonitoramentoAtivo } from '../monitoramento/MonitoramentoAtivo.tsx';
 
 interface Asset360ModalProps {
@@ -85,70 +84,6 @@ const ICONE_CATEGORIA: Record<AssetCategory, React.ReactNode> = {
 
 /** Texto do botão some no celular (fica só o ícone, com o nome no title/aria-label) */
 const Rotulo: React.FC<{ texto: string }> = ({ texto }) => <span className="hidden sm:inline">{texto}</span>;
-
-interface EventoAtivo {
-  id: string;
-  data: string;
-  /** Desempate no mesmo dia: compra < entrega < manutenção < devolução < baixa */
-  ordem: number;
-  rotulo: string;
-  selo: string;
-  texto: string;
-  detalhe?: string;
-}
-
-/** Linha do tempo do equipamento: compra, entregas/devoluções, manutenções e baixas */
-function eventosDoAtivo(asset: Asset, nomeFornecedor?: string): EventoAtivo[] {
-  const ev: EventoAtivo[] = [];
-  if (asset.fiscal?.dataAquisicao) {
-    ev.push({
-      id: 'compra',
-      ordem: 0,
-      data: asset.fiscal.dataAquisicao,
-      rotulo: 'Compra',
-      selo: 'selo-info',
-      texto: `Comprado${nomeFornecedor ? ` de ${nomeFornecedor}` : ''}${asset.fiscal.numeroNF ? ` · NF ${asset.fiscal.numeroNF}` : ''}`,
-    });
-  }
-  for (const h of asset.historicoCustodia || []) {
-    if (h.dataEntrega) ev.push({ id: `${h.id}-e`, ordem: 1, data: h.dataEntrega, rotulo: 'Entrega', selo: 'selo-info', texto: `Entregue a ${h.colaboradorNome}` });
-    if (h.dataDevolucao) {
-      ev.push({
-        id: `${h.id}-d`,
-        ordem: 3,
-        data: h.dataDevolucao,
-        rotulo: 'Devolução',
-        selo: 'selo-neutro',
-        texto: `Devolvido por ${h.colaboradorNome}`,
-        detalhe: h.motivoDevolucao,
-      });
-    }
-  }
-  for (const m of asset.historicoManutencao || []) {
-    ev.push({
-      id: `${m.id}-a`,
-      ordem: 2,
-      data: m.abertaEm,
-      rotulo: 'Manutenção',
-      selo: 'selo-atencao',
-      texto: `${ROTULO_TIPO_MANUTENCAO[m.tipo]} aberta: ${m.descricao}`,
-    });
-    if (m.status === 'concluida' && m.concluidaEm) {
-      ev.push({ id: `${m.id}-c`, ordem: 2, data: m.concluidaEm, rotulo: 'Manutenção', selo: 'selo-ok', texto: `Manutenção concluída: ${m.descricao}` });
-    }
-    if (m.status === 'cancelada' && m.encerradoEm) {
-      ev.push({ id: `${m.id}-x`, ordem: 2, data: m.encerradoEm, rotulo: 'Manutenção', selo: 'selo-neutro', texto: `Manutenção cancelada: ${m.descricao}` });
-    }
-  }
-  for (const b of asset.baixas || []) {
-    ev.push({ id: `${b.id}-b`, ordem: 4, data: b.dataBaixa, rotulo: 'Baixa', selo: 'selo-problema', texto: `Baixa patrimonial: ${ROTULO_MOTIVO_BAIXA[b.motivo]}` });
-    if (b.estornadaEm) {
-      ev.push({ id: `${b.id}-e`, ordem: 5, data: b.estornadaEm, rotulo: 'Estorno', selo: 'selo-neutro', texto: 'Baixa estornada', detalhe: b.motivoEstorno });
-    }
-  }
-  // 17/12: ordem cronológica (do mais antigo ao mais recente), não agrupada por tipo
-  return ev.sort((a, b) => a.data.localeCompare(b.data) || a.ordem - b.ordem);
-}
 
 export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutencaoDoChamado, entregarPara, onClose }) => {
   const {
@@ -184,6 +119,7 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
   const [contratoAberto, setContratoAberto] = useState<string | null>(null);
   const [tempSO, setTempSO] = useState('');
   const [tempBitlocker, setTempBitlocker] = useState('');
+  const [filtroHistorico, setFiltroHistorico] = useState<FiltroHistoricoAtivo>('tudo');
 
   const { unidades } = useRecursos();
   const asset = assets.find((a) => a.id === assetId);
@@ -207,9 +143,6 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
   const termoPendente = terms.find(
     (t) => t.ativoIds?.includes(asset.id) && t.statusAssinatura !== 'assinado' && !t.canceladoEm && (!t.formaAssinatura || t.formaAssinatura === 'pendente')
   );
-  const seloGarantia =
-    warranty.status === 'valida' ? 'selo-ok' : warranty.status === 'expirando' ? 'selo-atencao' : 'selo-neutro';
-
   const handleCopyKey = () => {
     if (asset.fiscal?.chaveAcesso44) {
       navigator.clipboard.writeText(asset.fiscal.chaveAcesso44);
@@ -337,9 +270,9 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
     {
       id: 'atendimento',
       rotulo: 'Atendimento',
-      contador: chamados.length + (isTI ? (asset.historicoManutencao || []).length : 0),
+      contador: contarAtendimentoAberto(chamados, asset.historicoManutencao || [], isTI),
     },
-    // Documentos (depreciação e arquivos) são da T.I.; a compra fica no Resumo
+    // Documentos (arquivos) são da T.I.; a compra e o tempo de troca ficam no Resumo
     ...(isTI ? [{ id: 'documentos' as const, rotulo: 'Documentos', contador: (asset.anexos || []).length }] : []),
   ];
   const novoChamado = () => {
@@ -358,16 +291,26 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
   // Painéis ficam montados (escondidos): o que está em digitação não se perde ao trocar de aba
   const painel = (id: AbaAtivo) => (abaAtual === id ? 'space-y-4' : 'hidden');
   const eventos = eventosDoAtivo(asset, nomeFornecedor);
-  // Seção 9.3: Service Tag e IMEI ficam em "Dados do equipamento"; o resto das especificações com rótulos legíveis
+  const eventosFiltrados = filtrarEventosDoAtivo(eventos, filtroHistorico);
+  // 17/12: o cabeçalho já identifica (tag, nome, situação, marca/modelo, tipo, série);
+  // "Identificação e estado" guarda só o que não está nele, e some quando não há nada
+  const tipoEquipamento = asset.customFields?.[CHAVE.tipo] || '';
   const serviceTag = asset.customFields?.[CHAVE.serviceTag] || '';
   const nomeMaquina = asset.customFields?.[CHAVE.nomeMaquina] || '';
   const conservacao = asset.customFields?.[CHAVE_CONSERVACAO] || '';
   const patrimonioAntigo = asset.customFields?.[CHAVE_PATRIMONIO_ANTIGO] || '';
+  const mac = asset.customFields?.[CHAVE.mac] || '';
   const linkNfDrive = linkNotaDrive(asset.fiscal?.arquivoNFDrive);
   const ipi = numeroFiscal(asset.fiscal?.ipi);
   const imei = asset.customFields?.[CHAVE.imei] ? aplicarMascara('imei', asset.customFields[CHAVE.imei]) : '';
+  const temIdentificacao = Boolean(nomeMaquina || serviceTag || imei || mac || conservacao || patrimonioAntigo);
+  // Tipo vai no subtítulo do cabeçalho e o MAC é identificador: nenhum dos dois repete nas especificações
   const especificacoes = resumoEspecificacoes(asset.customFields, settings.camposPersonalizados).filter(
-    (i) => i.rotulo !== ROTULO_CHAVE[CHAVE.serviceTag] && i.rotulo !== ROTULO_CHAVE[CHAVE.imei]
+    (i) =>
+      i.rotulo !== 'Tipo' &&
+      i.rotulo !== ROTULO_CHAVE[CHAVE.serviceTag] &&
+      i.rotulo !== ROTULO_CHAVE[CHAVE.imei] &&
+      i.rotulo !== ROTULO_CHAVE[CHAVE.mac]
   );
   const temEspecificacoes = asset.categoria === 'hardware' || especificacoes.length > 0;
 
@@ -388,7 +331,7 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
           <>
             {[asset.marca, asset.modelo].filter(Boolean).join(' ')}
             {' · '}
-            <span className="capitalize">{asset.categoria}</span>
+            {tipoEquipamento ? <span>{tipoEquipamento}</span> : <span className="capitalize">{asset.categoria}</span>}
             {' · S/N '}
             <span className="font-mono">{asset.serialNumber}</span>
           </>
@@ -473,7 +416,7 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
           )}
 
           {/* Seção 50: o principal em cartões (mesmo padrão do topo do chamado) */}
-          <GradeInfo>
+          <GradeInfo className="items-start">
             {usoGeral ? (
               <CartaoInfo rotulo="Uso geral" icone={Building2}>
                 De uso de todos
@@ -498,222 +441,218 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
           {/* 14/12: monitoramento (MeshCentral) — só a T.I. e só se o equipamento tiver agente */}
           {isTI && <MonitoramentoAtivo asset={asset} />}
 
-          <section className="cartao space-y-3 p-4">
-            <h3 className="secao-titulo">Dados do equipamento</h3>
-            <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              <Dado rotulo="Situação">
-                <span className={`selo ${situacao.selo}`}>{situacao.rotulo}</span>
-              </Dado>
-              <Dado rotulo="Patrimônio">
-                <span className="font-mono">{asset.tag}</span>
-              </Dado>
-              <Dado rotulo="Marca e modelo">{[asset.marca, asset.modelo].filter(Boolean).join(' ') || '—'}</Dado>
-              <Dado rotulo="Número de série">
-                <span className="font-mono break-all">{asset.serialNumber || '—'}</span>
-              </Dado>
-              {nomeMaquina && (
-                <Dado rotulo="Nome da máquina">
-                  <span className="font-mono break-all">{nomeMaquina}</span>
-                </Dado>
-              )}
-              {serviceTag && (
-                <Dado rotulo="Service Tag / código expresso">
-                  <span className="font-mono break-all">{serviceTag}</span>
-                </Dado>
-              )}
-              {imei && (
-                <Dado rotulo="IMEI">
-                  <span className="font-mono break-all">{imei}</span>
-                </Dado>
-              )}
-              <Dado rotulo="Categoria">
-                <span className="capitalize">{asset.categoria}</span>
-              </Dado>
-              {conservacao && <Dado rotulo="Estado de conservação">{conservacao}</Dado>}
-              {patrimonioAntigo && (
-                <Dado rotulo="Patrimônio antigo">
-                  <span className="font-mono break-all">{patrimonioAntigo}</span>
-                </Dado>
-              )}
-            </dl>
-          </section>
-
-          {/* Especificações técnicas: SO/BitLocker (hardware) + atributos personalizados */}
-          {temEspecificacoes && (
+          {/* 17/12: duas colunas de seções — usa a largura da ficha sem compactar o conteúdo */}
+          <div className="grid items-start gap-4 lg:grid-cols-[1.15fr_1fr]">
+            <div className="space-y-4">
+            {temIdentificacao && (
+            <section className="cartao space-y-3 p-4">
+              <h3 className="secao-titulo">Identificação e estado</h3>
+              <dl className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+                {nomeMaquina && (
+                  <Dado rotulo="Nome da máquina">
+                    <span className="font-mono break-all">{nomeMaquina}</span>
+                  </Dado>
+                )}
+                {serviceTag && (
+                  <Dado rotulo="Service Tag / código expresso">
+                    <span className="font-mono break-all">{serviceTag}</span>
+                  </Dado>
+                )}
+                {imei && (
+                  <Dado rotulo="IMEI">
+                    <span className="font-mono break-all">{imei}</span>
+                  </Dado>
+                )}
+                {mac && (
+                  <Dado rotulo="Endereço MAC">
+                    <span className="font-mono break-all">{mac}</span>
+                  </Dado>
+                )}
+                {conservacao && <Dado rotulo="Estado de conservação">{conservacao}</Dado>}
+                {patrimonioAntigo && (
+                  <Dado rotulo="Patrimônio antigo">
+                    <span className="font-mono break-all">{patrimonioAntigo}</span>
+                  </Dado>
+                )}
+              </dl>
+            </section>
+            )}
+            {/* Compra: garantia e valor ficam só nos cartões do topo; tempo de troca mora aqui */}
             <section className="cartao space-y-3 p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="secao-titulo">Especificações técnicas</h3>
-                {asset.categoria === 'hardware' && isTI && !descartado && !isEditingSecurity && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setTempSO(asset.sistemaOperacional || 'Windows 11 Pro 64-bit');
-                      setTempBitlocker(asset.bitlockerKey || '');
-                      setIsEditingSecurity(true);
-                    }}
-                    className="btn btn-sm btn-secundario"
-                  >
-                    <Pencil />
-                    Editar SO / BitLocker
-                  </button>
+                <h3 className="secao-titulo">Compra</h3>
+                {(warranty.status === 'expirando' || warranty.status === 'expirada') && !descartado && <LembreteGarantia asset={asset} />}
+            </div>
+              <dl className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+                {isTI && (
+                  <Dado rotulo="Nota fiscal">
+                    Nº {asset.fiscal?.numeroNF || 'S/N'}
+                    {asset.fiscal?.serieNF ? ` · série ${asset.fiscal.serieNF}` : ''}
+                    {linkNfDrive && (
+                      <>
+                        {' · '}
+                        <a href={linkNfDrive} target="_blank" rel="noopener noreferrer" className="link">
+                          Ver NF no Drive
+                        </a>
+                      </>
+                    )}
+                  </Dado>
                 )}
-              </div>
-
-              {asset.categoria === 'hardware' &&
-                (isEditingSecurity ? (
-                  <div className="space-y-3">
-                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                      <div>
-                        <label htmlFor={`so-${asset.id}`} className="rotulo">
-                          <IconeDado rotulo="Sistema operacional" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Sistema operacional
-                        </label>
-                        <CampoSugestoes id={`so-${asset.id}`} value={tempSO} onChange={setTempSO} sugestoes={SISTEMAS_OPERACIONAIS} placeholder="Ex.: Windows 11 Pro 64-bit" />
-                      </div>
-                      <div>
-                        <label htmlFor={`bitlocker-${asset.id}`} className="rotulo">
-                          <IconeDado rotulo="Chave BitLocker" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Chave de recuperação BitLocker (48 dígitos)
-                        </label>
-                        <input
-                          id={`bitlocker-${asset.id}`}
-                          type="text"
-                          value={tempBitlocker}
-                          onChange={(e) => setTempBitlocker(e.target.value)}
-                          placeholder="Ex: 419204-183029-482019-582019-..."
-                          className="campo font-mono"
-                        />
-                      </div>
-                    </div>
-                    <div className="flex justify-end gap-2">
-                      <button type="button" onClick={() => setIsEditingSecurity(false)} className="btn btn-sm btn-secundario">
-                        Cancelar
-                      </button>
-                      <button type="button" onClick={handleSaveSecurity} className="btn btn-sm btn-primario">
-                        Salvar segurança
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                    <Dado rotulo="Sistema operacional" className="col-span-2">
-                      {asset.sistemaOperacional || 'Windows 11 Pro 64-bit (Padrão Corporativo)'}{' '}
-                      <span className="selo selo-info ml-1">Licenciado OEM/Volume</span>
-                    </Dado>
-                    <Dado rotulo="Chave de recuperação BitLocker" className="col-span-2">
-                      {isTI ? (
-                        asset.bitlockerKey ? (
-                          <span className="flex flex-wrap items-center gap-2">
-                            <span className="font-mono tracking-wider break-all select-all">{asset.bitlockerKey}</span>
-                            <button type="button" onClick={handleCopyBitlocker} className="btn btn-sm btn-secundario">
-                              {copiedBitlocker ? <Check /> : <Copy />}
-                              {copiedBitlocker ? 'Chave copiada' : 'Copiar chave'}
-                            </button>
-                          </span>
-                        ) : (
-                          <span className="font-normal text-slate-500">Nenhuma chave de recuperação BitLocker registrada para este equipamento.</span>
-                        )
-                      ) : (
-                        <span className="flex items-center gap-2 font-normal text-slate-500">
-                          <Lock className="ico-sm" aria-hidden="true" />
-                          Chave confidencial de criptografia de disco (acesso restrito à equipe de TI).
-                        </span>
-                      )}
+                <Dado rotulo="Fornecedor">{nomeFornecedor || '—'}</Dado>
+                {isTI && asset.fiscal?.cnpjFornecedor && (
+                  <Dado rotulo="CNPJ do fornecedor">
+                    <span className="font-mono">{aplicarMascara('cnpj', asset.fiscal.cnpjFornecedor)}</span>
+                  </Dado>
+                )}
+                <Dado rotulo="Data de compra">{formatDate(asset.fiscal?.dataAquisicao)}</Dado>
+                {isTI && asset.fiscal?.dataEmissaoNF && <Dado rotulo="Emissão da NF">{formatDate(asset.fiscal.dataEmissaoNF.slice(0, 10))}</Dado>}
+                {isTI && ipi !== undefined && <Dado rotulo="IPI">{formatCurrency(ipi)}</Dado>}
+                {asset.fiscal?.suporteContato && <Dado rotulo="Suporte do fabricante">{asset.fiscal.suporteContato}</Dado>}
+              </dl>
+              {asset.fiscal?.chaveAcesso44 && (
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+                  <dl className="min-w-0 flex-1">
+                    <Dado rotulo="Chave de acesso NF-e (44 dígitos)">
+                      <span className="font-mono tracking-tight break-all">{formatChaveNFe(asset.fiscal.chaveAcesso44)}</span>
                     </Dado>
                   </dl>
-                ))}
-
-              {especificacoes.length > 0 && (
-                <dl className={`grid grid-cols-2 gap-3 lg:grid-cols-4 ${asset.categoria === 'hardware' ? 'border-t border-slate-100 pt-3' : ''}`}>
-                  {especificacoes.map((i, n) => (
-                    <Dado key={`${n}-${i.rotulo}`} rotulo={i.rotulo}>
-                      <span className="break-words">{i.valor}</span>
-                    </Dado>
-                  ))}
-                </dl>
-              )}
-            </section>
-          )}
-
-          {/* Compra e garantia (antes: abas Garantia e Documentos) */}
-          <section className="cartao space-y-3 p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="secao-titulo">Compra e garantia</h3>
-              <span className="flex flex-wrap items-center gap-2">
-                <span className={`selo ${seloGarantia}`}>
-                  {warranty.status === 'valida' || warranty.status === 'expirando' ? <ShieldCheck aria-hidden="true" /> : <ShieldAlert aria-hidden="true" />}
-                  {textoGarantia}
-                </span>
-                {(warranty.status === 'expirando' || warranty.status === 'expirada') && !descartado && <LembreteGarantia asset={asset} />}
-              </span>
-            </div>
-            <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              {isTI && (
-                <Dado rotulo="Nota fiscal">
-                  Nº {asset.fiscal?.numeroNF || 'S/N'}
-                  {asset.fiscal?.serieNF ? ` · série ${asset.fiscal.serieNF}` : ''}
-                  {linkNfDrive && (
-                    <>
-                      {' · '}
-                      <a href={linkNfDrive} target="_blank" rel="noopener noreferrer" className="link">
-                        Ver nota fiscal
-                      </a>
-                    </>
-                  )}
-                </Dado>
-              )}
-              <Dado rotulo="Fornecedor">{nomeFornecedor || '—'}</Dado>
-              {isTI && asset.fiscal?.cnpjFornecedor && (
-                <Dado rotulo="CNPJ do fornecedor">
-                  <span className="font-mono">{aplicarMascara('cnpj', asset.fiscal.cnpjFornecedor)}</span>
-                </Dado>
-              )}
-              <Dado rotulo="Data de compra">{formatDate(asset.fiscal?.dataAquisicao)}</Dado>
-              {isTI && asset.fiscal?.dataEmissaoNF && <Dado rotulo="Emissão da NF">{formatDate(asset.fiscal.dataEmissaoNF.slice(0, 10))}</Dado>}
-              {isTI && ipi !== undefined && <Dado rotulo="IPI">{formatCurrency(ipi)}</Dado>}
-              {asset.fiscal?.suporteContato && <Dado rotulo="Suporte do fabricante">{asset.fiscal.suporteContato}</Dado>}
-            </dl>
-            {asset.fiscal?.chaveAcesso44 && (
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
-                <dl className="min-w-0 flex-1">
-                  <Dado rotulo="Chave de acesso NF-e (44 dígitos)">
-                    <span className="font-mono tracking-tight break-all">{formatChaveNFe(asset.fiscal.chaveAcesso44)}</span>
-                  </Dado>
-                </dl>
-                <button type="button" onClick={handleCopyKey} className="btn btn-sm btn-secundario shrink-0">
-                  {copiedKey ? <Check /> : <Copy />}
-                  {copiedKey ? 'Copiado' : 'Copiar chave'}
-                </button>
-              </div>
-            )}
-            {contratosCobertura.map((c) => (
-              <div key={c.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
-                <p className="min-w-0 text-slate-800">
-                  <ShieldCheck className="ico-sm mr-1 inline text-emerald-700" aria-hidden="true" />
-                  Contrato de suporte {nomeContrato(c)} até {formatDate(c.fim)}
-                  <span className="block text-xs text-slate-500">
-                    {[fornecedores.find((f) => f.id === c.fornecedorId)?.nome, c.sla && `SLA ${c.sla}`, c.contatoSuporte].filter(Boolean).join(' · ')}
-                  </span>
-                </p>
-                {isTI && (
-                  <button type="button" onClick={() => setContratoAberto(c.id)} className="btn btn-sm btn-secundario">
-                    Abrir contrato
+                  <button type="button" onClick={handleCopyKey} className="btn btn-sm btn-secundario shrink-0">
+                    {copiedKey ? <Check /> : <Copy />}
+                    {copiedKey ? 'Copiado' : 'Copiar chave'}
                   </button>
-                )}
               </div>
-            ))}
-            {/* Custos da T.I.: gasto do equipamento (conta lançada ou lançar) */}
-            {isTI && !descartado && (
-              <div className="flex justify-end border-t border-slate-100 pt-3">
-                <BotaoContaDoAtivo ativo={asset} compacto />
+              )}
+              {contratosCobertura.map((c) => (
+                <div key={c.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+                  <p className="min-w-0 text-slate-800">
+                    <ShieldCheck className="ico-sm mr-1 inline text-emerald-700" aria-hidden="true" />
+                    Contrato de suporte {nomeContrato(c)} até {formatDate(c.fim)}
+                    <span className="block text-xs text-slate-500">
+                      {[fornecedores.find((f) => f.id === c.fornecedorId)?.nome, c.sla && `SLA ${c.sla}`, c.contatoSuporte].filter(Boolean).join(' · ')}
+                    </span>
+                  </p>
+                  {isTI && (
+                    <button type="button" onClick={() => setContratoAberto(c.id)} className="btn btn-sm btn-secundario">
+                      Abrir contrato
+                    </button>
+                  )}
               </div>
-            )}
-          </section>
-
-          {asset.observacoes && (
-            <section className="cartao space-y-2 p-4">
-              <h3 className="secao-titulo">Observações</h3>
-              <p className="break-words whitespace-pre-wrap text-slate-700">{asset.observacoes}</p>
+              ))}
+              {/* Tempo de troca (antes na aba Documentos): só a T.I., como era lá */}
+              {isTI && <DepreciacaoAtivo asset={asset} podeEditar={!descartado} />}
+              {/* Custos da T.I.: gasto do equipamento (conta lançada ou lançar) */}
+              {isTI && !descartado && (
+                <div className="flex justify-end border-t border-slate-100 pt-3">
+                  <BotaoContaDoAtivo ativo={asset} compacto />
+              </div>
+              )}
             </section>
-          )}
+
+            </div>
+            <div className="space-y-4">
+            {/* Especificações técnicas: SO/BitLocker (hardware) + atributos personalizados */}
+            {temEspecificacoes && (
+              <section className="cartao space-y-3 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="secao-titulo">Especificações técnicas</h3>
+                  {asset.categoria === 'hardware' && isTI && !descartado && !isEditingSecurity && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTempSO(asset.sistemaOperacional || 'Windows 11 Pro 64-bit');
+                        setTempBitlocker(asset.bitlockerKey || '');
+                        setIsEditingSecurity(true);
+                      }}
+                      className="btn btn-sm btn-secundario"
+                    >
+                      <Pencil />
+                      Editar SO / BitLocker
+                    </button>
+                  )}
+              </div>
+
+                {asset.categoria === 'hardware' &&
+                  (isEditingSecurity ? (
+                    <div className="space-y-3">
+                      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                        <div>
+                          <label htmlFor={`so-${asset.id}`} className="rotulo">
+                            <IconeDado rotulo="Sistema operacional" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Sistema operacional
+                          </label>
+                          <CampoSugestoes id={`so-${asset.id}`} value={tempSO} onChange={setTempSO} sugestoes={SISTEMAS_OPERACIONAIS} placeholder="Ex.: Windows 11 Pro 64-bit" />
+                      </div>
+                        <div>
+                          <label htmlFor={`bitlocker-${asset.id}`} className="rotulo">
+                            <IconeDado rotulo="Chave BitLocker" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Chave de recuperação BitLocker (48 dígitos)
+                          </label>
+                          <input
+                            id={`bitlocker-${asset.id}`}
+                            type="text"
+                            value={tempBitlocker}
+                            onChange={(e) => setTempBitlocker(e.target.value)}
+                            placeholder="Ex: 419204-183029-482019-582019-..."
+                            className="campo font-mono"
+                          />
+                      </div>
+                    </div>
+                      <div className="flex justify-end gap-2">
+                        <button type="button" onClick={() => setIsEditingSecurity(false)} className="btn btn-sm btn-secundario">
+                          Cancelar
+                        </button>
+                        <button type="button" onClick={handleSaveSecurity} className="btn btn-sm btn-primario">
+                          Salvar segurança
+                        </button>
+                    </div>
+                  </div>
+                  ) : (
+                    <dl className="grid grid-cols-2 gap-3">
+                      <Dado rotulo="Sistema operacional" className="col-span-2">
+                        {asset.sistemaOperacional || 'Windows 11 Pro 64-bit (Padrão Corporativo)'}{' '}
+                        <span className="selo selo-info ml-1">Licenciado OEM/Volume</span>
+                      </Dado>
+                      <Dado rotulo="Chave de recuperação BitLocker" className="col-span-2">
+                        {isTI ? (
+                          asset.bitlockerKey ? (
+                            <span className="flex flex-wrap items-center gap-2">
+                              <span className="font-mono tracking-wider break-all select-all">{asset.bitlockerKey}</span>
+                              <button type="button" onClick={handleCopyBitlocker} className="btn btn-sm btn-secundario">
+                                {copiedBitlocker ? <Check /> : <Copy />}
+                                {copiedBitlocker ? 'Chave copiada' : 'Copiar chave'}
+                              </button>
+                            </span>
+                          ) : (
+                            <span className="font-normal text-slate-500">Nenhuma chave de recuperação BitLocker registrada para este equipamento.</span>
+                          )
+                        ) : (
+                          <span className="flex items-center gap-2 font-normal text-slate-500">
+                            <Lock className="ico-sm" aria-hidden="true" />
+                            Chave confidencial de criptografia de disco (acesso restrito à equipe de TI).
+                          </span>
+                        )}
+                      </Dado>
+                    </dl>
+                  ))}
+
+                {especificacoes.length > 0 && (
+                  <dl className={`grid grid-cols-2 gap-3 ${asset.categoria === 'hardware' ? 'border-t border-slate-100 pt-3' : ''}`}>
+                    {especificacoes.map((i, n) => (
+                      <Dado key={`${n}-${i.rotulo}`} rotulo={i.rotulo}>
+                        <span className="break-words">{i.valor}</span>
+                      </Dado>
+                    ))}
+                  </dl>
+                )}
+              </section>
+            )}
+
+            {asset.observacoes && (
+              <section className="cartao space-y-2 p-4">
+                <h3 className="secao-titulo">Observações</h3>
+                <p className="break-words whitespace-pre-wrap text-slate-700">{asset.observacoes}</p>
+              </section>
+            )}
+            </div>
+          </div>
         </div>
 
         {/* ---------------- Custódia ---------------- */}
@@ -737,20 +676,16 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
               </div>
             )}
             {usoGeral ? (
-              <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <dl className="grid grid-cols-2 gap-3">
                 <Dado rotulo="Local">{asset.localizacaoFisica || '—'}</Dado>
                 <Dado rotulo="Unidade">{unidades.find((u) => u.id === asset.unidadeId)?.nome || '—'}</Dado>
-                <Dado rotulo="Setor">{department?.nome || '—'}</Dado>
-                <Dado rotulo="Situação">{situacao.rotulo}</Dado>
-                <p className="texto-aux col-span-2 lg:col-span-4">
+                <p className="texto-aux col-span-2">
                   Equipamento de uso geral: não fica com uma pessoa. Para mudar o local, use Editar.
                 </p>
               </dl>
             ) : currentCustodian ? (
-              <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <dl className="grid grid-cols-2 gap-3">
                 <Dado rotulo="Pessoa">{pessoa(currentCustodian.id, currentCustodian.nome)}</Dado>
-                <Dado rotulo="Cargo">{currentCustodian.cargo || '—'}</Dado>
-                <Dado rotulo="Setor">{department?.nome || '—'}</Dado>
                 <Dado rotulo="Em posse desde">{formatDate(asset.dataEntregaAtual)}</Dado>
               </dl>
             ) : (
@@ -826,58 +761,64 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
             )}
           </section>
 
+          {/* Baixa patrimonial vigente e estornadas (só TI) */}
+          {isTI && <BaixaPatrimonial asset={asset} />}
+
+          {/* Histórico único: linha do tempo cronológica com filtro por grupo */}
           <section className="space-y-2">
-            <h3 className="secao-titulo">Histórico de custódia ({asset.historicoCustodia.length})</h3>
-            {asset.historicoCustodia.length === 0 ? (
-              <Vazio>Nenhum histórico anterior registrado.</Vazio>
-            ) : (
-              <div className="cartao-tabela">
-                <table className="tabela tabela-cartoes">
-                  <thead>
-                    <tr>
-                      <th>Pessoa</th>
-                      <th>Entrega</th>
-                      <th>Devolução</th>
-                      <th>Motivo</th>
-                      {asset.historicoCustodia.some((e) => e.termoId) && <th className="col-acoes">Ações</th>}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {asset.historicoCustodia.map((entry) => (
-                      <tr key={entry.id}>
-                        <td data-label="Pessoa">{pessoa(entry.colaboradorId, entry.colaboradorNome)}</td>
-                        <td data-label="Entrega">{formatDate(entry.dataEntrega)}</td>
-                        <td data-label="Devolução">
-                          {entry.dataDevolucao ? formatDate(entry.dataDevolucao) : <span className="selo selo-info">Custódia ativa</span>}
-                        </td>
-                        <td data-label="Motivo" className="break-words">
-                          {entry.motivoDevolucao || '—'}
-                        </td>
-                        {asset.historicoCustodia.some((e) => e.termoId) && (
-                        <td data-label="Ações" className="col-acoes">
-                          {entry.termoId ? (
-                            <span className="acoes-linha">
-                              <button type="button" onClick={() => handleViewTerm(entry.termoId)} className="btn btn-sm btn-secundario">
-                                <FileText />
-                                Ver termo
-                              </button>
-                            </span>
-                          ) : (
-                            '—'
-                          )}
-                        </td>
-                        )}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="secao-titulo">Linha do tempo</h3>
+              <div className="flex flex-wrap gap-1" role="group" aria-label="Filtrar o histórico">
+                {(
+                  [
+                    ['tudo', 'Tudo'],
+                    ['custodia', 'Custódia'],
+                    ['manutencao', 'Manutenção'],
+                    ['baixa', 'Baixa'],
+                  ] as [FiltroHistoricoAtivo, string][]
+                ).map(([id, rotulo]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={filtroHistorico === id}
+                    onClick={() => setFiltroHistorico(id)}
+                    className={`btn btn-sm ${filtroHistorico === id ? 'btn-primario' : 'btn-secundario'}`}
+                  >
+                    {rotulo}
+                  </button>
+                ))}
               </div>
+            </div>
+            {eventosFiltrados.length === 0 ? (
+              <p className="cartao px-4 py-3 texto-aux">
+                {eventos.length === 0 ? 'Nenhum evento registrado.' : 'Nenhum evento neste filtro.'}
+              </p>
+            ) : (
+              <ol className="cartao divide-y divide-slate-100">
+                {eventosFiltrados.map((ev) => (
+                  <li key={ev.id} className="flex flex-wrap items-start gap-x-3 gap-y-1 px-4 py-3">
+                    <span className="w-20 shrink-0 font-mono text-slate-500">{formatDate(ev.data)}</span>
+                    <span className={`selo ${ev.selo} shrink-0`}>{ev.rotulo}</span>
+                    <span className="min-w-0 flex-1 break-words text-slate-800">
+                      {ev.texto}
+                      {ev.detalhe && <span className="block text-slate-500">Motivo: {ev.detalhe}</span>}
+                    </span>
+                    {ev.termoId && (
+                      <button type="button" onClick={() => handleViewTerm(ev.termoId)} className="btn btn-sm btn-secundario shrink-0">
+                        <FileText />
+                        Ver termo
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ol>
             )}
           </section>
         </div>
 
         {/* ---------------- Atendimento: chamados e manutenções, cada um no seu bloco ---------------- */}
         <div role="tabpanel" aria-label="Atendimento" className={painel('atendimento')}>
+          <div className={isTI ? 'grid items-start gap-4 lg:grid-cols-2' : undefined}>
           {/* Fase 9: chamados ligados a este equipamento (cada perfil vê os que o banco libera) */}
           <ChamadosVinculados
             chamados={chamados}
@@ -894,7 +835,7 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
 
           {/* Manutenções: só a T.I. (o colaborador vê só o status) */}
           {isTI && (
-            <section className="space-y-2 border-t border-slate-200 pt-4 mt-2">
+            <section className="space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="secao-titulo">
                   Manutenções <span className="font-normal text-slate-500">({(asset.historicoManutencao || []).length})</span>
@@ -909,42 +850,14 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
               <ManutencoesAtivo asset={asset} podeEditar={!descartado} />
             </section>
           )}
+          </div>
         </div>
 
-        {/* ---------------- Documentos ---------------- */}
+        {/* ---------------- Documentos: só arquivos (tempo de troca foi para o Resumo) ---------------- */}
         <div role="tabpanel" aria-label="Documentos" className={painel('documentos')}>
-          {/* Fase 11: valor atual e depreciação (só TI recebe os dados fiscais) */}
-          {isTI && <DepreciacaoAtivo asset={asset} podeEditar={!descartado} />}
-
-          {/* Fase 8: arquivos (só TI) */}
           {isTI && <AnexosAtivo asset={asset} podeEditar={!descartado} />}
         </div>
 
-        {/* ---------------- Histórico ---------------- */}
-        <div role="tabpanel" aria-label="Histórico" className={painel('custodia')}>
-          {/* Fase 8: baixa patrimonial vigente e estornadas (só TI) */}
-          {isTI && <BaixaPatrimonial asset={asset} />}
-
-          <section className="space-y-2">
-            <h3 className="secao-titulo">Linha do tempo</h3>
-            {eventos.length === 0 ? (
-              <Vazio>Nenhum evento registrado.</Vazio>
-            ) : (
-              <ol className="cartao divide-y divide-slate-100">
-                {eventos.map((ev) => (
-                  <li key={ev.id} className="flex flex-wrap items-start gap-x-3 gap-y-1 px-4 py-3">
-                    <span className="w-20 shrink-0 font-mono text-slate-500">{formatDate(ev.data)}</span>
-                    <span className={`selo ${ev.selo} shrink-0`}>{ev.rotulo}</span>
-                    <span className="min-w-0 flex-1 break-words text-slate-800">
-                      {ev.texto}
-                      {ev.detalhe && <span className="block text-slate-500">Motivo: {ev.detalhe}</span>}
-                    </span>
-                  </li>
-                ))}
-              </ol>
-            )}
-          </section>
-        </div>
       </Janela>
       {/* Fora da janela da ficha: o fundo desfocado (backdrop-filter) prenderia a janela nova na
           rolagem da ficha, e no celular ela abriria fora da tela */}

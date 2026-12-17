@@ -17,7 +17,6 @@ import { AbrirArquivo } from '../comum/AbrirArquivo.tsx';
 import { ROTULO_CATEGORIA_ANEXO } from './AnexosAtivo.tsx';
 import { FormManutencao, type ModoManutencao } from './FormManutencao.tsx';
 import { Dado } from '../ui/Janela.tsx';
-import { Vazio } from '../ui/Tela.tsx';
 
 const SELO_STATUS: Record<StatusManutencao, string> = {
   em_andamento: 'selo-atencao',
@@ -53,7 +52,7 @@ export const ManutencoesAtivo: React.FC<{ asset: Asset; podeEditar: boolean }> =
             </button>
           )}
         </div>
-        <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <dl className="grid grid-cols-2 gap-3 lg:grid-cols-3">
           <Dado rotulo="Manutenções">{lista.length}</Dado>
           <Dado rotulo="Total gasto">
             <span className="num">{formatCurrency(totalGastoManutencoes(lista))}</span>
@@ -65,7 +64,7 @@ export const ManutencoesAtivo: React.FC<{ asset: Asset; podeEditar: boolean }> =
       </section>
 
       {lista.length === 0 ? (
-        <Vazio>Nenhuma manutenção registrada.</Vazio>
+        <p className="cartao px-4 py-3 texto-aux">Nenhuma manutenção registrada.</p>
       ) : (
         <ul className="space-y-3">
           {lista.map((m) => {

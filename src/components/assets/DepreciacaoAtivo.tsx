@@ -27,10 +27,11 @@ export const DepreciacaoAtivo: React.FC<{ asset: Asset; podeEditar: boolean }> =
     setErro(r || '');
   };
 
+  // 17/12: mora dentro da seção Compra do Resumo (sem caixa dentro de caixa)
   return (
-    <section className="cartao space-y-3 p-4">
-      <h3 className="secao-titulo">Tempo de troca</h3>
-      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <div className="space-y-3 border-t border-slate-100 pt-3">
+      <h4 className="secao-titulo">Tempo de troca</h4>
+      <dl className="grid grid-cols-2 gap-3">
         <Dado rotulo="Tempo de troca do tipo">{anos ? `${anos} ${anos === 1 ? 'ano' : 'anos'}` : 'Este tipo não tem troca prevista'}</Dado>
         <Dado rotulo="Troca prevista em">
           {troca ? mesAno(troca) : anos ? 'Informe a data de compra (Editar) para calcular a troca' : 'Sem troca prevista'}
@@ -66,6 +67,6 @@ export const DepreciacaoAtivo: React.FC<{ asset: Asset; podeEditar: boolean }> =
           {erro}
         </p>
       )}
-    </section>
+    </div>
   );
 };
