@@ -46,7 +46,8 @@ describe('tag de patrimônio', () => {
   });
   it('recusa tag ou série repetidas (ignora o próprio ativo na edição)', () => {
     const ativos = [{ id: 'a1', tag: '#PAT-1', serialNumber: 'SN 123' }];
-    expect(erroDuplicadoAtivo(ativos, '#pat-1', 'X', undefined)).toMatch(/tag/);
+    expect(erroDuplicadoAtivo(ativos, '#pat-1', 'X', undefined)).toMatch(/patrimônio/);
+    expect(erroDuplicadoAtivo(ativos, '#pat-1', 'sn123', undefined)).toMatch(/patrimônio.*série/);
     expect(erroDuplicadoAtivo(ativos, '#PAT-2', 'sn123', undefined)).toMatch(/série/);
     expect(erroDuplicadoAtivo(ativos, '#PAT-1', 'SN 123', 'a1')).toBeNull();
   });

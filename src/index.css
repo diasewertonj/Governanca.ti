@@ -389,14 +389,23 @@
     @apply px-2.5 py-1;
   }
   .rotulo {
-    @apply mb-1 block font-semibold;
+    /* 17/12 (teste do inventário): altura reservada de até 2 linhas, texto encostado
+       embaixo — rótulo que quebra em 2 linhas não rebaixa o campo em relação aos vizinhos */
+    @apply mb-1 flex min-h-[2.4em] items-end font-semibold;
     font-size: var(--fs-aux);
+    line-height: 1.2;
     color: var(--cor-texto);
   }
   .ajuda {
     @apply mt-1;
     font-size: var(--fs-aux);
+    line-height: 1.25;
     color: var(--cor-texto-aux);
+  }
+  /* Campo com erro (ex.: patrimônio/série duplicados): borda vermelha no próprio campo */
+  .campo-invalido {
+    border-color: var(--cor-perigo-forte) !important;
+    box-shadow: 0 0 0 1px var(--cor-perigo-forte);
   }
   .erro {
     @apply mt-1 font-semibold;
@@ -686,11 +695,11 @@
 
   /* ---------- Janelas: fundo, 4 larguras, cabeçalho, corpo e rodapé iguais em todas ---------- */
   .janela-fundo {
-    @apply fixed inset-0 z-50 flex items-start justify-center overflow-y-auto overscroll-contain bg-slate-900/50 p-0 backdrop-blur-xs sm:items-center sm:p-4;
+    @apply fixed inset-0 z-50 flex items-start justify-center overflow-y-auto overscroll-contain bg-slate-900/50 p-0 backdrop-blur-xs sm:items-center sm:p-2;
   }
   .janela {
     /* Cabe na altura da tela (ex.: notebook 1080p a 125%): o corpo rola, cabeçalho e rodapé ficam */
-    @apply relative my-0 min-h-[100dvh] w-full border shadow-2xl sm:my-4 sm:flex sm:max-h-[calc(100dvh-2rem)] sm:min-h-0 sm:flex-col sm:overflow-hidden sm:rounded-xl;
+    @apply relative my-0 min-h-[100dvh] w-full border shadow-2xl sm:my-4 sm:flex sm:max-h-[calc(100dvh-1rem)] sm:min-h-0 sm:flex-col sm:overflow-hidden sm:rounded-xl;
     border-color: var(--cor-borda);
     background-color: var(--cor-superficie);
   }
@@ -710,7 +719,7 @@
     @apply sm:max-w-7xl;
   }
   .janela-cabecalho {
-    @apply flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b px-4 py-3 sm:px-6;
+    @apply flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b px-4 py-2.5 sm:px-5;
     border-color: var(--cor-borda);
     background-color: var(--cor-superficie-suave);
   }
@@ -718,7 +727,7 @@
     @apply border-b-0 pb-2;
   }
   .janela-faixa {
-    @apply border-b px-4 sm:px-6;
+    @apply border-b px-4 sm:px-5;
     border-color: var(--cor-borda);
     background-color: var(--cor-superficie-suave);
   }
@@ -741,7 +750,7 @@
     color: var(--cor-texto-forte);
   }
   .janela-corpo {
-    @apply space-y-4 p-4 sm:min-h-0 sm:flex-1 sm:overflow-y-auto sm:p-6;
+    @apply space-y-3 p-4 sm:min-h-0 sm:flex-1 sm:overflow-y-auto sm:p-5;
   }
   /* Altura (pedidos do dono): janelas pequenas e médias acompanham o conteúdo; fichas
      e formulários em etapas (que têm abas) têm uma altura MÍNIMA média, para a janela
@@ -749,10 +758,10 @@
      não cabe na tela (antes a altura era fixa e rolava mesmo em telas grandes) */
   .janela-ficha,
   .janela-g {
-    @apply sm:min-h-[min(40rem,calc(100dvh-2rem))];
+    @apply sm:min-h-[min(40rem,calc(100dvh-1rem))];
   }
   .janela-rodape {
-    @apply flex flex-wrap items-center justify-between gap-2 border-t px-4 py-3 sm:px-6;
+    @apply flex flex-wrap items-center justify-between gap-2 border-t px-4 py-2.5 sm:px-5;
     border-color: var(--cor-borda);
     background-color: var(--cor-superficie);
   }

@@ -106,7 +106,7 @@ const quandoTexto = (i: ItemAgenda) =>
 const ALTURA_LISTAS = 'h-[24rem]';
 
 export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onAbrirChamado }) => {
-  const { assets, tickets, licenses, contratos, setSelectedTicketIdForDetail, currentRole, terms, employees, abrirFicha, currentUser, lembretes, processoItens } = useApp();
+  const { assets, tickets, licenses, contratos, setSelectedTicketIdForDetail, currentRole, terms, employees, abrirFicha, currentUser, lembretes, processoItens, setSelectedTermForPrint } = useApp();
   const { pedidos } = useCompras();
   const { estoque } = useRecursos();
   const isTI = currentRole === 'ti_admin' || currentRole === 'ti_suporte';
@@ -149,8 +149,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onAbri
   const ativas = licenses.filter(licencaAtiva);
   const assentosLivres = ativas.reduce((s, l) => s + Math.max(l.assentosTotais - l.assentosAlocados, 0), 0);
   // Contexto do Início: todos os termos aguardando assinatura (colaborador ou T.I.), não só os meus
-  const termosAguardando = termosAguardandoAssinatura(terms, employees).length;
-  const inventario: { rotulo: string; valor: string; icone: LucideIcon; vista: string; tom?: 'atencao'; oculto?: boolean; dica?: string }[] = [
+  const termosPendentes = termosAguardandoAssinatura(terms, employees);
+  const termosAguardando = termosPendentes.length;
+  const inventario: { rotulo: string; valor: string; icone: LucideIcon; vista: string; tom?: 'atencao'; oculto?: boolean; dica?: string; aoClicar?: () => void }[] = [
     { rotulo: ROTULO_CONTAGEM_EQUIPAMENTOS.emUso.toLowerCase(), valor: `${contagem.emUso}/${contagem.vigentes}`, icone: Laptop, vista: 'assets', dica: ROTULO_CONTAGEM_EQUIPAMENTOS.vigentes },
     { rotulo: ROTULO_CONTAGEM_EQUIPAMENTOS.disponiveis.toLowerCase(), valor: String(contagem.disponiveis), icone: Boxes, vista: 'assets' },
     { rotulo: ROTULO_CONTAGEM_EQUIPAMENTOS.usoGeral.toLowerCase(), valor: String(contagem.usoGeral), icone: MonitorSpeaker, vista: 'assets', oculto: !contagem.usoGeral },
@@ -158,7 +159,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onAbri
     { rotulo: 'garantia vencendo em uso', valor: String(qtdGarantiaVencendo), icone: ShieldAlert, vista: 'assets', tom: 'atencao', oculto: !qtdGarantiaVencendo, dica: 'Equipamentos em uso com garantia vencendo nos próximos 30 dias (mesma regra da Agenda de prazos)' },
     { rotulo: 'estoque abaixo do mínimo', valor: String(estoqueBaixo), icone: PackageMinus, vista: 'assets', tom: 'atencao', oculto: !estoqueBaixo },
     { rotulo: 'assentos livres', valor: String(assentosLivres), icone: KeyRound, vista: 'softwares' },
-    { rotulo: 'termos aguardando assinatura', valor: String(termosAguardando), icone: FileSignature, vista: 'collaborators', tom: 'atencao', oculto: !termosAguardando, dica: 'Termos abertos de colaboradores ativos, falte a assinatura do colaborador ou da T.I. (contestados não contam)' },
+    { rotulo: 'termos aguardando assinatura', valor: String(termosAguardando), icone: FileSignature, vista: 'collaborators', tom: 'atencao', oculto: !termosAguardando, dica: 'Abre o termo pendente mais recente (termos abertos de colaboradores ativos; contestados não contam)',
+      // 17/12: o aviso abre o documento do termo, não a lista de Colaboradores
+      aoClicar: () => { const t = [...termosPendentes].sort((a, b) => (b.dataEmissao || '').localeCompare(a.dataEmissao || ''))[0]; if (t) setSelectedTermForPrint(t); } },
   ];
 
   // Indicadores do topo: o que pede ação de quem abriu o sistema
@@ -234,7 +237,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onAbri
                 key={c.rotulo}
                 type="button"
                 title={c.dica}
-                onClick={() => onNavigate(c.vista)}
+                onClick={() => (c.aoClicar ? c.aoClicar() : onNavigate(c.vista))}
                 className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-sm text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
               >
                 <c.icone className={`ico-sm ${c.tom ? 'text-amber-600' : 'text-slate-400'}`} aria-hidden="true" />

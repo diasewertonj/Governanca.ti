@@ -110,11 +110,14 @@ export const ExportarInventario: React.FC<{
     <Janela
       titulo="Exportar inventário"
       subtitulo="Escolha o que entra, os filtros e as colunas"
-      tamanho="g"
+      tamanho="m"
       onFechar={onFechar}
       noCaminho={false}
       rodape={
         <>
+          <span className="texto-aux mr-auto">
+            {tipos.reduce((s, t) => s + itens[t].length, 0)} itens · {formato === 'excel' ? 'Excel' : 'CSV'}
+          </span>
           <button type="button" onClick={onFechar} className="btn btn-secundario">Cancelar</button>
           <button type="button" onClick={exportar} disabled={!pronto} className="btn btn-primario">
             {formato === 'excel' ? <FileSpreadsheet /> : <Download />} Exportar
@@ -122,15 +125,17 @@ export const ExportarInventario: React.FC<{
         </>
       }
     >
-      <div className="space-y-4">
+      <div className="mx-auto w-full max-w-[52rem] space-y-4">
         <fieldset className="space-y-1">
           <legend className="rotulo">O que entra</legend>
+          <div className="grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-2">
           {TIPOS.map((t) => (
             <label key={t} className="flex items-center gap-2 text-slate-700">
               <input type="checkbox" checked={tipos.includes(t)} onChange={() => setTipos((l) => alternar(l, t))} />
               {ROTULO_TIPO_INVENTARIO[t]} <span className="texto-aux">({itens[t].length})</span>
             </label>
           ))}
+          </div>
         </fieldset>
 
         <fieldset className="space-y-2">
@@ -142,29 +147,43 @@ export const ExportarInventario: React.FC<{
                 Equipamentos: usar a busca e os filtros que estão na tela ({equipamentosDaTela.length})
               </label>
               {!usarTela && (
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2">
+                  <label className="block">
+                    <span className="rotulo">Situação</span>
                   <select aria-label="Situação dos equipamentos" value={situacao} onChange={(e) => setSituacao(e.target.value as typeof situacao)} className="campo campo-sm">
                     <option value="todos">Todas as situações</option>
                     <option value="em_uso">Em uso</option>
                     <option value="disponivel">Em estoque</option>
                     <option value="manutencao">Em manutenção</option>
                   </select>
+                  </label>
+                  <label className="block">
+                    <span className="rotulo">Setor</span>
                   <select aria-label="Setor" value={area} onChange={(e) => setArea(e.target.value)} className="campo campo-sm">
                     <option value="">Todos os setores</option>
                     {departments.map((d) => (
                       <option key={d.id} value={d.id}>{d.nome}</option>
                     ))}
                   </select>
-                  <span className="texto-aux">Comprados em:</span>
-                  {seletor}
+                  </label>
+                  <div>
+                    <span className="rotulo">Comprados em</span>
+                    {seletor}
+                  </div>
+                  <label className="flex items-center gap-2 pb-1.5 text-slate-700">
+                    <input type="checkbox" checked={incluirBaixados} onChange={(e) => setIncluirBaixados(e.target.checked)} />
+                    Incluir baixados e inativos
+                  </label>
                 </div>
               )}
             </>
           )}
-          <label className="flex items-center gap-2 text-slate-700">
-            <input type="checkbox" checked={incluirBaixados} onChange={(e) => setIncluirBaixados(e.target.checked)} />
-            Incluir baixados, desativados, inativos e cancelados
-          </label>
+          {!(tipos.includes('equipamentos') && !usarTela) && (
+            <label className="flex items-center gap-2 text-slate-700">
+              <input type="checkbox" checked={incluirBaixados} onChange={(e) => setIncluirBaixados(e.target.checked)} />
+              Incluir baixados, desativados, inativos e cancelados
+            </label>
+          )}
         </fieldset>
 
         <fieldset className="space-y-2">
@@ -196,14 +215,14 @@ export const ExportarInventario: React.FC<{
 
         <fieldset className="space-y-1">
           <legend className="rotulo">Formato</legend>
-          <label className="flex items-center gap-2 text-slate-700">
-            <input type="radio" name="formato-inventario" checked={formato === 'excel'} onChange={() => setFormato('excel')} />
-            Excel (uma aba por tipo)
-          </label>
-          <label className="flex items-center gap-2 text-slate-700">
-            <input type="radio" name="formato-inventario" checked={formato === 'csv'} onChange={() => setFormato('csv')} />
-            CSV (um arquivo por tipo)
-          </label>
+          <div className="abas w-fit" role="radiogroup" aria-label="Formato da exportação">
+            <button type="button" role="radio" aria-checked={formato === 'excel'} onClick={() => setFormato('excel')} className="aba">
+              Excel · uma aba por tipo
+            </button>
+            <button type="button" role="radio" aria-checked={formato === 'csv'} onClick={() => setFormato('csv')} className="aba">
+              CSV · um arquivo por tipo
+            </button>
+          </div>
         </fieldset>
       </div>
     </Janela>

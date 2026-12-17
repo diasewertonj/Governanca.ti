@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { CheckCircle2, Save, Wrench, XCircle } from 'lucide-react';
+import { CheckCircle2, ClipboardList, Save, Wrench, XCircle } from 'lucide-react';
 import { IconeDado } from '../ui/iconesDado.ts';
 import { COR_ASSUNTO, TituloSecao } from '../ui/CartaoInfo.tsx';
 import { useApp } from '../../context/AppContext.tsx';
@@ -189,8 +189,8 @@ export const FormManutencao: React.FC<FormManutencaoProps> = ({ asset, modo, man
 
         {!encerrando && (
           <div className="cartao p-4">
-            <TituloSecao icone={Wrench} cor={COR_ASSUNTO.equipamento} className="mb-3">Dados da manutenção</TituloSecao>
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+            <TituloSecao icone={ClipboardList} cor={COR_ASSUNTO.equipamento} className="mb-3">Dados da manutenção</TituloSecao>
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
               <div>
                 <label htmlFor={id('tipo')} className="rotulo"><IconeDado rotulo="Tipo *" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Tipo *</label>
                 <select id={id('tipo')} value={tipo} onChange={(e) => mudarTipo(e.target.value as TipoManutencao)} className="campo">
@@ -216,7 +216,7 @@ export const FormManutencao: React.FC<FormManutencaoProps> = ({ asset, modo, man
                 <label htmlFor={id('descricao')} className="rotulo"><IconeDado rotulo="Descrição *" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Descrição *</label>
                 <textarea
                   id={id('descricao')}
-                  rows={2}
+                  rows={1}
                   required
                   value={descricao}
                   onChange={(e) => setDescricao(e.target.value)}
@@ -309,11 +309,11 @@ export const FormManutencao: React.FC<FormManutencaoProps> = ({ asset, modo, man
               )}
               <div>
                 <label htmlFor={id('custo')} className="rotulo">
-                  {modo === 'abrir' ? 'Custo estimado' : 'Custo'}
+                  <IconeDado rotulo="Custo" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />{modo === 'abrir' ? 'Custo estimado' : 'Custo'}
                 </label>
                 <CampoMoeda id={id('custo')} valor={custo} onMudar={setCusto} />
               </div>
-              <div className="flex items-center md:pt-6">
+              <div className="flex items-end pb-2.5">
                 <label htmlFor={id('garantia')} className="inline-flex items-center gap-2 font-semibold text-slate-700">
                   <input id={id('garantia')} type="checkbox" checked={cobertoGarantia} onChange={(e) => setCobertoGarantia(e.target.checked)} />
                   Coberto pela garantia
@@ -324,7 +324,7 @@ export const FormManutencao: React.FC<FormManutencaoProps> = ({ asset, modo, man
         )}
 
         {modo === 'concluir' && (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
             <div>
               <label htmlFor={id('concluida')} className="rotulo"><IconeDado rotulo="Concluída em *" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Concluída em *</label>
               <input
@@ -346,7 +346,7 @@ export const FormManutencao: React.FC<FormManutencaoProps> = ({ asset, modo, man
 
         <div>
           <label htmlFor={id('obs')} className="rotulo">
-            {modo === 'cancelar' ? 'Motivo do cancelamento' : 'Observações'}
+            <IconeDado rotulo={modo === 'cancelar' ? 'Motivo' : 'Observações'} className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />{modo === 'cancelar' ? 'Motivo do cancelamento' : 'Observações'}
           </label>
           <textarea
             id={id('obs')}

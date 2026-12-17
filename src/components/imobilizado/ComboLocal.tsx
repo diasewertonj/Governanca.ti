@@ -4,6 +4,7 @@
  */
 import React, { useId, useMemo, useRef, useState } from 'react';
 import { MapPin, Plus } from 'lucide-react';
+import { IconeDado } from '../ui/iconesDado.ts';
 import type { LocalFisico } from '../../types/index.ts';
 import { mensagemDeErro } from '../../services/supabaseDb.ts';
 
@@ -75,7 +76,7 @@ export const ComboLocal: React.FC<{
   return (
     <div className="space-y-1">
       <label htmlFor={campoId} className="rotulo">
-        {rotulo}
+        <IconeDado rotulo={rotulo} className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />{rotulo}
         {obrigatorio && ' *'}
       </label>
       <div className="flex flex-wrap gap-2">

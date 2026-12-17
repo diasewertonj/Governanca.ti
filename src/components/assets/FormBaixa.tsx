@@ -148,7 +148,7 @@ export const FormBaixa: React.FC<{ asset: Asset; onClose: () => void }> = ({ ass
             </p>
           )}
 
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
             <div>
               <label htmlFor={id('motivo')} className="rotulo"><IconeDado rotulo="Motivo *" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Motivo *</label>
               <select
@@ -194,25 +194,25 @@ export const FormBaixa: React.FC<{ asset: Asset; onClose: () => void }> = ({ ass
                 className="campo"
               />
             </div>
-            <div>
+            <div className="md:col-span-2">
               <label htmlFor={id('destinatario')} className="rotulo"><IconeDado rotulo="Destinatário" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Destinatário</label>
               <input
                 id={id('destinatario')}
                 type="text"
                 value={destinatario}
                 onChange={(e) => setDestinatario(e.target.value)}
-                placeholder="Instituição, comprador ou recicladora (CNPJ)"
+                placeholder="Instituição ou comprador"
                 className="campo"
               />
             </div>
-            <div>
+            <div className="md:col-span-2">
               <label htmlFor={id('documento')} className="rotulo"><IconeDado rotulo="Documento" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Documento</label>
               <input
                 id={id('documento')}
                 type="text"
                 value={documento}
                 onChange={(e) => setDocumento(e.target.value)}
-                placeholder="Nº do laudo, certificado de descarte, BO..."
+                placeholder="Nº do laudo ou certificado"
                 className="campo"
               />
             </div>

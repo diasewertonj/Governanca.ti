@@ -10,7 +10,7 @@
  */
 import React from 'react';
 import { X } from 'lucide-react';
-import { IconeDado, iconeDoDado } from './iconesDado.ts';
+import { IconeDado } from './iconesDado.ts';
 import { BotaoVoltar, Caminho, useNivelNavegacao } from './navegacao.tsx';
 import { useFocoJanela } from './foco.ts';
 
@@ -133,11 +133,10 @@ export const Dado: React.FC<{ rotulo: string; children?: React.ReactNode; classN
   if (vazio && !mostrarVazio) return null;
   return (
     <div className={`flex min-w-0 items-start gap-2.5 ${className}`}>
-      {iconeDoDado(rotulo) && (
-        <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-500" aria-hidden="true">
-          <IconeDado rotulo={rotulo} className="h-3.5 w-3.5" />
-        </span>
-      )}
+      {/* Espaço do ícone sempre reservado: o texto começa no mesmo x com ou sem ícone */}
+      <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-500" aria-hidden="true">
+        <IconeDado rotulo={rotulo} className="h-3.5 w-3.5" />
+      </span>
       <div className="min-w-0 flex-1">
         <dt className="texto-aux">{rotulo}</dt>
         <dd className="font-semibold break-words text-slate-900">{vazio ? '—' : children}</dd>
