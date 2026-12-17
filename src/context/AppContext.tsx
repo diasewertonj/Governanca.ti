@@ -28,18 +28,11 @@ import {
   TicketPriority,
   UserRole,
 } from '../types/index.ts';
-import {
-  INITIAL_ASSETS,
-  INITIAL_COMPANY_SETTINGS,
-  INITIAL_CONTRATOS,
-  INITIAL_DEPARTMENTS,
-  INITIAL_EMPLOYEES,
-  INITIAL_FATURAS,
-  INITIAL_FORNECEDORES,
-  INITIAL_LICENSES,
-  INITIAL_TERMS,
-  INITIAL_TICKETS,
-} from '../data/initialData.ts';
+import { INITIAL_COMPANY_SETTINGS, INITIAL_DEPARTMENTS } from '../data/basePadrao.ts';
+
+// Dados da demonstração (~2.200 linhas): chunk à parte, baixado só quando a demo abre (sem Supabase).
+// Assim o pacote de produção não carrega esses dados.
+const carregarDemo = () => import('../data/initialData.ts');
 
 import {
   supabase,
@@ -516,8 +509,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
     const saved = parseStoredOrNull<Employee[]>(STORAGE_KEYS.EMPLOYEES, (emps) =>
       emps.some((e) => (e.id === 'emp-1' || e.id === 'emp-001') && e.nome === 'Carlos Eduardo Mendes')
     );
-    if (saved) return saved;
-    return isProduction ? [] : INITIAL_EMPLOYEES;
+    // Demonstração sem cache: os dados de exemplo chegam com carregarDemo() (efeito mais abaixo)
+    return saved || [];
   });
 
   const [departments, setDepartments] = useState<Department[]>(() => {
@@ -534,7 +527,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
     if (saved) {
       return saved.map((a) => ({ ...a, historicoManutencao: (a.historicoManutencao || []).filter((m) => Boolean(m.abertaEm)) }));
     }
-    return isProduction ? [] : INITIAL_ASSETS;
+    return [];
   });
 
   const [atribuicoesLicenca, setAtribuicoesLicenca] = useState<AtribuicaoLicenca[]>([]);
@@ -544,24 +537,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
     const saved = parseStoredOrNull<SoftwareLicense[]>(STORAGE_KEYS.LICENSES, (lic) =>
       lic.some((l) => l.id === 'lic-1' || l.id === 'lic-001')
     );
-    if (saved) return saved;
-    return isProduction ? [] : INITIAL_LICENSES;
+    return saved || [];
   });
 
   const [tickets, setTickets] = useState<Ticket[]>(() => {
     const saved = parseStoredOrNull<Ticket[]>(STORAGE_KEYS.TICKETS, (tkt) =>
       tkt.some((t) => t.id === 'tkt-1' || t.id === 'tkt-001')
     );
-    if (saved) return saved;
-    return isProduction ? [] : INITIAL_TICKETS;
+    return saved || [];
   });
 
   const [terms, setTerms] = useState<ResponsibilityTerm[]>(() => {
     const saved = parseStoredOrNull<ResponsibilityTerm[]>(STORAGE_KEYS.TERMS, (trm) =>
       trm.some((t) => t.id === 'tr-1' || t.id === 'tr-001')
     );
-    if (saved) return saved;
-    return isProduction ? [] : INITIAL_TERMS;
+    return saved || [];
   });
 
   const [settings, setSettings] = useState<CompanySettings>(() => {
@@ -600,9 +590,33 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
   const [lembretes, setLembretes] = useState<Lembrete[]>([]);
 
   // Fase 8: fornecedores, contratos e faturas (no modo demonstração, só em memória)
-  const [fornecedores, setFornecedores] = useState<Fornecedor[]>(isProduction ? [] : INITIAL_FORNECEDORES);
-  const [contratos, setContratos] = useState<Contrato[]>(isProduction ? [] : INITIAL_CONTRATOS);
-  const [faturas, setFaturas] = useState<Fatura[]>(isProduction ? [] : INITIAL_FATURAS);
+  const [fornecedores, setFornecedores] = useState<Fornecedor[]>([]);
+  const [contratos, setContratos] = useState<Contrato[]>([]);
+  const [faturas, setFaturas] = useState<Fatura[]>([]);
+
+  // Demonstração: baixa os dados de exemplo e preenche o que não veio do cache do navegador.
+  // Até terminar, a tela fica em "carregando" e o cache não grava (não salva listas vazias).
+  const [demoPronto, setDemoPronto] = useState(isProduction);
+  useEffect(() => {
+    if (isProduction) return;
+    let ativo = true;
+    void carregarDemo().then((d) => {
+      if (!ativo) return;
+      const semCache = (chave: string) => parseStoredOrNull<unknown>(chave) === null;
+      if (semCache(STORAGE_KEYS.EMPLOYEES)) setEmployees(d.INITIAL_EMPLOYEES);
+      if (semCache(STORAGE_KEYS.ASSETS)) setAssets(d.INITIAL_ASSETS);
+      if (semCache(STORAGE_KEYS.LICENSES)) setLicenses(d.INITIAL_LICENSES);
+      if (semCache(STORAGE_KEYS.TICKETS)) setTickets(d.INITIAL_TICKETS);
+      if (semCache(STORAGE_KEYS.TERMS)) setTerms(d.INITIAL_TERMS);
+      setFornecedores(d.INITIAL_FORNECEDORES);
+      setContratos(d.INITIAL_CONTRATOS);
+      setFaturas(d.INITIAL_FATURAS);
+      setDemoPronto(true);
+    });
+    return () => {
+      ativo = false;
+    };
+  }, [isProduction]);
 
   const [currentUserId, setCurrentUserId] = useState<string | null>(() => {
     if (isProduction) return null;
@@ -637,7 +651,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
       setSupabaseUser(null);
       return;
     }
-    setEmployees(isProduction ? [] : INITIAL_EMPLOYEES);
+    setEmployees([]);
     setSouPlataforma(false);
     setModoPlataforma(false);
     setContaAtual(null);
@@ -912,7 +926,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
   // Cache em localStorage SÓ no modo demonstração (sem Supabase). Em produção,
   // nada de negócio fica no navegador (ALTO-01: chaves, notas internas etc.).
   useEffect(() => {
-    if (isProduction) return;
+    if (isProduction || !demoPronto) return;
     try {
       localStorage.setItem(STORAGE_KEYS.EMPLOYEES, JSON.stringify(employees));
       localStorage.setItem(STORAGE_KEYS.DEPARTMENTS, JSON.stringify(departments));
@@ -929,7 +943,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
     } catch {
       // armazenamento indisponível: o modo demo segue só em memória
     }
-  }, [isProduction, employees, departments, assets, licenses, tickets, terms, settings, currentUserId]);
+  }, [isProduction, demoPronto, employees, departments, assets, licenses, tickets, terms, settings, currentUserId]);
 
   // Em produção, sem sessão do Supabase não há usuário (ALTO-02)
   const currentUser =
@@ -3104,17 +3118,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
   };
 
   const resetToInitialData = () => {
-    setEmployees(INITIAL_EMPLOYEES);
-    setDepartments(INITIAL_DEPARTMENTS);
-    setAssets(INITIAL_ASSETS);
-    setLicenses(INITIAL_LICENSES);
-    setTickets(INITIAL_TICKETS);
-    setTerms(INITIAL_TERMS);
-    setSettings(INITIAL_COMPANY_SETTINGS);
-    setFornecedores(INITIAL_FORNECEDORES);
-    setContratos(INITIAL_CONTRATOS);
-    setFaturas(INITIAL_FATURAS);
-    setCurrentUserId('emp-1');
+    void carregarDemo().then((d) => {
+      setEmployees(d.INITIAL_EMPLOYEES);
+      setDepartments(INITIAL_DEPARTMENTS);
+      setAssets(d.INITIAL_ASSETS);
+      setLicenses(d.INITIAL_LICENSES);
+      setTickets(d.INITIAL_TICKETS);
+      setTerms(d.INITIAL_TERMS);
+      setSettings(INITIAL_COMPANY_SETTINGS);
+      setFornecedores(d.INITIAL_FORNECEDORES);
+      setContratos(d.INITIAL_CONTRATOS);
+      setFaturas(d.INITIAL_FATURAS);
+      setCurrentUserId('emp-1');
+    });
   };
 
   // ZERAR DADOS: Remove todos os ativos, licenças, chamados e termos para modo de produção limpo
@@ -3185,7 +3201,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
         refreshSupabaseData: async () => {
           await loadDataFromSupabase();
         },
-        authLoading,
+        authLoading: authLoading || !demoPronto,
         authError,
         dbErro,
         limparDbErro: () => setDbErro(null),

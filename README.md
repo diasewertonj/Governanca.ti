@@ -1,113 +1,121 @@
-# Nexus IT & HR — Governança de TI e Ativos
+# Nexus — Governança de T.I. e RH
 
-Sistema interno de gestão de ativos de TI, licenças de software, service desk e ciclo de vida do colaborador (admissão e desligamento), com termos de responsabilidade e trilha de auditoria.
+Sistema para a T.I. e o RH de uma empresa (ou de quem cuida da T.I. de várias empresas): inventário de equipamentos, softwares e licenças, contratos e faturas, chamados, admissão e desligamento guiados, compras, custos da T.I., monitoramento das máquinas e termos de responsabilidade, com trilha de auditoria.
 
-- **Site:** React 19 + Vite + Tailwind, hospedado na Vercel
-- **Banco, login e arquivos:** Supabase (Postgres com RLS, Auth e Storage privado)
-- **Sem servidor próprio:** o navegador fala direto com o Supabase. Toda regra de acesso está **no banco** (RLS, triggers e funções); a interface só esconde o que o papel não usa.
+- **Site:** React 19 + Vite + Tailwind 4, hospedado na Vercel (landing pública + aplicação)
+- **Banco, login e arquivos:** Supabase (Postgres com RLS, Auth, Storage privado e Edge Functions)
+- **Sem servidor próprio:** o navegador fala direto com o Supabase. Toda regra de acesso está **no banco** (RLS, triggers e funções); a interface só esconde o que o perfil não usa.
+- **Multiempresa:** cada conta tem uma empresa principal e pode gerenciar outras; os dados são separados por `empresa_id` com RLS restritiva.
 
-## Papéis
+## Módulos
 
-| Papel | Vê | Faz |
+| Área | O que tem |
+|---|---|
+| Minha área | painel, meus equipamentos, meus chamados, meus termos, Meu perfil |
+| Inventário | hardware por categoria (notebooks, rede, audiovisual, impressão…), equipamentos de uso geral por local, softwares e licenças (assentos, atribuições), linhas telefônicas, estoque de acessórios, imobilizado (visão contábil), etiquetas com QR Code, exportação |
+| Fornecedores e contratos | fornecedores, contratos com itens, renovação, faturas previstas geradas automaticamente, anexos |
+| Atendimento | chamados com prazo (SLA), fila da T.I., ficha do equipamento no chamado, relatório de chamados |
+| Pessoas | colaboradores, admissão e desligamento com checklist guiado, termos de entrega/devolução com aceite eletrônico, LGPD (anonimização) |
+| Compras | pedido de compra com orçamentos, aprovação do gestor, recebimento ligado ao inventário |
+| Custos da T.I. | visão financeira, custos por área, projeção, relatórios |
+| Monitoramento | máquinas e alertas recebidos do conector MeshCentral (`conector-meshcentral/` → edge function `monitor-receber`) |
+| Conhecimento | materiais e manual (`npm run manual:pdf` gera o PDF) |
+| Administração | pessoas e acessos, empresa, unidades, catálogo, prazos, domínios de e-mail, implantação (começar o uso real), minha assinatura |
+| Plataforma | painel do dono da plataforma: contas, planos e empresas (só para o perfil de plataforma) |
+
+## Perfis
+
+| Perfil | Vê | Faz |
 |---|---|---|
-| `colaborador` | os próprios dados, equipamentos, termos e chamados | abre chamados e responde neles |
-| `rh` | colaboradores, ativos (sem BitLocker), termos, admissões e desligamentos | cadastra colaboradores e abre admissões/desligamentos |
-| `ti_suporte` | tudo, inclusive notas internas e segredos | ativos, licenças, custódia, termos, chamados |
-| `ti_admin` | tudo | também papéis, setores, configurações, anonimização (LGPD) |
+| `colaborador` | os próprios dados, equipamentos, termos e chamados | abre chamados e pedidos de compra e responde neles |
+| `rh` | colaboradores, ativos (sem segredos), termos, admissões e desligamentos | cadastra colaboradores e abre admissões/desligamentos |
+| `compras` | pedidos de compra e fornecedores | cota, compra e acompanha a entrega |
+| `ti_suporte` | inventário, chamados, notas internas e segredos | ativos, licenças, custódia, termos, chamados (não aprova compras) |
+| `ti_admin` | tudo da empresa | também perfis, setores, configurações, valores e anonimização (LGPD) |
 
-Perfil desligado, login sem perfil cadastrado e visitante sem login não veem nada (o visitante vê só a razão social na tela de login).
+O gestor de um setor aprova as compras da sua área. O responsável pela conta administra acessos e assinatura; nenhuma outra conta toma o controle de uma empresa (a plataforma só age em último caso). Perfil desligado, login sem perfil e visitante sem login não veem nada.
 
 ## Rodar localmente
 
 ```bash
 npm install
-npm run dev
+npm run dev        # http://localhost:3000
 ```
 
-Sem o arquivo `.env.local`, o `npm run dev` abre em **modo demonstração** (dados fictícios só no navegador; login `admin.ti@nexuscorp.com.br` / `nexus@2026`). Para usar um Supabase, copie `.env.example` para `.env.local` e preencha. O build de produção não tem modo demonstração.
+Sem o arquivo `.env.local`, o `npm run dev` abre em **modo demonstração** (dados fictícios só no navegador; login `admin.ti@nexuscorp.com.br` / `nexus@2026`). Os dados da demonstração ficam num pedaço à parte do pacote (`import()` sob demanda): só são baixados quando a demo abre e não pesam no carregamento com o banco.
 
-## Verificações
+Para usar um Supabase, copie `.env.example` para `.env.local` e preencha **só** a URL e a chave pública (anon/publishable).
+
+## Testes e verificações
 
 | Comando | O que faz |
 |---|---|
 | `npm run typecheck` | TypeScript em modo `strict` (tipos do banco em `src/types/database.types.ts`) |
 | `npm run lint` | ESLint com regras de TypeScript e de hooks do React |
-| `npm test` | Testes unitários (Vitest) |
-| `npm run test:db` | 75 cenários de banco num Postgres descartável (precisa do Docker) |
-| `npm run check` | Tudo acima, menos o de banco, e o build |
+| `npm test` | testes unitários (Vitest) |
+| `npm run test:db` | cenários de banco (RLS, triggers, RPCs) num Postgres descartável — precisa do Docker |
+| `npm run check` | typecheck, lint, unitários e build |
+| `npm run e2e:preparar` + `npm run test:e2e` | testes de ponta a ponta (Playwright) num Supabase **local** com carga fictícia; `npm run e2e:parar` desliga |
 
-O GitHub Actions (`.github/workflows/ci.yml`) roda todos eles, inclusive o de banco, em cada push e pull request.
+No GitHub Actions:
+
+- **CI** (`.github/workflows/ci.yml`), em todo push e pull request: tipos, lint, unitários, testes do conector MeshCentral, build, testes de banco e `deno check` das edge functions (`supabase/functions`).
+- **E2E** (`.github/workflows/e2e.yml`): roda toda madrugada na `main` (03:00 de Brasília) e quando disparado à mão (Actions › E2E › Run workflow). Nunca usa o Supabase de produção. O relatório fica nos artefatos da execução.
 
 ## Banco de dados
 
 Um banco novo é montado assim, nesta ordem:
 
 1. `supabase-schema.sql`: linha de base histórica. **Sozinho, ele é inseguro.**
-2. Todas as migrations de `supabase/migrations/`, em ordem de nome:
+2. Todas as migrations de `supabase/migrations/`, em ordem de nome. Todas podem ser rodadas mais de uma vez (o `test:db` aplica cada uma duas vezes para provar isso).
 
-| Migration | O que faz |
+### Numeração das migrations
+
+O nome é `AAAAMMDDhhmmss_descricao.sql` e a ordem de aplicação é a ordem do nome. **Continue a sequência já usada**: pegue o último prefixo da pasta (hoje em 2027, por exemplo `20270119000000_…`) e use o próximo (`20270120000000_…`). **Nunca use a data de hoje**: ela cairia antes das migrations existentes e a mudança rodaria fora de ordem. Nunca repita um prefixo já usado: o `supabase db push` registra cada migration pelo prefixo.
+
+### Tipos do banco
+
+`src/types/database.types.ts` é gerado — não editar à mão. Depois de mudar o banco, gere de novo a partir das migrations (Supabase local, `supabase gen types typescript --local`, ou um Postgres com as migrations aplicadas e `--db-url`) e formate o arquivo gerado. Assim o código chama tabelas e funções novas sem `as never`.
+
+### Edge Functions
+
+| Função | Para quê |
 |---|---|
-| `20261111000000_fase0_guard_colaborador_role` | só `ti_admin` define papéis |
-| `20261111000001_fase0_fechar_acesso_anon` | nada é acessível sem login |
-| `20261112000000_fase1_identidade` | liga colaborador ao login (`auth_user_id`) e cria `meu_papel()` |
-| `20261112000100_fase1_rls_por_papel` | RLS por papel; BitLocker e chave de contrato em tabelas só da TI |
-| `20261113000000_fase2_integridade` | códigos gerados pelo banco, alocação atômica de licença, índices, histórico protegido contra exclusão |
-| `20261114000000_fase3_processos` | Storage privado, desligamento automático, anonimização (LGPD) |
-| `20261115000000_fase6_processos_guiados` | catálogo, checklist de on/offboarding com trilha de auditoria, inventário de contas/grupos/acessórios, lembretes, termo com aceite eletrônico |
-| `20261116000000_fase7_logo_empresa` | coluna `logo_url` (só links https) para o logo da empresa |
+| `criar-acesso-nexus` | cria o login do colaborador com senha provisória (só T.I.) |
+| `cadastrar-conta` | cadastro de uma conta nova pela landing |
+| `iniciar-uso-real` | apaga a base de teste para começar o uso real |
+| `dados-do-link` | lê nome/preço de um produto a partir do link (pedido de compra) |
+| `monitor-receber` | recebe os dados do conector do monitoramento |
 
-Todas podem ser rodadas mais de uma vez.
-
-### Edge Function `criar-acesso-nexus` (Fase 6)
-
-Cria o login do colaborador com **senha provisória** (ou gera uma nova) sem depender de e-mail; no primeiro login a pessoa troca a senha. Só `ti_admin`/`ti_suporte` chamam; o e-mail vem do cadastro. A chave `service_role` fica só no servidor do Supabase (variável já fornecida pela plataforma). Opcional: `ORIGENS_PERMITIDAS` (lista separada por vírgula) para o CORS.
-
-```bash
-supabase functions deploy criar-acesso-nexus
-```
-
-## Processos guiados de admissão e desligamento (Fase 6)
-
-- **RH** abre o chamado marcando o kit e as contas a partir do **catálogo** (Configurações › Catálogo de admissão); pode sugerir grupos de e-mail. Acompanha o andamento e conversa pelas mensagens.
-- **T.I.** monta o checklist sugerido (rascunho, nada é obrigatório), registra cada passo — login criado, ativo entregue, licença, destino da conta, condição da devolução — e conclui. O banco valida e aplica os efeitos no inventário numa transação (`registrar_item_processo`, `concluir_processo`).
-- **Desligamento**: o checklist nasce do inventário real da pessoa; dados do Drive e caixa de e-mail têm destino, descrição e lembrete.
-- **Termo** no layout do documento controlado (RG.TI.001/002, código e versão em Configurações › Empresa). Assinatura híbrida: aceite eletrônico das duas partes (com código de verificação SHA-256), documento físico anexado ou dispensa com motivo. Termo pendente na conclusão vira lembrete. Para aplicar em produção, use o **SQL Editor** do Supabase: o conector MCP recusa comandos com `DROP` sem mostrar a confirmação.
-
-Depois de mudar o banco, regenere os tipos (`supabase gen types typescript`) em `src/types/database.types.ts`.
+Publicação: workflow `deploy-supabase.yml` (migrations com `supabase db push` e funções alteradas com `supabase functions deploy`). A chave `service_role` fica só no servidor do Supabase.
 
 ## Configuração do Supabase (painel)
 
 - **Authentication → URL Configuration:** *Site URL* e *Redirect URLs* com o domínio do site (links de convite e recuperação de senha).
-- **Authentication → Sign In / Providers:** cadastro aberto **desligado**. Novos usuários são convidados em *Authentication → Users → Invite*, depois de cadastrados em Colaboradores.
-- **Authentication → Attack Protection:** proteção contra senhas vazadas ligada.
+- **Authentication → Sign In / Providers:** cadastro aberto **desligado**; contas novas entram pela função `cadastrar-conta` e pessoas pela T.I. em Pessoas e acessos.
 
-## Navegação e telas (Fase 7)
+## Regras de interface
 
-- **Um nome por tela**, igual no menu e no título: `src/utils/navegacao.ts` é a fonte única dos títulos e do menu de cada perfil, e `vistaPermitida` libera só as telas do menu do perfil. Tela nova = incluir lá.
-- **Celular e tablet** (abaixo de 1024px): o menu vira gaveta (botão ☰), janelas grandes abrem em tela cheia, listas principais viram cartões abaixo de 768px e barras de filtros quebram linha.
-- **Padrão visual**: texto mínimo de 12px nas telas (o termo A4 segue o tamanho de impressão), cinza de texto com contraste AA, foco visível pelo teclado, área de toque de 40px em telas de toque.
-
-## Regra de interface: nada grava sozinho
-
-Toda edição fica pendente até a pessoa clicar em **Salvar alterações**, e **Cancelar** volta ao valor original. Para telas novas:
-
-- Guarde a edição num estado de rascunho e mostre `<BarraAlteracoes itens={...} onCancelar onSalvar />` (`src/components/comum/BarraAlteracoes.tsx`).
-- Registre as pendências com `useRegistrarPendencias(origem, itens)` (`src/hooks/usePendencias.ts`). Assim, trocar de tela, sair da conta ou fechar a aba pergunta antes de descartar.
-- Ao fechar uma janela com pendências, use `confirmarDescarte(itens)`.
-- Exclusões e ações que tiram acesso pedem confirmação dizendo o que vai acontecer.
-- Arquivos só sobem para o Storage quando o formulário é enviado.
+- **Um nome por tela**, igual no menu e no título: `src/utils/navegacao.ts` é a fonte única dos títulos e do menu de cada perfil. Tela nova = incluir lá.
+- **Nada grava sozinho:** edição fica pendente até **Salvar alterações**; **Cancelar** volta ao original (`BarraAlteracoes` + `useRegistrarPendencias`). Exclusões e ações que tiram acesso pedem confirmação.
+- **Celular e tablet:** abaixo de 1024px o menu vira gaveta e janelas grandes abrem em tela cheia; listas viram cartões abaixo de 768px.
+- **Acessibilidade:** texto mínimo de 12px, contraste AA, foco visível pelo teclado, área de toque de 40px.
 
 ## Estrutura
 
 ```
 src/
-  context/AppContext.tsx      estado, ações e sessão (grava no banco e desfaz a tela se falhar)
-  services/supabase.ts        cliente Supabase tipado e funções de login/senha
-  services/supabaseDb.ts      leitura e gravação por tabela, Storage e RPCs
-  components/                 telas por área (assets, servicedesk, rh, terms, settings, lgpd...)
-  types/database.types.ts     gerado pelo Supabase, não editar à mão
+  context/                    estado e ações (AppContext, Compras, Recursos, Notificações)
+  services/                   Supabase: leitura/gravação por tabela, Storage e RPCs
+  components/                 telas por área (assets, servicedesk, rh, compras, custos, monitoramento, plataforma…)
+  landing/                    site público, guia/manual e textos legais
+  data/                       dados da demonstração (carregados sob demanda) e padrões
+  types/database.types.ts     gerado a partir do banco, não editar à mão
 supabase/
   migrations/                 mudanças do banco (fonte da verdade)
-  tests/                      apoio (stubs de auth/storage e dados) e cenários por fase
-scripts/test-db.mjs           roda os testes de banco
+  functions/                  edge functions (Deno)
+  tests/                      apoio (stubs de auth/storage e dados) e cenários de banco
+e2e/                          testes de ponta a ponta (Playwright)
+conector-meshcentral/         conector que envia os dados das máquinas ao monitoramento
+scripts/                      test-db, preparo do E2E, manual em PDF, auditoria visual
 ```

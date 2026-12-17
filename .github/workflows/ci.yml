@@ -44,3 +44,19 @@ jobs:
           node-version: 22
       - run: docker pull postgres:16-alpine
       - run: node scripts/test-db.mjs
+
+  edge-functions:
+    name: Tipos das edge functions (Deno)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      # Sem deno.json e ignorando o package.json da raiz: cada função importa
+      # npm:@supabase/supabase-js com versão fixa, igual ao que roda no Supabase.
+      - name: deno check
+        env:
+          DENO_NO_PACKAGE_JSON: '1'
+        run: deno check --no-config supabase/functions/*/index.ts

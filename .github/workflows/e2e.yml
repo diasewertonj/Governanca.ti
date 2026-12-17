@@ -3,9 +3,12 @@
 # que não seja localhost. Gratuito em repositório público.
 name: E2E
 
-# Só manual (Actions › E2E › Run workflow): roda na rodada final antes da venda.
+# Roda toda madrugada na main (03:00 de Brasília = 06:00 UTC; o GitHub pode
+# atrasar alguns minutos) e também manual (Actions › E2E › Run workflow).
 # Nos PRs fica só o CI rápido (ci.yml), para o merge não esperar ~20 min.
 on:
+  schedule:
+    - cron: '0 6 * * *'
   workflow_dispatch:
 
 permissions:

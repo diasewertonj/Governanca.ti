@@ -38,7 +38,6 @@ import {
 import type { Employee, EventoPedido, FormaAprovacao, MensagemPedido, Orcamento, PedidoCompra, StatusPedido } from '../types/index.ts';
 import { distribuirMensal, opcaoEscolhida } from '../utils/compras.ts';
 import { patrimoniosDoItem } from '../utils/itemPedido.ts';
-import { DEMO_PEDIDOS_EXTRA } from '../data/demoExtra.ts';
 
 export type AcaoPedido = 'enviar' | 'devolver' | 'aprovar' | 'recusar' | 'cancelar';
 
@@ -229,7 +228,18 @@ export const ComprasProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const eu = currentUser?.id;
 
   const [orcamentos, setOrcamentos] = useState<Orcamento[]>(demo ? DEMO_ORCAMENTOS : []);
-  const [pedidosTodos, setPedidos] = useState<PedidoCompra[]>(demo ? [...DEMO_PEDIDOS, ...DEMO_PEDIDOS_EXTRA] : []);
+  const [pedidosTodos, setPedidos] = useState<PedidoCompra[]>(demo ? DEMO_PEDIDOS : []);
+  // Demonstração: os pedidos extras vêm do chunk da demo (import() sob demanda), fora do pacote de produção
+  useEffect(() => {
+    if (!demo) return;
+    let vivo = true;
+    void import('../data/demoExtra.ts').then((d) => {
+      if (vivo) setPedidos((prev) => [...prev, ...d.DEMO_PEDIDOS_EXTRA]);
+    });
+    return () => {
+      vivo = false;
+    };
+  }, [demo]);
   const [mensagens, setMensagens] = useState<Record<string, MensagemPedido[]>>(demo ? DEMO_MENSAGENS : {});
   const podePedirCompra = !!currentUser;
   // Produção: a função do banco (a RLS só mostra ao colaborador a própria linha); demonstração: a lista local

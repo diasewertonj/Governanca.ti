@@ -29,7 +29,7 @@ export const ContatosSite: React.FC<{ onConverter?: (c: ContatoSite) => void; ve
     if (!supabase) return;
     let vivo = true;
     supabase
-      .from('contatos_site' as never)
+      .from('contatos_site')
       .select('*')
       .order('criado_em', { ascending: false })
       .then(({ data, error }) => {
@@ -47,13 +47,13 @@ export const ContatosSite: React.FC<{ onConverter?: (c: ContatoSite) => void; ve
   if (!lista) return <p className="texto-aux">Carregando…</p>;
 
   const atender = async (c: ContatoSite) => {
-    const { error } = await supabase!.from('contatos_site' as never).update({ atendido: !c.atendido } as never).eq('id', c.id);
+    const { error } = await supabase!.from('contatos_site').update({ atendido: !c.atendido }).eq('id', c.id);
     if (error) return setErro(error.message);
     setLista((l) => (l || []).map((x) => (x.id === c.id ? { ...x, atendido: !x.atendido } : x)));
   };
   const apagar = async (c: ContatoSite) => {
     if (!(await confirmar({ titulo: `Apagar o contato de ${c.nome}?`, mensagem: 'Não dá para desfazer.', confirmar: 'Apagar', cancelar: 'Voltar', perigo: true }))) return;
-    const { error } = await supabase!.from('contatos_site' as never).delete().eq('id', c.id);
+    const { error } = await supabase!.from('contatos_site').delete().eq('id', c.id);
     if (error) return setErro(error.message);
     setLista((l) => (l || []).filter((x) => x.id !== c.id));
   };

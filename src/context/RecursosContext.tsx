@@ -37,7 +37,6 @@ import type {
   TipoMovimentoEstoque,
   Unidade,
 } from '../types/index.ts';
-import { DEMO_ESTOQUE_EXTRA, DEMO_LINHAS, DEMO_MOVIMENTOS } from '../data/demoExtra.ts';
 
 type Resultado<T> = { item?: T; erro?: string };
 
@@ -77,7 +76,6 @@ const DEMO_ESTOQUE: ItemEstoque[] = [
   { id: 'est-2', nome: 'Mouse USB Logitech M90', tipo: 'mouse', marca: 'Logitech', quantidade: 3, minimo: 5, localizacao: 'Almoxarifado T.I.', ativo: true },
   { id: 'est-3', nome: 'Teclado ABNT2 USB', tipo: 'teclado', quantidade: 8, minimo: 3, localizacao: 'Almoxarifado T.I.', ativo: true },
   { id: 'est-4', nome: 'Cabo HDMI 1,8 m', tipo: 'cabo', quantidade: 12, minimo: 4, ativo: true },
-  ...DEMO_ESTOQUE_EXTRA,
 ];
 const DEMO_UNIDADES: Unidade[] = [{ id: 'uni-1', nome: 'Matriz', cidade: 'São Paulo', uf: 'SP', ativo: true }];
 
@@ -88,10 +86,26 @@ export const RecursosProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   const [unidades, setUnidades] = useState<Unidade[]>(demo ? DEMO_UNIDADES : []);
   const [anexosContrato, setAnexos] = useState<AnexoContrato[]>([]);
-  const [linhas, setLinhas] = useState<LinhaTelefonica[]>(demo ? DEMO_LINHAS : []);
+  const [linhas, setLinhas] = useState<LinhaTelefonica[]>([]);
   const [atribuicoesLinha, setAtribuicoesLinha] = useState<AtribuicaoLinha[]>([]);
   const [estoque, setEstoque] = useState<ItemEstoque[]>(demo ? DEMO_ESTOQUE : []);
-  const [movimentos, setMovimentos] = useState<MovimentoEstoque[]>(demo ? DEMO_MOVIMENTOS : []);
+  const [movimentos, setMovimentos] = useState<MovimentoEstoque[]>([]);
+
+  // Demonstração: linhas, acessórios extras e movimentos vêm do chunk da demo (import() sob demanda),
+  // para não entrarem no pacote de produção
+  useEffect(() => {
+    if (!demo) return;
+    let vivo = true;
+    void import('../data/demoExtra.ts').then((d) => {
+      if (!vivo) return;
+      setLinhas(d.DEMO_LINHAS);
+      setEstoque([...DEMO_ESTOQUE, ...d.DEMO_ESTOQUE_EXTRA]);
+      setMovimentos(d.DEMO_MOVIMENTOS);
+    });
+    return () => {
+      vivo = false;
+    };
+  }, [demo]);
 
   // Busca no banco (sem mexer no estado) e aplica depois: o efeito só grava ao chegar a resposta
   const buscar = useCallback(async () => {

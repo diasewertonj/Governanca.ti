@@ -499,7 +499,7 @@ export interface Plano {
 
 export async function listarPlanos(): Promise<Plano[]> {
   if (!supabase) return [];
-  const { data, error } = await supabase.from('planos' as never).select('*').order('ordem');
+  const { data, error } = await supabase.from('planos').select('*').order('ordem');
   if (error) throw new DbError(error.message, error.code);
   return ((data as unknown as Plano[]) || []).map((p) => ({
     ...p,
