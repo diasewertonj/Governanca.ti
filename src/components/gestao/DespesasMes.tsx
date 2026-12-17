@@ -168,14 +168,14 @@ export const DespesasMesView: React.FC<{ abas?: React.ReactNode }> = ({ abas }) 
           </div>
 
           <div className="cartao-tabela overflow-x-auto">
-            <table className="tabela min-w-[980px]">
+            <table className="tabela tabela-matriz min-w-[980px]">
               <thead>
                 <tr>
                   <th style={fixa}>{agrupar === 'tipo' ? 'Tipo' : 'Plataforma'}</th>
                   {MESES.map((m, i) => (
                     <th key={m} className={`num ${ano === ANO_ATUAL && i === new Date().getMonth() ? 'text-slate-900 underline decoration-2 underline-offset-4' : ''}`}>
                       {totMes[i] ? (
-                        <button type="button" className="hover:underline" title={`Ver todos os gastos de ${m.toLowerCase()}/${String(ano).slice(2)}`} onClick={() => setRecorte({ titulo: `Gastos de ${m.toLowerCase()}/${String(ano).slice(2)}`, lancamentos: visiveis.flatMap((l) => l.lancamentos.filter((x) => x.mes === i)) })}>
+                        <button type="button" className="cursor-pointer uppercase hover:underline" title={`Ver todos os gastos de ${m.toLowerCase()}/${String(ano).slice(2)}`} onClick={() => setRecorte({ titulo: `Gastos de ${m.toLowerCase()}/${String(ano).slice(2)}`, lancamentos: visiveis.flatMap((l) => l.lancamentos.filter((x) => x.mes === i)) })}>
                           {m}
                         </button>
                       ) : (
@@ -202,13 +202,13 @@ export const DespesasMesView: React.FC<{ abas?: React.ReactNode }> = ({ abas }) 
                     {l.meses.map((v, i) => (
                       <td key={i} className="num" style={v ? { background: `${COR_TIPO[l.tipo]}${Math.round(20 + (v / maxCel) * 50).toString(16).padStart(2, '0')}` } : undefined}>
                         {v ? (
-                          <button type="button" onClick={() => abrir(l, i)} className="w-full text-right hover:underline" title="Ver os gastos do mês">{valorCurto(v)}</button>
+                          <button type="button" onClick={() => abrir(l, i)} className="w-full cursor-pointer rounded px-1 text-right transition-colors hover:bg-white/70 hover:underline focus-visible:outline-2 focus-visible:outline-blue-600" title="Ver os gastos do mês">{valorCurto(v)}</button>
                         ) : (
                           <span className="texto-aux">–</span>
                         )}
                       </td>
                     ))}
-                    <td className="num font-semibold"><button type="button" className="w-full text-right hover:underline" title={`Ver todos os gastos de ${l.nome} em ${ano}`} onClick={() => abrir(l)}>{brl(l.total)}</button></td>
+                    <td className="num font-semibold"><button type="button" className="w-full cursor-pointer rounded px-1 text-right transition-colors hover:bg-white/70 hover:underline focus-visible:outline-2 focus-visible:outline-blue-600" title={`Ver todos os gastos de ${l.nome} em ${ano}`} onClick={() => abrir(l)}>{brl(l.total)}</button></td>
                   </tr>
                 ))}
                 <tr className="font-semibold">
@@ -216,7 +216,7 @@ export const DespesasMesView: React.FC<{ abas?: React.ReactNode }> = ({ abas }) 
                   {totMes.map((v, i) => (
                     <td key={i} className="num">
                       {v ? (
-                        <button type="button" className="w-full text-right hover:underline" title={`Ver todos os gastos de ${MESES[i].toLowerCase()}/${String(ano).slice(2)}`} onClick={() => setRecorte({ titulo: `Gastos de ${MESES[i].toLowerCase()}/${String(ano).slice(2)}`, lancamentos: visiveis.flatMap((l) => l.lancamentos.filter((x) => x.mes === i)) })}>
+                        <button type="button" className="w-full cursor-pointer rounded px-1 text-right transition-colors hover:bg-white/70 hover:underline focus-visible:outline-2 focus-visible:outline-blue-600" title={`Ver todos os gastos de ${MESES[i].toLowerCase()}/${String(ano).slice(2)}`} onClick={() => setRecorte({ titulo: `Gastos de ${MESES[i].toLowerCase()}/${String(ano).slice(2)}`, lancamentos: visiveis.flatMap((l) => l.lancamentos.filter((x) => x.mes === i)) })}>
                           {valorCurto(v)}
                         </button>
                       ) : (
