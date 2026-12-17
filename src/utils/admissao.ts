@@ -48,3 +48,32 @@ export function sugestoesLicencasAdmissao(licencas: SoftwareLicense[]): Software
     .filter((l) => licencaAtiva(l) && assentosLivres(l) > 0)
     .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
 }
+
+/**
+ * Licenças oferecidas fora da lista de contas da admissão: a licença que já é
+ * a da conta do catálogo (Microsoft 365 → plano cadastrado) não aparece de
+ * novo como item separado — marcar a conta já ocupa o assento dela. Com mais
+ * de um plano da plataforma, os planos ficam na lista para escolha.
+ */
+export function licencasSemConta<T extends { id: string; nome: string }>(
+  sugestoes: T[],
+  nomesContas: string[],
+  licencasAtivas: T[]
+): T[] {
+  const jaNaConta = new Set(
+    nomesContas.map((nome) => licencaDaConta(nome, licencasAtivas)?.id).filter((id): id is string => !!id)
+  );
+  return sugestoes.filter((l) => !jaNaConta.has(l.id));
+}
+
+/**
+ * Último dia padrão do desligamento: daqui a 5 dias, mas nunca antes da
+ * admissão (pessoa admitida no futuro não pode sair antes de entrar — o
+ * formulário nascia com erro e o calendário não selecionava).
+ */
+export function ultimoDiaPadrao(dataAdmissao: string | undefined, hojeIso: string): string {
+  const daquiA5 = new Date(`${hojeIso}T12:00:00`);
+  daquiA5.setDate(daquiA5.getDate() + 5);
+  const padrao = `${daquiA5.getFullYear()}-${String(daquiA5.getMonth() + 1).padStart(2, '0')}-${String(daquiA5.getDate()).padStart(2, '0')}`;
+  return dataAdmissao && dataAdmissao > padrao ? dataAdmissao : padrao;
+}

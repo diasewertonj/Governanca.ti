@@ -3,6 +3,7 @@ import { History } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import { fetchEventosCadastroDb } from '../../services/supabaseDb.ts';
 import type { EventoCadastro } from '../../types/index.ts';
+import { descreverMudancaAssentos } from '../../utils/historicoAlteracoes.ts';
 import { Vazio } from '../ui/Tela.tsx';
 
 /** Campos técnicos que não interessam a quem lê o histórico */
@@ -127,6 +128,15 @@ export const HistoricoAlteracoes: React.FC<{ entidade: string; registro: string;
             const acao = ROTULO_ACAO[ev.acao];
             const campos =
               ev.acao === 'alterado' && ev.depois ? Object.keys(ev.depois).filter((k) => !IGNORAR.has(k)) : [];
+            // Alocar/liberar assento muda colaboradores_ids: descrever o evento
+            // (antes o histórico mostrava só "Alterado", sem dizer o quê)
+            const assentos =
+              ev.acao === 'alterado'
+                ? descreverMudancaAssentos(ev.antes?.colaboradores_ids, ev.depois?.colaboradores_ids, (id) =>
+                    nome(id) === 'Sistema' ? 'pessoa removida do cadastro' : nome(id)
+                  )
+                : [];
+            const criadoNome = ev.acao === 'criado' ? (ev.depois?.nome as string | undefined) : undefined;
             return (
               <li key={ev.id} className="space-y-1 px-4 py-3">
                 <p className="flex flex-wrap items-center gap-2 text-slate-600">
@@ -134,6 +144,16 @@ export const HistoricoAlteracoes: React.FC<{ entidade: string; registro: string;
                   <span className="font-semibold text-slate-900">{nome(ev.por)}</span>
                   <span>{new Date(ev.em).toLocaleString('pt-BR')}</span>
                 </p>
+                {(criadoNome || assentos.length > 0) && (
+                  <ul className="space-y-0.5 text-slate-700">
+                    {criadoNome && <li className="font-semibold text-slate-900">{criadoNome}</li>}
+                    {assentos.map((texto) => (
+                      <li key={texto} className="font-semibold text-slate-900">
+                        {texto}
+                      </li>
+                    ))}
+                  </ul>
+                )}
                 {campos.length > 0 && (
                   <ul className="space-y-0.5 text-slate-700">
                     {campos.map((k) => (
@@ -159,6 +179,9 @@ export const HistoricoAlteracoes: React.FC<{ entidade: string; registro: string;
                       </li>
                     ))}
                   </ul>
+                )}
+                {ev.acao === 'alterado' && campos.length === 0 && assentos.length === 0 && (
+                  <p className="texto-aux">Alteração sem detalhe registrado.</p>
                 )}
               </li>
             );

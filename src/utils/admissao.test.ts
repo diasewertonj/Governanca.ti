@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { SoftwareLicense } from '../types/index.ts';
-import { assentosLivres, descricaoAdmissao, licencaDaConta, normalizarNome, sugestoesLicencasAdmissao } from './admissao.ts';
+import {
+  assentosLivres,
+  descricaoAdmissao,
+  licencaDaConta,
+  licencasSemConta,
+  normalizarNome,
+  sugestoesLicencasAdmissao,
+  ultimoDiaPadrao,
+} from './admissao.ts';
 
 const lic = (id: string, nome: string, total = 10, usados = 3) =>
   ({ id, nome, assentosTotais: total, assentosAlocados: usados, colaboradoresIds: [] }) as unknown as SoftwareLicense;
@@ -47,5 +55,22 @@ describe('sugestões de licenças da admissão', () => {
   it('sem licença disponível: lista vazia (a tela orienta a pedir para a T.I.)', () => {
     expect(sugestoesLicencasAdmissao([])).toEqual([]);
     expect(sugestoesLicencasAdmissao([lic('1', 'Figma', 2, 2)])).toEqual([]);
+  });
+});
+
+describe('licenças fora da lista de contas', () => {
+  it('licença da conta do catálogo não se repete; planos ambíguos ficam para escolha', () => {
+    const ativas = [lic('m', 'Microsoft 365 Business Standard'), lic('f', 'Figma')];
+    expect(licencasSemConta(ativas, ['Microsoft 365', 'Google Workspace', 'Slack'], ativas).map((l) => l.id)).toEqual(['f']);
+    const planos = [lic('e3', 'Microsoft 365 E3'), lic('e5', 'Microsoft 365 E5')];
+    expect(licencasSemConta(planos, ['Microsoft 365'], planos).map((l) => l.id)).toEqual(['e3', 'e5']);
+  });
+});
+
+describe('último dia padrão do desligamento', () => {
+  it('daqui a 5 dias, nunca antes da admissão', () => {
+    expect(ultimoDiaPadrao('2026-01-10', '2026-12-17')).toBe('2026-12-22');
+    expect(ultimoDiaPadrao('2026-12-24', '2026-12-17')).toBe('2026-12-24');
+    expect(ultimoDiaPadrao(undefined, '2026-12-30')).toBe('2027-01-04');
   });
 });
