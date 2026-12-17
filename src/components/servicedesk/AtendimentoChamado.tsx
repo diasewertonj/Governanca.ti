@@ -25,7 +25,7 @@ import { NomePessoa } from './NomeFicha.tsx';
 // -----------------------------------------------------------------------------
 
 /** Fase 10: a solução registrada, em destaque logo abaixo do problema */
-export const BlocoResolucao: React.FC<{ ticket: Ticket }> = ({ ticket }) => {
+export const BlocoResolucao: React.FC<{ ticket: Ticket; anterior?: boolean }> = ({ ticket, anterior }) => {
   const { employees, currentRole, currentUser, avaliarChamado } = useApp();
   const [reabrindo, setReabrindo] = useState(false);
   const r = ticket.resolucao;
@@ -38,7 +38,7 @@ export const BlocoResolucao: React.FC<{ ticket: Ticket }> = ({ ticket }) => {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="secao-titulo flex items-center gap-2">
           <CheckCircle2 className="ico text-emerald-600" aria-hidden="true" />
-          Resolução
+          {anterior ? 'Solução anterior (chamado reaberto)' : 'Resolução'}
         </h3>
         <p className="texto-aux">
           {/* Causa, tipo e tempo são da T.I.; quem abriu vê só quem resolveu e quando */}

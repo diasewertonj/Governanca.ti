@@ -2097,6 +2097,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
       novo,
       ...prev.map((c) => (c.id === id && (!c.fim || c.fim >= inicio) && c.inicio <= fimAnterior ? { ...c, fim: fimAnterior } : c)),
     ]);
+    // 17/12: contrato renovado já nasce com lembrete de vencimento (30 dias antes
+    // do fim), igual ao botão manual da ficha — sem depender de clique
+    if (fim) {
+      try {
+        const lembrete = {
+          titulo: `Contrato ${novo.numero || novo.descricao || 'renovado'} vence em ${formatDate(fim)}`,
+          descricao: 'Decidir renovação, renegociação ou encerramento do contrato.',
+          venceEm: dataDoLembrete(fim, 30),
+          contratoId: novo.id,
+        };
+        if (isProduction) {
+          await criarLembreteDb(lembrete);
+          const lems = await fetchLembretesFromDb();
+          if (lems) setLembretes(lems);
+        } else {
+          setLembretes((prev) => [
+            ...prev,
+            { ...lembrete, id: novoId('lem'), status: 'aberto' as const, criadoEm: new Date().toISOString(), criadoPor: currentUserId || undefined },
+          ]);
+        }
+      } catch {
+        // Lembrete é acessório: falhar aqui não desfaz a renovação.
+      }
+    }
     return { item: novo };
   };
 

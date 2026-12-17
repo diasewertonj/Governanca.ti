@@ -3,6 +3,7 @@ import { useApp } from '../../context/AppContext.tsx';
 import { formatCurrency, formatDate, isoLocal } from '../../utils/formatters.ts';
 import { Key, ExternalLink, Pencil, RefreshCw, Paperclip, UserPlus, UserMinus, CheckCircle2, AlertCircle, Ban, ChevronRight, Minus, Plus } from 'lucide-react';
 import { CampoMoeda } from '../ui/Campos.tsx';
+import { CampoData } from '../ui/CampoData.tsx';
 import { FaturasSecao } from '../financeiro/FaturasSecao.tsx';
 import { chamadosDoSoftware } from '../../utils/vinculos.ts';
 import { ChamadosVinculados } from '../servicedesk/ChamadosVinculados.tsx';
@@ -138,6 +139,9 @@ export const Software360Modal: React.FC<Software360ModalProps> = ({ softwareId, 
   const [erroAjuste, setErroAjuste] = useState<string | null>(null);
   const [salvandoAjuste, setSalvandoAjuste] = useState(false);
   const [eventos, setEventos] = useState<EventoLicenca[]>([]);
+  // 17/12: renovar com escolha de data (+1/+12 meses), valor e observação
+  const [renovacao, setRenovacao] = useState<{ data: string; valor: number | undefined; obs: string } | null>(null);
+  const [renovando, setRenovando] = useState(false);
 
   const license = licenses.find((l) => l.id === softwareId);
   const podeAjustar = PODE_AJUSTAR_ASSENTOS.includes(currentRole);
@@ -211,21 +215,37 @@ export const Software360Modal: React.FC<Software360ModalProps> = ({ softwareId, 
     const falha = await mudarSituacaoLicenca(license.id, true);
     setFeedbackMsg(falha ? { text: falha, type: 'error' } : { text: 'Licença reativada.', type: 'success' });
   };
-  // Renovar (cobrança própria): avança a data pelo ciclo; o lembrete acompanha sozinho
-  const renovar = async () => {
+  // Renovar (cobrança própria): diálogo com nova data (atalhos +1/+12 meses),
+  // valor e observação; o lembrete acompanha sozinho ao salvar
+  const somarMeses = (iso: string, meses: number) => {
+    const d = new Date(`${iso}T12:00:00`);
+    d.setMonth(d.getMonth() + meses);
+    return isoLocal(d);
+  };
+  const abrirRenovacao = () => {
     const atual = license.dataRenovacao;
-    const base = atual && atual >= isoLocal(new Date()) ? new Date(`${atual}T12:00:00`) : new Date();
-    if (license.tipoCobranca === 'anual') base.setFullYear(base.getFullYear() + 1);
-    else base.setMonth(base.getMonth() + 1);
-    const nova = isoLocal(base);
-    const ok = await confirmar({
-      titulo: `Renovar ${license.nome}?`,
-      mensagem: `A próxima renovação passa para ${formatDate(nova)} e o lembrete é reagendado automaticamente. Para mudar valor ou assentos, use Editar/Ajustar assentos.`,
-      confirmar: 'Renovar',
+    const base = atual && atual >= isoLocal(new Date()) ? atual : isoLocal(new Date());
+    setRenovacao({
+      data: somarMeses(base, license.tipoCobranca === 'anual' ? 12 : 1),
+      valor: license.valorMensal,
+      obs: '',
     });
-    if (!ok) return;
-    const falha = await editarLicenca(license.id, { dataRenovacao: nova });
-    setFeedbackMsg(falha ? { text: falha, type: 'error' } : { text: `Renovada: próxima renovação em ${formatDate(nova)}.`, type: 'success' });
+  };
+  const confirmarRenovacao = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!renovacao?.data) return;
+    setRenovando(true);
+    const falha = await editarLicenca(license.id, {
+      dataRenovacao: renovacao.data,
+      ...(renovacao.valor !== undefined ? { valorMensal: renovacao.valor } : {}),
+      ...(renovacao.obs.trim()
+        ? { observacoes: [license.observacoes, `Renovação em ${formatDate(isoLocal(new Date()))}: ${renovacao.obs.trim()}`].filter(Boolean).join('\n') }
+        : {}),
+    });
+    setRenovando(false);
+    if (falha) return setFeedbackMsg({ text: falha, type: 'error' });
+    setRenovacao(null);
+    setFeedbackMsg({ text: `Renovada: próxima renovação em ${formatDate(renovacao.data)}.`, type: 'success' });
   };
   // Fase 8: nome do cadastro de fornecedores; sem vínculo, o texto antigo
   const nomeFornecedor = fornecedores.find((f) => f.id === license.fornecedorId)?.nome || license.fornecedor;
@@ -469,7 +489,7 @@ export const Software360Modal: React.FC<Software360ModalProps> = ({ softwareId, 
               </button>
             )}
             {isTI && ativa && fonte.forma === 'propria' && (
-              <button type="button" title="Renovar" aria-label="Renovar" onClick={renovar} className="btn btn-sm btn-secundario">
+              <button type="button" title="Renovar" aria-label="Renovar" onClick={abrirRenovacao} className="btn btn-sm btn-secundario">
                 <RefreshCw />
                 <Rotulo texto="Renovar" />
               </button>
@@ -989,6 +1009,78 @@ export const Software360Modal: React.FC<Software360ModalProps> = ({ softwareId, 
           </div>
         )}
       </Janela>
+      {renovacao && (
+        <Janela
+          tamanho="p"
+          titulo={`Renovar ${license.nome}`}
+          subtitulo={license.dataRenovacao ? `Renovação atual em ${formatDate(license.dataRenovacao)}` : undefined}
+          icone={<RefreshCw className="ico" />}
+          idTitulo="janela-renovar-licenca"
+          onFechar={() => setRenovacao(null)}
+          rodape={
+            <div className="ml-auto flex items-center gap-2">
+              <button type="button" onClick={() => setRenovacao(null)} className="btn btn-secundario">
+                Cancelar
+              </button>
+              <button type="submit" form="form-renovar-licenca" disabled={renovando || !renovacao.data} className="btn btn-primario">
+                <RefreshCw aria-hidden="true" />
+                {renovando ? 'Renovando…' : 'Renovar'}
+              </button>
+            </div>
+          }
+        >
+          <form id="form-renovar-licenca" onSubmit={confirmarRenovacao} noValidate className="space-y-3">
+            <div>
+              <label htmlFor="ren-lic-data" className="rotulo">
+                Nova data de renovação *
+              </label>
+              <CampoData id="ren-lic-data" required valor={renovacao.data} onMudar={(data) => setRenovacao({ ...renovacao, data })} />
+              <div className="mt-2 flex gap-2">
+                {[1, 12].map((meses) => (
+                  <button
+                    key={meses}
+                    type="button"
+                    className="btn btn-sm btn-secundario"
+                    onClick={() =>
+                      setRenovacao({
+                        ...renovacao,
+                        data: somarMeses(
+                          license.dataRenovacao && license.dataRenovacao >= isoLocal(new Date())
+                            ? license.dataRenovacao
+                            : isoLocal(new Date()),
+                          meses
+                        ),
+                      })
+                    }
+                  >
+                    +{meses} {meses === 1 ? 'mês' : 'meses'}
+                  </button>
+                ))}
+              </div>
+              <p className="ajuda">O lembrete de renovação é reagendado automaticamente.</p>
+            </div>
+            <div>
+              <label htmlFor="ren-lic-valor" className="rotulo">
+                Valor mensal
+              </label>
+              <CampoMoeda id="ren-lic-valor" valor={renovacao.valor} onMudar={(valor) => setRenovacao({ ...renovacao, valor })} className="campo w-full" />
+            </div>
+            <div>
+              <label htmlFor="ren-lic-obs" className="rotulo">
+                Observação (opcional)
+              </label>
+              <textarea
+                id="ren-lic-obs"
+                rows={2}
+                value={renovacao.obs}
+                onChange={(e) => setRenovacao({ ...renovacao, obs: e.target.value })}
+                placeholder="Ex.: reajuste de 5% negociado; assentos mantidos"
+                className="campo"
+              />
+            </div>
+          </form>
+        </Janela>
+      )}
       {contratoAberto && <ContratoPorId id={contratoAberto} onClose={() => setContratoAberto(null)} />}
     </>
   );

@@ -9,7 +9,7 @@ import { useApp } from '../../context/AppContext.tsx';
 import { useCompras } from '../../context/ComprasContext.tsx';
 import type { PedidoCompra, StatusPedido } from '../../types/index.ts';
 import { ROTULO_CATEGORIA, baixarCsv, brl, paraCsv } from '../../utils/financeiro.ts';
-import { ROTULO_STATUS_PEDIDO, SELO_STATUS_PEDIDO, cotacaoPronta, esperaPorMim, proximoPasso, valorDoPedido } from '../../utils/compras.ts';
+import { ROTULO_STATUS_PEDIDO, SELO_STATUS_PEDIDO, rotuloStatusPedido, cotacaoPronta, esperaPorMim, proximoPasso, valorDoPedido } from '../../utils/compras.ts';
 
 const emCotacao = (p: PedidoCompra) => p.status === 'em_cotacao' || p.status === 'aguardando';
 import { normalizar } from '../../utils/processos.ts';
@@ -151,7 +151,7 @@ export const PedidosCompraView: React.FC<{ abas?: React.ReactNode; abaInicial?: 
                     </span>
                   </td>
                   <td data-label="Situação">
-                    <span className={`selo ${SELO_STATUS_PEDIDO[p.status]}`}>{ROTULO_STATUS_PEDIDO[p.status]}</span>
+                    <span className={`selo ${p.cotacaoReaberta ? 'selo-atencao' : SELO_STATUS_PEDIDO[p.status]}`}>{rotuloStatusPedido(p)}</span>
                     {esperaPorMim(p, currentRole, currentUser?.id) && <span className="selo selo-atencao ml-1">sua vez</span>}
                     {proximoPasso(p) && <span className="block text-slate-500">{proximoPasso(p)}</span>}
                   </td>

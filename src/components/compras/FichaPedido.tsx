@@ -20,6 +20,7 @@ import {
   cotacaoPronta,
   unitarioDoItem,
   ROTULO_STATUS_PEDIDO,
+  rotuloStatusPedido,
   ROTULO_TIPO_ITEM,
   impactoNoOrcamento,
   proximoPasso,
@@ -244,7 +245,7 @@ export const FichaPedido: React.FC<{ pedidoId: string; onClose: () => void }> = 
       <Janela
         titulo={`${p.codigo} · ${p.titulo}`}
         rotuloCaminho={p.codigo}
-        subtitulo={`${ROTULO_STATUS_PEDIDO[p.status]} · ${p.tipoPedido === 'outros' ? 'Outros (Compras cota)' : 'De T.I. (a T.I. cota)'}`}
+        subtitulo={`${rotuloStatusPedido(p)} · ${p.tipoPedido === 'outros' ? 'Outros (Compras cota)' : 'De T.I. (a T.I. cota)'}`}
         icone={<ShoppingCart className="ico" />}
         tamanho="g"
         onFechar={onClose}
@@ -632,7 +633,9 @@ export const FichaPedido: React.FC<{ pedidoId: string; onClose: () => void }> = 
                             : e.de === 'aguardando' && e.para === 'aguardando'
                               ? 'Aprovação do gestor'
                               : !e.de
-                                ? `Criado como ${ROTULO_STATUS_PEDIDO[e.para]}`
+                              ? `Criado como ${ROTULO_STATUS_PEDIDO[e.para]}`
+                              : e.motivo && (e.para === 'em_cotacao' || e.para === 'aguardando') && e.de !== 'recusado'
+                                ? 'Devolvido para ajuste'
                                 : ROTULO_STATUS_PEDIDO[e.para]}
                         </span>
                         {e.motivo && <span className="text-slate-600"> — {e.motivo}</span>}
