@@ -50,6 +50,7 @@ describe('valores de chamado batem com o banco (CRIT-03 não pode voltar)', () =
       // Filtro "quem abriu" (só na tela; não vai para o banco)
       'meus',
       'ti',
+      'comigo', // filtro "atribuídos a mim" (só na tela)
     ]);
     const fora = usados.filter((v) => !aceitos.has(v));
     expect(fora).toEqual([]);

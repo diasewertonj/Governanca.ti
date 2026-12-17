@@ -11,6 +11,7 @@ import {
   valorDoPedido,
   esperaPorMim,
   vezDoPedido,
+  rotuloStatusPedido,
   itensSemEscolha,
   quemEhAvisado,
   recebimentoCompleto,
@@ -226,6 +227,9 @@ describe('Fluxo de compra (16/12)', () => {
     expect(vezDoPedido({ ...pronta, cotacaoReaberta: true, tipoPedido: 'outros' })).toBe('compras_cotacao');
     expect(esperaPorMim({ ...pronta, cotacaoReaberta: true }, 'ti_suporte')).toBe(true);
     expect(esperaPorMim({ ...pronta, cotacaoReaberta: true }, 'compras')).toBe(false);
+    // 17/12: o rótulo mostra a devolução (não só "Em cotação")
+    expect(rotuloStatusPedido({ ...pronta, cotacaoReaberta: true })).toBe('Devolvido para ajuste · Em cotação');
+    expect(rotuloStatusPedido(pronta)).toBe('Em cotação');
   });
   it('total da compra soma frete e tira o desconto', () => {
     expect(totalDaCompra(99.8, 20, 9.8)).toBe(110);

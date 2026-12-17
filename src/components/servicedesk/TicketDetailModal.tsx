@@ -113,6 +113,8 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
   const [transferindo, setTransferindo] = useState(false);
   const [codigoCopiado, setCodigoCopiado] = useState(false);
   const [menuAberto, setMenuAberto] = useState(false);
+  // 17/12: situação/técnico/prioridade salvam na hora (igual comentário); feedback curto
+  const [salvoAgora, setSalvoAgora] = useState('');
   const { linhas } = useRecursos();
 
   const ticket = tickets.find((t) => t.id === ticketId);
@@ -300,8 +302,21 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
     setEnviando(null);
   };
 
-  const handleStatusChange = (newStatus: TicketStatus) => setRascStatus(newStatus);
-  const handleTechnicianChange = (techId: string) => setRascTecnico(techId);
+  const avisarSalvo = (texto: string) => {
+    setSalvoAgora(texto);
+    window.setTimeout(() => setSalvoAgora(''), 3000);
+  };
+  const handleStatusChange = (newStatus: TicketStatus) => {
+    setRascStatus(null);
+    salvarAlteracoesChamado(ticket.id, { status: newStatus });
+    avisarSalvo(`Situação salva: ${rotuloStatus(newStatus)}.`);
+  };
+  const handleTechnicianChange = (techId: string) => {
+    setRascTecnico(null);
+    setTransferindo(false);
+    salvarAlteracoesChamado(ticket.id, { tecnicoId: techId });
+    avisarSalvo(techId ? `Técnico salvo: ${nomeTecnico(techId)}.` : 'Técnico removido.');
+  };
 
   const papelSugerido = ROTULO_PAPEL[ticket.onboarding?.papelAcessoSugerido || 'colaborador'];
 
@@ -327,6 +342,7 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
   const abertoHa = tempoRelativo(ticket.dataCriacao);
   const gerarRelatorio = () =>
     imprimirRelatorio(ticket, employees, isTI, sla, {
+      equipamento: ticket.ativoId ? assets.find((a) => a.id === ticket.ativoId) : undefined,
       itens: processoItens.filter((i) => i.chamadoId === ticket.id),
       setores: departments,
       assets,
@@ -377,7 +393,7 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
             <select
               aria-label="Motivo da espera"
               value={rascAguardando ?? (ticket.aguardandoMotivo || '')}
-              onChange={(e) => setRascAguardando(e.target.value as AguardandoMotivo | '')}
+              onChange={(e) => { const v = e.target.value as AguardandoMotivo | ''; setRascAguardando(null); salvarAlteracoesChamado(ticket.id, { aguardandoMotivo: v }); avisarSalvo('Motivo da espera salvo.'); }}
               className="campo campo-sm"
             >
               <option value="">Motivo da espera</option>
@@ -412,7 +428,7 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
               </option>
             ))}
           </select>
-          {rascTecnico !== null && <span className="text-xs text-slate-500">muda ao salvar</span>}
+          <span className="text-xs text-slate-500">salva na hora ao escolher</span>
         </span>
       ) : tecnicoExibido ? (
         <span className="block">
@@ -655,6 +671,11 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
               );
             })}
           </dl>
+          {salvoAgora && (
+            <p role="status" className="mt-2 flex items-center gap-1.5 text-sm font-medium text-emerald-700">
+              <CheckCircle2 className="ico-sm" aria-hidden="true" /> {salvoAgora}
+            </p>
+          )}
         </div>
 
         <div className="sm:min-h-0 sm:flex-1 sm:overflow-y-auto">
@@ -708,7 +729,7 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
                     <select
                       id={`chamado-${ticket.id}-prioridade`}
                       value={rascDados.prioridade}
-                      onChange={(e) => setRascDados({ ...rascDados, prioridade: e.target.value as TicketPriority })}
+                      onChange={(e) => { const v = e.target.value as TicketPriority; setRascDados({ ...rascDados, prioridade: v }); salvarAlteracoesChamado(ticket.id, { prioridade: v }); avisarSalvo(`Prioridade salva: ${rotuloPrioridade(v)}.`); }}
                       className="campo campo-sm"
                     >
                       <option value="baixa">Baixa</option>
@@ -724,13 +745,13 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
               {/* Desligamento: o pedido organizado, com o que está com a pessoa (só leitura) */}
               {ticket.tipo === 'offboarding' && ticket.offboarding && <PedidoDesligamento ticket={ticket} />}
               {/* A solução (ou o cancelamento) logo depois do problema */}
-              {ticket.status === 'resolvido' && ticket.resolucao && <BlocoResolucao ticket={ticket} />}
+              {ticket.resolucao && (ticket.status === 'resolvido' || (ticket.reaberturas || 0) > 0) && <BlocoResolucao ticket={ticket} anterior={ticket.status !== 'resolvido'} />}
               {ticket.status === 'cancelado' && ticket.cancelamento && <BlocoCancelamento ticket={ticket} />}
               {podeFecharAqui && (
                 <div className="flex flex-wrap items-center gap-2 rounded-xl border border-dashed border-slate-300 p-3">
                   <CheckCircle2 className="ico text-emerald-600" aria-hidden="true" />
                   <span className="font-semibold text-slate-900">Solução</span>
-                  <span className="texto-aux">ainda não registrada</span>
+                  <span className="texto-aux">{ticket.resolucao && (ticket.reaberturas || 0) > 0 ? 'nova solução ainda não registrada' : 'ainda não registrada'}</span>
                   <span className="flex-1" />
                   <button type="button" onClick={() => setResolvendo(true)} className="btn btn-sm btn-primario">
                     <CheckCircle2 aria-hidden="true" /> Registrar solução

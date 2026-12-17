@@ -81,6 +81,14 @@ export const ROTULO_STATUS_PEDIDO: Record<StatusPedido, string> = {
   cancelado: 'Cancelado',
 };
 
+/** Rótulo da situação levando em conta a devolução para ajuste (cotação reaberta):
+ *  o status continua em_cotacao, mas quem lê precisa ver "Devolvido" no título/lista. */
+export function rotuloStatusPedido(p: Pick<PedidoCompra, 'status' | 'cotacaoReaberta'>): string {
+  if (p.cotacaoReaberta && (p.status === 'em_cotacao' || p.status === 'aguardando'))
+    return 'Devolvido para ajuste · Em cotação';
+  return ROTULO_STATUS_PEDIDO[p.status];
+}
+
 export const SELO_STATUS_PEDIDO: Record<StatusPedido, string> = {
   rascunho: 'selo-neutro',
   em_cotacao: 'selo-info',

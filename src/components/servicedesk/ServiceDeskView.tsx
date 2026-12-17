@@ -36,7 +36,7 @@ export const ServiceDeskView: React.FC<ServiceDeskViewProps> = ({ onOpenNewTicke
   const [statusFilter, setStatusFilter] = useState<string>('todos');
   const [priorityFilter, setPriorityFilter] = useState<string>('todos');
   // Seção 7: os chamados da própria T.I. ficam aqui (sem Meus chamados no menu), destacados e filtráveis
-  const [origemFiltro, setOrigemFiltro] = useState<'todos' | 'meus' | 'ti'>('todos');
+  const [origemFiltro, setOrigemFiltro] = useState<'todos' | 'meus' | 'ti' | 'comigo'>('todos');
   const papelDoSolicitante = (t: Ticket) => employees.find((e) => e.id === t.solicitanteId)?.role;
   const abertoPelaTI = (t: Ticket) => papelDoSolicitante(t) === 'ti_admin' || papelDoSolicitante(t) === 'ti_suporte';
   const seloOrigem = (t: Ticket) =>
@@ -64,7 +64,12 @@ export const ServiceDeskView: React.FC<ServiceDeskViewProps> = ({ onOpenNewTicke
     const matchesStatus = statusFilter === 'todos' || tkt.status === statusFilter;
     const matchesPriority = priorityFilter === 'todos' || tkt.prioridade === priorityFilter;
     const matchesOrigem =
-      origemFiltro === 'todos' || (origemFiltro === 'meus' ? tkt.solicitanteId === currentUser?.id : abertoPelaTI(tkt));
+      origemFiltro === 'todos' ||
+      (origemFiltro === 'meus'
+        ? tkt.solicitanteId === currentUser?.id
+        : origemFiltro === 'comigo'
+          ? tkt.tecnicoResponsavelId === currentUser?.id
+          : abertoPelaTI(tkt));
     // A busca também acha pelo equipamento, software, causa e solução registrada
     const termo = searchTerm.trim().toLowerCase();
     const textoBusca = [
@@ -166,6 +171,7 @@ export const ServiceDeskView: React.FC<ServiceDeskViewProps> = ({ onOpenNewTicke
               <select value={origemFiltro} onChange={(e) => setOrigemFiltro(e.target.value as typeof origemFiltro)} aria-label="Quem abriu" className="campo campo-sm">
                 <option value="todos">Todos os solicitantes</option>
                 <option value="meus">Abertos por mim</option>
+                {isTI && <option value="comigo">Atribuídos a mim</option>}
                 <option value="ti">Abertos pela T.I. / admin</option>
               </select>
             )}

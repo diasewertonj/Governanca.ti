@@ -21,6 +21,8 @@ export const RhInicioView: React.FC<{ onNavigate: (view: string) => void }> = ({
   const admissoes = emAndamento.filter((t) => t.tipo === 'onboarding');
   const desligamentos = emAndamento.filter((t) => t.tipo === 'offboarding');
   const termosPendentes = terms.filter((t) => termoAberto(t) && !entregaDeDesligado(t, employees));
+  // 17/12: separar o que é meu do acompanhamento da empresa (função do RH)
+  const meusTermos = termosPendentes.filter((t) => t.colaboradorId === currentUser?.id);
 
   const pessoa = (t: (typeof emAndamento)[number]) =>
     t.onboarding?.nomeColaborador ||
@@ -45,7 +47,7 @@ export const RhInicioView: React.FC<{ onNavigate: (view: string) => void }> = ({
     <div className="space-y-4">
       <CabecalhoTela
         titulo={`Olá, ${currentUser?.nome.split(' ')[0] || 'RH'}`}
-        subtitulo="Acompanhe as admissões e os desligamentos que a T.I. está executando."
+        subtitulo="Acompanhe as admissões e os desligamentos que a T.I. está executando. Os termos abaixo são pendências da empresa, para o RH acompanhar — não são seus."
         acoes={
           <button type="button" onClick={() => onNavigate('rh_processes')} className="btn btn-primario">
             <ArrowLeftRight aria-hidden="true" /> Nova admissão ou desligamento
@@ -58,7 +60,13 @@ export const RhInicioView: React.FC<{ onNavigate: (view: string) => void }> = ({
         <Numero rotulo="Admissões em andamento" valor={String(admissoes.length)} onAbrir={() => onNavigate('rh_processes')} />
         <Numero rotulo="Desligamentos em andamento" valor={String(desligamentos.length)} onAbrir={() => onNavigate('rh_processes')} />
         <Numero
-          rotulo="Termos sem assinatura"
+          rotulo="Meus termos sem assinatura"
+          valor={String(meusTermos.length)}
+          tom={meusTermos.length ? 'atencao' : undefined}
+          onAbrir={() => onNavigate('my_assets')}
+        />
+        <Numero
+          rotulo="Termos sem assinatura na empresa"
           valor={String(termosPendentes.length)}
           tom={termosPendentes.length ? 'atencao' : undefined}
           onAbrir={() => document.getElementById('rh-termos')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
@@ -113,7 +121,7 @@ export const RhInicioView: React.FC<{ onNavigate: (view: string) => void }> = ({
       </section>
 
       <section id="rh-termos" className="scroll-mt-4 space-y-2">
-        <h3 className="secao-titulo">Termos sem assinatura</h3>
+        <h3 className="secao-titulo">Termos sem assinatura na empresa <span className="texto-aux font-normal">(acompanhamento do RH)</span></h3>
         {termosPendentes.length === 0 ? (
           <Vazio>Todos os termos estão assinados.</Vazio>
         ) : (

@@ -697,14 +697,17 @@
   .janela-p {
     @apply sm:max-w-lg;
   }
+  /* 17/12: escala alargada um degrau (m/g/ficha) para formulário caber com
+     menos rolagem vertical — continua sendo UM padrão de 4 tamanhos para o
+     sistema todo; nada de largura avulsa por tela (a janela não pula) */
   .janela-m {
-    @apply sm:max-w-3xl;
+    @apply sm:max-w-4xl;
   }
   .janela-g {
-    @apply sm:max-w-5xl;
+    @apply sm:max-w-6xl;
   }
   .janela-ficha {
-    @apply sm:max-w-6xl;
+    @apply sm:max-w-7xl;
   }
   .janela-cabecalho {
     @apply flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b px-4 py-3 sm:px-6;

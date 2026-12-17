@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { HistoricoProcessos, type FiltroSituacaoProcesso, type FiltroTipoProcesso } from './HistoricoProcessos.tsx';
 import { Busca, CabecalhoTela } from '../ui/Tela.tsx';
+import { CampoData } from '../ui/CampoData.tsx';
 import { useApp } from '../../context/AppContext.tsx';
 import { formatDate, isoLocal, rotuloPrioridade } from '../../utils/formatters.ts';
 import {
@@ -402,14 +403,12 @@ export const RhProcessesView: React.FC = () => {
                 <label htmlFor="rh-campo-2" className="rotulo">
                   Data do Último Dia de Trabalho
                 </label>
-                <input id="rh-campo-2"
-                  type="date"
+                <CampoData
+                  id="rh-campo-2"
                   required
                   min={selectedColaborador?.dataAdmissao || undefined}
-                  value={dataDesligamento}
-                  onChange={(e) => setDataDesligamento(e.target.value)}
-                  onInput={(e) => setDataDesligamento((e.target as HTMLInputElement).value)}
-                  className="campo w-full"
+                  valor={dataDesligamento}
+                  onMudar={setDataDesligamento}
                 />
                 {selectedColaborador?.dataAdmissao && (
                   <p className={ultimoDiaAntesDaAdmissao ? 'erro' : 'ajuda'}>
@@ -779,13 +778,7 @@ export const RhProcessesView: React.FC = () => {
                 <label htmlFor="rh-campo-11" className="rotulo">
                   Data de início prevista
                 </label>
-                <input id="rh-campo-11"
-                  type="date"
-                  required
-                  value={onbDataInicio}
-                  onChange={(e) => setOnbDataInicio(e.target.value)}
-                  className="campo w-full"
-                />
+                <CampoData id="rh-campo-11" required valor={onbDataInicio} onMudar={setOnbDataInicio} />
               </div>
             </div>
             </div>
@@ -874,8 +867,8 @@ export const RhProcessesView: React.FC = () => {
                   const lic = licencaDaContaMarcada(c.nome);
                   const detalhe = lic
                     ? assentosLivres(lic) > 0
-                      ? `inclui a licença ${lic.nome} · ${custoAssento(lic)} · ${assentosLivres(lic)} livre(s)`
-                      : `licença ${lic.nome} sem assento livre`
+                      ? `inclui a licença ${lic.nome} · ${custoAssento(lic)} · ${assentosLivres(lic)} livre(s) de ${lic.assentosTotais}`
+                      : `licença ${lic.nome} · ${custoAssento(lic)} · sem assento livre (0 de ${lic.assentosTotais})`
                     : temPlanoDaConta(c.nome)
                       ? 'mais de um plano: escolha o plano abaixo'
                       : 'sem licença cadastrada';

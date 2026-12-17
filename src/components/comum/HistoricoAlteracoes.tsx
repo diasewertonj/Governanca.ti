@@ -65,6 +65,7 @@ const ROTULO_CAMPO: Record<string, string> = {
   reajuste_mes: 'Mês do reajuste',
   multa_cancelamento: 'Multa de cancelamento',
   unidade_id: 'Unidade',
+  renovado_de: 'Renovado de',
 };
 
 const ROTULO_ACAO: Record<EventoCadastro['acao'], { texto: string; selo: string }> = {
@@ -137,6 +138,11 @@ export const HistoricoAlteracoes: React.FC<{ entidade: string; registro: string;
                   )
                 : [];
             const criadoNome = ev.acao === 'criado' ? (ev.depois?.nome as string | undefined) : undefined;
+            // Contrato criado por renovação: o histórico diz de onde veio
+            const renovadoDe =
+              ev.acao === 'criado' && ev.depois?.renovado_de
+                ? `Renovado do contrato anterior${ev.depois?.numero ? ` (${String(ev.depois.numero)})` : ''} — vigência ${mostrar(ev.depois?.inicio)} a ${mostrar(ev.depois?.fim)}`
+                : undefined;
             return (
               <li key={ev.id} className="space-y-1 px-4 py-3">
                 <p className="flex flex-wrap items-center gap-2 text-slate-600">
@@ -144,9 +150,10 @@ export const HistoricoAlteracoes: React.FC<{ entidade: string; registro: string;
                   <span className="font-semibold text-slate-900">{nome(ev.por)}</span>
                   <span>{new Date(ev.em).toLocaleString('pt-BR')}</span>
                 </p>
-                {(criadoNome || assentos.length > 0) && (
+                {(criadoNome || renovadoDe || assentos.length > 0) && (
                   <ul className="space-y-0.5 text-slate-700">
                     {criadoNome && <li className="font-semibold text-slate-900">{criadoNome}</li>}
+                    {renovadoDe && <li className="font-semibold text-slate-900">{renovadoDe}</li>}
                     {assentos.map((texto) => (
                       <li key={texto} className="font-semibold text-slate-900">
                         {texto}

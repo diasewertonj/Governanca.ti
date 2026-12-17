@@ -2,7 +2,7 @@
 // Admissão e desligamento saem como resumo final do processo (relatorioProcesso.ts);
 // os demais chamados, com dados, resolução e atendimento. A folha não leva o
 // cabeçalho/rodapé do navegador (data, "about:blank", página).
-import type { Employee, Ticket } from '../../types/index.ts';
+import type { Asset, Employee, Ticket } from '../../types/index.ts';
 import { formatDateTime, rotuloPrioridade } from '../../utils/formatters.ts';
 import { ROTULO_TIPO_CHAMADO, mensagensDaConversa, ROTULO_PAPEL } from '../../utils/conversa.ts';
 import {
@@ -20,7 +20,7 @@ const esc = (s: string) =>
 const texto = (s?: string) => (s ? esc(s).replace(/\n/g, '<br>') : '');
 
 /** Dados extras para o relatório de admissão/desligamento */
-export type DadosProcessoRelatorio = DadosRelatorioProcesso;
+export type DadosProcessoRelatorio = DadosRelatorioProcesso & { equipamento?: Asset };
 
 /** Monta o HTML do relatório (notas internas só entram para a T.I.) */
 export function htmlRelatorio(
@@ -66,6 +66,7 @@ ${linha('Situação', esc(rotuloSituacao(t)))}
 ${linha('Prioridade', esc(rotuloPrioridade(t.prioridade)))}
 ${linha('Aberto por', `${esc(t.solicitanteNome)} (${esc(t.solicitanteSetorNome)}) em ${esc(formatDateTime(t.dataCriacao))}`)}
 ${linha('Técnico', esc(t.tecnicoResponsavelNome || 'não atribuído'))}
+${linha('Equipamento', processo?.equipamento ? esc(`${processo.equipamento.tag} · ${processo.equipamento.nome}`) : undefined)}
 ${linha('Software', t.softwareNome ? esc(t.softwareNome) : undefined)}
 ${linha('Reaberturas', t.reaberturas ? String(t.reaberturas) : undefined)}
 ${linha('Prazo de solução', sla ? `${esc(ROTULO_ESTADO_SLA[sla.solucao.estado])} (até ${esc(formatDateTime(sla.solucao.vence.toISOString()))})` : undefined)}
