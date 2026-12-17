@@ -15,7 +15,7 @@ import { FichaPedido } from '../compras/FichaPedido.tsx';
 import { ROTULO_STATUS_PEDIDO } from '../../utils/compras.ts';
 import type { Asset, AssetCategory, DestinoRecurso, ItemEstoque, PedidoCompra, ProcessoItem, SoftwareLicense, Ticket, TipoAcessorio } from '../../types/index.ts';
 import { SoftwareFormModal } from '../assets/SoftwareFormModal.tsx';
-import { ACAO_DO_TIPO, bloqueioDoEncerramento, detalheDoPasso, normalizar } from '../../utils/processos.ts';
+import { ACAO_DO_TIPO, AGUARDANDO_DESTINO, bloqueioDoEncerramento, detalheDoPasso, normalizar } from '../../utils/processos.ts';
 import { assentosLivres, licencaDaConta } from '../../utils/admissao.ts';
 import { licencaAtiva } from '../../utils/licencas.ts';
 import { termoCancelado } from '../../utils/termos.ts';
@@ -154,7 +154,7 @@ export const PassoProcesso: React.FC<Props> = ({ item, itensProcesso = [], ticke
 
   const [erro, setErro] = useState<string | null>(null);
   // Aviso da dependência não fica preso: confirmou o destino, o erro some
-  const erroVisivel = erro && !(erro.startsWith('Antes de ') && !bloqueio) ? erro : null;
+  const erroVisivel = erro && !((erro.startsWith('Antes de ') || erro.startsWith(AGUARDANDO_DESTINO)) && !bloqueio) ? erro : null;
   const [gravando, setGravando] = useState(false);
   const [ident, setIdent] = useState(item.identificador || (item.tipo === 'grupo_email' ? item.titulo : ''));
   // Um id por peça (kit teclado + mouse = duas)
@@ -786,6 +786,18 @@ export const PassoProcesso: React.FC<Props> = ({ item, itensProcesso = [], ticke
               {item.observacao && <>“{item.observacao}” · </>}
               {nomeDe(item.concluidoPor) !== '—' ? nomeDe(item.concluidoPor) : 'T.I.'}
               {item.concluidoEm ? ` em ${formatDateTime(item.concluidoEm)}` : ''}
+            </span>
+          )}
+          {pendente && item.tipo === 'tarefa' && normalizar(item.titulo) === 'bloquear acessos' && (
+            <span className="texto-aux block">
+              O bloqueio é feito no painel de cada plataforma e confirmado aqui (o Nexus não bloqueia sozinho):{' '}
+              <a href="https://admin.microsoft.com/#/users" target="_blank" rel="noopener noreferrer" className="link">
+                Microsoft 365 admin
+              </a>
+              {' · '}
+              <a href="https://admin.google.com/ac/users" target="_blank" rel="noopener noreferrer" className="link">
+                Google Admin
+              </a>
             </span>
           )}
           {pendente && item.lembreteEm && item.observacao && <span className="texto-aux block">“{item.observacao}”</span>}
