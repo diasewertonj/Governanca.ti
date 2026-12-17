@@ -232,6 +232,7 @@ export async function listarAtivosContabeisDb(): Promise<AtivoContabil[]> {
       status: r.status as AssetStatus,
       fiscal,
       grupoDepreciacao: (txt(r.grupo_depreciacao) as GrupoDepreciacao | undefined) || '',
+      customFields: txt(r.tipo_equipamento) ? { tipoEquipamento: txt(r.tipo_equipamento) as string } : undefined,
       baixas,
       notas: ((r.notas || []) as Linha[]).map((n) => ({ nome: String(n.nome), caminho: String(n.caminho) })),
     };

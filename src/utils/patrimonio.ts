@@ -141,7 +141,7 @@ export const VIDA_UTIL_PADRAO: Required<Omit<VidaUtil, 'residualPct'>> = {
   moveis: 10,
 };
 
-type AtivoDepreciavel = Pick<Asset, 'fiscal'> & Partial<Pick<Asset, 'categoria' | 'nome' | 'modelo' | 'grupoDepreciacao' | 'status' | 'baixas'>>;
+type AtivoDepreciavel = Pick<Asset, 'fiscal'> & Partial<Pick<Asset, 'categoria' | 'nome' | 'modelo' | 'grupoDepreciacao' | 'status' | 'baixas' | 'customFields'>>;
 
 /** Grupo de vida útil: o escolhido na ficha ou, sem escolha, pela categoria e pelo nome */
 export function grupoDoAtivo(a: AtivoDepreciavel): GrupoDepreciacao {
@@ -149,9 +149,16 @@ export function grupoDoAtivo(a: AtivoDepreciavel): GrupoDepreciacao {
   if (a.categoria === 'software') return 'nao_deprecia';
   if (a.categoria === 'telefonia') return 'celulares';
   if (a.categoria === 'periferico' || a.categoria === 'audiovisual' || a.categoria === 'impressao') return 'perifericos';
-  // 07/12: rede e infraestrutura (switch, firewall, nobreak, rack) deprecia como servidores e rede
-  if (a.categoria === 'rede') return 'servidores';
+  // 17/12: Infraestrutura funde rede+salas+impressão — o grupo é pelo TIPO, não pela categoria:
+  // rede/CFTV deprecia como servidores e rede; TV/projetor/impressora como periféricos
+  const tipo = a.customFields?.tipoEquipamento || '';
+  if (/^(switch|roteador|access point|firewall|modem|nobreak|rack|storage \/ nas|patch panel|câmera ip|dvr\/nvr|controle de acesso)/i.test(tipo)) return 'servidores';
+  if (/^(projetor|tv|caixa de som|câmera de videoconferência|kit de videoconferência|microfone|tela de projeção|impressora|multifuncional|scanner|plotter|impressora de etiquetas)/i.test(tipo)) return 'perifericos';
   const texto = `${a.nome || ''} ${a.modelo || ''}`;
+  if (a.categoria === 'rede') {
+    if (/projetor|\btv\b|televis|impressora|multifuncional|scanner|plotter|caixa de som/i.test(texto)) return 'perifericos';
+    return 'servidores';
+  }
   if (/servidor|server|switch|roteador|router|firewall|storage|\bnas\b|access point|rack|nobreak/i.test(texto)) return 'servidores';
   if (/cadeira|mesa|arm[aá]rio|gaveteiro|estante|m[oó]vel/i.test(texto)) return 'moveis';
   if (/tablet|ipad|celular|smartphone|iphone/i.test(texto)) return 'celulares';

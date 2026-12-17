@@ -15,12 +15,14 @@ select harness.rodar('categorias', 'CA02 categoria fora da lista é recusada',
   'erro: new row for relation "ativos" violates check constraint "ativos_categoria_check"', :'sup', 'authenticated',
   $q$insert into public.ativos (id, tag, nome, categoria, marca, modelo, serial_number, status, localizacao_fisica)
      values ('ca-a9', '#CA9', 'Cadeira', 'mobilia', 'X', 'Y', 'CASN9', 'disponivel', 'Estoque')$q$);
-select harness.rodar('categorias', 'CA03 reclassificação: rede, impressão e audiovisual saem da telefonia/periférico; celular e monitor ficam', 'ok', null, null,
+select harness.rodar('categorias', 'CA03 reclassificação: Infraestrutura (rede, impressão e salas) sai da telefonia/periférico; celular e monitor ficam', 'ok', null, null,
   $q$do $x$ begin
     perform harness.espera($s$select 1 where public.categoria_ativo_sugerida('telefonia', 'Access point', 'AP Ubiquiti') = 'rede'
       and public.categoria_ativo_sugerida('periferico', 'Nobreak', 'Nobreak SMS') = 'rede'
-      and public.categoria_ativo_sugerida('periferico', null, 'Impressora Brother') = 'impressao'
-      and public.categoria_ativo_sugerida('periferico', 'TV', 'TV LG 55') = 'audiovisual'
+      and public.categoria_ativo_sugerida('periferico', null, 'Impressora Brother') = 'rede'
+      and public.categoria_ativo_sugerida('periferico', 'TV', 'TV LG 55') = 'rede'
+      and public.categoria_ativo_sugerida('audiovisual', 'TV', 'TV LG 55') = 'rede'
+      and public.categoria_ativo_sugerida('periferico', 'Câmera IP', 'Câmera Intelbras') = 'rede'
       and public.categoria_ativo_sugerida('telefonia', 'Smartphone', 'Galaxy A35') is null
       and public.categoria_ativo_sugerida('telefonia', 'Telefone IP', 'Yealink') is null
       and public.categoria_ativo_sugerida('periferico', 'Monitor', 'Monitor LG') is null

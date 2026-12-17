@@ -43,6 +43,7 @@ import {
   tipoECategoriaDaDescricao,
 } from '../../utils/itemPedido.ts';
 import { SISTEMAS_OPERACIONAIS, ehSmartphone, fabricantesDaCategoria, garantiaSugerida, serieOpcional, soSugerido } from '../../utils/especificacoes.ts';
+import { normalizarCategoria } from '../../utils/categoriasAtivo.ts';
 import { formatDate } from '../../utils/formatters.ts';
 import { DadoLinha, Janela } from '../ui/Janela.tsx';
 import { CartaoInfo, GradeInfo } from '../ui/CartaoInfo.tsx';
@@ -61,9 +62,9 @@ import { CampoMascara } from '../ui/Campos.tsx';
  */
 function tipoECategoriaDoItem(i: Parameters<typeof tipoEquipDoItem>[0]): { tipo: string; categoria: AssetCategory } {
   const declarado = tipoEquipDoItem(i);
-  if (declarado) return { tipo: declarado, categoria: i.categoriaAtivo || 'hardware' };
+  if (declarado) return { tipo: declarado, categoria: normalizarCategoria(i.categoriaAtivo || 'hardware') };
   const achado = tipoECategoriaDaDescricao(i.descricao || '');
-  return achado ?? { tipo: '', categoria: i.categoriaAtivo || 'hardware' };
+  return achado ?? { tipo: '', categoria: normalizarCategoria(i.categoriaAtivo || 'hardware') };
 }
 
 /** Opção escolhida do item ou, se houver só uma, essa */

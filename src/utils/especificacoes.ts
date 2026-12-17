@@ -22,13 +22,16 @@ export const fabricantesDaCategoria = (c: AssetCategory, tipo = '') => (c === 's
 export const ehSmartphone = (c: AssetCategory, tipo = '') => c === 'telefonia' && (!tipo || /smartphone|celular|iphone/i.test(tipo));
 
 /** Sistema operacional sugerido pela categoria, tipo e marca (só sugestão: aceita qualquer valor) */
+export const ehTablet = (c: AssetCategory, tipo = '') => c === 'hardware' && /tablet|ipad/i.test(tipo);
+
 export function soSugerido(c: AssetCategory, tipo = '', marca = ''): string {
   const apple = /apple/i.test(marca);
   if (c === 'telefonia') return ehSmartphone(c, tipo) ? (apple ? 'iOS' : 'Android') : '';
   if (c !== 'hardware') return '';
+  // Tablet antes da regra Apple: iPad roda iPadOS, não macOS
+  if (ehTablet(c, tipo)) return apple ? 'iPadOS' : 'Android';
   if (apple) return 'macOS Sequoia 15.x';
   if (/servidor/i.test(tipo)) return 'Windows Server 2022';
-  if (/tablet/i.test(tipo)) return 'Android';
   return 'Windows 11 Pro 64-bit';
 }
 
@@ -48,7 +51,9 @@ export function garantiaSugerida(aquisicao: string, meses = 12): string {
 }
 
 /** Periféricos simples: a tag de patrimônio identifica; número de série é opcional */
-export const serieOpcional = (c: AssetCategory, tipo = '') => c === 'periferico' && /mouse|teclado|kit|fone|headset|webcam/i.test(tipo);
+export const serieOpcional = (c: AssetCategory, tipo = '') =>
+  (c === 'periferico' && /mouse|teclado|kit|fone|headset|webcam/i.test(tipo)) ||
+  /telefone fixo|\brack\b|patch panel|tela de proje/i.test(tipo);
 
 /** Tipo de periférico que é o kit teclado + mouse */
 export const ehTipoKit = (tipo = '') => /\bkit\b/i.test(tipo) && /teclado/i.test(tipo) && /mouse/i.test(tipo);
@@ -88,6 +93,7 @@ export const SISTEMAS_OPERACIONAIS = [
   'ChromeOS',
   'Android',
   'iOS',
+  'iPadOS',
 ];
 
 export interface Especificacoes {
@@ -131,8 +137,15 @@ export const CHAVES_ESTRUTURADAS = new Set(Object.values(CHAVE));
 export const CHAVE_CONSERVACAO = 'Estado de conservação';
 export const CHAVE_PATRIMONIO_ANTIGO = 'Patrimônio antigo';
 export const ESTADOS_CONSERVACAO = ['Novo', 'Bom', 'Regular', 'Ruim'] as const;
+/** 17/12 · Propriedade: próprio/alugado/comodato (+ locadora e fim do contrato), em customFields */
+export const CHAVE_PROPRIEDADE = 'propriedade';
+export const CHAVE_LOCADORA = 'locadora';
+export const CHAVE_FIM_LOCACAO = 'fimContratoLocacao';
+export const PROPRIEDADES = ['Próprio', 'Alugado', 'Comodato'] as const;
+export type Propriedade = (typeof PROPRIEDADES)[number];
+
 /** Não aparecem soltos no resumo das especificações (têm lugar próprio na ficha) */
-const CHAVES_COM_LUGAR = new Set([CHAVE_CONSERVACAO, CHAVE_PATRIMONIO_ANTIGO]);
+const CHAVES_COM_LUGAR = new Set([CHAVE_CONSERVACAO, CHAVE_PATRIMONIO_ANTIGO, CHAVE_PROPRIEDADE, CHAVE_LOCADORA, CHAVE_FIM_LOCACAO]);
 
 /** Rótulos das chaves conhecidas (as outras usam o rótulo do campo personalizado ou a própria chave) */
 export const ROTULO_CHAVE: Record<string, string> = {

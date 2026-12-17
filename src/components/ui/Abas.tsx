@@ -30,7 +30,7 @@ export function Abas<T extends string>({
       {itens.map((a) => (
         <button key={a.id} type="button" role="tab" aria-selected={ativa === a.id} onClick={() => onMudar(a.id)} className="aba">
           {a.icone}
-          {a.rotulo}
+          <span className="aba-rotulo" data-rotulo={a.rotulo}>{a.rotulo}</span>
           {a.contador !== undefined && a.contador > 0 && <span className="aba-contador">{a.contador}</span>}
         </button>
       ))}

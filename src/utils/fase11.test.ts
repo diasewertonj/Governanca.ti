@@ -82,6 +82,11 @@ describe('Fase 11 · depreciação linear', () => {
     expect(grupoDoAtivo(ativo({ nome: 'Cadeira ergonômica' }))).toBe('moveis');
     expect(grupoDoAtivo(ativo({ categoria: 'software' }))).toBe('nao_deprecia');
     expect(grupoDoAtivo(ativo({ nome: 'Switch', grupoDepreciacao: 'moveis' }))).toBe('moveis');
+    // Infraestrutura: grupo pelo tipo (rede/CFTV = servidores; TV/impressora = periféricos)
+    expect(grupoDoAtivo(ativo({ categoria: 'rede', customFields: { tipoEquipamento: 'Câmera IP' } }))).toBe('servidores');
+    expect(grupoDoAtivo(ativo({ categoria: 'rede', customFields: { tipoEquipamento: 'TV' } }))).toBe('perifericos');
+    expect(grupoDoAtivo(ativo({ categoria: 'rede', customFields: { tipoEquipamento: 'Multifuncional' } }))).toBe('perifericos');
+    expect(grupoDoAtivo(ativo({ categoria: 'audiovisual', nome: 'TV LG' }))).toBe('perifericos');
     expect(depreciacao(ativo({ grupoDepreciacao: 'moveis' }), undefined, '2025-01-10').acumulada).toBe(600);
   });
 

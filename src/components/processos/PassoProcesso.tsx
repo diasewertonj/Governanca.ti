@@ -46,9 +46,12 @@ const ROTULO_TIPO_ACESSORIO: Record<TipoAcessorio, string> = {
   teclado: 'Teclado',
   cabo: 'Cabo',
   headset: 'Fone de ouvido',
-  adaptador: 'Adaptador / hub',
+  adaptador: 'Adaptador',
   carregador: 'Carregador / fonte',
   webcam: 'Webcam',
+  hub_usb: 'Hub USB',
+  suporte: 'Suporte (monitor/notebook)',
+  hd_externo: 'HD externo',
   outro: 'Outro',
 };
 
@@ -58,8 +61,11 @@ export function tipoAcessorioDoNome(nome: string): TipoAcessorio {
   if (/mouse/.test(n)) return 'mouse';
   if (/teclado/.test(n)) return 'teclado';
   if (/fone|headset/.test(n)) return 'headset';
+  if (/hub/.test(n)) return 'hub_usb';
+  if (/suporte/.test(n)) return 'suporte';
+  if (/hd externo|disco externo/.test(n)) return 'hd_externo';
   if (/cabo/.test(n)) return 'cabo';
-  if (/adaptador|hub|dock/.test(n)) return 'adaptador';
+  if (/adaptador|dock/.test(n)) return 'adaptador';
   if (/carregador|fonte/.test(n)) return 'carregador';
   if (/webcam|camera/.test(n)) return 'webcam';
   if (/monitor/.test(n)) return 'monitor';
@@ -68,10 +74,8 @@ export function tipoAcessorioDoNome(nome: string): TipoAcessorio {
 
 /** Categoria do equipamento pelo nome do passo ("Monitor extra" → periférico) */
 const categoriaDoNome = (nome: string): AssetCategory =>
-  /impressora|scanner/i.test(nome)
-    ? 'impressao'
-    : /projetor|\btv\b|caixa de som/i.test(nome)
-      ? 'audiovisual'
+  /impressora|scanner|projetor|\btv\b|caixa de som|câmera ip|switch|roteador|firewall|nobreak/i.test(nome)
+    ? 'rede'
       : /monitor|dock|webcam|headset|fone|teclado|mouse/i.test(nome)
         ? 'periferico'
         : /celular|smartphone|iphone|telefone/i.test(nome)

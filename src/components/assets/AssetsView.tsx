@@ -24,7 +24,7 @@ import { soDigitos } from '../../utils/mascaras.ts';
 import { Abas } from '../ui/Abas.tsx';
 import { Busca, CabecalhoTela, Vazio } from '../ui/Tela.tsx';
 import { MarcadorEquipamento } from '../ui/iconeEquipamento.ts';
-import { CATEGORIAS_ATIVO, type CategoriaEquipamento } from '../../utils/categoriasAtivo.ts';
+import { CATEGORIAS_ATIVO, normalizarCategoria, type CategoriaEquipamento } from '../../utils/categoriasAtivo.ts';
 
 /** Seção 6: Inventário › Hardware (equipamentos e acessórios) ou Softwares e licenças */
 const origemCurta = (lic: SoftwareLicense, contratos: Contrato[]) => {
@@ -131,7 +131,7 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo
 
   // Filtro de ativos
   const filteredAssets = assets.filter((asset) => {
-    const matchesCategory = categoryFilter === 'todos' || asset.categoria === categoryFilter;
+    const matchesCategory = categoryFilter === 'todos' || normalizarCategoria(asset.categoria) === categoryFilter;
     const matchesVinculo = vinculoFilter === 'todos' || (vinculoFilter === 'uso_geral') === Boolean(asset.usoGeral);
     const matchesGrupo = !grupoSel || grupoDaVisao(grupoSel.visao, asset).chave === grupoSel.chave;
     const matchesStatus = statusFilter === 'ativos' ? asset.status !== 'descartado' : asset.status === statusFilter;
@@ -169,7 +169,7 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo
 
   // 07/12: números da aba (sem os baixados), grupos por local e contador de cada categoria
   const vigentes = assets.filter((a) => a.status !== 'descartado');
-  const vigentesDaAba = vigentes.filter((a) => a.categoria === categoryFilter);
+  const vigentesDaAba = vigentes.filter((a) => normalizarCategoria(a.categoria) === categoryFilter);
   const grupos = visao === 'lista' ? [] : agruparAtivos(filteredAssets, (a) => grupoDaVisao(visao, a));
   const vigentesNum = categoryFilter === 'todos' ? vigentes : vigentesDaAba;
   // Totais dos cartões pela contagem única (vigentes: sem baixados, sem software)
@@ -177,7 +177,7 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo
   const contagemAba = contagemEquipamentos(vigentesDaAba);
   const garantiaVencendo = vigentesNum.filter((a) => garantiaEfetiva(a, contratos).status === 'expirando').length;
   const abasHardware = ABAS_HARDWARE.map((a) =>
-    infoAba(a.id) ? { ...a, contador: vigentes.filter((x) => x.categoria === a.id).length } : a
+    infoAba(a.id) ? { ...a, contador: vigentes.filter((x) => normalizarCategoria(x.categoria) === a.id).length } : a
   );
 
   const novaLicenca = () => {
@@ -191,16 +191,16 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo
       <button type="button" onClick={() => setImportando(true)} className="btn btn-secundario">
         <Upload /> Importar do Microsoft 365 / Google
       </button>
-      <button type="button" onClick={novaLicenca} className="btn btn-primario">
+      <button type="button" onClick={novaLicenca} className="btn btn-primario min-w-[11.75rem]">
         <Plus /> Novo software
       </button>
     </>
   ) : acessorios ? (
-    <button type="button" onClick={() => setNovoAcessorio(true)} className="btn btn-primario">
+    <button type="button" onClick={() => setNovoAcessorio(true)} className="btn btn-primario min-w-[11.75rem]">
       <Plus /> Novo acessório
     </button>
   ) : (
-    <button type="button" onClick={() => setShowNewAssetModal(true)} className="btn btn-primario">
+    <button type="button" onClick={() => setShowNewAssetModal(true)} className="btn btn-primario min-w-[11.75rem]">
       <Plus /> Novo equipamento
     </button>
   );
@@ -307,7 +307,7 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo
                       className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-sm ${visao === id ? 'bg-blue-50 font-semibold text-blue-800' : 'text-slate-600 hover:bg-slate-50'}`}
                     >
                       <Icone className="ico-sm" aria-hidden="true" />
-                      {rotulo}
+                      <span className="aba-rotulo" data-rotulo={rotulo}>{rotulo}</span>
                     </button>
                   ))}
                 </span>

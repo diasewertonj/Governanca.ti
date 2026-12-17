@@ -3,7 +3,7 @@ import { IconeDado } from '../ui/iconesDado.ts';
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext.tsx';
 import { formatCurrency, formatDate, formatChaveNFe } from '../../utils/formatters.ts';
-import { CHAVE, CHAVE_CONSERVACAO, CHAVE_PATRIMONIO_ANTIGO, ROTULO_CHAVE, SISTEMAS_OPERACIONAIS, resumoEspecificacoes } from '../../utils/especificacoes.ts';
+import { CHAVE, CHAVE_CONSERVACAO, CHAVE_FIM_LOCACAO, CHAVE_LOCADORA, CHAVE_PATRIMONIO_ANTIGO, CHAVE_PROPRIEDADE, ROTULO_CHAVE, SISTEMAS_OPERACIONAIS, ehSmartphone, ehTablet, resumoEspecificacoes } from '../../utils/especificacoes.ts';
 import { linkNotaDrive, numeroFiscal } from '../../utils/ativoFiscal.ts';
 import { avisoSegundoAtivo, classeDoAtivo, exigeTermo, temProcessoAberto } from '../../utils/inventario.ts';
 import { aplicarMascara } from '../../utils/mascaras.ts';
@@ -121,7 +121,7 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
   const [tempBitlocker, setTempBitlocker] = useState('');
   const [filtroHistorico, setFiltroHistorico] = useState<FiltroHistoricoAtivo>('tudo');
 
-  const { unidades } = useRecursos();
+  const { unidades, linhas } = useRecursos();
   const asset = assets.find((a) => a.id === assetId);
 
   if (!asset) return null;
@@ -303,7 +303,17 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
   const linkNfDrive = linkNotaDrive(asset.fiscal?.arquivoNFDrive);
   const ipi = numeroFiscal(asset.fiscal?.ipi);
   const imei = asset.customFields?.[CHAVE.imei] ? aplicarMascara('imei', asset.customFields[CHAVE.imei]) : '';
-  const temIdentificacao = Boolean(nomeMaquina || serviceTag || imei || mac || conservacao || patrimonioAntigo);
+  const propriedade = asset.customFields?.[CHAVE_PROPRIEDADE] || '';
+  const locadora = asset.customFields?.[CHAVE_LOCADORA] || '';
+  const fimLocacao = asset.customFields?.[CHAVE_FIM_LOCACAO] || '';
+  const tablet = ehTablet(asset.categoria, tipoEquipamento);
+  const smartphone = ehSmartphone(asset.categoria, tipoEquipamento);
+  // Linha telefônica vinculada ao aparelho (módulo de linhas): número, operadora e plano na ficha
+  const linhaVinculada = linhas.find((l) => l.ativoId === asset.id && l.status !== 'cancelada');
+  const operadoraLinha = linhaVinculada?.contratoId
+    ? fornecedores.find((f) => f.id === contratos.find((c) => c.id === linhaVinculada.contratoId)?.fornecedorId)?.nome
+    : undefined;
+  const temIdentificacao = Boolean(nomeMaquina || serviceTag || imei || mac || conservacao || patrimonioAntigo || linhaVinculada);
   // Tipo vai no subtítulo do cabeçalho e o MAC é identificador: nenhum dos dois repete nas especificações
   const especificacoes = resumoEspecificacoes(asset.customFields, settings.camposPersonalizados).filter(
     (i) =>
@@ -312,7 +322,7 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
       i.rotulo !== ROTULO_CHAVE[CHAVE.imei] &&
       i.rotulo !== ROTULO_CHAVE[CHAVE.mac]
   );
-  const temEspecificacoes = asset.categoria === 'hardware' || especificacoes.length > 0;
+  const temEspecificacoes = asset.categoria === 'hardware' || smartphone || especificacoes.length > 0;
 
   return (
     <>
@@ -468,6 +478,14 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
                     <span className="font-mono break-all">{mac}</span>
                   </Dado>
                 )}
+                {linhaVinculada && (
+                  <Dado rotulo="Linha telefônica">
+                    <span className="font-mono">{linhaVinculada.numero}</span>
+                    <span className="block texto-aux font-normal">
+                      {[operadoraLinha, linhaVinculada.plano, linhaVinculada.franquia, linhaVinculada.status === 'suspensa' ? 'suspensa' : ''].filter(Boolean).join(' · ')}
+                    </span>
+                  </Dado>
+                )}
                 {conservacao && <Dado rotulo="Estado de conservação">{conservacao}</Dado>}
                 {patrimonioAntigo && (
                   <Dado rotulo="Patrimônio antigo">
@@ -484,6 +502,14 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
                 {(warranty.status === 'expirando' || warranty.status === 'expirada') && !descartado && <LembreteGarantia asset={asset} />}
             </div>
               <dl className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+                {propriedade && propriedade !== 'Próprio' && (
+                  <Dado rotulo="Propriedade">
+                    <span className="selo selo-atencao">{propriedade}</span>
+                    <span className="block texto-aux font-normal">
+                      {[locadora, fimLocacao ? `contrato até ${formatDate(fimLocacao)}` : '', 'não é patrimônio da empresa'].filter(Boolean).join(' · ')}
+                    </span>
+                  </Dado>
+                )}
                 {isTI && (
                   <Dado rotulo="Nota fiscal">
                     Nº {asset.fiscal?.numeroNF || 'S/N'}
@@ -559,14 +585,14 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
                     <button
                       type="button"
                       onClick={() => {
-                        setTempSO(asset.sistemaOperacional || 'Windows 11 Pro 64-bit');
+                        setTempSO(asset.sistemaOperacional || (tablet ? (/apple/i.test(asset.marca) ? 'iPadOS' : 'Android') : 'Windows 11 Pro 64-bit'));
                         setTempBitlocker(asset.bitlockerKey || '');
                         setIsEditingSecurity(true);
                       }}
                       className="btn btn-sm btn-secundario"
                     >
                       <Pencil />
-                      Editar SO / BitLocker
+                      {tablet ? 'Editar SO' : 'Editar SO / BitLocker'}
                     </button>
                   )}
               </div>
@@ -581,6 +607,7 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
                           </label>
                           <CampoSugestoes id={`so-${asset.id}`} value={tempSO} onChange={setTempSO} sugestoes={SISTEMAS_OPERACIONAIS} placeholder="Ex.: Windows 11 Pro 64-bit" />
                       </div>
+                        {!tablet && (
                         <div>
                           <label htmlFor={`bitlocker-${asset.id}`} className="rotulo">
                             <IconeDado rotulo="Chave BitLocker" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Chave de recuperação BitLocker (48 dígitos)
@@ -593,8 +620,9 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
                             placeholder="Ex: 419204-183029-482019-582019-..."
                             className="campo font-mono"
                           />
+                        </div>
+                        )}
                       </div>
-                    </div>
                       <div className="flex justify-end gap-2">
                         <button type="button" onClick={() => setIsEditingSecurity(false)} className="btn btn-sm btn-secundario">
                           Cancelar
@@ -607,9 +635,10 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
                   ) : (
                     <dl className="grid grid-cols-2 gap-3">
                       <Dado rotulo="Sistema operacional" className="col-span-2">
-                        {asset.sistemaOperacional || 'Windows 11 Pro 64-bit (Padrão Corporativo)'}{' '}
-                        <span className="selo selo-info ml-1">Licenciado OEM/Volume</span>
+                        {asset.sistemaOperacional || (tablet ? (/apple/i.test(asset.marca) ? 'iPadOS' : 'Android') : 'Windows 11 Pro 64-bit (Padrão Corporativo)')}{' '}
+                        {!tablet && <span className="selo selo-info ml-1">Licenciado OEM/Volume</span>}
                       </Dado>
+                      {!tablet && (
                       <Dado rotulo="Chave de recuperação BitLocker" className="col-span-2">
                         {isTI ? (
                           asset.bitlockerKey ? (
@@ -630,11 +659,13 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
                           </span>
                         )}
                       </Dado>
+                      )}
                     </dl>
                   ))}
 
-                {especificacoes.length > 0 && (
+                {(especificacoes.length > 0 || smartphone) && (
                   <dl className={`grid grid-cols-2 gap-3 ${asset.categoria === 'hardware' ? 'border-t border-slate-100 pt-3' : ''}`}>
+                    {smartphone && asset.sistemaOperacional && <Dado rotulo="Sistema operacional">{asset.sistemaOperacional}</Dado>}
                     {especificacoes.map((i, n) => (
                       <Dado key={`${n}-${i.rotulo}`} rotulo={i.rotulo}>
                         <span className="break-words">{i.valor}</span>

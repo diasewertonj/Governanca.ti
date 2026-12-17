@@ -349,7 +349,7 @@ grant execute on function public.criar_local(text, text) to authenticated;
 -- Sem chave BitLocker, observações, contato de suporte nem custódia.
 create or replace function public.ativos_contabeis()
 returns table (id text, tag text, nome text, categoria text, marca text, modelo text, setor_id text, status text,
-               fiscal jsonb, grupo_depreciacao text, baixas jsonb, notas jsonb)
+               fiscal jsonb, grupo_depreciacao text, baixas jsonb, notas jsonb, tipo_equipamento text)
 language plpgsql
 stable
 security definer
@@ -370,7 +370,8 @@ begin
                                       order by b.criado_em)
                        from public.ativo_baixas b where b.ativo_id = a.id), '[]'::jsonb),
            coalesce((select jsonb_agg(jsonb_build_object('nome', x.nome, 'caminho', x.caminho) order by x.criado_em)
-                       from public.ativo_anexos x where x.ativo_id = a.id and x.categoria = 'nota_fiscal'), '[]'::jsonb)
+                       from public.ativo_anexos x where x.ativo_id = a.id and x.categoria = 'nota_fiscal'), '[]'::jsonb),
+           a.custom_fields ->> 'tipoEquipamento'
       from public.ativos a
       left join public.fornecedores f on f.id = a.fornecedor_id
      where a.empresa_id = public.empresa_atual()

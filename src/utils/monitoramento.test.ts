@@ -44,6 +44,11 @@ describe('vigilância sugerida (igual ao banco)', () => {
   });
   it('impressão, audiovisual e uso geral seguem o expediente; o resto é pessoal', () => {
     expect(vigilanciaSugerida({ categoria: 'impressao', nome: 'HP' })).toBe('expediente');
+    // Infraestrutura: TV/impressora seguem expediente pelo tipo; câmera/DVR ficam sempre ligados
+    expect(vigilanciaSugerida({ categoria: 'rede', nome: 'TV da recepção', usoGeral: true, customFields: { tipoEquipamento: 'TV' } })).toBe('expediente');
+    expect(vigilanciaSugerida({ categoria: 'rede', nome: 'Multifuncional', usoGeral: true, customFields: { tipoEquipamento: 'Multifuncional' } })).toBe('expediente');
+    expect(vigilanciaSugerida({ categoria: 'rede', nome: 'Câmera portaria', usoGeral: true, customFields: { tipoEquipamento: 'Câmera IP' } })).toBe('sempre_ligado');
+    expect(vigilanciaSugerida({ categoria: 'rede', nome: 'DVR', usoGeral: true, customFields: { tipoEquipamento: 'DVR/NVR' } })).toBe('sempre_ligado');
     expect(vigilanciaSugerida({ categoria: 'hardware', nome: 'PC da recepção', usoGeral: true, customFields: { tipoEquipamento: 'Desktop' } })).toBe('expediente');
     expect(vigilanciaSugerida({ categoria: 'hardware', nome: 'Notebook', customFields: { tipoEquipamento: 'Notebook' } })).toBe('pessoal');
     expect(vigilanciaSugerida(undefined)).toBe('pessoal');
