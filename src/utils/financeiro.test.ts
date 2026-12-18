@@ -9,6 +9,7 @@ import {
   dataLimiteCancelamento,
   despesasRecorrentes,
   fonteCustoLicenca,
+  listarVencimentos,
   mensalDoContrato,
   nomesParecidos,
   paraCsv,
@@ -260,10 +261,36 @@ describe('rateio por assento (decisões 1 e 3)', () => {
     expect(ociosos.map((o) => o.tipo).sort()).toEqual(['livre_em_usada', 'sem_uso']);
   });
   it('licença própria coberta por contrato de outro tipo não duplica no recorrente', () => {
-    const av = lic({ id: 'av', formaCobranca: 'propria', valorMensal: 24 });
-    const contrato = ctr({ id: 'cav', tipo: 'outro', valor: 24, itens: [{ licencaId: 'av' }] });
+    const av = lic({ id: 'av', formaCobranca: 'propria', valorMensal: 24, dataRenovacao: '2027-12-16', nome: 'Antivírus' });
+    const contrato = ctr({ id: 'cav', tipo: 'outro', valor: 24, fim: '2026-12-16', itens: [{ licencaId: 'av' }] });
     const itens = despesasRecorrentes({ licencas: [av], contratos: [contrato], linhas: [] }, agora);
     expect(itens).toHaveLength(1);
     expect(itens[0]).toMatchObject({ origem: 'contrato', mensal: 24 });
+    // Mesma definição na ficha/Softwares: renova pelo fim do contrato, não pela data da licença.
+    const fonte = fonteCustoLicenca(av, [contrato], agora, [av]);
+    expect(fonte.forma).toBe('contrato');
+    expect(fonte.renovacao).toBe('2026-12-16');
+    expect(fonte.mensalDaLicenca).toBe(24);
+    // Agenda: um vencimento só (o contrato, nomeando a licença coberta).
+    const venc = listarVencimentos(
+      { ativos: [], contratos: [contrato], licencas: [av], faturas: [], estoque: [], linhas: [], pessoas: [] },
+      30,
+      agora
+    );
+    expect(venc).toHaveLength(1);
+    expect(venc[0]).toMatchObject({ tipo: 'contrato', data: '2026-12-16' });
+    expect(venc[0].detalhe).toContain('Antivírus');
+  });
+  it('valor atual sem data de compra fica fora da soma, nunca pelo custo cheio', () => {
+    const semData = { id: 'a1', tag: '#1', nome: 'Notebook', categoria: 'hardware', status: 'em_uso', fiscal: { valorCompra: 5000 } } as Asset;
+    const comData = {
+      id: 'a2', tag: '#2', nome: 'Notebook', categoria: 'hardware', status: 'em_uso',
+      fiscal: { valorCompra: 5000, dataAquisicao: '2024-11-16' },
+    } as Asset;
+    const vp = valorPatrimonio([semData, comData], [], undefined, agora);
+    expect(vp.equipamentos).toBe(10000);
+    expect(vp.equipamentosAtual).toBe(3000); // 24 de 60 meses: 5000 − 2000
+    expect(vp.depreciacaoAcumulada).toBe(2000);
+    expect(vp.semDadosAtual).toBe(1);
   });
 });

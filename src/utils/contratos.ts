@@ -302,6 +302,15 @@ export const fimDoMes = (competencia: string) => {
  * Lote 1 (L2): contrato de licenciamento que paga a licença — vigente na competência
  * informada (ou hoje). Mesma regra do banco: com ele, a licença não tem fatura própria.
  */
+/** Contrato vigente (qualquer tipo) com item ligado à licença: ela é faturada nele. */
+export function contratoQueCobreLicenca(
+  licencaId: string,
+  contratos: Contrato[],
+  agora: Date = new Date()
+): Contrato | undefined {
+  return contratos.find((c) => contratoVigente(c, agora) && c.itens.some((i) => i.licencaId === licencaId));
+}
+
 export function contratoQuePagaLicenca(
   licencaId: string,
   contratos: Contrato[],

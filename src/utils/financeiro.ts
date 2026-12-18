@@ -23,11 +23,11 @@ import type {
   UserRole,
   VidaUtil,
 } from '../types/index.ts';
-import { contratoQuePagaLicenca, contratoVigente, fimCoberturaEfetiva, nomeContrato } from './contratos.ts';
+import { contratoQueCobreLicenca, contratoQuePagaLicenca, contratoVigente, fimCoberturaEfetiva, nomeContrato } from './contratos.ts';
 import { diasAte, formatCurrency, formatDate, isoLocal } from './formatters.ts';
 import { ACAO_DO_TIPO, progresso } from './processos.ts';
 import { resumoPendenciaTermo, type PendenciaTermo } from './inventario.ts';
-import { depreciacao } from './patrimonio.ts';
+import { depreciacao, valorAtualDepreciado } from './patrimonio.ts';
 import { contagemEquipamentos, equipamentoVigente, type ContagemEquipamentos } from './usoGeral.ts';
 
 export const ROTULO_FORMA_COBRANCA: Record<FormaCobranca, string> = {
@@ -165,12 +165,17 @@ export function parteDoContrato(contrato: Contrato, l: SoftwareLicense, licencas
 }
 
 export function fonteCustoLicenca(l: SoftwareLicense, contratos: Contrato[], agora: Date = new Date(), licencas?: SoftwareLicense[]): FonteCusto {
-  const forma = formaCobrancaDe(l, contratos);
+  // Fonte única de "paga por contrato": item ligado em contrato vigente (qualquer
+  // tipo) fatura a licença nele, mesmo se o cadastro diz "cobrança própria" — é o
+  // mesmo critério do recorrente, do livro de faturas e do banco. Sem isto a tela
+  // de Softwares mostrava renovação/valor da licença e a Agenda/recorrente, o contrato.
+  const forma =
+    formaCobrancaDe(l, contratos) === 'propria' && contratoQueCobreLicenca(l.id, contratos, agora)
+      ? 'contrato'
+      : formaCobrancaDe(l, contratos);
   if (forma === 'sem_custo') return { forma, valor: 0, mensal: 0, mensalDaLicenca: 0, origem: 'sem custo', renovacao: l.dataRenovacao || undefined };
   if (forma === 'contrato') {
-    const contrato =
-      contratoQuePagaLicenca(l.id, contratos, undefined, agora) ||
-      contratos.find((c) => contratoVigente(c, agora) && c.itens.some((i) => i.licencaId === l.id));
+    const contrato = contratoQuePagaLicenca(l.id, contratos, undefined, agora) || contratoQueCobreLicenca(l.id, contratos, agora);
     if (!contrato) return { forma, semContratoVigente: true, valor: 0, mensal: 0, mensalDaLicenca: 0, origem: 'sem contrato vigente' };
     const licencasNoContrato = Math.max(1, contrato.itens.filter((i) => i.licencaId).length);
     return {
@@ -351,8 +356,15 @@ export function listarVencimentos(
       const renovado = dados.contratos.some((o) => o.renovadoDe === c.id);
       if (renovado) return;
       const dias = dentro(c.fim);
+      const nomesCobertos = c.itens
+        .map((i) => (i.licencaId ? dados.licencas.find((l) => l.id === i.licencaId)?.nome : undefined))
+        .filter(Boolean) as string[];
       const cobertos = c.itens.length;
-      const cobre = cobertos ? `cobre ${cobertos} ${cobertos === 1 ? 'item' : 'itens'}` : undefined;
+      const cobre = nomesCobertos.length
+        ? `cobre ${nomesCobertos.join(', ')}`
+        : cobertos
+          ? `cobre ${cobertos} ${cobertos === 1 ? 'item' : 'itens'}`
+          : undefined;
       const limite = dataLimiteCancelamento(c.fim, c.pagamento?.avisoCancelamentoDias);
       const dl = dentro(limite);
       const temFim = dias !== undefined && dias >= -30;
@@ -386,6 +398,8 @@ export function listarVencimentos(
         return;
       }
       if (forma !== 'propria') return;
+      // Coberta por contrato vigente: vence pelo contrato (já listado), não pela data da licença.
+      if (contratoQueCobreLicenca(l.id, dados.contratos, agora)) return;
       const dias = dentro(l.dataRenovacao);
       const limite = dataLimiteCancelamento(l.dataRenovacao, l.pagamento?.avisoCancelamentoDias);
       const dl = dentro(limite);
@@ -561,8 +575,7 @@ export function despesasRecorrentes(
       (l) =>
         l.status !== 'inativa' &&
         formaCobrancaDe(l, dados.contratos) === 'propria' &&
-        !contratoQuePagaLicenca(l.id, dados.contratos, undefined, agora) &&
-        !dados.contratos.some((c) => contratoVigente(c, agora) && c.itens.some((i) => i.licencaId === l.id))
+        !contratoQueCobreLicenca(l.id, dados.contratos, agora)
     )
     .forEach((l) =>
       out.push({
@@ -856,6 +869,7 @@ export interface ValorPatrimonio {
   /** Contagem rotulada por uso (vigentes, baixados, em uso, disponíveis…) */
   contagem: ContagemEquipamentos;
   semValor: number; // equipamentos vigentes sem valor de compra informado
+  semDadosAtual: number; // sem valor/data: fora do valor atual (não contam pelo custo cheio)
   acessorios: number;
   qtdAcessorios: number;
   total: number;
@@ -873,13 +887,17 @@ export function valorPatrimonio(
   const contagem = contagemEquipamentos(ativos);
   const vivos = ativos.filter(equipamentoVigente);
   const equipamentos = vivos.reduce((s, a) => s + (Number(a.fiscal?.valorCompra) || 0), 0);
-  const equipamentosAtual = Math.round(vivos.reduce((s, a) => s + depreciacao(a, vida, agora).valorAtual, 0) * 100) / 100;
+  // Sem data/valor não há valor atual calculável: fora da soma (nunca o custo cheio).
+  const deps = vivos.map((a) => depreciacao(a, vida, agora));
+  const equipamentosAtual = Math.round(deps.reduce((s, d) => s + (valorAtualDepreciado(d) ?? 0), 0) * 100) / 100;
+  const semDadosAtual = deps.filter((d) => valorAtualDepreciado(d) === null).length;
   const itens = estoque.filter((i) => i.ativo && i.quantidade > 0);
   const acessorios = itens.reduce((s, i) => s + i.quantidade * (Number(i.valorUnitario) || 0), 0);
   return {
     equipamentos,
     equipamentosAtual,
-    depreciacaoAcumulada: Math.round((equipamentos - equipamentosAtual) * 100) / 100,
+    depreciacaoAcumulada: Math.round(deps.reduce((s, d) => s + (valorAtualDepreciado(d) === null ? 0 : d.acumulada), 0) * 100) / 100,
+    semDadosAtual,
     qtdEquipamentos: contagem.vigentes,
     contagem,
     semValor: vivos.filter((a) => !(Number(a.fiscal?.valorCompra) > 0)).length,

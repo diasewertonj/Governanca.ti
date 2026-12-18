@@ -14,7 +14,7 @@ import {
   ultimoDiaPadrao,
 } from '../../utils/admissao.ts';
 import { licencaAtiva } from '../../utils/licencas.ts';
-import { brl, fonteCustoLicenca } from '../../utils/financeiro.ts';
+import { brl, custoMensalPorAssento, fonteCustoLicenca } from '../../utils/financeiro.ts';
 import { SoftwareFormModal } from '../assets/SoftwareFormModal.tsx';
 import { chamadoEncerrado } from '../../utils/atendimento.ts';
 import type { CatalogoItem, SoftwareLicense, TicketPriority } from '../../types/index.ts';
@@ -153,7 +153,7 @@ export const RhProcessesView: React.FC = () => {
     const fonte = fonteCustoLicenca(l, contratos, new Date(), todasLicencas);
     if (fonte.semContratoVigente) return 'custo pelo contrato (sem contrato vigente)';
     if (fonte.forma === 'sem_custo' || fonte.mensalDaLicenca <= 0) return 'sem custo';
-    const porAssento = l.assentosTotais > 0 ? fonte.mensalDaLicenca / l.assentosTotais : fonte.mensalDaLicenca;
+    const porAssento = custoMensalPorAssento(l, contratos, new Date(), todasLicencas);
     return `${brl(Math.round(porAssento * 100) / 100)}/mês por assento`;
   };
 

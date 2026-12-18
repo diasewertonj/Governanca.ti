@@ -15,7 +15,7 @@ import {
   type Lancamento,
   type Reposicao,
 } from './gestaoFinanceira.ts';
-import { depreciacao, grupoDoAtivo } from './patrimonio.ts';
+import { depreciacao, grupoDoAtivo, valorAtualDepreciado } from './patrimonio.ts';
 
 export type { Reposicao };
 
@@ -226,6 +226,8 @@ export interface ValorInventario {
   valorAtual: number;
   emUso: number;
   semValor: number;
+  /** Com valor mas sem data de compra: fora do valor atual (nunca pelo custo cheio) */
+  semData: number;
   imobilizado: number;
   despesa: number;
   porTipo: GrupoValor[];
@@ -266,6 +268,7 @@ export function valorDoInventario(
   const adquiridos: AdquiridoNoAno[] = [];
   const baixados: BaixadoNoAno[] = [];
   let semValor = 0;
+  let semData = 0;
   ativos.forEach((a) => {
     const valor = Number(a.fiscal?.valorCompra) || 0;
     const compra = a.fiscal?.dataAquisicao?.slice(0, 10);
@@ -291,7 +294,9 @@ export function valorDoInventario(
       semValor += 1;
       return;
     }
-    vivos.push({ a, investido: valor, valorAtual: depreciacao({ ...a, baixas: [] }, opcoes.vida, fim).valorAtual });
+    const atual = valorAtualDepreciado(depreciacao({ ...a, baixas: [] }, opcoes.vida, fim));
+    if (atual === null) semData += 1;
+    vivos.push({ a, investido: valor, valorAtual: atual ?? 0 });
   });
   const soma = (f: (x: (typeof vivos)[number]) => number) => c(vivos.reduce((s, x) => s + f(x), 0));
   return {
@@ -299,6 +304,7 @@ export function valorDoInventario(
     valorAtual: soma((x) => x.valorAtual),
     emUso: vivos.length,
     semValor,
+    semData,
     imobilizado: soma((x) => (naturezaDoAtivo(x.a, limite) === 'capex' ? x.investido : 0)),
     despesa: soma((x) => (naturezaDoAtivo(x.a, limite) === 'capex' ? 0 : x.investido)),
     porTipo: agrupar(vivos.map((x) => ({ chave: nomeTipo(grupoDoAtivo(x.a)), investido: x.investido, valorAtual: x.valorAtual }))),
