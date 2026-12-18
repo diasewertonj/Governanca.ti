@@ -48,10 +48,10 @@ begin
       return; -- já arquivado: idempotente
     end if;
     if v_d.ativo_id is not null then
-      raise exception 'Só registro sem ficha pode ser arquivado; este está vinculado a um equipamento' using errcode = '23514';
+      raise exception 'Só registro sem ficha pode ser arquivado; este está vinculado a um equipamento' using errcode = '42501';
     end if;
     if v_d.substituido_por is not null then
-      raise exception 'Este registro já foi substituído pelo agente reinstalado' using errcode = '23514';
+      raise exception 'Este registro já foi substituído pelo agente reinstalado' using errcode = '42501';
     end if;
     update public.monitor_dispositivos
        set arquivado_em = now(), arquivado_por = public.meu_colaborador_id(), atualizado_em = now()

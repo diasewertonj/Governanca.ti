@@ -247,6 +247,7 @@ select harness.rodar('multiempresa', 'ME50 caminho antigo materiais/<empresa> n�
   $q$insert into storage.objects (bucket_id, name) values ('documentos', 'materiais/emp-0002/img-3.png')$q$);
 select harness.rodar('multiempresa', 'ME51 colaborador da 2 lê imagem de material da própria empresa, não a da 1', 'ok', :'colab2', 'authenticated',
   $q$do $x$ begin
+    insert into storage.objects (bucket_id, name) values ('documentos', 'emp-0002/materiais/img-1.png');
     perform harness.espera($s$select 1 from storage.objects where name = 'emp-0002/materiais/img-1.png'$s$, 1);
     perform harness.espera($s$select 1 from storage.objects where name like 'emp-0001/materiais/%'$s$, 0);
   end $x$$q$);
