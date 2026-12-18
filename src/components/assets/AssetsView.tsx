@@ -10,6 +10,8 @@ import { totaisEquipamentos } from '../../utils/exportarInventario.ts';
 import { ROTULO_AQUISICOES_RECENTES, textoForaDoValorAtual } from '../../utils/patrimonio.ts';
 import { ExportarInventario } from './ExportarInventario.tsx';
 import { ImportarLicencas } from './ImportarLicencas.tsx';
+import { ImportarCadastros } from '../importacao/ImportarCadastros.tsx';
+import { QrCodeLabelsModal } from './QrCodeLabelModal.tsx';
 import { ATALHOS_FUTURO, dentroDoPeriodo, usePeriodo } from '../ui/FiltroPeriodo.tsx';
 import type { Asset, Contrato, SoftwareLicense } from '../../types/index.ts';
 import { EstoqueAcessorios } from './EstoqueAcessorios.tsx';
@@ -62,7 +64,7 @@ const VISOES = [
 const ICONE_VISAO = { setor: Building2, pessoa: User, local: MapPin, lista: LayoutGrid } as const;
 const COR_VISAO = { setor: COR_ASSUNTO.fornecedor, pessoa: COR_ASSUNTO.pessoa, local: COR_ASSUNTO.local, lista: COR_ASSUNTO.equipamento } as const;
 
-export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo = 'hardware' }) => {
+export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares'; abaInicial?: string }> = ({ modo = 'hardware', abaInicial }) => {
   const {
     assets,
     licenses,
@@ -99,6 +101,9 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo
   const [mostrarDesativados, setMostrarDesativados] = useState(false);
   const [exportando, setExportando] = useState(false);
   const [importando, setImportando] = useState(false);
+  // Lote 2: importar equipamentos (onboarding abre direto) e etiquetas QR em lote
+  const [importandoEquipamentos, setImportandoEquipamentos] = useState(abaInicial === 'importar');
+  const [etiquetas, setEtiquetas] = useState<Asset[] | null>(null);
   // Softwares: filtro pela data de renovação (mês, ano ou de/até)
   const { periodo: periodoRenovacao, seletor: seletorRenovacao } = usePeriodo('todos', ['todos', ...ATALHOS_FUTURO]);
 
@@ -208,9 +213,23 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo
       <Plus /> Novo acessório
     </button>
   ) : (
-    <button type="button" onClick={() => setShowNewAssetModal(true)} className="btn btn-primario min-w-[11.75rem]">
-      <Plus /> Novo equipamento
-    </button>
+    <>
+      <button type="button" onClick={() => setImportandoEquipamentos(true)} className="btn btn-secundario">
+        <Upload /> Importar planilha
+      </button>
+      <button
+        type="button"
+        disabled={!filteredAssets.length}
+        title="Etiquetas QR dos equipamentos da lista atual (respeita busca e filtros)"
+        onClick={() => setEtiquetas(filteredAssets)}
+        className="btn btn-secundario"
+      >
+        <QrCode /> Etiquetas QR ({filteredAssets.length})
+      </button>
+      <button type="button" onClick={() => setShowNewAssetModal(true)} className="btn btn-primario min-w-[11.75rem]">
+        <Plus /> Novo equipamento
+      </button>
+    </>
   );
 
   return (
@@ -443,6 +462,18 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo
       )}
 
       {importando && <ImportarLicencas onFechar={() => setImportando(false)} />}
+
+      {importandoEquipamentos && (
+        <ImportarCadastros
+          tipo="equipamentos"
+          onFechar={() => setImportandoEquipamentos(false)}
+          onEtiquetas={(lista) => {
+            setImportandoEquipamentos(false);
+            setEtiquetas(lista);
+          }}
+        />
+      )}
+      {etiquetas && <QrCodeLabelsModal assets={etiquetas} onClose={() => setEtiquetas(null)} />}
 
       {exportando && (
         <ExportarInventario

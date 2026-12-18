@@ -5,23 +5,20 @@ import { Printer, Download, ShieldCheck } from 'lucide-react';
 import { Janela } from '../ui/Janela.tsx';
 import { useApp } from '../../context/AppContext.tsx';
 
-interface QrCodeLabelModalProps {
-  asset: Asset;
-  onClose: () => void;
-}
-
-export const QrCodeLabelModal: React.FC<QrCodeLabelModalProps> = ({ asset, onClose }) => {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const { settings } = useApp();
-  // Nome da empresa das Configurações (antes era fixo "Nexus Corp"/"Nexus Tech")
-  const empresa = settings.nomeFantasia || settings.razaoSocial || 'Empresa';
-
+/** Uma etiqueta patrimonial (o mesmo adesivo de sempre, 80x45mm na impressão) */
+const EtiquetaQr: React.FC<{ asset: Asset; empresa: string; canvasRef?: React.RefObject<HTMLCanvasElement | null> }> = ({
+  asset,
+  empresa,
+  canvasRef,
+}) => {
+  const refInterna = useRef<HTMLCanvasElement | null>(null);
+  const ref = canvasRef || refInterna;
   const assetUrl = `${window.location.origin}/app/#asset/${asset.id}`;
 
   useEffect(() => {
-    if (canvasRef.current) {
+    if (ref.current) {
       QRCode.toCanvas(
-        canvasRef.current,
+        ref.current,
         assetUrl,
         {
           width: 140,
@@ -36,7 +33,65 @@ export const QrCodeLabelModal: React.FC<QrCodeLabelModalProps> = ({ asset, onClo
         }
       );
     }
-  }, [assetUrl]);
+  }, [assetUrl, ref]);
+
+  return (
+    <div className="print-label-sticker w-full max-w-sm bg-white border border-slate-300 rounded-lg p-4 shadow-xs">
+      <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-200">
+        <div className="flex items-center gap-1.5">
+          <ShieldCheck className="w-4 h-4 text-blue-600" />
+          <span className="text-xs font-bold uppercase tracking-wider text-slate-800">
+            {empresa} · Patrimônio
+          </span>
+        </div>
+        <span className="font-mono text-sm font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded">
+          {asset.tag}
+        </span>
+      </div>
+
+      <div className="flex items-center gap-4">
+        <div className="shrink-0 bg-white p-1 rounded border border-slate-200">
+          <canvas ref={ref} className="w-28 h-28 block" />
+        </div>
+
+        <div className="flex-1 min-w-0 space-y-1">
+          <div>
+            <span className="text-[10px] uppercase font-semibold text-slate-400 block">Equipamento</span>
+            <p className="text-xs font-medium text-slate-900 truncate">{asset.nome}</p>
+          </div>
+          <div>
+            <span className="text-[10px] uppercase font-semibold text-slate-400 block">Marca / Modelo</span>
+            <p className="text-xs text-slate-700 truncate">{asset.marca} {asset.modelo}</p>
+          </div>
+          <div>
+            <span className="text-[10px] uppercase font-semibold text-slate-400 block">Número de Série</span>
+            <p className="font-mono text-xs text-slate-800 truncate">{asset.serialNumber}</p>
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-3 pt-2 border-t border-slate-100 flex items-center justify-between text-[10px] text-slate-400">
+        <span>Inventário TI · Uso Obrigatório</span>
+        <span className="truncate">Propriedade de {empresa}</span>
+      </div>
+    </div>
+  );
+};
+
+const useEmpresaEtiqueta = () => {
+  const { settings } = useApp();
+  // Nome da empresa das Configurações (antes era fixo "Nexus Corp"/"Nexus Tech")
+  return settings.nomeFantasia || settings.razaoSocial || 'Empresa';
+};
+
+interface QrCodeLabelModalProps {
+  asset: Asset;
+  onClose: () => void;
+}
+
+export const QrCodeLabelModal: React.FC<QrCodeLabelModalProps> = ({ asset, onClose }) => {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const empresa = useEmpresaEtiqueta();
 
   const handlePrint = () => {
     window.print();
@@ -74,49 +129,46 @@ export const QrCodeLabelModal: React.FC<QrCodeLabelModalProps> = ({ asset, onClo
     >
       {/* Pré-visualização da etiqueta física */}
       <div className="flex flex-col items-center">
-          <div className="print-label-sticker w-full max-w-sm bg-white border border-slate-300 rounded-lg p-4 shadow-xs">
-            <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-200">
-              <div className="flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-blue-600" />
-                <span className="text-xs font-bold uppercase tracking-wider text-slate-800">
-                  {empresa} · Patrimônio
-                </span>
-              </div>
-              <span className="font-mono text-sm font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded">
-                {asset.tag}
-              </span>
-            </div>
-
-            <div className="flex items-center gap-4">
-              <div className="shrink-0 bg-white p-1 rounded border border-slate-200">
-                <canvas ref={canvasRef} className="w-28 h-28 block" />
-              </div>
-
-              <div className="flex-1 min-w-0 space-y-1">
-                <div>
-                  <span className="text-[10px] uppercase font-semibold text-slate-400 block">Equipamento</span>
-                  <p className="text-xs font-medium text-slate-900 truncate">{asset.nome}</p>
-                </div>
-                <div>
-                  <span className="text-[10px] uppercase font-semibold text-slate-400 block">Marca / Modelo</span>
-                  <p className="text-xs text-slate-700 truncate">{asset.marca} {asset.modelo}</p>
-                </div>
-                <div>
-                  <span className="text-[10px] uppercase font-semibold text-slate-400 block">Número de Série</span>
-                  <p className="font-mono text-xs text-slate-800 truncate">{asset.serialNumber}</p>
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-3 pt-2 border-t border-slate-100 flex items-center justify-between text-[10px] text-slate-400">
-              <span>Inventário TI · Uso Obrigatório</span>
-              <span className="truncate">Propriedade de {empresa}</span>
-            </div>
-          </div>
+          <EtiquetaQr asset={asset} empresa={empresa} canvasRef={canvasRef} />
 
           <p className="mt-3 text-xs text-slate-500 text-center">
             Formato otimizado para etiquetas adesivas 80x45mm ou papel térmico.
           </p>
+      </div>
+    </Janela>
+  );
+};
+
+/**
+ * Lote 2 · Etiquetas QR em lote: o mesmo adesivo repetido, uma etiqueta por
+ * página 80x45mm na impressão (a regra @page etiqueta já existia). Serve
+ * para a lista atual de Equipamentos e para os recém-importados.
+ */
+export const QrCodeLabelsModal: React.FC<{ assets: Asset[]; onClose: () => void }> = ({ assets, onClose }) => {
+  const empresa = useEmpresaEtiqueta();
+  return (
+    <Janela
+      tamanho="g"
+      icone={<Printer className="h-4 w-4" />}
+      titulo={`Etiquetas patrimoniais (${assets.length})`}
+      subtitulo="QR Code para auditoria e leitura com leitor/celular — na impressão sai uma etiqueta 80x45mm por página"
+      onFechar={onClose}
+      rodape={
+        <div className="no-print flex items-center justify-end gap-2">
+          <button type="button" onClick={onClose} className="btn btn-secundario">
+            Fechar
+          </button>
+          <button type="button" onClick={() => window.print()} className="btn btn-primario">
+            <Printer />
+            Imprimir {assets.length} etiqueta(s)
+          </button>
+        </div>
+      }
+    >
+      <div className="grid max-h-[65vh] grid-cols-1 justify-items-center gap-4 overflow-y-auto sm:grid-cols-2">
+        {assets.map((a) => (
+          <EtiquetaQr key={a.id} asset={a} empresa={empresa} />
+        ))}
       </div>
     </Janela>
   );

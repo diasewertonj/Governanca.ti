@@ -907,6 +907,8 @@ export interface CompanySettings {
   padraoTag?: { prefixo: string; digitos: number; porTipo?: { tipo: string; prefixo: string; digitos: number }[] } | null;
   /** Seção 64: quando as boas-vindas do 1º acesso foram fechadas/concluídas (null = mostrar; ausente = coluna ainda não existe) */
   boasVindasEm?: string | null;
+  /** Lote 2: itens da configuração inicial já feitos na 1ª vez que o cartão foi visto (nascidos prontos, fora da conta; null = ainda não gravado; ausente = coluna ainda não existe) */
+  baseConfiguracaoInicial?: string[] | null;
   /** Fase 10 C1: prazos por prioridade em minutos úteis (vazio = padrão) */
   sla?: Partial<Record<TicketPriority, { resposta?: number; solucao?: number }>>;
   textoTermoEntrega: string;

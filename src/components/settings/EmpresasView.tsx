@@ -11,6 +11,7 @@ import { Carregando, Vazio } from '../ui/Tela.tsx';
 import { Janela } from '../ui/Janela.tsx';
 import { CampoCep, CampoCnpj } from '../ui/Campos.tsx';
 import { confirmar } from '../ui/dialogo.tsx';
+import { correcaoDoCnpj, mensagemCorrecaoCnpj } from '../../utils/correcaoCnpj.ts';
 import { logoParaDataUrl } from '../../utils/logoArquivo.ts';
 import { formatarCep } from '../../utils/mascaras.ts';
 import { mensagemDeErro } from '../../services/supabaseDb.ts';
@@ -58,15 +59,23 @@ const FormEmpresa: React.FC<{ empresa: EmpresaDaConta | null; onFechar: () => vo
   const logoInvalido = !!dados.logoUrl && !logoEnviado && !/^https:\/\//i.test(dados.logoUrl);
   const mudar = (parcial: Partial<NovaEmpresa>) => setDados((d) => ({ ...d, ...parcial }));
 
-  const achouCnpj = (d: DadosCnpj) =>
+  // Lote 2: razão social já preenchida e diferente só troca com confirmação;
+  // endereço/CEP/cidade preenchem só o que estiver vazio (não sobrescreve)
+  const achouCnpj = async (d: DadosCnpj) => {
+    const correcao = correcaoDoCnpj({ razaoSocial: dados.razaoSocial }, d);
+    let razaoSocial = correcao.razaoSocial || dados.razaoSocial;
+    if (correcao.confirmar && (await confirmar(mensagemCorrecaoCnpj(correcao.confirmar)))) {
+      razaoSocial = correcao.confirmar.nova;
+    }
     setDados((v) => ({
       ...v,
       nome: v.nome.trim() ? v.nome : d.nomeFantasia || d.razaoSocial,
-      razaoSocial: d.razaoSocial,
-      endereco: d.endereco,
-      cep: d.cep ? formatarCep(d.cep) : undefined,
-      cidadeUF: [d.cidade, d.uf].filter(Boolean).join(' - ') || undefined,
+      razaoSocial,
+      endereco: v.endereco?.trim() ? v.endereco : d.endereco,
+      cep: v.cep?.trim() ? v.cep : d.cep ? formatarCep(d.cep) : undefined,
+      cidadeUF: v.cidadeUF?.trim() ? v.cidadeUF : [d.cidade, d.uf].filter(Boolean).join(' - ') || undefined,
     }));
+  };
 
   const achouCep = (d: DadosCep) =>
     setDados((v) => ({

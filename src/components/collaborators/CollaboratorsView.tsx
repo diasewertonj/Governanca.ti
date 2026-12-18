@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext.tsx';
-import { Download, UserPlus, Laptop, User } from 'lucide-react';
+import { Download, Upload, UserPlus, Laptop, User } from 'lucide-react';
 import { NewEmployeeModal } from './NewEmployeeModal.tsx';
+import { ImportarCadastros } from '../importacao/ImportarCadastros.tsx';
 import { Busca, CabecalhoTela, Vazio } from '../ui/Tela.tsx';
 import { ehColaboradorDaEmpresa } from '../../types/index.ts';
 import { ROTULO_PAPEL } from '../../utils/papeis.ts';
@@ -20,7 +21,7 @@ const ROTULO_STATUS: Record<string, string> = { ativo: 'Ativo', ferias: 'Férias
 // 08/12: só funcionários da empresa selecionada. Prestadores, externos e a equipe do sistema ficam em
 // Administração › Pessoas e acessos; o perfil de acesso de cada pessoa muda na ficha.
 
-export const CollaboratorsView: React.FC = () => {
+export const CollaboratorsView: React.FC<{ abaInicial?: string }> = ({ abaInicial }) => {
   const { employees, departments, assets, licenses, setSelectedEmployeeIdFor360 } = useApp();
 
   const [searchTerm, setSearchTerm] = useState('');
@@ -28,6 +29,8 @@ export const CollaboratorsView: React.FC = () => {
   // Lote 1: a lista abre na base oficial (ativas, com férias); desligada é histórico, no filtro
   const [statusFilter, setStatusFilter] = useState('ativas');
   const [showNewEmployeeModal, setShowNewEmployeeModal] = useState(false);
+  // Lote 2: onboarding (boas-vindas e cartão do Início) abre direto no importador
+  const [importando, setImportando] = useState(abaInicial === 'importar');
 
   const totalBase = totalPessoasDaBase(employees);
   const filteredEmployees = employees.filter((emp) => {
@@ -79,6 +82,9 @@ export const CollaboratorsView: React.FC = () => {
           <>
             <button type="button" onClick={exportar} className="btn btn-secundario">
               <Download /> Exportar CSV
+            </button>
+            <button type="button" onClick={() => setImportando(true)} className="btn btn-secundario">
+              <Upload /> Importar planilha
             </button>
             <button type="button" onClick={() => setShowNewEmployeeModal(true)} className="btn btn-primario">
               <UserPlus /> Novo colaborador
@@ -217,6 +223,7 @@ export const CollaboratorsView: React.FC = () => {
       </div>
 
       {showNewEmployeeModal && <NewEmployeeModal onClose={() => setShowNewEmployeeModal(false)} />}
+      {importando && <ImportarCadastros tipo="pessoas" onFechar={() => setImportando(false)} />}
     </div>
   );
 };

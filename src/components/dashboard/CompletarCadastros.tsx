@@ -6,6 +6,7 @@ import React, { useState } from 'react';
 import { ClipboardCheck } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import { pendenciasDeCadastro } from '../../utils/pendenciasCadastro.ts';
+import { empresaZerada } from '../../utils/configuracaoInicial.ts';
 import { assuntoDe } from '../ui/CartaoInfo.tsx';
 
 const MOSTRAR = 5;
@@ -19,7 +20,11 @@ export const CompletarCadastros: React.FC<{ naTela?: boolean }> = ({ naTela }) =
     return naTela ? (
       <section className="cartao p-4" aria-label="Completar cadastros">
         <h3 className="secao-titulo">Completar cadastros</h3>
-        <p className="texto-aux">Nada a completar: fornecedores, softwares, equipamentos e acessos estão com os dados principais.</p>
+        <p className="texto-aux">
+          {empresaZerada({ employees, assets, fornecedores, licenses, contratos })
+            ? 'Ainda não há cadastros para conferir. Importe ou cadastre colaboradores e equipamentos; o que faltar completar aparece aqui.'
+            : 'Nada a completar: fornecedores, softwares, equipamentos e acessos estão com os dados principais.'}
+        </p>
       </section>
     ) : null;
   const total = grupos.reduce((s, g) => s + g.itens.length, 0);

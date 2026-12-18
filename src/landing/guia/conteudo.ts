@@ -157,9 +157,11 @@ export const LIGACOES: Ligacao[] = [
 ];
 
 export const PRIMEIROS_PASSOS: { titulo: string; texto: string }[] = [
-  { titulo: 'Crie a conta', texto: 'Em "Teste grátis", no site. Quem cria a conta é o responsável por ela e entra como administrador da T.I.' },
-  { titulo: 'Cadastre a empresa e os setores', texto: 'Empresa e configurações › Dados e logo; depois Empresa e configurações › Setores.' },
-  { titulo: 'Dê acesso à equipe', texto: 'Pessoas e acessos › Acesso e perfis: crie o acesso de T.I., RH e Compras.' },
+  { titulo: 'Crie a conta', texto: 'Em "Teste grátis", no site. Quem cria a conta é o responsável por ela e entra como administrador da T.I. As boas-vindas do primeiro acesso guiam os passos seguintes; pular não perde nada — elas voltam no próximo acesso.' },
+  { titulo: 'Confira a empresa, os setores e a tag', texto: 'Empresa e configurações › Dados e logo (a busca do CNPJ corrige a razão social, com a sua confirmação); depois Setores e Patrimônio (tag). A empresa já nasce com setores padrão.' },
+  { titulo: 'Importe ou cadastre as pessoas', texto: 'Colaboradores › Importar planilha (CSV ou Excel, com modelo para baixar e prévia antes de gravar) ou Novo colaborador, um a um.' },
+  { titulo: 'Dê perfil e acesso à equipe', texto: 'Pessoas e acessos › Acesso e perfis: escolha o perfil de T.I., RH e Compras e use "Criar acesso" para cada um entrar.' },
+  { titulo: 'Importe ou cadastre os equipamentos', texto: 'Equipamentos › Importar planilha (CSV ou Excel, com modelo e prévia; duplicado pula e é listado) ou Novo equipamento. Depois imprima as etiquetas com QR Code, uma ou em lote.' },
   { titulo: 'Cadastre o que a T.I. paga', texto: 'Fornecedores, softwares (dá para importar do Microsoft 365 ou Google) e contratos: com eles as faturas são geradas sozinhas.' },
   { titulo: 'Entregue os equipamentos com termo', texto: 'Na ficha do colaborador: Entregar equipamento e gerar o termo. A pessoa assina em Meu perfil.' },
 ];
@@ -186,17 +188,18 @@ export const PERFIS: SecaoPerfil[] = [
     resumo: 'Cuida do atendimento, do inventário e dos custos. O administrador vê tudo; o suporte fica com o operacional (sem Custos da T.I. e Administração).',
     menu: [
       'Início: o que precisa de atenção',
-      'Atendimento: Chamados e Lembretes',
+      'Atendimento: Chamados, Monitoramento, Lembretes e Relatório de chamados',
+      'Conhecimento: Material de apoio',
       'Pessoas: Colaboradores, Admissões e desligamentos',
-      'Inventário: Equipamentos, Softwares e licenças, Linhas telefônicas, Inventário físico',
-      'Monitoramento: máquinas online e offline, alertas e acesso remoto',
+      'Inventário: Equipamentos, Softwares e licenças, Linhas telefônicas (Imobilizado e relatório contábil, para o responsável pela conta)',
       'Fornecedores e contratos; Compras',
       'Custos da T.I. (administrador): Visão financeira (saúde, planejamento e gastos), Relatórios',
       'Administração (administrador): Empresa e configurações, Pessoas e acessos e, para o responsável pela conta, Minha conta',
     ],
     primeiros: [
-      'Siga as boas-vindas (empresa, tag e setores, equipe) e depois o cartão Configuração inicial do Início: termos, colaboradores e equipamentos.',
-      'Imprima as etiquetas com QR Code dos equipamentos (na ficha do equipamento).',
+      'Siga as boas-vindas (empresa, setores e tag, pessoas e equipe) e depois o cartão Configuração inicial do Início, que mostra só o que falta.',
+      'Importe colaboradores e equipamentos da planilha (CSV ou Excel) ou cadastre um a um; duplicado pula e é listado, nada é sobrescrito.',
+      'Imprima as etiquetas com QR Code dos equipamentos: uma, na ficha do equipamento, ou em lote, em Equipamentos › Etiquetas QR.',
       'Abra um chamado de teste e acompanhe do começo ao fim.',
     ],
     rotinas: [

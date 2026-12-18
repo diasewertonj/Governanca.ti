@@ -2001,8 +2001,15 @@ async function lerDominiosEmpresa(): Promise<Partial<CompanySettings>> {
   // Seção 64: boas-vindas já vistas (consulta à parte: antes do SQL a coluna não existe; aí não mostra)
   const bv = await supabase.from('configuracoes_empresa').select('boas_vindas_em').limit(1).maybeSingle();
   const boasVindasEm = bv.error || !bv.data ? undefined : (bv.data as { boas_vindas_em?: string | null }).boas_vindas_em ?? null;
+  // Lote 2: base da configuração inicial (idem: antes do SQL, ausente e o cartão conta como antes)
+  const bc = await supabase.from('configuracoes_empresa').select('configuracao_inicial_base').limit(1).maybeSingle();
+  const baseConfiguracaoInicial =
+    bc.error || !bc.data
+      ? undefined
+      : ((bc.data as { configuracao_inicial_base?: string[] | null }).configuracao_inicial_base ?? null);
   return {
     boasVindasEm,
+    baseConfiguracaoInicial,
     site: d.site || undefined,
     dominiosEmail: d.dominios_email || [],
     padraoEmail: (d.padrao_email || 'nome.sobrenome') as PadraoEmail,
@@ -2043,6 +2050,10 @@ export async function saveSettingsDb(st: CompanySettings) {
         ...((st.padraoTag !== undefined ? { padrao_tag: st.padraoTag ? json(st.padraoTag) : null } : {}) as Record<string, unknown>),
         // Seção 64: só vai quando definido (antes do SQL a coluna não existe)
         ...((st.boasVindasEm !== undefined ? { boas_vindas_em: st.boasVindasEm } : {}) as Record<string, unknown>),
+        // Lote 2: idem para a base da configuração inicial
+        ...((st.baseConfiguracaoInicial !== undefined
+          ? { configuracao_inicial_base: st.baseConfiguracaoInicial ? json(st.baseConfiguracaoInicial) : null }
+          : {}) as Record<string, unknown>),
         // Fase 13.1: uma linha por empresa (empresa_id vem do banco)
       } as TablesInsert<'configuracoes_empresa'>, { onConflict: 'empresa_id' })
       .select('id')
