@@ -19,6 +19,7 @@ import { Janela, Dado } from '../ui/Janela.tsx';
 import { Abas, type ItemAba } from '../ui/Abas.tsx';
 import { Busca, Vazio } from '../ui/Tela.tsx';
 import { CartaoInfo, GradeInfo } from '../ui/CartaoInfo.tsx';
+import { ArtigosVinculados } from '../materiais/ArtigosVinculados.tsx';
 import type { DadosPagamento, EventoLicenca, SoftwareLicense } from '../../types/index.ts';
 
 interface Software360ModalProps {
@@ -549,6 +550,9 @@ export const Software360Modal: React.FC<Software360ModalProps> = ({ softwareId, 
               </CartaoInfo>
             )}
           </GradeInfo>
+
+          {/* Lote 2: artigos de apoio que citam esta licença (some se não houver) */}
+          <ArtigosVinculados tipo="licenca" alvoId={license.id} />
 
           <section className="cartao space-y-3 p-4">
             <h3 className="secao-titulo">Dados do software</h3>

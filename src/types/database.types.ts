@@ -3433,6 +3433,7 @@ export type Database = {
       materiais_apoio: {
         Row: {
           arquivado_em: string | null
+          audiencia: string
           atualizado_em: string
           autor_id: string
           categoria: string
@@ -3447,6 +3448,7 @@ export type Database = {
         Insert: {
           arquivado_em?: string | null
           atualizado_em?: string
+          audiencia?: string
           autor_id?: string
           categoria?: string
           conteudo?: NonNullable<Json>
@@ -3459,6 +3461,7 @@ export type Database = {
         Update: {
           arquivado_em?: string | null
           atualizado_em?: string
+          audiencia?: string
           autor_id?: string
           categoria?: string
           conteudo?: NonNullable<Json>

@@ -363,7 +363,7 @@ function MainApp() {
           {currentView === 'rh_processes' && <RhProcessesView />}
           {currentView === 'lembretes' && <LembretesView />}
           {currentView === 'relatorio_chamados' && <RelatorioChamadosView />}
-          {currentView === 'materiais' && <MateriaisView />}
+          {currentView === 'materiais' && <MateriaisView key={abaPedida} materialInicial={abaPedida} />}
           {currentView === 'settings' && <SettingsView key={abaPedida} abaInicial={abaPedida} />}
           {currentView === 'pessoas_acessos' && <PessoasAcessosView />}
           {currentView === 'plataforma' && <PlataformaView />}

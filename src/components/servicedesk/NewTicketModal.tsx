@@ -18,6 +18,8 @@ import { Janela } from '../ui/Janela.tsx';
 import { CATEGORIAS_CHAMADO } from '../../utils/atendimento.ts';
 import { useRecursos } from '../../context/RecursosContext.tsx';
 import { ondeFica } from '../../utils/usoGeral.ts';
+import { SugestaoArtigos } from '../materiais/SugestaoArtigos.tsx';
+import { pedirNavegacao } from '../../utils/navegacao.ts';
 
 // Anexo escolhido, ainda só no navegador (Fase 5: sobe apenas ao enviar o chamado)
 interface AnexoPendente {
@@ -274,6 +276,18 @@ export const NewTicketModal: React.FC<NewTicketModalProps> = ({ onClose, ativoIn
             className="campo"
           />
         </div>
+
+        {/* Lote 2: artigo publicado para a empresa que combina com o problema */}
+        <SugestaoArtigos
+          textoChamado={`${titulo} ${descricao}`}
+          onAbrirArtigo={(id) => {
+            void confirmarDescarte(itensPendentes).then((ok) => {
+              if (!ok) return;
+              onClose();
+              pedirNavegacao(`materiais#${id}`);
+            });
+          }}
+        />
 
         {/* Fase 9: equipamento e software afetados (opcionais; dá para informar os dois) */}
         <TituloSecao icone={Laptop} cor={COR_ASSUNTO.equipamento} className="!mt-6">O que foi afetado</TituloSecao>
