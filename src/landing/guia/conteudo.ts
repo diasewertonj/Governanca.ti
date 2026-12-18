@@ -5,7 +5,7 @@
 
 // Introdução (venda) --------------------------------------------------------------
 export const VENDA = {
-  titulo: 'Tudo o que a T.I. entrega, paga e controla, num só lugar.',
+  titulo: 'Saiba onde está cada equipamento, licença e acesso da sua empresa.',
   texto:
     'O Nexus liga a T.I., o RH, Compras e cada colaborador no mesmo sistema: inventário, licenças, contratos, chamados e o ciclo da pessoa na empresa, do pedido de compra à devolução do notebook, com o custo de cada passo.',
 };
@@ -39,7 +39,7 @@ export const MODULOS: { titulo: string; texto: string; exemplos: string[] }[] = 
   },
   {
     titulo: 'Monitoramento e acesso remoto',
-    texto: 'Veja quais máquinas estão ligadas, receba alertas sem falso alarme e acesse a máquina sem sair do Nexus.',
+    texto: 'Veja quais máquinas estão ligadas, receba alertas com regras para não virar ruído e acesse a máquina sem sair do Nexus.',
     exemplos: [
       'Lista de máquinas online e offline; na empresa principal, as de todas as empresas da conta.',
       'Alertas de máquina fora do ar, disco cheio e memória alta; o alerta grave abre um chamado sozinho e fecha quando normaliza.',

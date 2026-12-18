@@ -10,11 +10,11 @@ const link = 'font-semibold text-blue-700 hover:underline dark:text-blue-400';
 export const PERGUNTAS: { p: string; r: React.ReactNode }[] = [
   {
     p: 'O que é o Nexus',
-    r: 'Um sistema online de governança de T.I. e RH: inventário com QR Code, softwares e licenças, contratos e faturas, chamados com prazo, admissão e desligamento guiados e os custos da T.I., tudo ligado às pessoas da empresa.',
+    r: 'Um sistema online para a T.I. e o RH trabalharem com a mesma informação: pessoas, equipamentos, licenças, contratos, chamados e custos ligados numa ficha só. Cada pessoa, equipamento e licença no lugar certo.',
   },
   {
     p: 'O Nexus monitora as máquinas e faz acesso remoto',
-    r: 'Sim. Um agente instalado nas máquinas mostra quais estão ligadas, avisa de queda, disco cheio ou memória alta (sem alarme falso) e permite o acesso remoto sem sair do Nexus. O alerta grave abre um chamado sozinho. O acesso remoto integrado precisa de um servidor próprio, que fica com a sua T.I.',
+    r: 'Sim. Um agente instalado nas máquinas mostra quais estão ligadas, avisa de queda, disco cheio ou memória alta, com regras para não virar ruído (reinício, férias e queda geral são tratados), e permite o acesso remoto sem sair do Nexus. O alerta grave abre um chamado sozinho. O acesso remoto integrado precisa de um servidor próprio, que fica com a sua T.I.',
   },
   {
     p: 'Para quem é',
@@ -22,7 +22,7 @@ export const PERGUNTAS: { p: string; r: React.ReactNode }[] = [
   },
   {
     p: 'Como funciona o teste grátis',
-    r: 'Você cria a conta com nome, e-mail de trabalho e empresa, define a senha pelo link que chega no e-mail e usa o sistema completo por 14 dias, com os seus dados. Não pedimos cartão.',
+    r: 'Você cria a conta com nome, e-mail de trabalho e empresa, define a senha pelo link que chega no e-mail e usa o sistema completo por 14 dias, com os seus dados. Não pedimos cartão e você não precisa falar com vendedor para começar.',
   },
   {
     p: 'O que acontece no fim do teste',
@@ -52,7 +52,7 @@ export const PERGUNTAS: { p: string; r: React.ReactNode }[] = [
   },
   {
     p: 'É seguro? Onde ficam os dados',
-    r: 'Os dados ficam em banco de dados gerenciado (Supabase, na nuvem), com conexão criptografada e isolamento por empresa no próprio banco: um cliente nunca vê os dados de outro. O site é servido pela Vercel. Cada pessoa entra com login próprio e vê só o que o perfil permite.',
+    r: 'Os dados ficam em nuvem, com conexão criptografada e isolamento por empresa no próprio banco: um cliente nunca vê os dados de outro. Cada pessoa entra com login próprio e vê só o que o perfil permite, e o responsável pela conta pode exportar os dados quando quiser. O tratamento segue a LGPD, como está no Acordo de tratamento de dados.',
   },
   {
     p: 'E a LGPD',
@@ -72,7 +72,7 @@ export const PERGUNTAS: { p: string; r: React.ReactNode }[] = [
   },
   {
     p: 'Como é o suporte',
-    r: 'No Essencial, por e-mail, em horário comercial. No Profissional, suporte prioritário e implantação assistida: ajudamos a importar licenças, equipamentos e pessoas no começo.',
+    r: 'No Essencial, por e-mail, em horário comercial. No Profissional, o suporte é prioritário: os chamados entram à frente na fila de atendimento. A implantação assistida ajuda no começo, importando licenças, equipamentos e pessoas com você.',
   },
   {
     p: 'Posso ter várias empresas na mesma conta',

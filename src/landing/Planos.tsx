@@ -47,7 +47,7 @@ export const CartaoPlano: React.FC<{ plano: PlanoSite; atual?: boolean; acao?: R
       <span
         className={`absolute -top-3 rounded-full px-3 text-xs font-semibold text-white ${compacto ? 'left-4 py-0.5' : 'left-7 py-1'} ${atual ? 'bg-emerald-600' : 'bg-gradient-to-r from-blue-600 to-teal-500'}`}
       >
-        {atual ? 'Seu plano' : 'Mais escolhido'}
+        {atual ? 'Seu plano' : plano.limite_empresas == null ? 'Para várias empresas' : 'Plano em destaque'}
       </span>
     )}
     <h3 className={`${compacto ? 'text-lg' : 'text-2xl'} font-bold text-slate-900 dark:text-white`}>{plano.nome}</h3>
@@ -62,6 +62,12 @@ export const CartaoPlano: React.FC<{ plano: PlanoSite; atual?: boolean; acao?: R
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
             {plano.minimo_assentos > 1 ? `A partir de ${plano.minimo_assentos} pessoas` : 'Sem mínimo de pessoas'}
           </p>
+          {!compacto && (
+            <p className="mt-1 text-sm font-medium text-slate-700 dark:text-slate-200">
+              Ex.: {Math.max(plano.limite_empresas == null ? 50 : 10, plano.minimo_assentos)} pessoas ={' '}
+              {precoTexto(plano.preco_assento * Math.max(plano.limite_empresas == null ? 50 : 10, plano.minimo_assentos))}/mês
+            </p>
+          )}
         </>
       ) : (
         <>
@@ -123,7 +129,7 @@ export const Planos: React.FC = () => {
                       : 'border border-slate-300 text-slate-800 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-100 dark:hover:bg-slate-800'
                   }`}
                 >
-                  {p.preco_assento == null ? 'Falar com a gente' : 'Testar grátis'} <ArrowRight className="h-4 w-4" />
+                  {p.preco_assento == null ? 'Falar com a gente' : 'Começar teste grátis'} <ArrowRight className="h-4 w-4" />
                 </a>
               }
             />
@@ -132,7 +138,8 @@ export const Planos: React.FC = () => {
       </div>
       <p className="mt-6 text-sm text-slate-500 dark:text-slate-400">
         Pessoa gerenciada é cada colaborador cadastrado e não desligado, com ou sem login, somando todas as empresas da conta. Externos não contam. Quem já assina
-        mantém o preço contratado.
+        mantém o preço contratado. Implantação assistida: ajudamos a importar licenças, equipamentos e pessoas no começo. Suporte prioritário: os chamados do
+        Profissional entram à frente na fila de atendimento.
       </p>
     </>
   );

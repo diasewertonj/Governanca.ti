@@ -19,7 +19,7 @@ export const Rodape: React.FC = () => (
     <div className="mx-auto grid max-w-6xl grid-cols-1 gap-6 px-4 py-10 text-sm text-slate-500 sm:grid-cols-[1fr_auto] dark:text-slate-400">
       <div>
         <LogoNexus className="h-7 w-auto" />
-        <p className="mt-2">Governança de T.I. e RH num só lugar.</p>
+        <p className="mt-2">Cada pessoa, equipamento e licença no lugar certo.</p>
         <nav aria-label="Documentos e contato" className="mt-4 flex flex-wrap gap-x-5 gap-y-2">
           {LINKS.map(([href, rotulo]) => (
             <a key={href} href={href} className="font-medium text-slate-700 hover:text-blue-700 hover:underline dark:text-slate-300 dark:hover:text-blue-400">
