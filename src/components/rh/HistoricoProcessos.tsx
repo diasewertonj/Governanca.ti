@@ -5,18 +5,12 @@ import type { Ticket } from '../../types/index.ts';
 import { formatDate } from '../../utils/formatters.ts';
 import { progresso } from '../../utils/processos.ts';
 import { normalizar } from '../../utils/processos.ts';
+import { termoCancelado } from '../../utils/termos.ts';
+import { situacaoProcesso } from './pendenciaProcesso.ts';
 import { Vazio } from '../ui/Tela.tsx';
 
 export type FiltroTipoProcesso = 'todos' | 'onboarding' | 'offboarding';
 export type FiltroSituacaoProcesso = 'andamento' | 'concluidos' | 'cancelados' | 'todos';
-
-const SITUACAO: Record<Ticket['status'], { r: string; c: string }> = {
-  aberto: { r: 'Aguardando a T.I.', c: 'selo-info' },
-  em_andamento: { r: 'Em andamento', c: 'selo-atencao' },
-  aguardando_terceiro: { r: 'Aguardando', c: 'selo-atencao' },
-  resolvido: { r: 'Concluído', c: 'selo-ok' },
-  cancelado: { r: 'Cancelado', c: 'selo-neutro' },
-};
 
 /**
  * Histórico de admissões e desligamentos (tela inicial de Admissões e desligamentos).
@@ -25,7 +19,7 @@ const SITUACAO: Record<Ticket['status'], { r: string; c: string }> = {
  * Os filtros ficam no cabeçalho da tela (RhProcessesView) e chegam por props.
  */
 export const HistoricoProcessos: React.FC<{ tipo: FiltroTipoProcesso; situacao: FiltroSituacaoProcesso; busca: string }> = ({ tipo, situacao, busca }) => {
-  const { tickets, employees, processoItens, setSelectedTicketIdForDetail } = useApp();
+  const { tickets, employees, processoItens, terms, recursos, setSelectedTicketIdForDetail } = useApp();
 
   const pessoa = (t: Ticket) =>
     t.tipo === 'onboarding'
@@ -68,7 +62,15 @@ export const HistoricoProcessos: React.FC<{ tipo: FiltroTipoProcesso; situacao: 
           {lista.map((t) => {
             const itens = processoItens.filter((i) => i.chamadoId === t.id);
             const p = itens.length ? progresso(itens) : null;
-            const s = SITUACAO[t.status];
+            // Situação derivada do checklist + termo/recibo (não só do status do
+            // chamado): checklist 8/8 sem assinatura aparece como pendência real
+            const s = situacaoProcesso({
+              tipo: t.tipo,
+              status: t.status,
+              itens,
+              recursos,
+              termo: terms.find((x) => x.chamadoId === t.id && !termoCancelado(x)) ?? null,
+            });
             return (
               <tr key={t.id} onClick={() => setSelectedTicketIdForDetail(t.id)} className="cursor-pointer hover:bg-slate-50">
                 <td data-label="Processo">
@@ -97,7 +99,10 @@ export const HistoricoProcessos: React.FC<{ tipo: FiltroTipoProcesso; situacao: 
                   <span className="block text-slate-500">{t.tipo === 'onboarding' ? 'início' : 'último dia'}</span>
                 </td>
                 <td data-label="Situação">
-                  <span className={`selo ${s.c}`}>{s.r}</span>
+                  <span className={`selo ${s.selo}`}>{s.rotulo}</span>
+                  {t.status === 'aguardando_terceiro' && s.pendencia && (
+                    <span className="block text-slate-500">aguardando terceiro</span>
+                  )}
                 </td>
                 <td data-label="Checklist">
                   {p ? (

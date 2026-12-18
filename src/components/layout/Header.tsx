@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useApp } from '../../context/AppContext.tsx';
-import { LogOut, ChevronDown, Menu, Check, Building2, KeyRound, Landmark, UserRound } from 'lucide-react';
+import { LogOut, ChevronDown, Menu, Check, Building2, KeyRound, Landmark, UserRound, BookOpen } from 'lucide-react';
 import { TrocarSenhaModal } from '../auth/TrocarSenhaModal.tsx';
 import { RESPONSAVEL_CONTA, ROTULO_PAPEL } from '../../utils/papeis.ts';
 import { termosParaVoceAssinar } from '../../utils/termos.ts';
@@ -321,6 +321,19 @@ export const Header: React.FC<HeaderProps> = ({ currentView, onAbrirMenu, menuAb
                   <span>Trocar minha senha</span>
                 </button>
               )}
+              {/* Guia rápido (/guia) acessível de dentro do sistema; abre em outra
+                  aba para não perder o que a pessoa está fazendo aqui */}
+              <a
+                href="/guia"
+                target="_blank"
+                rel="noreferrer"
+                role="menuitem"
+                onClick={() => setShowSwitchMenu(false)}
+                className="nav-item px-3 py-2"
+              >
+                <BookOpen aria-hidden="true" />
+                <span>Guia rápido</span>
+              </a>
             </div>
             <div className="space-y-1 border-b border-slate-100 px-4 py-2">
               <p className="texto-aux">Aparência</p>

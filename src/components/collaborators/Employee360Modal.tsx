@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { supabase } from '../../services/supabase.ts';
 import { useApp } from '../../context/AppContext.tsx';
 import { useRecursos } from '../../context/RecursosContext.tsx';
@@ -107,6 +107,12 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
   const { linhas, atribuicoesLinha, movimentos, estoque } = useRecursos();
 
   const [aba, setAba] = useState<AbaPessoa>('visao');
+  // Trocar de aba volta ao topo do corpo da janela (antes mantinha a rolagem
+  // da aba anterior e a nova abria cortada no meio)
+  const topoCorpo = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    topoCorpo.current?.closest('.janela-corpo')?.scrollTo({ top: 0 });
+  }, [aba]);
   const [termSuccess, setTermSuccess] = useState<string | null>(null);
   const [conferencia, setConferencia] = useState<ItemTermo[] | null>(null);
   const [conferenciaDev, setConferenciaDev] = useState<ItemTermo[] | null>(null);
@@ -572,18 +578,14 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
         {pendencia.devolvidos.length > 0 && <p>Já devolvidos: {pendencia.devolvidos.map((d) => d.descricao).join(', ')}.</p>}
         <p className="text-amber-800">Não bloqueia nada: o termo novo substitui o anterior, que fica no histórico.</p>
       </div>
-      <span className="flex flex-wrap gap-2">
-        {currentAssets.length > 0 && (
-          <button type="button" onClick={abrirConferencia} className="btn btn-sm btn-secundario">
-            <FilePlus aria-hidden="true" /> Gerar termo atualizado
-          </button>
-        )}
-        {pendencia.devolvidos.length > 0 && (
+      {/* "Gerar termo atualizado" fica só nas ações do topo da ficha (não repetir aqui) */}
+      {pendencia.devolvidos.length > 0 && (
+        <span className="flex flex-wrap gap-2">
           <button type="button" onClick={abrirReciboDevolucao} className="btn btn-sm btn-secundario">
             <FileText aria-hidden="true" /> Gerar recibo de devolução
           </button>
-        )}
-      </span>
+        </span>
+      )}
     </div>
   );
 
@@ -662,6 +664,7 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
         }
         faixa={<Abas<AbaPessoa> rotulo="Seções da ficha da pessoa" itens={abas} ativa={aba} onMudar={setAba} />}
       >
+        <div ref={topoCorpo} aria-hidden="true" />
         {termSuccess && (
           <p role="status" className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-emerald-800">
             <CheckCircle2 className="ico" />

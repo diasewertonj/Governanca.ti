@@ -3,7 +3,7 @@ import { CheckCircle2, Plus, XCircle, Bell } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import type { Lembrete } from '../../types/index.ts';
 import { formatDate, formatDateTime, isoLocal } from '../../utils/formatters.ts';
-import { lembreteFantasma, totalLembretesParaHoje } from '../../utils/lembretes.ts';
+import { lembreteFantasma, totalLembretesAbertos, totalLembretesParaHoje } from '../../utils/lembretes.ts';
 import { Abas } from '../ui/Abas.tsx';
 import { Janela } from '../ui/Janela.tsx';
 import { CabecalhoTela, Vazio } from '../ui/Tela.tsx';
@@ -35,8 +35,11 @@ export const LembretesView: React.FC = () => {
     // Lembrete de passo já concluído é fantasma: fora da lista e do total (utils/lembretes.ts)
     .filter((l) => (filtro === 'abertos' ? l.status === 'aberto' && !lembreteFantasma(l, processoItens) : l.status !== 'aberto'))
     .sort((a, b) => (filtro === 'abertos' ? a.venceEm.localeCompare(b.venceEm) : b.venceEm.localeCompare(a.venceEm)));
-  // Um total só de lembretes em todo lugar: para hoje (o mesmo do menu e do Início)
+  // "Para hoje" (vencidos ou vencendo hoje): o mesmo total do selo do menu e do Início,
+  // rotulado no subtítulo. O contador da aba "Em aberto" conta a lista inteira
+  // (inclui os futuros), para contador e lista terem a mesma base visível.
   const paraHoje = totalLembretesParaHoje(lembretes, hoje, processoItens);
+  const abertos = totalLembretesAbertos(lembretes, processoItens);
   const nomeDe = (id?: string) => employees.find((e) => e.id === id)?.nome;
   const chamado = (id?: string) => tickets.find((t) => t.id === id);
   const lembreteEncerrando = encerrando ? lembretes.find((l) => l.id === encerrando.id) : undefined;
@@ -66,7 +69,11 @@ export const LembretesView: React.FC = () => {
           <>
             Lembretes com data para a equipe de T.I.: exclusões programadas, transferência de dados, assinaturas a coletar.
             <span className={`ml-1 font-semibold ${paraHoje ? 'text-red-700' : ''}`}>
-              {paraHoje ? `${paraHoje} para hoje (vencidos ou vencendo hoje).` : 'Nenhum para hoje.'}
+              {paraHoje
+                ? `${paraHoje} para hoje (vencidos ou vencendo hoje)${abertos > paraHoje ? `, de ${abertos} em aberto no total` : ''}.`
+                : abertos
+                  ? `Nenhum para hoje; ${abertos} em aberto para os próximos dias.`
+                  : 'Nenhum para hoje.'}
             </span>
           </>
         }
@@ -81,7 +88,7 @@ export const LembretesView: React.FC = () => {
             ativa={filtro}
             onMudar={setFiltro}
             itens={[
-              { id: 'abertos', rotulo: 'Em aberto', contador: paraHoje },
+              { id: 'abertos', rotulo: 'Em aberto', contador: abertos },
               { id: 'encerrados', rotulo: 'Encerrados' },
             ]}
           />

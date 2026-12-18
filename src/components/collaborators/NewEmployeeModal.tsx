@@ -51,7 +51,9 @@ export const NewEmployeeModal: React.FC<NewEmployeeModalProps> = ({ onClose, ini
 
   const [nome, setNome] = useState(colaborador?.nome ?? inicial?.nome ?? '');
   const [email, setEmail] = useState(colaborador?.email ?? inicial?.email ?? '');
-  const [matricula, setMatricula] = useState(colaborador?.matricula ?? nextMatricula);
+  // Cadastro novo: campo vazio com a próxima matrícula no placeholder e na dica
+  // ("deixe em branco para usar a próxima"); o envio usa nextMatricula se ficar vazio
+  const [matricula, setMatricula] = useState(colaborador?.matricula ?? '');
   const [cargo, setCargo] = useState(colaborador?.cargo ?? inicial?.cargo ?? '');
   // Sem setor pré-escolhido: quem cadastra escolhe (o primeiro da lista induzia a erro)
   const [setorId, setSetorId] = useState(colaborador?.setorId || inicial?.setorId || '');

@@ -153,7 +153,10 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
   const [erroSalvar, setErroSalvar] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [aba, setAba] = useState<AbaAtivo>('ident');
-  const [abasComErro, setAbasComErro] = useState<AbaAtivo[]>([]);
+  // Depois de tentar Continuar/Salvar com campo obrigatório faltando, o banner
+  // e os pontos nas abas são derivados dos campos atuais (faltasAtuais): somem
+  // sozinhos ao corrigir, sem banner obsoleto. Clicar numa aba não valida nada.
+  const [mostrarFaltas, setMostrarFaltas] = useState(false);
   // 17/12: patrimônio/série duplicados destacam o próprio campo em vermelho
   const [dupTag, setDupTag] = useState(false);
   const [dupSerie, setDupSerie] = useState(false);
@@ -373,6 +376,31 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
   const temTecnico = categoria === 'hardware' || smartphone || camposTipo.length > 0;
   const linhasCpu = CPU_LINHAS[espec.cpuFabricante || ''] || Object.values(CPU_LINHAS).flat();
 
+  // Campos obrigatórios que faltam agora, por etapa (fonte única do Continuar,
+  // do Salvar, do banner e dos pontos nas abas). Tipo só é exigido no cadastro
+  // novo (era a regra do Continuar); na edição, ativo antigo sem tipo salva.
+  const faltandoIdent: string[] = [];
+  if (!categoria) faltandoIdent.push('categoria');
+  if (!ativo && tipos.length > 0 && !tipoAtual.trim()) faltandoIdent.push('tipo');
+  if (!marca.trim()) faltandoIdent.push('marca');
+  if (modoLote !== 'kit' && !nome.trim()) faltandoIdent.push('nome');
+  if (!tag.trim()) faltandoIdent.push('patrimônio');
+  if (comNomeMaquina && !nomeMaquina.trim()) faltandoIdent.push('nome da máquina');
+  if (!emLote && !semSerieObrig && !serialNumber.trim()) faltandoIdent.push('número de série');
+  const erroCnpjAtual = erroCnpjFornecedor(cnpjFornecedor, fiscalAtual?.cnpjFornecedor);
+  const faltasAtuais: { aba: AbaAtivo; texto: string }[] = [
+    ...(faltandoIdent.length ? [{ aba: 'ident' as const, texto: `Identificação: ${faltandoIdent.join(', ')}` }] : []),
+    ...(usoGeral && !localizacaoFisica.trim()
+      ? [{ aba: 'custodia' as const, texto: 'Com quem / onde: local do equipamento de uso geral' }]
+      : []),
+    ...(erroCnpjAtual ? [{ aba: 'fiscal' as const, texto: `Fiscal e garantia: CNPJ do fornecedor: ${erroCnpjAtual}` }] : []),
+  ];
+  const abasComErro: AbaAtivo[] = mostrarFaltas
+    ? faltasAtuais.map((f) => f.aba)
+    : dupTag || dupSerie
+      ? ['ident']
+      : [];
+
   // Aviso ao fechar com alterações não salvas
   const valores = JSON.stringify([tag, nome, categoria, marca, modelo, serialNumber, serviceTag, nomeMaquina, imei, mac, espec,
     localizacaoFisica, localId, setorId, custodianteId, usoGeral, unidadeId, guardado, tecnicos, numeroNF, chaveNfe, valorCompra, fornecedorId, fornecedor, dataAquisicao,
@@ -441,19 +469,13 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
       if (validarEtapa(aba)) setAba(ordem[ordem.indexOf(aba) + 1] || 'fiscal');
       return;
     }
-    // Campos obrigatórios por etapa (etapas ocultas não bloqueiam o envio do navegador)
-    const faltas: AbaAtivo[] = [];
-    // Em lote, o número de série vem de cada linha e o kit dá nome às peças
-    if ((modoLote !== 'kit' && !nome.trim()) || !tag.trim() || (comNomeMaquina && !nomeMaquina.trim()) || !marca.trim() || (!emLote && !semSerieObrig && !serialNumber.trim())) faltas.push('ident');
-    if (usoGeral && !localizacaoFisica.trim()) faltas.push('custodia');
-    const erroCnpj = erroCnpjFornecedor(cnpjFornecedor, fiscalAtual?.cnpjFornecedor);
-    if (erroCnpj) faltas.push('fiscal');
-    if (faltas.length) {
-      setAbasComErro(faltas);
-      setAba(faltas[0]);
-      return setErroSalvar(
-        erroCnpj && faltas.length === 1 ? `CNPJ do fornecedor: ${erroCnpj}` : 'Preencha os campos obrigatórios (*) das etapas marcadas.'
-      );
+    // Campos obrigatórios por etapa (etapas ocultas não bloqueiam o envio do navegador).
+    // O banner é derivado de faltasAtuais: corrigir o campo apaga o aviso na hora.
+    if (faltasAtuais.length) {
+      setMostrarFaltas(true);
+      setErroSalvar(null);
+      setAba(faltasAtuais[0].aba);
+      return;
     }
     if (emLote) {
       if (custodianteId) {
@@ -489,7 +511,6 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
       ativo?.id
     );
     if (duplicado) {
-      setAbasComErro(['ident']);
       setAba('ident');
       setDupTag(/patrimônio/.test(duplicado));
       setDupSerie(/série/.test(duplicado));
@@ -498,7 +519,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
     setDupTag(false);
     setDupSerie(false);
     setErroSalvar(null);
-    setAbasComErro([]);
+    setMostrarFaltas(false);
 
     const cfFinal = montarCustomFields();
     const fiscal = {
@@ -676,29 +697,14 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
     else setSelectedAssetIdFor360(created.id);
   };
 
-  // 17/12: Continuar valida a etapa atual (categoria/tipo e obrigatórios da identificação)
+  // Continuar (ou Enter) valida só a etapa atual; clicar numa aba não valida
+  // nada e não bloqueia a navegação — a validação completa é no Salvar.
   const validarEtapa = (atual: AbaAtivo): boolean => {
-    if (atual === 'ident') {
-      const faltando: string[] = [];
-      if (!categoria) faltando.push('categoria');
-      if (tipos.length > 0 && !tipoAtual.trim()) faltando.push('tipo');
-      if (!marca.trim()) faltando.push('marca');
-      if (modoLote !== 'kit' && !nome.trim()) faltando.push('nome');
-      if (!tag.trim()) faltando.push('patrimônio');
-      if (!emLote && !semSerieObrig && !serialNumber.trim()) faltando.push('número de série');
-      if (faltando.length) {
-        setAbasComErro(['ident']);
-        setErroSalvar(`Para continuar, preencha na Identificação: ${faltando.join(', ')}.`);
-        return false;
-      }
-    }
-    if (atual === 'custodia' && usoGeral && !localizacaoFisica.trim()) {
-      setAbasComErro(['custodia']);
-      setErroSalvar('Para continuar, informe o local do equipamento de uso geral.');
+    if (faltasAtuais.some((f) => f.aba === atual)) {
+      setMostrarFaltas(true);
+      setErroSalvar(null);
       return false;
     }
-    setErroSalvar(null);
-    setAbasComErro((a) => a.filter((x) => x !== atual));
     return true;
   };
   const painel = (id: AbaAtivo) => (aba === id ? 'space-y-3' : 'hidden');
@@ -724,7 +730,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
           <Abas
             rotulo="Etapas do cadastro"
             ativa={aba}
-            onMudar={(nova) => { const ordem = ABAS_ATIVO.map(([id]) => id); if (ordem.indexOf(nova) <= ordem.indexOf(aba) || validarEtapa(aba)) setAba(nova); }}
+            onMudar={setAba}
             itens={ABAS_ATIVO.filter(([id]) => id !== 'tecnico' || temTecnico).map(([id, rotulo]) => ({
               id,
               rotulo,
@@ -746,7 +752,22 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
           />
         }
       >
-        <form id="form-ativo" noValidate onSubmit={handleSubmit} className="space-y-4">
+        {/* Mexer em qualquer campo apaga o erro da tentativa anterior (duplicado,
+            lote, banco): ele não fica obsoleto na tela; Salvar revalida tudo */}
+        <form
+          id="form-ativo"
+          noValidate
+          onSubmit={handleSubmit}
+          onChange={() => {
+            if (erroSalvar) setErroSalvar(null);
+          }}
+          className="space-y-4"
+        >
+          {mostrarFaltas && faltasAtuais.length > 0 && (
+            <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-red-800">
+              Preencha os campos obrigatórios (*) das etapas marcadas: {faltasAtuais.map((f) => f.texto).join('; ')}.
+            </p>
+          )}
           {erroSalvar && (
             <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-red-800">
               {erroSalvar}

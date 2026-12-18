@@ -36,7 +36,7 @@ import {
 } from 'lucide-react';
 import { itemDoMenu, menuDoPapel, type Contador, type Icone } from '../../utils/navegacao.ts';
 import { termosParaVoceAssinar } from '../../utils/termos.ts';
-import { ROTULO_LEMBRETES_HOJE, totalLembretesParaHoje } from '../../utils/lembretes.ts';
+import { textoLembretesParaHoje, totalLembretesParaHoje } from '../../utils/lembretes.ts';
 import { useCompras } from '../../context/ComprasContext.tsx';
 import { useAgendaInicio } from '../dashboard/agendaInicio.ts';
 import { esperaPorMim } from '../../utils/compras.ts';
@@ -133,15 +133,18 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentView, onNavigate, recol
     pedidos: 'contador-atencao',
     processos: '',
   };
-  const dicaContador: Record<Contador, string> = {
-    alertas: `alertas do monitoramento abertos · ${ROTULO_ESCOPO_MONITOR.conta_inteira}`,
-    chamados: 'chamados em aberto',
-    meus_chamados: 'chamados seus em aberto',
-    lembretes: ROTULO_LEMBRETES_HOJE,
-    termos_para_assinar: 'termos para você assinar',
-    vencimentos: 'pendências de hoje',
-    pedidos: 'pedidos de compra esperando por você',
-    processos: 'admissões e desligamentos em andamento',
+  // Dica do contador já com número e plural certo ("1 lembrete para hoje",
+  // não "1 lembretes"); o selo de lembretes é só os de hoje, rotulado como tal
+  const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+  const dicaContador: Record<Contador, (n: number) => string> = {
+    alertas: (n) => `${plural(n, 'alerta do monitoramento aberto', 'alertas do monitoramento abertos')} · ${ROTULO_ESCOPO_MONITOR.conta_inteira}`,
+    chamados: (n) => plural(n, 'chamado em aberto', 'chamados em aberto'),
+    meus_chamados: (n) => plural(n, 'chamado seu em aberto', 'chamados seus em aberto'),
+    lembretes: textoLembretesParaHoje,
+    termos_para_assinar: (n) => plural(n, 'termo para você assinar', 'termos para você assinar'),
+    vencimentos: (n) => plural(n, 'pendência de hoje', 'pendências de hoje'),
+    pedidos: (n) => plural(n, 'pedido de compra esperando por você', 'pedidos de compra esperando por você'),
+    processos: (n) => plural(n, 'admissão ou desligamento em andamento', 'admissões e desligamentos em andamento'),
   };
 
   // Grupos recolhidos ficam guardados neste navegador (só conveniência)
@@ -226,7 +229,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentView, onNavigate, recol
                       onClick={() => ir(it.vista)}
                       aria-current={ativo ? 'page' : undefined}
                       aria-label={estreito ? it.rotulo : undefined}
-                      title={estreito ? it.rotulo : undefined}
+                      // Título sempre: rótulo longo (ex.: "Admissões e desligamentos")
+                      // trunca na barra e o nome inteiro aparece ao passar o mouse
+                      title={it.rotulo}
                       className={`nav-item relative ${estreito ? 'justify-center px-0 py-2' : 'gap-3 px-3 py-1.5'}`}
                     >
                       <Icon aria-hidden="true" />
@@ -237,10 +242,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentView, onNavigate, recol
                       {!estreito && it.contador && n > 0 && (
                         <span
                           className={`contador ${corContador[it.contador]}`}
-                          title={`${n} ${dicaContador[it.contador]}`}
+                          title={dicaContador[it.contador](n)}
                         >
                           {n}
-                          <span className="sr-only"> {dicaContador[it.contador]}</span>
+                          <span className="sr-only"> {dicaContador[it.contador](n)}</span>
                         </span>
                       )}
                     </button>
