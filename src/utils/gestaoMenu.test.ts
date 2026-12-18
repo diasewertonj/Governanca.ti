@@ -114,3 +114,13 @@ describe('Administração enxuta: 3 itens e cada função num lugar só', () => 
     expect(separarAba('collaborators')).toEqual({ vista: 'collaborators', aba: undefined });
   });
 });
+
+describe('Lote 2 · Material de apoio no menu de todos os papéis', () => {
+  it('colaborador, RH e Compras alcançam a tela (a audiência filtra o artigo)', () => {
+    for (const papel of ['colaborador', 'rh', 'compras', 'ti_suporte', 'ti_admin'] as const) {
+      expect(vistasDoPapel(papel)).toContain('materiais');
+      const grupo = menuDoPapel(papel).find((g) => g.titulo === 'Conhecimento');
+      expect(grupo?.itens.map((i) => i.vista)).toEqual(['materiais']);
+    }
+  });
+});

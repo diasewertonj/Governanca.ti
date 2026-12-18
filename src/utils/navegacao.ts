@@ -176,7 +176,8 @@ function menuDoPerfil(papel: UserRole, opcoes: OpcoesMenu): GrupoMenu[] {
     const itens = [...MINHA_AREA.itens];
     if (opcoes.pedeCompra !== false) itens.push(item('pedidos_compra', 'compras', 'pedidos'));
     if (opcoes.gestor) itens.push(item('custos_area', 'orcamento'));
-    return [{ ...MINHA_AREA, itens }, ...(opcoes.adminConta ? [INVENTARIO_CONTABIL] : [])];
+    // Lote 2: material publicado alcança o colaborador conforme a audiência
+    return [{ ...MINHA_AREA, itens }, { titulo: 'Conhecimento', itens: [item('materiais', 'materiais')] }, ...(opcoes.adminConta ? [INVENTARIO_CONTABIL] : [])];
   }
 
   // Seção 13 + 17 (decisão 1): Compras paga todas as faturas, confirma recebimentos,
@@ -188,6 +189,7 @@ function menuDoPerfil(papel: UserRole, opcoes: OpcoesMenu): GrupoMenu[] {
       INVENTARIO_CONTABIL,
       // Custos da T.I. em 2 itens (a tela filtra por papel: Compras vê planejamento e gastos)
       { titulo: 'Custos da T.I.', itens: [item('visao-financeira', 'visao_financeira'), item('relatorios', 'relatorios')] },
+      { titulo: 'Conhecimento', itens: [item('materiais', 'materiais')] },
       MINHA_AREA,
     ];
   }
@@ -200,6 +202,7 @@ function menuDoPerfil(papel: UserRole, opcoes: OpcoesMenu): GrupoMenu[] {
         titulo: 'Pessoas',
         itens: [item('rh_processes', 'admissoes', 'processos'), item('collaborators', 'colaboradores'), item('pedidos_compra', 'compras', 'pedidos')],
       },
+      { titulo: 'Conhecimento', itens: [item('materiais', 'materiais')] },
       ...(opcoes.adminConta ? [INVENTARIO_CONTABIL] : []),
       MINHA_AREA,
     ];

@@ -1,10 +1,12 @@
 // Tela "Material de apoio": lista, visualização (modelo A, documento) e edição.
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { EditorContent, useEditor } from '@tiptap/react';
-import { Link2, Pencil, Plus, Archive } from 'lucide-react';
+import { Link2, Pencil, Plus, Archive, Search } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import { extensoesMaterial } from './extensoesMaterial.ts';
-import { aplicarImagens, extrairVinculos, lerHrefInterno, dominioDe, type TipoVinculo, type VinculoExtraido } from '../../utils/materiaisConteudo.ts';
+import { aplicarImagens, atualizarRotulosVinculos, extrairVinculos, lerHrefInterno, dominioDe, materialCombinaBusca, ROTULO_AUDIENCIA, type TipoVinculo, type VinculoExtraido } from '../../utils/materiaisConteudo.ts';
+import { podeAbrirFicha } from '../../utils/vinculos.ts';
+import { ligarBotoesCopiar, useResolverVinculos } from './resolverVinculos.ts';
 import { arquivarMaterial, listarMateriais, lerMaterial, podeEditar, resolverImagens, type MaterialCompleto, type MaterialResumo } from '../../services/materiaisDb.ts';
 import type { TipoFicha } from '../../utils/fichas.ts';
 import { EditorMaterial } from './EditorMaterial.tsx';
@@ -23,11 +25,12 @@ async function carregarCompleto(id: string): Promise<MaterialCompleto> {
   return { ...m, conteudo: aplicarImagens(m.conteudo, mapa) };
 }
 
-export const MateriaisView: React.FC = () => {
+export const MateriaisView: React.FC<{ materialInicial?: string }> = ({ materialInicial }) => {
   const { abrirFicha } = useApp();
   const [modo, setModo] = useState<Modo>({ tipo: 'lista' });
   const [lista, setLista] = useState<MaterialResumo[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  const [busca, setBusca] = useState('');
 
   // Trocar "versao" pede a lista de novo (depois de salvar, arquivar ou voltar)
   const [versao, setVersao] = useState(0);
@@ -61,6 +64,14 @@ export const MateriaisView: React.FC = () => {
       setErro(e instanceof Error ? e.message : 'Não foi possível abrir o material.');
     }
   };
+
+  // Vindo da ficha (pessoa/equipamento/licença) ou da sugestão no chamado
+  const abriuInicial = useRef(false);
+  useEffect(() => {
+    if (!materialInicial || abriuInicial.current) return;
+    abriuInicial.current = true;
+    void abrir(materialInicial);
+  }, [materialInicial]);
 
   const abrirEdicao = async (id: string | null) => {
     if (!id) return setModo({ tipo: 'editar', material: null });
@@ -99,27 +110,45 @@ export const MateriaisView: React.FC = () => {
       />
     );
 
+  const listaFiltrada = (lista ?? []).filter((m) => materialCombinaBusca(m, busca));
+
   return (
     <div className="space-y-4 p-6">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Material de apoio</h1>
-          <p className="text-sm text-slate-500">Passo a passo e documentação. Quem criou e a T.I. podem editar.</p>
+          <p className="text-sm text-slate-500">Passo a passo e documentação. Rascunho só o autor e a T.I. veem; publicado conforme a audiência.</p>
         </div>
         <button type="button" onClick={() => abrirEdicao(null)} className="inline-flex items-center gap-2 rounded-md bg-blue-700 px-3 py-2 text-sm font-medium text-white hover:bg-blue-800">
           <Plus size={16} /> Novo material
         </button>
       </div>
       {erro && <div role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{erro}</div>}
+      <div className="flex max-w-md items-center gap-2 rounded-md border border-slate-300 bg-white px-3 py-2">
+        <Search size={16} className="shrink-0 text-slate-400" />
+        <input
+          value={busca}
+          onChange={(e) => setBusca(e.target.value)}
+          placeholder="Buscar por título, conteúdo ou categoria"
+          aria-label="Buscar material de apoio"
+          className="w-full text-sm outline-none"
+        />
+      </div>
       {lista === null && <p className="text-sm text-slate-400">Carregando…</p>}
       {lista?.length === 0 && <p className="rounded-lg border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">Nenhum material ainda.</p>}
+      {lista !== null && lista.length > 0 && listaFiltrada.length === 0 && (
+        <p className="rounded-lg border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">Nenhum material combina com “{busca}”.</p>
+      )}
       <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {lista?.map((m) => (
+        {listaFiltrada.map((m) => (
           <li key={m.id}>
             <button type="button" onClick={() => abrir(m.id)} className="w-full rounded-lg border border-slate-200 bg-white p-4 text-left hover:border-blue-300">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs uppercase tracking-wide text-slate-500">{m.categoria}</span>
-                {!m.publicado && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] text-amber-800">Rascunho</span>}
+                <span className="flex gap-1">
+                  {!m.publicado && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] text-amber-800">Rascunho</span>}
+                  {m.publicado && m.audiencia === 'ti' && <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[11px] text-slate-700">{ROTULO_AUDIENCIA.ti}</span>}
+                </span>
               </div>
               <div className="mt-1 font-semibold text-slate-900">{m.titulo}</div>
               <div className="mt-1 text-xs text-slate-400">Atualizado em {new Date(m.atualizadoEm).toLocaleDateString('pt-BR')}</div>
@@ -142,14 +171,35 @@ interface VisualizarProps {
 
 /** Modelo A (documento): texto de leitura, vínculos ao lado. Links internos abrem a ficha. */
 const VisualizarMaterial: React.FC<VisualizarProps> = ({ material, podeEditar: editavel, onVoltar, onEditar, onArquivar, onAbrirFicha }) => {
+  const { assets, currentRole, currentUser } = useApp();
+  const resolver = useResolverVinculos();
+  const artigoRef = useRef<HTMLElement>(null);
+  // Rótulo acompanha o alvo renomeado; alvo não encontrado vira texto simples
+  const [conteudo] = useState(() => atualizarRotulosVinculos(material.conteudo, resolver));
   const editor = useEditor({
     extensions: extensoesMaterial('', false),
-    content: material.conteudo,
+    content: conteudo,
     editable: false,
     immediatelyRender: false,
     editorProps: { attributes: { class: 'material-texto outline-none' } },
   });
   const vinculos: VinculoExtraido[] = extrairVinculos(material.conteudo);
+
+  useEffect(() => {
+    ligarBotoesCopiar(artigoRef.current);
+  }, [editor]);
+
+  // A ficha só abre para quem pode abri-la (colaborador: a própria e o seu
+  // equipamento; RH: sem software). Sem permissão, o vínculo é só leitura.
+  const podeAbrir = (v: VinculoExtraido) => {
+    if (v.tipo === 'link' || !v.alvoId) return false;
+    if (resolver(v.tipo, v.alvoId) === null) return false;
+    return podeAbrirFicha(currentRole, FICHA_DO_VINCULO[v.tipo], {
+      meuId: currentUser?.id,
+      colaboradorId: v.tipo === 'colaborador' ? v.alvoId : undefined,
+      custodianteId: v.tipo === 'equipamento' ? assets.find((a) => a.id === v.alvoId)?.custodianteId : undefined,
+    });
+  };
 
   // Links internos (nexus:...) abrem a ficha em vez de navegar
   const cliqueNoTexto = (evento: React.MouseEvent<HTMLDivElement>) => {
@@ -158,7 +208,9 @@ const VisualizarMaterial: React.FC<VisualizarProps> = ({ material, podeEditar: e
     const interno = lerHrefInterno(href);
     if (!interno) return;
     evento.preventDefault();
-    onAbrirFicha(FICHA_DO_VINCULO[interno.tipo as Exclude<TipoVinculo, 'link'>], interno.alvoId);
+    const vinculo = vinculos.find((v) => v.tipo === interno.tipo && v.alvoId === interno.alvoId);
+    if (vinculo && podeAbrir(vinculo))
+      onAbrirFicha(FICHA_DO_VINCULO[interno.tipo as Exclude<TipoVinculo, 'link'>], interno.alvoId);
   };
 
   return (
@@ -180,8 +232,11 @@ const VisualizarMaterial: React.FC<VisualizarProps> = ({ material, podeEditar: e
       </div>
 
       <div className="flex min-h-0 flex-1 gap-4">
-        <article className="min-w-0 flex-1 overflow-auto rounded-lg border border-slate-200 bg-white p-10">
-          <div className="mb-1 text-xs uppercase tracking-wide text-slate-500">{material.categoria}{material.publicado ? '' : ' · Rascunho'}</div>
+        <article ref={artigoRef} className="min-w-0 flex-1 overflow-auto rounded-lg border border-slate-200 bg-white p-10">
+          <div className="mb-1 text-xs uppercase tracking-wide text-slate-500">
+            {material.categoria}
+            {!material.publicado ? ' · Rascunho' : material.audiencia === 'ti' ? ` · ${ROTULO_AUDIENCIA.ti}` : ''}
+          </div>
           <h1 className="mb-2 text-3xl font-bold text-slate-900">{material.titulo}</h1>
           <div className="mb-6 border-b border-slate-200 pb-4 text-sm text-slate-500">Atualizado em {new Date(material.atualizadoEm).toLocaleDateString('pt-BR')}</div>
           <div onClick={cliqueNoTexto}>
@@ -200,10 +255,14 @@ const VisualizarMaterial: React.FC<VisualizarProps> = ({ material, podeEditar: e
                   <a href={v.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm text-blue-700 underline">
                     <Link2 size={14} /> {v.rotulo || dominioDe(v.url ?? '')}
                   </a>
-                ) : (
+                ) : resolver(v.tipo, v.alvoId ?? '') === null ? (
+                  <span className="text-sm text-slate-500">{v.rotulo || ROTULO[v.tipo]} (não encontrado)</span>
+                ) : podeAbrir(v) ? (
                   <button type="button" onClick={() => onAbrirFicha(FICHA_DO_VINCULO[v.tipo as Exclude<TipoVinculo, 'link'>], v.alvoId ?? '')} className="rounded-full border border-blue-200 bg-blue-50 px-3 py-0.5 text-sm text-blue-800 hover:bg-blue-100">
-                    {v.rotulo || ROTULO[v.tipo]}
+                    {resolver(v.tipo, v.alvoId ?? '')}
                   </button>
+                ) : (
+                  <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-0.5 text-sm text-slate-700">{resolver(v.tipo, v.alvoId ?? '')}</span>
                 )}
               </li>
             ))}

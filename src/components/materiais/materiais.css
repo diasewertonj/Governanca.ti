@@ -38,3 +38,43 @@
   text-decoration: underline;
   cursor: pointer;
 }
+
+/* Lote 2 · blocos de estilo fechado (formatação que já existia ganha estilo) */
+.material-texto h3 { font-size: 17px; margin: 18px 0 6px; font-weight: 700; color: var(--color-slate-900); }
+.material-texto blockquote {
+  margin: 0 0 12px; padding: 10px 14px; border-left: 4px solid #f59e0b;
+  background: #fffbeb; border-radius: 0 8px 8px 0; color: var(--color-slate-700);
+}
+.material-texto blockquote p { margin: 0; }
+.material-texto pre {
+  position: relative; margin: 0 0 12px; padding: 12px 14px; overflow-x: auto;
+  background: #0f172a; color: #e2e8f0; border-radius: 8px; font-size: 14px; line-height: 1.55;
+}
+.material-texto pre code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; background: none; padding: 0; }
+.material-texto code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.92em;
+  background: var(--color-slate-100, #f1f5f9); border-radius: 4px; padding: 1px 5px;
+}
+.material-copiar {
+  position: absolute; top: 8px; right: 8px; border: 1px solid #334155; background: #1e293b;
+  color: #e2e8f0; border-radius: 6px; padding: 2px 10px; font-size: 12px; cursor: pointer;
+}
+.material-texto hr { border: 0; border-top: 1px solid var(--color-slate-200, #e2e8f0); margin: 20px 0; }
+.material-texto table { border-collapse: collapse; margin: 0 0 12px; width: 100%; font-size: 15px; }
+.material-texto th, .material-texto td {
+  border: 1px solid var(--color-slate-300, #cbd5e1); padding: 6px 10px; text-align: left; vertical-align: top;
+}
+.material-texto th { background: var(--color-slate-100, #f1f5f9); font-weight: 700; color: var(--color-slate-900); }
+.material-texto td > p, .material-texto th > p { margin: 0; }
+.material-texto .selectedCell { background: #dbeafe; }
+.material-texto ul[data-type='taskList'] { list-style: none; padding-left: 2px; }
+.material-texto ul[data-type='taskList'] li { display: flex; gap: 8px; align-items: flex-start; margin: 4px 0; }
+.material-texto ul[data-type='taskList'] li > label { margin-top: 3px; }
+.material-texto ul[data-type='taskList'] li > div { flex: 1; }
+.material-texto ul[data-type='taskList'] li[data-checked='true'] > div { color: var(--color-slate-400, #94a3b8); text-decoration: line-through; }
+.material-texto figure.material-figura { margin: 12px 0; }
+.material-texto figure.material-figura img { margin: 0; }
+.material-texto figcaption { margin-top: 6px; font-size: 13px; color: var(--color-slate-500, #64748b); text-align: center; }
+
+/* Na leitura, o checklist é só visual (não marca/desmarca) */
+.material-texto[contenteditable='false'] ul[data-type='taskList'] input[type='checkbox'] { pointer-events: none; }

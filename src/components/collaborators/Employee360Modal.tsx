@@ -31,6 +31,7 @@ import { Janela, DadoLinha } from '../ui/Janela.tsx';
 import { CartaoInfo, GradeInfo } from '../ui/CartaoInfo.tsx';
 import { CartaoItem, iconeDoAcessorio, iconeDoAtivo } from '../comum/ItemPatrimonio.tsx';
 import { Abas, type ItemAba } from '../ui/Abas.tsx';
+import { ArtigosVinculados } from '../materiais/ArtigosVinculados.tsx';
 import { Vazio } from '../ui/Tela.tsx';
 
 interface Employee360ModalProps {
@@ -722,6 +723,10 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
             </CartaoInfo>
             {custo && <CartaoInfo rotulo="Custo por mês">{brl(custo.mensalTotal)}</CartaoInfo>}
           </GradeInfo>
+          {/* Lote 2: artigos de apoio que citam esta pessoa (some se não houver) */}
+          <div className="mb-4 empty:hidden">
+            <ArtigosVinculados tipo="colaborador" alvoId={employee.id} />
+          </div>
           <div className="grid items-start gap-4 lg:grid-cols-2">
           {/* Cargo, setor, matrícula e situação já estão no cabeçalho */}
           <section className="cartao space-y-3 p-4">

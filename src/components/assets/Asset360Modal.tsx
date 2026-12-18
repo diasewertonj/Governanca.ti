@@ -53,6 +53,7 @@ import { Abas, type ItemAba } from '../ui/Abas.tsx';
 import { CartaoInfo, GradeInfo } from '../ui/CartaoInfo.tsx';
 import type { AssetCategory, AssetStatus } from '../../types/index.ts';
 import { MonitoramentoAtivo } from '../monitoramento/MonitoramentoAtivo.tsx';
+import { ArtigosVinculados } from '../materiais/ArtigosVinculados.tsx';
 
 interface Asset360ModalProps {
   assetId: string;
@@ -453,6 +454,9 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
 
           {/* 14/12: monitoramento (MeshCentral) — só a T.I. e só se o equipamento tiver agente */}
           {isTI && <MonitoramentoAtivo asset={asset} />}
+
+          {/* Lote 2: artigos de apoio que citam este equipamento (some se não houver) */}
+          <ArtigosVinculados tipo="equipamento" alvoId={asset.id} />
 
           {/* 17/12: duas colunas de seções — usa a largura da ficha sem compactar o conteúdo */}
           <div className={`grid items-start gap-4 ${duasColunas ? 'lg:grid-cols-[1.15fr_1fr]' : 'lg:grid-cols-1'}`}>

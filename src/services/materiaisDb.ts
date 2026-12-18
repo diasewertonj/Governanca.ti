@@ -4,15 +4,19 @@
 // ficam no banco (RLS); aqui só se chama o que o banco permite.
 // =============================================================================
 import { supabase, isSupabaseConfigured } from './supabase';
-import { caminhosDeImagem, extrairVinculos, type NoDoc, type TipoVinculo } from '../utils/materiaisConteudo.ts';
+import { caminhosDeImagem, extrairVinculos, textoDoConteudo, type AudienciaMaterial, type NoDoc, type TipoVinculo } from '../utils/materiaisConteudo.ts';
 
 export interface MaterialResumo {
   id: string;
   titulo: string;
   categoria: string;
   publicado: boolean;
+  /** Quem alcança publicado; antes da migration do Lote 2, tudo é 'empresa' */
+  audiencia: AudienciaMaterial;
   autorId: string;
   atualizadoEm: string;
+  /** Texto corrido do conteúdo, para busca na lista e sugestão no chamado */
+  textoBusca: string;
 }
 
 export interface MaterialCompleto extends MaterialResumo {
@@ -25,6 +29,7 @@ export interface NovoMaterial {
   categoria: string;
   conteudo: NoDoc;
   publicado: boolean;
+  audiencia: AudienciaMaterial;
 }
 
 const BUCKET = 'documentos';
@@ -39,6 +44,7 @@ interface Resposta<T> {
 }
 interface Consulta extends PromiseLike<Resposta<Linha[]>> {
   eq(coluna: string, valor: unknown): Consulta;
+  in(coluna: string, valores: unknown[]): Consulta;
   is(coluna: string, valor: null): Consulta;
   order(coluna: string, opcoes: { ascending: boolean }): Consulta;
   single(): Promise<Resposta<Linha>>;
@@ -57,32 +63,56 @@ function cliente(): { from(tabela: string): TabelaSemTipo; rpc(nome: string, arg
 }
 
 const semErro = <T>(r: Resposta<T>): T => {
-  if (r.error) throw new Error(r.error.message);
+  if (r.error) {
+    if (/audiencia/.test(r.error.message))
+      throw new Error('A audiência "só a T.I." precisa da migration do Lote 2 no banco. Nada foi publicado para a empresa no lugar.');
+    throw new Error(r.error.message);
+  }
   return r.data as T;
 };
 
-const paraResumo = (l: Linha): MaterialResumo => ({
+const paraResumo = (l: Linha, audiencia?: unknown): MaterialResumo => ({
   id: String(l.id),
   titulo: String(l.titulo),
   categoria: String(l.categoria),
   publicado: Boolean(l.publicado),
+  audiencia: (audiencia ?? l.audiencia) === 'ti' ? 'ti' : 'empresa',
   autorId: String(l.autor_id),
   atualizadoEm: String(l.atualizado_em),
+  textoBusca: textoDoConteudo(l.conteudo as NoDoc | undefined),
 });
+
+/**
+ * Audiência em consulta à parte: antes da migration do Lote 2 a coluna não
+ * existe e a lista segue funcionando (tudo 'empresa', como era). Depois dela,
+ * o valor vem do banco — a RLS é quem decide o que cada papel alcança.
+ */
+async function audiencias(db: ReturnType<typeof cliente>): Promise<Map<string, unknown>> {
+  const r = await (db.from('materiais_apoio').select('id,audiencia') as unknown as PromiseLike<Resposta<Linha[]>>);
+  return new Map((r.data ?? []).map((l) => [String(l.id), l.audiencia]));
+}
 
 /** Lista os materiais que o banco deixa este login ver (sem arquivados) */
 export async function listarMateriais(): Promise<MaterialResumo[]> {
   const db = cliente();
-  const linhas = semErro(
-    await (db.from('materiais_apoio').select('id,titulo,categoria,publicado,autor_id,atualizado_em').is('arquivado_em', null).order('atualizado_em', { ascending: false }) as unknown as PromiseLike<Resposta<Linha[]>>)
-  );
-  return (linhas ?? []).map(paraResumo);
+  const [linhas, mapa] = await Promise.all([
+    (async () =>
+      semErro(
+        await (db.from('materiais_apoio').select('id,titulo,categoria,publicado,autor_id,atualizado_em,conteudo').is('arquivado_em', null).order('atualizado_em', { ascending: false }) as unknown as PromiseLike<Resposta<Linha[]>>)
+      ))(),
+    audiencias(db),
+  ]);
+  return (linhas ?? []).map((l) => paraResumo(l, mapa.get(String(l.id))));
 }
 
 export async function lerMaterial(id: string): Promise<MaterialCompleto> {
   const db = cliente();
-  const linha = semErro(await (db.from('materiais_apoio').select('id,titulo,categoria,publicado,autor_id,atualizado_em,conteudo').eq('id', id).single() as unknown as Promise<Resposta<Linha>>));
-  return { ...paraResumo(linha), conteudo: (linha.conteudo as NoDoc) ?? { type: 'doc', content: [] } };
+  const [linha, mapa] = await Promise.all([
+    (async () =>
+      semErro(await (db.from('materiais_apoio').select('id,titulo,categoria,publicado,autor_id,atualizado_em,conteudo').eq('id', id).single() as unknown as Promise<Resposta<Linha>>)))(),
+    audiencias(db),
+  ]);
+  return { ...paraResumo(linha, mapa.get(id)), conteudo: (linha.conteudo as NoDoc) ?? { type: 'doc', content: [] } };
 }
 
 /** Quem pode editar (autor ou T.I.), conferido pelo próprio banco */
@@ -106,17 +136,27 @@ export async function salvarMaterial(m: NovoMaterial): Promise<string> {
     conteudo: m.conteudo,
     publicado: m.publicado,
     atualizado_em: new Date().toISOString(),
+    audiencia: m.audiencia,
   };
+  // Antes da migration a coluna audiencia não existe: 'empresa' grava sem ela
+  // (é o comportamento antigo); 'ti' falha com erro claro (semErro), nunca
+  // publica para a empresa em silêncio. Depois da migration, os dois valores
+  // gravam — inclusive voltar de 'ti' para 'empresa'.
+  const semAudiencia = (c: Linha): Linha => Object.fromEntries(Object.entries(c).filter(([k]) => k !== 'audiencia'));
   let id = m.id;
   if (id) {
-    semErro(await (db.from('materiais_apoio').update(campos).eq('id', id) as unknown as PromiseLike<Resposta<Linha[]>>));
+    const r = await (db.from('materiais_apoio').update(campos).eq('id', id) as unknown as PromiseLike<Resposta<Linha[]>>);
+    if (r.error && /audiencia/.test(r.error.message) && m.audiencia === 'empresa')
+      semErro(await (db.from('materiais_apoio').update(semAudiencia(campos)).eq('id', id) as unknown as PromiseLike<Resposta<Linha[]>>));
+    else semErro(r);
   } else {
     const user = (await db.auth.getUser()).data.user;
     if (!user) throw new Error('Entre de novo para salvar.');
-    const criado = semErro(
-      await (db.from('materiais_apoio').insert({ ...campos, empresa_id: await empresaDoLogin(), autor_id: user.id }).select('id').single() as unknown as Promise<Resposta<Linha>>)
-    );
-    id = String(criado.id);
+    const base = { empresa_id: await empresaDoLogin(), autor_id: user.id };
+    let r = await (db.from('materiais_apoio').insert({ ...campos, ...base }).select('id').single() as unknown as Promise<Resposta<Linha>>);
+    if (r.error && /audiencia/.test(r.error.message) && m.audiencia === 'empresa')
+      r = await (db.from('materiais_apoio').insert({ ...semAudiencia(campos), ...base }).select('id').single() as unknown as Promise<Resposta<Linha>>);
+    id = String(semErro(r).id);
   }
 
   // Vínculos: troca a lista inteira (o conteúdo é a fonte da verdade)
@@ -174,3 +214,28 @@ export async function resolverImagens(doc: NoDoc): Promise<Record<string, string
 }
 
 export type { TipoVinculo };
+
+/**
+ * Vínculo no sentido inverso: artigos que citam esta pessoa/equipamento/
+ * licença, para a ficha mostrar. A RLS decide o que volta (rascunho só
+ * autor/T.I.; publicado conforme a audiência; outra empresa, nunca).
+ */
+export async function listarArtigosDoAlvo(
+  tipo: Exclude<TipoVinculo, 'link'>,
+  alvoId: string
+): Promise<MaterialResumo[]> {
+  const db = cliente();
+  const vinculos = semErro(
+    await (db.from('materiais_vinculos').select('material_id').eq('tipo', tipo).eq('alvo_id', alvoId) as unknown as PromiseLike<Resposta<Linha[]>>)
+  );
+  const ids = [...new Set((vinculos ?? []).map((v) => String(v.material_id)))];
+  if (!ids.length) return [];
+  const [linhas, mapa] = await Promise.all([
+    (async () =>
+      semErro(
+        await (db.from('materiais_apoio').select('id,titulo,categoria,publicado,autor_id,atualizado_em,conteudo').in('id', ids).is('arquivado_em', null).order('atualizado_em', { ascending: false }) as unknown as PromiseLike<Resposta<Linha[]>>)
+      ))(),
+    audiencias(db),
+  ]);
+  return (linhas ?? []).map((l) => paraResumo(l, mapa.get(String(l.id))));
+}
