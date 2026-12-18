@@ -112,6 +112,13 @@ const resolucao: CampoTecnico = {
   tipo: 'opcoes',
   opcoes: ['HD (1366×768)', 'WXGA (1280×800)', 'Full HD (1920×1080)', 'WUXGA (1920×1200)', 'QHD (2560×1440)', '4K (3840×2160)', 'Ultrawide (3440×1440)'],
 };
+/** Projetor: SVGA/XGA ainda são comuns em sala de reunião (achado 17/12) */
+const resolucaoProjetor: CampoTecnico = {
+  chave: 'resolucao',
+  rotulo: 'Resolução',
+  tipo: 'opcoes',
+  opcoes: ['SVGA (800×600)', 'XGA (1024×768)', 'WXGA (1280×800)', 'HD (1366×768)', 'Full HD (1920×1080)', 'WUXGA (1920×1200)', '4K (3840×2160)'],
+};
 const resolucaoCamera: CampoTecnico = { chave: 'resolucao', rotulo: 'Resolução', tipo: 'opcoes', opcoes: ['720p', '1080p', '2K', '4K'] };
 const resolucaoCameraIp: CampoTecnico = { chave: 'resolucao', rotulo: 'Resolução', tipo: 'opcoes', opcoes: ['2 MP (1080p)', '4 MP', '5 MP', '8 MP (4K)'] };
 const conexoesVideo: CampoTecnico = { chave: 'conexoes', rotulo: 'Conexões de vídeo', tipo: 'texto', sugestoes: ['HDMI', 'HDMI e VGA', 'HDMI e DisplayPort', 'USB-C', 'HDMI, DisplayPort e USB-C'] };
@@ -205,7 +212,7 @@ const TIPOS: Record<CategoriaEquipamento, DefTipo[]> = {
     { tipo: 'DVR/NVR', grupo: 'CFTV e acesso', campos: [canaisGravador, armazenamentoGravacao, ip, firmware, posicaoRack], mac: true, fabricantes: F_CFTV },
     { tipo: 'Controle de acesso / biometria', grupo: 'CFTV e acesso', campos: [tipoLeituraAcesso, ip], mac: true, fabricantes: F_ACESSO },
     // Salas e TVs
-    { tipo: 'Projetor', grupo: 'Salas e TVs', campos: [lumens, resolucao, conexoesVideo, tecnologiaProjetor, trocaLampada], fabricantes: ['Epson', 'BenQ', 'Optoma', 'LG', 'ViewSonic', 'Sony'] },
+    { tipo: 'Projetor', grupo: 'Salas e TVs', campos: [lumens, resolucaoProjetor, conexoesVideo, tecnologiaProjetor, trocaLampada], fabricantes: ['Epson', 'BenQ', 'Optoma', 'LG', 'ViewSonic', 'Sony'] },
     { tipo: 'TV', grupo: 'Salas e TVs', campos: [telaTv, resolucao, smartTv, sistemaTv, ip], mac: true, fabricantes: ['Samsung', 'LG', 'TCL', 'Philips', 'Sony', 'AOC'] },
     { tipo: 'Caixa de som', grupo: 'Salas e TVs', campos: [conexaoSom], fabricantes: ['JBL', 'Sony', 'Bose', 'Edifier', 'Logitech', 'Philips'] },
     { tipo: 'Câmera de videoconferência', grupo: 'Salas e TVs', campos: [resolucaoCamera, conexaoPeriferico], fabricantes: ['Logitech', 'Poly', 'Yealink', 'Jabra', 'Aver'] },

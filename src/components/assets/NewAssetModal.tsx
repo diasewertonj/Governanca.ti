@@ -433,6 +433,14 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (salvando) return;
+    // Cadastro novo só salva na última etapa: Enter num campo de etapa anterior
+    // avança (validando) em vez de enviar o formulário e pular a etapa fiscal.
+    // Na edição, salvar de qualquer etapa é o comportamento esperado.
+    if (!ativo && aba !== 'fiscal') {
+      const ordem = ABAS_ATIVO.map(([id]) => id).filter((id) => id !== 'tecnico' || temTecnico);
+      if (validarEtapa(aba)) setAba(ordem[ordem.indexOf(aba) + 1] || 'fiscal');
+      return;
+    }
     // Campos obrigatórios por etapa (etapas ocultas não bloqueiam o envio do navegador)
     const faltas: AbaAtivo[] = [];
     // Em lote, o número de série vem de cada linha e o kit dá nome às peças

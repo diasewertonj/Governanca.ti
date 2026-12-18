@@ -39,12 +39,15 @@ export function RodapeEtapas<T extends string>({ etapas, atual, onMudar, editand
             <ArrowLeft aria-hidden="true" /> Voltar
           </button>
         )}
+        {/* key distinta: sem remontar, o clique em Continuar troca o type do MESMO
+            botão para submit e o navegador envia o formulário na última etapa,
+            salvando sem a pessoa ver a etapa final (achado 17/12) */}
         {editando || ultima ? (
-          <button type="submit" form={formId} disabled={salvando} className="btn btn-primario">
+          <button key="gravar" type="submit" form={formId} disabled={salvando} className="btn btn-primario">
             {salvando ? 'Salvando…' : rotuloFinal}
           </button>
         ) : (
-          <button type="button" onClick={() => { if (!onContinuar || onContinuar(atual)) onMudar(etapas[i + 1]); }} className="btn btn-primario">
+          <button key="continuar" type="button" onClick={() => { if (!onContinuar || onContinuar(atual)) onMudar(etapas[i + 1]); }} className="btn btn-primario">
             Continuar <ArrowRight aria-hidden="true" />
           </button>
         )}
