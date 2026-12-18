@@ -30,7 +30,7 @@ export const PERGUNTAS: { p: string; r: React.ReactNode }[] = [
   },
   {
     p: 'Como é a cobrança por pessoa',
-    r: 'O valor do mês é o número de pessoas gerenciadas vezes o preço por pessoa do plano, respeitando o mínimo de pessoas do plano. O pagamento vale por período (pix, boleto, cartão ou transferência). Quem já assina mantém o preço contratado: reajustes valem para novas assinaturas.',
+    r: 'O valor do mês é o número de pessoas gerenciadas vezes o preço por pessoa do plano, respeitando o mínimo de pessoas do plano. O pagamento vale por período (pix, boleto, cartão ou transferência). O preço contratado fica congelado por 12 meses.',
   },
   {
     p: 'Quem conta como pessoa',
@@ -72,11 +72,11 @@ export const PERGUNTAS: { p: string; r: React.ReactNode }[] = [
   },
   {
     p: 'Como é o suporte',
-    r: 'No Essencial, por e-mail, em horário comercial. No Profissional, o suporte é prioritário: os chamados entram à frente na fila de atendimento. A implantação assistida ajuda no começo, importando licenças, equipamentos e pessoas com você.',
+    r: 'Por e-mail, em horário comercial, igual nos dois planos. O sistema completo está nos dois; a diferença é o tipo de conta: uma empresa ou várias empresas/clientes.',
   },
   {
     p: 'Posso ter várias empresas na mesma conta',
-    r: 'Sim, no plano Profissional: grupos e prestadoras cuidam de várias empresas com um só login, trocando de empresa no topo da tela. O Essencial é para uma empresa.',
+    r: 'Sim, no plano Multiempresa: grupos, holdings e prestadoras cuidam de várias empresas ou clientes com um só login, trocando de empresa no topo da tela. O plano Empresa é para uma empresa.',
   },
 ];
 
