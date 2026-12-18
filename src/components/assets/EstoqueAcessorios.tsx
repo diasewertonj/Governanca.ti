@@ -6,7 +6,7 @@ import { MenuAcoes } from '../ui/MenuAcoes.tsx';
 import type { ItemEstoque, TipoAcessorio, TipoMovimentoEstoque } from '../../types/index.ts';
 import { ehColaboradorDaEmpresa } from '../../types/index.ts';
 import { CLASSE_CAMPO, CLASSE_ROTULO } from '../comum/campos.ts';
-import { formatDate } from '../../utils/formatters.ts';
+import { formatCurrency, formatDate } from '../../utils/formatters.ts';
 import { confirmar, confirmarMovimento } from '../ui/dialogo.tsx';
 import { Janela } from '../ui/Janela.tsx';
 import { Vazio } from '../ui/Tela.tsx';
@@ -75,8 +75,8 @@ export const EstoqueAcessorios: React.FC<{
   return (
     <div className="space-y-4">
       <p className="ajuda">
-        Estoque por quantidade: item fungível ou de reposição (cabo, carregador, mouse de gaveta). Item com série e custódia individual
-        (monitor, dock, headset de valor) é patrimônio e vai em Equipamentos.
+        Acessórios em estoque são contados por quantidade (cabo, carregador, mouse de gaveta), sem tag nem série por unidade.
+        Equipamento serializado — com patrimônio, série e custódia individual (monitor, dock, headset de valor) — fica nas outras abas de Equipamentos.
       </p>
       {!controlado && (
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -128,7 +128,7 @@ export const EstoqueAcessorios: React.FC<{
 
       {lista.length === 0 ? (
         <Vazio
-          titulo="Nenhum acessório cadastrado"
+          titulo="Nenhum acessório em estoque cadastrado"
           acao={
             <button type="button" onClick={() => setEditando('novo')} className="btn btn-sm btn-primario">
               Novo acessório
@@ -143,6 +143,8 @@ export const EstoqueAcessorios: React.FC<{
                 <th>Acessório</th>
                 <th>Tipo</th>
                 <th>Em estoque</th>
+                <th className="num">Valor unitário</th>
+                <th className="num">Estoque mínimo</th>
                 <th className="hidden xl:table-cell">Local</th>
                 <th className="col-acoes">Ações</th>
               </tr>
@@ -162,9 +164,10 @@ export const EstoqueAcessorios: React.FC<{
                       </td>
                       <td data-label="Em estoque">
                         <span className={`font-mono font-semibold ${baixo ? 'text-red-700' : 'text-slate-900'}`}>{i.quantidade}</span>
-                        {i.minimo > 0 && <span className="text-slate-500"> (mín. {i.minimo})</span>}
                         {baixo && <span className="selo selo-problema ml-2">Estoque baixo</span>}
                       </td>
+                      <td data-label="Valor unitário" className="num">{i.valorUnitario ? formatCurrency(i.valorUnitario) : '—'}</td>
+                      <td data-label="Estoque mínimo" className="num">{i.minimo > 0 ? i.minimo : '—'}</td>
                       <td data-label="Local" className="hidden xl:table-cell">
                         {i.localizacao || '-'}
                       </td>
@@ -207,7 +210,7 @@ export const EstoqueAcessorios: React.FC<{
                     </tr>
                     {historico === i.id && (
                       <tr>
-                        <td colSpan={5} className="bg-slate-50">
+                        <td colSpan={7} className="bg-slate-50">
                           {movimentos.filter((m) => m.itemId === i.id).length === 0 ? (
                             <p className="text-slate-500">Sem movimentos.</p>
                           ) : (

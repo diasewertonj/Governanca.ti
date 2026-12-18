@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 
 import { isSupabaseConfigured } from '../services/supabase.ts';
 import { mensagemDeErro } from '../services/supabaseDb.ts';
 import {
+  arquivarDispositivoDb,
   fecharAlertaDb,
   gerarChaveMonitorDb,
   lerFichaDb,
@@ -72,7 +73,7 @@ const idDemo = (prefixo: string) => `${prefixo}-${Math.random().toString(36).sli
 export function useQtdAlertasConta(ativo: boolean): number {
   const { painelConta } = useMonitoramento(ativo);
   if (!ativo || !painelConta) return 0;
-  return alertasAbertos(painelConta.alertas).length;
+  return alertasAbertos(painelConta.alertas, painelConta.dispositivos).length;
 }
 
 /** Usa o monitoramento (só para a T.I.: as funções do banco recusam os outros perfis) */
@@ -222,6 +223,38 @@ export function useMonitoramento(ativo = true) {
     }));
   }, []);
 
+  /** Arquiva/desarquiva registro órfão sem ficha (decisão 10): some de lista, contadores e alertas */
+  const arquivar = useCallback(async (dispositivoId: string, arquivarRegistro = true) => {
+    if (!demo) {
+      await arquivarDispositivoDb(dispositivoId, arquivarRegistro);
+      return recarregar();
+    }
+    mudarDemo((p) => ({
+      ...p,
+      dispositivos: p.dispositivos.map((d) =>
+        d.id === dispositivoId ? { ...d, arquivadoEm: arquivarRegistro ? new Date().toISOString() : undefined } : d
+      ),
+      alertas: arquivarRegistro
+        ? p.alertas.map((a) =>
+            a.dispositivoId === dispositivoId && a.status !== 'fechado'
+              ? { ...a, status: 'fechado' as const, fechadoEm: new Date().toISOString() }
+              : a
+          )
+        : p.alertas,
+      eventos: [
+        {
+          id: idDemo('me'),
+          dispositivoId,
+          tipo: arquivarRegistro ? 'arquivado' : 'desarquivado',
+          detalhe: arquivarRegistro ? 'Registro órfão arquivado pela T.I.' : 'Registro desarquivado pela T.I.',
+          ignorado: false,
+          em: new Date().toISOString(),
+        },
+        ...p.eventos,
+      ],
+    }));
+  }, []);
+
   const salvarConfig = useCallback(async (meshUrl: string, regras: RegrasMonitor, agenteLink = '') => {
     if (!demo) {
       await salvarConfigMonitorDb(meshUrl, regras, agenteLink);
@@ -249,8 +282,8 @@ export function useMonitoramento(ativo = true) {
     painelConta,
     /** Alertas abertos por escopo (conta única: alertasAbertos) + rótulos para a tela */
     alertas: {
-      contaInteira: painelConta ? alertasAbertos(painelConta.alertas).length : 0,
-      empresaAtiva: painelEmpresa ? alertasAbertos(painelEmpresa.alertas).length : 0,
+      contaInteira: painelConta ? alertasAbertos(painelConta.alertas, painelConta.dispositivos).length : 0,
+      empresaAtiva: painelEmpresa ? alertasAbertos(painelEmpresa.alertas, painelEmpresa.dispositivos).length : 0,
       rotuloConta: ROTULO_ESCOPO_MONITOR.conta_inteira,
       rotuloEmpresa: ROTULO_ESCOPO_MONITOR.empresa_ativa,
     },
@@ -262,6 +295,7 @@ export function useMonitoramento(ativo = true) {
     silenciar,
     removerSilencio,
     trocarVigilancia,
+    arquivar,
     vincular,
     salvarConfig,
     gerarChave,

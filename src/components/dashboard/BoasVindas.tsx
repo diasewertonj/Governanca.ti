@@ -16,23 +16,10 @@ import { logoParaDataUrl } from '../../utils/logoArquivo.ts';
 import { exemploTag } from '../../utils/patrimonio.ts';
 import { EVENTO_BOAS_VINDAS } from '../../utils/navegacao.ts';
 import { NIVEL_DONO, NIVEL_PAPEL, ROTULO_PAPEL, papeisQueDou } from '../../utils/papeis.ts';
+import { SETORES_PADRAO, setorJaExiste } from '../../utils/setores.ts';
 
-/** Setores sugeridos no passo 2 (criados só os marcados que ainda não existem) */
-const SETORES_SUGERIDOS: { nome: string; codigo: string; descricao: string }[] = [
-  { nome: 'T.I.', codigo: 'TI', descricao: 'Tecnologia da informação' },
-  { nome: 'RH', codigo: 'RH', descricao: 'Recursos humanos' },
-  { nome: 'Financeiro', codigo: 'FIN', descricao: 'Contas, pagamentos e orçamento' },
-  { nome: 'Comercial', codigo: 'COM', descricao: 'Vendas e atendimento a clientes' },
-  { nome: 'Operações', codigo: 'OPE', descricao: 'Produção, logística e serviços' },
-  { nome: 'Administrativo', codigo: 'ADM', descricao: 'Administração e apoio' },
-];
-
-const normalizar = (s: string) =>
-  s
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/[^a-z0-9]/gi, '')
-    .toLowerCase();
+/** Setores sugeridos no passo 2: os mesmos semeados na criação da empresa (utils/setores.ts) */
+const SETORES_SUGERIDOS = SETORES_PADRAO;
 
 const PASSOS = [
   { titulo: 'Empresa', icone: Building2 },
@@ -69,8 +56,8 @@ export const BoasVindas: React.FC<{ onNavigate: (v: string) => void }> = ({ onNa
   // Passo 2: tag e setores
   const [prefixo, setPrefixo] = useState(settings.padraoTag?.prefixo || '');
   const [digitos, setDigitos] = useState(String(settings.padraoTag?.digitos || 4));
-  const existe = (s: { nome: string; codigo: string }) =>
-    departments.some((d) => normalizar(d.nome) === normalizar(s.nome) || d.codigo.toUpperCase() === s.codigo);
+  // Lote 1: o código é a identidade do setor; casa só por ele (nome parecido não duplica nem esconde)
+  const existe = (s: { codigo: string }) => setorJaExiste(departments, s.codigo);
   const [setoresMarcados, setSetoresMarcados] = useState<string[]>([]);
   // Passo 3: perfis escolhidos (gravados no "Próximo")
   const [perfis, setPerfis] = useState<Record<string, UserRole>>({});

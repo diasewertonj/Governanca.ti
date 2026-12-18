@@ -8,6 +8,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
+  Archive,
+  ArchiveRestore,
   BellOff,
   Building2,
   CircleAlert,
@@ -44,8 +46,14 @@ import { celulasCsv, htmlRelatorioLista, imprimirHtml, nomeArquivo, resumoLista,
 import { JanelaSilenciar } from './JanelaSilenciar.tsx';
 import { MonitoramentoSettings } from './MonitoramentoSettings.tsx';
 import {
+  alertasVisiveis,
   atualizacaoAtrasada,
   bateriaFraca,
+  dispositivoArquivado,
+  dispositivosArquivados,
+  dispositivosAtivos,
+  podeArquivar,
+  soCurto,
   resumoAtualizacoes,
   ROTULO_BITLOCKER,
   ROTULO_TIPO_CONTA,
@@ -75,7 +83,7 @@ import {
 } from '../../utils/monitoramento.ts';
 
 type Aba = 'maquinas' | 'alertas' | 'locais';
-type Filtro = 'todos' | 'online' | 'offline' | 'semficha' | 'silenciados' | 'semcontato' | 'sembitlocker' | 'atualizacao' | 'bateria';
+type Filtro = 'todos' | 'online' | 'offline' | 'semficha' | 'silenciados' | 'semcontato' | 'sembitlocker' | 'atualizacao' | 'bateria' | 'arquivados';
 const FILTROS: [Filtro, string][] = [
   ['todos', 'Todos'],
   ['online', 'Online'],
@@ -135,7 +143,7 @@ const Ponto: React.FC<{ online: boolean | null }> = ({ online }) => (
 
 export const MonitoramentoView: React.FC<{ abaInicial?: string }> = ({ abaInicial }) => {
   const { assets, employees, departments, currentRole, setSelectedAssetIdFor360, setSelectedTicketIdForDetail, trocarEmpresa } = useApp();
-  const { painelConta: painel, erro, virarChamado, fecharAlerta, silenciar, removerSilencio, vincular, vincularFichaNova } = useMonitoramento();
+  const { painelConta: painel, erro, virarChamado, fecharAlerta, silenciar, removerSilencio, vincular, vincularFichaNova, arquivar } = useMonitoramento();
   const { locais } = useLocais();
   const inicio = deAbaInicial(abaInicial);
   const [aba, setAba] = useState<Aba>(inicio.aba);
@@ -168,8 +176,11 @@ export const MonitoramentoView: React.FC<{ abaInicial?: string }> = ({ abaInicia
 
   // Visível: empresa escolhida no filtro (Todas = a conta inteira, só na principal)
   const naEmpresa = <T extends { empresaId?: string }>(l: T[]) => (empresa === 'todas' ? l : l.filter((x) => (x.empresaId || empresaAtual) === empresa));
-  const dispositivos = useMemo(() => (painel ? naEmpresa(painel.dispositivos) : []), [painel, empresa]); // eslint-disable-line react-hooks/exhaustive-deps
-  const alertas = useMemo(() => (painel ? naEmpresa(painel.alertas) : []), [painel, empresa]); // eslint-disable-line react-hooks/exhaustive-deps
+  const todosDispositivos = useMemo(() => (painel ? naEmpresa(painel.dispositivos) : []), [painel, empresa]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Contadores e lista padrão: só máquinas ativas; arquivado só aparece no filtro "Arquivados"
+  const dispositivos = useMemo(() => dispositivosAtivos(todosDispositivos), [todosDispositivos]);
+  const arquivados = useMemo(() => dispositivosArquivados(todosDispositivos), [todosDispositivos]);
+  const alertas = useMemo(() => (painel ? alertasVisiveis(naEmpresa(painel.alertas), painel.dispositivos) : []), [painel, empresa]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!painel) {
     return erro ? <p className="erro cartao p-4">{erro}</p> : <div className="cartao p-6 texto-aux">Carregando o monitoramento…</div>;
@@ -189,7 +200,7 @@ export const MonitoramentoView: React.FC<{ abaInicial?: string }> = ({ abaInicia
   };
   const silencioDe = (d?: DispositivoMonitor, a?: AlertaMonitor) =>
     painel.silencios.find((s) => (d && s.dispositivoId === d.id) || (a?.dispositivoId && s.dispositivoId === a.dispositivoId) || (a?.localId && s.localId === a.localId));
-  const alertasDe = (d: DispositivoMonitor) => ordenarAlertas(painel.alertas.filter((a) => a.dispositivoId === d.id && a.status !== 'fechado' && a.tipo !== 'sem_ficha'));
+  const alertasDe = (d: DispositivoMonitor) => ordenarAlertas(alertas.filter((a) => a.dispositivoId === d.id && a.status !== 'fechado' && a.tipo !== 'sem_ficha'));
   const config = painel.config;
   const n = numerosMonitoramento({ dispositivos, alertas, config });
 
@@ -213,6 +224,16 @@ export const MonitoramentoView: React.FC<{ abaInicial?: string }> = ({ abaInicia
       <Building2 /> Abrir em {nomeEmpresa(empresaId)}
     </button>
   );
+  const arquivarRegistro = async (d: DispositivoMonitor, arquivarRegistro: boolean) => {
+    const ok = await confirmar({
+      titulo: arquivarRegistro ? 'Arquivar este registro?' : 'Desarquivar este registro?',
+      mensagem: arquivarRegistro
+        ? `${d.nome} é um registro sem ficha (órfão, ex.: agente reinstalado). Ele sai da lista, dos contadores e dos alertas; o histórico fica guardado e dá para desarquivar no filtro "Arquivados". Se a máquina voltar a responder, o registro volta sozinho.`
+        : `${d.nome} volta para a lista, os contadores e os alertas do monitoramento.`,
+      confirmar: arquivarRegistro ? 'Arquivar' : 'Desarquivar',
+    });
+    if (ok) void executar(d.id, () => arquivar(d.id, arquivarRegistro));
+  };
   const meshDe = (d: DispositivoMonitor) => empresas.find((e) => e.id === d.empresaId)?.meshUrl || config.meshUrl;
   const remoto = (d: DispositivoMonitor, modo: ModoRemoto) => {
     const url = linkMesh(meshDe(d), d.nodeId, modo, window.location.href, dadosMeshDe(d, { pessoa: info(d).pessoa, setor: info(d).setor, local: info(d).local }));
@@ -223,7 +244,7 @@ export const MonitoramentoView: React.FC<{ abaInicial?: string }> = ({ abaInicia
   // --- Máquinas ------------------------------------------------------------------------------------
   const termo = busca.trim().toLowerCase();
   const maquinas = ordenarMaquinas(
-    dispositivos.filter((d) => {
+    (filtro === 'arquivados' ? arquivados : dispositivos).filter((d) => {
       const i = info(d);
       if (local !== null && (i.local || 'Sem local') !== local) return false;
       if (filtro === 'online' && !d.online) return false;
@@ -241,7 +262,7 @@ export const MonitoramentoView: React.FC<{ abaInicial?: string }> = ({ abaInicia
     })
   );
   const contagem = (f: Filtro) =>
-    f === 'todos' ? dispositivos.length : f === 'online' ? n.online : f === 'offline' ? dispositivos.filter((d) => d.online === false).length : f === 'semficha' ? n.semFicha : f === 'sembitlocker' ? dispositivos.filter(semBitlocker).length : f === 'atualizacao' ? dispositivos.filter((d) => atualizacaoAtrasada(d, config.windowsDias)).length : f === 'bateria' ? dispositivos.filter((d) => bateriaFraca(d, config.bateriaMinPct)).length : dispositivos.filter((d) => silencioDe(d)).length;
+    f === 'arquivados' ? arquivados.length : f === 'todos' ? dispositivos.length : f === 'online' ? n.online : f === 'offline' ? dispositivos.filter((d) => d.online === false).length : f === 'semficha' ? n.semFicha : f === 'sembitlocker' ? dispositivos.filter(semBitlocker).length : f === 'atualizacao' ? dispositivos.filter((d) => atualizacaoAtrasada(d, config.windowsDias)).length : f === 'bateria' ? dispositivos.filter((d) => bateriaFraca(d, config.bateriaMinPct)).length : dispositivos.filter((d) => silencioDe(d)).length;
   const disp = painel.dispositivos.find((d) => d.id === selDisp) || null;
 
   // Exportar a lista com os filtros que estão na tela (Excel e CSV) ou como relatório (PDF)
@@ -268,7 +289,7 @@ export const MonitoramentoView: React.FC<{ abaInicial?: string }> = ({ abaInicia
   };
 
   const candidatos = assets
-    .filter((a) => !painel.dispositivos.some((d) => d.ativoId === a.id) && a.status !== 'descartado' && ['hardware', 'rede', 'impressao', 'audiovisual'].includes(a.categoria))
+    .filter((a) => !dispositivosAtivos(painel.dispositivos).some((d) => d.ativoId === a.id) && a.status !== 'descartado' && ['hardware', 'rede', 'impressao', 'audiovisual'].includes(a.categoria))
     .sort((a, b) => a.tag.localeCompare(b.tag));
 
   const criarComDados = (d: DispositivoMonitor) => setCriando(d);
@@ -333,7 +354,10 @@ export const MonitoramentoView: React.FC<{ abaInicial?: string }> = ({ abaInicia
               {d.online ? `atualizado ${tempoRelativo(d.ultimoContato)}` : d.online === false ? `desde ${tempoRelativo(d.offlineDesde || d.ultimoContato)}` : ''}
             </span>
             {silencio && <span className="selo selo-neutro">Silenciado até {new Date(silencio.ate).toLocaleDateString('pt-BR')}</span>}
-            {minha && (
+            {dispositivoArquivado(d) && (
+              <span className="selo selo-neutro">Arquivado em {new Date(d.arquivadoEm!).toLocaleDateString('pt-BR')}</span>
+            )}
+            {minha && !dispositivoArquivado(d) && (
               <span className="ml-auto">
                 {silencio ? (
                   <button type="button" disabled={ocupado === d.id} onClick={() => executar(d.id, () => removerSilencio(silencio.id))} className="btn btn-sm btn-discreto">
@@ -401,6 +425,10 @@ export const MonitoramentoView: React.FC<{ abaInicial?: string }> = ({ abaInicia
         <div className="space-y-2 p-4">
           {!minha ? (
             outraEmpresa(d.empresaId)
+          ) : dispositivoArquivado(d) ? (
+            <button type="button" disabled={ocupado === d.id} onClick={() => void arquivarRegistro(d, false)} className="btn btn-sm btn-secundario">
+              <ArchiveRestore /> Desarquivar registro
+            </button>
           ) : d.ativoId ? (
             <button type="button" onClick={() => setSelectedAssetIdFor360(d.ativoId!)} className="btn btn-sm btn-primario">
               <Monitor /> Abrir ficha completa
@@ -416,6 +444,9 @@ export const MonitoramentoView: React.FC<{ abaInicial?: string }> = ({ abaInicia
               <div className="flex flex-wrap items-center gap-2">
                 <button type="button" onClick={() => criarComDados(d)} className="btn btn-sm btn-primario">
                   <FilePlus2 /> Criar equipamento com esses dados
+                </button>
+                <button type="button" disabled={ocupado === d.id} onClick={() => void arquivarRegistro(d, true)} className="btn btn-sm btn-secundario" title="Registro órfão (ex.: agente reinstalado): sai da lista, dos contadores e dos alertas; o histórico fica">
+                  <Archive /> Arquivar registro
                 </button>
                 {admin && (
                   <>
@@ -461,6 +492,11 @@ export const MonitoramentoView: React.FC<{ abaInicial?: string }> = ({ abaInicia
                 {r} <span className="num opacity-75">{contagem(f)}</span>
               </button>
             ))}
+            {arquivados.length > 0 && (
+              <button type="button" aria-pressed={filtro === 'arquivados'} onClick={() => setFiltro(filtro === 'arquivados' ? 'todos' : 'arquivados')} className={`btn btn-sm ${filtro === 'arquivados' ? 'btn-primario' : 'btn-secundario'}`}>
+                Arquivados <span className="num opacity-75">{arquivados.length}</span>
+              </button>
+            )}
             {filtro === 'semcontato' && (
               <button type="button" aria-pressed onClick={() => setFiltro('todos')} className="btn btn-sm btn-primario">
                 Sem contato +{config.semContatoDias} dias <X />
@@ -533,8 +569,8 @@ export const MonitoramentoView: React.FC<{ abaInicial?: string }> = ({ abaInicia
                       {variasEmpresas && <td className="px-3 py-2">{nomeEmpresa(d.empresaId)}</td>}
                       <td className="px-3 py-2">{i.local || '—'}</td>
                       <td className="px-3 py-2">{[i.pessoa, i.setor].filter(Boolean).join(' · ') || '—'}</td>
-                      <td className="px-3 py-2">
-                        {d.so || '—'}
+                      <td className="px-3 py-2" title={d.so || undefined}>
+                        {soCurto(d.so) || '—'}
                         {usoAtual(d) && (
                           <span className="texto-aux block text-xs" title="Uso atual lido pelo agente">
                             {[usoAtual(d)?.ramPct != null && `RAM ${Math.round(usoAtual(d)!.ramPct!)}%`, usoAtual(d)?.cpuPct != null && `CPU ${Math.round(usoAtual(d)!.cpuPct!)}%`].filter(Boolean).join(' · ')}
@@ -675,9 +711,16 @@ export const MonitoramentoView: React.FC<{ abaInicial?: string }> = ({ abaInicia
                 </button>
               ) : (
                 d && (
-                  <button type="button" onClick={() => criarComDados(d)} className={`btn btn-sm ${dadosDaMaquina(d).completos ? 'btn-primario' : 'btn-secundario'}`}>
-                    <FilePlus2 /> Criar equipamento
-                  </button>
+                  <>
+                    <button type="button" onClick={() => criarComDados(d)} className={`btn btn-sm ${dadosDaMaquina(d).completos ? 'btn-primario' : 'btn-secundario'}`}>
+                      <FilePlus2 /> Criar equipamento
+                    </button>
+                    {podeArquivar(d) && (
+                      <button type="button" disabled={ocupado === d.id} onClick={() => void arquivarRegistro(d, true)} className="btn btn-sm btn-secundario" title="Registro órfão: sai da lista, dos contadores e dos alertas; o histórico fica">
+                        <Archive /> Arquivar registro
+                      </button>
+                    )}
+                  </>
                 )
               )}
             </>
@@ -783,7 +826,7 @@ export const MonitoramentoView: React.FC<{ abaInicial?: string }> = ({ abaInicia
     </div>
   );
 
-  const semMaquinas = painel.dispositivos.length === 0;
+  const semMaquinas = painel.dispositivos.length === 0; // arquivado também é máquina conhecida: a tela abre no filtro Arquivados
   /** Botão "Baixar agente": com link abre o instalador; sem link, o administrador vai para a configuração */
   const baixarAgente = (estilo: 'btn-primario' | 'btn-secundario') =>
     config.agenteLink ? (

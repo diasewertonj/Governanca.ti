@@ -103,6 +103,8 @@ export interface DispositivoMonitor {
   usuarioVinculo?: VinculoUsuario;
   usuarioColaborador?: string;
   ampliadoEm?: string;
+  /** Registro órfão arquivado pela T.I. (decisão 10): fora de lista, contadores e alertas; histórico preservado */
+  arquivadoEm?: string;
 }
 
 export interface EmpresaMonitor {
@@ -177,9 +179,23 @@ export const ROTULO_ESCOPO_MONITOR: Record<EscopoMonitor, string> = {
   empresa_ativa: 'empresa ativa',
 };
 
-/** A ÚNICA conta de alertas abertos: abertos, sem os informativos */
-export const alertasAbertos = (alertas: AlertaMonitor[]) =>
-  alertas.filter((a) => a.status === 'aberto' && a.gravidade !== 'info');
+/** Registro arquivado (órfão/sem ficha aposentado pela T.I.): não conta, não lista, não alerta */
+export const dispositivoArquivado = (d: Pick<DispositivoMonitor, 'arquivadoEm'>) => Boolean(d.arquivadoEm);
+/** FONTE ÚNICA das máquinas que contam: só as ativas (não arquivadas) */
+export const dispositivosAtivos = (lista: DispositivoMonitor[]) => lista.filter((d) => !dispositivoArquivado(d));
+export const dispositivosArquivados = (lista: DispositivoMonitor[]) => lista.filter(dispositivoArquivado);
+/** Só registro órfão/sem ficha pode ser arquivado (com ficha, o caminho é desvincular/baixar o equipamento) */
+export const podeArquivar = (d: Pick<DispositivoMonitor, 'ativoId' | 'arquivadoEm'>) => !d.ativoId && !d.arquivadoEm;
+/** Alertas que a tela mostra: os de registro arquivado ficam só no histórico do banco */
+export function alertasVisiveis(alertas: AlertaMonitor[], dispositivos?: DispositivoMonitor[]): AlertaMonitor[] {
+  if (!dispositivos?.some(dispositivoArquivado)) return alertas;
+  const arquivados = new Set(dispositivosArquivados(dispositivos).map((d) => d.id));
+  return alertas.filter((a) => !a.dispositivoId || !arquivados.has(a.dispositivoId));
+}
+
+/** A ÚNICA conta de alertas abertos: abertos, sem os informativos e sem os de registro arquivado */
+export const alertasAbertos = (alertas: AlertaMonitor[], dispositivos?: DispositivoMonitor[]) =>
+  alertasVisiveis(alertas, dispositivos).filter((a) => a.status === 'aberto' && a.gravidade !== 'info');
 
 /** Só o que é da empresa ativa (aba Alertas, ficha, Configurações) */
 export function daEmpresa(p: PainelMonitor): PainelMonitor {
@@ -235,6 +251,8 @@ const ROTULO_EVENTO: Record<string, string> = {
   reinstalado: 'agente reinstalado',
   vigilancia: 'vigilância',
   silencio: 'silêncio',
+  arquivado: 'registro arquivado',
+  desarquivado: 'registro desarquivado',
 };
 export const rotuloEvento = (tipo: string) => ROTULO_EVENTO[tipo] || tipo;
 
@@ -341,10 +359,11 @@ export function tempoRelativo(iso: string | undefined, agora: number = Date.now(
 
 /** Os 3 números do topo da aba Alertas */
 export function numerosPainel(p: Pick<PainelMonitor, 'dispositivos' | 'alertas' | 'ignoradosHoje'>) {
-  const abertos = alertasAbertos(p.alertas);
+  const ativos = dispositivosAtivos(p.dispositivos);
+  const abertos = alertasAbertos(p.alertas, p.dispositivos);
   return {
-    online: p.dispositivos.filter((d) => d.online).length,
-    total: p.dispositivos.length,
+    online: ativos.filter((d) => d.online).length,
+    total: ativos.length,
     abertos: abertos.length,
     criticos: abertos.filter((a) => a.gravidade === 'critico').length,
     ignoradosHoje: p.ignoradosHoje,
@@ -363,16 +382,18 @@ export const semContatoHa = (d: Pick<DispositivoMonitor, 'online' | 'ultimoConta
 
 /** Os 4 números do topo: online, alertas abertos, sem contato há N dias e sem ficha */
 export function numerosMonitoramento(p: Pick<PainelMonitor, 'dispositivos' | 'alertas' | 'config'>, agora: number = Date.now()) {
-  const abertos = alertasAbertos(p.alertas);
-  const semContato = p.dispositivos.filter((d) => semContatoHa(d, p.config.semContatoDias, agora));
+  const ativos = dispositivosAtivos(p.dispositivos);
+  const abertos = alertasAbertos(p.alertas, p.dispositivos);
+  const semContato = ativos.filter((d) => semContatoHa(d, p.config.semContatoDias, agora));
   return {
-    online: p.dispositivos.filter((d) => d.online).length,
-    total: p.dispositivos.length,
+    online: ativos.filter((d) => d.online).length,
+    total: ativos.length,
     abertos: abertos.length,
     criticos: abertos.filter((a) => a.gravidade === 'critico').length,
     semContato: semContato.length,
     semContatoIgnorados: semContato.filter((d) => d.responsavelAusente).length,
-    semFicha: p.dispositivos.filter((d) => !d.ativoId).length,
+    semFicha: ativos.filter((d) => !d.ativoId).length,
+    arquivados: p.dispositivos.length - ativos.length,
   };
 }
 
@@ -439,6 +460,10 @@ export const processadorLimpo = (cpu?: string) =>
     .replace(/\s+/g, ' ')
     .trim();
 
+/** SO como o agente manda, encurtado para a lista: "Microsoft Windows 11 Pro" → "Windows 11 Pro" (o completo vai no title/detalhe) */
+export const soCurto = (so?: string) =>
+  (so || '').replace(/^microsoft\s+/i, '').replace(/\s*\((64|32)-bit\)\s*$/i, '').replace(/\s+/g, ' ').trim();
+
 const CAPACIDADES = [128, 256, 512, 1024, 2048, 4096];
 /** 476,9 GB (o que o Windows mostra de um SSD de 512) → "512 GB"; 931 → "1 TB" */
 export function capacidadeDisco(gb?: number): string | undefined {
@@ -477,7 +502,7 @@ export function equipamentoDoDispositivo(d: DispositivoMonitor): Partial<Asset> 
 /** Tabela "Por local": online, offline e se há queda geral aberta */
 export function porLocal(p: Pick<PainelMonitor, 'dispositivos' | 'alertas'>) {
   const mapa = new Map<string, { nome: string; empresaId?: string; online: number; offline: number; queda: boolean }>();
-  for (const d of p.dispositivos) {
+  for (const d of dispositivosAtivos(p.dispositivos)) {
     const chave = `${d.empresaId || ''}|${d.localNome || ''}`;
     const l = mapa.get(chave) || { nome: d.localNome || 'Sem local', empresaId: d.empresaId, online: 0, offline: 0, queda: false };
     if (d.online) l.online++;

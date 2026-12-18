@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { csvImobilizado, depreciacaoMensal, fechamentoEstimado, imobilizadoDoAno, lancamentosDoLivro, naturezaDoAtivo, naturezaDoLancamento, orcamentoDeGestao, recorrenteRestante, recorrentesParaProjecao, reposicoesNoPeriodo, totaisImobilizado } from './gestaoFinanceira.ts';
+import { csvImobilizado, custoPorSetor, custoPorSetorPeloUso, depreciacaoMensal, fechamentoEstimado, imobilizadoDoAno, lancamentosDoLivro, matrizDespesas, naturezaDoAtivo, naturezaDoLancamento, orcamentoDeGestao, recorrenteRestante, recorrentesParaProjecao, reposicoesNoPeriodo, totaisImobilizado, type Lancamento } from './gestaoFinanceira.ts';
 
 const ativo = (id: string, valor: number, data: string, extra: Record<string, unknown> = {}) =>
   ({ id, tag: id, nome: id, status: 'em_uso', categoria: 'notebook', fiscal: { valorCompra: valor, dataAquisicao: data }, ...extra }) as never;
@@ -219,5 +219,66 @@ describe('imobilizado do ano', () => {
     expect(t.baixasCusto).toBe(4800);
     const liquidoBaixado = t.baixasCusto - t.baixasDepAcum;
     expect(Math.round((t.liquidoInicial + t.aquisicoes - liquidoBaixado - t.depreciacaoAno) * 100) / 100).toBe(t.liquidoFinal);
+  });
+});
+
+describe('custos do ano e por setor (decisões 4 e 5)', () => {
+  const lanc = (p: Partial<Lancamento>): Lancamento => ({ situacao: 'realizado', natureza: 'opex', categoria: 'software', area: 'T.I.', mes: 11, valor: 100, ...p });
+  it('gasto do ano = realizado + previsto lançado; fechamento soma comprometido, recorrente e trocas', () => {
+    const f = fechamentoEstimado({
+      lancamentos: [lanc({ valor: 1000 }), lanc({ situacao: 'a_pagar', valor: 304.6 }), lanc({ situacao: 'comprometido', valor: 500 })],
+      detalhe: [
+        { tipo: 'recorrente', mes: '2026-12', nome: 'M365', categoria: 'software', natureza: 'opex', area: '', valor: 105 },
+        { tipo: 'troca', mes: '2026-12', nome: 'NB-1', categoria: 'hardware', natureza: 'capex', area: '', valor: 0 },
+      ],
+      orcado: 0,
+    });
+    expect(f.gastoAno).toBe(1304.6);
+    expect(f.previstoLancado).toBe(304.6);
+    expect(f.fechamento).toBe(1909.6);
+    expect(f.trocasQueFaltam).toBe(0);
+  });
+  it('matriz separa realizado, a pagar e comprometido (pedido faturado é gasto; sem nota é comprometido)', () => {
+    const m = matrizDespesas(
+      [
+        lanc({ valor: 24, origem: { licenca: 'av' } }),
+        lanc({ situacao: 'a_pagar', valor: 24, origem: { licenca: 'av', adicional: true, motivoAdicional: 'multa' } }),
+        lanc({ situacao: 'a_pagar', categoria: 'hardware', natureza: 'capex', valor: 5898.64, origem: { pedido: 'p1' } }),
+        lanc({ situacao: 'comprometido', categoria: 'hardware', natureza: 'capex', valor: 900, origem: { pedido: 'p2' } }),
+      ],
+      (l) => (l.origem?.licenca ? `Antivírus${l.origem.adicional ? ' (adicional)' : ''}` : l.origem?.pedido ? (l.situacao === 'comprometido' ? 'Pedidos aprovados sem nota' : 'Pedidos já faturados') : 'Outros'),
+      'plataforma',
+      (c) => c
+    );
+    expect(m.totais).toEqual({ realizado: 24, aPagar: 5922.64, gasto: 5946.64, comprometido: 900 });
+    expect(m.gasto.map((l) => l.nome)).toContain('Pedidos já faturados');
+    expect(m.comprometido).toHaveLength(1);
+    expect(m.comprometido[0].total).toBe(900);
+  });
+  it('custo por setor oficial separa investimento de recorrente', () => {
+    const r = custoPorSetor(
+      [lanc({ natureza: 'capex', categoria: 'hardware', valor: 58000 }), lanc({ valor: 22 }), lanc({ situacao: 'comprometido', natureza: 'capex', categoria: 'hardware', valor: 1000 })],
+      [],
+      () => 'T.I.'
+    );
+    expect(r[0]).toMatchObject({ setor: 'T.I.', investimento: 58000, recorrente: 22, valor: 58022, comprometido: 1000 });
+  });
+  it('pelo uso: investimento, recorrente rateado e equipamentos em uso em colunas separadas', () => {
+    const r = custoPorSetorPeloUso(
+      [
+        lanc({ natureza: 'capex', categoria: 'hardware', valor: 58000 }),
+        lanc({ valor: 22, origem: { licenca: 'av' } }),
+        lanc({ situacao: 'comprometido', valor: 999 }),
+      ],
+      {
+        pessoas: [{ id: 'ana', setorId: 'dep-ti' }],
+        licencas: [{ id: 'av', colaboradoresIds: ['ana'] }],
+        contratos: [],
+        departamentos: [{ id: 'dep-ti', nome: 'T.I.' }],
+        equipamentos: [{ setorId: 'dep-ti', valor: 58000 }],
+      }
+    );
+    const ti = r.find((x) => x.areaNome === 'T.I.')!;
+    expect(ti).toMatchObject({ investimento: 58000, recorrente: 22, peloUso: 22, despesas: 58022, pessoas: 1, recorrentePorPessoa: 22, equipamentos: 58000 });
   });
 });

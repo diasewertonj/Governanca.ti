@@ -224,7 +224,7 @@ const AcompanhamentoOrcamento: React.FC<{ abas: React.ReactNode }> = ({ abas }) 
       <div className="grade-numeros">
         <Numero rotulo="Orçado" valor={brl(total.previsto)} />
         <Numero rotulo="Comprometido" valor={brl(total.comprometido)} detalhe="pedido aprovado sem nota" />
-        <Numero rotulo="Gasto" valor={brl(total.realizado + total.aPagar)} detalhe={`realizado ${brl(total.realizado)}`} />
+        <Numero rotulo="Gasto" valor={brl(total.realizado + total.aPagar)} detalhe={`realizado ${brl(total.realizado)} + previsto lançado ${brl(total.aPagar)}`} />
         <Numero
           rotulo="Disponível"
           valor={total.previsto ? brl(total.disponivel) : '—'}
@@ -435,7 +435,7 @@ export const RelatoriosView: React.FC<{ abaInicial?: string }> = ({ abaInicial }
 };
 
 const ExportacoesView: React.FC<{ abas?: React.ReactNode }> = ({ abas }) => {
-  const { departments, currentRole, settings } = useApp();
+  const { departments, currentRole } = useApp();
   const [ano, setAno] = useState(ANO_ATUAL);
   const g = useGestao(ano);
   const { feedback, exportarComFeedback } = useFeedbackExportacao();
@@ -466,16 +466,7 @@ const ExportacoesView: React.FC<{ abas?: React.ReactNode }> = ({ abas }) => {
     exportarComFeedback(`${excel ? 'Excel' : 'CSV'} de ${aba}`, () =>
       excel ? baixarExcel(`${nome}.xls`, paraExcel(aba, cab, ls)) : baixarCsv(`${nome}.csv`, paraCsv(cab, ls))
     );
-  const cabCustoSetor = ['Setor', 'Gasto (realizado + previsto)', 'Realizado', 'Previsto', 'Comprometido (pedido sem nota)'];
-  const imprimirPorSetor = () =>
-    exportarComFeedback('Impressão do custo por setor', () =>
-      imprimirTabela(
-        `Custo por setor ${ano}`,
-        settings.nomeFantasia || settings.razaoSocial || '',
-        cabCustoSetor,
-        porSetor.map((a) => [a.setor, brl(a.valor), brl(a.realizado), brl(a.aPagar), brl(a.comprometido)])
-      )
-    );
+  const cabCustoSetor = ['Setor', 'Investimento (compra de equipamentos)', 'Recorrente (dia a dia)', 'Gasto (investimento + recorrente)', 'Realizado', 'Previsto lançado', 'Comprometido (pedido sem nota)'];
 
   // Seção 42: o valor do inventário sai da tela Valor do inventário; sem depreciação nem conta contábil
   const relatorios: { titulo: string; descricao: string; gerar: (excel: boolean) => void; so?: 'ti'; bloqueado?: boolean }[] = [
@@ -490,15 +481,15 @@ const ExportacoesView: React.FC<{ abas?: React.ReactNode }> = ({ abas }) => {
     {
       titulo: `Custo por setor de ${ano} (${isTI ? 'com rateio' : 'sem rateio'})`,
       descricao: isTI
-        ? 'Gasto (realizado + previsto) de cada setor; comprometido vai à parte. Qual setor entra: o setor do contrato/licença (ou do gasto/pedido); com rateio, vale a porcentagem de cada setor e o restante fica no setor do cadastro. A pessoa só entra na estimativa pelo uso, em Relatórios › Custo por setor.'
-        : 'Gasto (realizado + previsto) de cada setor (setor do contrato/licença ou do gasto), sem o rateio de contratos e licenças (o rateio é da T.I.). Comprometido vai à parte.',
+        ? 'Investimento (compra de equipamentos) e recorrente separados por setor; comprometido vai à parte. Qual setor entra: o setor do contrato/licença (ou do gasto/pedido); com rateio, vale a porcentagem de cada setor e o restante fica no setor do cadastro. A tabela fica em Relatórios › Custo por setor (estimativa pelo uso); aqui sai só o arquivo.'
+        : 'Investimento (compra de equipamentos) e recorrente separados por setor (setor do contrato/licença ou do gasto), sem o rateio de contratos e licenças (o rateio é da T.I.). Comprometido vai à parte.',
       bloqueado: isTI && rateiosErro,
       gerar: (excel) =>
         baixar(
           `custo-por-setor-${ano}`,
           `Custo por setor ${ano}`,
           cabCustoSetor,
-          porSetor.map((a) => [a.setor, a.valor, a.realizado, a.aPagar, a.comprometido]),
+          porSetor.map((a) => [a.setor, a.investimento, a.recorrente, a.valor, a.realizado, a.aPagar, a.comprometido]),
           excel
         ),
     },
@@ -509,14 +500,13 @@ const ExportacoesView: React.FC<{ abas?: React.ReactNode }> = ({ abas }) => {
   const recorrentesRateaveis = g.recorrentes
     .filter((r) => r.origem !== 'linha' && (!termo || r.nome.toLowerCase().includes(termo)))
     .sort((a, b) => b.mensal - a.mensal);
-  const totalPorSetor = porSetor.reduce((s, a) => s + a.valor, 0);
   const AVISO_RATEIO = 'Os rateios não carregaram (falha de conexão ou de permissão). Clique em "Tentar de novo"; se continuar, recarregue a página. Os outros relatórios funcionam normalmente.';
 
   return (
     <div className="space-y-3">
       <CabecalhoTela
         titulo="Relatórios"
-        subtitulo="Exportações para a contabilidade (CSV com ; e Excel), sempre com o mesmo layout, e custo por setor"
+        subtitulo="Exportações para a contabilidade (CSV com ; e Excel), sempre com o mesmo layout · a tabela de custo por setor fica em Relatórios › Custo por setor"
         abas={abas}
         filtros={<SeletorAno ano={ano} onMudar={setAno} anos={[ANO_ATUAL, ANO_ATUAL - 1, ANO_ATUAL - 2, ANO_ATUAL - 3]} />}
       />
@@ -540,47 +530,6 @@ const ExportacoesView: React.FC<{ abas?: React.ReactNode }> = ({ abas }) => {
           ))}
       </div>
       <div className="grid items-start grid-cols-1 xl:grid-cols-2 gap-3">
-        {porSetor.length === 0 ? (
-          <div className="cartao p-3 space-y-2">
-            <h3 className="secao-titulo flex items-center gap-1.5"><Building2 className="ico-sm" aria-hidden="true" /> Custo por setor ({ano})</h3>
-            <p className="texto-aux">Nenhum gasto no ano.</p>
-          </div>
-        ) : (
-          <div className="cartao-tabela">
-            <div className="flex items-center justify-between gap-2 p-3 pb-0">
-              <p className="ajuda">Setor do contrato/licença ou do gasto; com rateio, a porcentagem de cada setor.</p>
-              <button type="button" onClick={imprimirPorSetor} className="btn btn-sm btn-secundario shrink-0"><Printer /> Imprimir</button>
-            </div>
-            <table className="tabela tabela-cartoes">
-              <thead>
-                <tr>
-                  <th>Custo por setor ({ano}){isTI && rateiosErro ? ' · sem rateio' : ''}</th>
-                  <th className="num">Gasto (realizado + previsto)</th>
-                  <th className="num">Realizado</th>
-                  <th className="num">Previsto</th>
-                </tr>
-              </thead>
-              <tbody>
-                {porSetor.map((a) => (
-                  <tr key={a.setor}>
-                    <td data-label="Setor">{a.setor}</td>
-                    <td data-label="Gasto (realizado + previsto)" className="num font-semibold">{brlOuTraco(a.valor)}</td>
-                    <td data-label="Realizado" className="num">{brlOuTraco(a.realizado)}</td>
-                    <td data-label="Previsto" className="num">{brlOuTraco(a.aPagar)}</td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot>
-                <tr>
-                  <td className="font-semibold text-slate-900">Total</td>
-                  <td className="num font-semibold">{brl(totalPorSetor)}</td>
-                  <td className="num font-semibold">{brl(porSetor.reduce((s, a) => s + a.realizado, 0))}</td>
-                  <td className="num font-semibold">{brl(porSetor.reduce((s, a) => s + a.aPagar, 0))}</td>
-                </tr>
-              </tfoot>
-            </table>
-          </div>
-        )}
         {isTI && (
           <div className="cartao p-3 space-y-2">
             <h3 className="secao-titulo flex items-center gap-1.5"><Split className="ico-sm" aria-hidden="true" /> Rateio entre setores</h3>

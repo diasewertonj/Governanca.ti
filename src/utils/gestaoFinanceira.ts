@@ -357,6 +357,8 @@ export interface ComponenteFechamento {
 
 export interface FechamentoEstimado {
   realizado: number;
+  /** Gasto do ano = realizado + previsto lançado (o "Gasto em AAAA" da Visão financeira) */
+  gastoAno: number;
   /** Gastos já lançados que ainda são previstos (competência não terminou) */
   previstoLancado: number;
   /** Pedidos aprovados sem nota */
@@ -397,6 +399,7 @@ export function fechamentoEstimado(d: {
   const fechamento = c(realizado + falta);
   return {
     realizado,
+    gastoAno: c(realizado + previstoLancado),
     previstoLancado,
     comprometido,
     recorrenteQueFalta,
@@ -540,7 +543,16 @@ export interface Lancamento {
   mes: number; // 0–11, pela competência
   valor: number;
   /** De onde veio (rateio entre áreas e link para o item na tela) */
-  origem?: { fatura?: string; contrato?: string; licenca?: string; pedido?: string; ativo?: string };
+  origem?: {
+    fatura?: string;
+    contrato?: string;
+    licenca?: string;
+    pedido?: string;
+    ativo?: string;
+    /** Gasto adicional (multa/ajuste) da licença/contrato: conta à parte, rotulado */
+    adicional?: boolean;
+    motivoAdicional?: string;
+  };
 }
 
 /** Chave da linha do orçamento de gestão: natureza + categoria + área */
@@ -645,6 +657,7 @@ type FaturaLivro = {
   departamentoId?: string;
   categoriaDespesa?: CategoriaDespesa | null;
   origemGeracao?: string;
+  motivoAdicional?: string;
 };
 type OrigemLivro = {
   id: string;
@@ -741,7 +754,15 @@ export function lancamentosDoLivro(
       area: ar,
       mes: Number(f.competencia.slice(5, 7)) - 1,
       valor: c(valor),
-      origem: { fatura: f.id, contrato: f.contratoId, licenca: f.licencaId, pedido: f.pedidoId, ativo: f.ativoId },
+      origem: {
+        fatura: f.id,
+        contrato: f.contratoId,
+        licenca: f.licencaId,
+        pedido: f.pedidoId,
+        ativo: f.ativoId,
+        adicional: f.origemGeracao === 'adicional' || undefined,
+        motivoAdicional: f.origemGeracao === 'adicional' ? f.motivoAdicional : undefined,
+      },
     });
   });
 
@@ -835,8 +856,12 @@ export function csvLancamentos(lancs: Lancamento[], ano: number): { cabecalho: s
 export interface CustoSetor {
   /** Nome do setor; sem setor é sempre SEM_SETOR */
   setor: string;
-  /** Gasto do setor: realizado + a pagar (sem comprometido) */
+  /** Gasto do setor: realizado + a pagar (sem comprometido) = investimento + recorrente */
   valor: number;
+  /** Parte investimento (CAPEX: compra de equipamentos) do gasto */
+  investimento: number;
+  /** Parte recorrente/dia a dia (OPEX) do gasto — nunca somada ao investimento sem rótulo */
+  recorrente: number;
   realizado: number;
   aPagar: number;
   /** Pedidos aprovados sem nota do setor (à parte: não entra no valor) */
@@ -858,12 +883,16 @@ export function custoPorSetor(
   nomeDep: (id: string) => string
 ): CustoSetor[] {
   const m = new Map<string, CustoSetor>();
-  const somar = (setor: string, situacao: Situacao, v: number) => {
+  const somar = (setor: string, situacao: Situacao, natureza: Natureza, v: number) => {
     const chave = rotuloSetor(setor);
-    const x = m.get(chave) || { setor: chave, valor: 0, realizado: 0, aPagar: 0, comprometido: 0 };
+    const x = m.get(chave) || { setor: chave, valor: 0, investimento: 0, recorrente: 0, realizado: 0, aPagar: 0, comprometido: 0 };
     if (situacao === 'realizado') x.realizado = c(x.realizado + v);
     else if (situacao === 'a_pagar') x.aPagar = c(x.aPagar + v);
     else x.comprometido = c(x.comprometido + v);
+    if (situacao !== 'comprometido') {
+      if (natureza === 'capex') x.investimento = c(x.investimento + v);
+      else x.recorrente = c(x.recorrente + v);
+    }
     x.valor = c(x.realizado + x.aPagar);
     m.set(chave, x);
   };
@@ -876,9 +905,9 @@ export function custoPorSetor(
     partes.forEach((p) => {
       const v = c((l.valor * p.percentual) / 100);
       usado += v;
-      somar(nomeDep(p.departamentoId), l.situacao, v);
+      somar(nomeDep(p.departamentoId), l.situacao, l.natureza, v);
     });
-    if (l.valor - usado > 0.004) somar(l.area, l.situacao, c(l.valor - usado));
+    if (l.valor - usado > 0.004) somar(l.area, l.situacao, l.natureza, c(l.valor - usado));
   });
   return [...m.values()]
     .filter((x) => x.valor || x.comprometido)
@@ -899,4 +928,160 @@ export function imobilizadoPor(linhas: LinhaImobilizado[], chave: (l: LinhaImobi
   const m = new Map<string, LinhaImobilizado[]>();
   linhas.forEach((l) => m.set(chave(l), [...(m.get(chave(l)) || []), l]));
   return [...m.entries()].map(([k, ls]) => ({ chave: k, totais: totaisImobilizado(ls) }));
+}
+
+// -----------------------------------------------------------------------------
+// Despesas por mês: realizado × a pagar (previsto lançado) × comprometido
+// -----------------------------------------------------------------------------
+export interface LinhaMatrizDespesas {
+  chave: string;
+  nome: string;
+  tipo: CategoriaDespesa;
+  /** Gasto do mês (realizado + a pagar) — ou o comprometido, na lista dele */
+  meses: number[];
+  mesesRealizado: number[];
+  mesesAPagar: number[];
+  total: number;
+  lancamentos: Lancamento[];
+}
+
+export interface MatrizDespesas {
+  /** Matriz principal: gasto = realizado + a pagar (inclui pedido já faturado) */
+  gasto: LinhaMatrizDespesas[];
+  /** Pedidos aprovados sem nota: à parte, nunca somados ao gasto */
+  comprometido: LinhaMatrizDespesas[];
+  totais: { realizado: number; aPagar: number; gasto: number; comprometido: number };
+}
+
+/**
+ * A matriz de Despesas por mês numa conta só (decisão 5): realizado e
+ * previsto lançado (a pagar) separados mês a mês, comprometido em lista
+ * própria. `nomeDe` diz o nome da plataforma de cada lançamento.
+ */
+export function matrizDespesas(
+  lancamentos: Lancamento[],
+  nomeDe: (l: Lancamento) => string,
+  agrupar: 'plataforma' | 'tipo',
+  nomeTipo: (c: CategoriaDespesa) => string
+): MatrizDespesas {
+  const montar = (situacoes: Situacao[]): LinhaMatrizDespesas[] => {
+    const mapa = new Map<string, LinhaMatrizDespesas>();
+    for (const l of lancamentos) {
+      if (!situacoes.includes(l.situacao)) continue;
+      const nome = agrupar === 'tipo' ? nomeTipo(l.categoria) : nomeDe(l);
+      const chave = agrupar === 'tipo' ? l.categoria : `${l.categoria}|${nome}`;
+      const lin =
+        mapa.get(chave) ||
+        ({ chave, nome, tipo: l.categoria, meses: Array(12).fill(0), mesesRealizado: Array(12).fill(0), mesesAPagar: Array(12).fill(0), total: 0, lancamentos: [] } as LinhaMatrizDespesas);
+      lin.meses[l.mes] = c(lin.meses[l.mes] + l.valor);
+      if (l.situacao === 'realizado') lin.mesesRealizado[l.mes] = c(lin.mesesRealizado[l.mes] + l.valor);
+      if (l.situacao === 'a_pagar') lin.mesesAPagar[l.mes] = c(lin.mesesAPagar[l.mes] + l.valor);
+      lin.total = c(lin.total + l.valor);
+      lin.lancamentos.push(l);
+      mapa.set(chave, lin);
+    }
+    return [...mapa.values()].sort((a, b) => b.total - a.total);
+  };
+  const soma = (s: Situacao) => c(lancamentos.filter((l) => l.situacao === s).reduce((t, l) => t + l.valor, 0));
+  const realizado = soma('realizado');
+  const aPagar = soma('a_pagar');
+  return {
+    gasto: montar(['realizado', 'a_pagar']),
+    comprometido: montar(['comprometido']),
+    totais: { realizado, aPagar, gasto: c(realizado + aPagar), comprometido: soma('comprometido') },
+  };
+}
+
+// -----------------------------------------------------------------------------
+// Custo por setor pelo uso (estimativa), investimento separado do recorrente
+// -----------------------------------------------------------------------------
+export interface LinhaSetorUso {
+  /** ID do setor; '' = Sem setor */
+  area: string;
+  areaNome: string;
+  /** Compra de equipamentos no ano (CAPEX realizado + a pagar) */
+  investimento: number;
+  /** Dia a dia/recorrente no ano (OPEX realizado + a pagar) */
+  recorrente: number;
+  /** Parte do recorrente rateada pelo uso de licenças (quem tem o assento) */
+  peloUso: number;
+  /** investimento + recorrente (soma rotulada, nunca coluna misturada) */
+  despesas: number;
+  /** Pessoas ativas cadastradas do setor (base recebida já filtrada) */
+  pessoas: number;
+  recorrentePorPessoa?: number;
+  /** Valor de compra dos equipamentos em uso com o setor (estoque, não fluxo do ano) */
+  equipamentos: number;
+}
+
+/**
+ * Estimativa pelo uso (decisão 4): licença/contrato que paga licença vai
+ * para o setor de quem tem o assento; o resto, para o setor do lançamento.
+ * Investimento (compra de equipamento) e recorrente rateado são colunas
+ * separadas — ex.: T.I. com R$ 58 mil de equipamentos e R$ 22/mês rateado
+ * não viram um número só sem rótulo. Comprometido fica fora (à parte).
+ */
+export function custoPorSetorPeloUso(
+  lancamentos: Lancamento[],
+  d: {
+    /** Base ativa cadastrada (sem desligados), já filtrada por quem chama */
+    pessoas: { id: string; setorId?: string }[];
+    licencas: { id: string; colaboradoresIds?: string[] }[];
+    contratos: { id: string; itens?: { licencaId?: string }[] }[];
+    departamentos?: { id: string; nome: string }[];
+    equipamentos?: { setorId?: string; valor: number }[];
+  }
+): LinhaSetorUso[] {
+  const pessoas = new Map(d.pessoas.map((p) => [p.id, p]));
+  const licencas = new Map(d.licencas.map((l) => [l.id, l]));
+  const contratos = new Map(d.contratos.map((x) => [x.id, x]));
+  const nomePorId = new Map((d.departamentos || []).map((x) => [x.id, x.nome]));
+  const idPorNome = new Map((d.departamentos || []).map((x) => [x.nome.trim().toLowerCase(), x.id]));
+  const setorDoLancamento = (area: string) => {
+    const texto = (area || '').trim();
+    return texto ? idPorNome.get(texto.toLowerCase()) || texto : '';
+  };
+  const usuarios = (l: Lancamento): string[] => {
+    if (l.origem?.licenca) return licencas.get(l.origem.licenca)?.colaboradoresIds || [];
+    const ct = l.origem?.contrato ? contratos.get(l.origem.contrato) : undefined;
+    if (!ct) return [];
+    return [...new Set((ct.itens || []).flatMap((i) => (i.licencaId ? licencas.get(i.licencaId)?.colaboradoresIds || [] : [])))];
+  };
+  const m = new Map<string, Omit<LinhaSetorUso, 'areaNome' | 'despesas' | 'recorrentePorPessoa'>>();
+  const linha = (area: string) => {
+    if (!m.has(area)) m.set(area, { area, investimento: 0, recorrente: 0, peloUso: 0, pessoas: 0, equipamentos: 0 });
+    return m.get(area)!;
+  };
+  const somar = (area: string, l: Lancamento, valor: number, peloUso: boolean) => {
+    const x = linha(area);
+    if (l.natureza === 'capex') x.investimento += valor;
+    else x.recorrente += valor;
+    if (peloUso) x.peloUso += valor;
+  };
+  lancamentos
+    .filter((l) => l.situacao !== 'comprometido')
+    .forEach((l) => {
+      const us = usuarios(l);
+      if (!us.length) {
+        somar(setorDoLancamento(l.area), l, l.valor, false);
+        return;
+      }
+      const parte = l.valor / us.length;
+      us.forEach((id) => somar(pessoas.get(id)?.setorId || '', l, parte, true));
+    });
+  d.pessoas.forEach((p) => (linha(p.setorId || '').pessoas += 1));
+  (d.equipamentos || []).forEach((e) => (linha(e.setorId || '').equipamentos += e.valor || 0));
+  return [...m.values()]
+    .map((x) => ({
+      ...x,
+      areaNome: x.area ? nomePorId.get(x.area) || x.area : SEM_SETOR,
+      investimento: c(x.investimento),
+      recorrente: c(x.recorrente),
+      peloUso: c(x.peloUso),
+      despesas: c(x.investimento + x.recorrente),
+      equipamentos: c(x.equipamentos),
+      recorrentePorPessoa: x.pessoas ? c(x.recorrente / x.pessoas) : undefined,
+    }))
+    .filter((x) => x.despesas || x.pessoas || x.equipamentos)
+    .sort((a, b) => b.despesas - a.despesas);
 }

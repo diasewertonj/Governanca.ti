@@ -30,7 +30,11 @@ export function useOrigemDoLancamento() {
     }
     if (o.licenca) {
       const s = licenses.find((x) => x.id === o.licenca);
-      return s ? { texto: s.nome, ficha: { tipo: 'software', id: s.id } } : { texto: 'Software' };
+      const nome = s?.nome || 'Software';
+      return {
+        texto: o.adicional ? `${nome} (adicional${o.motivoAdicional ? `: ${o.motivoAdicional}` : ''})` : nome,
+        ficha: s ? { tipo: 'software', id: s.id } : undefined,
+      };
     }
     if (o.pedido) {
       const p = pedidos.find((x) => x.id === o.pedido);

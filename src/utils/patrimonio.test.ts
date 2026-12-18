@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { depreciacao, erroDuplicadoAtivo, proximaTag, proximasTagsDoTipo, tagsPeloPadrao } from './patrimonio.ts';
+import { depreciacao, erroDuplicadoAtivo, proximaTag, proximasTagsDoTipo, somarValorAtual, tagsPeloPadrao, valorAtualDepreciado } from './patrimonio.ts';
 
 describe('patrimônio sugerido conforme o tipo (achado 12)', () => {
   const por_tipo = [
@@ -58,5 +58,25 @@ describe('padrão único de patrimônio (16/12)', () => {
     expect(tagsPeloPadrao([{ tag: 'T.I0003' }, { tag: 'T.I0004' }], { prefixo: 'T.I', digitos: 4 }, 'Mouse', 2)).toEqual(['T.I-0005', 'T.I-0006']);
     expect(tagsPeloPadrao([{ tag: 'T.I-0005' }], { prefixo: 'T.I', digitos: 4 }, 'Mouse', 1)).toEqual(['T.I-0006']);
     expect(tagsPeloPadrao([{ tag: 'PAT-0009' }], { prefixo: 'PAT-', digitos: 4 }, 'Notebook', 1)).toEqual(['PAT-0010']);
+  });
+});
+
+describe('valor atual depreciado (Lote 1 · Frente C)', () => {
+  const comDados = depreciacao({ fiscal: { valorCompra: 6000, dataAquisicao: '2025-01-01' } as never, categoria: 'hardware' }, undefined, '2026-01-01');
+  const semData = depreciacao({ fiscal: { valorCompra: 6000 } as never, categoria: 'hardware' }, undefined, '2026-01-01');
+  const semValor = depreciacao({ fiscal: { dataAquisicao: '2025-01-01' } as never, categoria: 'hardware' }, undefined, '2026-01-01');
+  const naoDeprecia = depreciacao({ fiscal: { valorCompra: 6000, dataAquisicao: '2025-01-01' } as never, grupoDepreciacao: 'nao_deprecia' }, undefined, '2026-01-01');
+
+  it('linear pela vida útil definida (computadores: 5 anos) e "—" sem dado, nunca o custo repetido', () => {
+    expect(comDados.anos).toBe(5);
+    expect(valorAtualDepreciado(comDados)).toBe(4800); // 12 de 60 meses
+    expect(semData.semDados).toBe(true);
+    expect(valorAtualDepreciado(semData)).toBeNull();
+    expect(valorAtualDepreciado(semValor)).toBeNull();
+    expect(valorAtualDepreciado(naoDeprecia)).toBe(6000);
+  });
+
+  it('soma exclui os sem dado e conta quantos ficaram fora', () => {
+    expect(somarValorAtual([comDados, semData, semValor, naoDeprecia])).toEqual({ total: 10800, semDados: 2 });
   });
 });

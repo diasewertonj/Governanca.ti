@@ -10,6 +10,7 @@ import { useRegistrarPendencias } from '../../hooks/usePendencias.ts';
 import { confirmar } from '../ui/dialogo.tsx';
 import { Numero } from '../gestao/pecas.tsx';
 import { COR_ASSUNTO, TituloSecao } from '../ui/CartaoInfo.tsx';
+import { pessoaDaBase } from '../../utils/pessoas.ts';
 
 export const SetoresSettings: React.FC = () => {
   const { departments, employees, addDepartment, updateDepartment, deleteDepartment, currentRole } = useApp();
@@ -67,7 +68,8 @@ export const SetoresSettings: React.FC = () => {
     avisar('Situação dos setores salva.');
   };
 
-  const semSetor = employees.filter((e) => e.status !== 'desligado' && !e.setorId).length;
+  // Lote 1: contadores na base oficial (desligada é histórico e não entra na soma dos setores)
+  const semSetor = employees.filter((e) => pessoaDaBase(e) && !e.setorId).length;
 
   return (
     <div className="space-y-4">
@@ -144,7 +146,9 @@ export const SetoresSettings: React.FC = () => {
           </thead>
           <tbody>
             {departments.map((dep) => {
-              const vinculados = employees.filter((e) => e.setorId === dep.id).length;
+              // Número exibido: base oficial. Excluir olha todos os vínculos, inclusive histórico.
+              const vinculados = employees.filter((e) => e.setorId === dep.id && pessoaDaBase(e)).length;
+              const vinculosTotais = employees.filter((e) => e.setorId === dep.id).length;
               const ativoExibido = pendentes[dep.id] ?? dep.ativo;
               return (
                 <tr key={dep.id}>
@@ -170,9 +174,9 @@ export const SetoresSettings: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => void excluir(dep.id)}
-                          title={vinculados > 0 ? 'Tem pessoas vinculadas: inative em vez de excluir' : 'Excluir setor'}
+                          title={vinculosTotais > 0 ? 'Tem pessoas vinculadas: inative em vez de excluir' : 'Excluir setor'}
                           aria-label={`Excluir setor ${dep.nome}`}
-                          className={`btn-icone btn-icone-perigo ${vinculados > 0 ? 'opacity-40' : ''}`}
+                          className={`btn-icone btn-icone-perigo ${vinculosTotais > 0 ? 'opacity-40' : ''}`}
                         >
                           <Trash2 />
                         </button>

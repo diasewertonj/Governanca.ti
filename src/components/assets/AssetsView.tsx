@@ -46,7 +46,7 @@ type Categoria = 'todos' | CategoriaEquipamento | 'acessorios_tab';
 const ABAS_HARDWARE: { id: Categoria; rotulo: string }[] = [
   { id: 'todos', rotulo: 'Todos' },
   ...CATEGORIAS_ATIVO.map((c) => ({ id: c.id, rotulo: c.curto })),
-  { id: 'acessorios_tab', rotulo: 'Acessórios' },
+  { id: 'acessorios_tab', rotulo: 'Acessórios em estoque' },
 ];
 const infoAba = (id: Categoria) => CATEGORIAS_ATIVO.find((c) => c.id === id);
 
@@ -89,7 +89,7 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo
   const [visao, setVisao] = useState<Visao>('lista');
   // Clique no título de um cartão: a lista mostra só aquele setor, pessoa ou local
   const [grupoSel, setGrupoSel] = useState<{ visao: Visao; chave: string; titulo: string } | null>(null);
-  const { unidades } = useRecursos();
+  const { unidades, estoque } = useRecursos();
   const [garantiaFilter, setGarantiaFilter] = useState<string>('todas');
   const [searchTerm, setSearchTerm] = useState('');
   const [showNewAssetModal, setShowNewAssetModal] = useState(false);
@@ -131,6 +131,8 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo
 
   // Filtro de ativos
   const filteredAssets = assets.filter((asset) => {
+    // Software não é equipamento: fora da lista e da contagem (a mesma base do Imobilizado/inventário)
+    if (!softwares && normalizarCategoria(asset.categoria) === 'software') return false;
     const matchesCategory = categoryFilter === 'todos' || normalizarCategoria(asset.categoria) === categoryFilter;
     const matchesVinculo = vinculoFilter === 'todos' || (vinculoFilter === 'uso_geral') === Boolean(asset.usoGeral);
     const matchesGrupo = !grupoSel || grupoDaVisao(grupoSel.visao, asset).chave === grupoSel.chave;
@@ -168,17 +170,22 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo
   const getCustodian = (colabId?: string) => employees.find((e) => e.id === colabId);
 
   // 07/12: números da aba (sem os baixados), grupos por local e contador de cada categoria
-  const vigentes = assets.filter((a) => a.status !== 'descartado');
+  const vigentes = assets.filter((a) => a.status !== 'descartado' && normalizarCategoria(a.categoria) !== 'software');
   const vigentesDaAba = vigentes.filter((a) => normalizarCategoria(a.categoria) === categoryFilter);
   const grupos = visao === 'lista' ? [] : agruparAtivos(filteredAssets, (a) => grupoDaVisao(visao, a));
   const vigentesNum = categoryFilter === 'todos' ? vigentes : vigentesDaAba;
-  // Totais dos cartões pela contagem única (vigentes: sem baixados, sem software)
-  const contagem = contagemEquipamentos(vigentesNum);
-  const contagemAba = contagemEquipamentos(vigentesDaAba);
+  // Totais dos cartões pela contagem única, sobre a base completa da aba (sem software,
+  // com baixados): é a mesma conta do Imobilizado e do inventário — antes a lista passava
+  // só os vigentes e baixados/total histórico zeravam aqui.
+  const baseContagem = assets.filter((a) => normalizarCategoria(a.categoria) !== 'software' && (categoryFilter === 'todos' || categoryFilter === 'acessorios_tab' || normalizarCategoria(a.categoria) === categoryFilter));
+  const contagem = contagemEquipamentos(baseContagem);
+  const contagemAba = contagemEquipamentos(assets.filter((a) => normalizarCategoria(a.categoria) === categoryFilter));
   const garantiaVencendo = vigentesNum.filter((a) => garantiaEfetiva(a, contratos).status === 'expirando').length;
-  const abasHardware = ABAS_HARDWARE.map((a) =>
-    infoAba(a.id) ? { ...a, contador: vigentes.filter((x) => normalizarCategoria(x.categoria) === a.id).length } : a
-  );
+  const abasHardware = ABAS_HARDWARE.map((a) => {
+    if (a.id === 'todos') return { ...a, contador: contagemEquipamentos(assets.filter((x) => normalizarCategoria(x.categoria) !== 'software')).vigentes };
+    if (a.id === 'acessorios_tab') return { ...a, contador: estoque.filter((i) => i.ativo).length };
+    return { ...a, contador: vigentes.filter((x) => normalizarCategoria(x.categoria) === a.id).length };
+  });
 
   const novaLicenca = () => {
     setSoftwareToEdit(null);
@@ -343,7 +350,7 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo
           ) : (
             <>
               <span>
-                <span className="num font-semibold text-slate-900">{totEquip.qtd}</span> {totEquip.qtd === 1 ? 'equipamento' : 'equipamentos'}
+                <span className="num font-semibold text-slate-900">{totEquip.qtd}</span> {totEquip.qtd === 1 ? 'equipamento na lista (com os filtros)' : 'equipamentos na lista (com os filtros)'}
               </span>
               <span>
                 Custo de compra <span className="num font-semibold text-slate-900">{formatCurrency(totEquip.custo)}</span>
@@ -351,7 +358,7 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo
               <span>
                 Valor atual (depreciado) <span className="num font-semibold text-slate-900">{formatCurrency(totEquip.atual)}</span>
               </span>
-              {totEquip.semValor > 0 && <span className="text-amber-800">{totEquip.semValor} sem valor de compra</span>}
+              {totEquip.semDados > 0 && <span className="text-amber-800">{totEquip.semDados} sem valor ou data de compra, fora do valor atual</span>}
             </>
           )}
         </p>
@@ -365,7 +372,7 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo
             valor={String(contagem.vigentes)}
             icone={Laptop}
             cor={COR_ASSUNTO.equipamento}
-            detalhe={abaCat?.exemplos || 'Sem baixados e sem software'}
+            detalhe={`${contagem.baixados} baixados · ${contagem.cadastrados} no total histórico`}
             onAbrir={() => { setStatusFilter('ativos'); setGarantiaFilter('todas'); setSearchTerm(''); setVinculoFilter('todos'); setGrupoSel(null); }}
           />
           <Numero
@@ -389,7 +396,7 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo
             valor={String(garantiaVencendo)}
             icone={ShieldAlert}
             tom={garantiaVencendo > 0 ? 'atencao' : undefined}
-            detalhe="Nos próximos 30 dias"
+            detalhe="Vencendo em até 30 dias"
             onAbrir={() => { setGarantiaFilter('expirando'); setStatusFilter('ativos'); setVisao('lista'); }}
           />
         </div>
@@ -403,7 +410,7 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo
             valor={String(contagemAba.vigentes)}
             icone={Building2}
             cor={COR_ASSUNTO.equipamento}
-            detalhe={abaCat.exemplos}
+            detalhe={`${abaCat.exemplos} · ${contagemAba.baixados} baixados · ${contagemAba.cadastrados} no total histórico`}
             onAbrir={() => { setStatusFilter('ativos'); setSearchTerm(''); setVinculoFilter('todos'); }}
           />
           <Numero

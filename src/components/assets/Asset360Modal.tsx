@@ -448,7 +448,7 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
               {warranty.fim || asset.fiscal?.dataGarantia ? formatDate(warranty.fim || asset.fiscal?.dataGarantia) : 'Sem garantia informada'}
               <span className="block texto-aux font-normal">{textoGarantia}</span>
             </CartaoInfo>
-            {isTI && <CartaoInfo rotulo="Valor de compra">{formatCurrency(asset.fiscal?.valorCompra || 0)}</CartaoInfo>}
+            {isTI && <CartaoInfo rotulo="Valor de compra">{asset.fiscal?.valorCompra ? formatCurrency(asset.fiscal.valorCompra) : '—'}</CartaoInfo>}
           </GradeInfo>
 
           {/* 14/12: monitoramento (MeshCentral) — só a T.I. e só se o equipamento tiver agente */}
@@ -696,12 +696,7 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
           <section className="cartao space-y-3 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="secao-titulo">{usoGeral ? 'Onde fica' : 'Com quem está'}</h3>
-              {isTI && !descartado && !showTransferModal && !usoGeral && (
-                <button type="button" onClick={() => setShowTransferModal(true)} className="btn btn-sm btn-secundario">
-                  <ArrowRightLeft />
-                  Transferir custódia
-                </button>
-              )}
+              {/* Transferir custódia fica só no topo da ficha (sem repetir aqui) */}
             </div>
             {termoPendente && (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900">

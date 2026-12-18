@@ -61,11 +61,14 @@ export const equipamentoVigente = (a: Pick<Asset, 'status'> & Partial<Pick<Asset
 export function contagemEquipamentos(
   ativos: (Pick<Asset, 'status'> & Partial<Pick<Asset, 'categoria' | 'usoGeral' | 'custodianteId' | 'fiscal'>>)[]
 ): ContagemEquipamentos {
-  const vigentes = ativos.filter(equipamentoVigente);
+  // Software não é equipamento (decisão 6): fora de TODOS os recortes,
+  // inclusive cadastrados/baixados — quem chama não precisa pré-filtrar.
+  const equipamentos = ativos.filter((a) => a.categoria !== 'software');
+  const vigentes = equipamentos.filter(equipamentoVigente);
   return {
-    cadastrados: ativos.length,
+    cadastrados: equipamentos.length,
     vigentes: vigentes.length,
-    baixados: ativos.filter((a) => a.status === 'descartado').length,
+    baixados: equipamentos.filter((a) => a.status === 'descartado').length,
     emUso: vigentes.filter((a) => a.status === 'em_uso').length,
     disponiveis: vigentes.filter((a) => a.status === 'disponivel').length,
     emManutencao: vigentes.filter((a) => a.status === 'manutencao').length,

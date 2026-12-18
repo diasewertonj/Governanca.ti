@@ -13,6 +13,8 @@ import { Vazio } from '../ui/Tela.tsx';
 import { JanelaSilenciar } from './JanelaSilenciar.tsx';
 import { comAba, pedirNavegacao } from '../../utils/navegacao.ts';
 import {
+  alertasVisiveis,
+  dispositivosAtivos,
   numerosPainel,
   ordenarAlertas,
   ROTULO_GRAVIDADE,
@@ -65,7 +67,7 @@ export const AlertasMonitor: React.FC = () => {
   const localDe = (a: AlertaMonitor) => a.localId || dispositivo(a.dispositivoId)?.localId || ativoDe(a)?.localId;
   const nomeLocal = (id?: string) => locais.find((l) => l.id === id)?.nome;
 
-  const alertas = useMemo(() => painel?.alertas ?? [], [painel]);
+  const alertas = useMemo(() => (painel ? alertasVisiveis(painel.alertas, painel.dispositivos) : []), [painel]);
   const filtrar = (lista: AlertaMonitor[]) =>
     ordenarAlertas(lista.filter((a) => (gravidade === 'todas' || a.gravidade === gravidade) && (local === 'todos' || localDe(a) === local)));
   const abertos = filtrar(alertas.filter((a) => a.status === 'aberto' && a.gravidade !== 'info'));
@@ -180,7 +182,7 @@ export const AlertasMonitor: React.FC = () => {
       </details>
     );
 
-  const semAgente = painel.dispositivos.length === 0;
+  const semAgente = dispositivosAtivos(painel.dispositivos).length === 0;
 
   return (
     <div className="space-y-4">

@@ -129,3 +129,23 @@ describe('Menu do Imobilizado e da contabilidade', () => {
     expect(vistaPermitida('compras', 'imobilizado')).toBe('imobilizado');
   });
 });
+
+describe('Relatório contábil sem dado de depreciação (Lote 1 · Frente C)', () => {
+  it('bem com valor mas sem data entra na quantidade, fora do valor contábil; baixa sem dado não inventa ganho/perda', () => {
+    const bens = bensDoImobilizado([
+      item({ id: 's1', tag: 'IMB-1001', valorUnitario: 1200 }), // sem dataCompra
+      item({ id: 's2', tag: 'IMB-1002', valorUnitario: 1200, dataCompra: '2025-03-01' }),
+      item({ id: 's3', tag: 'IMB-1003', valorUnitario: 1200, situacao: 'baixado', baixa: { data: '2026-03-10', motivo: 'obsoleto', destino: 'venda', valorVenda: 100 } }),
+    ]);
+    const r = relatorioContabil(bens, '2026-03-01', '2026-03-31');
+    const moveis = r.resumo.find((g) => g.grupo === 'Móveis e utensílios');
+    expect(moveis?.quantidade).toBe(2);
+    expect(moveis?.valorCompra).toBe(2400);
+    expect(moveis?.valorContabil).toBe(1080); // só o com data: 1200 − 12 meses de 120
+    const baixa = r.movimento.find((m) => m.tipo === 'Baixa');
+    expect(baixa?.valorContabil).toBeUndefined();
+    expect(baixa?.ganhoPerda).toBeUndefined();
+    expect(r.pendencias.map((x) => x.tag)).toContain('IMB-1001');
+    expect(bensDeTi([{ id: 'sw', tag: 'SW-1', nome: 'Licença', categoria: 'software', status: 'em_uso', fiscal: { numeroNF: '', chaveAcesso44: '', valorCompra: 100, fornecedor: '', dataAquisicao: '2025-01-01', dataGarantia: '' }, baixas: [], notas: [] }])).toEqual([]);
+  });
+});

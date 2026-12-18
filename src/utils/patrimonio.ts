@@ -240,6 +240,26 @@ export function depreciacao(a: AtivoDepreciavel, vida?: VidaUtil, ate: Date | st
   };
 }
 
+/**
+ * Valor atual para mostrar/somar (Lote 1 · Frente C): sem valor ou sem data de
+ * compra (semDados) não há depreciação calculável — devolve null para a tela
+ * mostrar "—" e a soma excluir o item, em vez de repetir o custo de compra
+ * como se fosse valor atual. Quem não deprecia (anos = 0) mantém o valor.
+ */
+export const valorAtualDepreciado = (d: Depreciacao): number | null => (d.semDados ? null : d.valorAtual);
+
+/** Soma do valor atual de vários bens: os semDados ficam fora e são contados à parte */
+export function somarValorAtual(deps: Iterable<Depreciacao>): { total: number; semDados: number } {
+  let total = 0;
+  let semDados = 0;
+  for (const d of deps) {
+    const v = valorAtualDepreciado(d);
+    if (v === null) semDados++;
+    else total += v;
+  }
+  return { total: centavos(total), semDados };
+}
+
 /** Ativo a partir do que o leitor devolveu: link da etiqueta (…#asset/<id>), id ou patrimônio */
 export function ativoDoCodigo(codigo: string, ativos: Pick<Asset, 'id' | 'tag' | 'serialNumber'>[]): Pick<Asset, 'id' | 'tag' | 'serialNumber'> | undefined {
   const texto = codigo.trim();

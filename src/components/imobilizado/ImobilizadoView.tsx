@@ -28,7 +28,7 @@ import {
   semNf,
 } from '../../utils/imobilizado.ts';
 import { ROTULO_DESTINO_BAIXA, ROTULO_MOTIVO_BAIXA } from '../../utils/cicloVida.ts';
-import { exemploTag, type RegraTag } from '../../utils/patrimonio.ts';
+import { exemploTag, somarValorAtual, type RegraTag } from '../../utils/patrimonio.ts';
 import { baixarExcel, brl, paraExcelAbas } from '../../utils/financeiro.ts';
 import { formatDate, isoLocal } from '../../utils/formatters.ts';
 import { CabecalhoTela, Busca, Vazio, Carregando } from '../ui/Tela.tsx';
@@ -93,7 +93,8 @@ export const ImobilizadoView: React.FC = () => {
   }, [ativos, locais]);
 
   const valorCompra = ativos.reduce((s, i) => s + (Number(i.valorUnitario) || 0), 0);
-  const valorContabil = ativos.reduce((s, i) => s + contabil(i), 0);
+  // Valor contábil: quem não tem valor/data de compra fica fora da soma (contado à parte)
+  const { total: valorContabil, semDados: nSemDados } = somarValorAtual(ativos.map((i) => depreciacaoImobilizado(i)));
   const nSemNf = ativos.filter(semNf).length;
   const nRuim = ativos.filter((i) => i.estado === 'ruim').length;
   const nBaixados = todos.length - ativos.length;
@@ -105,7 +106,7 @@ export const ImobilizadoView: React.FC = () => {
       return [
         i.tag, i.descricao, ROTULO_TIPO_IMOBILIZADO[i.tipo], i.fabricante, nomeLocal(i.localId), nomeSetor(i.setorId), ROTULO_ESTADO[i.estado], ROTULO_SITUACAO_IMOBILIZADO[i.situacao],
         semNf(i) ? 'Sem NF' : i.valorUnitario, i.dataCompra ? formatDate(i.dataCompra) : '', i.fornecedorNome, i.numeroNf, i.chaveAcesso, i.garantiaAte ? formatDate(i.garantiaAte) : '',
-        i.vidaUtilAnos, semNf(i) ? '' : d.acumulada, semNf(i) ? '' : d.valorAtual,
+        i.vidaUtilAnos, d.semDados ? '' : d.acumulada, d.semDados ? '' : d.valorAtual,
         i.baixa ? formatDate(i.baixa.data) : '', i.baixa ? ROTULO_MOTIVO_BAIXA[i.baixa.motivo] : '', i.baixa ? ROTULO_DESTINO_BAIXA[i.baixa.destino] : '', i.baixa?.valorVenda, i.observacao,
       ];
     });
@@ -142,9 +143,9 @@ export const ImobilizadoView: React.FC = () => {
       {erro && <p role="alert" className="selo-problema rounded-lg border p-3 text-sm">{erro}</p>}
 
       <div className="grade-numeros">
-        <Numero rotulo="Itens" icone={Armchair} valor={String(ativos.length)} detalhe={`${ativos.filter((i) => i.situacao === 'em_uso').length} em uso · ${ativos.filter((i) => i.situacao === 'guardado').length} guardados`} onAbrir={() => setFiltro({ tipo: 'todos' })} />
-        <Numero rotulo="Valor de compra" valor={brl(valorCompra)} detalhe={nSemNf ? `${nSemNf} sem nota fiscal fora da soma` : 'todos com nota fiscal'} />
-        <Numero rotulo="Valor contábil" valor={brl(valorContabil)} detalhe="hoje, depreciação linear mensal" />
+        <Numero rotulo="Itens vigentes (sem baixados)" icone={Armchair} valor={String(ativos.length)} detalhe={`${ativos.filter((i) => i.situacao === 'em_uso').length} em uso · ${ativos.filter((i) => i.situacao === 'guardado').length} guardados · ${nBaixados} baixados · ${todos.length} no total histórico`} onAbrir={() => setFiltro({ tipo: 'todos' })} />
+        <Numero rotulo="Valor de compra (vigentes)" valor={brl(valorCompra)} detalhe={nSemNf ? `${nSemNf} sem nota fiscal fora da soma` : 'todos com nota fiscal'} />
+        <Numero rotulo="Valor contábil (vigentes)" valor={brl(valorContabil)} detalhe={nSemDados ? `hoje, depreciação linear mensal · ${nSemDados} sem valor/data fora da soma` : 'hoje, depreciação linear mensal'} />
       </div>
 
       {itens === null ? (
@@ -153,7 +154,7 @@ export const ImobilizadoView: React.FC = () => {
         <div className="grid items-start gap-3 lg:grid-cols-[15rem_1fr]">
           <nav aria-label="Filtrar o imobilizado" className="cartao space-y-3 p-2">
             <ItemLado ativo={igual({ tipo: 'todos' })} onClick={() => setFiltro({ tipo: 'todos' })} n={ativos.length}>
-              Todos
+              Vigentes (sem baixados)
             </ItemLado>
             <div>
               <p className="texto-aux px-2 pb-1 font-semibold uppercase tracking-wide">Locais</p>
@@ -248,7 +249,7 @@ export const ImobilizadoView: React.FC = () => {
                         </td>
                         <td data-label="Local">{nomeLocal(i.localId) || '—'}</td>
                         <td data-label="Valor contábil" className="num">
-                          {semNf(i) ? <span className="selo selo-atencao">sem NF</span> : brl(contabil(i))}
+                          {semNf(i) ? <span className="selo selo-atencao">sem NF</span> : depreciacaoImobilizado(i).semDados ? '—' : brl(contabil(i))}
                         </td>
                       </tr>
                     ))}
@@ -590,8 +591,8 @@ const FormImobilizado: React.FC<{
                   <>Informe a data da compra para calcular a depreciação.</>
                 ) : (
                   <>
-                    <strong>{conta.anos} anos</strong> · {brl(conta.mensal)}/mês ({conta.pctAno.toLocaleString('pt-BR')}% ao ano) · hoje <strong>{brl(conta.valorHoje)}</strong>
-                    {qtd > 1 && <span className="texto-aux"> · por item; {qtd} itens = {brl(conta.valorHoje * qtd)}</span>}
+                    <strong>{conta.anos} anos</strong> · {brl(conta.mensal)}/mês ({conta.pctAno.toLocaleString('pt-BR')}% ao ano) · hoje <strong>{brl(conta.valorHoje ?? 0)}</strong>
+                    {qtd > 1 && <span className="texto-aux"> · por item; {qtd} itens = {brl((conta.valorHoje ?? 0) * qtd)}</span>}
                   </>
                 )
               ) : (

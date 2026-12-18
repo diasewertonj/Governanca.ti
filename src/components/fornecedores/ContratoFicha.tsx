@@ -6,7 +6,7 @@ import type { Contrato, LinhaTelefonica, TipoAnexoContrato } from '../../types/i
 import { useRegistrarPendencias } from '../../hooks/usePendencias.ts';
 import { validarArquivo } from '../../services/supabaseDb.ts';
 import { formatCurrency, formatDate, isoLocal } from '../../utils/formatters.ts';
-import { ROTULO_PERIODICIDADE, ROTULO_TIPO_CONTRATO, nomeContrato, resumoItens, situacaoContrato } from '../../utils/contratos.ts';
+import { ROTULO_PERIODICIDADE, ROTULO_TIPO_CONTRATO, contratoComMesmoNumero, nomeContrato, resumoItens, situacaoContrato } from '../../utils/contratos.ts';
 import { rotuloSituacao } from '../../utils/usoGeral.ts';
 import {
   CAMPOS_DETALHES,
@@ -191,6 +191,12 @@ export const ContratoFicha: React.FC<{ contratoId: string; onClose: () => void }
     if (!renovacao || renovando) return;
     if (!renovacao.inicio) return setErroRenovacao('Informe o novo início.');
     if (renovacao.fim && renovacao.fim < renovacao.inicio) return setErroRenovacao('O novo fim é anterior ao novo início.');
+    // Lote 1 (decisão 8): a renovação tem número novo (vinculada ao anterior pelo
+    // renovado_de); vazio não mantém mais o número atual, que duplicava o código.
+    if (contrato.numero && !renovacao.numero.trim())
+      return setErroRenovacao(`Informe o número novo do contrato renovado (o atual, ${contrato.numero}, fica no contrato anterior).`);
+    const mesmoNumero = contratoComMesmoNumero(renovacao.numero, contratos);
+    if (mesmoNumero) return setErroRenovacao(`Já existe o contrato ${nomeContrato(mesmoNumero)} com esse número nesta empresa. Use outro número.`);
     const valor = renovacao.valor ?? 0;
     if (!Number.isFinite(valor) || valor < 0) return setErroRenovacao('O valor não pode ser negativo.');
     setRenovando(true);
@@ -763,16 +769,20 @@ export const ContratoFicha: React.FC<{ contratoId: string; onClose: () => void }
               </div>
               <div>
                 <label htmlFor="ren-num" className={CLASSE_ROTULO}>
-                  Número novo
+                  Número novo{contrato.numero ? ' *' : ''}
                 </label>
                 <input
                   id="ren-num"
                   value={renovacao.numero}
                   onChange={(e) => setRenovacao({ ...renovacao, numero: e.target.value })}
-                  placeholder={contrato.numero || ''}
+                  placeholder="Ex.: CT-2027-0001"
                   className={`${CLASSE_CAMPO} font-mono`}
                 />
-                <p className="ajuda">Vazio: mantém o número atual.</p>
+                <p className="ajuda">
+                  {contrato.numero
+                    ? `Diferente do atual (${contrato.numero}), que fica no contrato anterior. O novo fica vinculado a ele.`
+                    : 'Opcional. Se informar, precisa ser único na empresa.'}
+                </p>
               </div>
             </div>
             {erroRenovacao && (

@@ -207,3 +207,46 @@ describe('uso de memória e CPU', () => {
     expect(REGRAS_PADRAO.memAbrePct).toBeGreaterThan(REGRAS_PADRAO.memFechaPct);
   });
 });
+
+describe('registro órfão arquivado (decisão 10)', () => {
+  const agora = Date.parse('2026-12-18T12:00:00Z');
+  const disp = (id: string, extra: Partial<import('./monitoramento.ts').DispositivoMonitor> = {}) => ({
+    id,
+    nodeId: `node//${id}`,
+    nome: id,
+    vigilancia: 'pessoal' as const,
+    vigilanciaManual: false,
+    online: true,
+    ...extra,
+  });
+  // Mesma máquina 2×: a viva com ficha e a órfã offline sem ficha, arquivada
+  const viva = disp('viva', { ativoId: 'a1' });
+  const orfa = disp('orfa', { online: false, ultimoContato: '2026-11-01T12:00:00Z', arquivadoEm: '2026-12-18T11:00:00Z' });
+  const alertas = [
+    { ...alerta('sem-ficha-orfa', 'info', '2026-12-01T12:00:00Z'), tipo: 'sem_ficha' as const, dispositivoId: 'orfa' },
+    { ...alerta('offline-orfa', 'atencao', '2026-12-01T12:00:00Z'), dispositivoId: 'orfa' },
+    { ...alerta('disco-viva', 'atencao', '2026-12-17T12:00:00Z'), tipo: 'disco' as const, dispositivoId: 'viva' },
+  ];
+
+  it('contadores só contam máquinas ativas (online/total, sem ficha, sem contato, por local)', async () => {
+    const { alertasAbertos, alertasVisiveis, dispositivosArquivados, dispositivosAtivos, podeArquivar, soCurto } = await import('./monitoramento.ts');
+    const p = { dispositivos: [viva, orfa], alertas, config: { ...REGRAS_PADRAO, temChave: true }, ignoradosHoje: 0 };
+    expect(dispositivosAtivos(p.dispositivos).map((d) => d.id)).toEqual(['viva']);
+    expect(dispositivosArquivados(p.dispositivos).map((d) => d.id)).toEqual(['orfa']);
+    const n = numerosMonitoramento(p, agora);
+    expect(n).toMatchObject({ online: 1, total: 1, semFicha: 0, semContato: 0, arquivados: 1, abertos: 1 });
+    expect(numerosPainel(p)).toMatchObject({ online: 1, total: 1, abertos: 1 });
+    expect(porLocal(p)).toEqual([{ nome: 'Sem local', empresaId: undefined, online: 1, offline: 0, queda: false }]);
+    // Alerta de arquivado não aparece nem conta; sem a lista de dispositivos, a conta antiga se mantém
+    expect(alertasVisiveis(alertas, p.dispositivos).map((a) => a.id)).toEqual(['disco-viva']);
+    expect(alertasAbertos(alertas, p.dispositivos).map((a) => a.id)).toEqual(['disco-viva']);
+    expect(alertasAbertos(alertas)).toHaveLength(2);
+    // Só órfão sem ficha e ainda não arquivado pode ser arquivado
+    expect(podeArquivar(disp('x'))).toBe(true);
+    expect(podeArquivar(viva)).toBe(false);
+    expect(podeArquivar(orfa)).toBe(false);
+    expect(soCurto('Microsoft Windows 11 Pro')).toBe('Windows 11 Pro');
+    expect(soCurto('Windows Server 2022 (64-bit)')).toBe('Windows Server 2022');
+    expect(soCurto(undefined)).toBe('');
+  });
+});

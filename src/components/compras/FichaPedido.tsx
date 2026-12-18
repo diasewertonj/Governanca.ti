@@ -5,7 +5,7 @@
  * Quem pediu vê sem valores; o gestor de quem pediu vê os valores para aprovar.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Ban, Check, ExternalLink, PackageCheck, Paperclip, Pencil, Send, ShoppingCart, Undo2, X } from 'lucide-react';
+import { Ban, Check, ExternalLink, PackageCheck, Paperclip, Pencil, Printer, Send, ShoppingCart, Undo2, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import { useCompras } from '../../context/ComprasContext.tsx';
 import { useOrcamentoAtual } from '../gestao/useGestao.ts';
@@ -53,6 +53,8 @@ import { AbrirArquivo } from '../comum/AbrirArquivo.tsx';
 import { FormPedido } from './FormPedido.tsx';
 import { PainelCotacao } from './PainelCotacao.tsx';
 import { ConversaPedido } from './ConversaPedido.tsx';
+import { tabelaPedido } from './imprimirPedido.ts';
+import { imprimirTabela } from '../../utils/imprimirTabela.ts';
 import { CampoMascara } from '../ui/Campos.tsx';
 
 /**
@@ -77,7 +79,7 @@ const hoje = () => {
 const dataHora = (iso?: string) => (iso ? new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—');
 
 export const FichaPedido: React.FC<{ pedidoId: string; onClose: () => void }> = ({ pedidoId, onClose }) => {
-  const { currentRole, currentUser, employees, fornecedores, assets, tickets, faturas, abrirFicha, setSelectedTicketIdForDetail } = useApp();
+  const { currentRole, currentUser, employees, fornecedores, assets, tickets, faturas, abrirFicha, setSelectedTicketIdForDetail, settings } = useApp();
   const { pedidos, mudarStatusPedido, equipeCompras, registrarAprovacao, recarregarCompras, enviarMensagem } = useCompras();
   // Achado 16: a ficha aberta acompanha o que outros perfis fazem no pedido (o tempo real já avisa; esta leitura
   // periódica e ao voltar para a aba garante o mesmo se o aviso não chegar)
@@ -252,6 +254,22 @@ export const FichaPedido: React.FC<{ pedidoId: string; onClose: () => void }> = 
         onFechar={onClose}
         acoes={
           <>
+            {/* Lote 1 (decisão 11): imprimir o pedido (itens; valores só para quem os vê) */}
+            <button
+              type="button"
+              className="btn btn-sm btn-secundario"
+              onClick={() => {
+                const t = tabelaPedido(p, (id) => fornecedores.find((f) => f.id === id)?.nome || '');
+                imprimirTabela(
+                  `Pedido de compra ${p.codigo} · ${p.titulo}`,
+                  `${settings.nomeFantasia || settings.razaoSocial || 'Nexus'} · ${rotuloStatusPedido(p)} · solicitado por ${nome(p.solicitanteId, p.solicitanteNome)} em ${formatDate(p.criadoEm.slice(0, 10))} · setor ${p.area || '—'}`,
+                  t.cabecalho,
+                  t.linhas
+                );
+              }}
+            >
+              <Printer /> Imprimir
+            </button>
             {podeEditar && (
               <button type="button" onClick={() => setEditando(true)} className="btn btn-sm btn-secundario">
                 <Pencil /> Editar dados
