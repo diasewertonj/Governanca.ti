@@ -28,3 +28,48 @@ describe('setores padrão: código é a identidade (Lote 1)', () => {
     expect(codigoSetor(undefined)).toBe('');
   });
 });
+
+import { validarNovoSetor } from './setores.ts';
+
+describe('validarNovoSetor: mesma validação em configurações e no colaborador (Lote 2 · Frente B)', () => {
+  const setores = [
+    { id: 'dep-ti', nome: 'Tecnologia da Informação', codigo: 'TI', ativo: true },
+    { id: 'dep-ops', nome: 'Operações e Logística', codigo: 'OPS', ativo: true },
+    { id: 'dep-old', nome: 'Expedição', codigo: 'EXP', ativo: false },
+  ];
+
+  it('setor novo de verdade passa, com nome limpo e sigla em maiúsculas', () => {
+    expect(validarNovoSetor(setores, '  Qualidade  Total ', ' qua ')).toEqual({ ok: true, nome: 'Qualidade Total', codigo: 'QUA' });
+  });
+
+  it('código repetido não cria: aponta o setor existente (identidade é o código)', () => {
+    const r = validarNovoSetor(setores, 'Informática', 'ti');
+    expect(r.ok).toBe(false);
+    if (!r.ok) {
+      expect(r.existente?.id).toBe('dep-ti');
+      expect(r.erro).toContain('Tecnologia da Informação');
+    }
+  });
+
+  it('código de setor inativo também não duplica: manda reativar', () => {
+    const r = validarNovoSetor(setores, 'Expedição Nova', 'EXP');
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.erro).toContain('inativo');
+  });
+
+  it('homônimo (mesmo nome sem acento/caixa, outra sigla) não nasce em silêncio', () => {
+    const r = validarNovoSetor(setores, 'operacoes e logistica', 'LOG');
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.existente?.id).toBe('dep-ops');
+  });
+
+  it('nome apenas parecido com sigla diferente é outro setor (Lote 1)', () => {
+    expect(validarNovoSetor(setores, 'Operações', 'OPE').ok).toBe(true);
+  });
+
+  it('nome e sigla são obrigatórios; sigla tem no máximo 5 caracteres', () => {
+    expect(validarNovoSetor(setores, ' ', 'QUA').ok).toBe(false);
+    expect(validarNovoSetor(setores, 'Qualidade', ' ').ok).toBe(false);
+    expect(validarNovoSetor(setores, 'Qualidade', 'QUALID').ok).toBe(false);
+  });
+});

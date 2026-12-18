@@ -41,3 +41,20 @@ export const nomeCurtoEmpresa = (nome?: string) => {
   const primeira = (nome || '').trim().split(/\s+/)[0] || '';
   return primeira ? primeira.charAt(0).toUpperCase() + primeira.slice(1).toLowerCase() : '';
 };
+
+/**
+ * Lote 2 · Frente B — o que conta como AMPLIAR acesso (decisão do dono, 18/12/2026).
+ * Pela hierarquia existente (NIVEL_PAPEL, igual ao banco): nível maior amplia;
+ * nível menor reduz; mesmo nível com papel diferente (RH ↔ Compras) é lateral
+ * ambíguo — cada um vê coisas que o outro não vê — e conta como ampliação.
+ * Sem acesso (null, nas permissões por empresa) é nível 0: conceder qualquer
+ * papel amplia e tirar o acesso reduz.
+ * Ampliar exige confirmação antes de salvar; reduzir salva direto no botão
+ * explícito. Toda mudança fica registrada no banco (quem mudou, antes → depois).
+ */
+export const ampliaAcesso = (de: UserRole | null, para: UserRole | null): boolean => {
+  if (de === para) return false;
+  const nivelDe = de ? NIVEL_PAPEL[de] : 0;
+  const nivelPara = para ? NIVEL_PAPEL[para] : 0;
+  return nivelPara >= nivelDe;
+};

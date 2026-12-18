@@ -11,6 +11,8 @@ import { Janela } from '../ui/Janela.tsx';
 import { confirmar, confirmarComVolta } from '../ui/dialogo.tsx';
 import { CampoMascara } from '../ui/Campos.tsx';
 import { isoLocal } from '../../utils/formatters.ts';
+import { validarNovoSetor } from '../../utils/setores.ts';
+import { cargoCanonico, cargosExistentes } from '../../utils/cargos.ts';
 
 /** Fase 10: dados que já vêm preenchidos (ex.: do chamado de admissão) */
 export interface DadosIniciaisColaborador {
@@ -24,6 +26,9 @@ export interface DadosIniciaisColaborador {
   papel?: UserRole;
 }
 
+/** Matrícula provisória do usuário externo (o banco exige uma) */
+const matriculaExterna = () => `EXT-${Date.now().toString().slice(-6)}`;
+
 interface NewEmployeeModalProps {
   onClose: () => void;
   inicial?: DadosIniciaisColaborador;
@@ -34,7 +39,7 @@ interface NewEmployeeModalProps {
 }
 
 export const NewEmployeeModal: React.FC<NewEmployeeModalProps> = ({ onClose, inicial, onCriado, colaborador }) => {
-  const { employees, departments, cadastrarColaborador, salvarColaborador, setSelectedEmployeeIdFor360, currentRole, settings, empresas } = useApp();
+  const { employees, departments, cadastrarColaborador, salvarColaborador, cadastrarSetor, setSelectedEmployeeIdFor360, currentRole, settings, empresas } = useApp();
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
   const editando = !!colaborador;
@@ -78,6 +83,28 @@ export const NewEmployeeModal: React.FC<NewEmployeeModalProps> = ({ onClose, ini
   const emailMudou = editando && email.trim().toLowerCase() !== colaborador.email;
 
   const activeEmployees = employees.filter((e) => e.status === 'ativo' && e.id !== colaborador?.id && ehColaboradorDaEmpresa(e));
+  // Lote 2 · criar sem sair: cargo sugere os que já existem (fonte única é o
+  // cargo das pessoas); setor novo só quem já pode criar setor (ti_admin, RLS)
+  const cargos = cargosExistentes(employees);
+  const [novoSetor, setNovoSetor] = useState<{ nome: string; codigo: string; descricao: string } | null>(null);
+  const [erroSetor, setErroSetor] = useState<string | null>(null);
+  const [criandoSetor, setCriandoSetor] = useState(false);
+  const criarSetor = async () => {
+    if (!novoSetor || criandoSetor) return;
+    const v = validarNovoSetor(departments, novoSetor.nome, novoSetor.codigo);
+    if (!v.ok) {
+      // Duplicado/homônimo não cria: se o existente está ativo, já seleciona ele
+      if (v.existente?.ativo) setSetorId(v.existente.id);
+      return setErroSetor(v.erro);
+    }
+    setErroSetor(null);
+    setCriandoSetor(true);
+    const { item, erro: falha } = await cadastrarSetor({ nome: v.nome, codigo: v.codigo, descricao: novoSetor.descricao.trim(), ativo: true });
+    setCriandoSetor(false);
+    if (!item) return setErroSetor(falha || 'Não foi possível cadastrar o setor.');
+    setSetorId(item.id);
+    setNovoSetor(null);
+  };
 
   // Edição: grava só o que mudou e só fecha depois do banco confirmar
   const salvarEdicao = async (tipoFinal: TipoVinculo = tipo) => {
@@ -86,7 +113,7 @@ export const NewEmployeeModal: React.FC<NewEmployeeModalProps> = ({ onClose, ini
       nome: nome.trim(),
       email: email.trim().toLowerCase(),
       tipoVinculo: tipoFinal,
-      cargo: cargo.trim() || (tipoFinal === 'externo' ? 'Usuário externo' : ''),
+      cargo: tipoFinal === 'externo' ? cargo.trim() || 'Usuário externo' : cargoCanonico(cargo, cargos),
       // Externo não tem setor nem líder (os campos ficam escondidos)
       setorId: tipoFinal === 'externo' ? '' : setorId,
       gestorId: tipoFinal === 'externo' ? undefined : gestorId || undefined,
@@ -144,8 +171,8 @@ export const NewEmployeeModal: React.FC<NewEmployeeModalProps> = ({ onClose, ini
       email: email.trim().toLowerCase(),
       // Matrícula opcional (empresa que não usa fica com a sugerida). Externo não mostra matrícula,
       // setor, líder nem admissão; o banco exige matrícula e cargo: vão valores padrão
-      matricula: ehExterno ? `EXT-${Date.now().toString().slice(-6)}` : matricula.trim() || nextMatricula,
-      cargo: cargo.trim() || (ehExterno ? 'Usuário externo' : ''),
+      matricula: ehExterno ? matriculaExterna() : matricula.trim() || nextMatricula,
+      cargo: ehExterno ? cargo.trim() || 'Usuário externo' : cargoCanonico(cargo, cargos),
       setorId: ehExterno ? '' : setorId,
       gestorId: ehExterno ? undefined : gestorId || undefined,
       // Toda pessoa nova entra ativa
@@ -292,7 +319,13 @@ export const NewEmployeeModal: React.FC<NewEmployeeModalProps> = ({ onClose, ini
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
               <div className="md:col-span-2">
                 <label htmlFor="colab-cargo" className="rotulo"><IconeDado rotulo="Cargo / função *" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Cargo / função *</label>
-                <input id="colab-cargo" type="text" required value={cargo} onChange={(e) => setCargo(e.target.value)} placeholder="Ex: Engenheiro(a) de Software" className="campo" />
+                <input id="colab-cargo" type="text" required value={cargo} onChange={(e) => setCargo(e.target.value)} placeholder="Ex: Engenheiro(a) de Software" className="campo" list="colab-cargos" />
+                <datalist id="colab-cargos">
+                  {cargos.map((c) => (
+                    <option key={c} value={c} />
+                  ))}
+                </datalist>
+                <p className="ajuda">Escolha um cargo que já existe ou digite um novo: ele passa a existir ao salvar a pessoa.</p>
               </div>
               <div>
                 <label htmlFor="colab-setor" className="rotulo"><IconeDado rotulo="Setor *" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Setor *</label>
@@ -308,7 +341,40 @@ export const NewEmployeeModal: React.FC<NewEmployeeModalProps> = ({ onClose, ini
                       </option>
                     ))}
                 </select>
+                {currentRole === 'ti_admin' && !novoSetor && (
+                  <button type="button" onClick={() => { setNovoSetor({ nome: '', codigo: '', descricao: '' }); setErroSetor(null); }} className="link mt-1 text-sm">
+                    + Novo setor
+                  </button>
+                )}
               </div>
+              {novoSetor && (
+                <div className="md:col-span-3 space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
+                  <p className="secao-titulo">Novo setor</p>
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                    <div>
+                      <label htmlFor="colab-setor-nome" className="rotulo">Nome do setor *</label>
+                      <input id="colab-setor-nome" value={novoSetor.nome} onChange={(e) => setNovoSetor({ ...novoSetor, nome: e.target.value })} placeholder="Ex: Qualidade" className="campo" />
+                    </div>
+                    <div>
+                      <label htmlFor="colab-setor-codigo" className="rotulo">Sigla *</label>
+                      <input id="colab-setor-codigo" value={novoSetor.codigo} maxLength={5} onChange={(e) => setNovoSetor({ ...novoSetor, codigo: e.target.value })} placeholder="Ex: QUA" className="campo font-mono" />
+                    </div>
+                    <div>
+                      <label htmlFor="colab-setor-desc" className="rotulo">Finalidade</label>
+                      <input id="colab-setor-desc" value={novoSetor.descricao} onChange={(e) => setNovoSetor({ ...novoSetor, descricao: e.target.value })} placeholder="Opcional" className="campo" />
+                    </div>
+                  </div>
+                  {erroSetor && <p role="alert" className="erro">{erroSetor}</p>}
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" onClick={() => void criarSetor()} disabled={criandoSetor} className="btn btn-sm btn-primario">
+                      {criandoSetor ? 'Criando…' : 'Criar setor e selecionar'}
+                    </button>
+                    <button type="button" onClick={() => setNovoSetor(null)} disabled={criandoSetor} className="btn btn-sm btn-secundario">
+                      Cancelar
+                    </button>
+                  </div>
+                </div>
+              )}
               {/* Cadastro novo sem o status (entra ativo): o líder ocupa a linha com a admissão */}
               <div className={editando ? '' : 'md:col-span-2'}>
                 <label htmlFor="colab-gestor" className="rotulo"><IconeDado rotulo="Gestor" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Gestor</label>

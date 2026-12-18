@@ -11,9 +11,10 @@ import { confirmar } from '../ui/dialogo.tsx';
 import { Numero } from '../gestao/pecas.tsx';
 import { COR_ASSUNTO, TituloSecao } from '../ui/CartaoInfo.tsx';
 import { pessoaDaBase } from '../../utils/pessoas.ts';
+import { validarNovoSetor } from '../../utils/setores.ts';
 
 export const SetoresSettings: React.FC = () => {
-  const { departments, employees, addDepartment, updateDepartment, deleteDepartment, currentRole } = useApp();
+  const { departments, employees, cadastrarSetor, updateDepartment, deleteDepartment, currentRole } = useApp();
   const podeEditar = currentRole === 'ti_admin';
   const [novo, setNovo] = useState({ nome: '', codigo: '', descricao: '' });
   const [pendentes, setPendentes] = useState<Record<string, boolean>>({});
@@ -30,10 +31,14 @@ export const SetoresSettings: React.FC = () => {
     if (!erro) setTimeout(() => setAviso(null), 3000);
   };
 
-  const adicionar = (e: React.FormEvent) => {
+  // Lote 2: mesma validação do "Novo setor" no formulário do colaborador
+  // (código é a identidade; homônimo não duplica) e grava esperando o banco.
+  const adicionar = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!novo.nome.trim() || !novo.codigo.trim()) return;
-    addDepartment({ nome: novo.nome.trim(), codigo: novo.codigo.trim().toUpperCase(), descricao: novo.descricao.trim(), ativo: true });
+    const v = validarNovoSetor(departments, novo.nome, novo.codigo);
+    if (!v.ok) return avisar(v.erro, true);
+    const { item, erro } = await cadastrarSetor({ nome: v.nome, codigo: v.codigo, descricao: novo.descricao.trim(), ativo: true });
+    if (!item) return avisar(erro || 'Não foi possível cadastrar o setor.', true);
     setNovo({ nome: '', codigo: '', descricao: '' });
     avisar('Setor cadastrado.');
   };
@@ -93,7 +98,7 @@ export const SetoresSettings: React.FC = () => {
       </div>
 
       {podeEditar && (
-        <form onSubmit={adicionar} className="cartao p-4">
+        <form onSubmit={(e) => void adicionar(e)} className="cartao p-4">
           <h3 className="secao-titulo mb-3">Novo setor</h3>
           <div className="grid grid-cols-1 items-end gap-4 md:grid-cols-4 xl:grid-cols-6">
             <div className="md:col-span-2">

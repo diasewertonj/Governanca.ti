@@ -247,6 +247,8 @@ interface AppContextType {
 
   // Ações de Setores
   addDepartment: (department: Omit<Department, 'id'>) => Department;
+  /** Lote 2: setor novo esperando o banco (formulário do colaborador e configurações) */
+  cadastrarSetor: (department: Omit<Department, 'id'>) => Promise<Resultado<Department>>;
   updateDepartment: (id: string, updates: Partial<Department>) => void;
   deleteDepartment: (id: string) => { success: boolean; message?: string };
 
@@ -1801,6 +1803,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
     }
   };
 
+  const cadastrarSetor: AppContextType['cadastrarSetor'] = async (data) => {
+    const novo: Department = { ...data, id: novoId('dep') };
+    const erro = await confirmarNoBanco(() => insertDepartmentDb(novo), 'Cadastrar setor');
+    if (erro) return { erro };
+    setDepartments((prev) => [...prev, novo]);
+    return { item: novo };
+  };
+
   const cadastrarAtivo: AppContextType['cadastrarAtivo'] = async (data) => {
     const duplicado = erroDuplicadoAtivo(assets, data.tag, data.serialNumber);
     if (duplicado) return { erro: duplicado };
@@ -3314,6 +3324,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
         updateEmployeeRole,
         deleteEmployee,
         addDepartment,
+        cadastrarSetor,
         updateDepartment,
         deleteDepartment,
         addAsset,
