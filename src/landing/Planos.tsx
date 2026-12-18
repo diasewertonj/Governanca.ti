@@ -12,22 +12,22 @@ import { planosSite, precoTexto, type PlanoSite } from './publico.ts';
 export const PLANOS_PADRAO: PlanoSite[] = [
   {
     id: 'essencial',
-    nome: 'Essencial',
+    nome: 'Empresa',
     descricao: 'Para a empresa que cuida da própria T.I.',
     preco_assento: null,
-    minimo_assentos: 1,
+    minimo_assentos: 30,
     limite_empresas: 1,
-    inclui: ['1 empresa', 'Todo o sistema: inventário, licenças, contratos, chamados, admissão e desligamento', 'Custos da T.I. e relatórios', 'Suporte por e-mail'],
+    inclui: ['1 empresa', 'Todo o sistema: inventário, licenças, contratos, chamados, admissão e desligamento', 'Custos da T.I. e relatórios', 'Suporte por e-mail em horário comercial'],
     destaque: false,
   },
   {
     id: 'profissional',
-    nome: 'Profissional',
-    descricao: 'Para grupos e para quem cuida da T.I. de várias empresas.',
+    nome: 'Multiempresa',
+    descricao: 'Para grupos, holdings e prestadoras que cuidam da T.I. de várias empresas ou clientes.',
     preco_assento: null,
-    minimo_assentos: 1,
+    minimo_assentos: 100,
     limite_empresas: null,
-    inclui: ['Tudo do Essencial', 'Várias empresas na mesma conta', 'Implantação assistida', 'Suporte prioritário'],
+    inclui: ['Várias empresas na mesma conta', 'Todo o sistema: inventário, licenças, contratos, chamados, admissão e desligamento', 'Custos da T.I. e relatórios', 'Suporte por e-mail em horário comercial'],
     destaque: true,
   },
 ];
@@ -137,9 +137,8 @@ export const Planos: React.FC = () => {
         ))}
       </div>
       <p className="mt-6 text-sm text-slate-500 dark:text-slate-400">
-        Pessoa gerenciada é cada colaborador cadastrado e não desligado, com ou sem login, somando todas as empresas da conta. Externos não contam. Quem já assina
-        mantém o preço contratado. Implantação assistida: ajudamos a importar licenças, equipamentos e pessoas no começo. Suporte prioritário: os chamados do
-        Profissional entram à frente na fila de atendimento.
+        Pessoa gerenciada é cada colaborador cadastrado e não desligado, com ou sem login, somando todas as empresas da conta. Externos não contam. O preço
+        contratado fica congelado por 12 meses. O suporte por e-mail, em horário comercial, é o mesmo nos dois planos.
       </p>
     </>
   );

@@ -209,7 +209,7 @@ const MODULOS: { icone: React.ReactNode; titulo: string; texto: string; liga: st
   { icone: <ShoppingCart />, titulo: 'Pedidos de compra', texto: 'Pedido, cotação, aprovação do gestor, compra com nota fiscal e recebimento no inventário.', liga: ['Equipamentos', 'Custos'] },
   { icone: <Users />, titulo: 'Pessoas', texto: 'Ficha 360 com tudo o que está com cada pessoa, termos assinados e quanto custa manter tudo o que está com ela.', liga: ['Tudo'] },
   { icone: <BadgeDollarSign />, titulo: 'Custos da T.I.', texto: 'Gastos com nota fiscal, orçamento por setor, projeção e valor do inventário para a contabilidade.', liga: ['Compras', 'Contratos', 'Licenças'] },
-  { icone: <Link2 />, titulo: 'Várias empresas', texto: 'Para prestadoras e grupos: cada empresa isolada, todas com um login só.', liga: ['Plano Profissional'] },
+  { icone: <Link2 />, titulo: 'Várias empresas', texto: 'Para prestadoras e grupos: cada empresa isolada, todas com um login só.', liga: ['Multiempresa'] },
 ];
 
 const PASSOS: { icone: React.ReactNode; titulo: string; texto: string }[] = [
@@ -673,7 +673,7 @@ export const Landing: React.FC = () => {
         <section id="planos" className="mx-auto max-w-5xl scroll-mt-20 px-4 py-20">
           <div className="revelar">
             <h2 className={titulo}>Planos</h2>
-            <p className={apoio}>Todo o sistema nos dois planos, com preço por pessoa gerenciada. O Essencial é para uma empresa; o Profissional reúne várias empresas e inclui implantação assistida e suporte prioritário.</p>
+            <p className={apoio}>Sistema completo nos dois planos, sem divisão por funcionalidade, com preço por pessoa gerenciada. O plano Empresa é para uma empresa; o Multiempresa reúne várias empresas ou clientes na mesma conta.</p>
           </div>
           <div className="mt-8">
             <Planos />
