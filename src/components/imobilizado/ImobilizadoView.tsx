@@ -28,7 +28,7 @@ import {
   semNf,
 } from '../../utils/imobilizado.ts';
 import { ROTULO_DESTINO_BAIXA, ROTULO_MOTIVO_BAIXA } from '../../utils/cicloVida.ts';
-import { exemploTag, somarValorAtual, type RegraTag } from '../../utils/patrimonio.ts';
+import { ROTULO_AQUISICOES_RECENTES, exemploTag, somarValorAtual, textoForaDoValorAtual, type RegraTag } from '../../utils/patrimonio.ts';
 import { baixarExcel, brl, paraExcelAbas } from '../../utils/financeiro.ts';
 import { formatDate, isoLocal } from '../../utils/formatters.ts';
 import { CabecalhoTela, Busca, Vazio, Carregando } from '../ui/Tela.tsx';
@@ -94,7 +94,9 @@ export const ImobilizadoView: React.FC = () => {
 
   const valorCompra = ativos.reduce((s, i) => s + (Number(i.valorUnitario) || 0), 0);
   // Valor contábil: quem não tem valor/data de compra fica fora da soma (contado à parte)
-  const { total: valorContabil, semDados: nSemDados } = somarValorAtual(ativos.map((i) => depreciacaoImobilizado(i)));
+  const somaAtual = somarValorAtual(ativos.map((i) => depreciacaoImobilizado(i)));
+  const valorContabil = somaAtual.total;
+  const detalheContabil = ['hoje, depreciação linear mensal', textoForaDoValorAtual(somaAtual.semValor, somaAtual.semData), somaAtual.aquisicoesRecentes ? ROTULO_AQUISICOES_RECENTES : ''].filter(Boolean).join(' · ');
   const nSemNf = ativos.filter(semNf).length;
   const nRuim = ativos.filter((i) => i.estado === 'ruim').length;
   const nBaixados = todos.length - ativos.length;
@@ -145,7 +147,7 @@ export const ImobilizadoView: React.FC = () => {
       <div className="grade-numeros">
         <Numero rotulo="Itens vigentes (sem baixados)" icone={Armchair} valor={String(ativos.length)} detalhe={`${ativos.filter((i) => i.situacao === 'em_uso').length} em uso · ${ativos.filter((i) => i.situacao === 'guardado').length} guardados · ${nBaixados} baixados · ${todos.length} no total histórico`} onAbrir={() => setFiltro({ tipo: 'todos' })} />
         <Numero rotulo="Valor de compra (vigentes)" valor={brl(valorCompra)} detalhe={nSemNf ? `${nSemNf} sem nota fiscal fora da soma` : 'todos com nota fiscal'} />
-        <Numero rotulo="Valor contábil (vigentes)" valor={brl(valorContabil)} detalhe={nSemDados ? `hoje, depreciação linear mensal · ${nSemDados} sem valor/data fora da soma` : 'hoje, depreciação linear mensal'} />
+        <Numero rotulo="Valor contábil (vigentes)" valor={brl(valorContabil)} detalhe={detalheContabil} />
       </div>
 
       {itens === null ? (

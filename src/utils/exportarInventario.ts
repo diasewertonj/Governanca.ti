@@ -158,12 +158,7 @@ export function montarAba<T>(cols: Coluna<T>[], escolhidas: string[], itens: T[]
  */
 export function totaisEquipamentos(lista: Asset[], vida?: VidaUtil, agora: Date = new Date()) {
   let custo = 0;
-  let semValor = 0;
-  for (const a of lista) {
-    const v = Number(a.fiscal?.valorCompra) || 0;
-    if (!v) semValor++;
-    custo += v;
-  }
-  const { total: atual, semDados } = somarValorAtual(lista.map((a) => depreciacao(a, vida, agora)));
-  return { qtd: lista.length, custo: Math.round(custo * 100) / 100, atual, semValor, semDados };
+  for (const a of lista) custo += Number(a.fiscal?.valorCompra) || 0;
+  const soma = somarValorAtual(lista.map((a) => depreciacao(a, vida, agora)));
+  return { qtd: lista.length, custo: Math.round(custo * 100) / 100, atual: soma.total, semValor: soma.semValor, semDados: soma.semDados, semData: soma.semData, aquisicoesRecentes: soma.aquisicoesRecentes };
 }

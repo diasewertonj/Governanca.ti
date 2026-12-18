@@ -12,7 +12,7 @@ import { useCompras } from '../../context/ComprasContext.tsx';
 import type { Orcamento } from '../../types/index.ts';
 import { baixarExcel, brl, brlOuTraco, paraExcelAbas } from '../../utils/financeiro.ts';
 import { formatDate } from '../../utils/formatters.ts';
-import { ROTULO_GRUPO_DEPRECIACAO } from '../../utils/patrimonio.ts';
+import { ROTULO_AQUISICOES_RECENTES, ROTULO_GRUPO_DEPRECIACAO, textoForaDoValorAtual } from '../../utils/patrimonio.ts';
 import { ROTULO_MOTIVO_BAIXA } from '../../utils/cicloVida.ts';
 import { DEFINICOES_CUSTO_PESSOA, LIMITE_CAPITALIZACAO_PADRAO, linhasGeradasDaProjecao, type Lancamento } from '../../utils/gestaoFinanceira.ts';
 import { custoMedioPorPessoa, projecaoAnoSeguinte, valorDoInventario, type GrupoValor } from '../../utils/custosTi.ts';
@@ -367,7 +367,7 @@ export const ValorInventarioView: React.FC<{ abas?: React.ReactNode }> = ({ abas
         <Numero rotulo={`Adquiridos em ${ano}`} valor={brl(totalAdq)} detalhe={`${v.adquiridos.length} equipamento(s)`} />
         <Numero rotulo={`Baixados em ${ano}`} valor={String(v.baixados.length)} detalhe={`valor de compra ${brl(v.baixados.reduce((s, b) => s + b.valor, 0))}`} />
         {comReferencia ? (
-          <Numero rotulo="Valor atual estimado" valor={brl(v.valorAtual)} detalhe={`referência pelo tempo de troca, não é valor contábil${v.semData ? ` · ${v.semData} sem data de compra fora do valor atual` : ''}`} tom={v.semData ? 'atencao' : undefined} />
+          <Numero rotulo="Valor atual estimado" valor={brl(v.valorAtual)} detalhe={['referência pelo tempo de troca, não é valor contábil', textoForaDoValorAtual(v.semValor, v.semData, 'fora do valor atual'), v.aquisicoesRecentes ? ROTULO_AQUISICOES_RECENTES : ''].filter(Boolean).join(' · ')} tom={v.semValor || v.semData ? 'atencao' : undefined} />
         ) : (
           <Numero rotulo="Sem valor de compra" valor={String(v.semValor)} detalhe="equipamentos fora do total" tom={v.semValor ? 'atencao' : undefined} />
         )}

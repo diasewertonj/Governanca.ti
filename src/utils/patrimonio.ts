@@ -248,16 +248,53 @@ export function depreciacao(a: AtivoDepreciavel, vida?: VidaUtil, ate: Date | st
  */
 export const valorAtualDepreciado = (d: Depreciacao): number | null => (d.semDados ? null : d.valorAtual);
 
-/** Soma do valor atual de vários bens: os semDados ficam fora e são contados à parte */
-export function somarValorAtual(deps: Iterable<Depreciacao>): { total: number; semDados: number } {
-  let total = 0;
-  let semDados = 0;
+export const ROTULO_AQUISICOES_RECENTES = 'aquisições recentes — depreciação a partir do 1º mês completo';
+
+/** Texto dos bens fora do valor atual, com o motivo separado (sem valor × sem data) */
+export function textoForaDoValorAtual(semValor: number, semData: number, sufixo = 'fora da soma'): string {
+  const partes: string[] = [];
+  if (semValor > 0) partes.push(`${semValor} sem valor de compra`);
+  if (semData > 0) partes.push(`${semData} sem data`);
+  return partes.length ? `${partes.join(' · ')}, ${sufixo}` : '';
+}
+
+/**
+ * O valor atual iguala o custo porque nenhum bem depreciável incluído fechou
+ * o 1º mês completo (depreciação zero por aquisição recente, não por erro).
+ */
+export function aquisicoesRecentes(deps: Iterable<Depreciacao>): boolean {
+  let custo = 0;
+  let atual = 0;
+  let depreciavel = 0;
   for (const d of deps) {
     const v = valorAtualDepreciado(d);
-    if (v === null) semDados++;
-    else total += v;
+    if (v === null) continue;
+    custo += d.valorCompra;
+    atual += v;
+    if (d.anos > 0 && d.valorCompra > 0) {
+      depreciavel++;
+      if (d.mesesDecorridos > 0 || d.acumulada > 0) return false;
+    }
   }
-  return { total: centavos(total), semDados };
+  return depreciavel > 0 && centavos(atual) === centavos(custo);
+}
+
+/** Soma do valor atual de vários bens: os semDados ficam fora, contados por motivo */
+export function somarValorAtual(deps: Iterable<Depreciacao>): { total: number; semDados: number; semValor: number; semData: number; aquisicoesRecentes: boolean } {
+  const lista = [...deps];
+  let total = 0;
+  let semDados = 0;
+  let semValor = 0;
+  let semData = 0;
+  for (const d of lista) {
+    const v = valorAtualDepreciado(d);
+    if (v === null) {
+      semDados++;
+      if (!d.valorCompra) semValor++;
+      else semData++;
+    } else total += v;
+  }
+  return { total: centavos(total), semDados, semValor, semData, aquisicoesRecentes: aquisicoesRecentes(lista) };
 }
 
 /** Ativo a partir do que o leitor devolveu: link da etiqueta (…#asset/<id>), id ou patrimônio */

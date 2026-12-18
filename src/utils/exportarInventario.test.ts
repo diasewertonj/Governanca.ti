@@ -58,7 +58,7 @@ describe('contagem única e valor atual (Lote 1 · Frente C)', () => {
       { fiscal: {}, categoria: 'hardware' },
     ] as unknown as Asset[];
     const t = totaisEquipamentos(lista, undefined, new Date(2026, 0, 1));
-    expect(t).toMatchObject({ qtd: 3, custo: 12000, atual: 4800, semValor: 1, semDados: 2 });
+    expect(t).toMatchObject({ qtd: 3, custo: 12000, atual: 4800, semValor: 1, semData: 1, semDados: 2, aquisicoesRecentes: false });
   });
 
   it('exportação: depreciação/valor atual vazios sem dado, calculados com dado', () => {

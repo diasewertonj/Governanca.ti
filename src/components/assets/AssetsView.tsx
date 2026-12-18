@@ -7,6 +7,7 @@ import { isoLocal } from '../../utils/formatters.ts';
 import { imprimirTabela } from '../../utils/imprimirTabela.ts';
 import { assentosOciosos, fonteCustoLicenca, ROTULO_FORMA_COBRANCA } from '../../utils/financeiro.ts';
 import { totaisEquipamentos } from '../../utils/exportarInventario.ts';
+import { ROTULO_AQUISICOES_RECENTES, textoForaDoValorAtual } from '../../utils/patrimonio.ts';
 import { ExportarInventario } from './ExportarInventario.tsx';
 import { ImportarLicencas } from './ImportarLicencas.tsx';
 import { ATALHOS_FUTURO, dentroDoPeriodo, usePeriodo } from '../ui/FiltroPeriodo.tsx';
@@ -358,7 +359,8 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares' }> = ({ modo
               <span>
                 Valor atual (depreciado) <span className="num font-semibold text-slate-900">{formatCurrency(totEquip.atual)}</span>
               </span>
-              {totEquip.semDados > 0 && <span className="text-amber-800">{totEquip.semDados} sem valor ou data de compra, fora do valor atual</span>}
+              {totEquip.aquisicoesRecentes && <span>{ROTULO_AQUISICOES_RECENTES}</span>}
+              {totEquip.semDados > 0 && <span className="text-amber-800">{textoForaDoValorAtual(totEquip.semValor, totEquip.semData, 'fora do valor atual')}</span>}
             </>
           )}
         </p>
