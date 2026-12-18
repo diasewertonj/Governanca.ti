@@ -15,7 +15,7 @@ import {
   type Lancamento,
   type Reposicao,
 } from './gestaoFinanceira.ts';
-import { depreciacao, grupoDoAtivo, valorAtualDepreciado } from './patrimonio.ts';
+import { aquisicoesRecentes, depreciacao, grupoDoAtivo, valorAtualDepreciado, type Depreciacao } from './patrimonio.ts';
 
 export type { Reposicao };
 
@@ -228,6 +228,8 @@ export interface ValorInventario {
   semValor: number;
   /** Com valor mas sem data de compra: fora do valor atual (nunca pelo custo cheio) */
   semData: number;
+  /** Valor atual = custo porque nenhum bem incluído fechou o 1º mês completo */
+  aquisicoesRecentes: boolean;
   imobilizado: number;
   despesa: number;
   porTipo: GrupoValor[];
@@ -264,7 +266,7 @@ export function valorDoInventario(
   const fim = ano >= agora.getFullYear() ? `${mesIso(agora)}-${String(agora.getDate()).padStart(2, '0')}` : `${ano}-12-31`;
   const nomeSetor = opcoes.nomeSetor || (() => 'Sem setor');
   const nomeTipo = opcoes.nomeTipo || ((g: GrupoDepreciacao) => g);
-  const vivos: { a: AtivoInventario; investido: number; valorAtual: number }[] = [];
+  const vivos: { a: AtivoInventario; investido: number; valorAtual: number; dep: Depreciacao }[] = [];
   const adquiridos: AdquiridoNoAno[] = [];
   const baixados: BaixadoNoAno[] = [];
   let semValor = 0;
@@ -294,9 +296,10 @@ export function valorDoInventario(
       semValor += 1;
       return;
     }
-    const atual = valorAtualDepreciado(depreciacao({ ...a, baixas: [] }, opcoes.vida, fim));
+    const dep = depreciacao({ ...a, baixas: [] }, opcoes.vida, fim);
+    const atual = valorAtualDepreciado(dep);
     if (atual === null) semData += 1;
-    vivos.push({ a, investido: valor, valorAtual: atual ?? 0 });
+    vivos.push({ a, investido: valor, valorAtual: atual ?? 0, dep });
   });
   const soma = (f: (x: (typeof vivos)[number]) => number) => c(vivos.reduce((s, x) => s + f(x), 0));
   return {
@@ -305,6 +308,7 @@ export function valorDoInventario(
     emUso: vivos.length,
     semValor,
     semData,
+    aquisicoesRecentes: aquisicoesRecentes(vivos.map((x) => x.dep)),
     imobilizado: soma((x) => (naturezaDoAtivo(x.a, limite) === 'capex' ? x.investido : 0)),
     despesa: soma((x) => (naturezaDoAtivo(x.a, limite) === 'capex' ? 0 : x.investido)),
     porTipo: agrupar(vivos.map((x) => ({ chave: nomeTipo(grupoDoAtivo(x.a)), investido: x.investido, valorAtual: x.valorAtual }))),

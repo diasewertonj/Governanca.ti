@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { depreciacao, erroDuplicadoAtivo, proximaTag, proximasTagsDoTipo, somarValorAtual, tagsPeloPadrao, valorAtualDepreciado } from './patrimonio.ts';
+import { depreciacao, erroDuplicadoAtivo, proximaTag, proximasTagsDoTipo, somarValorAtual, tagsPeloPadrao, textoForaDoValorAtual, valorAtualDepreciado } from './patrimonio.ts';
 
 describe('patrimônio sugerido conforme o tipo (achado 12)', () => {
   const por_tipo = [
@@ -76,7 +76,20 @@ describe('valor atual depreciado (Lote 1 · Frente C)', () => {
     expect(valorAtualDepreciado(naoDeprecia)).toBe(6000);
   });
 
-  it('soma exclui os sem dado e conta quantos ficaram fora', () => {
-    expect(somarValorAtual([comDados, semData, semValor, naoDeprecia])).toEqual({ total: 10800, semDados: 2 });
+  it('soma exclui os sem dado e conta o motivo separado (sem valor × sem data)', () => {
+    expect(somarValorAtual([comDados, semData, semValor, naoDeprecia])).toEqual({ total: 10800, semDados: 2, semValor: 1, semData: 1, aquisicoesRecentes: false });
+    expect(textoForaDoValorAtual(2, 1)).toBe('2 sem valor de compra · 1 sem data, fora da soma');
+    expect(textoForaDoValorAtual(2, 0, 'fora do valor atual')).toBe('2 sem valor de compra, fora do valor atual');
+    expect(textoForaDoValorAtual(0, 3)).toBe('3 sem data, fora da soma');
+    expect(textoForaDoValorAtual(0, 0)).toBe('');
+  });
+
+  it('aquisição recente: valor atual = custo só até fechar o 1º mês completo', () => {
+    const recente = depreciacao({ fiscal: { valorCompra: 6000, dataAquisicao: '2025-12-18' } as never, categoria: 'hardware' }, undefined, '2026-01-01');
+    const umMes = depreciacao({ fiscal: { valorCompra: 6000, dataAquisicao: '2025-12-01' } as never, categoria: 'hardware' }, undefined, '2026-01-01');
+    expect(somarValorAtual([recente, semValor])).toMatchObject({ total: 6000, aquisicoesRecentes: true });
+    expect(somarValorAtual([umMes]).aquisicoesRecentes).toBe(false);
+    expect(somarValorAtual([recente, comDados]).aquisicoesRecentes).toBe(false);
+    expect(somarValorAtual([naoDeprecia]).aquisicoesRecentes).toBe(false);
   });
 });

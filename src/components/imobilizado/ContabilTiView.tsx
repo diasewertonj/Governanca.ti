@@ -8,7 +8,7 @@ import { useApp } from '../../context/AppContext.tsx';
 import { useAtivosContabeis } from '../../hooks/useImobilizado.ts';
 import { linkTemporarioDb, mensagemDeErro } from '../../services/supabaseDb.ts';
 import type { AtivoContabil, AssetStatus, GrupoDepreciacao } from '../../types/index.ts';
-import { ROTULO_GRUPO_DEPRECIACAO, grupoDoAtivo, somarValorAtual } from '../../utils/patrimonio.ts';
+import { ROTULO_AQUISICOES_RECENTES, ROTULO_GRUPO_DEPRECIACAO, grupoDoAtivo, somarValorAtual, textoForaDoValorAtual } from '../../utils/patrimonio.ts';
 import { contagemEquipamentos } from '../../utils/usoGeral.ts';
 import { baixaVigenteContabil, depreciacaoTi, linhaDoTempo } from '../../utils/imobilizado.ts';
 import { ROTULO_DESTINO_BAIXA, ROTULO_MOTIVO_BAIXA } from '../../utils/cicloVida.ts';
@@ -55,7 +55,9 @@ export const ContabilTiView: React.FC = () => {
   const contagem = contagemEquipamentos(linhas.map(({ a }) => a));
   const vigentes = linhas.filter(({ a }) => a.status !== 'descartado');
   const nSemNf = vigentes.filter(({ a }) => semNfTi(a)).length;
-  const { total: valorContabil, semDados: nSemDados } = somarValorAtual(vigentes.map(({ d }) => d));
+  const somaAtual = somarValorAtual(vigentes.map(({ d }) => d));
+  const valorContabil = somaAtual.total;
+  const detalheContabil = ['hoje, depreciação linear mensal', textoForaDoValorAtual(somaAtual.semValor, somaAtual.semData), somaAtual.aquisicoesRecentes ? ROTULO_AQUISICOES_RECENTES : ''].filter(Boolean).join(' · ');
   const aberto = linhas.find(({ a }) => a.id === abertoId);
   const grupos = [...new Set(linhas.map(({ g }) => g))];
 
@@ -115,7 +117,7 @@ export const ContabilTiView: React.FC = () => {
       <div className="grade-numeros">
         <Numero rotulo="Equipamentos vigentes (sem baixados)" icone={Monitor} valor={String(contagem.vigentes)} detalhe={`${contagem.emUso} em uso · ${contagem.disponiveis} em estoque · ${contagem.emManutencao} em manutenção · ${contagem.baixados} baixados · ${contagem.cadastrados} no total histórico`} />
         <Numero rotulo="Valor de compra (vigentes)" valor={brl(vigentes.reduce((s, { a }) => s + (Number(a.fiscal.valorCompra) || 0), 0))} detalhe={contagem.semValorCompra ? `${contagem.semValorCompra} sem valor de compra fora da soma` : undefined} />
-        <Numero rotulo="Valor contábil (vigentes)" icone={Calculator} valor={brl(valorContabil)} detalhe={nSemDados ? `hoje, depreciação linear mensal · ${nSemDados} sem valor/data fora da soma` : 'hoje, depreciação linear mensal'} />
+        <Numero rotulo="Valor contábil (vigentes)" icone={Calculator} valor={brl(valorContabil)} detalhe={detalheContabil} />
         <Numero rotulo="Sem nota fiscal" valor={String(nSemNf)} tom={nSemNf ? 'atencao' : undefined} icone={AlertTriangle} onAbrir={() => { setNf('sem'); setSituacao(''); }} detalhe="clique para ver" />
       </div>
 

@@ -172,6 +172,13 @@ describe('valor do inventário', () => {
     expect(r.investido).toBe(10000);
     expect(r.valorAtual).toBe(3000); // 24 de 60 meses sobre um só
     expect(r.semData).toBe(1);
+    expect(r.aquisicoesRecentes).toBe(false);
+  });
+  it('aquisição recente sem mês completo: valor atual = custo, sinalizado para o rótulo', () => {
+    const recente = ativo({ id: '11', compra: '2026-11-10', valor: 5000 });
+    const r = valorDoInventario([recente], 2026, { agora: DEZ_2026 });
+    expect(r.valorAtual).toBe(r.investido);
+    expect(r.aquisicoesRecentes).toBe(true);
   });
 });
 
