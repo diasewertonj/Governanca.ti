@@ -5,6 +5,15 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Loader2, X } from 'lucide-react';
 import { LogoNexus } from './Landing.tsx';
+import {
+  MENSAGEM_RECUPERACAO,
+  cancelarRecuperacao,
+  concluirRecuperacao,
+  confirmarRecuperacao,
+  pedirRecuperacao,
+  recuperacaoInicial,
+  type EstadoRecuperacao,
+} from '../utils/recuperacaoSenha.ts';
 
 type Servico = typeof import('../services/supabase.ts');
 
@@ -15,6 +24,7 @@ export const LoginRapido: React.FC<{ onFechar: () => void }> = ({ onFechar }) =>
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState('');
   const [aviso, setAviso] = useState('');
+  const [recuperacao, setRecuperacao] = useState<EstadoRecuperacao>(recuperacaoInicial);
   const campoEmail = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -43,11 +53,22 @@ export const LoginRapido: React.FC<{ onFechar: () => void }> = ({ onFechar }) =>
     const r = await servico.signInWithGoogleSupabase();
     if (r?.error) setErro(r.error);
   };
-  const esqueci = async () => {
-    if (!servico || !email.trim()) return setErro('Informe seu e-mail acima para receber o link.');
+  // Lote 2: "Esqueci minha senha" confirma mostrando o e-mail antes de disparar;
+  // cancelar não envia e confirmar envia uma vez só (utils/recuperacaoSenha.ts).
+  const esqueci = () => {
+    if (!email.trim()) return setErro('Informe seu e-mail acima para receber o link.');
     setErro('');
-    await servico.solicitarRecuperacaoSenhaSupabase(email.trim());
-    setAviso('Se este e-mail tiver acesso, você receberá em instantes um link para definir uma nova senha.');
+    setAviso('');
+    setRecuperacao((r) => pedirRecuperacao(r, email));
+  };
+  const confirmarEnvio = async () => {
+    if (!servico || recuperacao.fase !== 'confirmando') return;
+    const alvo = recuperacao.email;
+    setRecuperacao((r) => confirmarRecuperacao(r));
+    const r = await servico.solicitarRecuperacaoSenhaSupabase(alvo);
+    setRecuperacao((atual) => concluirRecuperacao(atual, !r.error));
+    if (r.error) setErro(r.error);
+    else setAviso(MENSAGEM_RECUPERACAO);
   };
 
   const campo =
@@ -89,9 +110,35 @@ export const LoginRapido: React.FC<{ onFechar: () => void }> = ({ onFechar }) =>
         >
           Entrar com Google
         </button>
-        <button type="button" onClick={esqueci} className="mt-3 text-sm text-blue-700 hover:underline dark:text-blue-400">
-          Esqueci minha senha
-        </button>
+        {recuperacao.fase === 'confirmando' || recuperacao.fase === 'enviando' ? (
+          <div className="mt-3 space-y-2 rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900 dark:border-blue-900 dark:bg-blue-950 dark:text-blue-100">
+            <p>
+              Enviar o link para definir uma nova senha para <strong className="break-all">{recuperacao.email}</strong>?
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => void confirmarEnvio()}
+                disabled={recuperacao.fase === 'enviando' || !servico}
+                className="rounded-lg bg-blue-600 px-3 py-1.5 font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
+              >
+                {recuperacao.fase === 'enviando' ? 'Enviando…' : 'Enviar link'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setRecuperacao((r) => cancelarRecuperacao(r))}
+                disabled={recuperacao.fase === 'enviando'}
+                className="rounded-lg border border-slate-300 px-3 py-1.5 font-semibold text-slate-700 hover:bg-white disabled:opacity-60 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800"
+              >
+                Cancelar
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button type="button" onClick={esqueci} className="mt-3 text-sm text-blue-700 hover:underline dark:text-blue-400">
+            Esqueci minha senha
+          </button>
+        )}
       </div>
     </div>
   );

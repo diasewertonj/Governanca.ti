@@ -288,8 +288,17 @@ export const EmpresasDaConta: React.FC = () => {
     void acao(e.id, () => definirSituacaoEmpresaDb(e.id, !e.ativa), e.ativa ? `${e.nome} desativada.` : `${e.nome} reativada.`);
   };
 
-  const darAcessoAMim = (e: EmpresaDaConta) =>
-    currentUser && void acao(e.id, () => concederAcessoDb(currentUser.id, e.id, 'ti_admin'), `Você agora acessa ${e.nome} como Administrador da T.I.`);
+  // Lote 2: dar acesso a si mesmo amplia o acesso — confirma antes de salvar
+  const darAcessoAMim = async (e: EmpresaDaConta) => {
+    if (!currentUser) return;
+    const ok = await confirmar({
+      titulo: 'Ampliar acesso',
+      mensagem: `Você passa a acessar ${e.nome} como Administrador da T.I. Fica registrado quem mudou.`,
+      confirmar: 'Dar acesso a mim',
+      cancelar: 'Voltar',
+    });
+    if (ok) void acao(e.id, () => concederAcessoDb(currentUser.id, e.id, 'ti_admin'), `Você agora acessa ${e.nome} como Administrador da T.I.`);
+  };
 
   const entrar = (e: EmpresaDaConta) => {
     setOcupado(e.id);
@@ -396,7 +405,7 @@ export const EmpresasDaConta: React.FC = () => {
                         </button>
                       )}
                       {e.ativa && !e.tenhoAcesso && currentUser && (
-                        <button type="button" onClick={() => darAcessoAMim(e)} disabled={!!ocupado} className="btn btn-sm btn-secundario">
+                        <button type="button" onClick={() => void darAcessoAMim(e)} disabled={!!ocupado} className="btn btn-sm btn-secundario">
                           <UserPlus />
                           Dar acesso a mim
                         </button>

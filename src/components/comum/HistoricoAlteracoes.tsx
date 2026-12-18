@@ -4,10 +4,12 @@ import { useApp } from '../../context/AppContext.tsx';
 import { fetchEventosCadastroDb } from '../../services/supabaseDb.ts';
 import type { EventoCadastro } from '../../types/index.ts';
 import { descreverMudancaAssentos } from '../../utils/historicoAlteracoes.ts';
+import { ROTULO_PAPEL } from '../../utils/papeis.ts';
+import type { UserRole } from '../../types/index.ts';
 import { Vazio } from '../ui/Tela.tsx';
 
 /** Campos técnicos que não interessam a quem lê o histórico */
-const IGNORAR = new Set(['id', 'criado_em', 'criado_por', 'colaboradores_ids']);
+const IGNORAR = new Set(['id', 'criado_em', 'criado_por', 'colaboradores_ids', 'autor_nome']);
 
 const ROTULO_CAMPO: Record<string, string> = {
   nome: 'Nome',
@@ -66,6 +68,11 @@ const ROTULO_CAMPO: Record<string, string> = {
   multa_cancelamento: 'Multa de cancelamento',
   unidade_id: 'Unidade',
   renovado_de: 'Renovado de',
+  // Lote 2: registro de quem mudou perfil/permissões (entidade colaboradores)
+  role: 'Perfil de acesso',
+  papel_empresa: 'Permissão na empresa',
+  responsavel_conta: 'Responsável pela conta',
+  empresa: 'Empresa',
 };
 
 const ROTULO_ACAO: Record<EventoCadastro['acao'], { texto: string; selo: string }> = {
@@ -74,7 +81,10 @@ const ROTULO_ACAO: Record<EventoCadastro['acao'], { texto: string; selo: string 
   excluido: { texto: 'Excluído', selo: 'selo-problema' },
 };
 
-const mostrar = (v: unknown) => {
+const mostrar = (v: unknown, campo?: string) => {
+  if ((campo === 'role' || campo === 'papel_empresa') && typeof v === 'string' && v in ROTULO_PAPEL)
+    return ROTULO_PAPEL[v as UserRole];
+  if ((campo === 'role' || campo === 'papel_empresa') && (v === null || v === undefined || v === '')) return 'Sem acesso';
   if (v === null || v === undefined || v === '') return '—';
   if (typeof v === 'boolean') return v ? 'sim' : 'não';
   if (typeof v === 'object') return JSON.stringify(v);
@@ -116,7 +126,9 @@ export const HistoricoAlteracoes: React.FC<{ entidade: string; registro: string;
     setAberto(!aberto);
     if (!aberto && eventos === null) setEventos(await fetchEventosCadastroDb(entidade, registro));
   };
-  const nome = (id?: string) => employees.find((e) => e.id === id)?.nome || 'Sistema';
+  const nome = (id?: string, autorNome?: unknown) =>
+    employees.find((e) => e.id === id)?.nome ||
+    (typeof autorNome === 'string' && autorNome ? autorNome : id ? 'Pessoa de outra empresa ou removida' : 'Sistema');
 
   const lista = (
     <div className="space-y-2">
@@ -147,7 +159,7 @@ export const HistoricoAlteracoes: React.FC<{ entidade: string; registro: string;
               <li key={ev.id} className="space-y-1 px-4 py-3">
                 <p className="flex flex-wrap items-center gap-2 text-slate-600">
                   <span className={`selo ${acao?.selo || 'selo-neutro'}`}>{acao?.texto || ev.acao}</span>
-                  <span className="font-semibold text-slate-900">{nome(ev.por)}</span>
+                  <span className="font-semibold text-slate-900">{nome(ev.por, ev.depois?.autor_nome ?? ev.antes?.autor_nome)}</span>
                   <span>{new Date(ev.em).toLocaleString('pt-BR')}</span>
                 </p>
                 {(criadoNome || renovadoDe || assentos.length > 0) && (
@@ -171,7 +183,8 @@ export const HistoricoAlteracoes: React.FC<{ entidade: string; registro: string;
                             ? employees.find((e) => e.id === ev.antes?.[k])?.nome || ev.antes?.[k]
                             : k === 'fornecedor_id'
                               ? fornecedores.find((f) => f.id === ev.antes?.[k])?.nome || ev.antes?.[k]
-                              : ev.antes?.[k]
+                              : ev.antes?.[k],
+                          k
                         )}{' '}
                         →{' '}
                         <span className="font-semibold text-slate-900">
@@ -180,7 +193,8 @@ export const HistoricoAlteracoes: React.FC<{ entidade: string; registro: string;
                               ? employees.find((e) => e.id === ev.depois?.[k])?.nome || ev.depois?.[k]
                               : k === 'fornecedor_id'
                                 ? fornecedores.find((f) => f.id === ev.depois?.[k])?.nome || ev.depois?.[k]
-                                : ev.depois?.[k]
+                                : ev.depois?.[k],
+                            k
                           )}
                         </span>
                       </li>

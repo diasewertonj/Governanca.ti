@@ -19,7 +19,9 @@ import { FileText, FilePlus, Pencil, KeyRound, CheckCircle2, AlertCircle, Copy, 
 import { custoPorPessoa } from '../../utils/analises.ts';
 import { brl } from '../../utils/financeiro.ts';
 import { ROTULO_PAPEL } from '../../utils/conversa.ts';
-import { NIVEL_DONO, NIVEL_PAPEL, ROTULO_PAPEL as ROTULO_PERFIL, nomeCurtoEmpresa, papeisQueDou } from '../../utils/papeis.ts';
+import { DESCRICAO_PAPEL, NIVEL_DONO, NIVEL_PAPEL, ROTULO_PAPEL as ROTULO_PERFIL, ampliaAcesso, nomeCurtoEmpresa, papeisQueDou } from '../../utils/papeis.ts';
+import { HistoricoAlteracoes } from '../comum/HistoricoAlteracoes.tsx';
+import { useRegistrarPendencias } from '../../hooks/usePendencias.ts';
 import { usuariosDaEmpresa, type UsuarioDaEmpresa } from '../../services/empresasDb.ts';
 import { PermissoesPorEmpresa } from '../settings/PermissoesPorEmpresa.tsx';
 import type { UserRole } from '../../types/index.ts';
@@ -162,12 +164,31 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
   // 09/12: quem vem de outra empresa da conta tem o perfil definido por ela; as permissões são dadas na principal
   const definidoFora = loginDeFora && employees.find((e) => e.id === employeeId)?.tipoVinculo === 'externo';
   const darPermissoes = souAdminDaConta && !!empresas.find((e) => e.atual)?.principal;
-  const mudarPerfil = async (novo: UserRole) => {
+  // Lote 2: o perfil fica em rascunho no combobox e só grava no "Salvar perfil".
+  // Confirmação só quando amplia o acesso; reduzir salva direto, com registro.
+  const [perfilPendente, setPerfilPendente] = useState<{ id: string; papel: UserRole } | null>(null);
+  useRegistrarPendencias(
+    `ficha-perfil:${employeeId}`,
+    perfilPendente?.id === employeeId && perfilPendente.papel !== (papelDaPessoa || 'colaborador') ? ['Perfil de acesso não salvo na ficha'] : []
+  );
+  const salvarPerfil = async () => {
     const emp = employees.find((e) => e.id === employeeId);
-    if (!emp || novo === (emp.role || 'colaborador')) return;
-    const total = novo === 'ti_admin' ? ' Acesso total: muda perfis, setores e configurações.' : '';
-    if (!(await confirmar(`Mudar o perfil de acesso de ${emp.nome} para ${ROTULO_PERFIL[novo]}?${total}`))) return;
+    if (!emp || !perfilPendente || perfilPendente.id !== emp.id) return;
+    const atual = emp.role || 'colaborador';
+    const novo = perfilPendente.papel;
+    if (novo === atual) return setPerfilPendente(null);
+    if (
+      ampliaAcesso(atual, novo) &&
+      !(await confirmar({
+        titulo: 'Ampliar acesso',
+        mensagem: `${emp.nome}: ${ROTULO_PERFIL[atual]} → ${ROTULO_PERFIL[novo]} (${DESCRICAO_PAPEL[novo]})\n\nFica registrado quem mudou.`,
+        confirmar: 'Salvar e ampliar',
+        cancelar: 'Voltar',
+      }))
+    )
+      return;
     updateEmployeeRole(emp.id, novo);
+    setPerfilPendente(null);
   };
   const [editandoDados, setEditandoDados] = useState(false);
   const [senhaGerada, setSenhaGerada] = useState<{ email: string; senha: string } | null>(null);
@@ -860,18 +881,31 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
                 <div className="max-w-xs">
                   <label htmlFor="ficha-perfil" className="rotulo">Perfil de acesso</label>
                   {currentRole === 'ti_admin' && !definidoFora && (marcaPessoa ? marcaPessoa.podeAlterar : NIVEL_PAPEL[employee.role || 'colaborador'] < meuNivel) ? (
-                    <select
-                      id="ficha-perfil"
-                      value={employee.role || 'colaborador'}
-                      onChange={(e) => void mudarPerfil(e.target.value as UserRole)}
-                      className="campo campo-sm"
-                    >
-                      {papeisQueDou(meuNivel, employee.role || 'colaborador').map((p) => (
-                        <option key={p} value={p}>
-                          {ROTULO_PERFIL[p]}
-                        </option>
-                      ))}
-                    </select>
+                    <>
+                      <select
+                        id="ficha-perfil"
+                        value={perfilPendente?.id === employee.id ? perfilPendente.papel : employee.role || 'colaborador'}
+                        onChange={(e) => setPerfilPendente({ id: employee.id, papel: e.target.value as UserRole })}
+                        className="campo campo-sm"
+                      >
+                        {papeisQueDou(meuNivel, employee.role || 'colaborador').map((p) => (
+                          <option key={p} value={p}>
+                            {ROTULO_PERFIL[p]}
+                          </option>
+                        ))}
+                      </select>
+                      {perfilPendente?.id === employee.id && perfilPendente.papel !== (employee.role || 'colaborador') && (
+                        <span className="mt-2 flex flex-wrap items-center gap-2">
+                          <span className="texto-aux">Não salvo</span>
+                          <button type="button" onClick={() => setPerfilPendente(null)} className="btn btn-sm btn-secundario">
+                            Descartar
+                          </button>
+                          <button type="button" onClick={() => void salvarPerfil()} className="btn btn-sm btn-primario">
+                            Salvar perfil
+                          </button>
+                        </span>
+                      )}
+                    </>
                   ) : (
                     <p id="ficha-perfil" className="text-slate-800" title={definidoFora ? marcaPessoa?.origem : currentRole === 'ti_admin' ? 'Só quem está acima desta pessoa muda o perfil dela' : undefined}>
                       {ROTULO_PERFIL[employee.role || 'colaborador']}
@@ -881,6 +915,7 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
                 </div>
               )}
 
+              <HistoricoAlteracoes entidade="colaboradores" registro={employee.id} />
               {(senhaGerada || erroSenha) && (
                 <div
                   role="status"

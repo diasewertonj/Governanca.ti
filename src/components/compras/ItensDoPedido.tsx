@@ -17,6 +17,7 @@ import { fabricantesDaCategoria } from '../../utils/especificacoes.ts';
 import { camposEspec, descricaoSugerida, lerEspecItem, montarEspecItem, opcoesTipoItem, tipoEquipDoItem, valorTipoItem } from '../../utils/itemPedido.ts';
 import { CampoMoeda, CampoSugestoes } from '../ui/Campos.tsx';
 import { AbrirArquivo } from '../comum/AbrirArquivo.tsx';
+import { FornecedorFormModal } from '../fornecedores/FornecedorFormModal.tsx';
 
 interface Props {
   pedido: PedidoCompra;
@@ -365,6 +366,8 @@ export const ProdutoDoItem: React.FC<PropsProduto> = ({ pedido: p, item: i, n, s
   const { fornecedores } = useApp();
   const { lerDadosDoLink } = useCompras();
   const [buscando, setBuscando] = useState<string | null>(null);
+  // Lote 2: fornecedor novo sem sair da cotação (opção que pediu o cadastro)
+  const [novoFornecedorPara, setNovoFornecedorPara] = useState<string | null>(null);
   const [aviso, setAviso] = useState('');
   const [novoLink, setNovoLink] = useState('');
   const opcoes = opcoesDoItem(p, i.id);
@@ -530,6 +533,11 @@ export const ProdutoDoItem: React.FC<PropsProduto> = ({ pedido: p, item: i, n, s
                   ))}
                 </select>
               )}
+              {!simples && (
+                <button type="button" onClick={() => setNovoFornecedorPara(c.id)} className="link mt-1 text-sm">
+                  + Novo fornecedor
+                </button>
+              )}
             </div>
             <div>
               <label htmlFor={id(`op-${n}-${k}-preco`)} className="texto-aux">Preço unitário</label>
@@ -615,6 +623,13 @@ export const ProdutoDoItem: React.FC<PropsProduto> = ({ pedido: p, item: i, n, s
         </div>
       )}
       {aviso && <p className="ajuda">{aviso}</p>}
+      {novoFornecedorPara && (
+        <FornecedorFormModal
+          nomeInicial={opcoes.find((o) => o.id === novoFornecedorPara)?.loja || undefined}
+          onClose={() => setNovoFornecedorPara(null)}
+          onSalvo={(f) => mudarOp(novoFornecedorPara, { fornecedorId: f.id, loja: undefined })}
+        />
+      )}
     </fieldset>
   );
 };

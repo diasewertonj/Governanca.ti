@@ -19,7 +19,8 @@ import type { DadosCnpj } from '../../services/consultas.ts';
 import { logoParaDataUrl } from '../../utils/logoArquivo.ts';
 import { exemploTag } from '../../utils/patrimonio.ts';
 import { EVENTO_BOAS_VINDAS } from '../../utils/navegacao.ts';
-import { NIVEL_DONO, NIVEL_PAPEL, ROTULO_PAPEL, papeisQueDou } from '../../utils/papeis.ts';
+import { DESCRICAO_PAPEL, NIVEL_DONO, NIVEL_PAPEL, ROTULO_PAPEL, ampliaAcesso, papeisQueDou } from '../../utils/papeis.ts';
+import { confirmar } from '../ui/dialogo.tsx';
 import { SETORES_PADRAO, setorJaExiste } from '../../utils/setores.ts';
 import { correcaoDoCnpj, mensagemCorrecaoCnpj } from '../../utils/correcaoCnpj.ts';
 import { pessoasDaBase } from '../../utils/pessoas.ts';
@@ -151,7 +152,28 @@ export const BoasVindas: React.FC<{ onNavigate: (v: string) => void }> = ({ onNa
     }
   };
 
-  const proximo = () => {
+  // Lote 2: o passo da equipe grava no "Próximo" (salvar explícito); se alguma
+  // escolha amplia o acesso, confirma antes. Cancelar fica no passo, sem gravar.
+  const proximo = async () => {
+    if (passo === 2) {
+      const ampliacoes = Object.entries(perfis).flatMap(([id, papel]) => {
+        const emp = employees.find((e) => e.id === id);
+        const atual = emp?.role || 'colaborador';
+        return emp && ampliaAcesso(atual, papel)
+          ? [`${emp.nome}: ${ROTULO_PAPEL[atual]} → ${ROTULO_PAPEL[papel]} (${DESCRICAO_PAPEL[papel]})`]
+          : [];
+      });
+      if (
+        ampliacoes.length > 0 &&
+        !(await confirmar({
+          titulo: 'Ampliar acesso',
+          mensagem: `Estas escolhas ampliam o acesso:\n${ampliacoes.join('\n')}\n\nFica registrado quem mudou.`,
+          confirmar: 'Salvar e ampliar',
+          cancelar: 'Voltar',
+        }))
+      )
+        return;
+    }
     gravarPasso();
     setPasso((p) => Math.min(p + 1, PASSOS.length - 1));
   };
@@ -191,7 +213,7 @@ export const BoasVindas: React.FC<{ onNavigate: (v: string) => void }> = ({ onNa
                 <CheckCircle2 /> Concluir
               </button>
             ) : (
-              <button type="button" onClick={proximo} disabled={passo === 0 && logoInvalido} className="btn btn-sm btn-primario">
+              <button type="button" onClick={() => void proximo()} disabled={passo === 0 && logoInvalido} className="btn btn-sm btn-primario">
                 Próximo
               </button>
             )}

@@ -3,26 +3,38 @@ import { useApp } from '../../context/AppContext.tsx';
 import { PoliticaPrivacidadeModal } from '../lgpd/PoliticaPrivacidadeModal.tsx';
 import { Lock, Mail, ArrowRight, Loader2 } from 'lucide-react';
 import { LogoNexus } from '../../landing/Landing.tsx';
+import {
+  MENSAGEM_RECUPERACAO,
+  cancelarRecuperacao,
+  concluirRecuperacao,
+  confirmarRecuperacao,
+  pedirRecuperacao,
+  recuperacaoInicial,
+  type EstadoRecuperacao,
+} from '../../utils/recuperacaoSenha.ts';
 
 export const LoginView: React.FC = () => {
   const { login, loginWithGoogle, settings, authError, isSupabaseConnected, erroLinkAuth, solicitarRecuperacaoSenha } = useApp();
   const [modoRecuperar, setModoRecuperar] = useState(false);
   const [msgRecuperacao, setMsgRecuperacao] = useState<string | null>(null);
-  const [enviandoRecuperacao, setEnviandoRecuperacao] = useState(false);
+  // Lote 2: confirmação mostrando o e-mail antes de disparar (utils/recuperacaoSenha.ts)
+  const [recuperacao, setRecuperacao] = useState<EstadoRecuperacao>(recuperacaoInicial);
   const [mostrarPolitica, setMostrarPolitica] = useState(false);
 
-  const handleRecuperar = async (e: React.FormEvent) => {
+  const pedirRecuperar = (e: React.FormEvent) => {
     e.preventDefault();
     if (!email.trim()) return;
-    setEnviandoRecuperacao(true);
-    const res = await solicitarRecuperacaoSenha(email);
-    setEnviandoRecuperacao(false);
+    setMsgRecuperacao(null);
+    setRecuperacao((r) => pedirRecuperacao(r, email));
+  };
+  const confirmarRecuperar = async () => {
+    if (recuperacao.fase !== 'confirmando') return;
+    const alvo = recuperacao.email;
+    setRecuperacao((r) => confirmarRecuperacao(r));
+    const res = await solicitarRecuperacaoSenha(alvo);
+    setRecuperacao((r) => concluirRecuperacao(r, res.success));
     // Mesma mensagem exista ou não o e-mail (não revela quem tem conta)
-    setMsgRecuperacao(
-      res.success
-        ? 'Se este e-mail tiver acesso ao sistema, você receberá em instantes um link para definir uma nova senha.'
-        : res.error || 'Não foi possível enviar agora. Tente novamente em alguns minutos.'
-    );
+    setMsgRecuperacao(res.success ? MENSAGEM_RECUPERACAO : res.error || 'Não foi possível enviar agora. Tente novamente em alguns minutos.');
   };
   // Credenciais de exemplo só no modo demonstração local (dev sem Supabase);
   // fora do `npm run dev` elas não entram no bundle.
@@ -204,24 +216,49 @@ export const LoginView: React.FC = () => {
                   Esqueci minha senha
                 </button>
               ) : (
-                <form onSubmit={handleRecuperar} className="space-y-2">
-                  <p className="texto-aux">
-                    Informe seu e-mail corporativo no campo acima e enviaremos um link para definir uma nova senha.
-                  </p>
+                <form onSubmit={pedirRecuperar} className="space-y-2">
+                  {recuperacao.fase === 'confirmando' || recuperacao.fase === 'enviando' ? (
+                    <p className="texto-aux">
+                      Enviar o link para definir uma nova senha para <strong className="break-all">{recuperacao.email}</strong>?
+                    </p>
+                  ) : (
+                    <p className="texto-aux">
+                      Informe seu e-mail corporativo no campo acima e enviaremos um link para definir uma nova senha.
+                    </p>
+                  )}
                   {msgRecuperacao && (
                     <div className="p-3 rounded-lg bg-blue-50 border border-blue-200 text-blue-800">{msgRecuperacao}</div>
                   )}
                   <div className="flex items-center gap-3">
-                    <button
-                      type="submit"
-                      disabled={enviandoRecuperacao || !email.trim()}
-                      className="btn btn-secundario btn-sm"
-                    >
-                      {enviandoRecuperacao ? 'Enviando...' : 'Enviar link de redefinição'}
-                    </button>
-                    <button type="button" onClick={() => setModoRecuperar(false)} className="btn btn-secundario btn-sm">
-                      Voltar
-                    </button>
+                    {recuperacao.fase === 'confirmando' || recuperacao.fase === 'enviando' ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => void confirmarRecuperar()}
+                          disabled={recuperacao.fase === 'enviando'}
+                          className="btn btn-primario btn-sm"
+                        >
+                          {recuperacao.fase === 'enviando' ? 'Enviando...' : 'Enviar link'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setRecuperacao((r) => cancelarRecuperacao(r))}
+                          disabled={recuperacao.fase === 'enviando'}
+                          className="btn btn-secundario btn-sm"
+                        >
+                          Cancelar
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button type="submit" disabled={!email.trim()} className="btn btn-secundario btn-sm">
+                          Enviar link de redefinição
+                        </button>
+                        <button type="button" onClick={() => setModoRecuperar(false)} className="btn btn-secundario btn-sm">
+                          Voltar
+                        </button>
+                      </>
+                    )}
                   </div>
                 </form>
               )}

@@ -6,13 +6,13 @@ import type { Fornecedor } from '../../types/index.ts';
 import { useRegistrarPendencias } from '../../hooks/usePendencias.ts';
 import { confirmarDescarte } from '../comum/BarraAlteracoes.tsx';
 import { CLASSE_CAMPO, CLASSE_ROTULO } from '../comum/campos.ts';
-import { normalizar } from '../../utils/processos.ts';
 import { resumoVinculos, temVinculos, vinculosDoFornecedor } from '../../utils/contratos.ts';
-import { nomesParecidos, soDigitos } from '../../utils/financeiro.ts';
+import { nomesParecidos } from '../../utils/financeiro.ts';
 import { confirmar } from '../ui/dialogo.tsx';
 import { Janela } from '../ui/Janela.tsx';
 import { CampoCnpj, CampoMascara } from '../ui/Campos.tsx';
-import { cnpjValido, formatarTelefone } from '../../utils/mascaras.ts';
+import { formatarTelefone } from '../../utils/mascaras.ts';
+import { validarFornecedor } from '../../utils/fornecedores.ts';
 import type { DadosCnpj } from '../../services/consultas.ts';
 
 interface FornecedorFormModalProps {
@@ -81,14 +81,10 @@ export const FornecedorFormModal: React.FC<FornecedorFormModalProps> = ({ fornec
     // O portal ainda propaga eventos pela árvore do React: não deixa o "submit" chegar ao formulário de fora
     e.stopPropagation();
     if (salvando) return;
-    if (!nome.trim()) return setErro('Informe o nome do fornecedor.');
-    // Mesma regra do banco (uq_fornecedores_nome): nome único, sem diferenciar maiúsculas
-    const repetido = fornecedores.some((f) => f.id !== fornecedor?.id && normalizar(f.nome) === normalizar(nome));
-    if (repetido) return setErro('Já existe um fornecedor com esse nome.');
-    if (cnpj.trim() && !cnpjValido(cnpj)) return setErro('CNPJ inválido: confira os 14 números.');
-    // Seção 6: CNPJ repetido (só números) também é duplicidade
-    const cnpjRepetido = soDigitos(cnpj) && fornecedores.find((f) => f.id !== fornecedor?.id && soDigitos(f.cnpj) === soDigitos(cnpj));
-    if (cnpjRepetido) return setErro(`O CNPJ já está cadastrado em ${cnpjRepetido.nome}.`);
+    // Lote 2: validação única (utils/fornecedores.ts), a mesma no cadastro e
+    // no "Novo fornecedor" da cotação e do software: duplicado não nasce em silêncio.
+    const invalido = validarFornecedor(fornecedores, { nome, cnpj }, fornecedor?.id);
+    if (invalido) return setErro(invalido);
 
     const dados = {
       nome: nome.trim(),

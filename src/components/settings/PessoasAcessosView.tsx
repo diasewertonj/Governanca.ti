@@ -11,7 +11,7 @@ import { Building2, Copy, Headset, KeyRound, Plus, ShieldCheck, ShieldOff, Shopp
 import { useApp } from '../../context/AppContext.tsx';
 import type { Employee, UserRole } from '../../types/index.ts';
 import { ehColaboradorDaEmpresa } from '../../types/index.ts';
-import { NIVEL_DONO, NIVEL_PAPEL, PAPEIS, RESPONSAVEL_CONTA, ROTULO_PAPEL, nomeCurtoEmpresa, papeisQueDou } from '../../utils/papeis.ts';
+import { DESCRICAO_PAPEL, NIVEL_DONO, NIVEL_PAPEL, PAPEIS, RESPONSAVEL_CONTA, ROTULO_PAPEL, ampliaAcesso, nomeCurtoEmpresa, papeisQueDou } from '../../utils/papeis.ts';
 import { definirAdminContaDb, equipeDaConta, usuariosDaEmpresa, type UsuarioDaEmpresa } from '../../services/empresasDb.ts';
 import { mensagemDeErro } from '../../services/supabaseDb.ts';
 import type { AcessosDaPessoaNaConta } from '../../utils/equipe.ts';
@@ -117,24 +117,19 @@ export const PessoasAcessosView: React.FC = () => {
   const descartar = () => setPapeisPendentes({});
 
   // Mesmas regras da antiga aba "Responsáveis pela conta" (o banco confere login e perfil)
+  // Lote 2: confirmação só quando amplia (tornar responsável); tirar é redução
+  // e salva direto no clique explícito, com registro de quem mudou no banco.
   const mudarResponsavel = async (e: Employee, admin: boolean) => {
-    const ok = await confirmar(
-      admin
-        ? {
-            titulo: `Tornar ${e.nome} ${RESPONSAVEL_CONTA.toLowerCase()}`,
-            mensagem: 'A pessoa passa a ver Minha conta: assinatura, empresas da conta (cria, edita e desativa), acesso de outras pessoas às empresas e os responsáveis.',
-            confirmar: 'Tornar responsável',
-            cancelar: 'Voltar',
-          }
-        : {
-            titulo: `Tirar ${e.nome} dos responsáveis pela conta`,
-            mensagem: 'A pessoa continua com os acessos às empresas, mas deixa de ver Minha conta e de mudar os responsáveis.',
-            confirmar: 'Tirar responsável',
-            cancelar: 'Voltar',
-            perigo: true,
-          }
-    );
-    if (!ok) return;
+    if (
+      admin &&
+      !(await confirmar({
+        titulo: `Tornar ${e.nome} ${RESPONSAVEL_CONTA.toLowerCase()}`,
+        mensagem: 'A pessoa passa a ver Minha conta: assinatura, empresas da conta (cria, edita e desativa), acesso de outras pessoas às empresas e os responsáveis.',
+        confirmar: 'Tornar responsável',
+        cancelar: 'Voltar',
+      }))
+    )
+      return;
     setOcupado(e.id);
     try {
       await definirAdminContaDb(e.id, admin);
@@ -148,19 +143,22 @@ export const PessoasAcessosView: React.FC = () => {
     }
   };
 
+  // Lote 2: confirmação só quando alguma mudança AMPLIA o acesso (hierarquia em
+  // utils/papeis.ts; lateral RH ↔ Compras também amplia). Só reduções: salva
+  // direto. Cancelar a confirmação não salva nada e mantém o rascunho.
   const salvar = async () => {
-    const viramAdmin = Object.entries(papeisPendentes)
-      .filter(([id, papel]) => {
-        const emp = employees.find((e) => e.id === id);
-        return papel === 'ti_admin' && emp && papelAtual(emp) !== 'ti_admin';
-      })
-      .map(([id]) => employees.find((e) => e.id === id)?.nome);
+    const ampliacoes = Object.entries(papeisPendentes).flatMap(([id, papel]) => {
+      const emp = employees.find((e) => e.id === id);
+      return emp && ampliaAcesso(papelAtual(emp), papel)
+        ? [`${emp.nome}: ${ROTULO_PAPEL[papelAtual(emp)]} → ${ROTULO_PAPEL[papel]} (${DESCRICAO_PAPEL[papel]})`]
+        : [];
+    });
     if (
-      viramAdmin.length > 0 &&
+      ampliacoes.length > 0 &&
       !(await confirmar({
-        titulo: 'Acesso total',
-        mensagem: `${viramAdmin.join(', ')} passa a ser ${ROTULO_PAPEL.ti_admin}: muda papéis, setores e configurações e anonimiza dados pessoais.`,
-        confirmar: 'Dar acesso total',
+        titulo: 'Ampliar acesso',
+        mensagem: `Estas mudanças ampliam o acesso:\n${ampliacoes.join('\n')}\n\nFica registrado quem mudou.`,
+        confirmar: 'Salvar e ampliar',
         cancelar: 'Voltar',
       }))
     )
