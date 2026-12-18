@@ -92,12 +92,12 @@ function IlustracaoMonitor() {
 }
 
 const BLOCOS: Bloco[] = [
-  { rotulo: 'Monitoramento', titulo: 'Máquinas sob controle e acesso remoto integrado', ilustracao: <IlustracaoMonitor />, itens: ['Veja quais máquinas estão online ou offline', 'Alertas sem falso alarme: reinício, férias e queda geral são tratados', 'Alerta grave abre o chamado sozinho e fecha quando normaliza', 'Acesso remoto, terminal e arquivos sem sair do Nexus'] },
+  { rotulo: 'Monitoramento', titulo: 'Máquinas sob controle e acesso remoto integrado', ilustracao: <IlustracaoMonitor />, itens: ['Veja quais máquinas estão online ou offline', 'Alertas com regras para não virar ruído: reinício, férias e queda geral são tratados', 'Alerta grave abre o chamado sozinho e fecha quando normaliza', 'Acesso remoto, terminal e arquivos sem sair do Nexus (requer servidor próprio da sua T.I.)'] },
   { rotulo: 'Chamados', titulo: 'Atendimento com prazo à vista', imagem: 'chamados.jpg', alt: 'Ficha de um chamado com solicitante, técnico, prazo e item', itens: ['Solicitante, técnico, prazo e equipamento no topo', 'Conversa com o colaborador e notas internas separadas', 'Prazo em horário comercial, com aviso de atraso', 'Relatório do chamado e avaliação do atendimento'] },
   { rotulo: 'Equipamentos', titulo: 'Quem está com o quê, sempre', imagem: 'equipamentos.jpg', alt: 'Lista de equipamentos com patrimônio e responsável', itens: ['Patrimônio com QR Code e histórico de custódia', 'Garantia, compra e nota fiscal em um lugar', 'Chamados e manutenções de cada item', 'Termo de responsabilidade gerado na entrega'] },
   { rotulo: 'Admissão e desligamento', titulo: 'Do RH à T.I., passo a passo', ilustracao: <IlustracaoAdmissao />, itens: ['O RH pede, a T.I. recebe um checklist pronto', 'Contas, equipamentos e termo em cada passo', 'Desligamento recolhe tudo e bloqueia o acesso', 'Cada passo fica registrado com data e responsável'] },
   { rotulo: 'Pedidos de compra', titulo: 'Da solicitação ao inventário', ilustracao: <IlustracaoCompra />, itens: ['Qualquer pessoa pede; a T.I. cota', 'O gestor aprova e Compras registra com a nota fiscal', 'No recebimento o item já entra no inventário', 'Conversa do pedido ao vivo entre T.I. e Compras'] },
-  { rotulo: 'Softwares e licenças', titulo: 'Nenhum assento pago à toa', imagem: 'softwares.jpg', alt: 'Softwares com assentos em uso e livres', itens: ['Assentos em uso e livres de cada licença', 'Aviso antes da renovação', 'Importação do Microsoft 365 e do Google Workspace', 'Custo mensal por software e por pessoa'] },
+  { rotulo: 'Softwares e licenças', titulo: 'Nenhum assento pago à toa', imagem: 'softwares.jpg', alt: 'Softwares com assentos em uso e livres', itens: ['Assentos em uso e livres de cada licença', 'Aviso antes da renovação', 'Importação do Microsoft 365 e do Google Workspace', 'Custo mensal por software e do que está com cada pessoa'] },
   { rotulo: 'Custos da T.I.', titulo: 'Os números que o financeiro pede', imagem: 'custos.jpg', alt: 'Visão geral dos custos da T.I. no ano', itens: ['Gasto do ano com notas fiscais', 'Projeção do ano atual e do seguinte', 'Orçamento por setor', 'Exportações para planilha'] },
   { rotulo: 'Valor do inventário', titulo: 'Pronto para a contabilidade', imagem: 'valor-inventario.jpg', alt: 'Valor do inventário com adquiridos e baixados no ano', itens: ['Valor total do que a T.I. tem', 'Adquiridos e baixados no ano', 'Separação entre imobilizado e despesa', 'Exportação para enviar à contabilidade'] },
 ];
@@ -109,7 +109,7 @@ export function Funcionalidades() {
     <section id="funcionalidades" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-20">
       <div className="revelar">
         <h2 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl dark:text-white">Veja o Nexus por dentro</h2>
-        <p className="mt-3 max-w-2xl text-lg text-slate-600 dark:text-slate-400">Telas reais do sistema, com dados de exemplo.</p>
+        <p className="mt-3 max-w-2xl text-lg text-slate-600 dark:text-slate-400">Telas e fluxos do sistema, com dados de exemplo.</p>
       </div>
       <div className="mt-14 space-y-20">
         {BLOCOS.map((b, i) => (

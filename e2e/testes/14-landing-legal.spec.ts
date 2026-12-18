@@ -29,7 +29,7 @@ test('landing: planos do banco, sob consulta sem preço e perguntas frequentes',
   await expect(planos.getByRole('heading', { name: 'Essencial' })).toBeVisible();
   await expect(planos.getByText('R$ 19,90')).toBeVisible();
   await expect(planos.getByRole('heading', { name: 'Profissional' })).toBeVisible();
-  await expect(planos.getByText('Mais escolhido')).toBeVisible();
+  await expect(planos.getByText('Para várias empresas')).toBeVisible();
   await expect(planos.getByText('Sob consulta')).toBeVisible();
 
   const faq = page.locator('#perguntas');

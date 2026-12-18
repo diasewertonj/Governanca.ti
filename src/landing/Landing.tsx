@@ -1,7 +1,7 @@
 /**
  * Seção 30 · Landing page do Nexus (/). Pública, leve (não carrega o sistema), tema claro ou
  * escuro (escolha guardada neste navegador; sem escolha, segue o sistema operacional), texturas,
- * prévias das telas internas e "Entrar" levando a /app/. O "Quero conhecer" grava o contato
+ * prévias das telas internas e "Entrar" levando a /app/. O formulário de contato grava a dúvida
  * pela API do banco (tabela contatos_site: qualquer um envia, só o administrador lê).
  */
 import React, { useEffect, useState } from 'react';
@@ -183,7 +183,7 @@ const PreviaPessoa: React.FC = () => (
       ))}
     </ul>
     <div className="mt-4 flex items-center justify-between rounded-lg border border-dashed border-slate-300 px-3 py-2 text-sm dark:border-slate-600">
-      <span className="text-slate-500 dark:text-slate-400">Custo mensal da pessoa</span>
+      <span className="text-slate-500 dark:text-slate-400">Custo mensal do que está com ela</span>
       <span className="font-bold text-slate-900 dark:text-white">R$ 412,50</span>
     </div>
   </div>
@@ -203,11 +203,11 @@ const MODULOS: { icone: React.ReactNode; titulo: string; texto: string; liga: st
   { icone: <QrCode />, titulo: 'Equipamentos', texto: 'Inventário com QR Code, custódia, garantia, manutenções e conferência física pelo celular.', liga: ['Pessoas', 'Chamados', 'Compras'] },
   { icone: <KeyRound />, titulo: 'Softwares e licenças', texto: 'Assentos em uso e livres, renovações e importação do Microsoft 365 e do Google Workspace.', liga: ['Pessoas', 'Contratos', 'Custos'] },
   { icone: <FileSignature />, titulo: 'Fornecedores e contratos', texto: 'Vigência, prazo para cancelar, reajuste estimado e faturas previstas geradas sozinhas.', liga: ['Softwares', 'Linhas', 'Custos'] },
-  { icone: <MonitorCheck />, titulo: 'Monitoramento e acesso remoto', texto: 'Máquinas online e offline, alertas sem falso alarme e acesso remoto integrado; o alerta grave abre o chamado.', liga: ['Equipamentos', 'Chamados'] },
+  { icone: <MonitorCheck />, titulo: 'Monitoramento e acesso remoto', texto: 'Máquinas online e offline, alertas com regras para não virar ruído e acesso remoto integrado (com servidor próprio da sua T.I.); o alerta grave abre o chamado.', liga: ['Equipamentos', 'Chamados'] },
   { icone: <Headset />, titulo: 'Chamados', texto: 'Prazo em horário comercial, conversa com o colaborador, nota interna e avaliação.', liga: ['Equipamentos', 'Pessoas'] },
   { icone: <ClipboardCheck />, titulo: 'Admissão e desligamento', texto: 'Checklist do RH à T.I.: contas, equipamentos, termo e devolução, com registro de quem fez.', liga: ['Pessoas', 'Equipamentos', 'Licenças'] },
   { icone: <ShoppingCart />, titulo: 'Pedidos de compra', texto: 'Pedido, cotação, aprovação do gestor, compra com nota fiscal e recebimento no inventário.', liga: ['Equipamentos', 'Custos'] },
-  { icone: <Users />, titulo: 'Pessoas', texto: 'Ficha 360 com tudo o que está com cada pessoa, termos assinados e quanto ela custa para a T.I.', liga: ['Tudo'] },
+  { icone: <Users />, titulo: 'Pessoas', texto: 'Ficha 360 com tudo o que está com cada pessoa, termos assinados e quanto custa manter tudo o que está com ela.', liga: ['Tudo'] },
   { icone: <BadgeDollarSign />, titulo: 'Custos da T.I.', texto: 'Gastos com nota fiscal, orçamento por setor, projeção e valor do inventário para a contabilidade.', liga: ['Compras', 'Contratos', 'Licenças'] },
   { icone: <Link2 />, titulo: 'Várias empresas', texto: 'Para prestadoras e grupos: cada empresa isolada, todas com um login só.', liga: ['Plano Profissional'] },
 ];
@@ -215,7 +215,7 @@ const MODULOS: { icone: React.ReactNode; titulo: string; texto: string; liga: st
 const PASSOS: { icone: React.ReactNode; titulo: string; texto: string }[] = [
   { icone: <Upload />, titulo: 'Traga o que já existe', texto: 'Importe as licenças do Microsoft 365 e do Google e cadastre fornecedores, contratos e equipamentos com atalhos.' },
   { icone: <Users />, titulo: 'Ligue às pessoas', texto: 'Entregue equipamentos, atribua licenças e linhas pela ficha de cada pessoa, com termo e histórico.' },
-  { icone: <Sparkles />, titulo: 'Deixe o sistema avisar', texto: 'Faturas, vencimentos, prazos de chamado e pendências aparecem como aviso no sistema, com o custo de cada coisa.' },
+  { icone: <Sparkles />, titulo: 'Receba os avisos', texto: 'Faturas, vencimentos, prazos de chamado e pendências aparecem como aviso no sistema, com o custo de cada coisa.' },
 ];
 
 const Contato: React.FC = () => {
@@ -257,8 +257,8 @@ const Contato: React.FC = () => {
       <div className="flex items-start gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-6 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200">
         <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0" />
         <div>
-          <p className="text-lg font-semibold">Recebemos seu contato.</p>
-          <p className="mt-1">Vamos falar com você em breve para mostrar o Nexus.</p>
+          <p className="text-lg font-semibold">Recebemos sua mensagem.</p>
+          <p className="mt-1">Vamos responder pelo e-mail que você informou.</p>
         </div>
       </div>
     );
@@ -296,7 +296,7 @@ const Contato: React.FC = () => {
           disabled={estado === 'enviando'}
           className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-teal-500 px-4 py-2.5 text-[15px] font-semibold text-white shadow-lg shadow-blue-600/25 transition hover:brightness-110 disabled:opacity-60"
         >
-          {estado === 'enviando' ? 'Enviando…' : 'Quero conhecer'} <ArrowRight className="h-4 w-4" />
+          {estado === 'enviando' ? 'Enviando…' : 'Enviar dúvida'} <ArrowRight className="h-4 w-4" />
         </button>
         <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Usamos seus dados só para responder este contato.</p>
       </div>
@@ -483,14 +483,14 @@ export const Landing: React.FC = () => {
           <div className="relative mx-auto grid max-w-6xl grid-cols-1 items-center gap-10 px-4 pb-20 pt-14 sm:pt-20 lg:grid-cols-2 lg:gap-12">
             <div className="revelar">
               <span className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50/80 px-3 py-1 text-xs font-semibold text-blue-700 dark:border-blue-900 dark:bg-blue-950/60 dark:text-blue-300">
-                <Sparkles className="h-3.5 w-3.5" /> Novo: importação do Microsoft 365 e do Google
+                <Sparkles className="h-3.5 w-3.5" /> Para T.I. enxuta, RH e prestadoras de serviço
               </span>
               <h1 className="mt-5 text-4xl font-bold leading-[1.1] tracking-tight sm:text-5xl lg:text-[2.85rem]">
-                Tudo o que a T.I. entrega, paga e controla, <span className="texto-degrade whitespace-nowrap">num só lugar.</span>
+                Saiba onde está cada equipamento, licença e <span className="texto-degrade">acesso da sua empresa.</span>
               </h1>
               <p className="mt-5 max-w-lg text-base text-slate-600 sm:text-[1.05rem] dark:text-slate-300">
-                Para a T.I. interna e para quem presta serviço de T.I. a várias empresas: inventário, licenças, contratos, chamados e o ciclo do colaborador ligados
-                entre si, do pedido de compra à devolução do notebook, com o custo de cada passo.
+                O Nexus liga pessoas, patrimônio, licenças, contratos, chamados e custos numa ficha só — da admissão à devolução do notebook, com a T.I. e o RH vendo a
+                mesma informação.
               </p>
               <div className="mt-8 flex flex-wrap items-center gap-2.5">
                 <a
@@ -503,11 +503,12 @@ export const Landing: React.FC = () => {
                   href="#contato"
                   className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white/70 px-5 py-2.5 text-[15px] font-semibold text-slate-800 backdrop-blur hover:bg-white dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-100 dark:hover:bg-slate-900"
                 >
-                  Quero conhecer
+                  Tirar uma dúvida
                 </a>
               </div>
-              <ul className="mt-8 flex flex-wrap gap-x-5 gap-y-2 text-sm text-slate-500 dark:text-slate-400">
-                {['Microsoft 365', 'Google Workspace', 'QR Code', 'Excel e PDF'].map((x) => (
+              <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">Teste com os seus dados por 14 dias · sem cartão · sem falar com vendedor</p>
+              <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm text-slate-500 dark:text-slate-400">
+                {['Importa licenças do Microsoft 365 e do Google Workspace', 'Exporta relatórios para Excel e PDF', 'Patrimônio com QR Code'].map((x) => (
                   <li key={x} className="flex items-center gap-1.5">
                     <CheckCircle2 className="h-4 w-4 text-teal-500" /> {x}
                   </li>
@@ -528,7 +529,7 @@ export const Landing: React.FC = () => {
           <div className="relative mx-auto max-w-6xl px-4 py-16">
             <div className="revelar">
               <h2 className={titulo}>O que o Nexus resolve</h2>
-              <p className={apoio}>Os problemas de sempre da T.I. de uma empresa — com aviso antes de virar prejuízo.</p>
+              <p className={apoio}>Os problemas de sempre quando T.I. e RH trabalham com informações separadas — com aviso antes de virar prejuízo.</p>
             </div>
             <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {PROBLEMAS.map((p) => (
@@ -547,11 +548,36 @@ export const Landing: React.FC = () => {
           </div>
         </section>
 
+        {/* Uma pessoa, tudo ligado (alusão à ficha 360) */}
+        <section className="relative overflow-hidden bg-slate-950 text-white">
+          <div className="textura-grade absolute inset-0 opacity-60" aria-hidden="true" />
+          <div className="brilho bottom-[-6rem] left-1/3 h-80 w-80 bg-blue-600" aria-hidden="true" />
+          <div className="relative mx-auto grid max-w-6xl grid-cols-1 items-center gap-12 px-4 py-20 lg:grid-cols-2">
+            <div className="revelar">
+              <p className="text-sm font-semibold uppercase tracking-wider text-teal-400">Ficha 360 de cada pessoa</p>
+              <h2 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">Abra uma pessoa e veja tudo o que está com ela.</h2>
+              <p className="mt-4 text-lg text-slate-300">
+                Equipamentos com termo assinado, licenças em uso, linha, chamados, processos de admissão e desligamento — e quanto custa manter tudo o que está com ela.
+              </p>
+              <ul className="mt-6 space-y-2 text-slate-300">
+                {['Entregar equipamento e atribuir licença sem sair da ficha', 'Termo de responsabilidade gerado e assinado no sistema', 'Desligamento recolhe tudo, passo a passo'].map((x) => (
+                  <li key={x} className="flex items-start gap-2">
+                    <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-teal-400" /> {x}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className="revelar flutua">
+              <PreviaPessoa />
+            </div>
+          </div>
+        </section>
+
         {/* Módulos */}
         <section id="modulos" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-20">
           <div className="revelar">
-            <h2 className={titulo}>Módulos que conversam entre si</h2>
-            <p className={apoio}>Cada cadastro alimenta os outros: o contrato gera a fatura, a admissão entrega o notebook, o desligamento libera a licença.</p>
+            <h2 className={titulo}>Um cadastro alimenta o outro</h2>
+            <p className={apoio}>O contrato gera a fatura prevista, a admissão entrega o notebook e o desligamento libera a licença. É essa ligação que a planilha não faz.</p>
           </div>
           <div className="mt-10 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {MODULOS.map((m) => (
@@ -576,36 +602,11 @@ export const Landing: React.FC = () => {
 
         <Funcionalidades />
 
-        {/* Uma pessoa, tudo ligado (alusão à ficha 360) */}
-        <section className="relative overflow-hidden bg-slate-950 text-white">
-          <div className="textura-grade absolute inset-0 opacity-60" aria-hidden="true" />
-          <div className="brilho bottom-[-6rem] left-1/3 h-80 w-80 bg-blue-600" aria-hidden="true" />
-          <div className="relative mx-auto grid max-w-6xl grid-cols-1 items-center gap-12 px-4 py-20 lg:grid-cols-2">
-            <div className="revelar">
-              <p className="text-sm font-semibold uppercase tracking-wider text-teal-400">Ficha 360 de cada pessoa</p>
-              <h2 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">Abra uma pessoa e veja tudo o que está com ela.</h2>
-              <p className="mt-4 text-lg text-slate-300">
-                Equipamentos com termo assinado, licenças em uso, linha, chamados, processos de admissão e desligamento — e quanto ela custa por mês para a T.I.
-              </p>
-              <ul className="mt-6 space-y-2 text-slate-300">
-                {['Entregar equipamento e atribuir licença sem sair da ficha', 'Termo de responsabilidade gerado e assinado no sistema', 'Desligamento recolhe tudo, passo a passo'].map((x) => (
-                  <li key={x} className="flex items-start gap-2">
-                    <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-teal-400" /> {x}
-                  </li>
-                ))}
-              </ul>
-            </div>
-            <div className="revelar flutua">
-              <PreviaPessoa />
-            </div>
-          </div>
-        </section>
-
         {/* Como funciona */}
         <section id="como-funciona" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-20">
           <div className="revelar">
             <h2 className={titulo}>Como começar</h2>
-            <p className={apoio}>Do cadastro ao sistema trabalhando sozinho, em três passos.</p>
+            <p className={apoio}>Comece pelo que você já tem e deixe os avisos trabalharem por você, em três passos.</p>
           </div>
           <ol className="relative mt-10 grid grid-cols-1 gap-6 md:grid-cols-3">
             <span className="absolute left-0 right-0 top-6 hidden h-px bg-gradient-to-r from-blue-600/0 via-blue-600/40 to-teal-500/0 md:block" aria-hidden="true" />
@@ -627,8 +628,8 @@ export const Landing: React.FC = () => {
           <div className="textura-pontos absolute inset-0 opacity-60" aria-hidden="true" />
           <div className="relative mx-auto max-w-6xl px-4 py-16">
             <div className="revelar">
-              <h2 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl dark:text-white">Feito para quem cuida da T.I. de verdade</h2>
-              <p className="mt-3 max-w-2xl text-lg text-slate-600 dark:text-slate-300">Da equipe de uma pessoa só à prestadora que atende dezenas de clientes.</p>
+              <h2 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl dark:text-white">Feito para quem cuida da T.I. — sozinho ou para várias empresas</h2>
+              <p className="mt-3 max-w-2xl text-lg text-slate-600 dark:text-slate-300">Da equipe de uma pessoa só à prestadora que cuida da T.I. de vários clientes.</p>
             </div>
             <div className="mt-10 grid grid-cols-1 gap-5 md:grid-cols-3">
               {[
@@ -636,7 +637,7 @@ export const Landing: React.FC = () => {
                   icone: <Building2 className="h-7 w-7 text-blue-600 dark:text-blue-400" />,
                   titulo: 'Empresas com T.I. própria',
                   texto: 'De 10 a algumas centenas de pessoas. Saiba o que a empresa tem, paga e entrega a cada colaborador, com RH e Compras no mesmo fluxo e o número certo para o financeiro.',
-                  itens: ['Sai da planilha em um dia', 'Termo assinado em cada entrega', 'Custo da T.I. por setor e por pessoa'],
+                  itens: ['Comece pelo inventário que você já tem', 'Termo assinado em cada entrega', 'Custo da T.I. por setor e do que está com cada pessoa'],
                 },
                 {
                   icone: <Users className="h-7 w-7 text-teal-600 dark:text-teal-400" />,
@@ -672,7 +673,7 @@ export const Landing: React.FC = () => {
         <section id="planos" className="mx-auto max-w-5xl scroll-mt-20 px-4 py-20">
           <div className="revelar">
             <h2 className={titulo}>Planos</h2>
-            <p className={apoio}>Preço por pessoa gerenciada, com todo o sistema nos dois planos. A diferença está no número de empresas e no suporte.</p>
+            <p className={apoio}>Todo o sistema nos dois planos, com preço por pessoa gerenciada. O Essencial é para uma empresa; o Profissional reúne várias empresas e inclui implantação assistida e suporte prioritário.</p>
           </div>
           <div className="mt-8">
             <Planos />
@@ -684,7 +685,7 @@ export const Landing: React.FC = () => {
           <div className="relative mx-auto max-w-3xl px-4 pt-20">
             <div className="revelar rounded-3xl border border-blue-200 bg-white/90 p-7 shadow-xl shadow-blue-900/5 backdrop-blur sm:p-10 dark:border-blue-900 dark:bg-slate-900/90 dark:shadow-black/30">
               <h2 className={titulo}>Comece seu teste grátis</h2>
-              <p className="mt-2 text-slate-600 dark:text-slate-300">Crie sua conta em um minuto e use o Nexus completo por 14 dias, com os seus dados.</p>
+              <p className="mt-2 text-slate-600 dark:text-slate-300">Crie sua conta em cerca de um minuto e use o Nexus completo por 14 dias, com os seus dados, sem cartão e sem falar com vendedor.</p>
               <div className="mt-7">
                 <TesteGratis />
               </div>
@@ -705,8 +706,8 @@ export const Landing: React.FC = () => {
           <div className="brilho left-1/2 top-10 h-72 w-72 -translate-x-1/2 bg-blue-500" aria-hidden="true" />
           <div className="relative mx-auto max-w-3xl px-4 py-20">
             <div className="revelar rounded-3xl border border-slate-200 bg-white/90 p-7 shadow-xl shadow-blue-900/5 backdrop-blur sm:p-10 dark:border-slate-800 dark:bg-slate-900/90 dark:shadow-black/30">
-              <h2 className={titulo}>Quero conhecer</h2>
-              <p className="mt-2 text-slate-600 dark:text-slate-300">Deixe seu contato e mostramos o Nexus funcionando com a realidade da sua empresa.</p>
+              <h2 className={titulo}>Prefere conversar antes?</h2>
+              <p className="mt-2 text-slate-600 dark:text-slate-300">Tire sua dúvida por aqui — ou comece direto pelo teste grátis, sem precisar falar com a gente.</p>
               <div className="mt-7">
                 <Contato />
               </div>

@@ -1534,7 +1534,7 @@ const FormPlano: React.FC<{
               <input type="checkbox" checked={site.visivel_site} onChange={(e) => setSite({ ...site, visivel_site: e.target.checked })} /> Mostrar no site
             </label>
             <label className="inline-flex items-center gap-2">
-              <input type="checkbox" checked={site.destaque} onChange={(e) => setSite({ ...site, destaque: e.target.checked })} /> Selo "Mais escolhido"
+              <input type="checkbox" checked={site.destaque} onChange={(e) => setSite({ ...site, destaque: e.target.checked })} /> Selo de destaque no site
             </label>
           </div>
           <div>
@@ -2099,7 +2099,7 @@ export const PlataformaView: React.FC = () => {
                     </td>
                     <td data-label="Venda">
                       {interno ? 'Conta da plataforma' : p.ativo ? <span className="selo selo-ok">À venda</span> : <span className="selo selo-neutro">Fora de venda</span>}
-                      {!interno && p.visivel_site && <span className="selo selo-info ml-1">No site{p.destaque ? ' · Mais escolhido' : ''}</span>}
+                      {!interno && p.visivel_site && <span className="selo selo-info ml-1">No site{p.destaque ? ' · destaque' : ''}</span>}
                       {!interno && <span className="texto-aux block">{p.limite_empresas ? `Até ${p.limite_empresas} ${p.limite_empresas === 1 ? 'empresa' : 'empresas'}` : 'Empresas sem limite'}</span>}
                     </td>
                   </tr>
