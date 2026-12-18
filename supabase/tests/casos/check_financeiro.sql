@@ -152,6 +152,18 @@ select harness.rodar('check_financeiro', 'F35 Compras recebe o resumo recorrente
   end $x$$q$);
 select harness.rodar('check_financeiro', 'F36 colaborador nao recebe o resumo recorrente', 'bloqueado', :'colab', 'authenticated',
   $q$select * from public.recorrente_resumo()$q$);
+-- Licença "própria" coberta por contrato vigente de outro tipo: recorrente uma vez só (no contrato)
+update public.licencas_software set forma_cobranca = 'propria' where id = 'lic-1';
+insert into public.contratos (id, fornecedor_id, tipo, descricao, inicio, valor, periodicidade)
+  values ('ct-ckf-av', 'for-ckf1', 'outro', 'Contrato cobre licenca', '2026-01-01', 24, 'mensal');
+insert into public.contrato_itens (contrato_id, licenca_id) values ('ct-ckf-av', 'lic-1');
+select harness.rodar('check_financeiro', 'F37 licenca propria coberta por contrato nao duplica no recorrente de Compras', 'ok', :'compras', 'authenticated',
+  $q$do $x$ begin
+    perform harness.espera($s$select 1 from public.recorrente_resumo() where origem = 'contrato' and id = 'ct-ckf-av' and mensal = 24 and recorrente$s$, 1);
+    perform harness.espera($s$select 1 from public.recorrente_resumo() where origem = 'licenca' and id = 'lic-1' and not recorrente$s$, 1);
+  end $x$$q$);
+delete from public.contrato_itens where contrato_id = 'ct-ckf-av';
+delete from public.contratos where id = 'ct-ckf-av';
 
 -- Limpeza
 delete from public.rateios where origem_id in ('ct-ckf1', 'fat-ckf1', 'fat-ckf2');

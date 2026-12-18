@@ -27,10 +27,10 @@ import { GastoMensal, MedidorOrcamento, RoscaCategorias } from '../gestao/grafic
 import { JanelaGastos } from '../gestao/JanelaGastos.tsx';
 import { useApp } from '../../context/AppContext.tsx';
 import type { CategoriaDespesa } from '../../types/index.ts';
-import { ROTULO_CATEGORIA, brl, formaCobrancaDe } from '../../utils/financeiro.ts';
+import { ROTULO_CATEGORIA, brl, fonteCustoLicenca, formaCobrancaDe } from '../../utils/financeiro.ts';
 import { diasAte, formatDate, isoLocal } from '../../utils/formatters.ts';
 import { DIAS_VENCIMENTO_PROXIMO, vencimentoProximo } from '../../utils/licencas.ts';
-import { nomeContrato, situacaoContrato } from '../../utils/contratos.ts';
+import { contratoQueCobreLicenca, nomeContrato, situacaoContrato } from '../../utils/contratos.ts';
 import type { Lancamento } from '../../utils/gestaoFinanceira.ts';
 import { dadosFaltando, reposicoesNoPeriodo } from '../../utils/custosTi.ts';
 import { comAba } from '../../utils/navegacao.ts';
@@ -88,6 +88,12 @@ export const VisaoFinanceiraView: React.FC<{ onNavigate: (v: string) => void; ab
   // Custo recorrente mensal: licenças + contratos + linhas (o que se repete todo mês)
   const recorrenteMes = g.recorrentes.reduce((s, r) => s + r.mensal, 0);
   const recorrentePorOrigem = (origem: string) => g.recorrentes.filter((r) => r.origem === origem).reduce((s, r) => s + r.mensal, 0);
+  // Equação com Softwares: lá entram todas as licenças ativas (a parte de cada uma);
+  // aqui, licença coberta por contrato conta em contratos, não em licenças.
+  const totalSoftwares = licenses
+    .filter((l) => l.status !== 'inativa')
+    .reduce((s, l) => s + fonteCustoLicenca(l, contratos, new Date(), licenses).mensalDaLicenca, 0);
+  const licencasEmContratos = Math.max(0, totalSoftwares - recorrentePorOrigem('licenca'));
 
   const usados = g.lancamentos.filter((l) => l.situacao !== 'comprometido');
   const porMes = MESES.map((_, i) => usados.filter((l) => l.mes === i).reduce((s, l) => s + l.valor, 0));
@@ -109,7 +115,7 @@ export const VisaoFinanceiraView: React.FC<{ onNavigate: (v: string) => void; ab
     const lic = licenses
       // Licença paga por contrato vence pelo contrato (já listado acima):
       // aqui só a de cobrança própria/sem custo, até 30 dias inclusive.
-      .filter((l) => l.status !== 'inativa' && formaCobrancaDe(l, contratos) !== 'contrato' && vencimentoProximo(l.dataRenovacao, isoLocal(new Date())))
+      .filter((l) => l.status !== 'inativa' && formaCobrancaDe(l, contratos) !== 'contrato' && !contratoQueCobreLicenca(l.id, contratos) && vencimentoProximo(l.dataRenovacao, isoLocal(new Date())))
       .map((l) => ({ chave: `l-${l.id}`, nome: l.nome, data: l.dataRenovacao, tipo: 'Licença renova', ficha: { tipo: 'software' as const, id: l.id } }));
     return [...ct, ...lic].sort((a, b) => a.data.localeCompare(b.data));
   }, [contratos, licenses]);
@@ -219,7 +225,7 @@ export const VisaoFinanceiraView: React.FC<{ onNavigate: (v: string) => void; ab
           rotulo="Custo recorrente mensal"
           valor={brl(recorrenteMes)}
           icone={Repeat}
-          detalhe={`licenças ${brl(recorrentePorOrigem('licenca'))} · contratos ${brl(recorrentePorOrigem('contrato'))} · linhas ${brl(recorrentePorOrigem('linha'))}`}
+          detalhe={`licenças próprias ${brl(recorrentePorOrigem('licenca'))} · contratos ${brl(recorrentePorOrigem('contrato'))} (inclui licenças cobertas) · linhas ${brl(recorrentePorOrigem('linha'))}`}
           onAbrir={() => setJanela('recorrente')}
         />
         <Numero
@@ -350,7 +356,7 @@ export const VisaoFinanceiraView: React.FC<{ onNavigate: (v: string) => void; ab
         <Janela
           tamanho="m"
           titulo="Custo recorrente mensal"
-          subtitulo={`Licenças próprias + contratos inteiros + linhas · ${brl(recorrenteMes)}/mês · difere do total de Softwares (só licenças, a parte de cada uma no contrato)`}
+          subtitulo={`Licenças próprias + contratos inteiros + linhas · ${brl(recorrenteMes)}/mês · Softwares ${brl(totalSoftwares)}/mês = licenças próprias ${brl(recorrentePorOrigem('licenca'))} + ${brl(licencasEmContratos)} de licenças cobertas por contrato, contadas em contratos`}
           icone={<Repeat className="ico" />}
           onFechar={() => setJanela(undefined)}
         >

@@ -8,7 +8,7 @@ import { FaturasSecao } from '../financeiro/FaturasSecao.tsx';
 import { chamadosDoSoftware } from '../../utils/vinculos.ts';
 import { ChamadosVinculados } from '../servicedesk/ChamadosVinculados.tsx';
 import { contratoQuePagaLicenca, nomeContrato } from '../../utils/contratos.ts';
-import { ROTULO_FORMA_COBRANCA, ROTULO_FORMA_PAGAMENTO, dataLimiteCancelamento, fonteCustoLicenca } from '../../utils/financeiro.ts';
+import { ROTULO_FORMA_COBRANCA, ROTULO_FORMA_PAGAMENTO, custoMensalPorAssento, dataLimiteCancelamento, fonteCustoLicenca } from '../../utils/financeiro.ts';
 import { HistoricoAlteracoes } from '../comum/HistoricoAlteracoes.tsx';
 import { LembreteLicenca } from './LembreteLicenca.tsx';
 import { ContratoPorId } from '../financeiro/FinanceiroViews.tsx';
@@ -72,9 +72,9 @@ const BarraAssentos: React.FC<{ license: SoftwareLicense }> = ({ license }) => {
 };
 
 /** Valor, por assento, renovação/fim e prazo para cancelar (fonte única do custo) */
-const ValoresCusto: React.FC<{ fonte: FonteCusto; license: SoftwareLicense; pg?: DadosPagamento; limite?: string }> = ({
+const ValoresCusto: React.FC<{ fonte: FonteCusto; license: SoftwareLicense; porAssento: number; pg?: DadosPagamento; limite?: string }> = ({
   fonte,
-  license,
+  porAssento,
   pg,
   limite,
 }) => (
@@ -87,7 +87,7 @@ const ValoresCusto: React.FC<{ fonte: FonteCusto; license: SoftwareLicense; pg?:
       <span className="block font-normal text-slate-500">{fonte.origem}</span>
     </Dado>
     <Dado rotulo="Por assento">
-      <span className="num">{formatCurrency(license.assentosTotais > 0 ? fonte.mensalDaLicenca / license.assentosTotais : 0)}/mês</span>
+      <span className="num">{formatCurrency(porAssento)}/mês</span>
       {(fonte.licencasNoContrato || 0) > 1 && (
         <span className="block font-normal text-slate-500">
           {formatCurrency(fonte.mensalDaLicenca)}/mês deste software (contrato dividido entre {fonte.licencasNoContrato} softwares, pelos assentos de cada um)
@@ -955,7 +955,7 @@ export const Software360Modal: React.FC<Software360ModalProps> = ({ softwareId, 
             ) : fonte.forma === 'sem_custo' ? (
               <p className="texto-aux">Software sem custo.</p>
             ) : (
-              <ValoresCusto fonte={fonte} license={license} pg={pg} limite={limite} />
+              <ValoresCusto fonte={fonte} license={license} porAssento={custoMensalPorAssento(license, contratos, new Date(), licenses)} pg={pg} limite={limite} />
             )}
           </section>
 

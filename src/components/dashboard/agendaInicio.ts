@@ -122,9 +122,17 @@ export function useAgendaInicio(): ItemAgenda[] {
           detalhe: 'avaliar contrato de suporte ou troca',
           alvo: { tipo: 'equipamentos', id: '' },
         });
+      const jaListados = new Set(out.map((i) => `${i.alvo.tipo}:${i.alvo.id}`));
       lembretes
-        // Lembrete de passo já concluído é fantasma e não entra (mesma regra do total "para hoje")
-        .filter((l) => l.status === 'aberto' && !lembreteFantasma(l, processoItens))
+        // Lembrete de passo já concluído é fantasma e não entra (mesma regra do total "para hoje").
+        // Lembrete do mesmo contrato/licença já listado como vencimento é o mesmo fato: não duplica.
+        .filter(
+          (l) =>
+            l.status === 'aberto' &&
+            !lembreteFantasma(l, processoItens) &&
+            !(l.contratoId && jaListados.has(`contrato:${l.contratoId}`)) &&
+            !(l.licencaId && jaListados.has(`licenca:${l.licencaId}`))
+        )
         .forEach((l) => {
           const dias = diasAte(l.venceEm);
           if (dias > HORIZONTE_AGENDA) return;

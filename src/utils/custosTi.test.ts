@@ -165,6 +165,14 @@ describe('valor do inventário', () => {
     expect(v.valorAtual).toBeLessThan(v.investido);
     expect(v.valorAtual).toBeGreaterThan(0);
   });
+  it('sem data de compra: fora do valor atual e contado à parte, nunca pelo custo cheio', () => {
+    const semData = ativo({ id: '9', valor: 5000, fiscal: { dataAquisicao: '' } as Asset['fiscal'] });
+    const comData = ativo({ id: '10', compra: '2024-12-02', valor: 5000 });
+    const r = valorDoInventario([semData, comData], 2026, { agora: DEZ_2026 });
+    expect(r.investido).toBe(10000);
+    expect(r.valorAtual).toBe(3000); // 24 de 60 meses sobre um só
+    expect(r.semData).toBe(1);
+  });
 });
 
 describe('dados faltando', () => {

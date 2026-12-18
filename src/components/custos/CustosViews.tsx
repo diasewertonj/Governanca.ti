@@ -367,7 +367,7 @@ export const ValorInventarioView: React.FC<{ abas?: React.ReactNode }> = ({ abas
         <Numero rotulo={`Adquiridos em ${ano}`} valor={brl(totalAdq)} detalhe={`${v.adquiridos.length} equipamento(s)`} />
         <Numero rotulo={`Baixados em ${ano}`} valor={String(v.baixados.length)} detalhe={`valor de compra ${brl(v.baixados.reduce((s, b) => s + b.valor, 0))}`} />
         {comReferencia ? (
-          <Numero rotulo="Valor atual estimado" valor={brl(v.valorAtual)} detalhe="referência pelo tempo de troca, não é valor contábil" />
+          <Numero rotulo="Valor atual estimado" valor={brl(v.valorAtual)} detalhe={`referência pelo tempo de troca, não é valor contábil${v.semData ? ` · ${v.semData} sem data de compra fora do valor atual` : ''}`} tom={v.semData ? 'atencao' : undefined} />
         ) : (
           <Numero rotulo="Sem valor de compra" valor={String(v.semValor)} detalhe="equipamentos fora do total" tom={v.semValor ? 'atencao' : undefined} />
         )}
