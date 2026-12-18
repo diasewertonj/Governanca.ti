@@ -10,6 +10,11 @@ select harness.rodar('lote2', 'I1 RH importa pessoa e o histórico guarda quem i
   $q$do $x$ begin
     insert into public.colaboradores (id, matricula, nome, email, cargo, setor_id, status, role, data_admissao)
       values ('emp-imp1', 'IMP1', 'Importada Um', 'imp1@x.test', 'Analista', 'dep-1', 'ativo', 'colaborador', '2026-01-01');
+    -- O histórico é leitura só da T.I. (cadastro_eventos_ler): o RH importa,
+    -- mas quem confere o registro é o suporte.
+    perform harness.espera($s$select 1 from public.cadastro_eventos
+      where entidade = 'colaboradores' and registro = 'emp-imp1'$s$, 0);
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000003","email":"sup@x.test","role":"authenticated"}', true);
     perform harness.espera($s$select 1 from public.cadastro_eventos
       where entidade = 'colaboradores' and registro = 'emp-imp1' and acao = 'criado'
         and empresa_id = 'emp-0001' and por = 'emp-rh'$s$, 1);
