@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext.tsx';
-import { UserPlus, Laptop, User } from 'lucide-react';
+import { Download, UserPlus, Laptop, User } from 'lucide-react';
 import { NewEmployeeModal } from './NewEmployeeModal.tsx';
 import { Busca, CabecalhoTela, Vazio } from '../ui/Tela.tsx';
 import { ehColaboradorDaEmpresa } from '../../types/index.ts';
 import { ROTULO_PAPEL } from '../../utils/papeis.ts';
+import { pessoaDaBase, totalPessoasDaBase } from '../../utils/pessoas.ts';
+import { baixarCsv, paraCsv } from '../../utils/financeiro.ts';
 
 /** Seção 50: duas iniciais (primeiro e último nome), como foto da pessoa nas listas */
 const iniciais = (nome: string) => {
@@ -23,13 +25,17 @@ export const CollaboratorsView: React.FC = () => {
 
   const [searchTerm, setSearchTerm] = useState('');
   const [departmentFilter, setDepartmentFilter] = useState('todos');
-  const [statusFilter, setStatusFilter] = useState('todos');
+  // Lote 1: a lista abre na base oficial (ativas, com férias); desligada é histórico, no filtro
+  const [statusFilter, setStatusFilter] = useState('ativas');
   const [showNewEmployeeModal, setShowNewEmployeeModal] = useState(false);
 
+  const totalBase = totalPessoasDaBase(employees);
   const filteredEmployees = employees.filter((emp) => {
-    if (!ehColaboradorDaEmpresa(emp)) return false;
+    // Fora da lista: usuário externo e perfil pela conta (EXT-), como na base oficial
+    if (!ehColaboradorDaEmpresa(emp) || (emp.matricula || '').startsWith('EXT-')) return false;
     const matchesDept = departmentFilter === 'todos' || emp.setorId === departmentFilter;
-    const matchesStatus = statusFilter === 'todos' || emp.status === statusFilter;
+    const matchesStatus =
+      statusFilter === 'todos' || (statusFilter === 'ativas' ? pessoaDaBase(emp) : emp.status === statusFilter);
     const matchesSearch =
       emp.nome.toLowerCase().includes(searchTerm.toLowerCase()) ||
       emp.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -44,15 +50,40 @@ export const CollaboratorsView: React.FC = () => {
   const getCustodyCount = (empId: string) => assets.filter((a) => a.custodianteId === empId).length;
   const getLicensesCount = (empId: string) => licenses.filter((l) => l.colaboradoresIds.includes(empId)).length;
 
+  // Lote 1 (decisão 11): exporta a lista como está filtrada na tela
+  const exportar = () =>
+    baixarCsv(
+      'colaboradores.csv',
+      paraCsv(
+        ['Nome', 'Matrícula', 'Cargo', 'E-mail', 'Setor', 'Gestor', 'Situação', 'Equipamentos em uso', 'Licenças'],
+        filteredEmployees.map((emp) => [
+          emp.nome,
+          emp.matricula,
+          emp.cargo,
+          emp.email,
+          getDepartment(emp.setorId)?.nome || 'Sem setor',
+          getManager(emp.gestorId)?.nome || '',
+          ROTULO_STATUS[emp.status] || emp.status,
+          getCustodyCount(emp.id),
+          getLicensesCount(emp.id),
+        ])
+      )
+    );
+
   return (
     <div className="space-y-4">
       <CabecalhoTela
         titulo="Colaboradores"
-        subtitulo="Pessoas, setores, equipamentos e licenças em uso. Clique na pessoa para abrir a ficha."
+        subtitulo={`Pessoas, setores, equipamentos e licenças em uso · ${totalBase} ${totalBase === 1 ? 'pessoa ativa' : 'pessoas ativas'}. Clique na pessoa para abrir a ficha.`}
         acoes={
-          <button type="button" onClick={() => setShowNewEmployeeModal(true)} className="btn btn-primario">
-            <UserPlus /> Novo colaborador
-          </button>
+          <>
+            <button type="button" onClick={exportar} className="btn btn-secundario">
+              <Download /> Exportar CSV
+            </button>
+            <button type="button" onClick={() => setShowNewEmployeeModal(true)} className="btn btn-primario">
+              <UserPlus /> Novo colaborador
+            </button>
+          </>
         }
         filtros={
           <>
@@ -66,6 +97,7 @@ export const CollaboratorsView: React.FC = () => {
               ))}
             </select>
             <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label="Filtrar por situação" className="campo campo-sm">
+              <option value="ativas">Ativas (base)</option>
               <option value="todos">Todas as situações</option>
               <option value="ativo">Ativo</option>
               <option value="ferias">Férias</option>
@@ -170,7 +202,7 @@ export const CollaboratorsView: React.FC = () => {
                   <Vazio
                     titulo="Nenhum colaborador encontrado"
                     acao={
-                      <button type="button" onClick={() => { setSearchTerm('');setDepartmentFilter('todos'); setStatusFilter('todos'); }} className="btn btn-sm btn-secundario">
+                      <button type="button" onClick={() => { setSearchTerm('');setDepartmentFilter('todos'); setStatusFilter('ativas'); }} className="btn btn-sm btn-secundario">
                         Limpar filtros
                       </button>
                     }

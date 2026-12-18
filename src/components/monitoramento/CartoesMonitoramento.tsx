@@ -7,12 +7,12 @@ import React from 'react';
 import { CircleAlert, FilePlus2, MonitorCheck, type LucideIcon } from 'lucide-react';
 import { useMonitoramento } from '../../hooks/useMonitoramento.ts';
 import { comAba } from '../../utils/navegacao.ts';
-import { ROTULO_ESCOPO_MONITOR, numerosMonitoramento } from '../../utils/monitoramento.ts';
+import { dispositivosAtivos, ROTULO_ESCOPO_MONITOR, numerosMonitoramento } from '../../utils/monitoramento.ts';
 
 export const CartoesMonitoramento: React.FC<{ onNavigate: (vista: string) => void }> = ({ onNavigate }) => {
   const { painelConta: p } = useMonitoramento();
   if (!p) return null;
-  const configurado = p.config.temChave || (p.empresas ?? []).some((e) => e.temChave) || p.dispositivos.length > 0;
+  const configurado = p.config.temChave || (p.empresas ?? []).some((e) => e.temChave) || dispositivosAtivos(p.dispositivos).length > 0;
   if (!configurado) return null;
   const n = numerosMonitoramento(p);
   const cartoes: { rotulo: string; valor: string; detalhe: string; icone: LucideIcon; cor: string; aba: string }[] = [

@@ -21,6 +21,7 @@ import {
   type TipoInventario,
 } from '../../utils/exportarInventario.ts';
 import { Janela } from '../ui/Janela.tsx';
+import { contagemEquipamentos } from '../../utils/usoGeral.ts';
 import { dentroDoPeriodo, usePeriodo, ATALHOS_PASSADO } from '../ui/FiltroPeriodo.tsx';
 
 const TIPOS: TipoInventario[] = ['equipamentos', 'acessorios', 'softwares', 'linhas'];
@@ -70,7 +71,9 @@ export const ExportarInventario: React.FC<{
   const alternar = <T,>(lista: T[], v: T) => (lista.includes(v) ? lista.filter((x) => x !== v) : [...lista, v]);
 
   // Itens de cada tipo, com os filtros escolhidos
+  // Mesma base da lista/Imobilizado: software não entra como equipamento
   const equipamentos = (usarTela ? equipamentosDaTela : assets)
+    .filter((a) => a.categoria !== 'software')
     .filter((a) => usarTela || incluirBaixados || a.status !== 'descartado')
     .filter((a) => usarTela || situacao === 'todos' || a.status === situacao)
     .filter((a) => !area || a.setorId === area)
@@ -136,6 +139,14 @@ export const ExportarInventario: React.FC<{
             </label>
           ))}
           </div>
+          {tipos.includes('equipamentos') && (() => {
+            const c = contagemEquipamentos(assets.filter((a) => a.categoria !== 'software'));
+            return (
+              <p className="texto-aux">
+                Equipamentos: {c.vigentes} vigentes (sem baixados) · {c.emUso} em uso · {c.disponiveis} em estoque · {c.baixados} baixados · {c.cadastrados} no total histórico
+              </p>
+            );
+          })()}
         </fieldset>
 
         <fieldset className="space-y-2">

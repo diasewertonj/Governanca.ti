@@ -53,7 +53,7 @@ export const LinhasLista: React.FC<{
     .filter((l) => {
       if (!busca) return true;
       const c = contratos.find((x) => x.id === l.contratoId);
-      return normalizar(`${l.numero} ${l.plano || ''} ${nomePessoa(l.colaboradorId)} ${c ? nomeContrato(c) : ''}`).includes(busca);
+      return normalizar(`${l.numero} ${l.plano || ''} ${l.franquia || ''} ${l.chip || ''} ${nomePessoa(l.colaboradorId)} ${c ? nomeContrato(c) : ''}`).includes(busca);
     });
 
   return (
@@ -102,7 +102,8 @@ export const LinhasLista: React.FC<{
             <thead>
               <tr>
                 <th>Número</th>
-                <th>Pessoa</th>
+                <th>Responsável</th>
+                <th>Vencimento</th>
                 <th className="hidden xl:table-cell">Aparelho</th>
                 {!contratoId && <th>Contrato</th>}
                 <th>Situação</th>
@@ -122,9 +123,11 @@ export const LinhasLista: React.FC<{
                         <button type="button" onClick={() => setEditando(l)} className="abre-linha text-left after:absolute after:inset-0 after:content-['']">
                           {l.numero}
                         </button>
-                        {(l.plano || l.franquia) && <span className="block font-sans font-normal text-slate-500">{[l.plano, l.franquia].filter(Boolean).join(' · ')}</span>}
+                        {l.plano && <span className="block font-sans font-normal text-slate-500">{l.plano}</span>}
+                        {l.franquia && <span className="block font-sans font-normal text-slate-500">Franquia: {l.franquia}</span>}
+                        {l.chip && <span className="block text-xs font-normal text-slate-500">ICCID {l.chip}</span>}
                       </td>
-                      <td data-label="Pessoa">
+                      <td data-label="Responsável">
                         {pessoa ? (
                           <button type="button" onClick={() => abrirFicha({ tipo: 'colaborador', id: pessoa.id })} className="link text-left">
                             {pessoa.nome}
@@ -133,6 +136,11 @@ export const LinhasLista: React.FC<{
                           <span className="texto-aux">Sem pessoa (em estoque)</span>
                         )}
                         {pessoa?.status === 'desligado' && <span className="block text-red-700">Pessoa desligada</span>}
+                      </td>
+                      <td data-label="Vencimento">
+                        {/* Dia do vencimento: o do contrato da operadora, ou o da linha avulsa */}
+                        <span className="num text-slate-800">dia {(contrato ? contrato.diaVencimento : l.diaVencimento) ?? 10}</span>
+                        {contrato && <span className="block text-xs text-slate-500">pelo contrato</span>}
                       </td>
                       <td data-label="Aparelho" className="hidden xl:table-cell">
                         {aparelho ? (
@@ -209,7 +217,7 @@ export const LinhasLista: React.FC<{
                     </tr>
                     {historico === l.id && (
                       <tr>
-                        <td colSpan={6} className="bg-slate-50">
+                        <td colSpan={contratoId ? 6 : 7} className="bg-slate-50">
                           {atribuicoesLinha.filter((a) => a.linhaId === l.id).length === 0 ? (
                             <p className="text-slate-500">Sem histórico de uso.</p>
                           ) : (
@@ -422,12 +430,13 @@ export const FormLinha: React.FC<{
             <CampoMoeda id="ln-valor" valor={d.valorMensal} onMudar={(v) => setD((p) => ({ ...p, valorMensal: v }))} className={CLASSE_CAMPO} />
           </div>
         )}
-        {/* Dia do vencimento só com valor mensal (sem valor não há fatura) */}
-        {!d.contratoId && !!d.valorMensal && (
+        {/* Lote 1 (decisão 12): dia do vencimento sempre visível na linha avulsa,
+            mesmo sem valor mensal ainda (com contrato, vale o dia do contrato) */}
+        {!d.contratoId && (
           <div>
             <label htmlFor="ln-dia-venc" className={CLASSE_ROTULO}>Dia do vencimento</label>
             <input id="ln-dia-venc" type="number" min={1} max={31} value={d.diaVencimento} onChange={(e) => set('diaVencimento', e.target.value)} className={CLASSE_CAMPO} />
-            <p className="ajuda">A fatura é gerada sozinha 30 dias antes.</p>
+            <p className="ajuda">Com valor mensal, a fatura é gerada sozinha 30 dias antes do vencimento.</p>
           </div>
         )}
         <div>

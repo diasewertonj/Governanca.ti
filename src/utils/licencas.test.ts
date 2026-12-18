@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { diasAte, erroAjusteAssentos, erroLicenca, historicoAssentos, licencaAtiva, quantidadeContratadaDaLicenca, seloRenovacao, valorProporcional } from './licencas.ts';
+import { DIAS_VENCIMENTO_PROXIMO, diasAte, erroAjusteAssentos, erroLicenca, historicoAssentos, licencaAtiva, quantidadeContratadaDaLicenca, seloRenovacao, valorProporcional, vencimentoProximo } from './licencas.ts';
 import type { Contrato } from '../types/index.ts';
 
 const base = {
@@ -78,5 +78,15 @@ describe('ajuste do total de assentos', () => {
       ({ id, inicio, status, itens: [{ licencaId: 'l1', quantidadeContratada: q }] }) as unknown as Contrato;
     expect(quantidadeContratadaDaLicenca('l1', [c('a', '2025-01-01', 'ativo', 5), c('b', '2026-01-01', 'ativo', 8), c('c', '2027-01-01', 'encerrado', 99)])).toBe(8);
     expect(quantidadeContratadaDaLicenca('l1', [c('a', '2025-01-01', 'ativo')])).toBeNull();
+  });
+});
+describe('vencimento próximo (decisão 2: até 30 dias inclusive)', () => {
+  it('hoje e o 30º dia entram; vencida e 31 dias ficam fora', () => {
+    expect(DIAS_VENCIMENTO_PROXIMO).toBe(30);
+    expect(vencimentoProximo('2026-12-18', '2026-12-18')).toBe(true);
+    expect(vencimentoProximo('2027-01-17', '2026-12-18')).toBe(true); // 30 dias
+    expect(vencimentoProximo('2027-01-18', '2026-12-18')).toBe(false); // 31 dias
+    expect(vencimentoProximo('2026-12-17', '2026-12-18')).toBe(false); // vencida
+    expect(vencimentoProximo(undefined, '2026-12-18')).toBe(false);
   });
 });

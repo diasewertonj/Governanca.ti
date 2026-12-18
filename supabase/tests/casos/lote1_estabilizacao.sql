@@ -235,3 +235,40 @@ select harness.rodar('lote1', 'B3 admin limpa tudo de uma vez (inclui histórico
     perform harness.espera($s$select 1 from public.colaboradores where id in ('emp-admin', 'emp-colab')$s$, 2);
     perform harness.espera($s$select 1 from public.colaboradores$s$, 2);
   end $x$$q$);
+
+-- Histórico fora de sessão (migration/rotina sem login, várias empresas) -------------------
+-- Regressão 18/12/2026: registrar_cadastro_evento confiava no default
+-- empresa_atual(); sem login e com 2+ empresas, empresa_atual() é null e o
+-- update da migration de contratos duplicados violava o NOT NULL (23502).
+-- O evento tem que nascer com a empresa DO REGISTRO alterado.
+select harness.rodar('lote1', 'H1 alterar contrato sem login grava histórico com a empresa do registro', 'ok', null, null,
+  $q$do $x$ begin
+    insert into public.contas (id, nome) values ('conta-h1', 'Conta H1');
+    insert into public.empresas (id, conta_id, nome) values ('emp-h1', 'conta-h1', 'Empresa H1');
+    perform set_config('app.empresa', 'emp-0001', true);
+    insert into public.fornecedores (id, nome, empresa_id) values ('forn-h1', 'Fornecedor H1', 'emp-0001');
+    insert into public.contratos (id, fornecedor_id, tipo, numero, descricao, inicio, empresa_id)
+      values ('ct-h1', 'forn-h1', 'suporte', 'CT-H1', 'Histórico sem sessão', '2026-01-01', 'emp-0001');
+    -- Fora de sessão, como no SQL Editor: sem login e sem app.empresa
+    perform set_config('app.empresa', '', true);
+    perform set_config('request.jwt.claims', '', true);
+    if public.empresa_atual() is not null then
+      raise exception 'cenário inválido: empresa_atual deveria ser null com 2 empresas e sem login';
+    end if;
+    update public.contratos set numero = 'CT-H1-2' where id = 'ct-h1';
+    perform harness.espera($s$select 1 from public.cadastro_eventos
+      where entidade = 'contratos' and registro = 'ct-h1' and acao = 'alterado'
+        and empresa_id = 'emp-0001' and por is null
+        and antes ->> 'numero' = 'CT-H1' and depois ->> 'numero' = 'CT-H1-2'$s$, 1);
+  end $x$$q$);
+select harness.rodar('lote1', 'H2 criar e excluir sem login também gravam a empresa do registro', 'ok', null, null,
+  $q$do $x$ begin
+    insert into public.contas (id, nome) values ('conta-h2', 'Conta H2');
+    insert into public.empresas (id, conta_id, nome) values ('emp-h2', 'conta-h2', 'Empresa H2');
+    perform set_config('app.empresa', '', true);
+    perform set_config('request.jwt.claims', '', true);
+    insert into public.fornecedores (id, nome, empresa_id) values ('forn-h2', 'Fornecedor H2', 'emp-0001');
+    delete from public.fornecedores where id = 'forn-h2';
+    perform harness.espera($s$select 1 from public.cadastro_eventos
+      where entidade = 'fornecedores' and registro = 'forn-h2' and empresa_id = 'emp-0001'$s$, 2);
+  end $x$$q$);

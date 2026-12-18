@@ -172,20 +172,22 @@ export function useGestao(ano: number, regimeOuAgora: Regime | Date = new Date()
       if (r) out.push({ tipo: 'recorrente', mes, nome: r.nome, categoria: r.categoria, natureza: 'opex', area: nome(r), valor, origemId: r.id });
     });
     if (ano >= anoAtual) {
-      const de = ano === anoAtual ? `${ano}-${String(mesAtual + 2).padStart(2, '0')}` : `${ano}-01`;
-      if (mesAtual < 11 || ano > anoAtual)
-        reposicoesNoPeriodo(assets, de, `${ano}-12`, vida, premissas.reposicao, limite).forEach((t) =>
-          out.push({
-            tipo: 'troca',
-            mes: t.mes,
-            nome: t.nome,
-            categoria: 'hardware',
-            natureza: t.natureza,
-            area: (t.setorId && departments.find((d) => d.id === t.setorId)?.nome) || '',
-            valor: t.valor,
-            origemId: t.ativoId,
-          })
-        );
+      // Do mês corrente (inclusive) até dezembro: a mesma janela das
+      // "trocas previstas" da Visão financeira — troca deste mês entra no
+      // fechamento e aparece na lista, sem divergir entre as telas.
+      const de = ano === anoAtual ? `${ano}-${String(mesAtual + 1).padStart(2, '0')}` : `${ano}-01`;
+      reposicoesNoPeriodo(assets, de, `${ano}-12`, vida, premissas.reposicao, limite).forEach((t) =>
+        out.push({
+          tipo: 'troca',
+          mes: t.mes,
+          nome: t.nome,
+          categoria: 'hardware',
+          natureza: t.natureza,
+          area: (t.setorId && departments.find((d) => d.id === t.setorId)?.nome) || '',
+          valor: t.valor,
+          origemId: t.ativoId,
+        })
+      );
     }
     return out;
   }, [recorrentes, recorrentesProj, faturas, assets, ano, anoAtual, mesAtual, mapa, departments, premissas, vida, limite, contratos]);

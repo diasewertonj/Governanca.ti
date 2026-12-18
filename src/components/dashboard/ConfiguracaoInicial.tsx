@@ -10,6 +10,7 @@ import { useApp } from '../../context/AppContext.tsx';
 import { comAba } from '../../utils/navegacao.ts';
 import { pendenciasDeCadastro } from '../../utils/pendenciasCadastro.ts';
 import { padraoValido } from '../../utils/patrimonio.ts';
+import { pessoasDaBase } from '../../utils/pessoas.ts';
 import { Janela } from '../ui/Janela.tsx';
 import { CompletarCadastros } from './CompletarCadastros.tsx';
 
@@ -19,7 +20,8 @@ export const ConfiguracaoInicial: React.FC<{ onNavigate: (v: string) => void }> 
   const isAdmin = currentRole === 'ti_admin';
   if (!isAdmin && currentRole !== 'ti_suporte') return null;
 
-  const ativos = employees.filter((e) => e.status !== 'desligado');
+  // Lote 1: mesma base oficial das outras telas (utils/pessoas.ts)
+  const ativos = pessoasDaBase(employees);
   const itens: { titulo: string; detalhe: string; feito: boolean; ir: string }[] = [
     {
       titulo: 'Dados da empresa',

@@ -77,6 +77,114 @@ export function contratoVigente(c: Pick<Contrato, 'inicio' | 'fim' | 'status'>, 
   return c.inicio <= hoje && (!c.fim || c.fim >= hoje);
 }
 
+export type FiltroContrato = 'vigentes' | 'vencendo' | 'encerrados' | 'todos';
+
+/**
+ * Filtro da lista de contratos (Lote 1, decisão 8): "Vigentes" é só quem já
+ * começou e não terminou (inclui quem vence em até 60 dias); contrato futuro
+ * é programado ("a iniciar") e só aparece em "Todos".
+ */
+export function contratoNoFiltro(
+  c: Pick<Contrato, 'inicio' | 'fim' | 'status'>,
+  filtro: FiltroContrato,
+  agora: Date = new Date()
+): boolean {
+  if (filtro === 'todos') return true;
+  if (filtro === 'vigentes') return contratoVigente(c, agora);
+  const { situacao } = situacaoContrato(c, agora);
+  return filtro === 'vencendo' ? situacao === 'vencendo' : situacao === 'encerrado';
+}
+
+/** Número do contrato para comparar: sem espaços das pontas e sem caixa */
+export const normalizarNumeroContrato = (numero?: string | null): string => (numero || '').trim().toLowerCase();
+
+/**
+ * Outro contrato da empresa com o mesmo número (Lote 1, decisão 8: código
+ * único por empresa, seja qual for o fornecedor). Sem número, não há conflito.
+ * A mesma regra vale no banco (índice único em empresa_id + número normalizado).
+ */
+export function contratoComMesmoNumero<T extends Pick<Contrato, 'id' | 'numero'>>(
+  numero: string | undefined,
+  contratos: T[],
+  excetoId?: string
+): T | undefined {
+  const alvo = normalizarNumeroContrato(numero);
+  if (!alvo) return undefined;
+  return contratos.find((c) => c.id !== excetoId && normalizarNumeroContrato(c.numero) === alvo);
+}
+
+const MESES_CURTOS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+
+/**
+ * Próximo reajuste (AAAA-MM-01): o mês de reajuste deste ano, ou do ano que
+ * vem se ele já passou. Não há reajuste antes do início nem depois do fim
+ * do contrato. Sem mês de reajuste cadastrado, undefined.
+ */
+export function proximoReajuste(
+  c: Pick<Contrato, 'inicio' | 'fim' | 'reajusteMes'>,
+  agora: Date = new Date()
+): string | undefined {
+  const mes = c.reajusteMes;
+  if (!mes || mes < 1 || mes > 12) return undefined;
+  const mesAtual = agora.getFullYear() * 12 + agora.getMonth();
+  let candidato = agora.getFullYear() * 12 + (mes - 1);
+  if (candidato < mesAtual) candidato += 12;
+  // Contrato que ainda vai começar: o primeiro reajuste é depois do início
+  const [anoIni, mesIni] = c.inicio.split('-').map(Number);
+  while (candidato <= anoIni * 12 + (mesIni - 1) && c.inicio > isoLocal(agora)) candidato += 12;
+  const iso = `${Math.floor(candidato / 12)}-${String((candidato % 12) + 1).padStart(2, '0')}-01`;
+  if (c.fim && iso > c.fim) return undefined;
+  return iso;
+}
+
+/** Ex.: "IPCA · jan/2027"; sem índice, só "jan/2027"; sem reajuste, '' */
+export function rotuloProximoReajuste(
+  c: Pick<Contrato, 'inicio' | 'fim' | 'reajusteMes' | 'reajusteIndice'>,
+  agora: Date = new Date()
+): string {
+  const prox = proximoReajuste(c, agora);
+  if (!prox) return '';
+  const quando = `${MESES_CURTOS[Number(prox.slice(5, 7)) - 1]}/${prox.slice(0, 4)}`;
+  return c.reajusteIndice ? `${c.reajusteIndice} · ${quando}` : quando;
+}
+
+export const ROTULO_SITUACAO_CONTRATO: Record<SituacaoContrato, string> = {
+  vigente: 'Vigente',
+  vencendo: 'Vencendo',
+  a_iniciar: 'Programado (a iniciar)',
+  encerrado: 'Encerrado',
+};
+
+/**
+ * Tabela de contratos para imprimir e exportar (CSV/Excel): uma fonte só.
+ * `formatarValor` deixa o valor como número na exportação e como moeda na
+ * impressão. Datas em AAAA-MM-DD na exportação; quem imprime formata antes.
+ */
+export function tabelaContratos(
+  contratos: Contrato[],
+  nomeFornecedor: (fornecedorId: string) => string,
+  opcoes: { formatarData?: (iso: string) => string; formatarValor?: (valor: number) => string | number; agora?: Date } = {}
+): { cabecalho: string[]; linhas: (string | number)[][] } {
+  const data = opcoes.formatarData ?? ((iso: string) => iso);
+  const valor = opcoes.formatarValor ?? ((v: number) => v);
+  return {
+    cabecalho: ['Número', 'Contrato', 'Fornecedor', 'Tipo', 'Início', 'Fim', 'Situação', 'Itens cobertos', 'Valor', 'Periodicidade', 'Próximo reajuste'],
+    linhas: contratos.map((c) => [
+      c.numero || '',
+      c.descricao,
+      nomeFornecedor(c.fornecedorId),
+      ROTULO_TIPO_CONTRATO[c.tipo],
+      data(c.inicio),
+      c.fim ? data(c.fim) : 'Sem data',
+      ROTULO_SITUACAO_CONTRATO[situacaoContrato(c, opcoes.agora).situacao],
+      c.itens.length,
+      valor(c.valor),
+      ROTULO_PERIODICIDADE[c.periodicidade],
+      rotuloProximoReajuste(c, opcoes.agora),
+    ]),
+  };
+}
+
 /**
  * Contratos vigentes de suporte ou garantia estendida que cobrem o ativo, do
  * fim mais distante para o mais próximo. Contrato sem data de fim não entra:

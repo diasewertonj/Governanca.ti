@@ -5,7 +5,7 @@
 // Equipamento entra pelo VALOR DE COMPRA (decisão do dono: sem depreciação).
 // =============================================================================
 import type { Asset, CategoriaDespesa, Contrato, Employee, LinhaTelefonica, SoftwareLicense, VidaUtil } from '../types/index.ts';
-import { assentosOciosos, fonteCustoLicenca } from './financeiro.ts';
+import { assentosOciosos, custoMensalPorAssento } from './financeiro.ts';
 import { DEFINICOES_CUSTO_PESSOA, SEM_SETOR, type Lancamento } from './gestaoFinanceira.ts';
 
 export { DEFINICOES_CUSTO_PESSOA, SEM_SETOR };
@@ -22,8 +22,9 @@ const licencaVigente = (l: SoftwareLicense) => l.status !== 'inativa';
 
 /** Custo mensal de um assento (a licença ou a parte dela no contrato, dividida pelos assentos) */
 export function mensalPorAssento(l: SoftwareLicense, contratos: Contrato[], agora?: Date, licencas?: SoftwareLicense[]): number {
-  if (!licencaVigente(l) || !l.assentosTotais) return 0;
-  return fonteCustoLicenca(l, contratos, agora, licencas).mensalDaLicenca / l.assentosTotais;
+  // Fonte única do rateio (decisão 3): assentos efetivos em utils/financeiro,
+  // para a ficha da pessoa bater com Custo por pessoa.
+  return custoMensalPorAssento(l, contratos, agora, licencas);
 }
 
 /** Área de um equipamento: a de quem está com ele; sem ninguém, a do cadastro */

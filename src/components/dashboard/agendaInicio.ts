@@ -16,6 +16,7 @@ import { contaParaGarantia, garantiaVencidaEmUso } from '../../utils/contratos.t
 import { lembreteFantasma } from '../../utils/lembretes.ts';
 import { listarVencimentos, ROTULO_VENCIMENTO, type TipoVencimento, type Vencimento } from '../../utils/financeiro.ts';
 import { diasAte } from '../../utils/formatters.ts';
+import { DIAS_VENCENDO } from '../../utils/vencimentos.ts';
 
 export type QuandoAgir = 'agora' | 'semana' | 'proximas';
 export type TomAgenda = 'problema' | 'atencao' | 'info';
@@ -35,7 +36,8 @@ export interface ItemAgenda {
   alvo: Vencimento['alvo'] | { tipo: 'lembretes' | 'equipamentos'; id: string };
 }
 
-export const HORIZONTE_AGENDA = 30;
+/** Horizonte da agenda = janela do "vencendo" (até 30 dias inclusive, utils/vencimentos.ts) */
+export const HORIZONTE_AGENDA = DIAS_VENCENDO;
 
 /** Tipos da lista de vencimentos que entram na agenda (o resto ficou fora do Início) */
 const TIPOS_AGENDA: TipoVencimento[] = [

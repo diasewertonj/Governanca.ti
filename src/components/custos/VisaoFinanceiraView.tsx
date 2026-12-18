@@ -27,8 +27,9 @@ import { GastoMensal, MedidorOrcamento, RoscaCategorias } from '../gestao/grafic
 import { JanelaGastos } from '../gestao/JanelaGastos.tsx';
 import { useApp } from '../../context/AppContext.tsx';
 import type { CategoriaDespesa } from '../../types/index.ts';
-import { ROTULO_CATEGORIA, brl } from '../../utils/financeiro.ts';
-import { diasAte, formatDate } from '../../utils/formatters.ts';
+import { ROTULO_CATEGORIA, brl, formaCobrancaDe } from '../../utils/financeiro.ts';
+import { diasAte, formatDate, isoLocal } from '../../utils/formatters.ts';
+import { DIAS_VENCIMENTO_PROXIMO, vencimentoProximo } from '../../utils/licencas.ts';
 import { nomeContrato, situacaoContrato } from '../../utils/contratos.ts';
 import type { Lancamento } from '../../utils/gestaoFinanceira.ts';
 import { dadosFaltando, reposicoesNoPeriodo } from '../../utils/custosTi.ts';
@@ -48,7 +49,8 @@ const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'o
 const rotuloMes = (aaaamm: string) => `${MESES[Number(aaaamm.slice(5, 7)) - 1]}/${aaaamm.slice(2, 4)}`;
 const ANO_ATUAL = new Date().getFullYear();
 const mesIso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-const DIAS_VENCIMENTO = 30;
+// Critério único ≤30 dias (inclusive): utils/licencas › vencimentoProximo
+const DIAS_VENCIMENTO = DIAS_VENCIMENTO_PROXIMO;
 
 const TituloSecao: React.FC<{ icone: React.ReactNode; children: React.ReactNode }> = ({ icone, children }) => (
   <h3 className="secao-titulo flex items-center gap-1.5">
@@ -76,7 +78,7 @@ export const VisaoFinanceiraView: React.FC<{ onNavigate: (v: string) => void; ab
   const realizado = fechamento.realizado;
   const aPagar = fechamento.previstoLancado;
   const comprometido = fechamento.comprometido;
-  const gastoAno = realizado + aPagar;
+  const gastoAno = fechamento.gastoAno; // realizado + previsto lançado (conta única)
   const orcado = g.orcado;
   const disponivel = orcado - (gastoAno + comprometido);
   const pctUsado = g.pctUsado;
@@ -105,7 +107,9 @@ export const VisaoFinanceiraView: React.FC<{ onNavigate: (v: string) => void; ab
       })
       .map((c) => ({ chave: `c-${c.id}`, nome: nomeContrato(c), data: c.fim || '', tipo: 'Contrato vence', ficha: { tipo: 'contrato' as const, id: c.id } }));
     const lic = licenses
-      .filter((l) => l.status !== 'inativa' && l.dataRenovacao && diasAte(l.dataRenovacao) >= 0 && diasAte(l.dataRenovacao) <= DIAS_VENCIMENTO)
+      // Licença paga por contrato vence pelo contrato (já listado acima):
+      // aqui só a de cobrança própria/sem custo, até 30 dias inclusive.
+      .filter((l) => l.status !== 'inativa' && formaCobrancaDe(l, contratos) !== 'contrato' && vencimentoProximo(l.dataRenovacao, isoLocal(new Date())))
       .map((l) => ({ chave: `l-${l.id}`, nome: l.nome, data: l.dataRenovacao, tipo: 'Licença renova', ficha: { tipo: 'software' as const, id: l.id } }));
     return [...ct, ...lic].sort((a, b) => a.data.localeCompare(b.data));
   }, [contratos, licenses]);
@@ -273,10 +277,15 @@ export const VisaoFinanceiraView: React.FC<{ onNavigate: (v: string) => void; ab
             rotulo="Fechamento estimado"
             valor={brl(fechamento.fechamento)}
             detalhe={
-              orcado
-                ? `${pct(fechamento.pctFechamento)} do orçado · inclui as trocas de equipamentos`
-                : 'inclui as trocas de equipamentos até dezembro'
-            }
+            <>
+              <span className="block">
+                gasto {brl(gastoAno)} + comprometido {brl(comprometido)} + recorrente que falta {brl(fechamento.recorrenteQueFalta)} + trocas{' '}
+                {brl(fechamento.trocasQueFaltam)}
+                {fechamento.trocasQueFaltam > 0 ? ' (detalhe na Projeção)' : ' (nenhuma troca até dezembro)'}
+              </span>
+              {orcado ? <span className="block">{pct(fechamento.pctFechamento)} do orçado</span> : null}
+            </>
+          }
             tom={orcado && fechamento.fechamento > orcado ? 'atencao' : undefined}
             onAbrir={() => onNavigate(comAba('visao-financeira', 'projecao'))}
           />
@@ -341,7 +350,7 @@ export const VisaoFinanceiraView: React.FC<{ onNavigate: (v: string) => void; ab
         <Janela
           tamanho="m"
           titulo="Custo recorrente mensal"
-          subtitulo={`Licenças, contratos e linhas que se repetem todo mês · ${brl(recorrenteMes)}/mês`}
+          subtitulo={`Licenças próprias + contratos inteiros + linhas · ${brl(recorrenteMes)}/mês · difere do total de Softwares (só licenças, a parte de cada uma no contrato)`}
           icone={<Repeat className="ico" />}
           onFechar={() => setJanela(undefined)}
         >

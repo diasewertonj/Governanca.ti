@@ -6,7 +6,8 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext.tsx';
 import type { Asset, GrupoDepreciacao } from '../../types/index.ts';
-import { ROTULO_GRUPO_DEPRECIACAO, anosDeVida, grupoDoAtivo } from '../../utils/patrimonio.ts';
+import { ROTULO_GRUPO_DEPRECIACAO, anosDeVida, depreciacao, grupoDoAtivo, valorAtualDepreciado } from '../../utils/patrimonio.ts';
+import { formatCurrency } from '../../utils/formatters.ts';
 import { trocaPrevistaEm } from '../../utils/custosTi.ts';
 import { Dado } from '../ui/Janela.tsx';
 
@@ -19,6 +20,8 @@ export const DepreciacaoAtivo: React.FC<{ asset: Asset; podeEditar: boolean }> =
   const automatico = grupoDoAtivo({ ...asset, grupoDepreciacao: undefined });
   const anos = anosDeVida(grupoDoAtivo(asset), settings.vidaUtil);
   const troca = trocaPrevistaEm(asset, settings.vidaUtil);
+  const dep = depreciacao(asset, settings.vidaUtil);
+  const valorAtual = valorAtualDepreciado(dep);
 
   const trocarGrupo = async (valor: string) => {
     setSalvando(true);
@@ -36,7 +39,10 @@ export const DepreciacaoAtivo: React.FC<{ asset: Asset; podeEditar: boolean }> =
         <Dado rotulo="Troca prevista em">
           {troca ? mesAno(troca) : anos ? 'Informe a data de compra (Editar) para calcular a troca' : 'Sem troca prevista'}
         </Dado>
+        <Dado rotulo="Valor atual (depreciado)">{valorAtual === null ? '—' : formatCurrency(valorAtual)}</Dado>
+        <Dado rotulo="Depreciação acumulada">{dep.semDados ? '—' : formatCurrency(dep.acumulada)}</Dado>
       </dl>
+      {dep.semDados && <p className="ajuda">Sem valor ou sem data de compra: a depreciação não é calculável e o valor atual fica “—” (não repete o custo de compra).</p>}
       <div className="flex flex-wrap items-end gap-3">
         <div>
           <label htmlFor={`grupo-${asset.id}`} className="texto-aux">

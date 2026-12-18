@@ -236,7 +236,7 @@ describe('7 · total de equipamentos e status', () => {
   ] as never[];
   it('definições rotuladas por uso', () => {
     const c = contagemEquipamentos(ativos);
-    expect(c).toMatchObject({ cadastrados: 5, vigentes: 3, baixados: 1, emUso: 1, disponiveis: 1, emManutencao: 1, usoGeral: 1, comPessoa: 1, semValorCompra: 1 });
+    expect(c).toMatchObject({ cadastrados: 4, vigentes: 3, baixados: 1, emUso: 1, disponiveis: 1, emManutencao: 1, usoGeral: 1, comPessoa: 1, semValorCompra: 1 });
     expect(ROTULO_CONTAGEM_EQUIPAMENTOS.vigentes).toContain('sem baixados');
   });
   it('nome único de status nas utils (exportação = tela)', () => {

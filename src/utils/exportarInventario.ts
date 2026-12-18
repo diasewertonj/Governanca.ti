@@ -10,7 +10,7 @@ import { linkNotaDrive, numeroFiscal } from './ativoFiscal.ts';
 import { formatarCnpj } from './mascaras.ts';
 import { garantiaEfetiva } from './contratos.ts';
 import { fonteCustoLicenca } from './financeiro.ts';
-import { depreciacao, grupoDoAtivo, ROTULO_GRUPO_DEPRECIACAO } from './patrimonio.ts';
+import { depreciacao, grupoDoAtivo, ROTULO_GRUPO_DEPRECIACAO, somarValorAtual, valorAtualDepreciado } from './patrimonio.ts';
 import { naturezaDoAtivo } from './gestaoFinanceira.ts';
 import { licencaAtiva } from './licencas.ts';
 import { ROTULO_STATUS_ATIVO, rotuloSituacao } from './usoGeral.ts';
@@ -22,7 +22,7 @@ export type NivelColuna = 'basico' | 'financeiro' | 'completo';
 
 export const ROTULO_TIPO_INVENTARIO: Record<TipoInventario, string> = {
   equipamentos: 'Equipamentos',
-  acessorios: 'Acessórios (estoque)',
+  acessorios: 'Acessórios em estoque',
   softwares: 'Softwares e assinaturas',
   linhas: 'Linhas e celulares',
 };
@@ -79,8 +79,9 @@ export const COLUNAS_EQUIPAMENTO: Coluna<Asset>[] = [
   { chave: 'ipi', rotulo: 'IPI (R$)', nivel: 'financeiro', financeira: true, valor: (a) => n(numeroFiscal(a.fiscal?.ipi)) },
   { chave: 'natureza', rotulo: 'CAPEX ou OPEX', nivel: 'financeiro', financeira: true, valor: (a, c) => naturezaDoAtivo(a, c.limite).toUpperCase() },
   { chave: 'grupo', rotulo: 'Grupo de depreciação', nivel: 'financeiro', valor: (a) => ROTULO_GRUPO_DEPRECIACAO[grupoDoAtivo(a)] },
-  { chave: 'depAcum', rotulo: 'Depreciação acumulada (R$)', nivel: 'financeiro', financeira: true, valor: (a, c) => depreciacao(a, c.vida, c.agora).acumulada },
-  { chave: 'valorAtual', rotulo: 'Valor atual (R$)', nivel: 'financeiro', financeira: true, valor: (a, c) => depreciacao(a, c.vida, c.agora).valorAtual },
+  // Sem valor/data de compra a depreciação não é calculável: sai vazio, nunca o custo de compra repetido
+  { chave: 'depAcum', rotulo: 'Depreciação acumulada (R$)', nivel: 'financeiro', financeira: true, valor: (a, c) => { const d = depreciacao(a, c.vida, c.agora); return d.semDados ? undefined : d.acumulada; } },
+  { chave: 'valorAtual', rotulo: 'Valor atual (R$)', nivel: 'financeiro', financeira: true, valor: (a, c) => valorAtualDepreciado(depreciacao(a, c.vida, c.agora)) ?? undefined },
   { chave: 'garantia', rotulo: 'Garantia até', nivel: 'completo', valor: (a, c) => dia(garantiaEfetiva(a, c.contratos, c.agora).fim || a.fiscal?.dataGarantia) },
   { chave: 'local', rotulo: 'Localização', nivel: 'completo', valor: (a) => a.localizacaoFisica },
   { chave: 'so', rotulo: 'Sistema operacional', nivel: 'completo', valor: (a) => a.sistemaOperacional || '' },
@@ -150,16 +151,19 @@ export function montarAba<T>(cols: Coluna<T>[], escolhidas: string[], itens: T[]
   };
 }
 
-/** Totais para a faixa da lista: quantidade, custo de compra e valor atual (equipamentos sem baixa) */
+/**
+ * Totais para a faixa da lista: quantidade, custo de compra e valor atual depreciado.
+ * Quem não tem valor ou data de compra (semDados) fica fora do valor atual — antes
+ * entrava pelo custo de compra e o "valor atual" parecia igual ao custo.
+ */
 export function totaisEquipamentos(lista: Asset[], vida?: VidaUtil, agora: Date = new Date()) {
   let custo = 0;
-  let atual = 0;
   let semValor = 0;
   for (const a of lista) {
     const v = Number(a.fiscal?.valorCompra) || 0;
     if (!v) semValor++;
     custo += v;
-    atual += depreciacao(a, vida, agora).valorAtual;
   }
-  return { qtd: lista.length, custo: Math.round(custo * 100) / 100, atual: Math.round(atual * 100) / 100, semValor };
+  const { total: atual, semDados } = somarValorAtual(lista.map((a) => depreciacao(a, vida, agora)));
+  return { qtd: lista.length, custo: Math.round(custo * 100) / 100, atual, semValor, semDados };
 }

@@ -17,7 +17,7 @@ import {
 import { useRegistrarPendencias } from '../../hooks/usePendencias.ts';
 import { validarArquivo } from '../../services/supabaseDb.ts';
 import { formatDate, isoLocal } from '../../utils/formatters.ts';
-import { ROTULO_PERIODICIDADE, ROTULO_TIPO_CONTRATO, TIPOS_QUE_COBREM, contratoVigente, nomeContrato } from '../../utils/contratos.ts';
+import { ROTULO_PERIODICIDADE, ROTULO_TIPO_CONTRATO, TIPOS_QUE_COBREM, contratoComMesmoNumero, contratoVigente, nomeContrato } from '../../utils/contratos.ts';
 import { AbrirArquivo } from '../comum/AbrirArquivo.tsx';
 import { confirmarDescarte } from '../comum/BarraAlteracoes.tsx';
 import { CLASSE_ARQUIVO, CLASSE_CAMPO, CLASSE_ROTULO } from '../comum/campos.ts';
@@ -152,6 +152,12 @@ export const ContratoFormModal: React.FC<ContratoFormModalProps> = ({ contrato: 
   const validar = (): { etapa: Etapa; msg: string } | null => {
     const valorNumero = valor ?? 0;
     if (!fornecedorId) return { etapa: 'dados', msg: 'Escolha o fornecedor.' };
+    const mesmoNumero = contratoComMesmoNumero(numero, contratos, contrato?.id);
+    if (mesmoNumero)
+      return {
+        etapa: 'dados',
+        msg: `Já existe o contrato ${nomeContrato(mesmoNumero)} com o número ${numero.trim()} nesta empresa. O número é único por empresa: use outro.`,
+      };
     if (!descricao.trim()) return { etapa: 'dados', msg: 'Informe a descrição do contrato.' };
     if (!inicio) return { etapa: 'dados', msg: 'Informe o início do contrato.' };
     if (fim && fim < inicio) return { etapa: 'dados', msg: 'O fim do contrato é anterior ao início.' };
@@ -178,21 +184,8 @@ export const ContratoFormModal: React.FC<ContratoFormModalProps> = ({ contrato: 
       return;
     }
     const valorNumero = valor ?? 0;
-    // Seção 6: avisos de duplicidade e de fornecedor divergente (a pessoa decide)
-    const mesmoNumero =
-      numero.trim() &&
-      contratos.find((c) => c.id !== contrato?.id && c.fornecedorId === fornecedorId && (c.numero || '').trim().toLowerCase() === numero.trim().toLowerCase());
-    if (
-      mesmoNumero &&
-      !(await confirmar({
-        titulo: 'Número de contrato repetido',
-        mensagem: `Já existe o contrato ${nomeContrato(mesmoNumero)} deste fornecedor com o mesmo número. Salvar mesmo assim?`,
-        confirmar: 'Salvar assim mesmo',
-      }))
-    ) {
-      setEtapa('dados');
-      return;
-    }
+    // Seção 6: avisos de fornecedor divergente (a pessoa decide). Número repetido
+    // na empresa é bloqueado na validação (decisão 8), sem "salvar mesmo assim".
     const licencasDoContrato = itens.filter((i) => i.licencaId).map((i) => licenses.find((l) => l.id === i.licencaId)).filter(Boolean) as typeof licenses;
     const jaPagas =
       tipo === 'licenciamento'
@@ -414,6 +407,7 @@ export const ContratoFormModal: React.FC<ContratoFormModalProps> = ({ contrato: 
                       placeholder="Ex.: #CT-88"
                       className={`${CLASSE_CAMPO} font-mono`}
                     />
+                    <p className="ajuda">Único na empresa: dois contratos não podem ter o mesmo número.</p>
                   </div>
                   <div>
                     <label htmlFor="ctr-descricao" className={CLASSE_ROTULO}><IconeDado rotulo="Descrição *" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Descrição *</label>

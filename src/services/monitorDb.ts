@@ -99,6 +99,8 @@ const deDispositivo = (r: Linha): DispositivoMonitor => ({
   setor: txt(r.setor),
   localNome: txt(r.local_nome),
   responsavelAusente: r.responsavel_ausente === true,
+  // Ausente antes da migration do arquivar: undefined = ativo (front tolerante sem o SQL)
+  arquivadoEm: txt(r.arquivado_em),
 });
 
 const deAlerta = (r: Linha): AlertaMonitor => ({
@@ -298,3 +300,7 @@ export const silenciarDb = (alvo: { alertaId?: string; dispositivoId?: string; l
 export const removerSilencioDb = (id: string) => rpc<void>('monitor_remover_silencio', { p_silencio: id });
 export const virarChamadoDb = (alertaId: string) => rpc<string>('monitor_virar_chamado', { p_alerta: alertaId });
 export const fecharAlertaDb = (alertaId: string) => rpc<void>('monitor_fechar_alerta', { p_alerta: alertaId });
+
+/** Arquiva (ou desarquiva) registro órfão/sem ficha: sai de lista, contadores e alertas; histórico fica */
+export const arquivarDispositivoDb = (dispositivoId: string, arquivar: boolean) =>
+  rpc<void>('monitor_arquivar_dispositivo', { p_dispositivo: dispositivoId, p_arquivar: arquivar });

@@ -1,7 +1,10 @@
 /**
  * Seção 48 · Relatórios › Despesas por mês: quanto a T.I. gastou em cada plataforma ou tipo
  * (licenças, assinaturas, serviços, nuvem…) mês a mês, no formato da planilha de despesas.
- * Lê o mesmo livro do orçamento (useGestao): realizado + previsto, sem o comprometido.
+ * Lê o mesmo livro do orçamento (useGestao) pela matriz única
+ * (gestaoFinanceira › matrizDespesas): gasto = realizado + previsto lançado
+ * (a pagar, incluindo pedido já faturado); comprometido (pedido aprovado
+ * sem nota) vai em seção própria, nunca somado ao gasto.
  */
 import React, { useMemo, useState } from 'react';
 import { BarChart3, FileSpreadsheet, LayoutGrid, Printer } from 'lucide-react';
@@ -12,7 +15,7 @@ import { nomeContrato } from '../../utils/contratos.ts';
 import type { FichaAberta } from '../../utils/fichas.ts';
 import { useGestao } from './useGestao.ts';
 import { JanelaGastos } from './JanelaGastos.tsx';
-import type { Lancamento } from '../../utils/gestaoFinanceira.ts';
+import { matrizDespesas, type Lancamento, type LinhaMatrizDespesas } from '../../utils/gestaoFinanceira.ts';
 import { CabecalhoTela, Vazio } from '../ui/Tela.tsx';
 import { AvisoFeedback, useFeedbackExportacao } from './pecas.tsx';
 import { imprimirTabela } from '../../utils/imprimirTabela.ts';
@@ -37,6 +40,8 @@ interface Linha {
   nome: string;
   tipo: CategoriaDespesa;
   meses: number[];
+  mesesRealizado: number[];
+  mesesAPagar: number[];
   total: number;
   ficha?: FichaAberta;
   lancamentos: Lancamento[];
@@ -56,25 +61,38 @@ export const DespesasMesView: React.FC<{ abas?: React.ReactNode }> = ({ abas }) 
       lancamentos: mes === undefined ? l.lancamentos : l.lancamentos.filter((x) => x.mes === mes),
     });
 
-  const linhas = useMemo(() => {
-    const mapa = new Map<string, Linha>();
-    for (const l of g.lancamentos) {
-      if (l.situacao === 'comprometido') continue;
+  const matriz = useMemo(() => {
+    const nomeDe = (l: Lancamento) => {
       const o = l.origem || {};
       const lic = o.licenca ? licenses.find((x) => x.id === o.licenca) : undefined;
       const ct = !lic && o.contrato ? contratos.find((x) => x.id === o.contrato) : undefined;
       const at = !lic && !ct && o.ativo ? assets.find((x) => x.id === o.ativo) : undefined;
-      const nome = lic?.nome || (ct && nomeContrato(ct)) || at?.nome || (o.pedido ? 'Pedidos de compra' : 'Outros lançamentos');
-      const ficha: FichaAberta | undefined = lic ? { tipo: 'software', id: lic.id } : ct ? { tipo: 'contrato', id: ct.id } : at ? { tipo: 'ativo', id: at.id } : undefined;
-      const chave = agrupar === 'tipo' ? l.categoria : `${l.categoria}|${nome}`;
-      const lin: Linha = mapa.get(chave) || { chave, nome: agrupar === 'tipo' ? ROTULO_CATEGORIA[l.categoria] : nome, tipo: l.categoria, meses: Array(12).fill(0), total: 0, lancamentos: [], ficha: agrupar === 'tipo' ? undefined : ficha };
-      lin.meses[l.mes] += l.valor;
-      lin.total += l.valor;
-      lin.lancamentos.push(l);
-      mapa.set(chave, lin);
-    }
-    return [...mapa.values()].sort((a, b) => b.total - a.total);
+      const base =
+        lic?.nome ||
+        (ct && nomeContrato(ct)) ||
+        at?.nome ||
+        (o.pedido ? (l.situacao === 'comprometido' ? 'Pedidos aprovados sem nota' : 'Pedidos já faturados') : 'Outros lançamentos');
+      return o.adicional ? `${base} (adicional${o.motivoAdicional ? `: ${o.motivoAdicional}` : ''})` : base;
+    };
+    return matrizDespesas(g.lancamentos, nomeDe, agrupar, (c) => ROTULO_CATEGORIA[c]);
   }, [g.lancamentos, licenses, contratos, assets, agrupar]);
+  const comFicha = React.useCallback((ls: LinhaMatrizDespesas[]): Linha[] =>
+    ls.map((l) => {
+      const o = l.lancamentos[0]?.origem || {};
+      const ficha: FichaAberta | undefined =
+        agrupar === 'tipo'
+          ? undefined
+          : o.licenca
+            ? { tipo: 'software', id: o.licenca }
+            : o.contrato
+              ? { tipo: 'contrato', id: o.contrato }
+              : o.ativo
+                ? { tipo: 'ativo', id: o.ativo }
+                : undefined;
+      return { ...l, ficha };
+    }), [agrupar]);
+  const linhas = useMemo(() => comFicha(matriz.gasto), [matriz, comFicha]);
+  const linhasComprometido = useMemo(() => comFicha(matriz.comprometido), [matriz, comFicha]);
 
   const porTipo = useMemo(() => {
     const m = new Map<CategoriaDespesa, number>();
@@ -83,6 +101,7 @@ export const DespesasMesView: React.FC<{ abas?: React.ReactNode }> = ({ abas }) 
   }, [linhas]);
   const totalGeral = porTipo.reduce((s, [, v]) => s + v, 0);
   const visiveis = tipo ? linhas.filter((l) => l.tipo === tipo) : linhas;
+  const comprometidoVisivel = tipo ? linhasComprometido.filter((l) => l.tipo === tipo) : linhasComprometido;
   const totMes = MESES.map((_, i) => visiveis.reduce((s, l) => s + l.meses[i], 0));
   const totVis = totMes.reduce((s, v) => s + v, 0);
   const maxCel = Math.max(...visiveis.flatMap((l) => l.meses), 1);
@@ -95,7 +114,12 @@ export const DespesasMesView: React.FC<{ abas?: React.ReactNode }> = ({ abas }) 
           {
             nome: `Despesas ${ano}`,
             cabecalho: [agrupar === 'tipo' ? 'Tipo' : 'Plataforma', 'Tipo', ...MESES, `Total ${ano}`],
-            linhas: [...visiveis.map((l) => [l.nome, ROTULO_CATEGORIA[l.tipo], ...l.meses, l.total]), ['Total geral', '', ...totMes, totVis]],
+            linhas: [...visiveis.map((l) => [l.nome, ROTULO_CATEGORIA[l.tipo], ...l.meses, l.total]), ['Total geral (realizado + a pagar)', '', ...totMes, totVis]],
+          },
+          {
+            nome: `Comprometido ${ano}`,
+            cabecalho: [agrupar === 'tipo' ? 'Tipo' : 'Plataforma', 'Tipo', ...MESES, `Total ${ano}`],
+            linhas: comprometidoVisivel.map((l) => [l.nome, ROTULO_CATEGORIA[l.tipo], ...l.meses, l.total]),
           },
         ])
       )
@@ -120,7 +144,7 @@ export const DespesasMesView: React.FC<{ abas?: React.ReactNode }> = ({ abas }) 
     <div className="space-y-3">
       <CabecalhoTela
         titulo="Relatórios"
-        subtitulo="Quanto a T.I. gastou em cada plataforma e tipo, mês a mês · realizado e previsto, sem pedidos ainda sem nota · licença faturada no contrato conta uma vez, pelo contrato · clique num valor para ver a descrição do que foi comprado"
+        subtitulo="Matriz principal: gasto = realizado + previsto lançado (a pagar), incluindo pedidos já faturados · comprometido (pedido aprovado sem nota) vai na seção própria abaixo, sem somar ao gasto · licença faturada no contrato conta uma vez, pelo contrato; gasto adicional da licença aparece rotulado · clique num valor para ver a descrição"
         acoes={
           <>
             <button type="button" onClick={imprimir} className="btn btn-secundario"><Printer /> Imprimir</button>
@@ -146,9 +170,15 @@ export const DespesasMesView: React.FC<{ abas?: React.ReactNode }> = ({ abas }) 
         <Vazio titulo={`Nenhum gasto lançado em ${ano}`}>Quando houver gastos realizados ou previstos, a matriz mostra cada plataforma mês a mês; clique num valor para ver a descrição do que foi comprado.</Vazio>
       ) : (
         <>
+          <p className="texto-aux">
+            Em {ano}: realizado <span className="num font-semibold text-slate-900">{brl(matriz.totais.realizado)}</span> + previsto lançado (a pagar){' '}
+            <span className="num font-semibold text-slate-900">{brl(matriz.totais.aPagar)}</span> = gasto{' '}
+            <span className="num font-semibold text-slate-900">{brl(matriz.totais.gasto)}</span> · comprometido (pedido sem nota, fora do gasto){' '}
+            <span className="num font-semibold text-slate-900">{brl(matriz.totais.comprometido)}</span>
+          </p>
           <div className="cartao p-4 space-y-3">
             <div className="flex items-baseline justify-between gap-2">
-              <h3 className="secao-titulo flex items-center gap-1.5"><BarChart3 className="ico-sm" aria-hidden="true" /> Gasto por tipo em {ano}</h3>
+              <h3 className="secao-titulo flex items-center gap-1.5"><BarChart3 className="ico-sm" aria-hidden="true" /> Gasto por tipo em {ano} (realizado + a pagar)</h3>
               <span className="font-mono font-semibold">{brl(totalGeral)}</span>
             </div>
             <div className="flex h-2.5 gap-0.5 overflow-hidden rounded-full" aria-hidden="true">
@@ -230,6 +260,48 @@ export const DespesasMesView: React.FC<{ abas?: React.ReactNode }> = ({ abas }) 
             </table>
           </div>
         </>
+      )}
+      {comprometidoVisivel.length > 0 && (
+        <div className="cartao-tabela overflow-x-auto">
+          <h3 className="secao-titulo p-3 pb-0">Comprometido em {ano} · pedidos aprovados sem nota (fora do gasto acima)</h3>
+          <table className="tabela tabela-matriz min-w-[980px]">
+            <thead>
+              <tr>
+                <th style={fixa}>{agrupar === 'tipo' ? 'Tipo' : 'Plataforma'}</th>
+                {MESES.map((m) => (
+                  <th key={m} className="num">{m}</th>
+                ))}
+                <th className="num">Total {ano}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {comprometidoVisivel.map((l) => (
+                <tr key={l.chave}>
+                  <td style={fixa} className="max-w-[240px]">
+                    <button type="button" onClick={() => abrir(l)} className="link truncate text-left">{l.nome}</button>
+                  </td>
+                  {l.meses.map((v, i) => (
+                    <td key={i} className="num">
+                      {v ? (
+                        <button type="button" onClick={() => abrir(l, i)} className="w-full cursor-pointer rounded px-1 text-right hover:underline" title="Ver os pedidos comprometidos do mês">{valorCurto(v)}</button>
+                      ) : (
+                        <span className="texto-aux">–</span>
+                      )}
+                    </td>
+                  ))}
+                  <td className="num font-semibold">{brl(l.total)}</td>
+                </tr>
+              ))}
+              <tr className="font-semibold">
+                <td style={fixa}>Total comprometido</td>
+                {MESES.map((m, i) => (
+                  <td key={m} className="num">{comprometidoVisivel.reduce((s2, l) => s2 + l.meses[i], 0) ? valorCurto(comprometidoVisivel.reduce((s2, l) => s2 + l.meses[i], 0)) : '–'}</td>
+                ))}
+                <td className="num">{brl(matriz.totais.comprometido)}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       )}
       {recorte && <JanelaGastos titulo={recorte.titulo} lancamentos={recorte.lancamentos} ano={ano} onFechar={() => setRecorte(undefined)} />}
     </div>

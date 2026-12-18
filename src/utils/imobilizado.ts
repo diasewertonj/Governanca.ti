@@ -14,7 +14,7 @@ import type {
   TipoImobilizado,
   VidaUtil,
 } from '../types/index.ts';
-import { ROTULO_GRUPO_DEPRECIACAO, depreciacao, grupoDoAtivo, tagsPeloPadrao, type Depreciacao, type RegraTag } from './patrimonio.ts';
+import { ROTULO_GRUPO_DEPRECIACAO, depreciacao, grupoDoAtivo, tagsPeloPadrao, valorAtualDepreciado, type Depreciacao, type RegraTag } from './patrimonio.ts';
 import { ROTULO_DESTINO_BAIXA, ROTULO_MOTIVO_BAIXA } from './cicloVida.ts';
 
 export const TIPOS_IMOBILIZADO: TipoImobilizado[] = ['moveis', 'maquinas', 'laboratorio', 'outros'];
@@ -63,7 +63,7 @@ export function resumoDepreciacao(valor: number | undefined, dataCompra: string 
   const a = anos > 0 ? anos : VIDA_UTIL_IMOBILIZADO;
   const mensal = v > 0 ? Math.round((v / (a * 12)) * 100) / 100 : 0;
   const d = depreciacao({ fiscal: { valorCompra: v, dataAquisicao: dataCompra || '' } as FiscalData, grupoDepreciacao: 'moveis' }, { moveis: a }, hoje);
-  return { anos: a, mensal, valorHoje: d.valorAtual, pctAno: Math.round((100 / a) * 100) / 100, semDados: d.semDados };
+  return { anos: a, mensal, valorHoje: valorAtualDepreciado(d), pctAno: Math.round((100 / a) * 100) / 100, semDados: d.semDados };
 }
 
 /** Próximas tags do Imobilizado pelo padrão (IMB-0001...), continuando da maior já usada */
@@ -127,7 +127,8 @@ export interface BemContabil {
 const ORDEM_TI = ['computadores', 'celulares', 'servidores', 'perifericos', 'moveis', 'nao_deprecia'];
 
 export function bensDeTi(ativos: AtivoContabil[], vida?: VidaUtil): BemContabil[] {
-  return ativos.map((a) => {
+  // Mesma base da lista de Equipamentos: software não é bem de T.I. no relatório
+  return ativos.filter((a) => a.categoria !== 'software').map((a) => {
     const g = grupoDoAtivo({ fiscal: a.fiscal, categoria: a.categoria, nome: a.nome, modelo: a.modelo, grupoDepreciacao: a.grupoDepreciacao, customFields: a.customFields });
     const b = a.status === 'descartado' ? baixaVigenteContabil(a) : undefined;
     return {
@@ -236,7 +237,8 @@ export function relatorioContabil(bens: BemContabil[], inicio: string, fim: stri
       g.quantidade += 1;
       g.valorCompra = centavos(g.valorCompra + b.valorCompra);
       g.acumulada = centavos(g.acumulada + noFim.acumulada);
-      g.valorContabil = centavos(g.valorContabil + noFim.valorAtual);
+      // Sem valor/data de compra não entra no valor contábil (entra na quantidade e nas pendências)
+      g.valorContabil = centavos(g.valorContabil + (valorAtualDepreciado(noFim) ?? 0));
     }
     grupos.set(b.grupo, g);
 
@@ -244,7 +246,7 @@ export function relatorioContabil(bens: BemContabil[], inicio: string, fim: stri
       movimento.push({ tipo: 'Entrada', data: compra, tag: b.tag, descricao: b.descricao, grupo: b.grupo, valor: b.valorCompra, origem: b.origem, id: b.id });
     }
     if (b.baixa && baixadoNoPeriodo) {
-      const naBaixa = b.dep(b.baixa.data).valorAtual;
+      const naBaixa = valorAtualDepreciado(b.dep(b.baixa.data)) ?? undefined;
       const venda = b.baixa.destino === 'venda' ? Number(b.baixa.valorVenda) || 0 : undefined;
       movimento.push({
         tipo: 'Baixa',
@@ -256,7 +258,7 @@ export function relatorioContabil(bens: BemContabil[], inicio: string, fim: stri
         motivo: `${ROTULO_MOTIVO_BAIXA[b.baixa.motivo]} · ${ROTULO_DESTINO_BAIXA[b.baixa.destino]}`,
         valorContabil: naBaixa,
         venda,
-        ganhoPerda: centavos((venda || 0) - naBaixa),
+        ganhoPerda: naBaixa === undefined ? undefined : centavos((venda || 0) - naBaixa),
         origem: b.origem,
         id: b.id,
       });

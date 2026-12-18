@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { Asset, Contrato, SoftwareLicense } from '../types/index.ts';
 import {
   assentosOciosos,
+  custoMensalPorAssento,
+  rateioCustoLicencas,
   buscaGasto,
   comprasDeEquipamentos,
   dataLimiteCancelamento,
@@ -229,5 +231,39 @@ describe('números do Financeiro (seção 10.3)', () => {
     const nb = (s: string) => s.replace(/\s/g, ' ');
     expect(nb(valorDaFatura({ status: 'a_pagar', valor: 1110.5 }))).toBe('R$ 1.110,50');
     expect(nb(valorDaFatura({ status: 'a_pagar', valor: 110.5, moeda: 'USD', valorMoeda: 20 }))).toBe('US$ 20,00 (R$ 110,50)');
+  });
+});
+describe('rateio por assento (decisões 1 e 3)', () => {
+  it('M365 de R$ 105 com 3 assentos contratados: pessoa paga R$ 35, livre é ocioso da empresa', () => {
+    const m365 = lic({ id: 'm365', formaCobranca: 'contrato', assentosTotais: 1, assentosAlocados: 1, colaboradoresIds: ['ana'] });
+    const contrato = ctr({ id: 'cm', valor: 105, itens: [{ licencaId: 'm365', quantidadeContratada: 3 }] });
+    expect(custoMensalPorAssento(m365, [contrato], agora, [m365])).toBe(35);
+    const r = rateioCustoLicencas([m365], [contrato], ['ana'], agora);
+    expect(r.totalSoftwares).toBe(105);
+    expect(r.custoOcupadoAtivas).toBe(35);
+    expect(r.custoOcioso).toBe(70);
+    expect(r.livreEmUsada).toEqual({ assentos: 2, custoMensal: 70 });
+    expect(r.semUso.assentos).toBe(0);
+  });
+  it('antivírus de R$ 24 com 2 assentos e licença sem nenhum uso são grupos distintos e reconciliam', () => {
+    const av = lic({ id: 'av', formaCobranca: 'propria', valorMensal: 24, assentosTotais: 2, assentosAlocados: 1, colaboradoresIds: ['ana'] });
+    const parada = lic({ id: 'parada', formaCobranca: 'propria', valorMensal: 50, assentosTotais: 5, assentosAlocados: 0, colaboradoresIds: [] });
+    const desligado = lic({ id: 'desl', formaCobranca: 'propria', valorMensal: 30, assentosTotais: 3, assentosAlocados: 1, colaboradoresIds: ['caio'] });
+    const r = rateioCustoLicencas([av, parada, desligado], [], ['ana'], agora);
+    expect(r.totalSoftwares).toBe(104);
+    expect(r.custoOcupadoAtivas).toBe(12);
+    expect(r.custoOcupadoForaBase).toBe(10); // assento do desligado, fora da base ativa
+    expect(r.semUso).toEqual({ assentos: 5, custoMensal: 50 });
+    expect(r.livreEmUsada).toEqual({ assentos: 3, custoMensal: 32 }); // 1 do antivírus + 2 da do desligado
+    expect(r.custoOcupadoAtivas + r.custoOcioso + r.custoOcupadoForaBase).toBe(r.totalSoftwares);
+    const ociosos = assentosOciosos([av, parada], [], agora);
+    expect(ociosos.map((o) => o.tipo).sort()).toEqual(['livre_em_usada', 'sem_uso']);
+  });
+  it('licença própria coberta por contrato de outro tipo não duplica no recorrente', () => {
+    const av = lic({ id: 'av', formaCobranca: 'propria', valorMensal: 24 });
+    const contrato = ctr({ id: 'cav', tipo: 'outro', valor: 24, itens: [{ licencaId: 'av' }] });
+    const itens = despesasRecorrentes({ licencas: [av], contratos: [contrato], linhas: [] }, agora);
+    expect(itens).toHaveLength(1);
+    expect(itens[0]).toMatchObject({ origem: 'contrato', mensal: 24 });
   });
 });

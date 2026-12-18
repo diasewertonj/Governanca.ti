@@ -124,11 +124,15 @@ export const ProjecaoCustosView: React.FC<{ abas?: React.ReactNode }> = ({ abas 
           <span className="block h-full bg-blue-300" style={{ width: `${(atual.falta / base) * 100}%` }} />
         </div>
         <div className="grade-numeros">
-          <Numero rotulo="Realizado até hoje" valor={brl(atual.realizado)} />
+          <Numero
+            rotulo="Realizado até hoje"
+            valor={brl(atual.realizado)}
+            detalhe={`gasto do ano ${brl(atual.gastoAno)} = realizado + previsto lançado ${brl(atual.previstoLancado)} (a diferença é o previsto de competência ainda não encerrada)`}
+          />
           <Numero
             rotulo="Falta até dezembro"
             valor={brl(atual.falta)}
-            detalhe={`recorrentes ${brl(atual.recorrenteQueFalta + atual.previstoLancado)} · trocas ${brl(atual.trocasQueFaltam)} · pedidos ${brl(atual.comprometido)}`}
+            detalhe={`previsto lançado ${brl(atual.previstoLancado)} · recorrente ainda sem lançamento ${brl(atual.recorrenteQueFalta)} · trocas ${brl(atual.trocasQueFaltam)} · pedidos comprometidos ${brl(atual.comprometido)}`}
           />
           <Numero rotulo="Orçamento do ano" valor={atual.orcado ? brl(atual.orcado) : 'Sem orçamento'} detalhe={atual.orcado ? `${pct(atual.pctFechamento)} com o fechamento estimado` : 'cadastre no Orçamento detalhado'} />
           <Numero
@@ -137,6 +141,35 @@ export const ProjecaoCustosView: React.FC<{ abas?: React.ReactNode }> = ({ abas 
             tom={atual.orcado && atual.diferenca < 0 ? 'problema' : undefined}
           />
         </div>
+        <p className="texto-aux">
+          Fechamento estimado {brl(atual.fechamento)} = gasto do ano {brl(atual.gastoAno)} + comprometido {brl(atual.comprometido)} + recorrente que falta{' '}
+          {brl(atual.recorrenteQueFalta)} + trocas {brl(atual.trocasQueFaltam)}.
+          {atual.trocasQueFaltam > 0
+            ? ' As trocas somadas são as do detalhe abaixo (equipamento que chega ao tempo de troca até dezembro).'
+            : ' Nenhum equipamento chega ao tempo de troca até dezembro: trocas somam R$ 0,00.'}
+        </p>
+        {atual.detalhe.length > 0 && (
+          <ul className="space-y-1">
+            {[...atual.detalhe.reduce((m, d) => {
+              const chave = `${d.tipo}|${d.origemId || d.nome}`;
+              const x = m.get(chave) || { tipo: d.tipo, nome: d.nome, meses: [] as string[], valor: 0 };
+              x.meses.push(d.mes);
+              x.valor += d.valor;
+              m.set(chave, x);
+              return m;
+            }, new Map<string, { tipo: string; nome: string; meses: string[]; valor: number }>()).values()].map((d) => (
+              <li key={`${d.tipo}-${d.nome}`} className="flex justify-between gap-2">
+                <span className="min-w-0 truncate">
+                  {d.tipo === 'troca' ? 'Troca' : 'Recorrente que falta'} · {d.nome}{' '}
+                  <span className="texto-aux">
+                    · {d.meses.length === 1 ? rotuloMes(d.meses[0]) : `${rotuloMes(d.meses[0])} a ${rotuloMes(d.meses[d.meses.length - 1])} (${d.meses.length} meses)`}
+                  </span>
+                </span>
+                <span className="num shrink-0">{brl(d.valor)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       <section className="grid items-start grid-cols-1 lg:grid-cols-[minmax(0,1fr)_16rem] gap-3" aria-label={`Ano seguinte, ${proximo}`}>

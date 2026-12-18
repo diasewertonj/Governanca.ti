@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ChevronRight, Pencil, Plus, Printer } from 'lucide-react';
+import { ChevronRight, Download, FileSpreadsheet, Pencil, Plus, Printer } from 'lucide-react';
 import { Busca, CabecalhoTela, Vazio } from '../ui/Tela.tsx';
 import { useApp } from '../../context/AppContext.tsx';
 import { useRecursos } from '../../context/RecursosContext.tsx';
@@ -9,16 +9,20 @@ import { normalizar } from '../../utils/processos.ts';
 import {
   DIAS_ALERTA_CONTRATO,
   ROTULO_TIPO_CONTRATO,
+  contratoNoFiltro,
   resumoVinculos,
+  rotuloProximoReajuste,
   situacaoContrato,
+  tabelaContratos,
   temVinculos,
   vinculosDoFornecedor,
+  type FiltroContrato,
 } from '../../utils/contratos.ts';
+import { baixarCsv, baixarExcel, paraCsv, paraExcel } from '../../utils/financeiro.ts';
 import { imprimirTabela } from '../../utils/imprimirTabela.ts';
 import { ContratoFormModal } from './ContratoFormModal.tsx';
 import { FornecedorFormModal } from './FornecedorFormModal.tsx';
 
-type FiltroContrato = 'vigentes' | 'vencendo' | 'encerrados' | 'todos';
 type FiltroFornecedor = 'todos' | 'ativos' | 'inativos';
 
 const SUFIXO_PERIODICIDADE: Record<PeriodicidadeContrato, string> = {
@@ -89,13 +93,8 @@ export const FornecedoresView: React.FC<{ modo?: 'fornecedores' | 'contratos' }>
   const nomeFornecedor = (id: string) => fornecedorDe(id)?.nome || 'Fornecedor não encontrado';
 
   const contratosFiltrados = contratos
-    .filter((c) => {
-      const { situacao } = situacaoContrato(c);
-      if (filtroContrato === 'vigentes') return situacao !== 'encerrado';
-      if (filtroContrato === 'vencendo') return situacao === 'vencendo';
-      if (filtroContrato === 'encerrados') return situacao === 'encerrado';
-      return true;
-    })
+    // Lote 1 (decisão 8): Vigentes = já começou e não terminou; futuro programado só em Todos
+    .filter((c) => contratoNoFiltro(c, filtroContrato))
     .filter((c) => !termo || normalizar(`${c.numero || ''} ${c.descricao} ${nomeFornecedor(c.fornecedorId)}`).includes(termo))
     // Sem fim vai para o final; os demais, do fim mais próximo para o mais distante
     .sort((a, b) => (a.fim || '9999-12-31').localeCompare(b.fim || '9999-12-31'));
@@ -106,13 +105,14 @@ export const FornecedoresView: React.FC<{ modo?: 'fornecedores' | 'contratos' }>
 
   // Coluna sem nenhum dado na lista some (princípio 1)
   const mostrarItens = contratosFiltrados.some((c) => c.itens.length > 0);
+  const mostrarReajuste = contratosFiltrados.some((c) => rotuloProximoReajuste(c));
   const mostrarCnpj = fornecedoresFiltrados.some((f) => f.cnpj);
   const mostrarContato = fornecedoresFiltrados.some((f) => f.contato || f.telefone || f.email);
   const vinculosPorFornecedor = new Map(
     fornecedoresFiltrados.map((f) => [f.id, vinculosDoFornecedor(f.id, { contratos, ativos: assets, licencas: licenses, linhas })])
   );
   const mostrarVinculos = [...vinculosPorFornecedor.values()].some(temVinculos);
-  const colunasContratos = 6 + (mostrarItens ? 1 : 0);
+  const colunasContratos = 6 + (mostrarItens ? 1 : 0) + (mostrarReajuste ? 1 : 0);
   const colunasFornecedores = 2 + (mostrarCnpj ? 1 : 0) + (mostrarContato ? 1 : 0) + (mostrarVinculos ? 1 : 0);
 
   /** Itens cobertos citados na linha, cada um abrindo a sua ficha */
@@ -166,25 +166,39 @@ export const FornecedoresView: React.FC<{ modo?: 'fornecedores' | 'contratos' }>
         // Uma ação principal por tela (o contrato cria fornecedor pelo próprio formulário)
         acoes={
           <>
+            {ehContratos && (
+              <>
+                <button
+                  type="button"
+                  className="btn btn-secundario"
+                  onClick={() => {
+                    const t = tabelaContratos(contratosFiltrados, nomeFornecedor);
+                    baixarCsv('contratos.csv', paraCsv(t.cabecalho, t.linhas));
+                  }}
+                >
+                  <Download /> Exportar CSV
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secundario"
+                  onClick={() => {
+                    const t = tabelaContratos(contratosFiltrados, nomeFornecedor);
+                    baixarExcel('contratos.xls', paraExcel('Contratos', t.cabecalho, t.linhas));
+                  }}
+                >
+                  <FileSpreadsheet /> Exportar Excel
+                </button>
+              </>
+            )}
             <button
               type="button"
               className="btn btn-secundario"
               onClick={() =>
                 ehContratos
-                  ? imprimirTabela(
-                      'Contratos',
-                      settings.nomeFantasia || settings.razaoSocial || 'Nexus',
-                      ['Contrato', 'Fornecedor', 'Tipo', 'Início', 'Fim', 'Itens cobertos', 'Valor'],
-                      contratosFiltrados.map((c) => [
-                        [c.numero, c.descricao].filter(Boolean).join(' · '),
-                        nomeFornecedor(c.fornecedorId),
-                        ROTULO_TIPO_CONTRATO[c.tipo],
-                        formatDate(c.inicio),
-                        c.fim ? formatDate(c.fim) : 'Sem data',
-                        c.itens.length,
-                        `${formatCurrency(c.valor)}${SUFIXO_PERIODICIDADE[c.periodicidade]}`,
-                      ])
-                    )
+                  ? (() => {
+                      const t = tabelaContratos(contratosFiltrados, nomeFornecedor, { formatarData: formatDate, formatarValor: formatCurrency });
+                      return imprimirTabela('Contratos', settings.nomeFantasia || settings.razaoSocial || 'Nexus', t.cabecalho, t.linhas);
+                    })()
                   : imprimirTabela(
                       'Fornecedores',
                       settings.nomeFantasia || settings.razaoSocial || 'Nexus',
@@ -241,8 +255,9 @@ export const FornecedoresView: React.FC<{ modo?: 'fornecedores' | 'contratos' }>
                 <th>Contrato</th>
                 <th>Fornecedor</th>
                 <th className="hidden xl:table-cell">Tipo</th>
-                <th>Fim</th>
+                <th>Vigência</th>
                 {mostrarItens && <th className="hidden xl:table-cell">Itens cobertos</th>}
+                {mostrarReajuste && <th className="hidden xl:table-cell">Próximo reajuste</th>}
                 <th className="num">Valor</th>
                 <th className="col-acoes">Ações</th>
               </tr>
@@ -271,15 +286,22 @@ export const FornecedoresView: React.FC<{ modo?: 'fornecedores' | 'contratos' }>
                       <td data-label="Tipo" className="hidden xl:table-cell">
                         {ROTULO_TIPO_CONTRATO[c.tipo]}
                       </td>
-                      <td data-label="Fim">
+                      <td data-label="Vigência">
                         <span className="flex flex-wrap items-center gap-2">
-                          <span className="num text-slate-800">{c.fim ? formatDate(c.fim) : 'Sem data'}</span>
+                          <span className="num text-slate-800">
+                            {formatDate(c.inicio)} – {c.fim ? formatDate(c.fim) : 'sem data de fim'}
+                          </span>
                           <SeloFim contrato={c} />
                         </span>
                       </td>
                       {mostrarItens && (
                         <td data-label={c.itens.length > 0 ? 'Itens cobertos' : undefined} className="hidden xl:table-cell">
                           {c.itens.length > 0 ? itensDaLinha(c) : <SemDado />}
+                        </td>
+                      )}
+                      {mostrarReajuste && (
+                        <td data-label={rotuloProximoReajuste(c) ? 'Próximo reajuste' : undefined} className="hidden xl:table-cell">
+                          {rotuloProximoReajuste(c) || <SemDado />}
                         </td>
                       )}
                       <td data-label="Valor" className="num text-slate-800">

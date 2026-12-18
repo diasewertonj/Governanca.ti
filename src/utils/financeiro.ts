@@ -551,13 +551,18 @@ export function despesasRecorrentes(
 ): LinhaDespesa[] {
   const out: LinhaDespesa[] = [];
   dados.licencas
-    // Licença vinculada a contrato de licenciamento vigente é faturada no contrato:
-    // conta uma vez só (no contrato), mesmo se o cadastro ainda diz "cobrança própria".
+    // Licença coberta por contrato vigente (item ligado à licença, qualquer
+    // tipo) é faturada no contrato: conta uma vez só (no contrato), mesmo se
+    // o cadastro ainda diz "cobrança própria". É o mesmo critério do livro
+    // (lancamentosDoLivro) e do aviso ao lançar gasto (FaturasSecao); antes
+    // só contrato de licenciamento dedupava aqui, e licença "própria" coberta
+    // por contrato de outro tipo entrava duas vezes no recorrente.
     .filter(
       (l) =>
         l.status !== 'inativa' &&
         formaCobrancaDe(l, dados.contratos) === 'propria' &&
-        !contratoQuePagaLicenca(l.id, dados.contratos, undefined, agora)
+        !contratoQuePagaLicenca(l.id, dados.contratos, undefined, agora) &&
+        !dados.contratos.some((c) => contratoVigente(c, agora) && c.itens.some((i) => i.licencaId === l.id))
     )
     .forEach((l) =>
       out.push({
@@ -600,17 +605,137 @@ export function somarPor<T>(itens: T[], chave: (i: T) => string, valor: (i: T) =
 
 
 
-/** Assentos livres de licenças próprias e o custo deles (ociosidade) */
-export function assentosOciosos(licencas: SoftwareLicense[], contratos: Contrato[]) {
-  return licencas
-    .filter((l) => l.status !== 'inativa' && l.assentosTotais > l.assentosAlocados && formaCobrancaDe(l, contratos) !== 'sem_custo')
+const centavos = (v: number) => Math.round(v * 100) / 100;
+
+/**
+ * Assentos que o mensal da licença paga (denominador do rateio por pessoa):
+ * o maior entre o total cadastrado, a quantidade contratada no contrato
+ * vigente que cobre a licença e os assentos ocupados. Sem isso, licença de
+ * R$ 105/mês cobrindo 3 assentos no contrato mas com total cadastrado 1
+ * caía inteira numa pessoa (R$ 105 em vez de 3 × R$ 35).
+ */
+export function assentosEfetivosLicenca(l: SoftwareLicense, contratos: Contrato[], agora: Date = new Date()): number {
+  const contratada = Math.max(
+    0,
+    ...contratos
+      .filter((c) => contratoVigente(c, agora))
+      .flatMap((c) => c.itens.filter((i) => i.licencaId === l.id).map((i) => i.quantidadeContratada || 0))
+  );
+  const ocupados = Math.max(l.assentosAlocados || 0, new Set(l.colaboradoresIds || []).size);
+  return Math.max(l.assentosTotais || 0, contratada, ocupados);
+}
+
+/** Custo mensal de UM assento ocupado (fonte única do custo por pessoa) */
+export function custoMensalPorAssento(l: SoftwareLicense, contratos: Contrato[], agora: Date = new Date(), licencas?: SoftwareLicense[]): number {
+  if (l.status === 'inativa') return 0;
+  const assentos = assentosEfetivosLicenca(l, contratos, agora);
+  return assentos > 0 ? fonteCustoLicenca(l, contratos, agora, licencas).mensalDaLicenca / assentos : 0;
+}
+
+export interface LinhaRateioLicenca {
+  licenca: SoftwareLicense;
+  /** Mensal da licença (a parte dela no contrato, quando paga por contrato) */
+  mensal: number;
+  assentos: number;
+  ocupados: number;
+  livres: number;
+  porAssento: number;
+  /** Assentos ocupados por pessoa ativa cadastrada (base do custo por pessoa) */
+  ocupadoAtivas: number;
+  custoOcupadoAtivas: number;
+  /** Assento livre: custo ocioso da empresa/T.I., nunca de uma pessoa */
+  custoOcioso: number;
+  /** Ocupado fora da base (desligado ou sem pessoa ativa vinculada) */
+  custoOcupadoForaBase: number;
+  /** Licença sem nenhum assento ocupado × assento livre em licença usada */
+  tipoOcioso?: 'sem_uso' | 'livre_em_usada';
+}
+
+export interface RateioLicencas {
+  linhas: LinhaRateioLicenca[];
+  /** Total mensal das licenças ativas — o mesmo total da tela Softwares */
+  totalSoftwares: number;
+  custoOcupadoAtivas: number;
+  custoOcioso: number;
+  custoOcupadoForaBase: number;
+  semUso: { assentos: number; custoMensal: number };
+  livreEmUsada: { assentos: number; custoMensal: number };
+}
+
+/**
+ * Rateio único do custo das licenças (decisão 3): cada assento ocupado custa
+ * mensal ÷ assentos efetivos; o livre é ocioso da empresa/T.I. (linha
+ * própria) e o ocupado por desligado/sem vínculo fica fora da base de
+ * pessoas ativas. ocupadoAtivas + ocioso + ocupadoForaBase = totalSoftwares.
+ */
+export function rateioCustoLicencas(
+  licencas: SoftwareLicense[],
+  contratos: Contrato[],
+  pessoasAtivasIds: Iterable<string>,
+  agora: Date = new Date()
+): RateioLicencas {
+  const ativas = new Set(pessoasAtivasIds);
+  const linhas: LinhaRateioLicenca[] = licencas
+    .filter((l) => l.status !== 'inativa')
     .map((l) => {
-      const livres = l.assentosTotais - l.assentosAlocados;
-      const fonte = fonteCustoLicenca(l, contratos, undefined, licencas);
-      const porAssento = l.assentosTotais ? fonte.mensalDaLicenca / l.assentosTotais : 0;
-      return { licenca: l, livres, custoMensal: livres * porAssento };
-    })
-    .filter((x) => x.livres > 0);
+      const mensal = centavos(fonteCustoLicenca(l, contratos, agora, licencas).mensalDaLicenca);
+      const ids = [...new Set(l.colaboradoresIds || [])];
+      const ocupados = Math.max(l.assentosAlocados || 0, ids.length);
+      const assentos = assentosEfetivosLicenca(l, contratos, agora);
+      const livres = Math.max(0, assentos - ocupados);
+      const porAssento = assentos > 0 ? mensal / assentos : 0;
+      const ocupadoAtivas = ids.filter((id) => ativas.has(id)).length;
+      const custoOcupadoAtivas = centavos(ocupadoAtivas * porAssento);
+      const custoOcupadoForaBase = centavos(Math.max(0, ocupados - ocupadoAtivas) * porAssento);
+      // O resíduo de centavos fica no ocioso (ou fora da base): a linha fecha
+      // exatamente no mensal, e o total fecha no total de Softwares.
+      const custoOcioso = livres > 0 ? centavos(mensal - custoOcupadoAtivas - custoOcupadoForaBase) : 0;
+      return {
+        licenca: l,
+        mensal,
+        assentos,
+        ocupados,
+        livres,
+        porAssento,
+        ocupadoAtivas,
+        custoOcupadoAtivas: livres > 0 || custoOcupadoForaBase > 0 ? custoOcupadoAtivas : mensal,
+        custoOcioso,
+        custoOcupadoForaBase: livres > 0 ? custoOcupadoForaBase : centavos(mensal - custoOcupadoAtivas),
+        tipoOcioso: livres > 0 ? (ocupados === 0 ? ('sem_uso' as const) : ('livre_em_usada' as const)) : undefined,
+      };
+    });
+  const soma = (f: (x: LinhaRateioLicenca) => number) => centavos(linhas.reduce((s, x) => s + f(x), 0));
+  const grupo = (tipo: LinhaRateioLicenca['tipoOcioso']) => ({
+    assentos: linhas.filter((x) => x.tipoOcioso === tipo).reduce((s, x) => s + x.livres, 0),
+    custoMensal: soma((x) => (x.tipoOcioso === tipo ? x.custoOcioso : 0)),
+  });
+  return {
+    linhas,
+    totalSoftwares: soma((x) => x.mensal),
+    custoOcupadoAtivas: soma((x) => x.custoOcupadoAtivas),
+    custoOcioso: soma((x) => x.custoOcioso),
+    custoOcupadoForaBase: soma((x) => x.custoOcupadoForaBase),
+    semUso: grupo('sem_uso'),
+    livreEmUsada: grupo('livre_em_usada'),
+  };
+}
+
+/**
+ * Assentos livres e o custo deles (ociosidade), pelo rateio único acima,
+ * distinguindo licença sem nenhum uso de assento livre em licença usada.
+ */
+export function assentosOciosos(licencas: SoftwareLicense[], contratos: Contrato[], agora: Date = new Date()) {
+  return rateioCustoLicencas(licencas, contratos, [], agora)
+    .linhas.filter((x) => x.livres > 0 && formaCobrancaDe(x.licenca, contratos) !== 'sem_custo')
+    .map((x) => ({
+      licenca: x.licenca,
+      livres: x.livres,
+      ocupados: x.ocupados,
+      assentos: x.assentos,
+      porAssento: x.porAssento,
+      tipo: x.tipoOcioso as 'sem_uso' | 'livre_em_usada',
+      custoMensal: x.custoOcioso,
+    }));
 }
 
 /** Gera CSV (separador ;) com cabeçalho */

@@ -1,5 +1,6 @@
 // Lote 1 (L3–L5): regras da licença, as mesmas na tela e no banco.
 import type { AtribuicaoLicenca, Contrato, SoftwareLicense } from '../types/index.ts';
+import { DIAS_VENCENDO, vencendoEm30Dias } from './vencimentos.ts';
 
 export const licencaAtiva = (l: Pick<SoftwareLicense, 'status'>) => (l.status || 'ativa') === 'ativa';
 
@@ -39,6 +40,16 @@ export function diasAte(data: string | undefined, hoje: string): number | null {
   const b = Date.parse(`${hoje.slice(0, 10)}T12:00:00`);
   if (!Number.isFinite(a) || !Number.isFinite(b)) return null;
   return Math.round((a - b) / 86400000);
+}
+
+/**
+ * Vencimento próximo (decisão 2): até 30 dias, inclusive. O critério mora
+ * em utils/vencimentos (fonte única); aqui só o nome que as telas já usam.
+ */
+export const DIAS_VENCIMENTO_PROXIMO = DIAS_VENCENDO;
+
+export function vencimentoProximo(data: string | undefined, hoje: string): boolean {
+  return vencendoEm30Dias(data, hoje);
 }
 
 export interface SeloRenovacao {
