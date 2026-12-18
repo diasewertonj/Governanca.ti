@@ -1,12 +1,16 @@
 /**
- * Seção 64 · Boas-vindas no 1º acesso (uma vez por empresa, só para o Administrador da T.I.).
- * 4 passos: Empresa · Patrimônio e setores · Equipe · Começar. Cada "Próximo" grava o passo;
- * "Pular este passo" avança sem gravar; fechar, "Pular por agora" ou concluir grava a data em
- * configuracoes_empresa.boas_vindas_em. Na demonstração (sem banco) não aparece.
+ * Seção 64 · Boas-vindas no 1º acesso (só para o Administrador da T.I.).
+ * 4 passos na ordem lógica: Empresa · Setores e patrimônio · Pessoas e equipe ·
+ * Começar (setor antes de pessoa; pessoa antes de perfil/login; tag antes de
+ * equipamento). Cada "Próximo" grava o passo; "Pular este passo" avança sem
+ * gravar. Lote 2: "Pular por agora" e fechar NÃO gravam — as boas-vindas
+ * voltam no próximo acesso; só Concluir (ou sair por um botão do passo
+ * Começar) grava a data em configuracoes_empresa.boas_vindas_em.
+ * Na demonstração (sem banco) não aparece.
  * "Rever boas-vindas" (Empresa e configurações › Dados e logo) reabre pelo evento EVENTO_BOAS_VINDAS.
  */
 import React, { useEffect, useState } from 'react';
-import { Building2, CheckCircle2, Home, Laptop, Sparkles, Tag, Users } from 'lucide-react';
+import { Building2, CheckCircle2, Home, Laptop, Sparkles, Tag, Upload, Users } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import type { UserRole } from '../../types/index.ts';
 import { CampoCnpj } from '../ui/Campos.tsx';
@@ -17,14 +21,18 @@ import { exemploTag } from '../../utils/patrimonio.ts';
 import { EVENTO_BOAS_VINDAS } from '../../utils/navegacao.ts';
 import { NIVEL_DONO, NIVEL_PAPEL, ROTULO_PAPEL, papeisQueDou } from '../../utils/papeis.ts';
 import { SETORES_PADRAO, setorJaExiste } from '../../utils/setores.ts';
+import { correcaoDoCnpj, mensagemCorrecaoCnpj } from '../../utils/correcaoCnpj.ts';
+import { pessoasDaBase } from '../../utils/pessoas.ts';
+import { comAba } from '../../utils/navegacao.ts';
+import { confirmar } from '../ui/dialogo.tsx';
 
 /** Setores sugeridos no passo 2: os mesmos semeados na criação da empresa (utils/setores.ts) */
 const SETORES_SUGERIDOS = SETORES_PADRAO;
 
 const PASSOS = [
   { titulo: 'Empresa', icone: Building2 },
-  { titulo: 'Patrimônio e setores', icone: Tag },
-  { titulo: 'Equipe', icone: Users },
+  { titulo: 'Setores e patrimônio', icone: Tag },
+  { titulo: 'Pessoas e equipe', icone: Users },
   { titulo: 'Começar', icone: Sparkles },
 ];
 
@@ -80,16 +88,23 @@ export const BoasVindas: React.FC<{ onNavigate: (v: string) => void }> = ({ onNa
   const primeiraVez = isSupabaseConnected && ehAdmin && settings.boasVindasEm === null && !fechada;
   if (!ehAdmin || !isSupabaseConnected || !(primeiraVez || reaberta)) return null;
 
-  const encerrar = () => {
+  // Concluir grava a data; pular/fechar só fecha nesta sessão e volta no próximo acesso
+  const encerrar = (concluir: boolean) => {
     setFechada(true);
     setReaberta(false);
     setPasso(0);
-    if (settings.boasVindasEm !== undefined) updateSettings({ boasVindasEm: new Date().toISOString() });
+    if (concluir && settings.boasVindasEm !== undefined) updateSettings({ boasVindasEm: new Date().toISOString() });
   };
+  const pularPorAgora = () => encerrar(false);
 
-  const preencherDoCnpj = (d: DadosCnpj) => {
-    setRazaoSocial((v) => (v.trim() ? v : d.razaoSocial));
-    setNomeFantasia((v) => (v.trim() ? v : d.nomeFantasia || ''));
+  // Busca de CNPJ: vazio preenche; razão social diferente só troca com confirmação
+  const preencherDoCnpj = async (d: DadosCnpj) => {
+    const correcao = correcaoDoCnpj({ razaoSocial, nomeFantasia }, d);
+    if (correcao.razaoSocial) setRazaoSocial(correcao.razaoSocial);
+    if (correcao.nomeFantasia) setNomeFantasia(correcao.nomeFantasia);
+    if (correcao.confirmar && (await confirmar(mensagemCorrecaoCnpj(correcao.confirmar)))) {
+      setRazaoSocial(correcao.confirmar.nova);
+    }
   };
   const enviarLogo = async (arquivo?: File) => {
     if (!arquivo) return;
@@ -103,8 +118,10 @@ export const BoasVindas: React.FC<{ onNavigate: (v: string) => void }> = ({ onNa
 
   const dig = Math.min(8, Math.max(1, Math.round(Number(digitos) || 4)));
   const meuNivel = souAdminDaConta ? NIVEL_DONO : NIVEL_PAPEL[currentRole] || 1;
-  const equipe = employees
-    .filter((e) => e.status !== 'desligado' && e.id !== currentUser?.id)
+  // Base oficial (ativas, sem externo/perfil de outra empresa), sem o próprio
+  // administrador — ele aparece na lista como "Você", para o passo não nascer vazio
+  const equipe = pessoasDaBase(employees)
+    .filter((e) => e.id !== currentUser?.id)
     .sort((a, b) => a.nome.localeCompare(b.nome));
 
   /** Grava o passo atual (só o que mudou) */
@@ -139,7 +156,7 @@ export const BoasVindas: React.FC<{ onNavigate: (v: string) => void }> = ({ onNa
     setPasso((p) => Math.min(p + 1, PASSOS.length - 1));
   };
   const irPara = (vista: string) => {
-    encerrar();
+    encerrar(true);
     onNavigate(vista);
   };
 
@@ -152,10 +169,10 @@ export const BoasVindas: React.FC<{ onNavigate: (v: string) => void }> = ({ onNa
       subtitulo={`Passo ${passo + 1} de ${PASSOS.length}: ${PASSOS[passo].titulo}. Dá para mudar tudo depois em Empresa e configurações e em Pessoas e acessos.`}
       icone={<Sparkles />}
       tamanho="m"
-      onFechar={encerrar}
+      onFechar={pularPorAgora}
       rodape={
         <div className="flex w-full flex-wrap items-center justify-between gap-2">
-          <button type="button" onClick={encerrar} className="btn btn-sm btn-discreto">
+          <button type="button" onClick={pularPorAgora} className="btn btn-sm btn-discreto">
             Pular por agora
           </button>
           <span className="flex flex-wrap gap-2">
@@ -170,7 +187,7 @@ export const BoasVindas: React.FC<{ onNavigate: (v: string) => void }> = ({ onNa
               </button>
             )}
             {ultimo ? (
-              <button type="button" onClick={encerrar} className="btn btn-sm btn-primario">
+              <button type="button" onClick={() => encerrar(true)} className="btn btn-sm btn-primario">
                 <CheckCircle2 /> Concluir
               </button>
             ) : (
@@ -207,7 +224,7 @@ export const BoasVindas: React.FC<{ onNavigate: (v: string) => void }> = ({ onNa
           <div>
             <label htmlFor="bv-cnpj" className="rotulo">CNPJ</label>
             <CampoCnpj id="bv-cnpj" value={cnpj} onChange={setCnpj} onAchado={preencherDoCnpj} />
-            <p className="ajuda">"Buscar" preenche a razão social e o nome fantasia que estiverem vazios.</p>
+            <p className="ajuda">"Buscar" preenche o que estiver vazio e, se a razão social achada for diferente da atual, pergunta antes de corrigir.</p>
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
@@ -249,21 +266,6 @@ export const BoasVindas: React.FC<{ onNavigate: (v: string) => void }> = ({ onNa
       {passo === 1 && (
         <div className="space-y-4">
           <div>
-            <h3 className="secao-titulo">Tag de patrimônio</h3>
-            <p className="ajuda">A etiqueta sugerida no cadastro de equipamentos. Séries por tipo ficam em Empresa e configurações › Patrimônio (tag).</p>
-            <div className="mt-2 grid max-w-md grid-cols-2 gap-3">
-              <div>
-                <label htmlFor="bv-prefixo" className="rotulo">Prefixo</label>
-                <input id="bv-prefixo" value={prefixo} onChange={(e) => setPrefixo(e.target.value.toUpperCase())} placeholder="PAT-" className="campo font-mono" />
-              </div>
-              <div>
-                <label htmlFor="bv-digitos" className="rotulo">Dígitos do número</label>
-                <input id="bv-digitos" type="number" min={1} max={8} value={digitos} onChange={(e) => setDigitos(e.target.value)} className="campo" />
-              </div>
-            </div>
-            {prefixo.trim() && <p className="texto-aux mt-1">Exemplo: <span className="font-mono">{exemploTag({ prefixo: prefixo.trim(), digitos: dig })}</span></p>}
-          </div>
-          <div>
             <h3 className="secao-titulo">Setores</h3>
             <p className="ajuda">Marque os que a empresa tem. Os que já existem ficam de fora; outros setores, em Empresa e configurações › Setores.</p>
             <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -286,46 +288,78 @@ export const BoasVindas: React.FC<{ onNavigate: (v: string) => void }> = ({ onNa
               })}
             </div>
           </div>
+          <div>
+            <h3 className="secao-titulo">Tag de patrimônio</h3>
+            <p className="ajuda">A etiqueta sugerida no cadastro de equipamentos. Séries por tipo ficam em Empresa e configurações › Patrimônio (tag).</p>
+            <div className="mt-2 grid max-w-md grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="bv-prefixo" className="rotulo">Prefixo</label>
+                <input id="bv-prefixo" value={prefixo} onChange={(e) => setPrefixo(e.target.value.toUpperCase())} placeholder="PAT-" className="campo font-mono" />
+              </div>
+              <div>
+                <label htmlFor="bv-digitos" className="rotulo">Dígitos do número</label>
+                <input id="bv-digitos" type="number" min={1} max={8} value={digitos} onChange={(e) => setDigitos(e.target.value)} className="campo" />
+              </div>
+            </div>
+            {prefixo.trim() && <p className="texto-aux mt-1">Exemplo: <span className="font-mono">{exemploTag({ prefixo: prefixo.trim(), digitos: dig })}</span></p>}
+          </div>
         </div>
       )}
 
       {passo === 2 && (
         <div className="space-y-3">
           <p className="texto-aux">
-            Escolha quem trabalha com você no Nexus e o perfil de cada um. Sem login ainda? Depois use "Criar acesso" em Pessoas e acessos.
+            Primeiro as pessoas, depois o perfil de quem trabalha com você no Nexus. Já tem a lista em planilha? Importe
+            todo mundo de uma vez; o perfil e o login ("Criar acesso", em Pessoas e acessos) vêm depois — a equipe só
+            fica pronta com perfil e login criados.
           </p>
-          {equipe.length === 0 ? (
-            <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
-              Ainda não há colaboradores cadastrados. Cadastre as pessoas em Colaboradores e dê o perfil depois em Pessoas e acessos.
-            </p>
-          ) : (
-            <ul className="max-h-72 divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-200">
-              {equipe.map((e) => {
-                const atual = e.role || 'colaborador';
-                const opcoes = papeisQueDou(meuNivel, atual).filter((p) => p === 'colaborador' || PERFIS_DA_EQUIPE.includes(p));
-                return (
-                  <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
-                    <span className="min-w-0">
-                      <span className="block font-semibold text-slate-900">{e.nome}</span>
-                      <span className="texto-aux block">{e.cargo || e.email}</span>
-                    </span>
-                    <select
-                      aria-label={`Perfil de ${e.nome}`}
-                      value={perfis[e.id] ?? atual}
-                      disabled={NIVEL_PAPEL[atual] >= meuNivel}
-                      onChange={(ev) => setPerfis((p) => ({ ...p, [e.id]: ev.target.value as UserRole }))}
-                      className="campo campo-sm w-auto"
-                    >
-                      {opcoes.map((p) => (
-                        <option key={p} value={p}>
-                          {ROTULO_PAPEL[p]}
-                        </option>
-                      ))}
-                    </select>
-                  </li>
-                );
-              })}
-            </ul>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => irPara(comAba('collaborators', 'importar'))} className="btn btn-sm btn-secundario">
+              <Upload /> Importar colaboradores da planilha
+            </button>
+            <button type="button" onClick={() => irPara('collaborators')} className="btn btn-sm btn-secundario">
+              <Users /> Cadastrar em Colaboradores
+            </button>
+          </div>
+          <ul className="max-h-72 divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-200">
+            {currentUser && (
+              <li className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 px-3 py-2">
+                <span className="min-w-0">
+                  <span className="block font-semibold text-slate-900">{currentUser.nome} (você)</span>
+                  <span className="texto-aux block">{currentUser.cargo || currentUser.email}</span>
+                </span>
+                <span className="selo selo-info">{ROTULO_PAPEL.ti_admin}</span>
+              </li>
+            )}
+            {equipe.map((e) => {
+              const atual = e.role || 'colaborador';
+              const opcoes = papeisQueDou(meuNivel, atual).filter((p) => p === 'colaborador' || PERFIS_DA_EQUIPE.includes(p));
+              return (
+                <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+                  <span className="min-w-0">
+                    <span className="block font-semibold text-slate-900">{e.nome}</span>
+                    <span className="texto-aux block">{e.cargo || e.email}</span>
+                    <span className={`selo mt-1 ${e.temLogin ? 'selo-ok' : 'selo-neutro'}`}>{e.temLogin ? 'Tem login' : 'Sem login ainda'}</span>
+                  </span>
+                  <select
+                    aria-label={`Perfil de ${e.nome}`}
+                    value={perfis[e.id] ?? atual}
+                    disabled={NIVEL_PAPEL[atual] >= meuNivel}
+                    onChange={(ev) => setPerfis((p) => ({ ...p, [e.id]: ev.target.value as UserRole }))}
+                    className="campo campo-sm w-auto"
+                  >
+                    {opcoes.map((p) => (
+                      <option key={p} value={p}>
+                        {ROTULO_PAPEL[p]}
+                      </option>
+                    ))}
+                  </select>
+                </li>
+              );
+            })}
+          </ul>
+          {equipe.length === 0 && (
+            <p className="ajuda">Por enquanto só você. Importe ou cadastre as pessoas e volte aqui pelo "Rever boas-vindas" — ou dê os perfis em Pessoas e acessos.</p>
           )}
           <p className="ajuda">{ROTULO_PAPEL.ti_admin} tem acesso total; {ROTULO_PAPEL.ti_suporte} atende chamados e cuida do inventário; RH abre admissões e desligamentos; Compras cuida dos pedidos.</p>
         </div>
@@ -334,7 +368,13 @@ export const BoasVindas: React.FC<{ onNavigate: (v: string) => void }> = ({ onNa
       {passo === 3 && (
         <div className="space-y-3">
           <p className="texto-aux">Pronto para começar. O cartão "Configuração inicial" no Início mostra o que ainda falta.</p>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <button type="button" onClick={() => irPara(comAba('collaborators', 'importar'))} className="btn btn-secundario justify-start">
+              <Upload /> Importar colaboradores
+            </button>
+            <button type="button" onClick={() => irPara(comAba('assets', 'importar'))} className="btn btn-secundario justify-start">
+              <Upload /> Importar equipamentos
+            </button>
             <button type="button" onClick={() => irPara('collaborators')} className="btn btn-secundario justify-start">
               <Users /> Cadastrar colaboradores
             </button>

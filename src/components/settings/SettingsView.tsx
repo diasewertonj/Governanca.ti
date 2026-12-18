@@ -10,6 +10,8 @@ import { PatrimonioSettings } from './PatrimonioSettings.tsx';
 import { SetoresSettings } from './SetoresSettings.tsx';
 import { ComecarUsoReal } from './ComecarUsoReal.tsx';
 import { comAba, pedirNavegacao, reabrirBoasVindas } from '../../utils/navegacao.ts';
+import { correcaoDoCnpj, mensagemCorrecaoCnpj } from '../../utils/correcaoCnpj.ts';
+import { confirmar } from '../ui/dialogo.tsx';
 import { UnidadesLista } from '../fornecedores/UnidadesLista.tsx';
 import { NavLateral, type GrupoNav } from '../ui/Abas.tsx';
 import { CabecalhoTela } from '../ui/Tela.tsx';
@@ -154,11 +156,16 @@ export const SettingsView: React.FC<{ abaInicial?: string }> = ({ abaInicial }) 
       setErroLogo(e instanceof Error ? e.message : String(e));
     }
   };
-  // 9.3: CNPJ/CEP achados preenchem só os campos vazios
+  // 9.3 + Lote 2: CNPJ/CEP achados preenchem os campos vazios; razão social
+  // diferente da achada só troca com confirmação (utils/correcaoCnpj.ts)
   const cidadeUfDe = (cidade?: string, uf?: string) => [cidade, uf].filter(Boolean).join(' - ');
-  const preencherDoCnpj = (d: DadosCnpj) => {
-    setRazaoSocial((v) => (v.trim() ? v : d.razaoSocial));
-    setNomeFantasia((v) => (v.trim() ? v : d.nomeFantasia || ''));
+  const preencherDoCnpj = async (d: DadosCnpj) => {
+    const correcao = correcaoDoCnpj({ razaoSocial, nomeFantasia }, d);
+    if (correcao.razaoSocial) setRazaoSocial(correcao.razaoSocial);
+    if (correcao.nomeFantasia) setNomeFantasia(correcao.nomeFantasia);
+    if (correcao.confirmar && (await confirmar(mensagemCorrecaoCnpj(correcao.confirmar)))) {
+      setRazaoSocial(correcao.confirmar.nova);
+    }
     setEndereco((v) => (v.trim() ? v : d.endereco || ''));
     setCep((v) => (v.trim() ? v : d.cep ? formatarCep(d.cep) : ''));
     setCidadeUF((v) => (v.trim() ? v : cidadeUfDe(d.cidade, d.uf)));

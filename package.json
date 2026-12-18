@@ -30,7 +30,8 @@
     "lucide-react": "^0.546.0",
     "qrcode": "^1.5.4",
     "react": "^19.0.1",
-    "react-dom": "^19.0.1"
+    "react-dom": "^19.0.1",
+    "read-excel-file": "^9.3.29"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

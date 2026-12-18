@@ -47,7 +47,9 @@ export function lerCsv(texto: string): string[][] {
     } else if (ch === '\n' || ch === '\r') {
       if (ch === '\r' && t[i + 1] === '\n') i++;
       linha.push(campo);
-      if (linha.some((c) => c.trim() !== '')) linhas.push(linha);
+      // Linha vazia fica: quem importa pessoas/equipamentos cita o número da
+      // linha do arquivo, e pular a vazia desalinhava a contagem
+      linhas.push(linha);
       linha = [];
       campo = '';
     } else campo += ch;

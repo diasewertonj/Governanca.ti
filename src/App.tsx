@@ -344,7 +344,7 @@ function MainApp() {
           <>
           {currentView === 'dashboard' &&
             (currentRole === 'rh' ? <RhInicioView onNavigate={navegar} /> : <DashboardView onNavigate={navegar} onAbrirChamado={() => setShowNewTicketModal(true)} />)}
-          {currentView === 'assets' && <AssetsView key="hardware" modo="hardware" />}
+          {currentView === 'assets' && <AssetsView key={abaPedida || 'hardware'} modo="hardware" abaInicial={abaPedida} />}
           {currentView === 'softwares' && <AssetsView key="softwares" modo="softwares" />}
           {currentView === 'linhas' && <LinhasView />}
           {currentView === 'fornecedores' && <FornecedoresView key="fornecedores" modo="fornecedores" />}
@@ -355,7 +355,7 @@ function MainApp() {
           {currentView === 'financeiro' && <ContasView />}
           {currentView === 'relatorios' && <RelatoriosView key={abaPedida} abaInicial={abaPedida} />}
           {currentView === 'custos_area' && <CustosMinhaAreaView />}
-          {currentView === 'collaborators' && <CollaboratorsView />}
+          {currentView === 'collaborators' && <CollaboratorsView key={abaPedida} abaInicial={abaPedida} />}
           {currentView === 'servicedesk' && (
             <ServiceDeskView onOpenNewTicketModal={() => setShowNewTicketModal(true)} />
           )}

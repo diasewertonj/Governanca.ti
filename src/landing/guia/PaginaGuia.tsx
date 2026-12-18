@@ -242,7 +242,7 @@ const ManualCompleto: React.FC = () => (
 
     {/* Como começar */}
     <section aria-labelledby="manual-comecar" className="mt-14 break-before-page print:mt-0">
-      <Rotulo>Implantação</Rotulo>
+      <Rotulo>Primeiros passos</Rotulo>
       <h2 id="manual-comecar" className="mt-1 border-b border-slate-200 pb-3 text-2xl font-bold dark:border-slate-800">
         Como começar
       </h2>
