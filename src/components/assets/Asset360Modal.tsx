@@ -323,6 +323,9 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
       i.rotulo !== ROTULO_CHAVE[CHAVE.mac]
   );
   const temEspecificacoes = asset.categoria === 'hardware' || smartphone || especificacoes.length > 0;
+  // Coluna sem nenhuma seção não reserva metade da largura (mouse simples: só Compra à esquerda)
+  const temColunaDireita = temEspecificacoes || Boolean(asset.observacoes);
+  const duasColunas = temColunaDireita; // a esquerda sempre tem a Compra
 
   return (
     <>
@@ -452,12 +455,12 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
           {isTI && <MonitoramentoAtivo asset={asset} />}
 
           {/* 17/12: duas colunas de seções — usa a largura da ficha sem compactar o conteúdo */}
-          <div className="grid items-start gap-4 lg:grid-cols-[1.15fr_1fr]">
+          <div className={`grid items-start gap-4 ${duasColunas ? 'lg:grid-cols-[1.15fr_1fr]' : 'lg:grid-cols-1'}`}>
             <div className="space-y-4">
             {temIdentificacao && (
             <section className="cartao space-y-3 p-4">
               <h3 className="secao-titulo">Identificação e estado</h3>
-              <dl className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+              <dl className={`grid grid-cols-2 gap-3 ${duasColunas ? 'lg:grid-cols-3' : 'lg:grid-cols-4'}`}>
                 {nomeMaquina && (
                   <Dado rotulo="Nome da máquina">
                     <span className="font-mono break-all">{nomeMaquina}</span>
@@ -501,7 +504,7 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
                 <h3 className="secao-titulo">Compra</h3>
                 {(warranty.status === 'expirando' || warranty.status === 'expirada') && !descartado && <LembreteGarantia asset={asset} />}
             </div>
-              <dl className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+              <dl className={`grid grid-cols-2 gap-3 ${duasColunas ? 'lg:grid-cols-3' : 'lg:grid-cols-4'}`}>
                 {propriedade && propriedade !== 'Próprio' && (
                   <Dado rotulo="Propriedade">
                     <span className="selo selo-atencao">{propriedade}</span>
@@ -575,6 +578,7 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
             </section>
 
             </div>
+            {temColunaDireita && (
             <div className="space-y-4">
             {/* Especificações técnicas: SO/BitLocker (hardware) + atributos personalizados */}
             {temEspecificacoes && (
@@ -683,6 +687,7 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
               </section>
             )}
             </div>
+            )}
           </div>
         </div>
 

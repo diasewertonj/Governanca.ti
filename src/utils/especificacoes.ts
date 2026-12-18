@@ -166,19 +166,41 @@ export function rotuloDaChave(chave: string, definicoes: CustomFieldDefinition[]
 }
 
 /** Processador em uma linha ("Intel Core i7-1265U", "Apple M3 Pro", "AMD Ryzen 7 7840U") */
+/** Remove palavras repetidas em sequência ("Xeon Xeon E-2314 E-2314" → "Xeon E-2314") */
+export function deduplicarTexto(texto: string): string {
+  const palavras = texto.split(/\s+/).filter(Boolean);
+  return palavras.filter((p, i) => i === 0 || p.toLowerCase() !== palavras[i - 1].toLowerCase()).join(' ');
+}
+
 /** Linha + modelo ("Core i7-1265U": Intel Core i3–i9 usa hífen antes do número) */
 function linhaEModelo(e: Especificacoes): string {
-  // Modelo digitado já com a linha ("i7-1265U", "Ryzen 7 7840U"): não repete a linha
-  const curto = (e.cpuLinha || '').replace(/^Core /, '').toLowerCase();
-  if (e.cpuModelo && curto && e.cpuModelo.toLowerCase().startsWith(curto)) {
-    return `${/^Core /.test(e.cpuLinha || '') && !/^core /i.test(e.cpuModelo) ? 'Core ' : ''}${e.cpuModelo}`;
+  const linha = (e.cpuLinha || '').trim();
+  const modelo = (e.cpuModelo || '').trim();
+  if (!linha) return modelo;
+  if (!modelo) return linha;
+  const linhaL = linha.toLowerCase();
+  const modeloL = modelo.toLowerCase();
+  // Modelo já traz a linha ("Xeon E-2314", "Ryzen 7 7840U") ou a linha já traz o modelo
+  if (modeloL === linhaL || modeloL.startsWith(`${linhaL} `) || modeloL.startsWith(`${linhaL}-`)) return modelo;
+  if (linhaL.endsWith(` ${modeloL}`) || linhaL.endsWith(`-${modeloL}`)) return linha;
+  // Modelo digitado já com a linha curta ("i7-1265U" para a linha "Core i7"): não repete
+  const curto = linha.replace(/^Core /, '').toLowerCase();
+  if (curto && modeloL.startsWith(curto)) {
+    return `${/^Core /.test(linha) && !/^core /i.test(modelo) ? 'Core ' : ''}${modelo}`;
   }
-  const intelCore = e.cpuFabricante === 'Intel' && /^Core (i\d|Ultra \d|\d)$/.test(e.cpuLinha || '');
-  return [e.cpuLinha, e.cpuModelo].filter(Boolean).join(intelCore && e.cpuModelo && /^\d/.test(e.cpuModelo) ? '-' : ' ');
+  const intelCore = e.cpuFabricante === 'Intel' && /^Core (i\d|Ultra \d|\d)$/.test(linha);
+  return [linha, modelo].join(intelCore && /^\d/.test(modelo) ? '-' : ' ');
 }
 
 export function textoProcessador(e: Especificacoes): string {
-  return [e.cpuFabricante, linhaEModelo(e)].filter(Boolean).join(' ').trim();
+  const resto = linhaEModelo(e);
+  const fabricante = (e.cpuFabricante || '').trim();
+  // Fabricante repetido no começo da linha/modelo ("Xeon" + "Xeon E-2314") não duplica
+  const texto =
+    fabricante && resto.toLowerCase() !== fabricante.toLowerCase() && !resto.toLowerCase().startsWith(`${fabricante.toLowerCase()} `)
+      ? `${fabricante} ${resto}`
+      : resto || fabricante;
+  return deduplicarTexto(texto.trim());
 }
 
 /** Forma curta para o nome sugerido ("i7-1265U", "Ryzen 7 7840U", "M3 Pro") */
@@ -189,7 +211,22 @@ export function processadorCurto(e: Especificacoes): string {
 export const textoMemoria = (e: Especificacoes) =>
   e.memoriaGb ? `${e.memoriaGb} GB${e.memoriaTipo ? ` ${e.memoriaTipo}` : ''}` : '';
 
-export const textoDisco = (e: Especificacoes) => [e.discoTipo, e.discoCapacidade].filter(Boolean).join(' ');
+/** Capacidade com unidade: legado sem unidade ("250") vira "250 GB"; "512GB"/"1TB" ganham espaço */
+export function capacidadeComUnidade(capacidade?: string): string {
+  const c = (capacidade || '').trim();
+  if (!c) return '';
+  if (/^\d+(?:[.,]\d+)?$/.test(c)) return `${c} GB`;
+  return c.replace(/^(\d+(?:[.,]\d+)?)\s*(GB|TB)$/i, (_, n: string, u: string) => `${n} ${u.toUpperCase()}`);
+}
+
+export const textoDisco = (e: Especificacoes) => [e.discoTipo, capacidadeComUnidade(e.discoCapacidade)].filter(Boolean).join(' ');
+
+/** Texto legado de armazenamento ("SSD NVMe 250") ganha a unidade que falta */
+export function armazenamentoComUnidade(texto: string): string {
+  const t = texto.trim();
+  if (/^\d+(?:[.,]\d+)?$/.test(t)) return `${t} GB`;
+  return t.replace(/\s(\d+(?:[.,]\d+)?)$/, ' $1 GB').replace(/(\d+(?:[.,]\d+)?)\s*(GB|TB)$/i, (_, n: string, u: string) => `${n} ${u.toUpperCase()}`);
+}
 
 /**
  * Nome sugerido: "Notebook Dell Latitude 5430 · i7-1265U · 16 GB · SSD NVMe 512 GB".
@@ -239,6 +276,11 @@ export function lerEspecificacoes(cf: Record<string, string> = {}): Especificaco
     e.discoTipo = /nvme/i.test(disco) ? 'SSD NVMe' : /ssd/i.test(disco) ? 'SSD SATA' : /\b(hd|hdd)\b/i.test(disco) ? 'HD' : /emmc/i.test(disco) ? 'eMMC' : undefined;
     const cap = /(\d+(?:[.,]\d+)?)\s*(GB|TB)/i.exec(disco);
     if (cap) e.discoCapacidade = `${cap[1]} ${cap[2].toUpperCase()}`;
+    else {
+      // Legado sem unidade no fim ("SSD NVMe 250"): o número é a capacidade em GB
+      const semUnidade = /\s(\d+(?:[.,]\d+)?)$/.exec(disco.trim());
+      if (semUnidade && e.discoTipo) e.discoCapacidade = `${semUnidade[1]} GB`;
+    }
   }
   return e;
 }
@@ -268,10 +310,10 @@ export function resumoEspecificacoes(cf: Record<string, string> = {}, definicoes
   const e = lerEspecificacoes(cf);
   const itens: { rotulo: string; valor: string }[] = [];
   if (e.tipo) itens.push({ rotulo: 'Tipo', valor: e.tipo });
-  const proc = textoProcessador(e) || cf[CHAVE.processador];
+  const proc = textoProcessador(e) || (cf[CHAVE.processador] ? deduplicarTexto(cf[CHAVE.processador]) : '');
   if (proc) itens.push({ rotulo: 'Processador', valor: proc });
   if (e.memoriaGb) itens.push({ rotulo: 'Memória', valor: textoMemoria(e) });
-  const disco = textoDisco(e) || cf[CHAVE.armazenamento];
+  const disco = textoDisco(e) || (cf[CHAVE.armazenamento] ? armazenamentoComUnidade(cf[CHAVE.armazenamento]) : '');
   if (disco) itens.push({ rotulo: 'Armazenamento', valor: disco });
   for (const [k, v] of Object.entries(cf)) {
     if (!v || CHAVES_COM_LUGAR.has(k) || (CHAVES_ESTRUTURADAS.has(k) && !['serviceTag', 'imei', 'macAddress'].includes(k))) continue;
