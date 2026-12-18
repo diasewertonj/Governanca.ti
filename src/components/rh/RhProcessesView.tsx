@@ -54,6 +54,17 @@ export const RhProcessesView: React.FC = () => {
   // Perfis de T.I. só a própria T.I. sugere (o RH escolhe entre colaborador e RH)
   const sugereTI = currentRole === 'ti_admin' || currentRole === 'ti_suporte';
   const sugereAdmin = currentRole === 'ti_admin';
+  // Solicitante é quem está abrindo, com o papel real: T.I. abrindo o processo
+  // não vira "(Gente & Gestão)" nem setor Recursos Humanos
+  const solicitante = {
+    solicitanteId: currentUser?.id || 'emp-2',
+    solicitanteNome: `${currentUser?.nome || ROTULO_PAPEL[currentRole]} (${currentRole === 'rh' ? 'Gente & Gestão' : ROTULO_PAPEL[currentRole]})`,
+    solicitanteEmail: currentUser?.email || (currentRole === 'rh' ? 'rh@nexuscorp.com.br' : ''),
+    solicitanteCargo: currentUser?.cargo || ROTULO_PAPEL[currentRole],
+    solicitanteSetorNome:
+      departments.find((d) => d.id === currentUser?.setorId)?.nome ||
+      (currentRole === 'rh' ? 'Recursos Humanos' : ROTULO_PAPEL[currentRole]),
+  };
 
   // Abre no histórico; os formulários só aparecem em Nova admissão / Novo desligamento
   const [activeTab, setActiveTab] = useState<'lista' | 'offboarding' | 'onboarding'>('lista');
@@ -185,11 +196,7 @@ export const RhProcessesView: React.FC = () => {
     const ticket = await createTicket({
       colaboradorId: selectedColaborador.id,
       tipo: 'offboarding',
-      solicitanteId: currentUser?.id || 'emp-2',
-      solicitanteNome: `${currentUser?.nome || 'RH'} (Gente & Gestão)`,
-      solicitanteEmail: currentUser?.email || 'rh@nexuscorp.com.br',
-      solicitanteCargo: currentUser?.cargo || 'Recursos Humanos',
-      solicitanteSetorNome: 'Recursos Humanos',
+      ...solicitante,
       titulo: `Offboarding & Desligamento: ${selectedColaborador.nome} (${selectedColaborador.matricula})`,
       categoria: 'Offboarding de Colaborador',
       prioridade: prioridadeOff,
@@ -236,11 +243,7 @@ export const RhProcessesView: React.FC = () => {
 
     const ticket = await createTicket({
       tipo: 'onboarding',
-      solicitanteId: currentUser?.id || 'emp-2',
-      solicitanteNome: `${currentUser?.nome || 'RH'} (Gente & Gestão)`,
-      solicitanteEmail: currentUser?.email || 'rh@nexuscorp.com.br',
-      solicitanteCargo: currentUser?.cargo || 'Recursos Humanos',
-      solicitanteSetorNome: 'Recursos Humanos',
+      ...solicitante,
       titulo: `Admissão & Kit de Entrada: ${onbNome} (${onbCargo})`,
       categoria: 'Onboarding de Colaborador',
       prioridade: 'alta',

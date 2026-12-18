@@ -158,7 +158,7 @@ export const LIGACOES: Ligacao[] = [
 
 export const PRIMEIROS_PASSOS: { titulo: string; texto: string }[] = [
   { titulo: 'Crie a conta', texto: 'Em "Teste grátis", no site. Quem cria a conta é o responsável por ela e entra como administrador da T.I.' },
-  { titulo: 'Cadastre a empresa e os setores', texto: 'Empresa e configurações › Dados e logo; depois Pessoas e acessos › Setores.' },
+  { titulo: 'Cadastre a empresa e os setores', texto: 'Empresa e configurações › Dados e logo; depois Empresa e configurações › Setores.' },
   { titulo: 'Dê acesso à equipe', texto: 'Pessoas e acessos › Acesso e perfis: crie o acesso de T.I., RH e Compras.' },
   { titulo: 'Cadastre o que a T.I. paga', texto: 'Fornecedores, softwares (dá para importar do Microsoft 365 ou Google) e contratos: com eles as faturas são geradas sozinhas.' },
   { titulo: 'Entregue os equipamentos com termo', texto: 'Na ficha do colaborador: Entregar equipamento e gerar o termo. A pessoa assina em Meu perfil.' },

@@ -23,3 +23,15 @@ export const totalLembretesParaHoje = (lembretes: LembreteBase[], hoje: string =
 
 /** Como o total se chama onde ele aparece */
 export const ROTULO_LEMBRETES_HOJE = 'lembretes para hoje (vencidos ou vencendo hoje)';
+
+/** O total "para hoje" com o número e o plural certo (1 lembrete, não "1 lembretes") */
+export const textoLembretesParaHoje = (n: number): string =>
+  `${n} ${n === 1 ? 'lembrete' : 'lembretes'} para hoje (vencidos ou vencendo hoje)`;
+
+/**
+ * Todos os lembretes em aberto (vencidos, de hoje e futuros): é a base da lista
+ * "Em aberto" da tela de Lembretes, então o contador da aba usa este total —
+ * o selo do menu continua sendo só os de hoje, rotulado como tal.
+ */
+export const totalLembretesAbertos = (lembretes: LembreteBase[], processoItens?: PassoBase[]): number =>
+  lembretes.filter((l) => l.status === 'aberto' && !lembreteFantasma(l, processoItens)).length;
