@@ -9,19 +9,27 @@ import Placeholder from '@tiptap/extension-placeholder';
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table';
 import TaskList from '@tiptap/extension-task-list';
 import TaskItem from '@tiptap/extension-task-item';
-import { urlSegura } from '../../utils/materiaisConteudo.ts';
+import { exibicaoEfetivaLink, urlSegura } from '../../utils/materiaisConteudo.ts';
 
 const LINK_INTERNO = /^nexus:(equipamento|colaborador|licenca):.+/;
 
-/** Link com a forma de exibição guardada (pílula ou simples); aceita só web e vínculos internos */
+/**
+ * Link com a forma de exibição (pílula ou simples); aceita só web e vínculos
+ * internos. Lote 3: a exibição desenhada sai da regra (pílula só para vínculo
+ * interno, link comum com cara de link), não só do valor guardado — artigo
+ * antigo com link externo em pílula passa a aparecer como link, no editor e
+ * no publicado, sem precisar regravar o conteúdo.
+ */
 export const LinkMaterial = Link.extend({
   addAttributes() {
     return {
       ...this.parent?.(),
       exibicao: {
-        default: 'pilula',
-        parseHTML: (el: HTMLElement) => el.getAttribute('data-exibicao') || 'pilula',
-        renderHTML: (attrs: Record<string, unknown>) => ({ 'data-exibicao': String(attrs.exibicao ?? 'pilula') }),
+        default: 'simples',
+        parseHTML: (el: HTMLElement) => exibicaoEfetivaLink(el.getAttribute('href') ?? '', el.getAttribute('data-exibicao')),
+        renderHTML: (attrs: Record<string, unknown>) => ({
+          'data-exibicao': exibicaoEfetivaLink(String(attrs.href ?? ''), attrs.exibicao),
+        }),
       },
     };
   },

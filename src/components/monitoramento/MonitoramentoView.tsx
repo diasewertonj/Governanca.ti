@@ -1,11 +1,12 @@
 /**
  * 14/12 · Menu Monitoramento (Modelo B, com a lista de máquinas no centro).
- * 4 números no topo (cada um filtra a lista), abas Máquinas / Alertas / Por local e o detalhe ao lado
- * (linha do tempo, ações, acesso remoto). Na empresa principal a lista traz as máquinas de todas as
+ * 4 números no topo (cada um filtra a lista), abas Máquinas / Alertas / Por local e o detalhe da
+ * máquina em janela ficha padrão (Lote 3, item 4d: a lista fica com a largura total, sem painel
+ * lateral espremendo a tabela). Na empresa principal a lista traz as máquinas de todas as
  * empresas da conta, com filtro por empresa; ações sobre máquina de outra empresa pedem "Abrir na empresa X".
  * As configurações (endereço, chave, regras) ficam escondidas no botão Configurar (só ti_admin).
  */
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Activity,
   Archive,
@@ -154,11 +155,6 @@ export const MonitoramentoView: React.FC<{ abaInicial?: string }> = ({ abaInicia
   const [local, setLocal] = useState<string | null>(null);
   const [selDisp, setSelDisp] = useState<string | null>(null);
   const [selAlerta, setSelAlerta] = useState<string | null>(null);
-  // ao escolher uma máquina, leva o detalhe (que fica abaixo da lista) para a área visível
-  useEffect(() => {
-    if (!selDisp) return;
-    requestAnimationFrame(() => document.getElementById('monitor-detalhe-maquina')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
-  }, [selDisp]);
   const [configurando, setConfigurando] = useState(inicio.configurar && currentRole === 'ti_admin');
   const [criando, setCriando] = useState<DispositivoMonitor | null>(null);
   const [silenciando, setSilenciando] = useState<{ alvo: string; f: (ate: Date, motivo: string) => Promise<unknown> } | null>(null);
@@ -322,30 +318,30 @@ export const MonitoramentoView: React.FC<{ abaInicial?: string }> = ({ abaInicia
       <p className="texto-aux">Sem eventos nos últimos 7 dias.</p>
     );
 
-  const detalheMaquina = (d: DispositivoMonitor) => {
+  // Lote 3 (4d): o detalhe abre na janela ficha padrão (1280), com as abas
+  // inteiras; a lista atrás fica com a largura total. Fechar volta à lista.
+  const janelaMaquina = (d: DispositivoMonitor) => {
     const i = info(d);
     const minha = daAtiva(d);
     const silencio = silencioDe(d);
     const dados = dadosDaMaquina(d);
     const abertos = alertasDe(d);
     return (
-      <aside id="monitor-detalhe-maquina" className="cartao divide-y divide-slate-100" aria-label={`Detalhe de ${d.nome}`}>
-        {/* Cabeçalho: nome, situação e ações da máquina */}
-        <div className="space-y-2 p-4">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <h3 className="flex items-center gap-2 text-base font-semibold text-slate-900">
-                <Ponto online={d.online} />{' '}{d.ativoId && minha ? (<button type="button" className="link truncate text-left" onClick={() => setSelectedAssetIdFor360(d.ativoId!)} title="Abrir a ficha completa">{d.nome}</button>) : (<span className="truncate">{d.nome}</span>)}
-              </h3>
-              <p className="texto-aux">
-                {[i.tag && `${i.tag} · ${i.nomeAtivo}`, variasEmpresas && nomeEmpresa(d.empresaId), i.pessoa, i.local, ROTULO_VIGILANCIA[d.vigilancia]].filter(Boolean).join(' · ')}
-              </p>
-              <p className="texto-aux">{[d.fabricante, d.modelo, d.serie && `série ${d.serie}`, d.so].filter(Boolean).join(' · ')}</p>
-            </div>
-            <button type="button" onClick={() => setSelDisp(null)} className="btn btn-sm btn-discreto" aria-label="Fechar detalhe">
-              <X />
-            </button>
-          </div>
+      <Janela
+        tamanho="ficha"
+        icone={<Monitor className="ico" />}
+        titulo={
+          <span className="flex items-center gap-2">
+            <Ponto online={d.online} /> <span className="truncate">{d.nome}</span>
+          </span>
+        }
+        rotuloCaminho={d.nome}
+        subtitulo={[i.tag && `${i.tag} · ${i.nomeAtivo}`, variasEmpresas && nomeEmpresa(d.empresaId), i.pessoa, i.local, ROTULO_VIGILANCIA[d.vigilancia]].filter(Boolean).join(' · ') || undefined}
+        onFechar={() => setSelDisp(null)}
+      >
+        {/* Situação e ações da máquina */}
+        <div className="space-y-2">
+          <p className="texto-aux">{[d.fabricante, d.modelo, d.serie && `série ${d.serie}`, d.so].filter(Boolean).join(' · ')}</p>
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <span className={`selo ${d.online ? 'selo-ok' : d.online === false ? 'selo-problema' : 'selo-neutro'}`}>
               {d.online ? 'Online' : d.online === false ? 'Offline' : 'Sem leitura'}
@@ -374,7 +370,7 @@ export const MonitoramentoView: React.FC<{ abaInicial?: string }> = ({ abaInicia
           {abertos.map((a) => (
             <p key={a.id} className="flex flex-wrap items-center gap-2 text-sm">
               <span className={`selo ${SELO_GRAVIDADE[a.gravidade]}`}>{ROTULO_GRAVIDADE[a.gravidade]}</span>
-              <button type="button" className="link text-left" onClick={() => (setAba('alertas'), setSelAlerta(a.id), setFiltroAlerta(a.status === 'silenciado' ? 'silenciados' : a.gravidade === 'info' ? 'informativos' : 'abertos'))}>
+              <button type="button" className="link text-left" onClick={() => (setSelDisp(null), setAba('alertas'), setSelAlerta(a.id), setFiltroAlerta(a.status === 'silenciado' ? 'silenciados' : a.gravidade === 'info' ? 'informativos' : 'abertos'))}>
                 {a.titulo}
               </button>
             </p>
@@ -382,7 +378,7 @@ export const MonitoramentoView: React.FC<{ abaInicial?: string }> = ({ abaInicia
         </div>
 
         {/* Acesso pelo MeshCentral (só abre a tela de lá; vale para qualquer empresa da conta) */}
-        <div className="grid grid-cols-3 gap-2 p-4">
+        <div className="grid max-w-lg grid-cols-3 gap-2">
           {(
             [
               ['desktop', <Monitor key="i" />, 'Acesso remoto'],
@@ -404,7 +400,7 @@ export const MonitoramentoView: React.FC<{ abaInicial?: string }> = ({ abaInicia
           config={config}
           uso={
             usoAtual(d) ? (
-              <div className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
+              <div className="grid max-w-2xl grid-cols-2 gap-x-4 gap-y-3 text-sm">
                 {usoAtual(d)?.ramPct != null && (
                   <div>
                     <p className="texto-aux mb-1 text-xs">Memória em uso</p>
@@ -422,7 +418,7 @@ export const MonitoramentoView: React.FC<{ abaInicial?: string }> = ({ abaInicia
           }
         />
         {/* Ficha: abrir, criar com os dados do agente ou vincular a uma existente */}
-        <div className="space-y-2 p-4">
+        <div className="space-y-2 border-t border-slate-100 pt-3">
           {!minha ? (
             outraEmpresa(d.empresaId)
           ) : dispositivoArquivado(d) ? (
@@ -474,17 +470,16 @@ export const MonitoramentoView: React.FC<{ abaInicial?: string }> = ({ abaInicia
           )}
         </div>
 
-        <div className="p-4">
+        <div className="border-t border-slate-100 pt-3">
           <p className="rotulo">Linha do tempo</p>
           {linhaTempo(painel.eventos.filter((e) => e.dispositivoId === d.id))}
         </div>
-      </aside>
+      </Janela>
     );
   };
 
   const abaMaquinas = (
-    <div className={`grid gap-4 ${disp ? 'xl:grid-cols-[minmax(0,1fr)_24rem]' : ''}`}>
-      <div className="cartao min-w-0">
+    <div className="cartao min-w-0">
         <div className="barra-filtros flex flex-wrap items-center gap-2 border-b border-slate-100 p-3">
           <div className="flex flex-wrap gap-1" role="group" aria-label="Filtrar máquinas">
             {FILTROS.map(([f, r]) => (
@@ -548,6 +543,7 @@ export const MonitoramentoView: React.FC<{ abaInicial?: string }> = ({ abaInicia
                   <th className="px-3 py-2 font-medium">Bateria</th>
                   <th className="px-3 py-2 font-medium">Último contato</th>
                   <th className="px-3 py-2 font-medium">Situação</th>
+                  <th className="px-3 py-2 font-medium"><span className="sr-only">Abrir</span></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -560,7 +556,7 @@ export const MonitoramentoView: React.FC<{ abaInicial?: string }> = ({ abaInicia
                       <td className="px-3 py-2">
                         <span className="flex items-center gap-2">
                           <Ponto online={d.online} />
-                          <button type="button" className="link text-left font-medium" title={d.ativoId && daAtiva(d) ? 'Abrir a ficha completa' : undefined} onClick={(e) => (e.stopPropagation(), d.ativoId && daAtiva(d) ? setSelectedAssetIdFor360(d.ativoId) : setSelDisp(d.id))}>
+                          <button type="button" className="link text-left font-medium" title="Abrir a ficha da máquina" onClick={(e) => (e.stopPropagation(), setSelDisp(d.id))}>
                             {d.nome}
                           </button>
                         </span>
@@ -618,6 +614,11 @@ export const MonitoramentoView: React.FC<{ abaInicial?: string }> = ({ abaInicia
                           {!al && !dados && !(d.responsavelAusente && d.online === false) && <span className="texto-aux">OK</span>}
                         </span>
                       </td>
+                      <td className="px-3 py-2 text-right">
+                        <button type="button" className="btn btn-sm btn-secundario whitespace-nowrap" onClick={(e) => (e.stopPropagation(), setSelDisp(d.id))}>
+                          Abrir ficha
+                        </button>
+                      </td>
                     </tr>
                   );
                 })}
@@ -625,8 +626,6 @@ export const MonitoramentoView: React.FC<{ abaInicial?: string }> = ({ abaInicia
             </table>
           </div>
         )}
-      </div>
-      {disp && detalheMaquina(disp)}
     </div>
   );
 
@@ -958,6 +957,7 @@ export const MonitoramentoView: React.FC<{ abaInicial?: string }> = ({ abaInicia
         </>
       )}
 
+      {disp && janelaMaquina(disp)}
       {configurando && (
         <Janela tamanho="g" icone={<Settings className="ico" />} titulo="Configurar o monitoramento" subtitulo="Conector do MeshCentral e regras dos alertas" onFechar={() => setConfigurando(false)}>
           <MonitoramentoSettings />

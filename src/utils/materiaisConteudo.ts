@@ -50,6 +50,16 @@ export function lerHrefInterno(href: string): { tipo: TipoVinculo; alvoId: strin
   return alvoId ? { tipo, alvoId } : null;
 }
 
+/**
+ * Lote 3 (item 5, opção A): pílula é só para vínculo interno. Link comum tem
+ * cara de link, mesmo que o conteúdo antigo tenha guardado "pilula" para ele.
+ * Vínculo interno mantém a escolha guardada (padrão pílula, simples se pedido).
+ */
+export function exibicaoEfetivaLink(href: string, exibicao?: unknown): ExibicaoLink {
+  if (!lerHrefInterno(href)) return 'simples';
+  return exibicao === 'simples' ? 'simples' : 'pilula';
+}
+
 /** Percorre o documento e devolve cada vínculo uma vez (interno ou externo) */
 export function extrairVinculos(doc: NoDoc | null | undefined): VinculoExtraido[] {
   const achados = new Map<string, VinculoExtraido>();
@@ -57,7 +67,7 @@ export function extrairVinculos(doc: NoDoc | null | undefined): VinculoExtraido[
     for (const marca of no.marks ?? []) {
       if (marca.type !== 'link') continue;
       const href = String(marca.attrs?.href ?? '');
-      const exibicao: ExibicaoLink = marca.attrs?.exibicao === 'simples' ? 'simples' : 'pilula';
+      const exibicao = exibicaoEfetivaLink(href, marca.attrs?.exibicao);
       const interno = lerHrefInterno(href);
       if (interno) {
         const chave = `${interno.tipo}:${interno.alvoId}`;
@@ -285,9 +295,9 @@ export function limparHtmlColado(html: string): { html: string; avisos: string[]
     return `<${nome.toLowerCase()}${manter.length ? ` ${manter.join(' ')}` : ''}>`;
   });
 
-  // Span não carrega estrutura no editor; sublinhado não é estilo do material
-  if (/<u[\s>]/i.test(limpo)) avisos.add('sublinhado foi removido (não é estilo do material)');
-  limpo = limpo.replace(/<\/?(span|u)\b[^>]*>/gi, '');
+  // Span não carrega estrutura no editor. Sublinhado é estilo do material
+  // desde o Lote 3 (grupo B/I/U/S da barra), então <u> colado fica.
+  limpo = limpo.replace(/<\/?span\b[^>]*>/gi, '');
 
   return { html: limpo, avisos: [...avisos] };
 }
