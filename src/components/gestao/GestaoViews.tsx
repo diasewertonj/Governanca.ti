@@ -4,7 +4,7 @@
  * Relatórios/exportações. Tudo lê do mesmo livro (useGestao) — nada é somado à parte.
  */
 import React, { useEffect, useMemo, useState } from 'react';
-import { BarChart3, Building2, Check, Copy, Download, FileSpreadsheet, Pencil, Plus, Printer, RotateCcw, Search, Split, Target, Trash2, TrendingUp, User, Wallet, X } from 'lucide-react';
+import { Building2, Check, Copy, Download, LayoutGrid, FileSpreadsheet, Pencil, Plus, Printer, RotateCcw, Search, Split, Target, Trash2, TrendingUp, User, Wallet, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import { useCompras } from '../../context/ComprasContext.tsx';
 import type { CategoriaDespesa, Orcamento, Rateio } from '../../types/index.ts';
@@ -18,8 +18,9 @@ import { AvisoFeedback, LinkFicha, Numero, pct, useFeedbackExportacao } from './
 import { imprimirTabela } from '../../utils/imprimirTabela.ts';
 import { CopiarOrcamento, FormOrcamento } from '../compras/OrcamentoView.tsx';
 import { copiarOrcamentos } from '../../utils/compras.ts';
-import { ABAS_ANALISE, AnalisesView, type AbaAnalise } from './AnalisesView.tsx';
-import { DespesasMesView } from './DespesasMes.tsx';
+import { ABAS_ANALISE, AnalisesView } from './AnalisesView.tsx';
+import { RelatoriosHub } from './RelatoriosHub.tsx';
+import { ABAS_RELATORIOS, resolverAbaRelatorios, type AbaRelatorios } from '../../utils/navegacao.ts';
 import { JanelaGastos } from './JanelaGastos.tsx';
 import { ProjecaoCustosView } from '../custos/CustosViews.tsx';
 import { Abas } from '../ui/Abas.tsx';
@@ -407,30 +408,30 @@ const JanelaRecorte: React.FC<{ linha: LinhaGestao; lancamentos: Lancamento[]; a
 // -----------------------------------------------------------------------------
 // Relatórios e exportações para a contabilidade (decisão 12)
 // -----------------------------------------------------------------------------
-// Relatórios em 5 abas: Despesas por mês, Custo por pessoa, Desperdício, Custo por
-// setor e Exportações. Imobilizado e inventário voltou ao grupo Inventário
-// (ValorInventarioView, em custos/CustosViews); fornecedores e equipamentos viraram
-// recorte nas fichas. Compras vê só as exportações.
-type AbaRelatorio = AbaAnalise | 'despesas' | 'exportacoes';
-const ABAS_RELATORIO: AbaRelatorio[] = ['despesas', 'pessoas', 'desperdicio', 'areas', 'exportacoes'];
-const ICONE_ABA: Record<AbaRelatorio, React.ReactNode> = {
-  despesas: <BarChart3 className="ico-sm" aria-hidden="true" />,
+// Lote 3 (item 2): Relatórios é um hub enxuto que aponta para a fonte, sem
+// recalcular. A aba inicial (Visão geral) traz os cartões-resumo com link
+// para a tela dona do número; as abas que restam são as análises e as
+// exportações oficiais que só existem aqui. A antiga aba Despesas por mês
+// saiu (recalculava os gastos de Gastos e notas fiscais): link antigo para
+// ela cai no hub (resolverAbaRelatorios) e o nome antigo "despesas" cai na
+// fonte (VISTA_ANTIGA). Compras vê o hub e as exportações, como antes.
+const ICONE_ABA: Record<AbaRelatorios, React.ReactNode> = {
+  hub: <LayoutGrid className="ico-sm" aria-hidden="true" />,
   pessoas: <User className="ico-sm" aria-hidden="true" />,
   desperdicio: <Wallet className="ico-sm" aria-hidden="true" />,
   areas: <Building2 className="ico-sm" aria-hidden="true" />,
   exportacoes: <Download className="ico-sm" aria-hidden="true" />,
 };
-export const RelatoriosView: React.FC<{ abaInicial?: string }> = ({ abaInicial }) => {
+export const RelatoriosView: React.FC<{ abaInicial?: string; onNavigate: (v: string) => void }> = ({ abaInicial, onNavigate }) => {
   const { currentRole } = useApp();
-  const inicial = ABAS_RELATORIO.includes(abaInicial as AbaRelatorio) ? (abaInicial as AbaRelatorio) : 'despesas';
-  const [aba, setAba] = useState<AbaRelatorio>(inicial);
-  if (currentRole !== 'ti_admin') return <ExportacoesView />;
-  const rotuloDe = (id: AbaRelatorio) =>
-    id === 'despesas' ? 'Despesas por mês' : id === 'exportacoes' ? 'Exportações' : ABAS_ANALISE.find((a) => a.id === id)!.rotulo;
+  const [aba, setAba] = useState<AbaRelatorios>(() => resolverAbaRelatorios(abaInicial, currentRole));
+  const ids = currentRole === 'ti_admin' ? ABAS_RELATORIOS : ABAS_RELATORIOS.filter((id) => id === 'hub' || id === 'exportacoes');
+  const rotuloDe = (id: AbaRelatorios) =>
+    id === 'hub' ? 'Visão geral' : id === 'exportacoes' ? 'Exportações' : ABAS_ANALISE.find((a) => a.id === id)!.rotulo;
   const abas = (
-    <Abas rotulo="Relatórios" ativa={aba} onMudar={setAba} itens={ABAS_RELATORIO.map((id) => ({ id, rotulo: rotuloDe(id), icone: ICONE_ABA[id] }))} />
+    <Abas rotulo="Relatórios" ativa={aba} onMudar={setAba} itens={ids.map((id) => ({ id, rotulo: rotuloDe(id), icone: ICONE_ABA[id] }))} />
   );
-  if (aba === 'despesas') return <DespesasMesView abas={abas} />;
+  if (aba === 'hub') return <RelatoriosHub onNavigate={onNavigate} onAbrirAba={setAba} abas={abas} />;
   return aba === 'exportacoes' ? <ExportacoesView abas={abas} /> : <AnalisesView aba={aba} abas={abas} />;
 };
 

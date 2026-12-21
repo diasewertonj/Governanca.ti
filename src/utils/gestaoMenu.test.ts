@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { custoPorArea, type Lancamento } from './gestaoFinanceira.ts';
-import { comAba, itemDoMenu, menuDoPapel, normalizarPedido, separarAba, vistasDoPapel } from './navegacao.ts';
+import { cartoesRelatorios, comAba, itemDoMenu, linksExportacaoRelatorios, menuDoPapel, normalizarPedido, resolverAbaRelatorios, separarAba, vistasDoPapel } from './navegacao.ts';
 
 const lanc = (p: Partial<Lancamento>): Lancamento => ({ situacao: 'realizado', natureza: 'opex', categoria: 'software', area: 'T.I.', mes: 0, valor: 100, ...p });
 const nome = (id: string) => ({ 'dep-a': 'Comercial', 'dep-b': 'Financeiro' })[id] || id;
@@ -67,7 +67,8 @@ describe('Custos da T.I. em 2 itens: Visão financeira e Relatórios', () => {
     expect(normalizarPedido('orcamento')).toBe('visao-financeira#planejamento');
     expect(normalizarPedido('projecao')).toBe('visao-financeira#projecao');
     expect(normalizarPedido('recebimentos')).toBe('financeiro');
-    expect(normalizarPedido('despesas')).toBe('relatorios#despesas');
+    // Lote 3 (item 2): Despesas por mês saiu de Relatórios; o nome antigo cai na fonte
+    expect(normalizarPedido('despesas')).toBe('financeiro');
     expect(normalizarPedido('patrimonio')).toBe('patrimonio-contabil#valor-contabil');
     expect(normalizarPedido('terms')).toBe('collaborators');
     expect(normalizarPedido('relatorios#pessoas')).toBe('relatorios#pessoas');
@@ -122,5 +123,42 @@ describe('Lote 2 · Material de apoio no menu de todos os papéis', () => {
       const grupo = menuDoPapel(papel).find((g) => g.titulo === 'Conhecimento');
       expect(grupo?.itens.map((i) => i.vista)).toEqual(['materiais']);
     }
+  });
+});
+
+describe('Lote 3 (item 2) · Relatórios como hub que aponta para a fonte', () => {
+  it('aba inicial é o hub; link antigo da aba Despesas cai no hub e aba válida continua abrindo', () => {
+    expect(resolverAbaRelatorios(undefined, 'ti_admin')).toBe('hub');
+    expect(resolverAbaRelatorios('despesas', 'ti_admin')).toBe('hub');
+    expect(resolverAbaRelatorios('despesas', 'compras')).toBe('hub');
+    expect(resolverAbaRelatorios('qualquer-coisa', 'ti_admin')).toBe('hub');
+    for (const aba of ['pessoas', 'desperdicio', 'areas', 'exportacoes'] as const)
+      expect(resolverAbaRelatorios(aba, 'ti_admin')).toBe(aba);
+  });
+  it('Compras continua sem as análises do administrador: só hub e exportações', () => {
+    expect(resolverAbaRelatorios('exportacoes', 'compras')).toBe('exportacoes');
+    for (const aba of ['pessoas', 'desperdicio', 'areas']) expect(resolverAbaRelatorios(aba, 'compras')).toBe('hub');
+  });
+  it('cartão só aparece para quem já podia ver o recorte/fonte', () => {
+    // Administrador: custos, chamados, custo por pessoa e exportações;
+    // patrimônio só se for o dono da conta (como no menu)
+    expect(cartoesRelatorios('ti_admin')).toEqual(['custos', 'chamados', 'pessoas', 'exportacoes']);
+    expect(cartoesRelatorios('ti_admin', { adminConta: true })).toEqual(['custos', 'chamados', 'pessoas', 'patrimonio', 'exportacoes']);
+    // Compras: custos (abre os gastos), patrimônio e exportações; sem chamados nem custo por pessoa
+    expect(cartoesRelatorios('compras')).toEqual(['custos', 'patrimonio', 'exportacoes']);
+    // Quem não entra em Relatórios não vê cartão nenhum
+    for (const papel of ['ti_suporte', 'rh', 'colaborador'] as const) expect(cartoesRelatorios(papel)).toEqual([]);
+    expect(cartoesRelatorios('ti_suporte', { adminConta: true })).toEqual([]);
+  });
+  it('exportações apontam só para origens que o perfil já abre', () => {
+    expect(linksExportacaoRelatorios('ti_admin').map((l) => l.vista)).toEqual(['collaborators', 'contratos', 'assets']);
+    expect(linksExportacaoRelatorios('ti_admin', { adminConta: true }).map((l) => l.vista)).toEqual([
+      'collaborators',
+      'contratos',
+      'patrimonio-contabil',
+    ]);
+    // Compras não abre Colaboradores nem Contratos: só o patrimônio
+    expect(linksExportacaoRelatorios('compras').map((l) => l.vista)).toEqual(['patrimonio-contabil']);
+    for (const papel of ['ti_suporte', 'rh', 'colaborador'] as const) expect(linksExportacaoRelatorios(papel)).toEqual([]);
   });
 });

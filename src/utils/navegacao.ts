@@ -241,7 +241,7 @@ function menuDoPerfil(papel: UserRole, opcoes: OpcoesMenu): GrupoMenu[] {
   if (papel === 'ti_admin')
     grupos.push(
       // Custos da T.I. em 2 itens: Visão financeira funde Saúde financeira e Planejamento
-      // e é de onde abrem Gastos e notas fiscais; Relatórios guarda as análises e exportações
+      // e é de onde abrem Gastos e notas fiscais; Relatórios é o hub que aponta para a fonte (Lote 3, item 2)
       {
         titulo: 'Custos da T.I.',
         itens: [item('visao-financeira', 'visao_financeira'), item('relatorios', 'relatorios')],
@@ -273,7 +273,9 @@ export const VISTA_ANTIGA: Record<string, string> = {
   orcamento: 'visao-financeira#planejamento',
   projecao: 'visao-financeira#projecao',
   recebimentos: 'financeiro',
-  despesas: 'relatorios#despesas',
+  // Lote 3 (item 2): a aba Despesas por mês saiu de Relatórios (recalculava os
+  // gastos); o nome antigo cai na fonte, Gastos e notas fiscais.
+  despesas: 'financeiro',
   patrimonio: 'patrimonio-contabil#valor-contabil',
   terms: 'collaborators',
   // Lote 3 (item 1): as telas do patrimônio viraram abas de Patrimônio e contábil
@@ -306,6 +308,66 @@ export function recortesPatrimonio(papel: UserRole, opcoes: OpcoesMenu = {}) {
     /** RelatorioContabilView: relatório do período para a contabilidade */
     relatorio: base,
   };
+}
+
+/**
+ * Lote 3 (item 2): Relatórios é um hub enxuto que aponta para a fonte, sem
+ * recalcular. A aba inicial é o hub (cartões-resumo com o número da fonte
+ * única e link para a tela dona); as abas que restam são as análises e as
+ * exportações oficiais que só existem aqui (custo por pessoa, desperdício,
+ * custo por setor e exportações/rateio). A antiga aba Despesas por mês saiu:
+ * link antigo para ela cai no hub, e o nome antigo "despesas" cai na fonte
+ * (Gastos e notas fiscais, em VISTA_ANTIGA).
+ */
+export type AbaRelatorios = 'hub' | 'pessoas' | 'desperdicio' | 'areas' | 'exportacoes';
+export const ABAS_RELATORIOS: AbaRelatorios[] = ['hub', 'pessoas', 'desperdicio', 'areas', 'exportacoes'];
+
+/** Aba de Relatórios que abre para o pedido recebido, sem abrir recorte de outro perfil */
+export function resolverAbaRelatorios(abaInicial: string | undefined, papel: UserRole): AbaRelatorios {
+  // Compras sempre viu só as exportações; as análises são do administrador
+  const permitidas: AbaRelatorios[] = papel === 'ti_admin' ? ABAS_RELATORIOS : ['hub', 'exportacoes'];
+  return permitidas.includes(abaInicial as AbaRelatorios) ? (abaInicial as AbaRelatorios) : 'hub';
+}
+
+export type CartaoRelatorios = 'custos' | 'chamados' | 'pessoas' | 'patrimonio' | 'exportacoes';
+
+/**
+ * Cartões do hub que cada perfil vê: exatamente quem já podia ver aquele
+ * recorte/fonte (custos = quem abre Gastos e notas fiscais; chamados = quem
+ * abre o relatório de chamados; custo por pessoa = análise do administrador;
+ * patrimônio = quem abre Patrimônio e contábil; exportações = quem entra em
+ * Relatórios, como antes).
+ */
+export function cartoesRelatorios(papel: UserRole, opcoes: OpcoesMenu = {}): CartaoRelatorios[] {
+  const vistas = vistasDoPapel(papel, opcoes);
+  if (!vistas.includes('relatorios')) return [];
+  const cartoes: CartaoRelatorios[] = [];
+  if (vistas.includes('financeiro')) cartoes.push('custos');
+  if (vistas.includes('relatorio_chamados')) cartoes.push('chamados');
+  if (papel === 'ti_admin') cartoes.push('pessoas');
+  if (vistas.includes('patrimonio-contabil')) cartoes.push('patrimonio');
+  cartoes.push('exportacoes');
+  return cartoes;
+}
+
+/**
+ * Exportar continua na tela de origem (decisão do Lote 1): o cartão de
+ * exportações só aponta para as origens que o perfil já abre. O patrimônio
+ * exporta em Patrimônio e contábil; quem não abre essa tela (administrador
+ * sem ser o dono da conta) exporta o inventário em Equipamentos.
+ */
+export function linksExportacaoRelatorios(
+  papel: UserRole,
+  opcoes: OpcoesMenu = {}
+): { id: 'colaboradores' | 'contratos' | 'patrimonio' | 'equipamentos'; vista: Vista; rotulo: string }[] {
+  const vistas = vistasDoPapel(papel, opcoes);
+  if (!vistas.includes('relatorios')) return [];
+  const links: ReturnType<typeof linksExportacaoRelatorios> = [];
+  if (vistas.includes('collaborators')) links.push({ id: 'colaboradores', vista: 'collaborators', rotulo: 'Colaboradores' });
+  if (vistas.includes('contratos')) links.push({ id: 'contratos', vista: 'contratos', rotulo: 'Contratos' });
+  if (vistas.includes('patrimonio-contabil')) links.push({ id: 'patrimonio', vista: 'patrimonio-contabil', rotulo: 'Patrimônio e contábil' });
+  else if (vistas.includes('assets')) links.push({ id: 'equipamentos', vista: 'assets', rotulo: 'Equipamentos (inventário)' });
+  return links;
 }
 
 /** Pedido de navegação já traduzido dos nomes antigos ("orcamento" → "visao-financeira#planejamento") */

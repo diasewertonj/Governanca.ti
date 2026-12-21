@@ -1,4 +1,10 @@
 /**
+ * FORA DE USO desde o Lote 3 (item 2): a aba Despesas por mês saiu de
+ * Relatórios, que virou hub que aponta para a fonte (Gastos e notas
+ * fiscais / Visão financeira), sem recalcular. O componente fica mantido
+ * (sem deletar arquivo) caso a matriz plataforma × mês volte um dia como
+ * recorte da própria fonte; nenhum número daqui alimenta outra tela.
+ *
  * Seção 48 · Relatórios › Despesas por mês: quanto a T.I. gastou em cada plataforma ou tipo
  * (licenças, assinaturas, serviços, nuvem…) mês a mês, no formato da planilha de despesas.
  * Lê o mesmo livro do orçamento (useGestao) pela matriz única
