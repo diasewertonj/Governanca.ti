@@ -2,7 +2,7 @@
 // Escopo: empresa ativa (os chamados que o AppContext carrega). A regra de "no prazo"
 // é a mesma do Relatório de chamados (conta inteira): sla › resumoNoPrazo.
 import type { CausaChamado, EventoChamado, Ticket } from '../types/index.ts';
-import { chamadoEncerrado } from './atendimento.ts';
+import { chamadoDeSuporteEmAberto } from './atendimento.ts';
 import { minutosUteisEntre, resumoNoPrazo, situacaoSla, type EscopoChamados, type PrazosSla } from './sla.ts';
 
 export const JANELA_DIAS = 90;
@@ -47,7 +47,8 @@ export function indicadoresAtendimento(
   const inicioMes = new Date(agora.getFullYear(), agora.getMonth(), 1);
   const sla = (t: Ticket) => situacaoSla(t, eventos[t.id] || [], prazos, agora);
 
-  const abertos = suporte.filter((t) => !chamadoEncerrado(t));
+  // Fonte única de "chamado em aberto" (atendimento), sem recorte de período
+  const abertos = tickets.filter(chamadoDeSuporteEmAberto);
   const recentes = suporte.filter((t) => new Date(t.dataCriacao) >= desde);
   const encerradosJanela = suporte.filter(
     (t) => t.status === 'resolvido' && t.resolucao?.resolvidoEm && new Date(t.resolucao.resolvidoEm) >= desde
