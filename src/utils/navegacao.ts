@@ -291,10 +291,12 @@ export type AbaPatrimonio = 'inventario' | 'valor-contabil' | 'relatorio-contabi
 export const ABAS_PATRIMONIO: AbaPatrimonio[] = ['inventario', 'valor-contabil', 'relatorio-contabilidade'];
 
 /**
- * Recortes de Patrimônio e contábil que cada perfil vê — exatamente quem via cada
- * tela antiga: Compras via as quatro; o dono da conta com outro papel (colaborador/RH)
- * também; a T.I. dona da conta via Imobilizado, valor do inventário e relatório
- * contábil, mas não a lista contábil de equipamentos de T.I. (contabil_ti).
+ * Recortes de Patrimônio e contábil que cada perfil vê: Compras e o dono da
+ * conta (qualquer papel) veem os quatro. A T.I. dona da conta entra nos
+ * quatro também — ela já via os mesmos equipamentos e valores em Valor
+ * contábil e no Relatório, e sem o recorte de T.I. a aba Inventário mostrava
+ * só o imobilizado manual, parecendo que os equipamentos sumiram (a função
+ * ativos_contabeis() já permitia ti_admin/ti_suporte; era só o front barrando).
  */
 export function recortesPatrimonio(papel: UserRole, opcoes: OpcoesMenu = {}) {
   const base = papel === 'compras' || !!opcoes.adminConta;
@@ -302,7 +304,7 @@ export function recortesPatrimonio(papel: UserRole, opcoes: OpcoesMenu = {}) {
     /** ImobilizadoView: móveis, máquinas e equipamentos que não são de T.I. */
     imobilizado: base,
     /** ContabilTiView: equipamentos de T.I. só para consulta contábil */
-    equipamentosTi: papel === 'compras' || (!!opcoes.adminConta && papel !== 'ti_admin' && papel !== 'ti_suporte'),
+    equipamentosTi: base,
     /** ValorInventarioView: valor investido, adquiridos e baixados no ano */
     valorInventario: base,
     /** RelatorioContabilView: relatório do período para a contabilidade */

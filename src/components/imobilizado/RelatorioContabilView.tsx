@@ -76,7 +76,7 @@ export const RelatorioContabilView: React.FC = () => {
     return [
       {
         nome: 'Resumo por grupo contábil',
-        cabecalho: ['Grupo', 'Quantidade', 'Valor de compra', 'Depreciação do período', 'Depreciação acumulada', 'Valor contábil'],
+        cabecalho: ['Grupo', 'Quantidade no fim do período', 'Valor de compra (bens no fim)', 'Depreciação do período (inclui baixados no período)', 'Depreciação acumulada (bens no fim)', 'Valor contábil'],
         linhas: [...r.resumo.map(linhaResumo), linhaResumo(r.total)],
         dinheiro: [2, 3, 4, 5],
       },
@@ -140,7 +140,7 @@ export const RelatorioContabilView: React.FC = () => {
         <>
           <div className="grade-numeros">
             <Numero rotulo="Valor contábil no fim" valor={brl(r.total.valorContabil)} detalhe={`${r.total.quantidade} bens · compra ${brl(r.total.valorCompra)}`} />
-            <Numero rotulo="Depreciação do período" valor={brl(r.total.depreciacaoPeriodo)} detalhe={textoPeriodo} />
+            <Numero rotulo="Depreciação do período" valor={brl(r.total.depreciacaoPeriodo)} detalhe={r.total.depreciacaoBaixadosPeriodo > 0 ? `${textoPeriodo} · inclui ${brl(r.total.depreciacaoBaixadosPeriodo)} de bens baixados no período` : textoPeriodo} />
             <Numero rotulo="Entradas e baixas" valor={`${entradas.length} / ${baixas.length}`} detalhe={`entradas ${brl(entradas.reduce((s, m) => s + m.valor, 0))}`} />
             <Numero rotulo="Pendências" valor={String(r.pendencias.length)} tom={r.pendencias.length ? 'atencao' : undefined} detalhe="sem nota fiscal ou sem data" />
           </div>
@@ -151,10 +151,10 @@ export const RelatorioContabilView: React.FC = () => {
               <thead>
                 <tr>
                   <th>Grupo</th>
-                  <th className="num">Quantidade</th>
-                  <th className="num">Valor de compra</th>
+                  <th className="num">Quantidade no fim</th>
+                  <th className="num">Valor de compra (no fim)</th>
                   <th className="num">Depreciação do período</th>
-                  <th className="num">Acumulada</th>
+                  <th className="num">Acumulada (no fim)</th>
                   <th className="num">Valor contábil</th>
                 </tr>
               </thead>
@@ -162,15 +162,21 @@ export const RelatorioContabilView: React.FC = () => {
                 {[...r.resumo, r.total].map((g) => (
                   <tr key={g.grupo} className={g === r.total ? 'font-semibold' : ''}>
                     <td data-label="Grupo">{g.grupo}</td>
-                    <td data-label="Quantidade" className="num">{g.quantidade}</td>
-                    <td data-label="Valor de compra" className="num">{brl(g.valorCompra)}</td>
+                    <td data-label="Quantidade no fim" className="num">{g.quantidade}</td>
+                    <td data-label="Valor de compra (no fim)" className="num">{brl(g.valorCompra)}</td>
                     <td data-label="Depreciação do período" className="num">{brl(g.depreciacaoPeriodo)}</td>
-                    <td data-label="Acumulada" className="num">{brl(g.acumulada)}</td>
+                    <td data-label="Acumulada (no fim)" className="num">{brl(g.acumulada)}</td>
                     <td data-label="Valor contábil" className="num">{brl(g.valorContabil)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
+            {r.total.depreciacaoBaixadosPeriodo > 0 && (
+              <p className="ajuda p-3 pt-0">
+                A depreciação do período inclui {brl(r.total.depreciacaoBaixadosPeriodo)} de bens baixados no período, que já saíram do saldo: quantidade,
+                valor de compra, acumulada e valor contábil são dos bens no fim do período (compra − acumulada = valor contábil).
+              </p>
+            )}
           </section>
 
           <section className="cartao-tabela overflow-x-auto">

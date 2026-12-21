@@ -708,9 +708,10 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
     return true;
   };
   const painel = (id: AbaAtivo) => (aba === id ? 'space-y-3' : 'hidden');
-  /* Lote 3 (item 3): 4 colunas desde ~900px — em notebook/escala 125% a janela g
-     não cai mais para 2 colunas nem rola na Fiscal; a janela continua g */
-  const grade = 'grid grid-cols-1 gap-3 sm:grid-cols-2 min-[900px]:grid-cols-4';
+  /* Lote 3 (item 3): 4 colunas desde tela média (md, o mesmo ponto da aba
+     Técnico) — com o corte em 900px, janela entre 768 e 899px mostrava só o
+     Técnico em 4 colunas e Identificação/Fiscal em 2; a janela continua g */
+  const grade = 'grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-4';
   const gradeTecnica = 'grid grid-cols-2 gap-3 md:grid-cols-4';
   const nfOriginal = duplicarDe?.anexos?.some((a) => a.categoria === 'nota_fiscal');
 
@@ -865,7 +866,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
                   />
                   {modelosUsados.length > 0 && <p className="ajuda">Modelos já cadastrados desta marca aparecem ao digitar.</p>}
                 </div>
-                <div className="sm:col-span-2 min-[900px]:col-span-3">
+                <div className="sm:col-span-2 md:col-span-3">
                   <label htmlFor="ativo-nome" className="rotulo"><IconeDado rotulo="Nome / descrição *" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Nome / descrição *</label>
                   <input
                     id="ativo-nome"
@@ -1036,7 +1037,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
                   </div>
                 )}
                 {/* Fase 8: observações visíveis a quem vê o ativo */}
-                <div className="sm:col-span-2 min-[900px]:col-span-4">
+                <div className="sm:col-span-2 md:col-span-4">
                   <label htmlFor="ativo-observacoes" className="rotulo"><IconeDado rotulo="Observações" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Observações</label>
                   <textarea
                     id="ativo-observacoes"
@@ -1398,7 +1399,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
                   <CampoMascara id="ativo-chave-nfe" tipo="chave_nfe" value={chaveNfe} onChange={setChaveNfe} />
                 </div>
                 {/* Fase 8: arquivo da NF (PDF ou foto), enviado só ao salvar */}
-                <div className="sm:col-span-2">
+                <div className="sm:col-span-2 md:col-span-4">
                   <label htmlFor="ativo-nf-arquivo" className="rotulo"><IconeDado rotulo="Arquivo da nota fiscal (PDF ou foto)" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Arquivo da nota fiscal (PDF ou foto)</label>
                   <input id="ativo-nf-arquivo" type="file" accept={TIPOS_ARQUIVO_ACEITOS.join(',')} onChange={(e) => escolherNotaFiscal(e.target.files?.[0])} className="campo" />
                   {erroArquivo ? (

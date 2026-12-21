@@ -679,9 +679,9 @@ export const RhProcessesView: React.FC = () => {
 
       {/* MÓDULO 2: SOLICITAÇÃO DE ONBOARDING */}
       {activeTab === 'onboarding' && (
-        /* Lote 3 (4a): duas colunas em largura de leitura (max-w-4xl, como a janela m) —
-           fora da página cheia, onde cada campo passava de 700px e o olho viajava longe */
-        <form onSubmit={handleOnboardingSubmit} className="max-w-4xl space-y-6">
+        /* Lote 3 (4a): largura de leitura até xl; em tela grande ocupa a página
+           com 3 colunas (antes sobrava metade da tela vazia à direita) */
+        <form onSubmit={handleOnboardingSubmit} className="w-full max-w-4xl space-y-6 xl:max-w-none">
           <div className="cartao p-6 space-y-4">
             <div className="border-b border-slate-100 pb-3">
               <h3 className="secao-titulo flex items-center gap-2">
@@ -695,8 +695,8 @@ export const RhProcessesView: React.FC = () => {
 
             <div className="space-y-3">
             <h4 className="secao-titulo">Dados do admitido</h4>
-            {/* Em pares: nome + e-mail, cargo + setor, gestor + início */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* Em pares até xl; em tela grande, 3 por linha */}
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
               <div>
                 <label htmlFor="rh-campo-6" className="rotulo">
                   Nome completo
@@ -917,7 +917,7 @@ export const RhProcessesView: React.FC = () => {
                   {sugereTI ? ' Cadastre em "Nova licença" ou peça para a T.I. liberar um assento.' : ' Peça para a T.I. cadastrar ou liberar um assento.'}
                 </p>
               ) : (
-                <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+                <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
                   {sugestoesLicencas.map((l) => {
                     const selected = !!licencasEscolhidas[l.id];
                     return (
