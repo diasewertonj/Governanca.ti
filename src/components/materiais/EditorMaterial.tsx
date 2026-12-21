@@ -19,6 +19,7 @@ import {
   validarMaterial, type AudienciaMaterial, type ExibicaoLink, type NoDoc, type TipoVinculo, type VinculoExtraido,
 } from '../../utils/materiaisConteudo.ts';
 import { enviarImagem, salvarMaterial, type MaterialCompleto } from '../../services/materiaisDb.ts';
+import { confirmarDescarte } from '../comum/BarraAlteracoes.tsx';
 import './materiais.css';
 
 const DOC_VAZIO: NoDoc = { type: 'doc', content: [{ type: 'paragraph' }] };
@@ -296,8 +297,8 @@ export const EditorMaterial: React.FC<Props> = ({ inicial, onVoltar, onSalvo }) 
     }
   };
 
-  const voltar = () => {
-    if (alterado && !window.confirm('Há alterações não salvas neste material. Sair mesmo assim?')) return;
+  const voltar = async () => {
+    if (alterado && !(await confirmarDescarte(['Material de apoio com alterações não salvas']))) return;
     onVoltar();
   };
 
