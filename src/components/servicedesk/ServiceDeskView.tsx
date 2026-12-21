@@ -1,7 +1,12 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext.tsx';
 import { TicketStatus, TicketPriority, type Ticket } from '../../types/index.ts';
-import { chamadoEncerrado, ROTULO_CAUSA } from '../../utils/atendimento.ts';
+import {
+  chamadoDeSuporteEmAberto,
+  chamadoEncerrado,
+  contarChamadosDeSuporteEmAberto,
+  ROTULO_CAUSA,
+} from '../../utils/atendimento.ts';
 import { situacaoSla } from '../../utils/sla.ts';
 import { SeloSla } from './SeloSla.tsx';
 import { formatDate } from '../../utils/formatters.ts';
@@ -52,8 +57,10 @@ export const ServiceDeskView: React.FC<ServiceDeskViewProps> = ({ onOpenNewTicke
 
   // Fase 10: duas filas — o trabalho em andamento e o histórico de encerrados
   const [fila, setFila] = useState<'atendimento' | 'encerrados' | 'alertas'>('atendimento');
-  const naFila = (t: Ticket) => (fila === 'encerrados' ? chamadoEncerrado(t) : !chamadoEncerrado(t));
-  const qtdAtendimento = baseTickets.filter((t) => !chamadoEncerrado(t)).length;
+  const naFila = (t: Ticket) => (fila === 'encerrados' ? chamadoEncerrado(t) : chamadoDeSuporteEmAberto(t));
+  // Fonte única de "em aberto" (atendimento): mesmo número do cartão do hub,
+  // do menu e do Início — empresa ativa, sem período (RH: só os próprios)
+  const qtdAtendimento = contarChamadosDeSuporteEmAberto(baseTickets);
   const qtdEncerrados = baseTickets.length - qtdAtendimento;
   const trocarFila = (nova: 'atendimento' | 'encerrados' | 'alertas') => {
     setFila(nova);
@@ -185,19 +192,22 @@ export const ServiceDeskView: React.FC<ServiceDeskViewProps> = ({ onOpenNewTicke
       ) : (
       /* Fila de chamados: tabela que vira cartões no celular */
       <div className="cartao-tabela">
-        <table className="tabela tabela-cartoes">
+        {/* md+: layout fixo com larguras percentuais somando 100% em cada faixa
+            (md/xl sem a coluna do técnico; 2xl com ela) — nenhuma coluna, nem a
+            de Ações, é empurrada para fora do .cartao-tabela. O título fica com
+            o resto e corta com reticências; o código não quebra. Abaixo de md
+            vale o .tabela-cartoes (cartões), sem largura nenhuma daqui. */}
+        <table className="tabela tabela-cartoes md:table-fixed">
           <thead>
-            {/* Lote 3 (4b): colunas distribuídas — código com largura fixa e sem quebra,
-                título absorve o espaço que sobra, as demais com largura de leitura */}
             <tr>
-              <th className="md:w-28">Código</th>
-              <th className="md:w-full">Título do chamado</th>
-              <th className="md:min-w-44">Solicitante</th>
-              <th className="md:min-w-40">Situação</th>
-              <th className="md:w-24">Prioridade</th>
-              <th className="hidden 2xl:table-cell 2xl:w-40">Técnico T.I.</th>
-              <th className="md:w-24">Abertura</th>
-              <th className="col-acoes">Ações</th>
+              <th className="md:w-[18%] md:truncate xl:w-[13%] 2xl:w-[11%]">Código</th>
+              <th className="md:w-[20%] md:truncate xl:w-[27%] 2xl:w-[23%]">Título do chamado</th>
+              <th className="md:w-[12%] md:truncate xl:w-[15%] 2xl:w-[14%]">Solicitante</th>
+              <th className="md:w-[13%] md:truncate xl:w-[14%] 2xl:w-[13%]">Situação</th>
+              <th className="md:w-[13%] md:truncate xl:w-[11%] 2xl:w-[9%]">Prioridade</th>
+              <th className="hidden 2xl:table-cell 2xl:w-[12%] 2xl:truncate">Técnico T.I.</th>
+              <th className="md:w-[13%] md:truncate xl:w-[11%] 2xl:w-[10%]">Abertura</th>
+              <th className="col-acoes md:w-[11%] xl:w-[9%] 2xl:w-[8%]">Ações</th>
             </tr>
           </thead>
           <tbody>
@@ -209,11 +219,11 @@ export const ServiceDeskView: React.FC<ServiceDeskViewProps> = ({ onOpenNewTicke
 
                 return (
                   <tr key={tkt.id} onClick={() => setSelectedTicketIdForDetail(tkt.id)} className="hover:bg-slate-50/70 cursor-pointer">
-                    <td data-label="Código" className="font-mono font-semibold whitespace-nowrap text-slate-800">
+                    <td data-label="Código" className="font-mono font-semibold whitespace-nowrap text-slate-800 md:overflow-hidden">
                       {tkt.codigo}
                     </td>
 
-                    <td data-label="Título do chamado">
+                    <td data-label="Título do chamado" className="md:overflow-hidden">
                       <div className="min-w-0">
                         <span className="font-semibold text-slate-900 block truncate">{tkt.titulo}</span>
                         <span className="texto-aux flex items-center gap-2 mt-0.5">
@@ -231,20 +241,20 @@ export const ServiceDeskView: React.FC<ServiceDeskViewProps> = ({ onOpenNewTicke
                       </div>
                     </td>
 
-                    <td data-label="Solicitante">
+                    <td data-label="Solicitante" className="md:overflow-hidden">
                       <button
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
                           setSelectedEmployeeIdFor360(tkt.solicitanteId);
                         }}
-                        className="link flex max-w-52 items-center gap-1"
+                        className="link flex max-w-52 items-center gap-1 md:max-w-full"
                       >
                         <User className="ico-sm shrink-0" />
                         <span className="truncate">{tkt.solicitanteNome}</span>
                       </button>
                       {/* Setor e selo de origem na mesma linha: a linha do chamado não cresce à toa */}
-                      <span className="texto-aux flex max-w-52 flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                      <span className="texto-aux flex max-w-52 flex-wrap items-center gap-x-1.5 gap-y-0.5 md:max-w-full">
                         <span className="truncate">{tkt.solicitanteSetorNome}</span>
                         {origem && <span className={`selo ${origem.cls}`}>{origem.r}</span>}
                       </span>
@@ -262,7 +272,7 @@ export const ServiceDeskView: React.FC<ServiceDeskViewProps> = ({ onOpenNewTicke
                       )}
                     </td>
 
-                    <td data-label="Situação">
+                    <td data-label="Situação" className="md:overflow-hidden">
                       {/* Situação e prazo lado a lado (quebram só se não couberem), sem empilhar */}
                       <span className="flex flex-wrap items-center gap-1">
                         <span className={`selo ${statusInfo.cls}`}>{statusInfo.label}</span>
@@ -270,15 +280,15 @@ export const ServiceDeskView: React.FC<ServiceDeskViewProps> = ({ onOpenNewTicke
                       </span>
                     </td>
 
-                    <td data-label="Prioridade">
+                    <td data-label="Prioridade" className="md:overflow-hidden">
                       <span className={priorityInfo.cls}>{priorityInfo.label}</span>
                     </td>
 
-                    <td data-label="Técnico T.I." className="hidden max-w-40 truncate 2xl:table-cell text-slate-600">
+                    <td data-label="Técnico T.I." className="hidden truncate 2xl:table-cell text-slate-600">
                       {tkt.tecnicoResponsavelNome || <span className="text-slate-500 italic">Pendente</span>}
                     </td>
 
-                    <td data-label="Abertura" className="whitespace-nowrap text-slate-500">
+                    <td data-label="Abertura" className="whitespace-nowrap text-slate-500 md:overflow-hidden">
                       {formatDate(tkt.dataCriacao)}
                     </td>
 

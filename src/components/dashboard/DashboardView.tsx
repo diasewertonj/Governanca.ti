@@ -14,6 +14,7 @@ import { garantiaVencendo } from '../../utils/contratos.ts';
 import { totalLembretesParaHoje } from '../../utils/lembretes.ts';
 import { licencaAtiva } from '../../utils/licencas.ts';
 import { ROTULO_ESCOPO_CHAMADOS } from '../../utils/sla.ts';
+import { chamadoDeSuporteEmAberto } from '../../utils/atendimento.ts';
 import { ROTULO_CONTAGEM_EQUIPAMENTOS, contagemEquipamentos } from '../../utils/usoGeral.ts';
 import { useRecursos } from '../../context/RecursosContext.tsx';
 import { termosAguardandoAssinatura } from '../../utils/termos.ts';
@@ -112,10 +113,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onAbri
   const isTI = currentRole === 'ti_admin' || currentRole === 'ti_suporte';
   const agenda = useAgendaInicio();
 
-  // Mesma regra do contador do menu: só suporte (processos têm tela própria), incluindo "aguardando"
-  const emAbertoSuporte = (t: (typeof tickets)[number]) =>
-    t.tipo === 'suporte' && (t.status === 'aberto' || t.status === 'em_andamento' || t.status === 'aguardando_terceiro');
-  const abertos = tickets.filter(emAbertoSuporte);
+  // Fonte única de "chamado em aberto" (atendimento): mesmo número da lista,
+  // do menu e do cartão do hub — só suporte, sem recorte de período
+  const abertos = tickets.filter(chamadoDeSuporteEmAberto);
   const urgentes = abertos.filter((t) => t.prioridade === 'critica');
 
   // Agenda em abas: abre na primeira que tem algo

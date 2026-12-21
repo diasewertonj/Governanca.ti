@@ -1,7 +1,7 @@
 /**
  * Lote 3 (item 2) · Relatórios como hub enxuto: análise rápida que aponta
  * para a fonte, sem recalcular. Cada cartão mostra o número da fonte única
- * (useGestao, relatório de chamados, custo por pessoa, valor do inventário)
+ * (useGestao, lista de chamados, custo por pessoa, valor do inventário)
  * e o link "Abrir em … →" para a tela dona do número. Cartão só aparece
  * para quem já podia ver aquele recorte/fonte (cartoesRelatorios).
  * As análises e exportações que só existem em Relatórios continuam nas abas
@@ -18,6 +18,7 @@ import { valorDoInventario } from '../../utils/custosTi.ts';
 import { ROTULO_GRUPO_DEPRECIACAO } from '../../utils/patrimonio.ts';
 import { pessoasDaBase } from '../../utils/pessoas.ts';
 import { datasDoPeriodo, resumir, tempoCurto } from '../../utils/relatorioChamados.ts';
+import { contarChamadosDeSuporteEmAberto } from '../../utils/atendimento.ts';
 import { cartoesRelatorios, comAba, linksExportacaoRelatorios, type AbaRelatorios } from '../../utils/navegacao.ts';
 import { useGestao } from './useGestao.ts';
 import { useDadosRelatorioChamados } from '../servicedesk/useRelatorioChamados.ts';
@@ -70,8 +71,16 @@ const CartaoCustos: React.FC<{ onNavigate: Props['onNavigate'] }> = ({ onNavigat
   );
 };
 
-/** Chamados do mês: os mesmos dados e o mesmo resumo do relatório de chamados */
+/**
+ * Chamados em aberto: o MESMO número da lista de Chamados — fonte única
+ * atendimento › contarChamadosDeSuporteEmAberto sobre os tickets da empresa
+ * ativa, sem recorte de período (suporte antigo conta; processo, não).
+ * O detalhe é outro recorte, rotulado como tal: o mês do relatório de
+ * chamados (todas as empresas da conta, todos os tipos).
+ */
 const CartaoChamados: React.FC<{ onNavigate: Props['onNavigate'] }> = ({ onNavigate }) => {
+  const { tickets } = useApp();
+  const emAberto = useMemo(() => contarChamadosDeSuporteEmAberto(tickets), [tickets]);
   const datas = useMemo(() => datasDoPeriodo('mes'), []);
   const { dados, erro } = useDadosRelatorioChamados(datas);
   const total = useMemo(() => (dados ? resumir(dados) : null), [dados]);
@@ -79,15 +88,16 @@ const CartaoChamados: React.FC<{ onNavigate: Props['onNavigate'] }> = ({ onNavig
     <Cartao
       titulo="Chamados"
       icone={ListChecks}
-      valor={total ? `${total.emAberto} em aberto` : erro ? '—' : 'Carregando…'}
+      valor={`${emAberto} em aberto`}
       detalhe={
         total
-          ? `${total.total} abertos no mês · tempo médio de resolução ${tempoCurto(total.resolucaoMin)}`
+          ? `nesta empresa, sem recorte de período · recorte do mês (todas as empresas, incl. admissões e desligamentos): ${total.total} abertos no mês · tempo médio de resolução ${tempoCurto(total.resolucaoMin)}`
           : erro
-            ? 'não foi possível carregar os chamados agora'
-            : 'chamados abertos no mês'
+            ? 'nesta empresa, sem recorte de período · não foi possível carregar o recorte do mês agora'
+            : 'nesta empresa, sem recorte de período · carregando o recorte do mês…'
       }
     >
+      <Abrir rotulo="Abrir chamados" onAbrir={() => onNavigate('servicedesk')} />
       <Abrir rotulo="Abrir relatório de chamados" onAbrir={() => onNavigate('relatorio_chamados')} />
     </Cartao>
   );

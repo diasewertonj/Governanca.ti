@@ -57,6 +57,23 @@ export const STATUS_EM_ATENDIMENTO: TicketStatus[] = ['aberto', 'em_andamento', 
 
 export const chamadoEncerrado = (t: Pick<Ticket, 'status'>) => t.status === 'resolvido' || t.status === 'cancelado';
 
+/**
+ * Fonte única de "chamado em aberto": chamado de SUPORTE ainda não encerrado,
+ * sem recorte de período — suporte antigo continua contando até encerrar.
+ * Processo (admissão/desligamento) não conta: tem tela e contador próprios.
+ * Quem chama passa os tickets do escopo que quer mostrar (lista de Chamados,
+ * cartão do hub de Relatórios, menu e Início leem os da empresa ativa, sem
+ * período — o mesmo número em todas essas telas). Não confundir com
+ * vinculos › chamadoEmAberto, que é só "não encerrado" para listas de ficha
+ * que misturam chamados e processos.
+ */
+export const chamadoDeSuporteEmAberto = (t: Pick<Ticket, 'tipo' | 'status'>) =>
+  t.tipo === 'suporte' && !chamadoEncerrado(t);
+
+/** Quantos chamados de suporte em aberto há na lista (regra acima) */
+export const contarChamadosDeSuporteEmAberto = (tickets: readonly Pick<Ticket, 'tipo' | 'status'>[]) =>
+  tickets.filter(chamadoDeSuporteEmAberto).length;
+
 /** Rótulo do status, com o motivo da espera ("Aguardando peça") */
 export function rotuloSituacao(t: Pick<Ticket, 'status' | 'aguardandoMotivo'>): string {
   if (t.status === 'aguardando_terceiro') {

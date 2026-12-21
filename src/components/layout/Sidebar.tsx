@@ -42,6 +42,7 @@ import { useAgendaInicio } from '../dashboard/agendaInicio.ts';
 import { esperaPorMim } from '../../utils/compras.ts';
 import { useQtdAlertasConta } from '../../hooks/useMonitoramento.ts';
 import { ROTULO_ESCOPO_MONITOR } from '../../utils/monitoramento.ts';
+import { contarChamadosDeSuporteEmAberto } from '../../utils/atendimento.ts';
 
 const ICONES: Record<Icone, LucideIcon> = {
   inicio: House,
@@ -112,7 +113,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentView, onNavigate, recol
   const contadores: Record<Contador, number> = {
     alertas: qtdAlertas,
     // A RLS já limita o que cada perfil enxerga (RH: os próprios e os de admissão/desligamento)
-    chamados: tickets.filter((t) => t.tipo === 'suporte' && emAberto(t.status)).length,
+    // Fonte única de "chamado em aberto" (atendimento): mesmo número da lista e do hub
+    chamados: contarChamadosDeSuporteEmAberto(tickets),
     processos: tickets.filter((t) => t.tipo !== 'suporte' && emAberto(t.status)).length,
     // Um total só de lembretes em todo lugar: para hoje (vencidos ou vencendo hoje)
     lembretes: totalLembretesParaHoje(lembretes, hoje, processoItens),

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  chamadoDeSuporteEmAberto,
+  contarChamadosDeSuporteEmAberto,
   descreverEvento,
   erroCancelamento,
   passosAReverter,
@@ -10,6 +12,35 @@ import {
   podeReabrirChamado,
   rotuloSituacao,
 } from './atendimento.ts';
+
+describe('chamado em aberto (fonte única da lista e do cartão do hub)', () => {
+  it('processo em aberto não conta (admissão/desligamento têm tela própria)', () => {
+    expect(chamadoDeSuporteEmAberto({ tipo: 'onboarding', status: 'aberto' })).toBe(false);
+    expect(chamadoDeSuporteEmAberto({ tipo: 'offboarding', status: 'em_andamento' })).toBe(false);
+  });
+  it('suporte resolvido ou cancelado não conta', () => {
+    expect(chamadoDeSuporteEmAberto({ tipo: 'suporte', status: 'resolvido' })).toBe(false);
+    expect(chamadoDeSuporteEmAberto({ tipo: 'suporte', status: 'cancelado' })).toBe(false);
+  });
+  it('suporte antigo conta: não há recorte de período', () => {
+    const antigo = { tipo: 'suporte' as const, status: 'aberto' as const, dataCriacao: '2020-01-15' };
+    expect(chamadoDeSuporteEmAberto(antigo)).toBe(true);
+    expect(chamadoDeSuporteEmAberto({ tipo: 'suporte', status: 'em_andamento' })).toBe(true);
+    expect(chamadoDeSuporteEmAberto({ tipo: 'suporte', status: 'aguardando_terceiro' })).toBe(true);
+  });
+  it('contagem mistura só suporte não encerrado', () => {
+    const tickets = [
+      { tipo: 'suporte' as const, status: 'aberto' as const, dataCriacao: '2020-01-15' },
+      { tipo: 'suporte' as const, status: 'aguardando_terceiro' as const, dataCriacao: '2026-12-20' },
+      { tipo: 'suporte' as const, status: 'resolvido' as const, dataCriacao: '2026-12-20' },
+      { tipo: 'suporte' as const, status: 'cancelado' as const, dataCriacao: '2026-12-20' },
+      { tipo: 'onboarding' as const, status: 'aberto' as const, dataCriacao: '2026-12-20' },
+      { tipo: 'offboarding' as const, status: 'em_andamento' as const, dataCriacao: '2026-12-20' },
+    ];
+    expect(contarChamadosDeSuporteEmAberto(tickets)).toBe(2);
+    expect(contarChamadosDeSuporteEmAberto([])).toBe(0);
+  });
+});
 
 describe('registrar solução', () => {
   const ok = { causa: 'hardware' as const, solucao: 'Troquei o rolo de tração', tipo: 'definitiva' as const };
