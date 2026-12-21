@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from './supabase.ts';
-import { isoLocal } from '../utils/formatters.ts';
+import { diaLocal, isoLocal } from '../utils/formatters.ts';
 import { lerTudo } from './lerTudo.ts';
 import type { Json, Tables, TablesInsert } from '../types/database.types.ts';
 import {
@@ -1883,7 +1883,8 @@ export async function fetchTermsFromDb(): Promise<ResponsibilityTerm[] | null> {
     colaboradorCargo: tm.colaborador_cargo,
     colaboradorSetorNome: tm.colaborador_setor_nome,
     ativoIds: (tm.ativo_ids || []) as string[],
-    dataEmissao: tm.data_emissao,
+    // data_emissao é timestamptz: guardar o dia local (o termo gerado em 21/12 aparecia 20/12)
+    dataEmissao: diaLocal(tm.data_emissao),
     statusAssinatura: (tm.status_assinatura === 'assinado' ? 'assinado' : 'gerado') as 'gerado' | 'assinado',
     arquivoAssinadoUrl: tm.arquivo_url || undefined,
     responsavelTIId: tm.responsavel_ti_id,

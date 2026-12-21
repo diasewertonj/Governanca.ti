@@ -28,7 +28,7 @@ import { JanelaGastos } from '../gestao/JanelaGastos.tsx';
 import { useApp } from '../../context/AppContext.tsx';
 import type { CategoriaDespesa } from '../../types/index.ts';
 import { ROTULO_CATEGORIA, brl, fonteCustoLicenca, formaCobrancaDe } from '../../utils/financeiro.ts';
-import { diasAte, formatDate, isoLocal } from '../../utils/formatters.ts';
+import { diasAte, formatDate, isoLocal, plural } from '../../utils/formatters.ts';
 import { DIAS_VENCIMENTO_PROXIMO, vencimentoProximo } from '../../utils/licencas.ts';
 import { contratoQueCobreLicenca, nomeContrato, situacaoContrato } from '../../utils/contratos.ts';
 import type { Lancamento } from '../../utils/gestaoFinanceira.ts';
@@ -302,12 +302,12 @@ export const VisaoFinanceiraView: React.FC<{ onNavigate: (v: string) => void; ab
         <div className="flex flex-wrap gap-2" role="status">
           {faltando.semValorCompra > 0 && (
             <button type="button" onClick={() => onNavigate('assets')} className="selo selo-atencao">
-              <AlertTriangle aria-hidden="true" /> {faltando.semValorCompra} equipamento(s) sem valor de compra
+              <AlertTriangle aria-hidden="true" /> {plural(faltando.semValorCompra, 'equipamento')} sem valor de compra
             </button>
           )}
           {faltando.comprasSemNota > 0 && (
             <button type="button" onClick={() => onNavigate('financeiro')} className="selo selo-atencao">
-              <AlertTriangle aria-hidden="true" /> {faltando.comprasSemNota} compra(s) sem nota
+              <AlertTriangle aria-hidden="true" /> {plural(faltando.comprasSemNota, 'compra')} sem nota
             </button>
           )}
         </div>

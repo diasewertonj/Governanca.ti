@@ -1,4 +1,4 @@
-// Volume: carga extra (500 equipamentos, 200 pessoas, 1.000 chamados) e tempo das telas principais.
+﻿// Volume: carga extra (500 equipamentos, 200 pessoas, 1.000 chamados) e tempo das telas principais.
 // Os dados extras entram direto no banco LOCAL e são apagados no fim.
 import { execFileSync } from 'node:child_process';
 import { expect, test } from '@playwright/test';
@@ -17,7 +17,7 @@ test('volume: listas, busca e Início seguem rápidos com 500 equipamentos, 200 
   test.setTimeout(240_000);
   try {
     carga(`insert into public.ativos (id, tag, nome, categoria, marca, modelo, serial_number, status, localizacao_fisica, empresa_id)
-      select 'vol-a'||g, 'VOL-'||lpad(g::text,4,'0'), 'Notebook volume '||g, 'hardware', 'Dell', 'Latitude', 'VOLSN'||g, 'disponivel', 'Estoque T.I.', 'emp-0001' from generate_series(1,500) g`);
+      select 'vol-a'||g, 'VOL-'||lpad(g::text,4,'0'), 'Notebook volume '||g, 'hardware', 'Dell', 'Latitude', 'VOLSN'||g, 'disponivel', 'Estoque de T.I.', 'emp-0001' from generate_series(1,500) g`);
     carga(`insert into public.colaboradores (id, matricula, nome, email, cargo, setor_id, status, role, data_admissao, tipo_vinculo, empresa_id)
       select 'vol-c'||g, 'VOL'||g, 'Pessoa Volume '||g, 'vol'||g||'@demo.e2e.test', 'Analista', 'dep-com', 'ativo', 'colaborador', '2025-01-10', 'colaborador', 'emp-0001' from generate_series(1,200) g`);
     carga(`insert into public.chamados (id, codigo, titulo, descricao, tipo, categoria, prioridade, status, solicitante_id, solicitante_nome, solicitante_email, solicitante_cargo, solicitante_setor_nome, empresa_id)

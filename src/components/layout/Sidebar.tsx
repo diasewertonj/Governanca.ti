@@ -237,7 +237,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentView, onNavigate, recol
                       className={`nav-item relative ${estreito ? 'justify-center px-0 py-2' : 'gap-3 px-3 py-1.5'}`}
                     >
                       <Icon aria-hidden="true" />
-                      {!estreito && <span className="flex-1 text-left truncate">{it.rotulo}</span>}
+                      {/* Em 1024 px o rótulo longo quebra em até 2 linhas, em vez de cortar com "…" */}
+                      {!estreito && <span className="min-w-0 flex-1 text-left leading-snug line-clamp-2">{it.rotulo}</span>}
                       {estreito && it.contador && n > 0 && (
                         <span className={`absolute right-1.5 top-1 h-2 w-2 rounded-full ${corContador[it.contador] === 'contador-alerta' ? 'bg-red-500' : corContador[it.contador] ? 'bg-amber-500' : 'bg-blue-500'}`} aria-hidden="true" />
                       )}

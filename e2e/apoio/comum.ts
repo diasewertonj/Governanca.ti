@@ -3,13 +3,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { exigirLocal } from './local.mjs';
 
 const pastaAuth = path.resolve(import.meta.dirname, '../.auth');
 const lerJson = <T>(arquivo: string): T => JSON.parse(fs.readFileSync(path.join(pastaAuth, arquivo), 'utf8')) as T;
 
-export type Perfil = 'admin' | 'suporte' | 'rh' | 'compras' | 'gestor' | 'colaborador' | 'externo' | 'multi' | 'plataforma';
+export type Perfil = 'admin' | 'suporte' | 'rh' | 'compras' | 'gestor' | 'colaborador' | 'externo' | 'multi' | 'desligada' | 'plataforma';
 export interface Login {
   email: string;
   senha: string;
@@ -80,7 +80,8 @@ export async function criarAcessoPelaFicha(page: Page, nome: string): Promise<st
  * A aprovação só aparece com a cotação pronta (cada item com pelo menos uma opção).
  */
 export async function cotarPedido(page: Page, valor: string) {
-  await page.getByRole('button', { name: 'Editar cotação' }).click();
+  // O botão aparece na faixa "Sua vez" e na barra da ficha: qualquer um abre a cotação
+  await page.getByRole('button', { name: 'Editar cotação' }).first().click();
   await page.getByLabel('Valor unitário estimado').fill(valor);
   await page.getByRole('button', { name: 'Adicionar opção sem link' }).first().click();
   // Cada opção precisa da loja, do fornecedor ou do link
@@ -88,6 +89,32 @@ export async function cotarPedido(page: Page, valor: string) {
   await page.getByLabel('Preço unitário').fill(valor);
   await page.getByRole('button', { name: 'Salvar cotação' }).click();
   await expect(page.getByRole('button', { name: 'Salvar cotação' })).toBeHidden();
+}
+
+/**
+ * Seletor de data próprio (CampoData, 17/12): botão que abre um calendário. Navega
+ * pelas setas até o mês e clica no dia (rótulo dd/mm/aaaa). `campo` = o botão do campo.
+ */
+export async function escolherData(page: Page, campo: Locator, iso: string) {
+  const [ano, mes, dia] = iso.split('-');
+  const rotulo = `${dia}/${mes}/${ano}`;
+  await campo.click();
+  const cal = page.getByRole('dialog', { name: 'Escolher data' });
+  await expect(cal).toBeVisible();
+  for (let i = 0; i < 36; i++) {
+    const alvo = cal.getByRole('button', { name: rotulo, exact: true });
+    if (await alvo.count()) {
+      await alvo.click();
+      await expect(cal).toBeHidden();
+      return;
+    }
+    // Mês mostrado: pelo rótulo do primeiro dia da grade (01/mm/aaaa)
+    const primeiro = (await cal.getByRole('button', { name: /^01\/\d\d\/\d{4}$/ }).getAttribute('aria-label')) || '';
+    const [, m, a] = primeiro.split('/');
+    const antes = `${a}-${m}` > `${ano}-${mes}`;
+    await cal.getByRole('button', { name: antes ? 'Mês anterior' : 'Próximo mês' }).click();
+  }
+  throw new Error(`Data ${rotulo} não encontrada no calendário`);
 }
 
 /** Cliente direto no banco local, logado como o perfil (igual ao navegador, sem a tela). */

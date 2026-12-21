@@ -15,6 +15,8 @@ const dia = (soma: number) => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
+// Achado 5 (21/12, corrigido): o Tab a partir de "Marca" (lista de sugestões aberta) ia para o <body>;
+// a lista com rolagem entrava na ordem do Tab e sumia ao perder o foco. Agora fica fora do Tab.
 test('janelas: o foco entra no primeiro campo, o Tab não sai, Esc fecha e o foco volta ao botão', async ({ page }) => {
   await entrar(page, 'admin');
   const casos = [
@@ -70,10 +72,11 @@ test('pedido de compra: ficha aberta atualiza sozinha, Compras vê quem aprovou,
   const titulo = `Monitor para conferência ${Date.now()}`;
   const colab = await sessao(browser, 'colaborador');
   await menu(colab.page).getByRole('button', { name: /^Pedidos de compra/ }).click();
-  await colab.page.getByRole('button', { name: 'Pedir compra' }).click();
-  const form = colab.page.getByRole('dialog', { name: 'Pedir compra' });
+  await colab.page.getByRole('button', { name: 'Novo pedido de compra' }).click();
+  const form = colab.page.getByRole('dialog', { name: 'Novo pedido de compra' });
   await form.getByLabel('O que precisa ser comprado').fill(titulo);
   await form.getByLabel(/Para que é/).fill('Segundo monitor para conferir planilhas.');
+  await form.getByLabel(/^Setor/).selectOption({ label: 'Comercial' });
   await form.getByLabel('Descrição', { exact: true }).first().fill('Monitor 24 polegadas');
   await form.getByRole('button', { name: 'Enviar pedido' }).click();
   await expect(form).toBeHidden();
@@ -84,14 +87,14 @@ test('pedido de compra: ficha aberta atualiza sozinha, Compras vê quem aprovou,
   await menu(ti.page).getByRole('button', { name: /^Pedidos de compra/ }).click();
   await ti.page.getByText(titulo).filter({ visible: true }).first().click();
   await cotarPedido(ti.page, '1200');
-  await ti.page.getByRole('button', { name: 'Registrar aprovação' }).click();
+  await ti.page.getByRole('button', { name: 'Registrar aprovação' }).first().click();
   await expect(ti.page.getByLabel('Aprovado por')).toBeVisible();
   const aviso = ti.page.getByText(/Não há orçamento para esta categoria e setor no ano\./);
   if (await aviso.isVisible().catch(() => false)) await expect(aviso).toContainText('não bloqueia a aprovação');
   await ti.page.getByLabel('Aprovado por').selectOption({ label: 'Gustavo Gestor (gestor de quem pediu)' });
   await ti.page.getByLabel('Como foi a aprovação').selectOption({ label: 'no sistema' });
   await ti.page.getByRole('button', { name: 'Aprovado: seguir para compra' }).click();
-  await expect(ti.page.getByText(/^Aprovado · De /)).toBeVisible({ timeout: 10_000 });
+  await expect(ti.page.getByText(/^Aprovado · /).first()).toBeVisible({ timeout: 10_000 });
 
   // Compras registra a compra (pelo banco, como outra pessoa em outro lugar): a ficha da T.I. muda sem recarregar
   const banco = await clienteDe('admin');
@@ -100,7 +103,8 @@ test('pedido de compra: ficha aberta atualiza sozinha, Compras vê quem aprovou,
   const compras = await clienteDe('compras');
   const { error } = await compras.rpc('registrar_compra_pedido', {
     p_pedido: pedido!.id,
-    p_dados: { loja: 'Loja E2E', data_compra: dia(-1), vencimento: dia(10), numero_nf: 'NF-E2E-13', itens: itens!.map((i) => ({ id: i.id, valor_unitario: 1200 })) },
+    // Loja diferente do fornecedor da cotação: o banco exige o motivo da troca
+    p_dados: { loja: 'Loja E2E', motivo_troca: 'Loja E2E tinha pronta entrega', data_compra: dia(-1), vencimento: dia(10), numero_nf: 'NF-E2E-13', itens: itens!.map((i) => ({ id: i.id, valor_unitario: 1200 })) },
   });
   expect(error, 'Compras registra a compra').toBeNull();
   if (semRealtime) {
@@ -109,7 +113,7 @@ test('pedido de compra: ficha aberta atualiza sozinha, Compras vê quem aprovou,
     await menu(ti.page).getByRole('button', { name: /^Pedidos de compra/ }).click();
     await ti.page.getByText(titulo).filter({ visible: true }).first().click();
   }
-  await expect(ti.page.getByText(/^Comprado · De /)).toBeVisible({ timeout: 20_000 });
+  await expect(ti.page.getByText(/^Comprado · /).first()).toBeVisible({ timeout: 20_000 });
 
   // Achado 10: Compras (que não lê o cadastro de pessoas) vê o nome de quem aprovou
   const cp = await sessao(browser, 'compras');
@@ -124,7 +128,7 @@ test('pedido de compra: ficha aberta atualiza sozinha, Compras vê quem aprovou,
   // Achado 12: recebimento de um monitor
   await ti.page.getByRole('button', { name: /Registrar recebimento/ }).first().click();
   const rec = ti.page.getByRole('dialog').last();
-  await expect(rec.getByText('O que será gravado')).toBeVisible();
+  await expect(rec.getByRole('heading', { name: 'Registrar recebimento', level: 2 })).toBeVisible();
   const tag = await rec.getByLabel('Patrimônio').first().inputValue();
   expect(tag, 'monitor não leva a série dos notebooks').not.toMatch(/NB/);
   expect(tag).toMatch(/MON/);

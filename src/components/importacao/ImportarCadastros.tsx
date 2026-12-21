@@ -29,6 +29,7 @@ import {
   type TabelaLida,
 } from '../../utils/importacao.ts';
 import { Janela } from '../ui/Janela.tsx';
+import { plural } from '../../utils/formatters.ts';
 
 type TipoImportacao = 'pessoas' | 'equipamentos';
 
@@ -212,8 +213,8 @@ export const ImportarCadastros: React.FC<{
         <div className="space-y-3">
           <p className="text-slate-800">
             {resultado.criados} {texto.rotuloProntas} importado(s)
-            {contagem.duplicadas ? `, ${contagem.duplicadas} duplicado(s) pulado(s)` : ''}
-            {contagem.erros ? `, ${contagem.erros} linha(s) com erro fora` : ''}.
+            {contagem.duplicadas ? `, ${contagem.duplicadas === 1 ? '1 duplicado pulado' : `${contagem.duplicadas} duplicados pulados`}` : ''}
+            {contagem.erros ? `, ${plural(contagem.erros, 'linha')} com erro fora` : ''}.
           </p>
           {tipo === 'pessoas' && resultado.criados > 0 && (
             <p className="texto-aux">

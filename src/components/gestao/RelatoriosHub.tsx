@@ -23,6 +23,7 @@ import { cartoesRelatorios, comAba, linksExportacaoRelatorios, type AbaRelatorio
 import { useGestao } from './useGestao.ts';
 import { useDadosRelatorioChamados } from '../servicedesk/useRelatorioChamados.ts';
 import { CabecalhoTela } from '../ui/Tela.tsx';
+import { plural } from '../../utils/formatters.ts';
 
 const ANO_ATUAL = new Date().getFullYear();
 
@@ -117,7 +118,7 @@ const CartaoPessoas: React.FC<{ onAbrirAba: Props['onAbrirAba'] }> = ({ onAbrirA
       titulo="Custo por pessoa"
       icone={User}
       valor={media !== undefined ? `${brl(media)}/pessoa/mês` : '—'}
-      detalhe={`${DEFINICOES_CUSTO_PESSOA.mensalLicencasLinhas.descricao} · ${base.length} pessoa(s) na base`}
+      detalhe={`${DEFINICOES_CUSTO_PESSOA.mensalLicencasLinhas.descricao} · ${plural(base.length, 'pessoa')} na base`}
     >
       <Abrir rotulo="Abrir custo por pessoa" onAbrir={() => onAbrirAba('pessoas')} />
     </Cartao>
@@ -143,7 +144,7 @@ const CartaoPatrimonio: React.FC<{ onNavigate: Props['onNavigate'] }> = ({ onNav
       titulo="Patrimônio e contábil"
       icone={Building2}
       valor={brl(v.investido)}
-      detalhe={`total investido em uso · ${v.emUso} equipamento(s)`}
+      detalhe={`total investido em uso · ${plural(v.emUso, 'equipamento')}`}
     >
       <Abrir rotulo="Abrir em Patrimônio e contábil" onAbrir={() => onNavigate(comAba('patrimonio-contabil', 'valor-contabil'))} />
     </Cartao>

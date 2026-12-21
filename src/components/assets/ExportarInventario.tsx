@@ -10,7 +10,7 @@ import type { Asset } from '../../types/index.ts';
 import { baixarCsv, baixarExcel, paraCsv, paraExcelAbas } from '../../utils/financeiro.ts';
 import { LIMITE_CAPITALIZACAO_PADRAO } from '../../utils/gestaoFinanceira.ts';
 import { licencaAtiva } from '../../utils/licencas.ts';
-import { isoLocal } from '../../utils/formatters.ts';
+import { isoLocal, plural } from '../../utils/formatters.ts';
 import {
   COLUNAS_POR_TIPO,
   ROTULO_TIPO_INVENTARIO,
@@ -119,7 +119,7 @@ export const ExportarInventario: React.FC<{
       rodape={
         <>
           <span className="texto-aux mr-auto">
-            {tipos.reduce((s, t) => s + itens[t].length, 0)} itens · {formato === 'excel' ? 'Excel' : 'CSV'}
+            {plural(tipos.reduce((s, t) => s + itens[t].length, 0), 'item', 'itens')} · {formato === 'excel' ? 'Excel' : 'CSV'}
           </span>
           <button type="button" onClick={onFechar} className="btn btn-secundario">Cancelar</button>
           <button type="button" onClick={exportar} disabled={!pronto} className="btn btn-primario">

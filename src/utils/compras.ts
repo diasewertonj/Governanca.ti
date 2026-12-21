@@ -218,13 +218,40 @@ export function acaoPrimariaPedido(p: PedidoCompra, papel: string, eu?: string):
   }
 }
 
-/** Quem pode aprovar, nomeado (outro admin: quem pediu nunca aprova o próprio pedido) */
-export function quemAprovaPedido(p: Pick<PedidoCompra, 'gestorId' | 'gestorNome'>): string {
+/** Quem pode aprovar, nomeado (outro admin: quem pediu nunca aprova o próprio pedido).
+ *  `eu` = quem está vendo: o próprio gestor lê "você", não o nome dele em 3ª pessoa. */
+export function quemAprovaPedido(p: Pick<PedidoCompra, 'gestorId' | 'gestorNome'>, eu?: string): string {
+  if (p.gestorId && eu && p.gestorId === eu) return 'você (gestor de quem pediu), Compras ou outro admin da T.I.';
   return `Compras, outro admin da T.I.${p.gestorId ? ` ou gestor${p.gestorNome ? ` ${p.gestorNome}` : ' de quem pediu'}` : ''}`;
 }
 
+/** Etapas da ficha: a cotação pronta tem a etapa própria "Aguardando aprovação" (o status continua em_cotacao) */
+export type EtapaPedido = 'rascunho' | 'em_cotacao' | 'aguardando_aprovacao' | 'aprovado' | 'comprado' | 'recebido';
+export const ETAPAS_PEDIDO: EtapaPedido[] = ['rascunho', 'em_cotacao', 'aguardando_aprovacao', 'aprovado', 'comprado', 'recebido'];
+export const ROTULO_ETAPA_PEDIDO: Record<EtapaPedido, string> = {
+  rascunho: 'Rascunho',
+  em_cotacao: 'Em cotação',
+  aguardando_aprovacao: 'Aguardando aprovação',
+  aprovado: 'Aprovado',
+  comprado: 'Comprado',
+  recebido: 'Recebido',
+};
+/** Índice da etapa de uma situação (-1 = devolvido/cancelado). `pronta` = cotação pronta. */
+export function indiceEtapa(status: StatusPedido | undefined, pronta = false): number {
+  if (status === 'aguardando' || (status === 'em_cotacao' && pronta)) return ETAPAS_PEDIDO.indexOf('aguardando_aprovacao');
+  return ETAPAS_PEDIDO.indexOf(status as EtapaPedido);
+}
+export const etapaAtualDoPedido = (p: Pick<PedidoCompra, 'status' | 'cotacoes' | 'itens' | 'cotacaoReaberta'>) =>
+  indiceEtapa(p.status, cotacaoPronta(p));
+
+/** Preço por unidade alto demais para ser engano comum (digitou centavos sem vírgula): pede conferência */
+export function conferirPreco(valor?: number): string {
+  if (valor === undefined || !Number.isFinite(valor) || valor < 100000) return '';
+  return `Confira: ${brl(valor)} por unidade. Digite em reais, com vírgula nos centavos (ex.: 4.500,00).`;
+}
+
 /** De quem é a vez, em texto curto (subtítulo da ficha; não é "(a T.I. cota)" fixo) */
-export function descricaoVezPedido(p: DadosVez & Pick<PedidoCompra, 'gestorNome'>): string {
+export function descricaoVezPedido(p: DadosVez & Pick<PedidoCompra, 'gestorNome'>, eu?: string): string {
   switch (vezDoPedido(p)) {
     case 'solicitante':
       return p.status === 'recusado' ? 'aguardando quem pediu responder' : 'aguardando envio para cotação';
@@ -233,7 +260,7 @@ export function descricaoVezPedido(p: DadosVez & Pick<PedidoCompra, 'gestorNome'
     case 'compras_cotacao':
       return p.cotacaoReaberta ? 'Compras ajusta a cotação' : 'Compras está cotando';
     case 'aprovacao':
-      return `aprovação com ${quemAprovaPedido(p)}`;
+      return `aprovação com ${quemAprovaPedido(p, eu)}`;
     case 'compras_compra':
       return 'aguardando Compras registrar a compra';
     case 'recebimento':
@@ -363,7 +390,7 @@ export function minhaVez(p: PedidoCompra, papel: string, eu?: string): string {
 }
 /** Acompanhamento de cada etapa (texto da ficha): sem SMTP, não se afirma que alguém foi
  *  avisado — diz-se de quem é a vez e que o acompanhamento é pelo pedido. */
-export function quemEhAvisado(p: DadosVez & Pick<PedidoCompra, 'gestorNome' | 'solicitanteNome'>): string {
+export function quemEhAvisado(p: DadosVez & Pick<PedidoCompra, 'gestorNome' | 'solicitanteNome'>, eu?: string): string {
   switch (vezDoPedido(p)) {
     case 'solicitante':
       return p.status === 'recusado' ? 'Devolvido a quem pediu, com o motivo no pedido; acompanhe pelo pedido.' : '';
@@ -372,7 +399,7 @@ export function quemEhAvisado(p: DadosVez & Pick<PedidoCompra, 'gestorNome' | 's
     case 'compras_cotacao':
       return 'Aguardando Compras incluir as opções de compra; acompanhe pelo pedido.';
     case 'aprovacao':
-      return `Aguardando aprovação de ${quemAprovaPedido(p)} — quem pediu não aprova o próprio pedido; acompanhe pelo pedido.`;
+      return `Aguardando aprovação de ${quemAprovaPedido(p, eu)} — quem pediu não aprova o próprio pedido; acompanhe pelo pedido.`;
     case 'compras_compra':
       return 'Aguardando Compras registrar a compra; acompanhe pelo pedido.';
     case 'recebimento':

@@ -693,7 +693,14 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares'; abaInicial?
                             <span>{custodian.nome}</span>
                           </button>
                         ) : (
-                          <span className="text-slate-500 italic">{asset.status === 'descartado' ? 'Baixado (fora do estoque)' : 'Disponível em estoque'}</span>
+                          // 21/12: no estoque, diz ONDE está guardado ("Disponível · Sala da T.I. — armário 1")
+                          <span className="text-slate-500">
+                            {asset.status === 'descartado'
+                              ? 'Baixado (fora do estoque)'
+                              : ondeFica(asset, unidades)
+                                ? `${asset.status === 'disponivel' ? 'Disponível' : rotuloSituacao(asset)} · ${ondeFica(asset, unidades)}`
+                                : 'Disponível em estoque'}
+                          </span>
                         )}
                       </td>
 

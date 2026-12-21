@@ -19,6 +19,7 @@ import { useGestao } from './useGestao.ts';
 import { CabecalhoTela, Vazio } from '../ui/Tela.tsx';
 import { AvisoFeedback, LinkFicha, Numero, useFeedbackExportacao } from './pecas.tsx';
 import { imprimirTabela } from '../../utils/imprimirTabela.ts';
+import { plural } from '../../utils/formatters.ts';
 
 export type AbaAnalise = 'pessoas' | 'desperdicio' | 'areas';
 export const ABAS_ANALISE: { id: AbaAnalise; rotulo: string }[] = [
@@ -285,7 +286,7 @@ export const AnalisesView: React.FC<{ aba: AbaAnalise; abas: React.ReactNode }> 
       cab: ['Tipo', 'Item', 'Detalhe', 'Valor por mês', 'Valor de compra'],
       linhas: [
         ...d.desligados.map((c) => ['Desligado com recurso', c.pessoa.nome, [...c.equipamentos.map((a) => a.tag), ...c.licencas.map((l) => l.licenca.nome), ...c.linhas.map((l) => l.numero)].join(', '), c.mensalTotal, c.valorEquipamentos || undefined]),
-        ...d.assentosLivres.map((o) => [o.tipo === 'sem_uso' ? 'Licença sem nenhum uso' : 'Assento livre em licença usada', o.licenca.nome, `${o.livres} livre(s) de ${o.assentos} (${o.ocupados} em uso)`, Math.round(o.custoMensal * 100) / 100, undefined]),
+        ...d.assentosLivres.map((o) => [o.tipo === 'sem_uso' ? 'Licença sem nenhum uso' : 'Assento livre em licença usada', o.licenca.nome, `${plural(o.livres, 'livre')} de ${o.assentos} (${o.ocupados} em uso)`, Math.round(o.custoMensal * 100) / 100, undefined]),
         ...d.linhasSemPessoa.map((l) => ['Linha sem pessoa', l.numero, l.plano || '', l.valorMensal || 0, undefined]),
         ...d.emEstoque.map((a) => ['Em estoque', `${a.tag} · ${a.nome}`, nomeArea(areaDoEquipamento(a, pessoasPorId)), undefined, a.fiscal?.valorCompra || 0]),
       ],
@@ -309,7 +310,7 @@ export const AnalisesView: React.FC<{ aba: AbaAnalise; abas: React.ReactNode }> 
                 <span className="min-w-0">
                   <LinkFicha className="" ficha={{ tipo: 'colaborador', id: c.pessoa.id }}>{c.pessoa.nome}</LinkFicha>{' '}
                   <span className="texto-aux">
-                    {[c.equipamentos.length && `${c.equipamentos.length} equip.`, c.licencas.length && `${c.licencas.length} licença(s)`, c.linhas.length && `${c.linhas.length} linha(s)`].filter(Boolean).join(' · ')}
+                    {[c.equipamentos.length && `${c.equipamentos.length} equip.`, c.licencas.length && plural(c.licencas.length, 'licença'), c.linhas.length && plural(c.linhas.length, 'linha')].filter(Boolean).join(' · ')}
                   </span>
                 </span>
                 <span className="num">{brl(c.mensalTotal)}</span>
@@ -320,7 +321,7 @@ export const AnalisesView: React.FC<{ aba: AbaAnalise; abas: React.ReactNode }> 
             {d.assentosLivres.map((o) => (
               <li key={o.licenca.id} className="flex justify-between gap-2">
                 <span className="min-w-0">
-                  <LinkFicha className="" ficha={{ tipo: 'software', id: o.licenca.id }}>{o.licenca.nome}</LinkFicha> <span className="texto-aux">{o.livres} livre(s)</span>
+                  <LinkFicha className="" ficha={{ tipo: 'software', id: o.licenca.id }}>{o.licenca.nome}</LinkFicha> <span className="texto-aux">{plural(o.livres, 'livre')}</span>
                 </span>
                 <span className="num">{brl(o.custoMensal)}</span>
               </li>

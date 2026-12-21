@@ -318,7 +318,7 @@ describe('bloqueioDoEncerramento', () => {
     const licenca = base({ id: 'lic', tipo: 'liberar_licenca', titulo: 'Microsoft 365 Business Standard' });
     const caixa = base({ id: 'cx', tipo: 'email', titulo: 'Caixa de e-mail (Microsoft 365)' });
     const driveGoogle = base({ id: 'dr', tipo: 'dados_drive', titulo: 'Dados do Meu Drive' });
-    expect(bloqueioDoEncerramento(licenca, [licenca, caixa])).toContain('destino da caixa de e-mail');
+    expect(bloqueioDoEncerramento(licenca, [licenca, caixa])).toContain('resolva "Caixa de e-mail (Microsoft 365)"');
     // Dados de outra plataforma não travam
     expect(bloqueioDoEncerramento(licenca, [licenca, driveGoogle])).toBeNull();
     // Confirmado o destino, libera
@@ -336,7 +336,8 @@ describe('bloqueioDoEncerramento', () => {
     const drive = base({ id: 'dr', tipo: 'dados_drive', titulo: 'Arquivos do OneDrive', lembreteEm: '2026-12-22' });
     const msg = bloqueioDoEncerramento(licenca, [licenca, conta, caixa, drive]);
     expect(msg).toContain('Aguardando o destino dos dados (agendado para 20/12)');
-    expect(msg).toContain('o destino da caixa de e-mail e o destino dos arquivos');
+    // Diz exatamente quais passos faltam
+    expect(msg).toContain('resolva "Caixa de e-mail (Microsoft 365)" e "Arquivos do OneDrive"');
     expect(bloqueioDoEncerramento(conta, [licenca, conta, caixa, drive])).toContain('encerrar a conta');
     // Um resolvido e outro ainda agendado: continua esperando (data do que falta)
     expect(bloqueioDoEncerramento(licenca, [licenca, { ...caixa, status: 'feito' }, drive])).toContain('agendado para 22/12');

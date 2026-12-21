@@ -115,7 +115,8 @@ export const NotificacoesProvider: React.FC<{ children: React.ReactNode }> = ({ 
     listaRef.current = nova;
     gravarLista(chave, nova);
     setLista(nova);
-    setPopups((p) => [n, ...p].slice(0, 4));
+    // No máximo 3 avisos de canto ao mesmo tempo (não cobrem a tela); cada um fecha sozinho
+    setPopups((p) => [n, ...p].slice(0, 3));
     window.setTimeout(() => setPopups((p) => p.filter((x) => x.id !== n.id)), TEMPO_POPUP_MS);
   };
 
@@ -131,24 +132,36 @@ export const NotificacoesProvider: React.FC<{ children: React.ReactNode }> = ({ 
       ehTI
         ? pendenciasTermo(employees, { ativos: assets, termos: terms, chamados: tickets, cfg: settings.termoExige })
             .filter((p) => !p.termoVigente && p.semTermo.length > 0)
+            // Quem já saiu (ou está saindo pelo desligamento) não gera aviso de termo de entrega
+            .filter((p) => {
+              const e = employees.find((x) => x.id === p.colaboradorId);
+              return !!e && e.status !== 'desligado';
+            })
             .map((p) => ({ id: p.colaboradorId, nome: employees.find((e) => e.id === p.colaboradorId)?.nome || 'Colaborador', itens: p.semTermo.length }))
         : [],
     [ehTI, employees, assets, terms, tickets, settings.termoExige]
   );
   useEffect(() => {
-    if (!semTermoGerado.length) return;
+    // Só com a pessoa logada conhecida (a lista de "já avisados" é por pessoa)
+    if (!semTermoGerado.length || !currentUser?.id) return;
     const t = window.setTimeout(() => {
-      for (const p of semTermoGerado)
-        refreshRef.current.avisarAgora({
-          id: `sem-termo:${p.id}`,
-          titulo: `Termo a gerar: ${p.nome}`,
-          texto: `Está com ${p.itens} ${p.itens === 1 ? 'equipamento' : 'equipamentos'} e ainda não tem termo de responsabilidade.`,
-          criadaEm: new Date().toISOString(),
-          acao: { tipo: 'vista', vista: 'collaborators' },
-        });
+      // Um aviso só, agrupado, para quem ainda não foi avisado (antes era um por pessoa e cobria a tela)
+      const ja = new Set(listaRef.current.flatMap((n) => (n.id.startsWith('sem-termo:') ? n.id.slice(10).split(',') : [])));
+      const novos = semTermoGerado.filter((p) => !ja.has(p.id));
+      if (!novos.length) return;
+      const um = novos.length === 1 ? novos[0] : null;
+      refreshRef.current.avisarAgora({
+        id: `sem-termo:${novos.map((p) => p.id).join(',')}`,
+        titulo: um ? `Termo a gerar: ${um.nome}` : `Termos a gerar: ${novos.length} pessoas`,
+        texto: um
+          ? `Está com ${um.itens} ${um.itens === 1 ? 'equipamento' : 'equipamentos'} e ainda não tem termo de responsabilidade.`
+          : `${novos.map((p) => p.nome).join(', ')}: com equipamento e sem termo de responsabilidade.`,
+        criadaEm: new Date().toISOString(),
+        acao: { tipo: 'vista', vista: 'collaborators' },
+      });
     }, 0);
     return () => window.clearTimeout(t);
-  }, [semTermoGerado]);
+  }, [semTermoGerado, currentUser?.id]);
 
   // Depende só do id: o objeto da pessoa muda a cada releitura e refazia a inscrição sem parar
   const meuId = currentUser?.id;

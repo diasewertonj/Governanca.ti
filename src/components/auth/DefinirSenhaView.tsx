@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext.tsx';
+import { CampoSenha } from '../ui/CampoSenha.tsx';
 import { KeyRound, Loader2 } from 'lucide-react';
 
 // Fase 3: tela aberta pelo link de convite ou de recuperação de senha do Supabase
@@ -50,9 +51,8 @@ export const DefinirSenhaView: React.FC = () => {
         <form onSubmit={handleSubmit} className="bg-white py-8 px-6 shadow-sm border border-slate-200/90 rounded-2xl sm:px-10 space-y-4">
           <div>
             <label htmlFor="nova-senha" className="rotulo">Nova senha</label>
-            <input
+            <CampoSenha
               id="nova-senha"
-              type="password"
               autoComplete="new-password"
               value={senha}
               onChange={(e) => setSenha(e.target.value)}
@@ -61,9 +61,8 @@ export const DefinirSenhaView: React.FC = () => {
           </div>
           <div>
             <label htmlFor="confirma-senha" className="rotulo">Confirme a senha</label>
-            <input
+            <CampoSenha
               id="confirma-senha"
-              type="password"
               autoComplete="new-password"
               value={confirmacao}
               onChange={(e) => setConfirmacao(e.target.value)}

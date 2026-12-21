@@ -97,10 +97,14 @@ export const PainelCotacao: React.FC<{ pedido: PedidoCompra; onAlterado: (altera
             </button>
           )
         )}
-        <button type="button" disabled={salvando || !alterado} onClick={salvar} className="btn btn-sm btn-primario">
+        {/* Devolvido para ajuste: salvar (mesmo sem mudança) confirma a cotação e a devolve para a aprovação */}
+        <button type="button" disabled={salvando || (!alterado && !pedido.cotacaoReaberta)} onClick={salvar} className="btn btn-sm btn-primario">
           <Save /> {salvando ? 'Salvando…' : 'Salvar cotação'}
         </button>
       </div>
+      {pedido.cotacaoReaberta && !alterado && (
+        <p className="texto-aux text-right">Devolvido para ajuste: ajuste as opções ou salve como está para liberar a nova aprovação.</p>
+      )}
       {erro && (
         <p role="alert" className="erro">
           {erro}

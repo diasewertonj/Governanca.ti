@@ -11,7 +11,7 @@ import { CampoMoeda } from '../ui/Campos.tsx';
 import { useCompras } from '../../context/ComprasContext.tsx';
 import type { Orcamento } from '../../types/index.ts';
 import { baixarExcel, brl, brlOuTraco, paraExcelAbas } from '../../utils/financeiro.ts';
-import { formatDate } from '../../utils/formatters.ts';
+import { formatDate, plural } from '../../utils/formatters.ts';
 import { ROTULO_AQUISICOES_RECENTES, ROTULO_GRUPO_DEPRECIACAO, textoForaDoValorAtual } from '../../utils/patrimonio.ts';
 import { ROTULO_MOTIVO_BAIXA } from '../../utils/cicloVida.ts';
 import { DEFINICOES_CUSTO_PESSOA, LIMITE_CAPITALIZACAO_PADRAO, linhasGeradasDaProjecao, type Lancamento } from '../../utils/gestaoFinanceira.ts';
@@ -87,7 +87,7 @@ export const ProjecaoCustosView: React.FC<{ abas?: React.ReactNode }> = ({ abas 
     const existentes = orcamentos.filter((o) => o.ano === proximo && !o.area.trim());
     const ok = await confirmar({
       titulo: `Gerar o orçamento de ${proximo} a partir da projeção`,
-      mensagem: `Cria as linhas gerais (sem setor), uma por categoria, somando ${brl(seguinte.total)} — o total simulado, com os meses de cada linha.${existentes.length ? ` As ${existentes.length} linha(s) gerais que ${proximo} já tem nessas categorias são substituídas.` : ''}`,
+      mensagem: `Cria as linhas gerais (sem setor), uma por categoria, somando ${brl(seguinte.total)} — o total simulado, com os meses de cada linha.${existentes.length === 1 ? ` A linha geral que ${proximo} já tem nessa categoria é substituída.` : existentes.length ? ` As ${existentes.length} linhas gerais que ${proximo} já tem nessas categorias são substituídas.` : ''}`,
       confirmar: 'Gerar orçamento',
       cancelar: 'Voltar',
     });
@@ -363,8 +363,8 @@ export const ValorInventarioView: React.FC<{ abas?: React.ReactNode }> = ({ abas
       />
       <AvisoFeedback feedback={feedback} />
       <div className="grade-numeros">
-        <Numero rotulo="Total investido em uso" valor={brl(v.investido)} detalhe={`${v.emUso} equipamentos · imobilizado ${brl(v.imobilizado)} · despesa ${brl(v.despesa)}`} />
-        <Numero rotulo={`Adquiridos em ${ano}`} valor={brl(totalAdq)} detalhe={`${v.adquiridos.length} equipamento(s)`} />
+        <Numero rotulo="Total investido em uso" valor={brl(v.investido)} detalhe={`${plural(v.emUso, 'equipamento')} · imobilizado ${brl(v.imobilizado)} · despesa ${brl(v.despesa)}`} />
+        <Numero rotulo={`Adquiridos em ${ano}`} valor={brl(totalAdq)} detalhe={`${plural(v.adquiridos.length, 'equipamento')}`} />
         <Numero rotulo={`Baixados em ${ano}`} valor={String(v.baixados.length)} detalhe={`valor de compra ${brl(v.baixados.reduce((s, b) => s + b.valor, 0))}`} />
         {comReferencia ? (
           <Numero rotulo="Valor atual estimado" valor={brl(v.valorAtual)} detalhe={['referência pelo tempo de troca, não é valor contábil', textoForaDoValorAtual(v.semValor, v.semData, 'fora do valor atual'), v.aquisicoesRecentes ? ROTULO_AQUISICOES_RECENTES : ''].filter(Boolean).join(' · ')} tom={v.semValor || v.semData ? 'atencao' : undefined} />

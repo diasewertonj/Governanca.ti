@@ -114,7 +114,7 @@ export const ImportarLicencas: React.FC<{ onFechar: () => void }> = ({ onFechar 
       }
     }
     setGravando(false);
-    setResumo(`${criados} software(s) criado(s) e ${atualizados} atualizado(s).`);
+    setResumo(`${criados === 1 ? '1 software criado' : `${criados} softwares criados`} e ${atualizados === 1 ? '1 atualizado' : `${atualizados} atualizados`}.`);
     if (falhas.length) setErro(`Não foi possível gravar: ${falhas.join(' · ')}`);
   };
 

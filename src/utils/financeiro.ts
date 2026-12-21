@@ -24,7 +24,7 @@ import type {
   VidaUtil,
 } from '../types/index.ts';
 import { contratoQueCobreLicenca, contratoQuePagaLicenca, contratoVigente, fimCoberturaEfetiva, nomeContrato } from './contratos.ts';
-import { diasAte, formatCurrency, formatDate, isoLocal } from './formatters.ts';
+import { diasAte, formatCurrency, formatDate, isoLocal, plural } from './formatters.ts';
 import { ACAO_DO_TIPO, progresso } from './processos.ts';
 import { resumoPendenciaTermo, type PendenciaTermo } from './inventario.ts';
 import { depreciacao, valorAtualDepreciado } from './patrimonio.ts';
@@ -499,7 +499,7 @@ export function listarVencimentos(
         data,
         dias,
         titulo: `${ch.tipo === 'onboarding' ? 'Admissão' : 'Desligamento'}${pessoa ? ` de ${pessoa}` : ''}`,
-        detalhe: `${ch.tipo === 'onboarding' ? 'início' : 'último dia'} ${dias < 0 ? 'já passou' : dias === 0 ? 'é hoje' : `em ${dias} dia(s)`} · ${prog.total ? `checklist ${prog.percentual}%` : 'checklist não montado'}`,
+        detalhe: `${ch.tipo === 'onboarding' ? 'início' : 'último dia'} ${dias < 0 ? 'já passou' : dias === 0 ? 'é hoje' : `em ${plural(dias, 'dia')}`} · ${prog.total ? `checklist ${prog.percentual}%` : 'checklist não montado'}`,
         alvo: { tipo: 'processo', id: ch.id },
       });
     });

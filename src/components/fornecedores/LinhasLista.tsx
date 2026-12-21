@@ -226,8 +226,8 @@ export const LinhasLista: React.FC<{
                                 .filter((a) => a.linhaId === l.id)
                                 .map((a) => (
                                   <li key={a.id}>
-                                    {nomePessoa(a.colaboradorId) || 'Pessoa'} · {a.inicio ? formatDate(a.inicio.slice(0, 10)) : 'antes do histórico'} até{' '}
-                                    {a.fim ? formatDate(a.fim.slice(0, 10)) : 'hoje'}
+                                    {nomePessoa(a.colaboradorId) || 'Pessoa'} · {a.inicio ? formatDate(a.inicio) : 'antes do histórico'} até{' '}
+                                    {a.fim ? formatDate(a.fim) : 'hoje'}
                                   </li>
                                 ))}
                             </ul>

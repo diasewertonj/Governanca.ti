@@ -11,6 +11,7 @@ import { useRecursos } from '../../context/RecursosContext.tsx';
 import { licencaAtiva } from '../../utils/licencas.ts';
 import { Janela } from '../ui/Janela.tsx';
 import { FormLinha } from '../fornecedores/LinhasLista.tsx';
+import { plural } from '../../utils/formatters.ts';
 
 type Escolha = 'equipamento' | 'software' | 'linha';
 
@@ -42,7 +43,7 @@ export const AtalhosPessoa: React.FC<{ pessoaId: string; pessoaNome: string }> =
       : escolhendo === 'software'
         ? softwares.map((l) => {
             const livres = Math.max(0, l.assentosTotais - l.assentosAlocados);
-            return { id: l.id, texto: `${l.nome} · ${livres ? `${livres} livre(s)` : 'sem assento livre'}` };
+            return { id: l.id, texto: `${l.nome} · ${livres ? `${plural(livres, 'livre')}` : 'sem assento livre'}` };
           })
         : linhasLivres.map((l) => ({ id: l.id, texto: [l.numero, l.plano].filter(Boolean).join(' · ') }));
   const vazio =

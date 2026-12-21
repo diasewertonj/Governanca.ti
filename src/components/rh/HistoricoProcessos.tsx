@@ -117,7 +117,7 @@ export const HistoricoProcessos: React.FC<{ tipo: FiltroTipoProcesso; situacao: 
                   )}
                 </td>
                 <td data-label="Aberto em" className="hidden xl:table-cell">
-                  {formatDate(t.dataCriacao.slice(0, 10))}
+                  {formatDate(t.dataCriacao)}
                 </td>
                 <td data-label="Ações" className="col-acoes">
                   <span className="acoes-linha">

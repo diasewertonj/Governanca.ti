@@ -2,7 +2,7 @@
 // assinatura "Li e concordo" do colaborador, desfazer e corrigir passo.
 import { expect, test } from '@playwright/test';
 import { clienteDe, entrar, menu } from '../apoio/comum';
-import { abrirProcessoDe, escolherOpcao, passo, pedirAdmissao } from '../apoio/processo';
+import { abrirProcessoDe, assinarComoTI, escolherOpcao, passo, pedirAdmissao } from '../apoio/processo';
 
 test('admissão completa: checklist, entregas, termo, assinatura do colaborador e desfazer passo', async ({ page, browser }) => {
   test.setTimeout(240_000);
@@ -33,27 +33,28 @@ test('admissão completa: checklist, entregas, termo, assinatura do colaborador 
     await expect(passo(pop, conta).getByRole('button', { name: 'Desfazer' })).toBeVisible();
   }
 
-  // Equipamento (notebook) e periférico (monitor no passo "Fone de ouvido")
-  await escolherOpcao(passo(pop, 'Notebook').locator('select').first(), /Notebook/);
+  // Equipamento (notebook). O passo "Fone de ouvido" só lista fones do estoque (não há na carga)
+  await escolherOpcao(passo(pop, 'Notebook').locator('select').first(), /E2E-NB-001/);
   await passo(pop, 'Notebook').getByRole('button', { name: 'Registrar' }).click();
-  await expect(passo(pop, 'Notebook').getByRole('button', { name: 'Desfazer' })).toBeVisible();
-  await escolherOpcao(passo(pop, 'Fone de ouvido').locator('select').first(), /E2E-MON-001/);
-  await passo(pop, 'Fone de ouvido').getByRole('button', { name: 'Registrar' }).click();
-  await expect(passo(pop, 'Fone de ouvido').getByRole('button', { name: 'Desfazer' })).toBeVisible();
+  await expect(passo(pop, 'Notebook').getByRole('button', { name: /^Desfazer/ })).toBeVisible();
 
-  // Desfazer um passo: o periférico volta ao estoque e o passo volta a pendente
+  // Desfazer um passo: o notebook volta ao estoque e o passo volta a pendente
   const banco = await clienteDe('admin');
-  await passo(pop, 'Fone de ouvido').getByRole('button', { name: 'Desfazer' }).click();
+  await passo(pop, 'Notebook').getByRole('button', { name: /^Desfazer/ }).click();
   await pop.getByLabel('Motivo').fill('Escolhi o item errado');
   await pop.getByRole('button', { name: 'Desfazer', exact: true }).last().click();
-  await expect(passo(pop, 'Fone de ouvido').getByRole('button', { name: 'Registrar' })).toBeVisible();
+  await expect(passo(pop, 'Notebook').getByRole('button', { name: 'Registrar' })).toBeVisible();
   await expect
-    .poll(async () => (await banco.from('ativos').select('status').eq('tag', 'E2E-MON-001').single()).data?.status)
+    .poll(async () => (await banco.from('ativos').select('status').eq('tag', 'E2E-NB-001').single()).data?.status)
     .toBe('disponivel');
   // ...e corrige: registra o item certo
-  await escolherOpcao(passo(pop, 'Fone de ouvido').locator('select').first(), /E2E-MON-001/);
-  await passo(pop, 'Fone de ouvido').getByRole('button', { name: 'Registrar' }).click();
-  await expect(passo(pop, 'Fone de ouvido').getByRole('button', { name: 'Desfazer' })).toBeVisible();
+  await escolherOpcao(passo(pop, 'Notebook').locator('select').first(), /E2E-NB-006/);
+  await passo(pop, 'Notebook').getByRole('button', { name: 'Registrar' }).click();
+  await expect(passo(pop, 'Notebook').getByRole('button', { name: /^Desfazer/ })).toBeVisible();
+  await pop.getByRole('button', { name: 'Mais ações do passo Fone de ouvido' }).click();
+  await pop.getByRole('menuitem', { name: /Não se aplica/ }).click();
+  await pop.getByLabel('Motivo').fill('Sem fone no estoque (E2E)');
+  await pop.getByRole('button', { name: 'Marcar', exact: true }).click();
 
   // Acessório (sem baixa de estoque)
   await passo(pop, 'Suporte para notebook').getByRole('button', { name: 'Registrar' }).click();
@@ -80,7 +81,7 @@ test('admissão completa: checklist, entregas, termo, assinatura do colaborador 
   await colab.locator('#confirma-senha').fill(definitiva);
   await colab.getByRole('button', { name: 'Salvar senha e entrar' }).click();
   await menu(colab).getByRole('button', { name: /^Meu perfil/ }).click();
-  await expect(colab.getByText(/termo\(s\) para ler e assinar/)).toBeVisible();
+  await expect(colab.getByText(/Você tem \d+ termos? para ler e assinar/)).toBeVisible();
   await colab.getByRole('button', { name: 'Ler e assinar' }).click();
   await colab.getByRole('button', { name: 'Li e concordo' }).click();
   await colab.getByRole('alertdialog').getByRole('button').last().click();
@@ -90,6 +91,8 @@ test('admissão completa: checklist, entregas, termo, assinatura do colaborador 
   // Termo assinado: agora a T.I. conclui a admissão
   await tiPage.reload();
   const pop2 = await abrirProcessoDe(tiPage, nome);
+  // O termo só vale com as duas assinaturas: a T.I. assina também
+  await assinarComoTI(tiPage);
   await pop2.getByRole('button', { name: 'Concluir admissão' }).click();
   await pop2.getByRole('alertdialog').getByRole('button', { name: /Concluir/ }).click();
   await expect(pop2.getByText('Concluído').first()).toBeVisible({ timeout: 15_000 });

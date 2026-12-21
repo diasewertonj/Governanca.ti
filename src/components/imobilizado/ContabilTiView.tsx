@@ -71,7 +71,7 @@ export const ContabilTiView: React.FC = () => {
           linhas: visiveis.map(({ a, g, d, b }) => [
             a.tag, [a.nome, a.marca, a.modelo].filter(Boolean).join(' '), ROTULO_GRUPO_DEPRECIACAO[g], nomeSetor(a.setorId), a.fiscal.fornecedor,
             a.fiscal.cnpjFornecedor ? formatarCnpj(a.fiscal.cnpjFornecedor) : '', a.fiscal.numeroNF, a.fiscal.serieNF || '',
-            a.fiscal.dataEmissaoNF ? formatDate(a.fiscal.dataEmissaoNF.slice(0, 10)) : '',
+            a.fiscal.dataEmissaoNF ? formatDate(a.fiscal.dataEmissaoNF) : '',
             a.fiscal.dataAquisicao ? formatDate(a.fiscal.dataAquisicao) : '', a.fiscal.valorCompra || '', numeroFiscal(a.fiscal.ipi) ?? '', d.anos || '', d.anos ? Math.round(10000 / d.anos) / 100 : '',
             d.semDados ? '' : d.acumulada, d.semDados ? '' : d.valorAtual, ROTULO_SITUACAO[a.status], b ? formatDate(b.dataBaixa) : '', b ? ROTULO_MOTIVO_BAIXA[b.motivo] : '', b?.valorVenda,
           ]),
@@ -210,7 +210,7 @@ const FichaContabilTi: React.FC<{
               {a.fiscal.numeroNF}
               {a.fiscal.serieNF ? ` · série ${a.fiscal.serieNF}` : ''}
             </DadoLinha>
-            {a.fiscal.dataEmissaoNF && <DadoLinha rotulo="Emissão da NF">{formatDate(a.fiscal.dataEmissaoNF.slice(0, 10))}</DadoLinha>}
+            {a.fiscal.dataEmissaoNF && <DadoLinha rotulo="Emissão da NF">{formatDate(a.fiscal.dataEmissaoNF)}</DadoLinha>}
             {numeroFiscal(a.fiscal.ipi) !== undefined && <DadoLinha rotulo="IPI">{brl(numeroFiscal(a.fiscal.ipi) as number)}</DadoLinha>}
             {linkNotaDrive(a.fiscal.arquivoNFDrive) && (
               <DadoLinha rotulo="Nota no Drive">

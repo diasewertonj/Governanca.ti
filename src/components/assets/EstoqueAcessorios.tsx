@@ -219,7 +219,7 @@ export const EstoqueAcessorios: React.FC<{
                                 .filter((m) => m.itemId === i.id)
                                 .map((m) => (
                                   <li key={m.id}>
-                                    {formatDate(m.criadoEm.slice(0, 10))} · {ROTULO_MOV[m.tipo]}{' '}
+                                    {formatDate(m.criadoEm)} · {ROTULO_MOV[m.tipo]}{' '}
                                     <span className="font-mono">{m.tipo === 'saida' ? -m.quantidade : m.quantidade}</span>
                                     {m.colaboradorId && ` · ${nomePessoa(m.colaboradorId)}`}
                                     {m.motivo && ` · ${m.motivo}`}

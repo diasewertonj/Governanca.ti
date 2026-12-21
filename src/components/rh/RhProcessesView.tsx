@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { formularioRhPedido, limparFormularioRh } from './formularioRh.ts';
 import { HistoricoProcessos, type FiltroSituacaoProcesso, type FiltroTipoProcesso } from './HistoricoProcessos.tsx';
 import { Busca, CabecalhoTela } from '../ui/Tela.tsx';
 import { CampoData } from '../ui/CampoData.tsx';
 import { useApp } from '../../context/AppContext.tsx';
-import { formatDate, isoLocal, rotuloPrioridade } from '../../utils/formatters.ts';
+import { formatDate, isoLocal, plural, rotuloPrioridade } from '../../utils/formatters.ts';
 import {
   assentosLivres,
   descricaoAdmissao,
@@ -66,7 +67,9 @@ export const RhProcessesView: React.FC = () => {
   };
 
   // Abre no histórico; os formulários só aparecem em Nova admissão / Novo desligamento
-  const [activeTab, setActiveTab] = useState<'lista' | 'offboarding' | 'onboarding'>('lista');
+  // (vindo do Início do RH, abre direto o formulário escolhido)
+  const [activeTab, setActiveTab] = useState<'lista' | 'offboarding' | 'onboarding'>(() => formularioRhPedido() || 'lista');
+  useEffect(() => limparFormularioRh(), []);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   // Filtros do histórico (ficam no cabeçalho da tela)
   const [filtroTipo, setFiltroTipo] = useState<FiltroTipoProcesso>('todos');
@@ -382,11 +385,20 @@ export const RhProcessesView: React.FC = () => {
                   <option value="">Selecione um colaborador ativo...</option>
                   {activeEmployees.map((emp) => (
                     <option key={emp.id} value={emp.id}>
-                      {emp.nome} ({emp.cargo} · Matrícula {emp.matricula})
+                      {/* Curto para caber em 1024 px: nome inteiro + cargo; a matrícula vai na linha de baixo */}
+                      {emp.nome} ({emp.cargo || 'sem cargo'})
                       {desligamentoAberto(emp.id) ? ' — desligamento em andamento' : ''}
                     </option>
                   ))}
                 </select>
+                {(() => {
+                  const sel = activeEmployees.find((emp) => emp.id === selectedColabId);
+                  return sel ? (
+                    <p className="texto-aux mt-1">
+                      {[sel.cargo, sel.matricula ? `Matrícula ${sel.matricula}` : '', departments.find((d) => d.id === sel.setorId)?.nome].filter(Boolean).join(' · ')}
+                    </p>
+                  ) : null;
+                })()}
                 {desligamentoJaAberto && (
                   <div role="alert" className="mt-2 text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-3">
                     Já existe um desligamento em andamento para esta pessoa ({desligamentoJaAberto.codigo}).{' '}
@@ -449,7 +461,7 @@ export const RhProcessesView: React.FC = () => {
                     </h4>
                   </div>
                   <span className="texto-aux font-mono">
-                    {colabAssets.length} equipamento(s) · {colabLicenses.length} licença(s)
+                    {plural(colabAssets.length, 'equipamento')} · {plural(colabLicenses.length, 'licença')}
                   </span>
                 </div>
 
@@ -871,7 +883,7 @@ export const RhProcessesView: React.FC = () => {
                   const lic = licencaDaContaMarcada(c.nome);
                   const detalhe = lic
                     ? assentosLivres(lic) > 0
-                      ? `inclui a licença ${lic.nome} · ${custoAssento(lic)} · ${assentosLivres(lic)} livre(s) de ${lic.assentosTotais}`
+                      ? `inclui a licença ${lic.nome} · ${custoAssento(lic)} · ${plural(assentosLivres(lic), 'livre')} de ${lic.assentosTotais}`
                       : `licença ${lic.nome} · ${custoAssento(lic)} · sem assento livre (0 de ${lic.assentosTotais})`
                     : temPlanoDaConta(c.nome)
                       ? 'mais de um plano: escolha o plano abaixo'
@@ -937,7 +949,7 @@ export const RhProcessesView: React.FC = () => {
                           {l.nome}
                         </span>
                         <span className="texto-aux block">
-                          {custoAssento(l)} · {assentosLivres(l)} livre(s) de {l.assentosTotais}
+                          {custoAssento(l)} · {plural(assentosLivres(l), 'livre')} de {l.assentosTotais}
                         </span>
                       </button>
                     );

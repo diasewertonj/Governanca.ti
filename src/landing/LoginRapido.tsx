@@ -14,6 +14,7 @@ import {
   recuperacaoInicial,
   type EstadoRecuperacao,
 } from '../utils/recuperacaoSenha.ts';
+import { LOGIN_SUBTITULO, LOGIN_TITULO, erroDeLogin } from '../utils/mensagensLogin.ts';
 
 type Servico = typeof import('../services/supabase.ts');
 
@@ -44,14 +45,14 @@ export const LoginRapido: React.FC<{ onFechar: () => void }> = ({ onFechar }) =>
     const r = await servico.signInWithPasswordSupabase(email.trim(), senha);
     if (r.error) {
       setEnviando(false);
-      return setErro(/invalid/i.test(r.error) ? 'E-mail ou senha incorretos.' : r.error);
+      return setErro(erroDeLogin(r.error));
     }
     window.location.href = '/app/';
   };
   const google = async () => {
     if (!servico) return;
     const r = await servico.signInWithGoogleSupabase();
-    if (r?.error) setErro(r.error);
+    if (r?.error) setErro(erroDeLogin(r.error));
   };
   // Lote 2: "Esqueci minha senha" confirma mostrando o e-mail antes de disparar;
   // cancelar não envia e confirmar envia uma vez só (utils/recuperacaoSenha.ts).
@@ -81,8 +82,8 @@ export const LoginRapido: React.FC<{ onFechar: () => void }> = ({ onFechar }) =>
           <X className="h-5 w-5" />
         </button>
         <LogoNexus className="h-8 w-auto" />
-        <h2 className="mt-5 text-xl font-bold text-slate-900 dark:text-white">Entrar</h2>
-        <p className="text-sm text-slate-500 dark:text-slate-400">Use seu e-mail e a senha que a T.I. enviou.</p>
+        <h2 className="mt-5 text-xl font-bold text-slate-900 dark:text-white">{LOGIN_TITULO}</h2>
+        <p className="text-sm text-slate-500 dark:text-slate-400">{LOGIN_SUBTITULO}</p>
         <form onSubmit={entrar} className="mt-5 space-y-3">
           <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">
             E-mail
@@ -92,7 +93,7 @@ export const LoginRapido: React.FC<{ onFechar: () => void }> = ({ onFechar }) =>
             Senha
             <input type="password" required value={senha} onChange={(e) => setSenha(e.target.value)} autoComplete="current-password" className={campo} />
           </label>
-          {erro && <p className="text-sm text-red-600 dark:text-red-400">{erro}</p>}
+          {erro && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{erro}</p>}
           {aviso && <p className="text-sm text-blue-700 dark:text-blue-300">{aviso}</p>}
           <button
             type="submit"

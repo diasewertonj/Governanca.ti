@@ -41,10 +41,11 @@ test('pedido de compra: colaborador pede e o gestor aprova', async ({ browser })
   const titulo = `Headset para atendimento ${Date.now()}`;
   const colab = await sessao(browser, 'colaborador');
   await menu(colab.page).getByRole('button', { name: /^Pedidos de compra/ }).click();
-  await colab.page.getByRole('button', { name: 'Pedir compra' }).click();
-  const form = colab.page.getByRole('dialog', { name: 'Pedir compra' });
+  await colab.page.getByRole('button', { name: 'Novo pedido de compra' }).click();
+  const form = colab.page.getByRole('dialog', { name: 'Novo pedido de compra' });
   await form.getByLabel('O que precisa ser comprado').fill(titulo);
   await form.getByLabel(/Para que é/).fill('O headset atual quebrou e atrapalha as ligações.');
+  await form.getByLabel(/^Setor/).selectOption({ label: 'Comercial' });
   await form.getByLabel('Descrição', { exact: true }).first().fill('Headset USB com microfone');
   await form.getByRole('button', { name: 'Enviar pedido' }).click();
   await expect(form).toBeHidden();
@@ -55,7 +56,7 @@ test('pedido de compra: colaborador pede e o gestor aprova', async ({ browser })
   await menu(ti.page).getByRole('button', { name: /^Pedidos de compra/ }).click();
   await ti.page.getByText(titulo).filter({ visible: true }).first().click();
   await cotarPedido(ti.page, '350');
-  await expect(ti.page.getByRole('button', { name: 'Registrar aprovação' })).toBeEnabled();
+  await expect(ti.page.getByRole('button', { name: 'Registrar aprovação' }).first()).toBeEnabled();
   await ti.ctx.close();
 
   const gestor = await sessao(browser, 'gestor');

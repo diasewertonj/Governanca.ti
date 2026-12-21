@@ -240,7 +240,7 @@ export const FornecedorFicha: React.FC<{ fornecedorId: string; onClose: () => vo
                 <Dado rotulo="Chave Pix">{fornecedor.chavePix || undefined}</Dado>
                 <Dado rotulo="Banco / agência / conta">{[fornecedor.banco, fornecedor.agencia, fornecedor.conta].filter(Boolean).join(' · ') || undefined}</Dado>
                 <Dado rotulo="Situação">{fornecedor.ativo ? 'Ativo' : 'Inativo (fora das listas de escolha)'}</Dado>
-                <Dado rotulo="Cadastrado em">{formatDate(fornecedor.criadoEm ? fornecedor.criadoEm.slice(0, 10) : undefined)}</Dado>
+                <Dado rotulo="Cadastrado em">{formatDate(fornecedor.criadoEm)}</Dado>
               </dl>
               {fornecedor.observacoes && (
                 <div className="border-t border-slate-100 pt-3">

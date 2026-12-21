@@ -28,6 +28,7 @@ import { confirmar } from '../ui/dialogo.tsx';
 import { Janela } from '../ui/Janela.tsx';
 import { CabecalhoTela, Vazio } from '../ui/Tela.tsx';
 import { CLASSE_CAMPO } from '../comum/campos.ts';
+import { plural } from '../../utils/formatters.ts';
 
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const ANO_ATUAL = new Date().getFullYear();
@@ -384,7 +385,7 @@ const ValoresGestao: React.FC<{ s: SomaGestao; pctUso?: number; forte?: boolean 
 const JanelaRecorte: React.FC<{ linha: LinhaGestao; lancamentos: Lancamento[]; ano: number; onFechar: () => void }> = ({ linha, lancamentos, ano, onFechar }) => (
   <JanelaGastos
     titulo={`${ROTULO_CATEGORIA[linha.categoria]} · ${rotuloSetor(linha.area)}`}
-    subtitulo={`${ROTULO_NATUREZA[linha.natureza]} · ${ano} · ${lancamentos.length} gasto(s)`}
+    subtitulo={`${ROTULO_NATUREZA[linha.natureza]} · ${ano} · ${plural(lancamentos.length, 'gasto')}`}
     lancamentos={lancamentos}
     ano={ano}
     vazio={`Nenhum lançamento em ${ano} nesta linha${linha.previsto ? ' (só o orçado)' : ''}.`}

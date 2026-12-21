@@ -1,6 +1,6 @@
 // Apoio aos testes de admissão/desligamento: tela do processo (abre em janela própria).
 import { expect, type Locator, type Page } from '@playwright/test';
-import { entrar, menu } from './comum';
+import { entrar, escolherData, menu } from './comum';
 
 /** Linha de um passo do checklist (pelo título exato). */
 export const passo = (p: Page, titulo: string) =>
@@ -16,18 +16,61 @@ export async function escolherOpcao(select: Locator, padrao: RegExp): Promise<st
   return alvo!;
 }
 
-/** O RH pede a admissão. */
-export async function pedirAdmissao(page: Page, nome: string, email: string) {
-  await entrar(page, 'rh');
+/** O RH pede a admissão (já logado com `jaLogado`; senão entra como RH). */
+export async function pedirAdmissao(
+  page: Page,
+  nome: string,
+  email: string,
+  opcoes: { gestor?: RegExp; jaLogado?: boolean; antesDeEnviar?: (p: Page) => Promise<void> } = {}
+) {
+  if (!opcoes.jaLogado) await entrar(page, 'rh');
   await menu(page).getByRole('button', { name: /^Admissões e desligamentos/ }).click();
   await page.getByRole('button', { name: 'Nova admissão' }).click();
   await page.getByLabel('Nome completo').fill(nome);
   await page.getByLabel(/E-mail corporativo/).fill(email);
   await page.getByLabel(/Cargo/).first().fill('Analista comercial');
   await page.getByLabel('Setor *').selectOption({ label: 'Comercial' });
-  await page.getByLabel(/Data de início prevista/).fill('2027-01-04');
+  if (opcoes.gestor) await escolherOpcao(page.locator('#rh-campo-10'), opcoes.gestor);
+  // Seletor de data próprio (botão + calendário), não é mais input type=date
+  await escolherData(page, page.locator('#rh-campo-11'), '2027-01-04');
+  if (opcoes.antesDeEnviar) await opcoes.antesDeEnviar(page);
   await page.getByRole('button', { name: 'Enviar pedido de admissão' }).click();
   await expect(page.getByRole('button', { name: 'Enviar pedido de admissão' })).toBeHidden();
+}
+
+/** O RH pede o desligamento (já logado como RH). Devolve depois de abrir a ficha do pedido. */
+export async function pedirDesligamento(
+  page: Page,
+  quem: RegExp,
+  ultimoDia: string,
+  opcoes: { redirecionarPara?: RegExp; drivePara?: RegExp } = {}
+) {
+  await menu(page).getByRole('button', { name: /^Admissões e desligamentos/ }).click();
+  await page.getByRole('button', { name: 'Novo desligamento' }).click();
+  await escolherOpcao(page.getByLabel(/^Quem sai$/), quem);
+  await escolherData(page, page.locator('#rh-campo-2'), ultimoDia);
+  if (opcoes.redirecionarPara) {
+    await page.getByRole('checkbox', { name: /Redirecionar e-mails/ }).check();
+    await escolherOpcao(page.locator('#rh-campo-3'), opcoes.redirecionarPara);
+  }
+  if (opcoes.drivePara) {
+    await page.getByRole('checkbox', { name: /Passar os arquivos do Drive/ }).check();
+    await escolherOpcao(page.locator('#rh-campo-4'), opcoes.drivePara);
+  }
+  await page.getByRole('button', { name: 'Enviar pedido de desligamento' }).click();
+}
+
+/**
+ * Termo/recibo só vale com as duas assinaturas (aceitar_termo: colaborador + T.I.).
+ * Com o processo aberto, a T.I. abre o termo, assina e fecha a janela do termo.
+ */
+export async function assinarComoTI(page: Page) {
+  await page.getByRole('button', { name: /^Abrir (termo|recibo)$/ }).first().click();
+  const termo = page.getByRole('dialog').last();
+  await termo.getByRole('button', { name: 'Assinar como T.I.' }).click();
+  await page.getByRole('alertdialog').getByRole('button').last().click();
+  await expect(termo.getByRole('button', { name: 'Assinar como T.I.' })).toHaveCount(0, { timeout: 15_000 });
+  await termo.getByRole('button', { name: 'Fechar', exact: true }).first().click();
 }
 
 /** A T.I. abre o processo da pessoa: abre em janela (modal) dentro do sistema, na mesma página. */

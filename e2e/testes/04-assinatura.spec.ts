@@ -62,6 +62,8 @@ test('assinatura: fim do teste deixa só leitura e o pagamento registrado pelo d
   // 3) Fim do teste: só leitura (o banco recusa gravar) e o cliente pede para assinar
   sqlLocal(`update public.contas set teste_ate = current_date - 1 where id = '${conta}';`);
   await page.reload();
+  // A janela de boas-vindas volta a abrir enquanto a empresa nova não foi configurada
+  await fecharBoasVindas(page, 15_000);
   await expect(
     page.getByText('O teste grátis terminou: o sistema está só para leitura.', {
       exact: false,
@@ -94,6 +96,8 @@ test('assinatura: fim do teste deixa só leitura e o pagamento registrado pelo d
   // 5) O cliente volta a gravar e vê o pagamento no histórico
   await page.reload();
   await expect(page.getByText('O teste grátis terminou', { exact: false })).toHaveCount(0);
+  // "Pular por agora" só vale na sessão: depois de recarregar a janela de boas-vindas volta
+  await fecharBoasVindas(page, 8_000);
   await menu(page).getByRole('button', { name: 'Minha conta', exact: true }).click();
   await expect(page.getByText(/Assinatura em dia até/)).toBeVisible({
     timeout: 20_000,

@@ -2,20 +2,25 @@
 import { expect, test } from '@playwright/test';
 import { clienteDe, entrar, menu, type Perfil } from '../apoio/comum';
 
-const MENUS: Record<Exclude<Perfil, 'plataforma'>, { tem: string[]; naoTem: string[] }> = {
+// (a Olga, "desligada", é colaboradora comum usada só no desligamento completo — spec 16)
+const MENUS: Record<Exclude<Perfil, 'plataforma' | 'desligada'>, { tem: string[]; naoTem: string[] }> = {
   // A fonte da verdade é src/utils/navegacao.ts (menuDoPapel). O admin é também o responsável pela conta.
+  // Lote 3 (item 1): Imobilizado, inventário e relatório contábil viraram uma tela só, "Patrimônio e contábil"
   admin: {
-    tem: ['Chamados', 'Equipamentos', 'Imobilizado', 'Imobilizado e inventário', 'Relatório contábil', 'Contratos', 'Visão financeira', 'Relatórios', 'Empresa e configurações', 'Pessoas e acessos', 'Minha conta'],
-    naoTem: ['Plataforma', 'Meus chamados', 'Inventário físico', 'Saúde financeira', 'Planejamento', 'Gastos e notas fiscais'],
+    tem: ['Chamados', 'Equipamentos', 'Patrimônio e contábil', 'Contratos', 'Visão financeira', 'Relatórios', 'Empresa e configurações', 'Pessoas e acessos', 'Minha conta'],
+    naoTem: ['Plataforma', 'Meus chamados', 'Inventário físico', 'Saúde financeira', 'Planejamento', 'Gastos e notas fiscais', 'Imobilizado'],
   },
   suporte: {
     tem: ['Chamados', 'Equipamentos', 'Softwares e licenças', 'Linhas telefônicas', 'Pedidos de compra', 'Material de apoio'],
-    naoTem: ['Visão financeira', 'Relatórios', 'Pessoas e acessos', 'Empresa e configurações', 'Imobilizado', 'Imobilizado e inventário', 'Minha conta'],
+    naoTem: ['Visão financeira', 'Relatórios', 'Pessoas e acessos', 'Empresa e configurações', 'Patrimônio e contábil', 'Minha conta'],
   },
-  rh: { tem: ['Admissões e desligamentos', 'Colaboradores', 'Meus chamados'], naoTem: ['Chamados', 'Equipamentos', 'Gastos e notas fiscais', 'Pessoas e acessos', 'Imobilizado'] },
+  rh: {
+    tem: ['Admissões e desligamentos', 'Colaboradores', 'Pedidos de compra', 'Meus chamados'],
+    naoTem: ['Chamados', 'Equipamentos', 'Gastos e notas fiscais', 'Pessoas e acessos', 'Patrimônio e contábil'],
+  },
   compras: {
-    tem: ['Pedidos de compra', 'Visão financeira', 'Fornecedores', 'Relatórios', 'Equipamentos de T.I.', 'Imobilizado', 'Imobilizado e inventário', 'Relatório contábil'],
-    naoTem: ['Chamados', 'Equipamentos', 'Pessoas e acessos', 'Softwares e licenças', 'Gastos e notas fiscais', 'Planejamento'],
+    tem: ['Pedidos de compra', 'Visão financeira', 'Fornecedores', 'Relatórios', 'Patrimônio e contábil'],
+    naoTem: ['Chamados', 'Equipamentos', 'Pessoas e acessos', 'Softwares e licenças', 'Gastos e notas fiscais', 'Planejamento', 'Admissões e desligamentos'],
   },
   gestor: { tem: ['Meu perfil', 'Meus chamados', 'Pedidos de compra', 'Custos do meu setor'], naoTem: ['Chamados', 'Equipamentos', 'Colaboradores'] },
   colaborador: { tem: ['Meu perfil', 'Meus chamados', 'Pedidos de compra'], naoTem: ['Custos do meu setor', 'Chamados', 'Equipamentos', 'Colaboradores'] },

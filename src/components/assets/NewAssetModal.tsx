@@ -71,6 +71,8 @@ interface NewAssetModalProps {
   onCriadosVarios?: (lista: Asset[]) => void;
   /** Abre já no modo "Kit teclado + mouse" (passo de kit no checklist) */
   loteInicial?: ModoLote;
+  /** Cadastro a partir do passo do checklist: "Entregar para" mostra a pessoa do processo; a entrega (custódia e termo) é registrada pelo passo */
+  entregaNoPasso?: string;
 }
 
 /** Um ativo, vários iguais com tags em sequência, ou kit teclado + mouse (duas peças, tags seguidas) */
@@ -132,7 +134,7 @@ function copiaDoLote(a: Asset): Partial<Asset> {
 /** Opções do select com o valor atual (lido de dado antigo) quando ele não está na lista */
 const comAtual = (lista: string[], atual?: string) => (atual && !lista.includes(atual) ? [atual, ...lista] : lista);
 
-export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, inicial, duplicarDe, onCriado, onCriadosVarios, loteInicial }) => {
+export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, inicial, duplicarDe, onCriado, onCriadosVarios, loteInicial, entregaNoPasso }) => {
   const {
     assets,
     departments,
@@ -1240,7 +1242,14 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
                     )}
                   </>
                 )}
-                {!ativo && !usoGeral && (
+                {!ativo && !usoGeral && entregaNoPasso && (
+                  <div className="sm:col-span-2">
+                    <span className="rotulo">Entregar para</span>
+                    <p className="campo bg-slate-50">{entregaNoPasso}</p>
+                    <p className="ajuda">Entra no estoque já escolhido no passo; a entrega (custódia e termo) é registrada ao clicar em "Registrar" no checklist.</p>
+                  </div>
+                )}
+                {!ativo && !usoGeral && !entregaNoPasso && (
                   <div className="sm:col-span-2">
                     <label htmlFor="ativo-alocacao" className="rotulo"><IconeDado rotulo="Entregar para (opcional)" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Entregar para (opcional)</label>
                     <select id="ativo-alocacao" value={custodianteId} onChange={(e) => setCustodianteId(e.target.value)} className="campo">

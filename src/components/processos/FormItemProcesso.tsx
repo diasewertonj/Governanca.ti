@@ -12,6 +12,7 @@ import { usePassoProcesso, type ResultadoLogin } from './usePassoProcesso.ts';
 import { licencaAtiva } from '../../utils/licencas.ts';
 import { ehKit, pecasDoPasso } from '../../utils/perifericos.ts';
 import { EscolhaEquipamento } from './EscolhaEquipamento.tsx';
+import { plural } from '../../utils/formatters.ts';
 
 const ROTULO_DESTINO: Record<DestinoRecurso, string> = {
   suspender: 'Suspender',
@@ -478,7 +479,7 @@ export const FormItemProcesso: React.FC<Props> = ({ item, ticket, onFechar, onLo
             <option value="">Escolha...</option>
             {licencasLivres.map((l) => (
               <option key={l.id} value={l.id}>
-                {l.nome} · {l.assentosTotais - l.assentosAlocados} assento(s) livre(s)
+                {l.nome} · {plural(l.assentosTotais - l.assentosAlocados, 'assento livre', 'assentos livres')}
               </option>
             ))}
           </select>

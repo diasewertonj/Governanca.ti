@@ -13,7 +13,7 @@ import { SELO_STATUS_PEDIDO, rotuloStatusPedido, cotacaoPronta, esperaPorMim, pr
 
 const emCotacao = (p: PedidoCompra) => p.status === 'em_cotacao' || p.status === 'aguardando';
 import { normalizar } from '../../utils/processos.ts';
-import { formatDate } from '../../utils/formatters.ts';
+import { formatDate, plural } from '../../utils/formatters.ts';
 import { Busca, CabecalhoTela, Vazio } from '../ui/Tela.tsx';
 import { ATALHOS_PASSADO, dentroDoPeriodo, usePeriodo } from '../ui/FiltroPeriodo.tsx';
 import { FormPedido, pedidoVazio } from './FormPedido.tsx';
@@ -141,7 +141,7 @@ export const PedidosCompraView: React.FC<{ abas?: React.ReactNode; abaInicial?: 
                       </button>
                     </span>
                     <span className="texto-aux block">
-                      <span className="num">{p.itens.length}</span> {p.itens.length === 1 ? 'item' : 'itens'} · <span className="num">{formatDate(p.criadoEm.slice(0, 10))}</span>
+                      {plural(p.itens.length, 'item', 'itens')} · <span className="num">{formatDate(p.criadoEm)}</span>
                       {p.necessarioEm && (
                         <>
                           {' '}

@@ -273,7 +273,7 @@ export const FormPedido: React.FC<{
                   </div>
                   <div>
                     <label htmlFor={id(`cval-${n}`)} className="texto-aux">Valor total</label>
-                    <CampoMoeda id={id(`cval-${n}`)} className="campo campo-sm" valor={c.valor} onMudar={(v) => mudarCot(c.id, { valor: v || 0 })} />
+                    <CampoMoeda id={id(`cval-${n}`)} className="campo campo-sm" placeholder="Ex.: 4.500,00" title="Em reais, com vírgula nos centavos (ex.: 4.500,00)" valor={c.valor} onMudar={(v) => mudarCot(c.id, { valor: v || 0 })} />
                   </div>
                   <div>
                     <label htmlFor={id(`cprazo-${n}`)} className="texto-aux">Prazo (dias)</label>

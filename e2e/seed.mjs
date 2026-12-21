@@ -1,4 +1,4 @@
-// Carga fictícia do teste E2E — SÓ no Supabase LOCAL.
+﻿// Carga fictícia do teste E2E — SÓ no Supabase LOCAL.
 // Senhas geradas na hora e gravadas só em e2e/.auth/usuarios.json (ignorado pelo git).
 import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -24,6 +24,9 @@ export const PESSOAS = [
   { chave: 'colaborador', id: 'e2e-colab', nome: 'Clara Colaboradora', email: 'colaborador@demo.e2e.test', role: 'colaborador', cargo: 'Vendedora', setor: 'dep-com', gestor: 'e2e-gestor' },
   { chave: 'externo', id: 'e2e-externo', nome: 'Eduardo Externo', email: 'externo@demo.e2e.test', role: 'colaborador', cargo: 'Consultor externo', setor: 'dep-com', externo: true },
   { chave: 'multi', id: 'e2e-multi', nome: 'Marta Multiempresa', email: 'multi@demo.e2e.test', role: 'ti_suporte', cargo: 'Analista de T.I.', setor: 'dep-ti' },
+  // Desligamento completo (spec 16): conta Microsoft 365 + licença + notebook com ela; tem login
+  // para assinar o recibo de devolução antes de perder o acesso.
+  { chave: 'desligada', id: 'e2e-off', nome: 'Olga Offboarding', email: 'olga@demo.e2e.test', role: 'colaborador', cargo: 'Analista comercial', setor: 'dep-com', gestor: 'e2e-gestor' },
 ];
 // Sem login ainda: usada para criar acesso, admitir/desligar
 const SEM_LOGIN = [
@@ -71,18 +74,32 @@ insert into public.fornecedores (id, nome, empresa_id) values
   ('forn-vivo', 'Telefônica Vivo', 'emp-0001');
 
 insert into public.ativos (id, tag, nome, categoria, marca, modelo, serial_number, status, localizacao_fisica, empresa_id) values
-  ('ast-nb-1', 'E2E-NB-001', 'Notebook Dell Latitude 5440', 'hardware', 'Dell', 'Latitude 5440', 'E2ESN0001', 'disponivel', 'Estoque T.I.', 'emp-0001'),
-  ('ast-nb-2', 'E2E-NB-002', 'Notebook Dell Latitude 5440', 'hardware', 'Dell', 'Latitude 5440', 'E2ESN0002', 'disponivel', 'Estoque T.I.', 'emp-0001'),
+  ('ast-nb-1', 'E2E-NB-001', 'Notebook Dell Latitude 5440', 'hardware', 'Dell', 'Latitude 5440', 'E2ESN0001', 'disponivel', 'Estoque de T.I.', 'emp-0001'),
+  ('ast-nb-2', 'E2E-NB-002', 'Notebook Dell Latitude 5440', 'hardware', 'Dell', 'Latitude 5440', 'E2ESN0002', 'disponivel', 'Estoque de T.I.', 'emp-0001'),
   ('ast-nb-3', 'E2E-NB-003', 'Notebook Dell Latitude 5440', 'hardware', 'Dell', 'Latitude 5440', 'E2ESN0003', 'em_uso', 'Comercial', 'emp-0001'),
-  ('ast-nb-5', 'E2E-NB-005', 'Notebook Dell Latitude 5440', 'hardware', 'Dell', 'Latitude 5440', 'E2ESN0005', 'disponivel', 'Estoque T.I.', 'emp-0001'),
-  ('ast-mon-1', 'E2E-MON-001', 'Monitor Dell 24', 'periferico', 'Dell', 'P2422H', 'E2ESN0101', 'disponivel', 'Estoque T.I.', 'emp-0001');
+  ('ast-nb-5', 'E2E-NB-005', 'Notebook Dell Latitude 5440', 'hardware', 'Dell', 'Latitude 5440', 'E2ESN0005', 'disponivel', 'Estoque de T.I.', 'emp-0001'),
+  ('ast-nb-6', 'E2E-NB-006', 'Notebook Dell Latitude 5440', 'hardware', 'Dell', 'Latitude 5440', 'E2ESN0006', 'disponivel', 'Estoque de T.I.', 'emp-0001'),
+  ('ast-nb-7', 'E2E-NB-007', 'Notebook Dell Latitude 5440', 'hardware', 'Dell', 'Latitude 5440', 'E2ESN0007', 'disponivel', 'Estoque de T.I.', 'emp-0001'),
+  ('ast-mon-1', 'E2E-MON-001', 'Monitor Dell 24', 'periferico', 'Dell', 'P2422H', 'E2ESN0101', 'disponivel', 'Estoque de T.I.', 'emp-0001');
 update public.ativos set custodiante_id = 'e2e-colab' where id = 'ast-nb-3';
+-- Olga (desligamento completo): notebook em uso com ela e conta Microsoft 365
+insert into public.ativos (id, tag, nome, categoria, marca, modelo, serial_number, status, localizacao_fisica, custodiante_id, empresa_id) values
+  ('ast-nb-olga', 'E2E-NB-OLGA', 'Notebook Lenovo ThinkPad E14', 'hardware', 'Lenovo', 'ThinkPad E14', 'E2ESNOLGA1', 'em_uso', 'Comercial', 'e2e-off', 'emp-0001');
+insert into public.historico_custodia (id, ativo_id, colaborador_id, colaborador_nome, data_entrega, empresa_id) values
+  ('hc-olga-nb', 'ast-nb-olga', 'e2e-off', 'Olga Offboarding', '2025-01-10', 'emp-0001');
+insert into public.colaborador_recursos (id, colaborador_id, tipo, nome, identificador, status, concedido_em, empresa_id) values
+  ('rec-olga-m365', 'e2e-off', 'conta', 'Microsoft 365', 'olga@demo.e2e.test', 'ativo', now(), 'emp-0001');
+-- Locais físicos do estoque (recebimento de compra escolhe onde o item fica)
+insert into public.locais (id, empresa_id, unidade_id, nome, ativo) values
+  ('loc-estoque-ti', 'emp-0001', 'uni-sp', 'Sala da T.I. — armário 1', true);
 
 insert into public.estoque_itens (id, nome, empresa_id) values
   ('est-mouse', 'Mouse USB', 'emp-0001'), ('est-teclado', 'Teclado USB', 'emp-0001');
 
 insert into public.licencas_software (id, nome, fornecedor, assentos_totais, valor_assento, data_renovacao, empresa_id) values
   ('lic-m365', 'Microsoft 365 Business Standard', 'Microsoft do Brasil', 10, 62.5, '2027-06-30', 'emp-0001');
+-- O assento da Olga (o gatilho registra a atribuição em licenca_atribuicoes)
+update public.licencas_software set colaboradores_ids = '["e2e-off"]'::jsonb where id = 'lic-m365';
 
 insert into public.linhas_telefonicas (id, numero, empresa_id) values ('lin-1', '(11) 90000-0001', 'emp-0001');
 

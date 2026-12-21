@@ -566,6 +566,9 @@ export const ComprasProvider: React.FC<{ children: React.ReactNode }> = ({ child
     if (!(isCompras || isAdmin) && !(eu && p.gestorId === eu && aprovadorId === eu)) return 'Só Compras, o administrador da T.I. ou o gestor de quem pediu registram a aprovação.';
     if (eu && eu === p.solicitanteId) return 'Quem pediu não pode registrar a aprovação do próprio pedido.';
     if (!['em_cotacao', 'aguardando'].includes(p.status)) return 'Este pedido não está aguardando aprovação.';
+    // Mesma regra de aprovar_pedido: devolvido para ajuste só é aprovado depois de quem cota salvar de novo
+    if (p.cotacaoReaberta)
+      return `O pedido foi devolvido para ajuste da cotação: ${p.tipoPedido === 'outros' ? 'Compras' : 'a T.I.'} precisa salvar a cotação de novo antes da aprovação.`;
     if (!aprovadorId) return 'Escolha quem aprovou.';
     if (aprovadorId === p.solicitanteId) return 'Quem pediu não pode aprovar o próprio pedido.';
     // Seção 16: recomendar uma opção é opcional (sem recomendação, Compras escolhe na compra)

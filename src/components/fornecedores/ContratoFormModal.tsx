@@ -285,7 +285,7 @@ export const ContratoFormModal: React.FC<ContratoFormModalProps> = ({ contrato: 
     if (!contrato) return;
     const qtdFaturas = faturas.filter((f) => f.contratoId === contrato.id).length;
     if (qtdFaturas > 0) {
-      setErro(`O contrato tem ${qtdFaturas} fatura(s) lançada(s) e não pode ser excluído. As faturas guardam o histórico de custo.`);
+      setErro(`O contrato tem ${qtdFaturas === 1 ? '1 fatura lançada' : `${qtdFaturas} faturas lançadas`} e não pode ser excluído. As faturas guardam o histórico de custo.`);
       return;
     }
     const ok = await confirmar({

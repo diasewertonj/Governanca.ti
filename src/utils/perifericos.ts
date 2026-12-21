@@ -4,36 +4,51 @@ import type { Asset } from '../types/index.ts';
 import { normalizar } from './processos.ts';
 
 /** Tipos de peça reconhecidos pelo nome do passo ou do ativo */
-const TIPOS: { chave: string; rotulo: string; padrao: RegExp }[] = [
-  { chave: 'teclado', rotulo: 'Teclado', padrao: /teclado|keyboard/ },
-  { chave: 'mouse', rotulo: 'Mouse', padrao: /mouse/ },
-  { chave: 'fone', rotulo: 'Fone de ouvido', padrao: /fone|headset|headphone|auricular/ },
-  { chave: 'monitor', rotulo: 'Monitor', padrao: /monitor/ },
-  { chave: 'webcam', rotulo: 'Webcam', padrao: /webcam|camera/ },
-  { chave: 'dock', rotulo: 'Dock', padrao: /dock|hub/ },
-  { chave: 'celular', rotulo: 'Celular', padrao: /celular|smartphone|iphone/ },
-  { chave: 'notebook', rotulo: 'Notebook', padrao: /notebook|laptop|ultrabook|macbook/ },
-  { chave: 'desktop', rotulo: 'Desktop', padrao: /desktop|computador de mesa|\bcpu\b/ },
+type CategoriaPeca = 'hardware' | 'periferico' | 'telefonia';
+const TIPOS: { chave: string; rotulo: string; padrao: RegExp; tipoCadastro: string; categoria: CategoriaPeca }[] = [
+  { chave: 'teclado', rotulo: 'Teclado', padrao: /teclado|keyboard/, tipoCadastro: 'Teclado', categoria: 'periferico' },
+  { chave: 'mouse', rotulo: 'Mouse', padrao: /mouse/, tipoCadastro: 'Mouse', categoria: 'periferico' },
+  { chave: 'fone', rotulo: 'Fone de ouvido', padrao: /fone|headset|headphone|auricular/, tipoCadastro: 'Fone de ouvido', categoria: 'periferico' },
+  { chave: 'monitor', rotulo: 'Monitor', padrao: /monitor/, tipoCadastro: 'Monitor', categoria: 'periferico' },
+  { chave: 'webcam', rotulo: 'Webcam', padrao: /webcam|camera/, tipoCadastro: 'Webcam', categoria: 'periferico' },
+  { chave: 'dock', rotulo: 'Dock', padrao: /dock|hub/, tipoCadastro: 'Dock station', categoria: 'periferico' },
+  { chave: 'celular', rotulo: 'Celular', padrao: /celular|smartphone|iphone/, tipoCadastro: 'Smartphone', categoria: 'telefonia' },
+  { chave: 'notebook', rotulo: 'Notebook', padrao: /notebook|laptop|ultrabook|macbook/, tipoCadastro: 'Notebook', categoria: 'hardware' },
+  { chave: 'desktop', rotulo: 'Desktop', padrao: /desktop|computador de mesa|\bcpu\b/, tipoCadastro: 'Desktop', categoria: 'hardware' },
 ];
 
 export interface PecaDoPasso {
   rotulo: string;
   /** Reconhece o ativo certo pelo nome/modelo; sem padrão, vale qualquer ativo */
   padrao?: RegExp;
+  /** Tipo e categoria para o cadastro rápido a partir do passo ("Notebook" / hardware) */
+  tipoCadastro?: string;
+  categoria?: CategoriaPeca;
+  /** Nome curto do tipo, em minúsculas, para avisos ("notebook", "fone de ouvido") */
+  nomeTipo?: string;
 }
 
 /** "Kit teclado e mouse" → [Teclado, Mouse]; "Mouse" → [Mouse]; "Notebook" → [Notebook] */
 export function pecasDoPasso(titulo: string): PecaDoPasso[] {
   const n = normalizar(titulo);
   const achados = TIPOS.filter((t) => t.padrao.test(n));
-  if (/\bkit\b/.test(n) && achados.length >= 2) return achados.map((t) => ({ rotulo: t.rotulo, padrao: t.padrao }));
-  if (achados.length) return [{ rotulo: titulo, padrao: achados[0].padrao }];
+  const comoPeca = (t: (typeof TIPOS)[number], rotulo: string): PecaDoPasso => ({
+    rotulo,
+    padrao: t.padrao,
+    tipoCadastro: t.tipoCadastro,
+    categoria: t.categoria,
+    nomeTipo: t.rotulo.toLowerCase(),
+  });
+  if (/\bkit\b/.test(n) && achados.length >= 2) return achados.map((t) => comoPeca(t, t.rotulo));
+  if (achados.length) return [comoPeca(achados[0], titulo)];
   return [{ rotulo: titulo }];
 }
 
 export const ehKit = (titulo: string) => pecasDoPasso(titulo).length > 1;
 
-const textoDoAtivo = (a: Pick<Asset, 'nome' | 'modelo' | 'categoria'>) => normalizar(`${a.nome} ${a.modelo || ''} ${a.categoria}`);
+// O tipo escolhido no cadastro (customFields.tipoEquipamento) também conta: "Dell Latitude 5440" é notebook
+const textoDoAtivo = (a: Pick<Asset, 'nome' | 'modelo' | 'categoria'> & { customFields?: Record<string, string> }) =>
+  normalizar(`${a.nome} ${a.modelo || ''} ${a.categoria} ${a.customFields?.tipoEquipamento || ''}`);
 
 /** Ativos livres separados em "do tipo certo" e "outros", cada grupo em ordem de tag */
 export function ativosParaPeca<T extends Pick<Asset, 'id' | 'tag' | 'nome' | 'modelo' | 'categoria' | 'status' | 'custodianteId' | 'usoGeral'>>(
