@@ -154,7 +154,7 @@ test('admissão: RH pede, suporte executa o checklist, colaborador assina e o ad
   // Colaborador não tem Admissões e desligamentos nem Pedidos da T.I. no menu
   await expect(menu(colab).getByRole('button', { name: /^Admissões e desligamentos/ })).toHaveCount(0);
   await menu(colab).getByRole('button', { name: /^Meu perfil/ }).click();
-  await expect(colab.getByText(/termo\(s\) para ler e assinar/)).toBeVisible();
+  await expect(colab.getByText(/Você tem \d+ termos? para ler e assinar/)).toBeVisible();
   // O notebook entregue aparece para ela
   await expect(colab.getByText('E2E-NB-005').first()).toBeVisible();
   await colab.getByRole('button', { name: 'Ler e assinar' }).click();

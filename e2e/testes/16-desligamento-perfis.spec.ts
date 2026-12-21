@@ -164,7 +164,7 @@ test('desligamento: RH pede, T.I. segue a ordem segura com agendamento, Olga ass
   const pOlga = await ctxOlga.newPage();
   await entrar(pOlga, 'desligada');
   await menu(pOlga).getByRole('button', { name: /^Meu perfil/ }).click();
-  await expect(pOlga.getByText(/termo\(s\) para ler e assinar/)).toBeVisible();
+  await expect(pOlga.getByText(/Você tem \d+ termos? para ler e assinar/)).toBeVisible();
   await pOlga.getByRole('button', { name: 'Ler e assinar' }).click();
   await pOlga.getByRole('button', { name: 'Li e concordo' }).click();
   await pOlga.getByRole('alertdialog').getByRole('button').last().click();
