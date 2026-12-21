@@ -26,13 +26,10 @@ export type Vista =
   | 'my_assets'
   | 'my_tickets'
   | 'pedidos_compra'
-  // 09/12: Imobilizado (no lugar do Inventário físico), equipamentos de T.I. para a contabilidade e relatório contábil
-  | 'imobilizado'
-  // Valor do inventário (ValorInventarioView): item do grupo Inventário, para
-  // quem já via Imobilizado e o relatório contábil
-  | 'imobilizado-inventario'
-  | 'contabil_ti'
-  | 'relatorio_contabil'
+  // Lote 3 (item 1): Imobilizado, equipamentos de T.I. para a contabilidade, valor do
+  // inventário e relatório contábil numa tela só, em 3 abas (Inventário / Valor contábil /
+  // Relatório para contabilidade). Os nomes antigos caem na aba correspondente (VISTA_ANTIGA).
+  | 'patrimonio-contabil'
   // Custos da T.I. em 2 itens: Visão financeira (Saúde financeira + Planejamento + gastos) e Relatórios
   | 'visao-financeira'
   | 'relatorios'
@@ -69,10 +66,7 @@ export const TITULO_VISTA: Record<Vista, string> = {
   my_assets: 'Meu perfil',
   my_tickets: 'Meus chamados',
   pedidos_compra: 'Pedidos de compra',
-  imobilizado: 'Imobilizado',
-  'imobilizado-inventario': 'Imobilizado e inventário',
-  contabil_ti: 'Equipamentos de T.I.',
-  relatorio_contabil: 'Relatório contábil',
+  'patrimonio-contabil': 'Patrimônio e contábil',
   'visao-financeira': 'Visão financeira',
   relatorios: 'Relatórios',
   custos_area: 'Custos do meu setor',
@@ -162,12 +156,12 @@ export function menuDoPapel(papel: UserRole, opcoes: OpcoesMenu = {}): GrupoMenu
 }
 
 /**
- * 09/12: Inventário de quem cuida do patrimônio fora da T.I. (Compras e o dono da conta):
- * equipamentos de T.I. só para consulta contábil, Imobilizado e relatório contábil
+ * Lote 3 (item 1): quem cuida do patrimônio fora da T.I. (Compras e o dono da conta)
+ * abre uma tela só, Patrimônio e contábil, com os recortes em abas.
  */
 const INVENTARIO_CONTABIL: GrupoMenu = {
   titulo: 'Inventário',
-  itens: [item('contabil_ti', 'ativos'), item('imobilizado', 'imobilizado'), item('imobilizado-inventario', 'imobilizado'), item('relatorio_contabil', 'contabil')],
+  itens: [item('patrimonio-contabil', 'contabil')],
 };
 
 function menuDoPerfil(papel: UserRole, opcoes: OpcoesMenu): GrupoMenu[] {
@@ -232,7 +226,7 @@ function menuDoPerfil(papel: UserRole, opcoes: OpcoesMenu): GrupoMenu[] {
         item('assets', 'ativos'),
         item('softwares', 'softwares'),
         item('linhas', 'linhas'),
-        ...(opcoes.adminConta ? [item('imobilizado', 'imobilizado'), item('imobilizado-inventario', 'imobilizado'), item('relatorio_contabil', 'contabil')] : []),
+        ...(opcoes.adminConta ? [item('patrimonio-contabil', 'contabil')] : []),
       ],
     },
     {
@@ -280,9 +274,39 @@ export const VISTA_ANTIGA: Record<string, string> = {
   projecao: 'visao-financeira#projecao',
   recebimentos: 'financeiro',
   despesas: 'relatorios#despesas',
-  patrimonio: 'imobilizado-inventario',
+  patrimonio: 'patrimonio-contabil#valor-contabil',
   terms: 'collaborators',
+  // Lote 3 (item 1): as telas do patrimônio viraram abas de Patrimônio e contábil
+  imobilizado: 'patrimonio-contabil#inventario',
+  conferencia: 'patrimonio-contabil#inventario',
+  contabil_ti: 'patrimonio-contabil#inventario',
+  'imobilizado-inventario': 'patrimonio-contabil#valor-contabil',
+  relatorio_contabil: 'patrimonio-contabil#relatorio-contabilidade',
 };
+
+/** Abas de Patrimônio e contábil (Lote 3, item 1) */
+export type AbaPatrimonio = 'inventario' | 'valor-contabil' | 'relatorio-contabilidade';
+export const ABAS_PATRIMONIO: AbaPatrimonio[] = ['inventario', 'valor-contabil', 'relatorio-contabilidade'];
+
+/**
+ * Recortes de Patrimônio e contábil que cada perfil vê — exatamente quem via cada
+ * tela antiga: Compras via as quatro; o dono da conta com outro papel (colaborador/RH)
+ * também; a T.I. dona da conta via Imobilizado, valor do inventário e relatório
+ * contábil, mas não a lista contábil de equipamentos de T.I. (contabil_ti).
+ */
+export function recortesPatrimonio(papel: UserRole, opcoes: OpcoesMenu = {}) {
+  const base = papel === 'compras' || !!opcoes.adminConta;
+  return {
+    /** ImobilizadoView: móveis, máquinas e equipamentos que não são de T.I. */
+    imobilizado: base,
+    /** ContabilTiView: equipamentos de T.I. só para consulta contábil */
+    equipamentosTi: papel === 'compras' || (!!opcoes.adminConta && papel !== 'ti_admin' && papel !== 'ti_suporte'),
+    /** ValorInventarioView: valor investido, adquiridos e baixados no ano */
+    valorInventario: base,
+    /** RelatorioContabilView: relatório do período para a contabilidade */
+    relatorio: base,
+  };
+}
 
 /** Pedido de navegação já traduzido dos nomes antigos ("orcamento" → "visao-financeira#planejamento") */
 export const normalizarPedido = (pedido: string): string => VISTA_ANTIGA[pedido.split('#')[0]] || pedido;

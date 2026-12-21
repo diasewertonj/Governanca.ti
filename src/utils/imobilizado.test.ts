@@ -99,34 +99,34 @@ describe('Relatório contábil', () => {
   });
 });
 
-describe('Menu do Imobilizado e da contabilidade', () => {
+describe('Menu do Imobilizado e da contabilidade (Lote 3: Patrimônio e contábil)', () => {
   const rotulos = (...a: Parameters<typeof menuDoPapel>) => menuDoPapel(...a).flatMap((g) => g.itens.map((i) => i.vista));
 
-  it('Compras vê Equipamentos de T.I. (contábil), Imobilizado e Relatório contábil', () => {
-    expect(rotulos('compras')).toEqual(expect.arrayContaining(['contabil_ti', 'imobilizado', 'relatorio_contabil']));
+  it('Compras vê um item só: Patrimônio e contábil', () => {
+    expect(rotulos('compras')).toContain('patrimonio-contabil');
+    for (const v of ['contabil_ti', 'imobilizado', 'imobilizado-inventario', 'relatorio_contabil']) expect(rotulos('compras')).not.toContain(v);
   });
 
-  it('T.I. sem ser dono: Equipamentos, Softwares e Linhas, sem Imobilizado nem Inventário físico', () => {
+  it('T.I. sem ser dono: Equipamentos, Softwares e Linhas, sem Patrimônio e contábil', () => {
     for (const p of ['ti_admin', 'ti_suporte'] as const) {
       const v = vistasDoPapel(p);
       expect(v).toEqual(expect.arrayContaining(['assets', 'softwares', 'linhas']));
-      expect(v).not.toContain('imobilizado');
-      expect(v).not.toContain('relatorio_contabil');
+      expect(v).not.toContain('patrimonio-contabil');
       expect(v).not.toContain('conferencia');
     }
   });
 
-  it('o dono da conta vê tudo; RH e colaborador sem ser dono não mudam', () => {
-    expect(vistasDoPapel('ti_admin', { adminConta: true })).toEqual(expect.arrayContaining(['assets', 'imobilizado', 'relatorio_contabil']));
-    expect(vistasDoPapel('rh')).not.toContain('imobilizado');
-    expect(vistasDoPapel('colaborador')).not.toContain('imobilizado');
-    expect(vistasDoPapel('rh', { adminConta: true })).toContain('imobilizado');
+  it('o dono da conta vê Patrimônio e contábil; RH e colaborador sem ser dono não mudam', () => {
+    expect(vistasDoPapel('ti_admin', { adminConta: true })).toEqual(expect.arrayContaining(['assets', 'patrimonio-contabil']));
+    expect(vistasDoPapel('rh')).not.toContain('patrimonio-contabil');
+    expect(vistasDoPapel('colaborador')).not.toContain('patrimonio-contabil');
+    expect(vistasDoPapel('rh', { adminConta: true })).toContain('patrimonio-contabil');
   });
 
   it('navegação direta sem permissão volta ao Início', () => {
-    expect(vistaPermitida('ti_suporte', 'imobilizado')).not.toBe('imobilizado');
-    expect(vistaPermitida('colaborador', 'contabil_ti')).not.toBe('contabil_ti');
-    expect(vistaPermitida('compras', 'imobilizado')).toBe('imobilizado');
+    expect(vistaPermitida('ti_suporte', 'patrimonio-contabil')).not.toBe('patrimonio-contabil');
+    expect(vistaPermitida('colaborador', 'patrimonio-contabil')).not.toBe('patrimonio-contabil');
+    expect(vistaPermitida('compras', 'patrimonio-contabil')).toBe('patrimonio-contabil');
   });
 });
 
