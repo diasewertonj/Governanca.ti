@@ -9,7 +9,7 @@
 import { execFileSync } from 'node:child_process';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { ambiente, clienteDe, entrar, menu, usuarios } from '../apoio/comum';
+import { ambiente, clienteDe, entrar, fecharBoasVindas, menu, usuarios } from '../apoio/comum';
 import { exigirLocal } from '../apoio/local.mjs';
 
 const amb = ambiente as unknown as { apiUrl: string; anonKey: string; serviceKey: string; container: string };
@@ -59,6 +59,8 @@ async function trocarNaTela(page: Page, nome: string) {
   await page.getByRole('button', { name: 'Trocar de empresa' }).click();
   await page.getByRole('menuitemradio', { name: new RegExp(nome) }).click();
   await expect(page.getByRole('button', { name: 'Trocar de empresa' })).toHaveAttribute('title', `Empresa: ${nome}`, { timeout: 20_000 });
+  // 1º acesso do administrador a uma empresa nova: janela de boas-vindas
+  await fecharBoasVindas(page, 4_000);
 }
 const empresasDe = async (c: SupabaseClient) => ((await c.rpc('minhas_empresas')).data as { id: string }[] | null ?? []).map((e) => e.id).sort();
 /** Empresas (distintas) dos registros que o login lê agora na tabela. */
