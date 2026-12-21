@@ -1,6 +1,6 @@
 // Admissão pedida pelo RH e entrega de equipamento pela ficha da pessoa.
 import { expect, test } from '@playwright/test';
-import { clienteDe, entrar, menu } from '../apoio/comum';
+import { clienteDe, entrar, escolherData, menu } from '../apoio/comum';
 
 test('admissão: o RH pede (setor escolhido de propósito) e a T.I. recebe o processo', async ({ page, browser }) => {
   const nome = `Bruna Admissao ${Date.now()}`;
@@ -13,7 +13,7 @@ test('admissão: o RH pede (setor escolhido de propósito) e a T.I. recebe o pro
   const setor = page.getByLabel('Setor *');
   await expect(setor, 'o setor não pode vir escolhido sozinho').toHaveValue('');
   await setor.selectOption({ label: 'Comercial' });
-  await page.getByLabel(/Data de início prevista/).fill('2027-01-04');
+  await escolherData(page, page.locator('#rh-campo-11'), '2027-01-04');
   await page.getByRole('button', { name: 'Enviar pedido de admissão' }).click();
 
   const sup = await browser.newContext();

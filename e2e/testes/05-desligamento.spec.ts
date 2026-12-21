@@ -1,6 +1,6 @@
 // Desligamento: devolução do equipamento e corte de acesso (o login deixa de entrar).
 import { expect, test } from '@playwright/test';
-import { clienteDe, criarAcessoPelaFicha, entrar, menu, usuarios } from '../apoio/comum';
+import { clienteDe, criarAcessoPelaFicha, entrar, escolherData, menu, usuarios } from '../apoio/comum';
 import { abrirProcessoDe, escolherOpcao, passo } from '../apoio/processo';
 
 test('desligamento: devolução do equipamento e o login deixa de entrar', async ({ page, browser }) => {
@@ -30,7 +30,7 @@ test('desligamento: devolução do equipamento e o login deixa de entrar', async
   await menu(rhPage).getByRole('button', { name: /^Admissões e desligamentos/ }).click();
   await rhPage.getByRole('button', { name: 'Novo desligamento' }).click();
   await escolherOpcao(rhPage.getByLabel(/^Quem sai$/), /Diego/);
-  await rhPage.getByLabel(/Data do Último Dia/).fill('2026-12-30');
+  await escolherData(rhPage, rhPage.locator('#rh-campo-2'), '2026-12-30');
   await rhPage.getByRole('button', { name: 'Enviar pedido de desligamento' }).click();
   // Depois de enviar, abre a ficha do pedido para o RH acompanhar
   await expect(rhPage.getByText(/Offboarding & Desligamento: Diego/)).toBeVisible({ timeout: 15_000 });
