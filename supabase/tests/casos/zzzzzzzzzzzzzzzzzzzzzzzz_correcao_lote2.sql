@@ -6,6 +6,11 @@
 -- Correção do repasse do Lote 2: criar material com retorno (insert ...
 -- returning id, como o front faz) não pode ser barrado pela policy de
 -- leitura; histórico de troca de perfil grava um evento só.
+insert into public.materiais_apoio (id, empresa_id, titulo, categoria, autor_id, publicado, audiencia, conteudo) values
+  ('mat-corr-colab', 'emp-0001', 'Correção Lote 2 colab', 'Sistemas', '00000000-0000-0000-0000-000000000002', false, 'empresa', '{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"x"}]}]}'::jsonb),
+  ('mat-corr-ti', 'emp-0001', 'Correção Lote 2 T.I.', 'Procedimentos', '00000000-0000-0000-0000-000000000001', true, 'ti', '{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"x"}]}]}'::jsonb),
+  ('mat-corr-rh', 'emp-0001', 'Correção Lote 2 RH', 'Procedimentos', '00000000-0000-0000-0000-000000000005', true, 'empresa', '{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"x"}]}]}'::jsonb);
+
 select harness.rodar('correcao-lote2', 'C1 T.I. cria rascunho só T.I. com retorno', 'ok', :'admin', 'authenticated',
   $q$do $x$ declare v_id text; begin
     insert into public.materiais_apoio (empresa_id, titulo, categoria, autor_id, publicado, audiencia, conteudo)
