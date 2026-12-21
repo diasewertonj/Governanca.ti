@@ -470,9 +470,9 @@ test('licenças e contratos: assentos, limite, renovação, faturas previstas e 
   expect((await banco.from('licencas_software').select('assentos_totais, valor_mensal, colaboradores_ids').eq('id', licId).single()).data).toEqual({
     assentos_totais: 5, valor_mensal: 250, colaboradores_ids: ['e2e-colab', 'e2e-gestor'],
   });
-  // Registro (não falha): as faturas previstas já geradas acompanham o novo valor?
-  const depoisAjuste = (await faturasDe('licenca_id', licId)).map((f) => `${f.competencia}=${f.valor}`).join(', ');
-  console.log(`[registro] faturas previstas após ajuste para R$ 250: ${depoisAjuste}`);
+  // As previstas de meses futuros acompanham o valor novo; a do mês atual fica (migration 20270133000000)
+  const valorLic = (c: string) => (c === inicioMes(0) ? 150 : 250);
+  expect((await faturasDe('licenca_id', licId)).map((f) => [f.competencia, f.valor]), 'previstas depois do ajuste').toEqual(comps.map((c) => [c, valorLic(c)]));
   await sup.page.reload();
   await menu(sup.page).getByRole('button', { name: 'Softwares e licenças', exact: true }).click();
   await sup.page.locator('#inventario-busca').fill(licNome);
@@ -524,7 +524,7 @@ test('licenças e contratos: assentos, limite, renovação, faturas previstas e 
   const depois = await totalGestor();
   // A tela é do ano: só as competências deste ano entram (em dezembro, a de janeiro fica para o ano que vem)
   const doAno = (l: string[]) => l.filter((c) => c.startsWith(`${ANO}-`));
-  const esperado = soma([antes.total, ...doAno(comps).map(() => 150), ...doAno(comps).map(() => 800)]);
+  const esperado = soma([antes.total, ...doAno(comps).map(valorLic), ...doAno(comps).map(() => 800)]);
   expect(depois.total, `gasto do Comercial = antes + ${doAno(comps).length} × (150 + 800)`).toBe(esperado);
   for (const p of ['colaborador', 'compras'] as Perfil[]) {
     const { data } = await (await clienteDe(p)).rpc('custos_area_gestor', { p_ano: ANO });
@@ -552,7 +552,7 @@ test('licenças e contratos: assentos, limite, renovação, faturas previstas e 
 
   // Tela do gestor: "Gasto" é a soma do setor (realizado + a pagar), igual à conta do banco
   const final = await totalGestor();
-  const esperadoFinal = soma([antes.total, ...doAno(comps).map(() => 150), 800, ...doAno(competenciasPrevistas(DIA, inicioMes(1))).map(() => 900)]);
+  const esperadoFinal = soma([antes.total, ...doAno(comps).map(valorLic), 800, ...doAno(competenciasPrevistas(DIA, inicioMes(1))).map(() => 900)]);
   expect(final.total, 'gasto depois da renovação').toBe(esperadoFinal);
   const g = await sessao(browser, 'gestor');
   await menu(g.page).getByRole('button', { name: 'Custos do meu setor', exact: true }).click();
@@ -563,14 +563,11 @@ test('licenças e contratos: assentos, limite, renovação, faturas previstas e 
   await g.ctx.close();
 });
 
-// BUG (21/12, achado por este teste — fixme até corrigir no app, sem mexer aqui). Gravidade ALTA (cálculo):
-// as faturas previstas (automáticas, a pagar) já geradas NÃO acompanham o ajuste de assentos/valor da
-// licença. Depois de "Ajustar total de assentos" de 3 × R$ 50 (R$ 150) para 5 × R$ 50 (R$ 250), a fatura
-// prevista do mês que vem continua R$ 150 e gerar_faturas_previstas() não corrige (já existe a do mês).
-// Custos da T.I., Visão financeira e "Custos do meu setor" ficam R$ 100/mês abaixo do custo real.
-// Reproduzir: cadastrar licença própria mensal (3 assentos, R$ 150) → a T.I. entra (gera as previstas)
-// → administrador ajusta para 5 assentos e R$ 250 → abrir as faturas da licença: a do mês seguinte segue R$ 150.
-test.fixme('licença: fatura prevista futura acompanha o ajuste de assentos e valor', async () => {
+// Achado do E2E (21/12, gravidade ALTA — cálculo), CORRIGIDO na migration 20270133000000: as faturas previstas
+// (automáticas, a pagar) de meses futuros não acompanhavam o ajuste de assentos/valor da licença: depois de
+// 3 × R$ 50 (R$ 150) → 5 × R$ 50 (R$ 250), a do mês seguinte seguia R$ 150 e os custos ficavam R$ 100/mês abaixo.
+// Este teste garante a correção: a do mês seguinte passa a R$ 250.
+test('licença: fatura prevista futura acompanha o ajuste de assentos e valor', async () => {
   const banco = await clienteDe('admin');
   const id = `lic-ajuste-${marca}`;
   await banco.from('licencas_software').insert({
