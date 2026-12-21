@@ -7,8 +7,8 @@
 -- returning id, como o front faz) não pode ser barrado pela policy de
 -- leitura; histórico de troca de perfil grava um evento só.
 insert into public.materiais_apoio (id, empresa_id, titulo, categoria, autor_id, publicado, audiencia, conteudo) values
-  ('mat-corr-colab', 'emp-0001', 'Correção Lote 2 colab', 'Sistemas', '00000000-0000-0000-0000-000000000002', false, 'empresa', '{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"x"}]}]}'::jsonb),
-  ('mat-corr-ti', 'emp-0001', 'Correção Lote 2 T.I.', 'Procedimentos', '00000000-0000-0000-0000-000000000001', true, 'ti', '{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"x"}]}]}'::jsonb),
+  ('mat-corr-colab', 'emp-0001', 'Correção Lote 2 semeado colab', 'Sistemas', '00000000-0000-0000-0000-000000000002', false, 'empresa', '{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"x"}]}]}'::jsonb),
+  ('mat-corr-ti', 'emp-0001', 'Correção Lote 2 semeado T.I.', 'Procedimentos', '00000000-0000-0000-0000-000000000001', true, 'ti', '{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"x"}]}]}'::jsonb),
   ('mat-corr-rh', 'emp-0001', 'Correção Lote 2 RH', 'Procedimentos', '00000000-0000-0000-0000-000000000005', true, 'empresa', '{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"x"}]}]}'::jsonb);
 
 select harness.rodar('correcao-lote2', 'C1 T.I. cria rascunho só T.I. com retorno', 'ok', :'admin', 'authenticated',
@@ -35,7 +35,7 @@ select harness.rodar('correcao-lote2', 'C3 colaborador cria rascunho com retorno
   end $x$$q$);
 select harness.rodar('correcao-lote2', 'C4 RH não vê rascunho alheio nem só T.I. criado agora', 'ok', :'rh', 'authenticated',
   $q$do $x$ begin
-    perform harness.espera($s$select 1 from public.materiais_apoio where titulo in ('Correção Lote 2 colab', 'Correção Lote 2 T.I.')$s$, 0);
+    perform harness.espera($s$select 1 from public.materiais_apoio where titulo in ('Correção Lote 2 semeado colab', 'Correção Lote 2 semeado T.I.')$s$, 0);
     perform harness.espera($s$select 1 from public.materiais_apoio where titulo = 'Correção Lote 2 RH'$s$, 1);
   end $x$$q$);
 select harness.rodar('correcao-lote2', 'C5 T.I. da empresa 2 não cria na empresa 1', 'bloqueado', :'admin2', 'authenticated',
