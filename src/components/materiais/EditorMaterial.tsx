@@ -443,7 +443,7 @@ export const EditorMaterial: React.FC<Props> = ({ inicial, onVoltar, onSalvo }) 
       )}
 
       <div className="flex min-h-0 flex-1 gap-4 p-5">
-        <main ref={mainRef} className="min-w-0 flex-1 overflow-auto rounded-lg border border-slate-200 bg-white p-8">
+        <main ref={mainRef} className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto rounded-lg border border-slate-200 bg-white p-8">
           <input value={titulo} onChange={(e) => setTitulo(e.target.value)} placeholder="Título do material" aria-label="Título do material" className="w-full border-0 text-3xl font-bold text-slate-900 outline-none" />
           <div className={`mb-4 text-right text-xs ${tituloLongo ? 'font-semibold text-red-600' : 'text-slate-400'}`}>
             {titulo.trim().length}/{LIMITE_TITULO_MATERIAL}
@@ -452,7 +452,7 @@ export const EditorMaterial: React.FC<Props> = ({ inicial, onVoltar, onSalvo }) 
           <EditorContent editor={editor} />
         </main>
 
-        <aside className="w-72 shrink-0 space-y-4 overflow-auto rounded-lg border border-slate-200 bg-white p-4">
+        <aside className="w-72 shrink-0 space-y-4 overflow-x-hidden overflow-y-auto rounded-lg border border-slate-200 bg-white p-4">
           <div>
             <label htmlFor="mat-audiencia" className="mb-1 block text-xs uppercase tracking-wide text-slate-500">Quem pode ver ao publicar</label>
             <select id="mat-audiencia" value={audiencia} onChange={(e) => setAudiencia(e.target.value as AudienciaMaterial)} className="w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm">
