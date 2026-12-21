@@ -254,7 +254,9 @@ test.describe.serial('chamado: colaboradora abre, suporte atende, conversa, solu
       .toEqual(['em_andamento', 1, null, 'e2e-suporte']);
     const { data: msgReabre } = await (await admin()).from('chamado_mensagens').select('texto').eq('chamado_id', id).like('texto', 'Reaberto:%');
     expect(msgReabre, 'o motivo da reabertura entra na conversa').toHaveLength(1);
-    await expect(ficha.getByText(/Solução anterior/)).toBeVisible();
+    const fichaReaberta = await abrirChamado(p, 'colaborador', codigo, titulo);
+    await expect(fichaReaberta.getByText(/^Reaberto: Voltou a cair/).first(), 'o motivo aparece na conversa').toBeVisible();
+    // A "Solução anterior (chamado reaberto)" NÃO aparece: ver o teste fixme no fim do arquivo
     // Reaberto: a colaboradora não cancela (só "aberto" sem técnico) nem resolve
     expect((await bancoColab.rpc('cancelar_chamado', { p_chamado: id, p_motivo: 'engano' })).error).not.toBeNull();
     expect((await bancoColab.rpc('resolver_chamado', { p_chamado: id, p_causa: 'rede', p_solucao: 'Resolvi eu mesma aqui', p_tipo: 'definitiva' })).error?.message ?? '').toMatch(
@@ -476,4 +478,25 @@ test.describe('banco: o que quem abre o chamado não pode forjar', () => {
       expect(data, 'nome e papel do autor vêm do login, não do que o navegador manda').toEqual({ autor_nome: 'Clara Colaboradora', autor_papel: 'colaborador' });
     }
   });
+});
+
+// BUG (21/12, achado por este teste — fixme até corrigir no app):
+// a ficha tem o bloco "Solução anterior (chamado reaberto)" (BlocoResolucao com anterior=true, que
+// aparece quando reaberturas > 0 e há resolução), mas reabrir_chamado() apaga resolucao_causa/solucao/
+// tipo/resolvido_por no banco — então, reaberto, ninguém (T.I. nem quem abriu) vê mais a solução que
+// falhou; só sobra o evento no Histórico. A T.I. perde o que já foi tentado.
+// Reproduzir: T.I. registra a solução → quem abriu clica "Reabrir" com o motivo → abrir o chamado:
+// não há o bloco "Solução anterior".
+test.fixme('reaberto: a ficha mostra a solução anterior', async ({ browser }) => {
+  const id = `tkt-reab-${marca}`;
+  const titulo = `Mouse falhando ${marca}`;
+  psql(`insert into public.chamados (id, codigo, titulo, descricao, tipo, categoria, prioridade, status, solicitante_id, solicitante_nome, solicitante_email, solicitante_cargo, solicitante_setor_nome, tecnico_responsavel_id, tecnico_responsavel_nome, empresa_id)
+        values ('${id}', 'REAB-${marca}', '${titulo}', 'Clique duplo sozinho.', 'suporte', 'Periféricos / Telas / Cabos', 'baixa', 'em_andamento', 'e2e-colab', 'Clara Colaboradora', 'colaborador@demo.e2e.test', 'Vendedora', 'Comercial', 'e2e-suporte', 'Sergio Suporte', 'emp-0001')`);
+  expect((await (await clienteDe('suporte')).rpc('resolver_chamado', { p_chamado: id, p_causa: 'hardware', p_solucao: 'Troquei o mouse por um novo', p_tipo: 'definitiva' })).error).toBeNull();
+  expect((await (await clienteDe('colaborador')).rpc('reabrir_chamado', { p_chamado: id, p_motivo: 'O novo também falha' })).error).toBeNull();
+  const sup = await sessao(browser, 'suporte');
+  const ficha = await abrirChamado(sup.page, 'suporte', `REAB-${marca}`, titulo);
+  await expect(ficha.getByText(/Solução anterior/)).toBeVisible();
+  await expect(ficha.getByText('Troquei o mouse por um novo')).toBeVisible();
+  await sup.ctx.close();
 });
