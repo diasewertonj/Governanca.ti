@@ -285,7 +285,7 @@ test.describe.serial('chamado: colaboradora abre, suporte atende, conversa, solu
     const sup = await sessao(browser, 'suporte');
     const ficha = await abrirChamado(sup.page, 'suporte', codigo, titulo);
     await ficha.getByRole('button', { name: new RegExp(tag) }).first().click();
-    await sup.page.getByRole('tab', { name: 'Atendimento' }).click();
+    await sup.page.getByRole('tab', { name: 'Atendimento', exact: true }).click();
     const painel = sup.page.getByRole('tabpanel', { name: 'Atendimento' });
     await expect(painel.getByRole('button', { name: `Abrir o chamado ${codigo}` })).toBeVisible();
     await expect(painel.getByText(titulo)).toBeVisible();
