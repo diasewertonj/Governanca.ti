@@ -29,7 +29,6 @@ import {
   Truck,
   CheckCircle2,
   ExternalLink,
-  KeyRound,
   Plus,
   Send,
 } from 'lucide-react';
@@ -680,7 +679,9 @@ export const RhProcessesView: React.FC = () => {
 
       {/* MÓDULO 2: SOLICITAÇÃO DE ONBOARDING */}
       {activeTab === 'onboarding' && (
-        <form onSubmit={handleOnboardingSubmit} className="space-y-6">
+        /* Lote 3 (4a): duas colunas em largura de leitura (max-w-4xl, como a janela m) —
+           fora da página cheia, onde cada campo passava de 700px e o olho viajava longe */
+        <form onSubmit={handleOnboardingSubmit} className="max-w-4xl space-y-6">
           <div className="cartao p-6 space-y-4">
             <div className="border-b border-slate-100 pb-3">
               <h3 className="secao-titulo flex items-center gap-2">
@@ -901,10 +902,9 @@ export const RhProcessesView: React.FC = () => {
             {/* Demais licenças com assento livre (as das contas acima não se repetem) */}
             <div>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <label className="rotulo flex items-center gap-2">
-                  <KeyRound className="ico text-slate-600" aria-hidden="true" />
-                  Outras licenças disponíveis
-                </label>
+                {/* Lote 3 (item 7): era o único rótulo de campo com ícone do formulário;
+                    conformidade = nenhum da fileira, como os demais rótulos da admissão */}
+                <label className="rotulo">Outras licenças disponíveis</label>
                 {sugereTI && (
                   <button type="button" onClick={() => setNovaLicenca(true)} className="btn btn-sm btn-secundario">
                     <Plus aria-hidden="true" /> Nova licença

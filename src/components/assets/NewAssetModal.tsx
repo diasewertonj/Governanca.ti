@@ -708,7 +708,9 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
     return true;
   };
   const painel = (id: AbaAtivo) => (aba === id ? 'space-y-3' : 'hidden');
-  const grade = 'grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4';
+  /* Lote 3 (item 3): 4 colunas desde ~900px — em notebook/escala 125% a janela g
+     não cai mais para 2 colunas nem rola na Fiscal; a janela continua g */
+  const grade = 'grid grid-cols-1 gap-3 sm:grid-cols-2 min-[900px]:grid-cols-4';
   const gradeTecnica = 'grid grid-cols-2 gap-3 md:grid-cols-4';
   const nfOriginal = duplicarDe?.anexos?.some((a) => a.categoria === 'nota_fiscal');
 
@@ -863,7 +865,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
                   />
                   {modelosUsados.length > 0 && <p className="ajuda">Modelos já cadastrados desta marca aparecem ao digitar.</p>}
                 </div>
-                <div className="sm:col-span-2 xl:col-span-3">
+                <div className="sm:col-span-2 min-[900px]:col-span-3">
                   <label htmlFor="ativo-nome" className="rotulo"><IconeDado rotulo="Nome / descrição *" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Nome / descrição *</label>
                   <input
                     id="ativo-nome"
@@ -1034,7 +1036,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
                   </div>
                 )}
                 {/* Fase 8: observações visíveis a quem vê o ativo */}
-                <div className="sm:col-span-2 xl:col-span-4">
+                <div className="sm:col-span-2 min-[900px]:col-span-4">
                   <label htmlFor="ativo-observacoes" className="rotulo"><IconeDado rotulo="Observações" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Observações</label>
                   <textarea
                     id="ativo-observacoes"
@@ -1302,6 +1304,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
                   </button>
                 </div>
               )}
+              {/* Lote 3: Fiscal pareada — valor/aquisição/garantia/IPI; fornecedor/suporte span2; CNPJ/chave span2; arquivo span2 */}
               <div className={grade}>
                 <div>
                   <label htmlFor="ativo-propriedade" className="rotulo"><IconeDado rotulo="Propriedade" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Propriedade</label>
@@ -1345,6 +1348,20 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
                   <label htmlFor="ativo-valor" className="rotulo"><IconeDado rotulo="Valor de compra" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Valor de compra</label>
                   <CampoMoeda id="ativo-valor" valor={valorCompra} onMudar={setValorCompra} />
                 </div>
+                <div>
+                  <label htmlFor="ativo-aquisicao" className="rotulo"><IconeDado rotulo="Data de aquisição" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Data de aquisição</label>
+                  <input id="ativo-aquisicao" type="date" value={dataAquisicao} onChange={(e) => setDataAquisicao(e.target.value)} className="campo" />
+                  {!ativo && !fiscalAtual?.dataAquisicao && <p className="ajuda min-h-[1.25em]">Sugerida: hoje. Ajuste se a compra foi antes.</p>}
+                </div>
+                <div>
+                  <label htmlFor="ativo-garantia" className="rotulo"><IconeDado rotulo="Fim da garantia" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Fim da garantia</label>
+                  <input id="ativo-garantia" type="date" value={dataGarantia} onChange={(e) => setDataGarantia(e.target.value)} className="campo" />
+                  {garantiaManual === null && dataGarantia && <p className="ajuda min-h-[1.25em]">Sugerida: aquisição + 12 meses. Ajuste se for diferente.</p>}
+                </div>
+                <div>
+                  <label htmlFor="ativo-ipi" className="rotulo"><IconeDado rotulo="IPI" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />IPI</label>
+                  <CampoMoeda id="ativo-ipi" valor={ipi} onMudar={setIpi} />
+                </div>
                 <div className="sm:col-span-2">
                   <label htmlFor="ativo-fornecedor" className="rotulo"><IconeDado rotulo="Fornecedor" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Fornecedor</label>
                   {/* Lote 1 (L1): fornecedor só do cadastro, com "+ Novo" na hora */}
@@ -1368,34 +1385,20 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
                     </p>
                   )}
                 </div>
-                <div>
-                  <label htmlFor="ativo-cnpj-fornecedor" className="rotulo"><IconeDado rotulo="CNPJ do fornecedor (emitente da NF)" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />CNPJ do fornecedor (emitente da NF)</label>
-                  <CampoMascara id="ativo-cnpj-fornecedor" tipo="cnpj" value={cnpjFornecedor} onChange={setCnpjFornecedor} />
-                </div>
-                <div>
-                  <label htmlFor="ativo-ipi" className="rotulo"><IconeDado rotulo="IPI" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />IPI</label>
-                  <CampoMoeda id="ativo-ipi" valor={ipi} onMudar={setIpi} />
-                </div>
-                <div>
-                  <label htmlFor="ativo-aquisicao" className="rotulo"><IconeDado rotulo="Data de aquisição" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Data de aquisição</label>
-                  <input id="ativo-aquisicao" type="date" value={dataAquisicao} onChange={(e) => setDataAquisicao(e.target.value)} className="campo" />
-                  {!ativo && !fiscalAtual?.dataAquisicao && <p className="ajuda min-h-[1.25em]">Sugerida: hoje. Ajuste se a compra foi antes.</p>}
-                </div>
-                <div>
-                  <label htmlFor="ativo-garantia" className="rotulo"><IconeDado rotulo="Fim da garantia" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Fim da garantia</label>
-                  <input id="ativo-garantia" type="date" value={dataGarantia} onChange={(e) => setDataGarantia(e.target.value)} className="campo" />
-                  {garantiaManual === null && dataGarantia && <p className="ajuda min-h-[1.25em]">Sugerida: aquisição + 12 meses. Ajuste se for diferente.</p>}
-                </div>
                 <div className="sm:col-span-2">
                   <label htmlFor="ativo-suporte" className="rotulo"><IconeDado rotulo="Contato de suporte do fabricante" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Contato de suporte do fabricante</label>
                   <input id="ativo-suporte" type="text" value={suporteContato} onChange={(e) => setSuporteContato(e.target.value)} placeholder="Ex.: 0800 970 3355 (Dell ProSupport 24x7)" className="campo" />
                 </div>
-                <div className="sm:col-span-2 xl:col-span-4">
+                <div className="sm:col-span-2">
+                  <label htmlFor="ativo-cnpj-fornecedor" className="rotulo"><IconeDado rotulo="CNPJ do fornecedor (emitente da NF)" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />CNPJ do fornecedor (emitente da NF)</label>
+                  <CampoMascara id="ativo-cnpj-fornecedor" tipo="cnpj" value={cnpjFornecedor} onChange={setCnpjFornecedor} />
+                </div>
+                <div className="sm:col-span-2">
                   <label htmlFor="ativo-chave-nfe" className="rotulo"><IconeDado rotulo="Chave de acesso NF-e (44 dígitos)" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Chave de acesso NF-e (44 dígitos)</label>
                   <CampoMascara id="ativo-chave-nfe" tipo="chave_nfe" value={chaveNfe} onChange={setChaveNfe} />
                 </div>
                 {/* Fase 8: arquivo da NF (PDF ou foto), enviado só ao salvar */}
-                <div className="sm:col-span-2 xl:col-span-4">
+                <div className="sm:col-span-2">
                   <label htmlFor="ativo-nf-arquivo" className="rotulo"><IconeDado rotulo="Arquivo da nota fiscal (PDF ou foto)" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Arquivo da nota fiscal (PDF ou foto)</label>
                   <input id="ativo-nf-arquivo" type="file" accept={TIPOS_ARQUIVO_ACEITOS.join(',')} onChange={(e) => escolherNotaFiscal(e.target.files?.[0])} className="campo" />
                   {erroArquivo ? (
