@@ -4,7 +4,7 @@ import { EditorContent, useEditor } from '@tiptap/react';
 import { Link2, Pencil, Plus, Archive, Search } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import { extensoesMaterial } from './extensoesMaterial.ts';
-import { aplicarImagens, atualizarRotulosVinculos, extrairVinculos, lerHrefInterno, dominioDe, materialCombinaBusca, ROTULO_AUDIENCIA, type TipoVinculo, type VinculoExtraido } from '../../utils/materiaisConteudo.ts';
+import { aplicarImagens, atualizarRotulosVinculos, exibicaoEfetivaLink, extrairVinculos, hrefInterno, lerHrefInterno, dominioDe, materialCombinaBusca, ROTULO_AUDIENCIA, type TipoVinculo, type VinculoExtraido } from '../../utils/materiaisConteudo.ts';
 import { podeAbrirFicha } from '../../utils/vinculos.ts';
 import { ligarBotoesCopiar, useResolverVinculos } from './resolverVinculos.ts';
 import { arquivarMaterial, listarMateriais, lerMaterial, podeEditar, resolverImagens, type MaterialCompleto, type MaterialResumo } from '../../services/materiaisDb.ts';
@@ -233,7 +233,7 @@ const VisualizarMaterial: React.FC<VisualizarProps> = ({ material, podeEditar: e
       </div>
 
       <div className="flex min-h-0 flex-1 gap-4">
-        <article ref={artigoRef} className="min-w-0 flex-1 overflow-auto rounded-lg border border-slate-200 bg-white p-10">
+        <article ref={artigoRef} className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto rounded-lg border border-slate-200 bg-white p-10">
           <div className="mb-1 text-xs uppercase tracking-wide text-slate-500">
             {material.categoria}
             {!material.publicado ? ' · Rascunho' : material.audiencia === 'ti' ? ` · ${ROTULO_AUDIENCIA.ti}` : ''}
@@ -245,28 +245,53 @@ const VisualizarMaterial: React.FC<VisualizarProps> = ({ material, podeEditar: e
           </div>
         </article>
 
-        <aside className="w-72 shrink-0 overflow-auto rounded-lg border border-slate-200 bg-white p-4">
+        <aside className="w-72 shrink-0 overflow-x-hidden overflow-y-auto rounded-lg border border-slate-200 bg-white p-4">
           <div className="mb-3 text-xs uppercase tracking-wide text-slate-500">Vinculado a</div>
           {vinculos.length === 0 && <p className="text-sm text-slate-400">Nenhum vínculo.</p>}
           <ul className="space-y-3">
-            {vinculos.map((v) => (
-              <li key={`${v.tipo}:${v.alvoId ?? v.url}`}>
-                <div className="mb-1 text-[11px] uppercase tracking-wide text-slate-400">{ROTULO[v.tipo]}</div>
-                {v.tipo === 'link' ? (
-                  <a href={v.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm text-blue-700 underline">
-                    <Link2 size={14} /> {v.rotulo || dominioDe(v.url ?? '')}
-                  </a>
-                ) : resolver(v.tipo, v.alvoId ?? '') === null ? (
-                  <span className="text-sm text-slate-500">{v.rotulo || ROTULO[v.tipo]} (não encontrado)</span>
-                ) : podeAbrir(v) ? (
-                  <button type="button" onClick={() => onAbrirFicha(FICHA_DO_VINCULO[v.tipo as Exclude<TipoVinculo, 'link'>], v.alvoId ?? '')} className="rounded-full border border-blue-200 bg-blue-50 px-3 py-0.5 text-sm text-blue-800 hover:bg-blue-100">
-                    {resolver(v.tipo, v.alvoId ?? '')}
-                  </button>
-                ) : (
-                  <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-0.5 text-sm text-slate-700">{resolver(v.tipo, v.alvoId ?? '')}</span>
-                )}
-              </li>
-            ))}
+            {vinculos.map((v) => {
+              // Regra única (a mesma do texto): pílula só para vínculo interno
+              // com exibição 'pilula'; link externo antigo guardado como
+              // pílula e vínculo interno 'simples' aparecem como link.
+              const href = v.tipo === 'link' ? (v.url ?? '') : hrefInterno(v.tipo, v.alvoId ?? '');
+              const pilula = exibicaoEfetivaLink(href, v.exibicao) === 'pilula';
+              const rotulo = v.tipo === 'link' ? '' : resolver(v.tipo, v.alvoId ?? '');
+              return (
+                <li key={`${v.tipo}:${v.alvoId ?? v.url}`} className="min-w-0">
+                  <div className="mb-1 text-[11px] uppercase tracking-wide text-slate-400">{ROTULO[v.tipo]}</div>
+                  {v.tipo === 'link' ? (
+                    <a href={v.url} target="_blank" rel="noopener noreferrer" className="inline-flex max-w-full items-start gap-1 text-sm text-blue-700 underline">
+                      <Link2 size={14} className="mt-0.5 shrink-0" />
+                      <span className="min-w-0 [overflow-wrap:anywhere]">{v.rotulo || dominioDe(v.url ?? '')}</span>
+                    </a>
+                  ) : rotulo === null ? (
+                    <span className="text-sm text-slate-500 [overflow-wrap:anywhere]">{v.rotulo || ROTULO[v.tipo]} (não encontrado)</span>
+                  ) : podeAbrir(v) ? (
+                    <button
+                      type="button"
+                      onClick={() => onAbrirFicha(FICHA_DO_VINCULO[v.tipo as Exclude<TipoVinculo, 'link'>], v.alvoId ?? '')}
+                      className={
+                        pilula
+                          ? 'inline-block max-w-full whitespace-normal rounded-full border border-blue-200 bg-blue-50 px-3 py-0.5 text-left align-top text-sm text-blue-800 [overflow-wrap:anywhere] hover:bg-blue-100'
+                          : 'max-w-full text-left text-sm text-blue-700 underline underline-offset-2 [overflow-wrap:anywhere]'
+                      }
+                    >
+                      {rotulo}
+                    </button>
+                  ) : (
+                    <span
+                      className={
+                        pilula
+                          ? 'inline-block max-w-full whitespace-normal rounded-full border border-slate-200 bg-slate-50 px-3 py-0.5 align-top text-sm text-slate-700 [overflow-wrap:anywhere]'
+                          : 'text-sm text-slate-700 underline underline-offset-2 [overflow-wrap:anywhere]'
+                      }
+                    >
+                      {rotulo}
+                    </span>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         </aside>
       </div>

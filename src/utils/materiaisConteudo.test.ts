@@ -49,6 +49,22 @@ describe('vínculos do material', () => {
     expect(extrairVinculos(antigo)[0].exibicao).toBe('simples');
   });
 
+  it('lista "Vinculado a" usa a mesma regra: interno simples não vira pílula e rótulo longo fica íntegro', () => {
+    const rotuloLongo = 'T.I0001 · Notebook corporativo de nome muito longo para testar a quebra da pílula sem truncar';
+    const docLista: NoDoc = {
+      type: 'doc',
+      content: [{ type: 'paragraph', content: [
+        { type: 'text', text: rotuloLongo, marks: [{ type: 'link', attrs: { href: hrefInterno('equipamento', 'ativo-1'), exibicao: 'pilula' } }] },
+        { type: 'text', text: 'Ana', marks: [{ type: 'link', attrs: { href: hrefInterno('colaborador', 'emp-9'), exibicao: 'simples' } }] },
+        { type: 'text', text: 'guia antigo', marks: [{ type: 'link', attrs: { href: 'https://exemplo.com/guia', exibicao: 'pilula' } }] },
+      ] }],
+    };
+    const vinculos = extrairVinculos(docLista);
+    expect(vinculos.map((v) => exibicaoEfetivaLink(v.tipo === 'link' ? (v.url ?? '') : hrefInterno(v.tipo, v.alvoId ?? ''), v.exibicao)))
+      .toEqual(['pilula', 'simples', 'simples']);
+    expect(vinculos[0].rotulo).toBe(rotuloLongo);
+  });
+
   it('lê href interno e recusa formato inválido', () => {
     expect(lerHrefInterno('nexus:licenca:sw-2')).toEqual({ tipo: 'licenca', alvoId: 'sw-2' });
     expect(lerHrefInterno('nexus:chamado:1')).toBeNull();

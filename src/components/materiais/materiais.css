@@ -1,6 +1,6 @@
 /* Material de apoio · estilo do texto (editor e visualização) */
 /* Cores pelas variáveis do tema (o tema escuro troca os slate), nunca cor fixa */
-.material-texto { font-size: 16px; line-height: 1.65; color: var(--color-slate-700); }
+.material-texto { font-size: 16px; line-height: 1.65; color: var(--color-slate-700); overflow-wrap: break-word; }
 .material-texto h2 { font-size: 20px; margin: 22px 0 8px; font-weight: 700; color: var(--color-slate-900); }
 .material-texto p { margin: 0 0 12px; }
 /* O reset do Tailwind tira as bolinhas e os números: devolvo aqui */
@@ -21,9 +21,9 @@
    vínculo interno — o href nexus: faz parte do seletor, então link comum
    nunca ganha cara de pílula, mesmo com data-exibicao antigo. */
 .material-texto a.material-link[data-exibicao='pilula'][href^='nexus:'] {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+  display: inline-block;
+  box-sizing: border-box;
+  max-width: 100%;
   border: 1px solid #bfdbfe;
   background: #eff6ff;
   color: #1e40af;
@@ -31,7 +31,13 @@
   padding: 1px 10px;
   text-decoration: none;
   font-size: 15px;
-  white-space: nowrap;
+  line-height: 1.45;
+  text-align: left;
+  vertical-align: middle;
+  /* Rótulo longo quebra dentro da pílula; nunca estoura nem pede rolagem
+     horizontal (antes: inline-flex + nowrap, no editor e na leitura). */
+  white-space: normal;
+  overflow-wrap: anywhere;
   cursor: pointer;
 }
 /* Link simples: vínculo interno pedido assim e todo link comum (cara de link) */
@@ -40,6 +46,7 @@
   color: #1d4ed8;
   text-decoration: underline;
   text-underline-offset: 2px;
+  overflow-wrap: anywhere;
   cursor: pointer;
 }
 .material-texto a.material-link:not([href^='nexus:']):hover { color: #1e40af; }
