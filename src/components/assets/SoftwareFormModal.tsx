@@ -143,7 +143,13 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
     setCategoria(m.categoria);
     setTipoCobranca(m.cobranca);
     const forn = fornecedores.find((f) => f.ativo && f.nome.toLowerCase().includes(m.fabricante.toLowerCase()));
-    if (forn && !fornecedorId) setFornecedorId(forn.id);
+    if (forn && !fornecedorId)
+      void confirmar({
+        titulo: `Já existe o fornecedor “${forn.nome}”`,
+        mensagem: 'Usar esse cadastro como fornecedor desta licença?',
+        confirmar: 'Usar esse fornecedor',
+        cancelar: 'Não usar',
+      }).then((ok) => ok && setFornecedorId(forn.id));
   };
   // Fabricante primeiro: os planos do catálogo dele aparecem na licença (texto livre continua valendo)
   const igualTxt = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -191,7 +197,13 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
     setCompradoDireto(marcado);
     if (!marcado || !fabricante.trim()) return;
     const achado = nomesParecidos(fabricante, fornecedores.filter((f) => f.ativo))[0];
-    if (achado) setFornecedorId(achado.id);
+    if (achado)
+      void confirmar({
+        titulo: `Já existe o fornecedor “${achado.nome}”`,
+        mensagem: 'Usar esse cadastro como fornecedor desta licença?',
+        confirmar: 'Usar esse fornecedor',
+        cancelar: 'Não usar',
+      }).then((ok) => ok && setFornecedorId(achado.id));
     else setNovoFornecedor(fabricante.trim());
   };
 

@@ -10,6 +10,7 @@ import { ligarBotoesCopiar, useResolverVinculos } from './resolverVinculos.ts';
 import { arquivarMaterial, listarMateriais, lerMaterial, podeEditar, resolverImagens, type MaterialCompleto, type MaterialResumo } from '../../services/materiaisDb.ts';
 import type { TipoFicha } from '../../utils/fichas.ts';
 import { EditorMaterial } from './EditorMaterial.tsx';
+import { confirmar } from '../ui/dialogo.tsx';
 import './materiais.css';
 
 /** Tipo do vínculo no banco → tipo da ficha que abre */
@@ -102,7 +103,7 @@ export const MateriaisView: React.FC<{ materialInicial?: string }> = ({ material
         onEditar={() => abrirEdicao(modo.material.id)}
         onAbrirFicha={(tipo, id) => abrirFicha({ tipo, id })}
         onArquivar={async () => {
-          if (!window.confirm('Arquivar este material? Ele sai da lista, mas não é apagado.')) return;
+          if (!(await confirmar({ titulo: 'Arquivar este material?', mensagem: 'Ele sai da lista, mas não é apagado.', confirmar: 'Arquivar', cancelar: 'Voltar' }))) return;
           await arquivarMaterial(modo.material.id);
           setModo({ tipo: 'lista' });
           recarregar();
