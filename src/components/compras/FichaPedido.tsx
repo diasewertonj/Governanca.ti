@@ -17,6 +17,9 @@ import {
   opcoesDoItem,
   fluxoDoPedido,
   minhaVez,
+  acaoPrimariaPedido,
+  descricaoVezPedido,
+  vezDoPedido,
   cotacaoPronta,
   unitarioDoItem,
   ROTULO_STATUS_PEDIDO,
@@ -129,17 +132,12 @@ export const FichaPedido: React.FC<{ pedidoId: string; onClose: () => void }> = 
   const equipeDoTipo = isAdmin || (p.tipoPedido === 'outros' ? ehCompras : ehTI);
   const podeEditar = equipeDoTipo && aberto;
   const podeCotar = equipeDoTipo && aberto;
-  // Rascunho: quem pediu (ou a equipe que cota) envia; devolvido: só quem pediu responde e reenvia
-  const podeEnviar = (p.status === 'rascunho' && (souSolicitante || equipeDoTipo)) || (p.status === 'recusado' && souSolicitante);
   const podeDevolver =
     ['em_cotacao', 'aguardando', 'aprovado'].includes(p.status) && (equipeDoTipo || ehCompras || isAdmin) && !(p.status === 'aprovado' && !(ehCompras || isAdmin));
-  const souGestor = !!eu && p.gestorId === eu && !souSolicitante;
-  // Só Compras e o admin da T.I. registram a aprovação (o suporte não); o gestor de quem pediu aprova ele mesmo; quem pediu nunca
-  const aprovaPelaEquipe = isAdmin || ehCompras;
-  // Só com a cotação pronta (cada item com pelo menos uma opção), como diz a faixa "Sua vez"
-  const podeRegistrar = ['em_cotacao', 'aguardando'].includes(p.status) && cotacaoPronta(p) && !souSolicitante && (aprovaPelaEquipe || souGestor);
-  const podeComprar = p.status === 'aprovado' && (ehCompras || isAdmin);
-  const podeReceber = p.status === 'comprado' && (p.tipoPedido === 'outros' ? ehCompras || isAdmin : ehTI);
+  // Ação primária e vez derivadas da fonte única (utils/compras.ts): aprovador elegível
+  // registra/aprova, quem pediu e cota edita a cotação, quem pediu sem cotar só acompanha
+  const acaoPrimaria = acaoPrimariaPedido(p, currentRole, eu);
+  const vezAtual = vezDoPedido(p);
   const podeCancelar = isTI ? ['rascunho', 'em_cotacao', 'aguardando', 'aprovado', 'recusado'].includes(p.status) : souSolicitante && ['rascunho', 'em_cotacao', 'aguardando', 'recusado'].includes(p.status);
   const valor = p.semValores ? undefined : valorDoPedido(p);
   const vez = minhaVez(p, currentRole, eu);
@@ -164,7 +162,8 @@ export const FichaPedido: React.FC<{ pedidoId: string; onClose: () => void }> = 
   };
   const devolver = async () => {
     const aprovado = p.status === 'aprovado';
-    const paraAjuste = aprovado || cotacaoPronta(p);
+    // Já devolvido para ajuste continua ajuste ao devolver de novo (cotacaoPronta é false nele)
+    const paraAjuste = aprovado || cotacaoPronta(p) || !!p.cotacaoReaberta;
     const motivo = await pedirTexto({
       titulo: paraAjuste ? `Devolver ${p.codigo} para ajuste da cotação?` : `Devolver ${p.codigo} a quem pediu?`,
       mensagem: paraAjuste
@@ -214,41 +213,46 @@ export const FichaPedido: React.FC<{ pedidoId: string; onClose: () => void }> = 
 
   const botoes = (
     <>
-      {podeEnviar && (
+      {acaoPrimaria === 'enviar' && (
         <button type="button" disabled={ocupado} onClick={enviar} className="btn btn-sm btn-primario">
           <Send /> {p.status === 'recusado' ? 'Responder e reenviar' : equipeDoTipo ? 'Iniciar cotação' : 'Enviar para cotação'}
         </button>
       )}
-      {podeRegistrar && aprovaPelaEquipe && (
+      {acaoPrimaria === 'editar_cotacao' && !editandoCotacao && (
+        <button type="button" disabled={ocupado} onClick={() => setEditandoCotacao(true)} className="btn btn-sm btn-primario">
+          <Pencil /> Editar cotação
+        </button>
+      )}
+      {acaoPrimaria === 'registrar_aprovacao' && (
         <button type="button" disabled={ocupado || painelAlterado} title={painelAlterado ? 'Salve a cotação antes' : undefined} onClick={() => setRegistrando(true)} className="btn btn-sm btn-primario">
           <Check /> Registrar aprovação
         </button>
       )}
-      {podeRegistrar && !aprovaPelaEquipe && souGestor && (
+      {acaoPrimaria === 'aprovar' && (
         <button type="button" disabled={ocupado} onClick={aprovarComoGestor} className="btn btn-sm btn-primario">
           <Check /> Aprovar
         </button>
       )}
-      {podeComprar && (
+      {acaoPrimaria === 'registrar_compra' && (
         <button type="button" onClick={() => setComprando(true)} className="btn btn-sm btn-primario">
           <ShoppingCart /> Registrar compra
         </button>
       )}
-      {podeReceber && (
+      {acaoPrimaria === 'registrar_recebimento' && (
         <button type="button" onClick={() => setRecebendo(true)} className="btn btn-sm btn-primario">
           <PackageCheck /> Registrar recebimento
         </button>
       )}
     </>
   );
-  const temBotao = podeEnviar || podeRegistrar || podeComprar || podeReceber;
+  const temBotao = !!acaoPrimaria && !(acaoPrimaria === 'editar_cotacao' && editandoCotacao);
 
   return (
     <>
       <Janela
         titulo={`${p.codigo} · ${p.titulo}`}
         rotuloCaminho={p.codigo}
-        subtitulo={`${rotuloStatusPedido(p)} · ${p.tipoPedido === 'outros' ? 'Outros (Compras cota)' : 'De T.I. (a T.I. cota)'}`}
+        subtitulo={`${rotuloStatusPedido(p)} · ${descricaoVezPedido(p)}`}
         icone={<ShoppingCart className="ico" />}
         tamanho="g"
         onFechar={onClose}
@@ -313,6 +317,9 @@ export const FichaPedido: React.FC<{ pedidoId: string; onClose: () => void }> = 
                     <>
                       <span className="font-semibold">Sua vez:</span> {vez}
                     </>
+                  ) : vezAtual === 'aprovacao' ? (
+                    // Faixa nomeia quem aprova (e a segregação), sem afirmar aviso
+                    quemEhAvisado(p)
                   ) : (
                     <>
                       <span className="font-semibold">Aguardando:</span> {passo}.
@@ -320,7 +327,7 @@ export const FichaPedido: React.FC<{ pedidoId: string; onClose: () => void }> = 
                   )}
                   {p.status === 'recusado' && p.motivo && <span className="block text-sm">Motivo da devolução: {p.motivo}</span>}
                   {p.cotacaoReaberta && p.motivo && <span className="block text-sm">Devolvido para ajuste: {p.motivo}</span>}
-                  {quemEhAvisado(p) && <span className="block text-sm opacity-80">{quemEhAvisado(p)}</span>}
+                  {(vez || vezAtual !== 'aprovacao') && quemEhAvisado(p) && <span className="block text-sm opacity-80">{quemEhAvisado(p)}</span>}
                 </p>
                 {temBotao && <span className="flex flex-wrap gap-2">{botoes}</span>}
               </div>
@@ -388,7 +395,7 @@ export const FichaPedido: React.FC<{ pedidoId: string; onClose: () => void }> = 
                       {podeCotar ? 'Cotação' : 'Itens'} (<span className="num">{p.itens.length}</span> {p.itens.length === 1 ? 'item' : 'itens'})
                     </h3>
                     {podeCotar && (
-                      <button type="button" onClick={() => setEditandoCotacao(true)} className={`btn btn-sm ${semOpcoes ? 'btn-primario' : 'btn-secundario'}`}>
+                      <button type="button" onClick={() => setEditandoCotacao(true)} className={`btn btn-sm ${semOpcoes && acaoPrimaria !== 'editar_cotacao' ? 'btn-primario' : 'btn-secundario'}`}>
                         <Pencil /> Editar cotação
                       </button>
                     )}
@@ -1256,7 +1263,7 @@ const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: (sucesso?: stri
               )}
             </div>
           </div>
-          <p className="ajuda">Quem é avisado: Compras e quem pediu veem o recebimento no pedido; o colaborador que recebe um equipamento vê a custódia na ficha dele.</p>
+          <p className="ajuda">Acompanhamento: Compras e quem pediu veem o recebimento no pedido; o colaborador que recebe um equipamento vê a custódia na ficha dele.</p>
         </section>
         {totalUnidades > 0 && (
           <>

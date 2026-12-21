@@ -9,7 +9,7 @@ import { useApp } from '../../context/AppContext.tsx';
 import { useCompras } from '../../context/ComprasContext.tsx';
 import type { PedidoCompra, StatusPedido } from '../../types/index.ts';
 import { ROTULO_CATEGORIA, baixarCsv, brl, paraCsv } from '../../utils/financeiro.ts';
-import { ROTULO_STATUS_PEDIDO, SELO_STATUS_PEDIDO, rotuloStatusPedido, cotacaoPronta, esperaPorMim, proximoPasso, valorDoPedido } from '../../utils/compras.ts';
+import { SELO_STATUS_PEDIDO, rotuloStatusPedido, cotacaoPronta, esperaPorMim, proximoPasso, valorDoPedido } from '../../utils/compras.ts';
 
 const emCotacao = (p: PedidoCompra) => p.status === 'em_cotacao' || p.status === 'aguardando';
 import { normalizar } from '../../utils/processos.ts';
@@ -55,7 +55,7 @@ export const PedidosCompraView: React.FC<{ abas?: React.ReactNode; abaInicial?: 
       'pedidos-de-compra.csv',
       paraCsv(
         ['Código', 'Pedido', 'Situação', 'Categoria', 'Setor', 'Pedido por', 'Criado em', 'Aprovado em', ...(isTI ? ['Valor (R$)'] : [])],
-        lista.map((p) => [p.codigo, p.titulo, ROTULO_STATUS_PEDIDO[p.status], ROTULO_CATEGORIA[p.categoria], p.area, nome(p.solicitanteId, p.solicitanteNome), p.criadoEm.slice(0, 10), p.aprovadoEm?.slice(0, 10) || '', ...(isTI ? [valorDoPedido(p)] : [])])
+        lista.map((p) => [p.codigo, p.titulo, rotuloStatusPedido(p), ROTULO_CATEGORIA[p.categoria], p.area, nome(p.solicitanteId, p.solicitanteNome), p.criadoEm.slice(0, 10), p.aprovadoEm?.slice(0, 10) || '', ...(isTI ? [valorDoPedido(p)] : [])])
       )
     );
 
@@ -87,7 +87,7 @@ export const PedidosCompraView: React.FC<{ abas?: React.ReactNode; abaInicial?: 
             <select aria-label="Situação" value={filtro} onChange={(e) => setFiltro(e.target.value as Filtro)} className="campo campo-sm">
               <option value="andamento">Em andamento</option>
               <option value="cotacao">Montando a cotação</option>
-              <option value="aguardando">Cotação pronta (aprovar)</option>
+              <option value="aguardando">Cotação pronta (aguardando aprovação)</option>
               <option value="meus">Esperando por mim</option>
               <option value="encerrados">Recebidos e cancelados</option>
               <option value="todos">Todos</option>
@@ -151,7 +151,7 @@ export const PedidosCompraView: React.FC<{ abas?: React.ReactNode; abaInicial?: 
                     </span>
                   </td>
                   <td data-label="Situação">
-                    <span className={`selo ${p.cotacaoReaberta ? 'selo-atencao' : SELO_STATUS_PEDIDO[p.status]}`}>{rotuloStatusPedido(p)}</span>
+                    <span className={`selo ${p.cotacaoReaberta || (emCotacao(p) && cotacaoPronta(p)) ? 'selo-atencao' : SELO_STATUS_PEDIDO[p.status]}`}>{rotuloStatusPedido(p)}</span>
                     {esperaPorMim(p, currentRole, currentUser?.id) && <span className="selo selo-atencao ml-1">sua vez</span>}
                     {proximoPasso(p) && <span className="block text-slate-500">{proximoPasso(p)}</span>}
                   </td>

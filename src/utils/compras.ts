@@ -81,11 +81,13 @@ export const ROTULO_STATUS_PEDIDO: Record<StatusPedido, string> = {
   cancelado: 'Cancelado',
 };
 
-/** Rótulo da situação levando em conta a devolução para ajuste (cotação reaberta):
- *  o status continua em_cotacao, mas quem lê precisa ver "Devolvido" no título/lista. */
-export function rotuloStatusPedido(p: Pick<PedidoCompra, 'status' | 'cotacaoReaberta'>): string {
+/** Rótulo da situação levando em conta a devolução para ajuste (cotação reaberta) e a
+ *  cotação pronta: o status continua em_cotacao, mas quem lê precisa ver em que pé está. */
+export function rotuloStatusPedido(p: Pick<PedidoCompra, 'status' | 'cotacaoReaberta' | 'cotacoes' | 'itens'>): string {
   if (p.cotacaoReaberta && (p.status === 'em_cotacao' || p.status === 'aguardando'))
     return 'Devolvido para ajuste · Em cotação';
+  if ((p.status === 'em_cotacao' || p.status === 'aguardando') && cotacaoPronta(p))
+    return 'Cotação pronta · aguardando aprovação';
   return ROTULO_STATUS_PEDIDO[p.status];
 }
 
@@ -128,8 +130,11 @@ export const ROTULO_FORMA_APROVACAO: Record<FormaAprovacao, string> = {
 export type VezPedido = 'solicitante' | 'ti_cotacao' | 'compras_cotacao' | 'aprovacao' | 'compras_compra' | 'recebimento' | null;
 type DadosVez = Pick<PedidoCompra, 'status' | 'gestorId' | 'tipoPedido' | 'cotacoes' | 'itens' | 'cotacaoReaberta'>;
 
-/** Cotação pronta: cada item tem pelo menos uma opção de compra (no fluxo antigo, "aguardando") */
-export function cotacaoPronta(p: Pick<PedidoCompra, 'status' | 'cotacoes' | 'itens'>): boolean {
+/** Cotação pronta: cada item tem pelo menos uma opção de compra (no fluxo antigo, "aguardando").
+ *  Devolvido para ajuste (cotacaoReaberta) nunca está pronto: voltou para quem cota, mesmo
+ *  mantendo as opções — salvar a cotação de novo é o que passa o pedido para a aprovação. */
+export function cotacaoPronta(p: Pick<PedidoCompra, 'status' | 'cotacoes' | 'itens' | 'cotacaoReaberta'>): boolean {
+  if (p.cotacaoReaberta) return false;
   if (p.status === 'aguardando') return true;
   if (p.cotacoes.some((c) => !c.itemId)) return true;
   return p.itens.length > 0 && p.itens.every((i) => p.cotacoes.some((c) => c.itemId === i.id));
@@ -142,8 +147,7 @@ export function vezDoPedido(p: DadosVez): VezPedido {
       return 'solicitante';
     case 'em_cotacao':
     case 'aguardando':
-      // Devolvido para ajuste: a vez volta para quem cota, mesmo com a cotação pronta
-      if (p.cotacaoReaberta) return p.tipoPedido === 'outros' ? 'compras_cotacao' : 'ti_cotacao';
+      // Cotação pronta (cotacaoPronta já exclui o devolvido para ajuste): vez da aprovação
       if (cotacaoPronta(p)) return 'aprovacao';
       return p.tipoPedido === 'outros' ? 'compras_cotacao' : 'ti_cotacao';
     case 'aprovado':
@@ -176,6 +180,66 @@ export function esperaPorMim(p: PedidoCompra, papel: string, eu?: string): boole
       return p.tipoPedido === 'outros' ? compraOuAdmin : ti;
     default:
       return false;
+  }
+}
+
+/** Quem cota este tipo de pedido (o admin da T.I. cota qualquer um) */
+export function podeCotarPedido(p: Pick<PedidoCompra, 'tipoPedido'>, papel: string): boolean {
+  return papel === 'ti_admin' || (p.tipoPedido === 'outros' ? papel === 'compras' : papel === 'ti_suporte');
+}
+
+/** Elegível para aprovar/registrar a aprovação: é a vez da aprovação e espera por esta pessoa
+ *  (esperaPorMim já barra quem pediu, mesmo admin ou gestor — segregação solicitante≠aprovador) */
+export function podeRegistrarAprovacao(p: PedidoCompra, papel: string, eu?: string): boolean {
+  return vezDoPedido(p) === 'aprovacao' && esperaPorMim(p, papel, eu);
+}
+
+export type AcaoPrimariaPedido = 'enviar' | 'editar_cotacao' | 'registrar_aprovacao' | 'aprovar' | 'registrar_compra' | 'registrar_recebimento' | null;
+
+/** Ação primária desta pessoa na ficha, derivada da vez + esperaPorMim (nunca botão falso):
+ *  aprovador elegível registra/aprova; quem pediu e cota edita a cotação (não aprova o próprio
+ *  pedido); quem pediu sem cotar só acompanha (null). */
+export function acaoPrimariaPedido(p: PedidoCompra, papel: string, eu?: string): AcaoPrimariaPedido {
+  const souSolicitante = !!eu && p.solicitanteId === eu;
+  if ((p.status === 'rascunho' && (souSolicitante || podeCotarPedido(p, papel))) || (p.status === 'recusado' && souSolicitante)) return 'enviar';
+  switch (vezDoPedido(p)) {
+    case 'aprovacao':
+      if (podeRegistrarAprovacao(p, papel, eu)) return papel === 'ti_admin' || papel === 'compras' ? 'registrar_aprovacao' : 'aprovar';
+      return souSolicitante && podeCotarPedido(p, papel) ? 'editar_cotacao' : null;
+    case 'ti_cotacao':
+    case 'compras_cotacao':
+      return esperaPorMim(p, papel, eu) ? 'editar_cotacao' : null;
+    case 'compras_compra':
+      return esperaPorMim(p, papel, eu) ? 'registrar_compra' : null;
+    case 'recebimento':
+      return esperaPorMim(p, papel, eu) ? 'registrar_recebimento' : null;
+    default:
+      return null;
+  }
+}
+
+/** Quem pode aprovar, nomeado (outro admin: quem pediu nunca aprova o próprio pedido) */
+export function quemAprovaPedido(p: Pick<PedidoCompra, 'gestorId' | 'gestorNome'>): string {
+  return `Compras, outro admin da T.I.${p.gestorId ? ` ou gestor${p.gestorNome ? ` ${p.gestorNome}` : ' de quem pediu'}` : ''}`;
+}
+
+/** De quem é a vez, em texto curto (subtítulo da ficha; não é "(a T.I. cota)" fixo) */
+export function descricaoVezPedido(p: DadosVez & Pick<PedidoCompra, 'gestorNome'>): string {
+  switch (vezDoPedido(p)) {
+    case 'solicitante':
+      return p.status === 'recusado' ? 'aguardando quem pediu responder' : 'aguardando envio para cotação';
+    case 'ti_cotacao':
+      return p.cotacaoReaberta ? 'a T.I. ajusta a cotação' : 'a T.I. está cotando';
+    case 'compras_cotacao':
+      return p.cotacaoReaberta ? 'Compras ajusta a cotação' : 'Compras está cotando';
+    case 'aprovacao':
+      return `aprovação com ${quemAprovaPedido(p)}`;
+    case 'compras_compra':
+      return 'aguardando Compras registrar a compra';
+    case 'recebimento':
+      return p.tipoPedido === 'outros' ? 'aguardando Compras registrar o recebimento' : 'aguardando a T.I. registrar o recebimento';
+    default:
+      return p.tipoPedido === 'outros' ? 'pedido Outros' : 'pedido de T.I.';
   }
 }
 /** Valor do pedido: o final (comprado), a cotação vencedora ou a soma estimada dos itens */
@@ -266,7 +330,7 @@ export function proximoPasso(p: DadosVez & Pick<PedidoCompra, 'gestorNome'>): st
     case 'compras_cotacao':
       return 'Compras inclui as opções de compra';
     case 'aprovacao':
-      return `aprovação (admin da T.I., Compras${p.gestorId ? ` ou o gestor${p.gestorNome ? ` ${p.gestorNome}` : ''}` : ''})`;
+      return `aprovação de ${quemAprovaPedido(p)}`;
     case 'compras_compra':
       return 'Compras registra a compra';
     case 'recebimento':
@@ -297,25 +361,26 @@ export function minhaVez(p: PedidoCompra, papel: string, eu?: string): string {
       return '';
   }
 }
-/** Quem é avisado em cada etapa (texto da ficha; as notificações derivam de esperaPorMim) */
+/** Acompanhamento de cada etapa (texto da ficha): sem SMTP, não se afirma que alguém foi
+ *  avisado — diz-se de quem é a vez e que o acompanhamento é pelo pedido. */
 export function quemEhAvisado(p: DadosVez & Pick<PedidoCompra, 'gestorNome' | 'solicitanteNome'>): string {
   switch (vezDoPedido(p)) {
     case 'solicitante':
-      return p.status === 'recusado' ? 'Quem pediu é avisado da devolução e do motivo.' : '';
+      return p.status === 'recusado' ? 'Devolvido a quem pediu, com o motivo no pedido; acompanhe pelo pedido.' : '';
     case 'ti_cotacao':
-      return 'A T.I. é avisada para incluir as opções de compra.';
+      return 'Aguardando a T.I. incluir as opções de compra; acompanhe pelo pedido.';
     case 'compras_cotacao':
-      return 'Compras é avisado para incluir as opções de compra.';
+      return 'Aguardando Compras incluir as opções de compra; acompanhe pelo pedido.';
     case 'aprovacao':
-      return `Admin da T.I., Compras${p.gestorId ? ` e o gestor${p.gestorNome ? ` ${p.gestorNome}` : ''}` : ''} são avisados para aprovar. Quem pediu não aprova o próprio pedido.`;
+      return `Aguardando aprovação de ${quemAprovaPedido(p)} — quem pediu não aprova o próprio pedido; acompanhe pelo pedido.`;
     case 'compras_compra':
-      return 'Compras é avisado para registrar a compra; quem pediu acompanha pela conversa.';
+      return 'Aguardando Compras registrar a compra; acompanhe pelo pedido.';
     case 'recebimento':
       return p.tipoPedido === 'outros'
-        ? 'Compras é avisado para registrar o recebimento.'
-        : 'A T.I. é avisada para registrar o recebimento; Compras e quem pediu acompanham o resultado.';
+        ? 'Aguardando Compras registrar o recebimento; acompanhe pelo pedido.'
+        : 'Aguardando a T.I. registrar o recebimento; acompanhe pelo pedido.';
     default:
-      return p.status === 'recebido' ? 'Quem pediu, Compras e a T.I. veem o recebimento concluído.' : '';
+      return p.status === 'recebido' ? 'Recebimento concluído; veja o resultado no pedido.' : '';
   }
 }
 

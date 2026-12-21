@@ -526,8 +526,9 @@ export function listarVencimentos(
   (dados.pedidos || [])
     .filter((p) => !['recebido', 'cancelado'].includes(p.status))
     .forEach((p) => {
-      // Mesma regra de utils/compras.ts (cotacaoPronta), sem importar de lá (evita dependência circular)
-      const pronta = p.status === 'aguardando' || (p.itens.length > 0 && p.itens.every((i) => p.cotacoes.some((c) => c.itemId === i.id)));
+      // Mesma regra de utils/compras.ts (cotacaoPronta), sem importar de lá (evita dependência circular):
+      // devolvido para ajuste (cotacaoReaberta) nunca está pronto, mesmo mantendo as opções
+      const pronta = !p.cotacaoReaberta && (p.status === 'aguardando' || p.cotacoes.some((c) => !c.itemId) || (p.itens.length > 0 && p.itens.every((i) => p.cotacoes.some((c) => c.itemId === i.id))));
       const espera =
         p.status === 'em_cotacao' || p.status === 'aguardando'
           ? pronta

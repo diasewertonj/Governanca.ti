@@ -12,6 +12,10 @@ import {
   esperaPorMim,
   vezDoPedido,
   rotuloStatusPedido,
+  cotacaoPronta,
+  podeRegistrarAprovacao,
+  acaoPrimariaPedido,
+  descricaoVezPedido,
   itensSemEscolha,
   quemEhAvisado,
   recebimentoCompleto,
@@ -234,7 +238,53 @@ describe('Fluxo de compra (16/12)', () => {
     expect(esperaPorMim({ ...pronta, cotacaoReaberta: true }, 'compras')).toBe(false);
     // 17/12: o rótulo mostra a devolução (não só "Em cotação")
     expect(rotuloStatusPedido({ ...pronta, cotacaoReaberta: true })).toBe('Devolvido para ajuste · Em cotação');
-    expect(rotuloStatusPedido(pronta)).toBe('Em cotação');
+    expect(rotuloStatusPedido(pronta)).toBe('Cotação pronta · aguardando aprovação');
+    expect(rotuloStatusPedido(pedido({ status: 'em_cotacao' }))).toBe('Em cotação');
+    // Devolvido fora do filtro "Cotação pronta" e dentro de "Montando a cotação"
+    // (os filtros da lista são emCotacao && cotacaoPronta / emCotacao && !cotacaoPronta)
+    expect(cotacaoPronta(pronta)).toBe(true);
+    expect(cotacaoPronta({ ...pronta, cotacaoReaberta: true })).toBe(false);
+    expect(cotacaoPronta({ ...pronta, status: 'aguardando', cotacaoReaberta: true })).toBe(false);
+    // Devolvido sem podeRegistrar, nem para outro admin/Compras
+    expect(podeRegistrarAprovacao({ ...pronta, cotacaoReaberta: true }, 'ti_admin', 'outro')).toBe(false);
+    expect(podeRegistrarAprovacao({ ...pronta, cotacaoReaberta: true }, 'compras', 'outro')).toBe(false);
+    expect(acaoPrimariaPedido({ ...pronta, cotacaoReaberta: true }, 'ti_suporte', 'sup1')).toBe('editar_cotacao');
+    expect(acaoPrimariaPedido({ ...pronta, cotacaoReaberta: true }, 'compras', 'comp1')).toBeNull();
+    // Pendências: devolvido pede incluir/ajustar opções, não registrar aprovação
+    const v = listarVencimentos({ ativos: [], contratos: [], licencas: [], faturas: [], estoque: [], linhas: [], pessoas: [], pedidos: [{ ...pronta, cotacaoReaberta: true }] }, 30);
+    expect(v.find((x) => x.tipo === 'pedido_compra')?.detalhe).toContain('incluir as opções');
+    expect(v.find((x) => x.tipo === 'pedido_compra')?.detalhe).not.toContain('registrar a aprovação');
+  });
+  it('segregação: solicitante não aprova mesmo admin/gestor; outro aprova; ação primária honesta', () => {
+    const pronta = pedido({
+      status: 'em_cotacao',
+      solicitanteId: 'admin1',
+      gestorId: 'g1',
+      gestorNome: 'Maria Gestora',
+      cotacoes: [{ id: 'o1', itemId: 'i1', fornecedorId: '', valor: 10, vencedora: true }],
+    });
+    // Solicitante admin: não aprova o próprio pedido; primário honesto é editar a cotação
+    expect(esperaPorMim(pronta, 'ti_admin', 'admin1')).toBe(false);
+    expect(podeRegistrarAprovacao(pronta, 'ti_admin', 'admin1')).toBe(false);
+    expect(acaoPrimariaPedido(pronta, 'ti_admin', 'admin1')).toBe('editar_cotacao');
+    // Outro admin e Compras registram; o gestor aprova
+    expect(podeRegistrarAprovacao(pronta, 'ti_admin', 'admin2')).toBe(true);
+    expect(acaoPrimariaPedido(pronta, 'ti_admin', 'admin2')).toBe('registrar_aprovacao');
+    expect(acaoPrimariaPedido(pronta, 'compras', 'comp1')).toBe('registrar_aprovacao');
+    expect(acaoPrimariaPedido(pronta, 'colaborador', 'g1')).toBe('aprovar');
+    // Suporte não registra aprovação
+    expect(podeRegistrarAprovacao(pronta, 'ti_suporte', 'sup1')).toBe(false);
+    expect(acaoPrimariaPedido(pronta, 'ti_suporte', 'sup1')).toBeNull();
+    // Solicitante comum (não cota): acompanhamento, sem botão falso
+    const comum = { ...pronta, solicitanteId: 'colab1' };
+    expect(podeRegistrarAprovacao(comum, 'colaborador', 'colab1')).toBe(false);
+    expect(acaoPrimariaPedido(comum, 'colaborador', 'colab1')).toBeNull();
+    // Solicitante que é o gestor também não aprova
+    expect(acaoPrimariaPedido({ ...pronta, solicitanteId: 'g1' }, 'colaborador', 'g1')).toBeNull();
+    // Subtítulo pela vez, nomeando quem aprova
+    expect(descricaoVezPedido(pronta)).toBe('aprovação com Compras, outro admin da T.I. ou gestor Maria Gestora');
+    expect(descricaoVezPedido(pedido({ status: 'em_cotacao' }))).toBe('a T.I. está cotando');
+    expect(descricaoVezPedido(pedido({ status: 'em_cotacao', tipoPedido: 'outros' }))).toBe('Compras está cotando');
   });
   it('total da compra soma frete e tira o desconto', () => {
     expect(totalDaCompra(99.8, 20, 9.8)).toBe(110);
@@ -245,9 +295,25 @@ describe('Fluxo de compra (16/12)', () => {
     expect(recebimentoCompleto({ itens })).toBe(false);
     expect(recebimentoCompleto({ itens: itens.map((i) => ({ ...i, quantidadeRecebida: i.quantidade })) })).toBe(true);
   });
-  it('quem é avisado por etapa, com o gestor nomeado', () => {
+  it('acompanhamento por etapa nomeia quem aprova, sem afirmar aviso (sem SMTP)', () => {
     const p = pedido({ status: 'em_cotacao', gestorId: 'g1', gestorNome: 'Maria Gestora', cotacoes: [{ id: 'o1', itemId: 'i1', fornecedorId: '', valor: 10, vencedora: true }] });
-    expect(quemEhAvisado(p)).toContain('Maria Gestora');
-    expect(quemEhAvisado(pedido({ status: 'comprado' }))).toContain('T.I.');
+    expect(quemEhAvisado(p)).toBe(
+      'Aguardando aprovação de Compras, outro admin da T.I. ou gestor Maria Gestora — quem pediu não aprova o próprio pedido; acompanhe pelo pedido.'
+    );
+    expect(quemEhAvisado(pedido({ status: 'comprado' }))).toContain('Aguardando a T.I. registrar o recebimento');
+    const etapas = [
+      pedido({ status: 'rascunho' }),
+      pedido({ status: 'recusado' }),
+      pedido({ status: 'em_cotacao' }),
+      pedido({ status: 'em_cotacao', tipoPedido: 'outros' }),
+      p,
+      { ...p, cotacaoReaberta: true },
+      pedido({ status: 'aprovado' }),
+      pedido({ status: 'comprado' }),
+      pedido({ status: 'comprado', tipoPedido: 'outros' }),
+      pedido({ status: 'recebido' }),
+      pedido({ status: 'cancelado' }),
+    ];
+    for (const etapa of etapas) expect(quemEhAvisado(etapa)).not.toMatch(/avisad/i);
   });
 });
