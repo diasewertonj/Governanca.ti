@@ -1,7 +1,7 @@
 // Desligamento: devolução do equipamento e corte de acesso (o login deixa de entrar).
 import { expect, test } from '@playwright/test';
-import { clienteDe, criarAcessoPelaFicha, entrar, escolherData, menu, usuarios } from '../apoio/comum';
-import { abrirProcessoDe, escolherOpcao, passo } from '../apoio/processo';
+import { clienteDe, criarAcessoPelaFicha, entrar, usuarios } from '../apoio/comum';
+import { abrirProcessoDe, escolherOpcao, passo, pedirDesligamento } from '../apoio/processo';
 
 test('desligamento: devolução do equipamento e o login deixa de entrar', async ({ page, browser }) => {
   test.setTimeout(240_000);
@@ -27,11 +27,8 @@ test('desligamento: devolução do equipamento e o login deixa de entrar', async
   const rh = await browser.newContext();
   const rhPage = await rh.newPage();
   await entrar(rhPage, 'rh');
-  await menu(rhPage).getByRole('button', { name: /^Admissões e desligamentos/ }).click();
-  await rhPage.getByRole('button', { name: 'Novo desligamento' }).click();
-  await escolherOpcao(rhPage.getByLabel(/^Quem sai$/), /Diego/);
-  await escolherData(rhPage, rhPage.locator('#rh-campo-2'), '2026-12-30');
-  await rhPage.getByRole('button', { name: 'Enviar pedido de desligamento' }).click();
+  // Diego não tem conta Microsoft/Google no inventário: os destinos pedidos pelo RH viram passos genéricos
+  await pedirDesligamento(rhPage, /Diego/, '2026-12-30', { redirecionarPara: /Gustavo Gestor/, drivePara: /Gustavo Gestor/ });
   // Depois de enviar, abre a ficha do pedido para o RH acompanhar
   await expect(rhPage.getByText(/Offboarding & Desligamento: Diego/)).toBeVisible({ timeout: 15_000 });
   await rh.close();
@@ -70,11 +67,13 @@ test('desligamento: devolução do equipamento e o login deixa de entrar', async
   await expect(pop.getByRole('button', { name: 'Concluir desligamento' })).toBeDisabled();
   await pop.getByRole('button', { name: /^Conferir itens e gerar/ }).click();
   await pop.getByRole('checkbox', { name: /Conferi os itens/ }).check();
-  await pop.getByRole('button', { name: 'Gerar termo', exact: true }).click();
+  await pop.getByRole('button', { name: 'Gerar recibo', exact: true }).click();
   await pop.getByRole('button', { name: 'Dispensar assinatura' }).click();
   await pop.getByLabel('Motivo da dispensa').fill('Assinatura colhida em papel no ato da devolução (E2E)');
   await pop.getByRole('button', { name: 'Confirmar dispensa' }).click();
-  await pop.getByRole('button', { name: 'Fechar' }).first().click();
+  // A ficha mostra "assinatura dispensada"; a janela do recibo é outra janela (fora do processo): fecha
+  await expect(pop.getByText(/· assinatura dispensada/)).toBeVisible();
+  await page.getByRole('dialog', { name: /#TR-/ }).getByRole('button', { name: 'Fechar', exact: true }).click();
 
   // Conclui: a pessoa fica desligada e o login deixa de entrar
   await pop.getByRole('button', { name: 'Concluir desligamento' }).click();
