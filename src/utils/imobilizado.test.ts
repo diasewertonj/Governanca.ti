@@ -149,3 +149,27 @@ describe('Relatório contábil sem dado de depreciação (Lote 1 · Frente C)', 
     expect(bensDeTi([{ id: 'sw', tag: 'SW-1', nome: 'Licença', categoria: 'software', status: 'em_uso', fiscal: { numeroNF: '', chaveAcesso44: '', valorCompra: 100, fornecedor: '', dataAquisicao: '2025-01-01', dataGarantia: '' }, baixas: [], notas: [] }])).toEqual([]);
   });
 });
+
+describe('Relatório contábil · período × acumulada × contábil (achado Móveis R$ 21,66 × R$ 0,00)', () => {
+  it('baixado no período entra na depreciação do período, fora do saldo do fim — e reconcilia', () => {
+    const bens = bensDoImobilizado([
+      // Vigente recente: ainda não fechou o 1º mês, acumulada zero e contábil = compra
+      item({ id: 'v1', tag: 'IMB-2001', valorUnitario: 800, dataCompra: '2026-12-10' }),
+      // Baixado no período: 2599,20 / 120 meses = 21,66/mês, um mês no período
+      item({ id: 'b1', tag: 'IMB-2002', valorUnitario: 2599.2, dataCompra: '2025-12-15', situacao: 'baixado', baixa: { data: '2026-12-20', motivo: 'defeito', destino: 'descarte' } }),
+      // Vigente depreciando em outro grupo: período = variação da acumulada
+      item({ id: 'v2', tag: 'IMB-2003', tipo: 'maquinas', valorUnitario: 1200, dataCompra: '2025-01-10' }),
+    ]);
+    const r = relatorioContabil(bens, '2026-12-01', '2026-12-31');
+    const moveis = r.resumo.find((g) => g.grupo === 'Móveis e utensílios');
+    expect(moveis).toMatchObject({ quantidade: 1, valorCompra: 800, depreciacaoPeriodo: 21.66, depreciacaoBaixadosPeriodo: 21.66, acumulada: 0, valorContabil: 800 });
+    // Saldo reconcilia e o período sem os baixados é a variação da acumulada dos vigentes (zero aqui)
+    expect((moveis?.valorCompra ?? 0) - (moveis?.acumulada ?? 0)).toBe(moveis?.valorContabil);
+    expect((moveis?.depreciacaoPeriodo ?? 0) - (moveis?.depreciacaoBaixadosPeriodo ?? 0)).toBe(0);
+
+    const maquinas = r.resumo.find((g) => g.grupo === 'Máquinas e equipamentos');
+    expect(maquinas).toMatchObject({ quantidade: 1, valorCompra: 1200, depreciacaoPeriodo: 10, depreciacaoBaixadosPeriodo: 0, acumulada: 230, valorContabil: 970 });
+    expect((maquinas?.valorCompra ?? 0) - (maquinas?.acumulada ?? 0)).toBe(maquinas?.valorContabil);
+    expect(r.total.depreciacaoBaixadosPeriodo).toBe(21.66);
+  });
+});

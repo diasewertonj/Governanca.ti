@@ -7,7 +7,7 @@
  *   adquiridos e baixados no ano).
  * - Relatório para contabilidade: relatório do período (resumo por grupo,
  *   movimento e pendências), com Excel e PDF.
- * Quem vê cada recorte é exatamente quem via a tela antiga (recortesPatrimonio).
+ * Quem vê: Compras e o dono da conta, os quatro recortes (recortesPatrimonio).
  */
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext.tsx';

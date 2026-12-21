@@ -165,9 +165,14 @@ export function bensDoImobilizado(itens: Imobilizado[]): BemContabil[] {
 
 export interface ResumoGrupo {
   grupo: string;
+  /** Bens no fim do período (baixados no período já saíram do saldo) */
   quantidade: number;
   valorCompra: number;
+  /** Fluxo do período: inclui a depreciação de quem foi baixado no período */
   depreciacaoPeriodo: number;
+  /** Parte da depreciação do período vinda dos baixados no período (fora do saldo) */
+  depreciacaoBaixadosPeriodo: number;
+  /** Saldo no fim do período: valorCompra − acumulada = valorContabil (bens com dado) */
   acumulada: number;
   valorContabil: number;
 }
@@ -230,9 +235,12 @@ export function relatorioContabil(bens: BemContabil[], inicio: string, fim: stri
     const noFim = b.dep(fim);
     const noInicio = compra && compra <= antes ? b.dep(antes) : undefined;
     const baixadoNoPeriodo = Boolean(b.baixa && b.baixa.data <= fim);
-    const g = grupos.get(b.grupo) || { grupo: b.grupo, ordem: b.ordemGrupo, quantidade: 0, valorCompra: 0, depreciacaoPeriodo: 0, acumulada: 0, valorContabil: 0 };
-    g.depreciacaoPeriodo = centavos(g.depreciacaoPeriodo + (noFim.acumulada - (noInicio?.acumulada || 0)));
-    // O que saiu no período entra na depreciação do período, mas não no saldo do fim
+    const g = grupos.get(b.grupo) || { grupo: b.grupo, ordem: b.ordemGrupo, quantidade: 0, valorCompra: 0, depreciacaoPeriodo: 0, depreciacaoBaixadosPeriodo: 0, acumulada: 0, valorContabil: 0 };
+    const depPeriodo = noFim.acumulada - (noInicio?.acumulada || 0);
+    g.depreciacaoPeriodo = centavos(g.depreciacaoPeriodo + depPeriodo);
+    // O que saiu no período entra na depreciação do período, mas não no saldo do fim;
+    // a parte dos baixados fica separada para período × acumulada reconciliar na tela
+    if (baixadoNoPeriodo) g.depreciacaoBaixadosPeriodo = centavos(g.depreciacaoBaixadosPeriodo + depPeriodo);
     if (!baixadoNoPeriodo) {
       g.quantidade += 1;
       g.valorCompra = centavos(g.valorCompra + b.valorCompra);
@@ -276,10 +284,11 @@ export function relatorioContabil(bens: BemContabil[], inicio: string, fim: stri
       quantidade: t.quantidade + r.quantidade,
       valorCompra: centavos(t.valorCompra + r.valorCompra),
       depreciacaoPeriodo: centavos(t.depreciacaoPeriodo + r.depreciacaoPeriodo),
+      depreciacaoBaixadosPeriodo: centavos(t.depreciacaoBaixadosPeriodo + r.depreciacaoBaixadosPeriodo),
       acumulada: centavos(t.acumulada + r.acumulada),
       valorContabil: centavos(t.valorContabil + r.valorContabil),
     }),
-    { grupo: 'Total', quantidade: 0, valorCompra: 0, depreciacaoPeriodo: 0, acumulada: 0, valorContabil: 0 }
+    { grupo: 'Total', quantidade: 0, valorCompra: 0, depreciacaoPeriodo: 0, depreciacaoBaixadosPeriodo: 0, acumulada: 0, valorContabil: 0 }
   );
   movimento.sort((a, b) => a.data.localeCompare(b.data) || a.tag.localeCompare(b.tag));
   pendencias.sort((a, b) => a.grupo.localeCompare(b.grupo) || a.tag.localeCompare(b.tag));

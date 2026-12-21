@@ -5,8 +5,8 @@ import { vistaPermitida } from './permissoes.ts';
 /**
  * Lote 3 (item 1): Imobilizado, Equipamentos de T.I. (contábil), valor do
  * inventário e relatório contábil viraram as 3 abas de Patrimônio e contábil.
- * Nome antigo cai na aba correspondente; quem via cada recorte continua vendo
- * exatamente o mesmo recorte.
+ * Nome antigo cai na aba correspondente. Compras e o dono da conta (qualquer
+ * papel, inclusive T.I.) veem os quatro recortes empilhados nas abas.
  */
 describe('Patrimônio e contábil: redirects dos nomes antigos', () => {
   it('cada tela antiga abre a tela nova na aba correspondente', () => {
@@ -57,9 +57,9 @@ describe('Patrimônio e contábil: permissões por recorte preservadas', () => {
     }
   });
 
-  it('T.I. dona da conta não via a lista contábil de equipamentos de T.I. e continua sem ver', () => {
+  it('T.I. dona da conta vê os quatro recortes, inclusive os equipamentos de T.I. no Inventário', () => {
     for (const papel of ['ti_admin', 'ti_suporte'] as const) {
-      expect(recortesPatrimonio(papel, { adminConta: true })).toEqual({ ...todos, equipamentosTi: false });
+      expect(recortesPatrimonio(papel, { adminConta: true })).toEqual(todos);
       expect(recortesPatrimonio(papel)).toEqual(nenhum);
       expect(vistasDoPapel(papel)).not.toContain('patrimonio-contabil');
       expect(vistaPermitida(papel, 'patrimonio-contabil')).not.toBe('patrimonio-contabil');

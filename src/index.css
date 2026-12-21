@@ -793,7 +793,9 @@
      Janela g de conteúdo único/curto acompanha o conteúdo, sem faixa vazia embaixo.
      Quem tem a mínima cresce até a altura da tela e só rola quando não cabe. */
   .janela-altura-minima {
-    @apply sm:min-h-[min(40rem,calc(100dvh-1rem))];
+    /* 36rem: faixa vazia menor nas abas curtas (ex.: Técnico do novo
+       equipamento) sem a janela pular muito entre abas */
+    @apply sm:min-h-[min(36rem,calc(100dvh-1rem))];
   }
   .janela-rodape {
     @apply flex flex-wrap items-center justify-between gap-2 border-t px-4 py-2.5 sm:px-5;
