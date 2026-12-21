@@ -58,7 +58,7 @@ const Campos: React.FC<{ itens: [string, React.ReactNode][] }> = ({
   );
   if (!com.length) return null;
   return (
-    <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
+    <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-3 xl:grid-cols-4">
       {com.map(([r, v]) => (
         <div key={r} className="min-w-0">
           <dt className="texto-aux text-xs">{r}</dt>
@@ -479,7 +479,7 @@ export const AbasMaquina: React.FC<{
   };
 
   return (
-    <div className="space-y-3 p-4">
+    <div className="space-y-3 border-t border-slate-100 pt-3">
       {uso}
       <div className="flex flex-wrap items-center gap-2">
         <Abas

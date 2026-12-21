@@ -2,19 +2,20 @@
 // "Vincular" ou colando um link (pergunta a forma de exibir) e faixa à direita.
 // Lote 2: audiência ao publicar, categorias fixas, blocos de estilo fechado,
 // autosave de rascunho, colar/arrastar imagem e colar de Word/web avisando o
-// que foi simplificado. Barra redesenhada/responsivo é o Lote 3.
+// que foi simplificado. Lote 3 (item 5, opção A): barra agrupada por intenção
+// com separadores e pílula só para vínculo interno (link comum é link).
 import { useEffect, useRef, useState } from 'react';
 import { EditorContent, useEditor, type Editor } from '@tiptap/react';
 import {
   Bold, Code, CodeXml, Heading2, Heading3, ImageIcon, Italic, Link2, List, ListChecks, ListOrdered,
-  Minus, Quote, Redo2, Search, Strikethrough, Table as TableIcon, Undo2, Users, X,
+  Minus, Quote, Redo2, Search, Strikethrough, Table as TableIcon, Underline, Undo2, Users, X,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import { useRegistrarPendencias } from '../../hooks/usePendencias.ts';
 import { extensoesMaterial } from './extensoesMaterial.ts';
 import { ligarBotoesCopiar, useResolverVinculos } from './resolverVinculos.ts';
 import {
-  atualizarRotulosVinculos, categoriaConhecida, CATEGORIAS_MATERIAL, dominioDe, extrairVinculos,
+  atualizarRotulosVinculos, categoriaConhecida, CATEGORIAS_MATERIAL, dominioDe, exibicaoEfetivaLink, extrairVinculos,
   hrefInterno, lerHrefInterno, LIMITE_TITULO_MATERIAL, limparHtmlColado, podeAutosave, urlSegura,
   validarMaterial, type AudienciaMaterial, type ExibicaoLink, type NoDoc, type TipoVinculo, type VinculoExtraido,
 } from '../../utils/materiaisConteudo.ts';
@@ -36,7 +37,7 @@ interface Selecao {
   podeDesfazer: boolean;
   podeRefazer: boolean;
   tabela: boolean;
-  link: { href: string; exibicao: ExibicaoLink } | null;
+  link: { href: string; exibicao: ExibicaoLink; interno: boolean } | null;
   imagem: { chave: string; legenda: string; alt: string } | null;
   ativos: Record<string, boolean>;
 }
@@ -85,13 +86,17 @@ export const EditorMaterial: React.FC<Props> = ({ inicial, onVoltar, onSalvo }) 
       podeRefazer: e.can().redo(),
       tabela: e.isActive('table'),
       link: e.isActive('link') && linkAttrs.href
-        ? { href: linkAttrs.href, exibicao: linkAttrs.exibicao === 'simples' ? 'simples' : 'pilula' }
+        ? {
+            href: linkAttrs.href,
+            exibicao: exibicaoEfetivaLink(linkAttrs.href, linkAttrs.exibicao),
+            interno: lerHrefInterno(linkAttrs.href) !== null,
+          }
         : null,
       imagem: e.isActive('image')
         ? { chave: `${imagemAttrs.caminho ?? ''}|${imagemAttrs.src ?? ''}`, legenda: imagemAttrs.legenda ?? '', alt: imagemAttrs.alt ?? '' }
         : null,
       ativos: {
-        bold: e.isActive('bold'), italic: e.isActive('italic'), strike: e.isActive('strike'), code: e.isActive('code'),
+        bold: e.isActive('bold'), italic: e.isActive('italic'), underline: e.isActive('underline'), strike: e.isActive('strike'), code: e.isActive('code'),
         h2: e.isActive('heading', { level: 2 }), h3: e.isActive('heading', { level: 3 }),
         blockquote: e.isActive('blockquote'), codeBlock: e.isActive('codeBlock'),
         bullet: e.isActive('bulletList'), ordered: e.isActive('orderedList'), task: e.isActive('taskList'),
@@ -153,7 +158,7 @@ export const EditorMaterial: React.FC<Props> = ({ inicial, onVoltar, onSalvo }) 
           setLinkEditando(false);
           setLinkUrl(url);
           setLinkTitulo(dominioDe(url));
-          setLinkExibicao('pilula');
+          setLinkExibicao('simples');
           setPainel('link');
           return true;
         }
@@ -258,7 +263,7 @@ export const EditorMaterial: React.FC<Props> = ({ inicial, onVoltar, onSalvo }) 
       editor
         .chain()
         .focus()
-        .insertContentAt({ from, to }, { type: 'text', text: texto, marks: [{ type: 'link', attrs: { href, exibicao: linkExibicao } }] })
+        .insertContentAt({ from, to }, { type: 'text', text: texto, marks: [{ type: 'link', attrs: { href, exibicao: exibicaoEfetivaLink(href, linkExibicao) } }] })
         .run();
       setPainel(null);
       setLinkEditando(false);
@@ -266,7 +271,7 @@ export const EditorMaterial: React.FC<Props> = ({ inicial, onVoltar, onSalvo }) 
     }
     const url = urlSegura(linkUrl);
     if (!url) return setErro('Esse endereço não é um link web válido.');
-    inserirTexto(linkTitulo.trim() || dominioDe(url), { href: url, exibicao: linkExibicao });
+    inserirTexto(linkTitulo.trim() || dominioDe(url), { href: url, exibicao: 'simples' });
     setLinkUrl('');
   };
 
@@ -310,6 +315,7 @@ export const EditorMaterial: React.FC<Props> = ({ inicial, onVoltar, onSalvo }) 
 
   const botao = 'inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-40';
   const botaoAtivo = (ativo?: boolean) => (ativo ? `${botao} border-blue-600 bg-blue-50 font-semibold text-blue-800` : botao);
+  const separador = <span aria-hidden="true" className="mx-1 h-5 w-px shrink-0 bg-slate-200" />;
   const internoEditando = linkEditando && lerHrefInterno(linkUrl) !== null;
   const tituloLongo = titulo.trim().length > LIMITE_TITULO_MATERIAL;
 
@@ -332,24 +338,27 @@ export const EditorMaterial: React.FC<Props> = ({ inicial, onVoltar, onSalvo }) 
         </div>
       </header>
 
-      <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-200 bg-white px-5 py-2">
-        <button type="button" title="Desfazer" disabled={!selecao.podeDesfazer} onClick={() => editor?.chain().focus().undo().run()} className={botao}><Undo2 size={15} /></button>
-        <button type="button" title="Refazer" disabled={!selecao.podeRefazer} onClick={() => editor?.chain().focus().redo().run()} className={botao}><Redo2 size={15} /></button>
-        <span className="mx-1 h-5 w-px bg-slate-200" />
-        <button type="button" title="Negrito" onClick={() => editor?.chain().focus().toggleBold().run()} className={botaoAtivo(selecao.ativos.bold)}><Bold size={15} /></button>
-        <button type="button" title="Itálico" onClick={() => editor?.chain().focus().toggleItalic().run()} className={botaoAtivo(selecao.ativos.italic)}><Italic size={15} /></button>
-        <button type="button" title="Tachado" onClick={() => editor?.chain().focus().toggleStrike().run()} className={botaoAtivo(selecao.ativos.strike)}><Strikethrough size={15} /></button>
-        <button type="button" title="Código no texto" onClick={() => editor?.chain().focus().toggleCode().run()} className={botaoAtivo(selecao.ativos.code)}><Code size={15} /></button>
-        <span className="mx-1 h-5 w-px bg-slate-200" />
-        <button type="button" title="Título de seção" onClick={() => editor?.chain().focus().toggleHeading({ level: 2 }).run()} className={botaoAtivo(selecao.ativos.h2)}><Heading2 size={15} /></button>
-        <button type="button" title="Subtítulo" onClick={() => editor?.chain().focus().toggleHeading({ level: 3 }).run()} className={botaoAtivo(selecao.ativos.h3)}><Heading3 size={15} /></button>
-        <button type="button" title="Aviso / citação" onClick={() => editor?.chain().focus().toggleBlockquote().run()} className={botaoAtivo(selecao.ativos.blockquote)}><Quote size={15} /></button>
-        <button type="button" title="Bloco de código (copiável)" onClick={() => editor?.chain().focus().toggleCodeBlock().run()} className={botaoAtivo(selecao.ativos.codeBlock)}><CodeXml size={15} /></button>
-        <span className="mx-1 h-5 w-px bg-slate-200" />
-        <button type="button" title="Lista" onClick={() => editor?.chain().focus().toggleBulletList().run()} className={botaoAtivo(selecao.ativos.bullet)}><List size={15} /></button>
-        <button type="button" title="Passos numerados" onClick={() => editor?.chain().focus().toggleOrderedList().run()} className={botaoAtivo(selecao.ativos.ordered)}><ListOrdered size={15} /></button>
-        <button type="button" title="Checklist" onClick={() => editor?.chain().focus().toggleTaskList().run()} className={botaoAtivo(selecao.ativos.task)}><ListChecks size={15} /></button>
-        <button type="button" title="Tabela simples" onClick={() => editor?.chain().focus().insertTable({ rows: 2, cols: 3, withHeaderRow: true }).run()} className={botao}><TableIcon size={15} /></button>
+      {/* Barra agrupada por intenção (Lote 3, item 5 opção A):
+          desfazer/refazer · seção/subtítulo · B/I/U/S · blocos · link/imagem/vincular */}
+      <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-200 bg-white px-5 py-2" role="toolbar" aria-label="Formatação do material">
+        <button type="button" title="Desfazer" aria-label="Desfazer" disabled={!selecao.podeDesfazer} onClick={() => editor?.chain().focus().undo().run()} className={botao}><Undo2 size={15} /></button>
+        <button type="button" title="Refazer" aria-label="Refazer" disabled={!selecao.podeRefazer} onClick={() => editor?.chain().focus().redo().run()} className={botao}><Redo2 size={15} /></button>
+        {separador}
+        <button type="button" title="Título de seção" onClick={() => editor?.chain().focus().toggleHeading({ level: 2 }).run()} className={botaoAtivo(selecao.ativos.h2)}><Heading2 size={15} /> Seção</button>
+        <button type="button" title="Subtítulo" onClick={() => editor?.chain().focus().toggleHeading({ level: 3 }).run()} className={botaoAtivo(selecao.ativos.h3)}><Heading3 size={15} /> Subtítulo</button>
+        {separador}
+        <button type="button" title="Negrito" aria-label="Negrito" onClick={() => editor?.chain().focus().toggleBold().run()} className={botaoAtivo(selecao.ativos.bold)}><Bold size={15} /></button>
+        <button type="button" title="Itálico" aria-label="Itálico" onClick={() => editor?.chain().focus().toggleItalic().run()} className={botaoAtivo(selecao.ativos.italic)}><Italic size={15} /></button>
+        <button type="button" title="Sublinhado" aria-label="Sublinhado" onClick={() => editor?.chain().focus().toggleUnderline().run()} className={botaoAtivo(selecao.ativos.underline)}><Underline size={15} /></button>
+        <button type="button" title="Tachado" aria-label="Tachado" onClick={() => editor?.chain().focus().toggleStrike().run()} className={botaoAtivo(selecao.ativos.strike)}><Strikethrough size={15} /></button>
+        <button type="button" title="Código no texto" aria-label="Código no texto" onClick={() => editor?.chain().focus().toggleCode().run()} className={botaoAtivo(selecao.ativos.code)}><Code size={15} /></button>
+        {separador}
+        <button type="button" title="Lista" onClick={() => editor?.chain().focus().toggleBulletList().run()} className={botaoAtivo(selecao.ativos.bullet)}><List size={15} /> Lista</button>
+        <button type="button" title="Passos numerados" aria-label="Passos numerados" onClick={() => editor?.chain().focus().toggleOrderedList().run()} className={botaoAtivo(selecao.ativos.ordered)}><ListOrdered size={15} /></button>
+        <button type="button" title="Checklist" onClick={() => editor?.chain().focus().toggleTaskList().run()} className={botaoAtivo(selecao.ativos.task)}><ListChecks size={15} /> Checklist</button>
+        <button type="button" title="Aviso / citação" onClick={() => editor?.chain().focus().toggleBlockquote().run()} className={botaoAtivo(selecao.ativos.blockquote)}><Quote size={15} /> Aviso</button>
+        <button type="button" title="Bloco de código (copiável)" onClick={() => editor?.chain().focus().toggleCodeBlock().run()} className={botaoAtivo(selecao.ativos.codeBlock)}><CodeXml size={15} /> Código</button>
+        <button type="button" title="Tabela simples" onClick={() => editor?.chain().focus().insertTable({ rows: 2, cols: 3, withHeaderRow: true }).run()} className={botao}><TableIcon size={15} /> Tabela</button>
         {selecao.tabela && (
           <>
             <button type="button" title="Adicionar linha abaixo" onClick={() => editor?.chain().focus().addRowAfter().run()} className={botao}>+ Linha</button>
@@ -357,18 +366,18 @@ export const EditorMaterial: React.FC<Props> = ({ inicial, onVoltar, onSalvo }) 
             <button type="button" title="Excluir tabela" onClick={() => editor?.chain().focus().deleteTable().run()} className={botao}>Excluir tabela</button>
           </>
         )}
-        <button type="button" title="Divisor" onClick={() => editor?.chain().focus().setHorizontalRule().run()} className={botao}><Minus size={15} /></button>
-        <span className="mx-1 h-5 w-px bg-slate-200" />
+        <button type="button" title="Divisor" aria-label="Divisor" onClick={() => editor?.chain().focus().setHorizontalRule().run()} className={botao}><Minus size={15} /></button>
+        {separador}
+        <button type="button" title="Link comum (aparece como link no texto)" onClick={() => { setPainel(painel === 'link' ? null : 'link'); setLinkEditando(false); setLinkExibicao('simples'); setLinkTitulo(''); setLinkUrl(''); }} className={botao}><Link2 size={15} /> Link</button>
         <button type="button" title="Imagem (ou cole/arraste)" disabled={ocupado} onClick={() => arquivoRef.current?.click()} className={botao}><ImageIcon size={15} /> Imagem</button>
         <input ref={arquivoRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => void enviarArquivos([...(e.target.files ?? [])])} />
-        <button type="button" title="Link externo" onClick={() => { setPainel(painel === 'link' ? null : 'link'); setLinkEditando(false); setLinkExibicao('simples'); setLinkTitulo(''); setLinkUrl(''); }} className={botao}><Link2 size={15} /> Link</button>
-        <button type="button" title="Vincular equipamento, colaborador ou licença" onClick={() => setPainel(painel === 'vincular' ? null : 'vincular')} className={`${botao} border-blue-600 text-blue-700`}><Users size={15} /> Vincular</button>
+        <button type="button" title="Vincular equipamento, colaborador ou licença (aparece como pílula)" onClick={() => setPainel(painel === 'vincular' ? null : 'vincular')} className={`${botao} border-blue-600 text-blue-700`}><Users size={15} /> Vincular</button>
         <span className="ml-auto text-xs text-slate-400">Cole um link ou uma imagem · Vincular liga equipamento, colaborador ou licença</span>
       </div>
 
       {selecao.link && painel !== 'link' && (
         <div className="mx-5 mt-3 flex flex-wrap items-center gap-2 text-sm text-slate-600">
-          <span>Link selecionado ({selecao.link.exibicao === 'pilula' ? 'pílula' : 'simples'}):</span>
+          <span>{selecao.link.interno ? `Vínculo interno (${selecao.link.exibicao === 'pilula' ? 'pílula' : 'link simples'})` : 'Link comum'} selecionado:</span>
           <button type="button" onClick={abrirEditarLink} className={botao}>Editar link</button>
           <button type="button" onClick={removerLink} className={botao}>Remover link</button>
         </div>
@@ -382,11 +391,17 @@ export const EditorMaterial: React.FC<Props> = ({ inicial, onVoltar, onSalvo }) 
             <input value={linkTitulo} onChange={(e) => setLinkTitulo(e.target.value)} placeholder="Texto que aparece" className="mb-3 w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm" />
           )}
           {internoEditando && <p className="mb-3 text-xs text-slate-500">Vínculo interno: o texto acompanha o nome do alvo. Aqui só muda a exibição.</p>}
-          <div className="mb-3 text-xs text-slate-500">Como exibir?</div>
-          <div className="mb-3 flex gap-2 text-sm">
-            <button type="button" onClick={() => setLinkExibicao('pilula')} className={`flex-1 rounded-md border px-2 py-1.5 ${linkExibicao === 'pilula' ? 'border-blue-600 bg-blue-50 font-semibold text-blue-800' : 'border-slate-300'}`}>Pílula</button>
-            <button type="button" onClick={() => setLinkExibicao('simples')} className={`flex-1 rounded-md border px-2 py-1.5 ${linkExibicao === 'simples' ? 'border-blue-600 bg-blue-50 font-semibold text-blue-800' : 'border-slate-300'}`}>Link simples</button>
-          </div>
+          {internoEditando ? (
+            <>
+              <div className="mb-3 text-xs text-slate-500">Como exibir?</div>
+              <div className="mb-3 flex gap-2 text-sm">
+                <button type="button" onClick={() => setLinkExibicao('pilula')} className={`flex-1 rounded-md border px-2 py-1.5 ${linkExibicao === 'pilula' ? 'border-blue-600 bg-blue-50 font-semibold text-blue-800' : 'border-slate-300'}`}>Pílula</button>
+                <button type="button" onClick={() => setLinkExibicao('simples')} className={`flex-1 rounded-md border px-2 py-1.5 ${linkExibicao === 'simples' ? 'border-blue-600 bg-blue-50 font-semibold text-blue-800' : 'border-slate-300'}`}>Link simples</button>
+              </div>
+            </>
+          ) : (
+            <p className="mb-3 text-xs text-slate-500">Link comum aparece como link no texto. Pílula é só para vínculo interno, pelo botão Vincular.</p>
+          )}
           <div className="flex justify-end gap-2">
             {linkEditando && <button type="button" onClick={removerLink} className={botao}>Remover link</button>}
             <button type="button" onClick={() => { setPainel(null); setLinkEditando(false); }} className={botao}>Cancelar</button>

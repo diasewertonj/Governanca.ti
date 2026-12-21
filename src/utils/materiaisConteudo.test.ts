@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aplicarImagens, caminhosDeImagem, dominioDe, extrairVinculos, hrefInterno, lerHrefInterno, urlSegura, type NoDoc } from './materiaisConteudo.ts';
+import { aplicarImagens, caminhosDeImagem, dominioDe, exibicaoEfetivaLink, extrairVinculos, hrefInterno, lerHrefInterno, urlSegura, type NoDoc } from './materiaisConteudo.ts';
 
 const doc = {
   type: 'doc',
@@ -32,6 +32,21 @@ describe('vínculos do material', () => {
     ]);
     expect(vinculos[2].exibicao).toBe('simples');
     expect(vinculos[0].exibicao).toBe('pilula');
+  });
+
+  it('pílula só para vínculo interno; link comum é simples mesmo guardado como pílula (Lote 3)', () => {
+    expect(exibicaoEfetivaLink('https://exemplo.com/guia', 'pilula')).toBe('simples');
+    expect(exibicaoEfetivaLink('https://exemplo.com/guia', undefined)).toBe('simples');
+    expect(exibicaoEfetivaLink(hrefInterno('colaborador', 'emp-9'), 'pilula')).toBe('pilula');
+    expect(exibicaoEfetivaLink(hrefInterno('colaborador', 'emp-9'), undefined)).toBe('pilula');
+    expect(exibicaoEfetivaLink(hrefInterno('colaborador', 'emp-9'), 'simples')).toBe('simples');
+    const antigo: NoDoc = {
+      type: 'doc',
+      content: [{ type: 'paragraph', content: [
+        { type: 'text', text: 'guia', marks: [{ type: 'link', attrs: { href: 'https://exemplo.com/guia', exibicao: 'pilula' } }] },
+      ] }],
+    };
+    expect(extrairVinculos(antigo)[0].exibicao).toBe('simples');
   });
 
   it('lê href interno e recusa formato inválido', () => {
@@ -195,6 +210,12 @@ describe('colar de Word/web sem degradar em silêncio', () => {
     expect(html).not.toContain('data:image');
     expect(avisos.join(' ')).toMatch(/link que não é web/);
     expect(avisos.join(' ')).toMatch(/imagem embutida/);
+  });
+  it('sublinhado colado fica (é estilo do material desde o Lote 3), sem aviso', () => {
+    const { html, avisos } = limparHtmlColado('<p>Texto <u>sublinhado</u> e <span style="color:red">colorido</span></p>');
+    expect(html).toContain('<u>sublinhado</u>');
+    expect(html).not.toContain('<span');
+    expect(avisos.join(' ')).not.toMatch(/sublinhado/);
   });
   it('imagem da web fica, mas avisando que é link externo', () => {
     const { html, avisos } = limparHtmlColado('<p>Veja</p><img src="https://exemplo.com/foto.png" alt="Foto">');
