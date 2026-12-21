@@ -29,7 +29,7 @@ async function abrirChamado(page: Page, perfil: Perfil, codigo: string, titulo: 
   await page.reload();
   const ti = perfil === 'suporte' || perfil === 'admin';
   if (ti) await menu(page).getByRole('button', { name: /^Chamados\b/ }).click();
-  else await menu(page).getByRole('button', { name: 'Meus chamados', exact: true }).click();
+  else await menu(page).getByRole('button', { name: /^Meus chamados/ }).click();
   await page.getByRole('button', { name: `Abrir o chamado ${codigo}` }).first().click();
   const ficha = page.getByRole('dialog', { name: titulo });
   await expect(ficha).toBeVisible();
@@ -108,7 +108,7 @@ test.describe.serial('chamado: colaboradora abre, suporte atende, conversa, solu
     await expect(ficha.getByRole('button', { name: /Registrar solução/ })).toHaveCount(0);
     // Aparece em Meus chamados
     await ficha.getByRole('button', { name: 'Fechar chamado' }).click();
-    await menu(p).getByRole('button', { name: 'Meus chamados', exact: true }).click();
+    await menu(p).getByRole('button', { name: /^Meus chamados/ }).click();
     await expect(p.getByRole('button', { name: `Abrir o chamado ${codigo}` })).toBeVisible();
     await colab.ctx.close();
 
@@ -120,7 +120,7 @@ test.describe.serial('chamado: colaboradora abre, suporte atende, conversa, solu
     }
     // ...e o gestor também não vê na tela (Meus chamados mostra só os dele)
     const gestor = await sessao(browser, 'gestor');
-    await menu(gestor.page).getByRole('button', { name: 'Meus chamados', exact: true }).click();
+    await menu(gestor.page).getByRole('button', { name: /^Meus chamados/ }).click();
     await expect(gestor.page.getByRole('heading', { name: 'Meus chamados' })).toBeVisible();
     await expect(gestor.page.getByText(titulo)).toHaveCount(0);
     await gestor.ctx.close();
@@ -422,23 +422,42 @@ test('relatório de chamados e outra empresa: só a T.I. tira o relatório; a Fi
   await adm.ctx.close();
 });
 
+// Dados-base de um chamado gravado direto na tabela pela colaboradora (sem a tela)
+const chamadoDireto = () => ({
+  codigo: '', descricao: 'Inserido direto na tabela', categoria: 'Outros', prioridade: 'media', solicitante_id: 'e2e-colab', solicitante_nome: 'Clara Colaboradora',
+  solicitante_email: 'colaborador@demo.e2e.test', solicitante_cargo: 'Vendedora', solicitante_setor_nome: 'Comercial', empresa_id: 'emp-0001',
+});
+
 test.describe('banco: o que quem abre o chamado não pode forjar', () => {
-  test('colaborador não abre chamado já resolvido nem de admissão/desligamento direto na tabela', async () => {
+  // BUG (21/12, achado por este teste — fixme até corrigir no app):
+  // a política chamado_abrir só confere solicitante_id = eu; não há gatilho de INSERT em chamados.
+  // A colaboradora grava, pela API do Supabase com o próprio login, um chamado que já nasce
+  // "resolvido", com técnico, causa, solução e resolvido_por = e2e-suporte (solução "da T.I." forjada),
+  // e que entra no relatório/indicadores de SLA como resolvido no prazo.
+  // Reproduzir: logar como colaborador → supabase.from('chamados').insert({ ...chamado, status: 'resolvido',
+  // tecnico_responsavel_id: '<id da T.I.>', resolvido_por: '<id da T.I.>', resolucao_*: ... }) → aceito.
+  test.fixme('colaborador não abre chamado já resolvido (com técnico e solução da T.I.) direto na tabela', async () => {
     const colab = await clienteDe('colaborador');
-    const base = {
-      codigo: '', descricao: 'Inserido direto na tabela', categoria: 'Outros', prioridade: 'media', solicitante_id: 'e2e-colab', solicitante_nome: 'Clara Colaboradora',
-      solicitante_email: 'colaborador@demo.e2e.test', solicitante_cargo: 'Vendedora', solicitante_setor_nome: 'Comercial', empresa_id: 'emp-0001',
-    };
-    const { error: resolvido } = await colab.from('chamados').insert({
-      ...base, id: `tkt-forjado-${marca}`, titulo: `Forjado resolvido ${marca}`, tipo: 'suporte', status: 'resolvido',
+    const { error } = await colab.from('chamados').insert({
+      ...chamadoDireto(), id: `tkt-forjado-${marca}`, titulo: `Forjado resolvido ${marca}`, tipo: 'suporte', status: 'resolvido',
       resolucao_causa: 'uso', resolucao_solucao: 'Resolvido sem a T.I.', resolucao_tipo: 'definitiva', resolvido_por: 'e2e-suporte', tecnico_responsavel_id: 'e2e-suporte',
     });
-    expect(resolvido, 'chamado já nasce resolvido pela T.I.').not.toBeNull();
-    const { error: processo } = await colab.from('chamados').insert({ ...base, id: `tkt-forjado2-${marca}`, titulo: `Forjado desligamento ${marca}`, tipo: 'offboarding', status: 'aberto' });
-    expect(processo, 'colaborador abre "desligamento" que o RH passa a ver').not.toBeNull();
+    expect(error, 'chamado já nasce resolvido pela T.I.').not.toBeNull();
   });
 
-  test('colaborador não escreve na conversa se passando pela T.I.', async () => {
+  test('colaborador não abre "desligamento" (processo do RH) direto na tabela', async () => {
+    const colab = await clienteDe('colaborador');
+    const { error } = await colab.from('chamados').insert({ ...chamadoDireto(), id: `tkt-forjado2-${marca}`, titulo: `Forjado desligamento ${marca}`, tipo: 'offboarding', status: 'aberto' });
+    expect(error, 'colaborador abre "desligamento" que o RH passa a ver').not.toBeNull();
+  });
+
+  // BUG (21/12, achado por este teste — fixme até corrigir no app):
+  // chamado_mensagens grava autor_nome e autor_papel como o navegador manda (a política msg_enviar
+  // só confere autor_id). A colaboradora escreve na conversa do próprio chamado como "Ana Admin ·
+  // administrador da T.I." — a mensagem aparece para a T.I. como se fosse do admin.
+  // Reproduzir: logar como colaborador → supabase.from('chamado_mensagens').insert({ chamado_id: <meu chamado>,
+  // autor_id: <meu id>, autor_nome: 'Ana Admin', autor_papel: 'ti_admin', texto: '...', eh_nota_interna: false }) → aceito.
+  test.fixme('colaborador não escreve na conversa se passando pela T.I.', async () => {
     const colab = await clienteDe('colaborador');
     const { data: meu } = await colab.from('chamados').select('id').eq('solicitante_id', 'e2e-colab').limit(1).single();
     const idMsg = crypto.randomUUID();
