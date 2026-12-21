@@ -98,7 +98,7 @@ test.describe.serial('multiempresa, permissões por empresa e plataforma', () =>
     // Banco: gerenciadas da mesma conta, a principal continua a Demo, e quem criou é admin nelas
     for (const [chave, nome] of [['dunker', DUNKER], ['onkos', ONKOS]] as const) {
       const [id, principal, conta] = psql(`select id || '|' || principal || '|' || conta_id from public.empresas where nome = ${q(nome)}`).split('|');
-      expect({ principal, conta }, `${nome} é gerenciada da conta-0001`).toEqual({ principal: 'f', conta: 'conta-0001' });
+      expect({ principal, conta }, `${nome} é gerenciada da conta-0001`).toEqual({ principal: 'false', conta: 'conta-0001' });
       ids[chave] = id;
       const papel = psql(`select coalesce(c.role, v.papel) from public.vinculos v left join public.colaboradores c on c.id = v.colaborador_id
         where v.auth_user_id = '${usuarios.admin.uid}' and v.empresa_id = '${id}'`);
