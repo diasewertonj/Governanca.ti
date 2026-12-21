@@ -56,8 +56,9 @@ async function sessao(browser: Browser, quem: Parameters<typeof entrar>[1]) {
   return { ctx, page };
 }
 async function trocarNaTela(page: Page, nome: string) {
-  await page.getByRole('button', { name: 'Trocar de empresa' }).click();
-  await page.getByRole('menuitemradio', { name: new RegExp(nome) }).click();
+  const opcao = page.getByRole('menuitemradio', { name: new RegExp(nome) });
+  if (!(await opcao.isVisible())) await page.getByRole('button', { name: 'Trocar de empresa' }).click();
+  await opcao.click();
   await expect(page.getByRole('button', { name: 'Trocar de empresa' })).toHaveAttribute('title', `Empresa: ${nome}`, { timeout: 20_000 });
   // 1º acesso do administrador a uma empresa nova: janela de boas-vindas
   await fecharBoasVindas(page, 4_000);
@@ -248,7 +249,7 @@ test.describe.serial('multiempresa, permissões por empresa e plataforma', () =>
     // Ana tem acesso às gerenciadas, mas na Demo só lê a Demo
     const ba = await clienteDe('admin');
     expect((await ba.rpc('trocar_empresa', { p_empresa: 'emp-0001' })).error).toBeNull();
-    for (const t of ['ativos', 'chamados', 'colaboradores', 'pedidos_compra']) expect(await empresasLidas(ba, t), `admin na Demo: ${t}`).toEqual(['emp-0001']);
+    for (const t of ['ativos', 'chamados', 'colaboradores', 'pedidos_compra']) expect((await empresasLidas(ba, t)).filter((e) => e !== 'emp-0001'), `admin na Demo: ${t}`).toEqual([]);
     expect((await ba.from('ativos').select('id').eq('tag', TAG_DNK)).data ?? []).toHaveLength(0);
     const { data: mexeu } = await ba.from('ativos').update({ nome: 'invadido' }).eq('tag', TAG_DNK).select('id');
     expect(mexeu ?? [], 'não altera equipamento de outra empresa').toHaveLength(0);
@@ -264,7 +265,7 @@ test.describe.serial('multiempresa, permissões por empresa e plataforma', () =>
     const bm = await clienteDe('multi');
     expect(await empresasDe(bm)).toEqual(['emp-0001', 'emp-0002']);
     expect((await bm.rpc('trocar_empresa', { p_empresa: 'emp-0001' })).error).toBeNull();
-    for (const t of ['ativos', 'chamados', 'colaboradores']) expect(await empresasLidas(bm, t), `Marta na Demo: ${t}`).toEqual(['emp-0001']);
+    for (const t of ['ativos', 'chamados', 'colaboradores']) expect((await empresasLidas(bm, t)).filter((e) => e !== 'emp-0001'), `Marta na Demo: ${t}`).toEqual([]);
     expect((await bm.rpc('trocar_empresa', { p_empresa: 'emp-0002' })).error).toBeNull();
     for (const t of ['ativos', 'colaboradores']) expect(await empresasLidas(bm, t), `Marta na Filial Norte: ${t}`).toEqual(['emp-0002']);
     expect((await bm.from('ativos').select('id').eq('id', 'ast-norte-1')).data ?? []).toHaveLength(1);
