@@ -40,7 +40,13 @@ export const Janela: React.FC<{
   avatar?: string;
   /** Ação da janela inteira (Imprimir, Relatório): sempre no topo, à direita, ao lado do fechar */
   acaoTopo?: React.ReactNode;
-}> = ({ titulo, subtitulo, icone, tamanho = 'm', acoes, rodape, onFechar, children, faixa, idTitulo = 'janela-titulo', rotuloCaminho, noCaminho, avatar, acaoTopo }) => {
+  /** Lote 3 (4c): altura mínima só onde ela evita pulo entre abas. Padrão: ficha
+   *  (360 completa) e janela com faixa de abas têm; janela g de conteúdo único
+   *  acompanha o conteúdo, sem faixa vazia embaixo. Force com true/false se a
+   *  janela tiver abas internas (fora da faixa) ou conteúdo sempre curto. */
+  alturaMinima?: boolean;
+}> = ({ titulo, subtitulo, icone, tamanho = 'm', acoes, rodape, onFechar, children, faixa, idTitulo = 'janela-titulo', rotuloCaminho, noCaminho, avatar, acaoTopo, alturaMinima }) => {
+  const comAlturaMinima = alturaMinima ?? (tamanho === 'ficha' || !!faixa);
   const iniciais = avatar
     ? avatar
         .split(/\s+/)
@@ -58,7 +64,7 @@ export const Janela: React.FC<{
 
   return (
     <div className={`janela-fundo modal-tela ${nav.topo ? '' : 'hidden'}`}>
-      <div role="dialog" aria-modal="true" aria-labelledby={idTitulo} className={`janela janela-${tamanho} outline-none`} {...foco}>
+      <div role="dialog" aria-modal="true" aria-labelledby={idTitulo} className={`janela janela-${tamanho} ${comAlturaMinima ? 'janela-altura-minima' : ''} outline-none`} {...foco}>
         <div className="janela-cabecalho">
           {/* Linha de cima: ícone, título e subtítulo ocupam tudo; o fechar fica ao lado */}
           <div className="flex min-w-0 flex-1 items-center gap-3">

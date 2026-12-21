@@ -187,14 +187,16 @@ export const ServiceDeskView: React.FC<ServiceDeskViewProps> = ({ onOpenNewTicke
       <div className="cartao-tabela">
         <table className="tabela tabela-cartoes">
           <thead>
+            {/* Lote 3 (4b): colunas distribuídas — código com largura fixa e sem quebra,
+                título absorve o espaço que sobra, as demais com largura de leitura */}
             <tr>
-              <th>Código</th>
-              <th>Título do chamado</th>
-              <th>Solicitante</th>
-              <th>Situação</th>
-              <th>Prioridade</th>
-              <th className="hidden 2xl:table-cell">Técnico T.I.</th>
-              <th>Abertura</th>
+              <th className="md:w-28">Código</th>
+              <th className="md:w-full">Título do chamado</th>
+              <th className="md:min-w-44">Solicitante</th>
+              <th className="md:min-w-40">Situação</th>
+              <th className="md:w-24">Prioridade</th>
+              <th className="hidden 2xl:table-cell 2xl:w-40">Técnico T.I.</th>
+              <th className="md:w-24">Abertura</th>
               <th className="col-acoes">Ações</th>
             </tr>
           </thead>
@@ -207,12 +209,12 @@ export const ServiceDeskView: React.FC<ServiceDeskViewProps> = ({ onOpenNewTicke
 
                 return (
                   <tr key={tkt.id} onClick={() => setSelectedTicketIdForDetail(tkt.id)} className="hover:bg-slate-50/70 cursor-pointer">
-                    <td data-label="Código" className="font-mono font-semibold text-slate-800">
+                    <td data-label="Código" className="font-mono font-semibold whitespace-nowrap text-slate-800">
                       {tkt.codigo}
                     </td>
 
                     <td data-label="Título do chamado">
-                      <div className="max-w-xs md:max-w-sm">
+                      <div className="min-w-0">
                         <span className="font-semibold text-slate-900 block truncate">{tkt.titulo}</span>
                         <span className="texto-aux flex items-center gap-2 mt-0.5">
                           <span className="capitalize">{tkt.categoria}</span>
@@ -236,13 +238,16 @@ export const ServiceDeskView: React.FC<ServiceDeskViewProps> = ({ onOpenNewTicke
                           e.stopPropagation();
                           setSelectedEmployeeIdFor360(tkt.solicitanteId);
                         }}
-                        className="link flex items-center gap-1"
+                        className="link flex max-w-52 items-center gap-1"
                       >
-                        <User className="ico-sm" />
-                        <span>{tkt.solicitanteNome}</span>
+                        <User className="ico-sm shrink-0" />
+                        <span className="truncate">{tkt.solicitanteNome}</span>
                       </button>
-                      <span className="texto-aux block">{tkt.solicitanteSetorNome}</span>
-                      {origem && <span className={`selo ${origem.cls} mt-0.5`}>{origem.r}</span>}
+                      {/* Setor e selo de origem na mesma linha: a linha do chamado não cresce à toa */}
+                      <span className="texto-aux flex max-w-52 flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                        <span className="truncate">{tkt.solicitanteSetorNome}</span>
+                        {origem && <span className={`selo ${origem.cls}`}>{origem.r}</span>}
+                      </span>
                       {tkt.tipo === 'suporte' && tkt.colaboradorId && tkt.colaboradorId !== tkt.solicitanteId && (
                         <button
                           type="button"
@@ -258,8 +263,9 @@ export const ServiceDeskView: React.FC<ServiceDeskViewProps> = ({ onOpenNewTicke
                     </td>
 
                     <td data-label="Situação">
-                      <span className={`selo ${statusInfo.cls}`}>{statusInfo.label}</span>
-                      <span className="block mt-1">
+                      {/* Situação e prazo lado a lado (quebram só se não couberem), sem empilhar */}
+                      <span className="flex flex-wrap items-center gap-1">
+                        <span className={`selo ${statusInfo.cls}`}>{statusInfo.label}</span>
                         <SeloSla tkt={tkt} />
                       </span>
                     </td>
@@ -268,11 +274,11 @@ export const ServiceDeskView: React.FC<ServiceDeskViewProps> = ({ onOpenNewTicke
                       <span className={priorityInfo.cls}>{priorityInfo.label}</span>
                     </td>
 
-                    <td data-label="Técnico T.I." className="hidden 2xl:table-cell text-slate-600">
+                    <td data-label="Técnico T.I." className="hidden max-w-40 truncate 2xl:table-cell text-slate-600">
                       {tkt.tecnicoResponsavelNome || <span className="text-slate-500 italic">Pendente</span>}
                     </td>
 
-                    <td data-label="Abertura" className="text-slate-500">
+                    <td data-label="Abertura" className="whitespace-nowrap text-slate-500">
                       {formatDate(tkt.dataCriacao)}
                     </td>
 

@@ -772,12 +772,12 @@
   .janela-corpo {
     @apply space-y-3 p-4 sm:min-h-0 sm:flex-1 sm:overflow-y-auto sm:p-5;
   }
-  /* Altura (pedidos do dono): janelas pequenas e médias acompanham o conteúdo; fichas
-     e formulários em etapas (que têm abas) têm uma altura MÍNIMA média, para a janela
-     não encolher a cada aba, e crescem até a altura da tela — só rolam quando o conteúdo
-     não cabe na tela (antes a altura era fixa e rolava mesmo em telas grandes) */
-  .janela-ficha,
-  .janela-g {
+  /* Altura (pedidos do dono; Lote 3 item 4c): a altura MÍNIMA média é só de quem
+     precisa dela para não pular entre abas — ficha 360 completa e janela com faixa
+     de abas (classe posta pela Janela; prop alturaMinima força o contrário).
+     Janela g de conteúdo único/curto acompanha o conteúdo, sem faixa vazia embaixo.
+     Quem tem a mínima cresce até a altura da tela e só rola quando não cabe. */
+  .janela-altura-minima {
     @apply sm:min-h-[min(40rem,calc(100dvh-1rem))];
   }
   .janela-rodape {
