@@ -562,3 +562,25 @@ test('licenças e contratos: assentos, limite, renovação, faturas previstas e 
   await expect(menu(g.page).getByRole('button', { name: /^(Softwares e licenças|Contratos|Equipamentos)$/ })).toHaveCount(0);
   await g.ctx.close();
 });
+
+// BUG (21/12, achado por este teste — fixme até corrigir no app, sem mexer aqui). Gravidade ALTA (cálculo):
+// as faturas previstas (automáticas, a pagar) já geradas NÃO acompanham o ajuste de assentos/valor da
+// licença. Depois de "Ajustar total de assentos" de 3 × R$ 50 (R$ 150) para 5 × R$ 50 (R$ 250), a fatura
+// prevista do mês que vem continua R$ 150 e gerar_faturas_previstas() não corrige (já existe a do mês).
+// Custos da T.I., Visão financeira e "Custos do meu setor" ficam R$ 100/mês abaixo do custo real.
+// Reproduzir: cadastrar licença própria mensal (3 assentos, R$ 150) → a T.I. entra (gera as previstas)
+// → administrador ajusta para 5 assentos e R$ 250 → abrir as faturas da licença: a do mês seguinte segue R$ 150.
+test.fixme('licença: fatura prevista futura acompanha o ajuste de assentos e valor', async () => {
+  const banco = await clienteDe('admin');
+  const id = `lic-ajuste-${marca}`;
+  await banco.from('licencas_software').insert({
+    id, nome: `Ajuste E2E ${marca}`, fornecedor: 'Microsoft do Brasil', assentos_totais: 3, valor_mensal: 150,
+    forma_cobranca: 'propria', tipo_cobranca: 'mensal', data_renovacao: iso(ANO, MES + 1, 5), dia_vencimento: 1, empresa_id: 'emp-0001',
+  } as never);
+  await banco.rpc('gerar_faturas_previstas', { p_hoje: hojeSP });
+  const { error } = await banco.rpc('ajustar_assentos_licenca', { p_licenca: id, p_total: 5, p_valor_mensal: 250, p_motivo: 'Equipe cresceu (E2E)' });
+  expect(error).toBeNull();
+  await banco.rpc('gerar_faturas_previstas', { p_hoje: hojeSP });
+  const { data } = await banco.from('faturas').select('valor').eq('licenca_id', id).eq('competencia', inicioMes(1)).neq('status', 'cancelada');
+  expect(data?.map((f) => f.valor), 'a prevista do mês que vem usa o valor novo').toEqual([250]);
+});
