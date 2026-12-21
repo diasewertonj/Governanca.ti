@@ -37,7 +37,7 @@ jobs:
       - name: Supabase local e carga fictícia
         run: npm run e2e:preparar
       - name: Testes E2E
-        run: npm run test:e2e -- e2e/testes/19-multiempresa-plataforma.spec.ts
+        run: npm run test:e2e
       - name: Relatório
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
