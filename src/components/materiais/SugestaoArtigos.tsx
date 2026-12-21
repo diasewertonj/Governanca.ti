@@ -15,9 +15,11 @@ export const SugestaoArtigos: React.FC<Props> = ({ textoChamado, onAbrirArtigo }
   const [materiais, setMateriais] = useState<MaterialResumo[]>([]);
   const buscou = useRef(false);
 
+  // Booleano estável: digitar mais não cancela a busca nem re-dispara
+  // (antes, cada tecla cancelava o resultado e nunca buscava de novo)
+  const deveBuscar = textoChamado.trim().length >= 3;
   useEffect(() => {
-    // Só busca quando já há texto do chamado para comparar
-    if (buscou.current || textoChamado.trim().length < 3) return;
+    if (buscou.current || !deveBuscar) return;
     buscou.current = true;
     let cancelado = false;
     listarMateriais()
@@ -25,12 +27,13 @@ export const SugestaoArtigos: React.FC<Props> = ({ textoChamado, onAbrirArtigo }
         if (!cancelado) setMateriais(lista);
       })
       .catch(() => {
+        buscou.current = false;
         if (!cancelado) setMateriais([]);
       });
     return () => {
       cancelado = true;
     };
-  }, [textoChamado]);
+  }, [deveBuscar]);
 
   const sugestoes = sugerirArtigos(materiais, textoChamado);
   if (!sugestoes.length) return null;
