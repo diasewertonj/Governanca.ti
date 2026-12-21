@@ -25,7 +25,6 @@ import { SETORES_PADRAO, setorJaExiste } from '../../utils/setores.ts';
 import { correcaoDoCnpj, mensagemCorrecaoCnpj } from '../../utils/correcaoCnpj.ts';
 import { pessoasDaBase } from '../../utils/pessoas.ts';
 import { comAba } from '../../utils/navegacao.ts';
-import { confirmar } from '../ui/dialogo.tsx';
 
 /** Setores sugeridos no passo 2: os mesmos semeados na criação da empresa (utils/setores.ts) */
 const SETORES_SUGERIDOS = SETORES_PADRAO;
