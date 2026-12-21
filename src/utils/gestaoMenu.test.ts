@@ -56,10 +56,10 @@ describe('Custos da T.I. em 2 itens: Visão financeira e Relatórios', () => {
   it('Compras: os mesmos 2 itens, com gastos alcançáveis; sem rotas órfãs', () => {
     expect(custos('compras')?.itens.map((i) => i.vista)).toEqual(['visao-financeira', 'relatorios']);
     expect(vistas('compras')).toContain('financeiro');
-    // Valor do inventário: item do Inventário de quem já via Imobilizado/contábil
-    expect(vistas('compras')).toContain('imobilizado-inventario');
-    expect(vistasDoPapel('ti_admin', { adminConta: true })).toContain('imobilizado-inventario');
-    expect(vistas('ti_admin')).not.toContain('imobilizado-inventario');
+    // Lote 3: Patrimônio e contábil é o item único de quem já via Imobilizado/contábil
+    expect(vistas('compras')).toContain('patrimonio-contabil');
+    expect(vistasDoPapel('ti_admin', { adminConta: true })).toContain('patrimonio-contabil');
+    expect(vistas('ti_admin')).not.toContain('patrimonio-contabil');
     for (const v of ['despesas', 'recebimentos', 'patrimonio', 'orcamento', 'projecao']) expect(vistas('compras')).not.toContain(v);
   });
   it('nomes antigos caem no lugar equivalente, sem virar rota', () => {
@@ -68,7 +68,7 @@ describe('Custos da T.I. em 2 itens: Visão financeira e Relatórios', () => {
     expect(normalizarPedido('projecao')).toBe('visao-financeira#projecao');
     expect(normalizarPedido('recebimentos')).toBe('financeiro');
     expect(normalizarPedido('despesas')).toBe('relatorios#despesas');
-    expect(normalizarPedido('patrimonio')).toBe('imobilizado-inventario');
+    expect(normalizarPedido('patrimonio')).toBe('patrimonio-contabil#valor-contabil');
     expect(normalizarPedido('terms')).toBe('collaborators');
     expect(normalizarPedido('relatorios#pessoas')).toBe('relatorios#pessoas');
   });
