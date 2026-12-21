@@ -6,8 +6,8 @@ select harness.rodar('faturas_previstas', 'P1 licença: prevista do mês que vem
   $q$do $d$
   declare v_prox numeric; v_atual numeric;
   begin
-    insert into public.licencas_software (id, nome, assentos_totais, valor_mensal, forma_cobranca, tipo_cobranca, data_renovacao, dia_vencimento, empresa_id)
-    values ('lic-prev-t', 'Prevista teste', 3, 150, 'propria', 'mensal', current_date + 40, 1, public.empresa_atual());
+    insert into public.licencas_software (id, nome, fornecedor, assentos_totais, valor_mensal, forma_cobranca, tipo_cobranca, data_renovacao, dia_vencimento, empresa_id)
+    values ('lic-prev-t', 'Prevista teste', 'Fornecedor teste', 3, 150, 'propria', 'mensal', current_date + 40, 1, public.empresa_atual());
     perform public.gerar_faturas_previstas(null);
     update public.licencas_software set valor_mensal = 250 where id = 'lic-prev-t';
     select valor into v_prox from public.faturas where licenca_id = 'lic-prev-t'
