@@ -372,7 +372,7 @@
 
   /* ---------- Campos ---------- */
   .campo {
-    @apply w-full rounded-lg border px-3 py-2 focus:outline-hidden disabled:cursor-not-allowed;
+    @apply w-full min-w-0 max-w-full rounded-lg border px-3 py-2 focus:outline-hidden disabled:cursor-not-allowed;
     font-size: var(--fs-corpo);
     line-height: 1.25rem;
     border-color: var(--cor-borda-forte);
@@ -392,6 +392,21 @@
   }
   .campo-sm {
     @apply px-2.5 py-1;
+  }
+  /* Lote 3 item 6 (mobile parcial): campo de data tem largura mínima intrínseca
+     no iOS e estourava o cartão; no estreito, campo com alvo tocável e fonte
+     de 16px para o navegador não dar zoom ao focar. Desktop não muda. */
+  input[type='date'].campo {
+    min-width: 0;
+  }
+  @media (max-width: 640px) {
+    .campo {
+      min-height: 2.75rem;
+      font-size: 16px;
+    }
+    .cartao-tabela {
+      max-width: 100%;
+    }
   }
   .rotulo {
     /* 17/12 (teste do inventário): altura reservada de até 2 linhas, texto encostado
