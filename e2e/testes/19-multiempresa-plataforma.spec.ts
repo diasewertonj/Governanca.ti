@@ -339,6 +339,9 @@ test.describe.serial('multiempresa, permissões por empresa e plataforma', () =>
     await entrar(page, 'admin');
     await menu(page).getByRole('button', { name: 'Minha conta', exact: true }).click();
     await page.getByRole('tab', { name: 'Empresas', exact: true }).click();
+    // Avisos (canto inferior direito) podem cobrir a última linha: a pessoa fecha e segue
+    await page.waitForTimeout(1_500);
+    while (await page.getByRole('button', { name: 'Fechar aviso' }).count()) await page.getByRole('button', { name: 'Fechar aviso' }).first().click();
     await page.getByTitle(`Desativar ${ONKOS}`).click({ timeout: 5_000 });
     await page.getByRole('alertdialog').getByRole('button', { name: 'Desativar', exact: true }).click();
     await expect(page.getByRole('status').filter({ hasText: `${ONKOS} desativada.` })).toBeVisible({ timeout: 15_000 });
