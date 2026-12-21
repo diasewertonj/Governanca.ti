@@ -21,8 +21,9 @@ export const ArtigosVinculados: React.FC<Props> = ({ tipo, alvoId }) => {
       .then((lista) => {
         if (!cancelado) setArtigos(lista);
       })
-      .catch(() => {
-        // Sem banco/migration o material ainda não existe: a ficha segue como era
+      .catch((e) => {
+        // Não fingir "sem artigo" quando a consulta falhou
+        console.error('Artigos vinculados:', e);
         if (!cancelado) setArtigos([]);
       });
     return () => {
