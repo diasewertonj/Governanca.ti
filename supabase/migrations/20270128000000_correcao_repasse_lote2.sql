@@ -44,12 +44,16 @@ begin
   if tg_op = 'INSERT' then
     v_empresa := coalesce(to_jsonb(new) ->> 'empresa_id', public.empresa_atual());
     insert into public.cadastro_eventos (empresa_id, entidade, registro, acao, depois, por)
-    values (v_empresa, tg_table_name, new.id, 'criado', to_jsonb(new), public.meu_colaborador_id());
+    values (v_empresa, tg_table_name, new.id, 'criado',
+            case when tg_table_name = 'colaboradores' then to_jsonb(new) - 'role' else to_jsonb(new) end,
+            public.meu_colaborador_id());
     return null;
   elsif tg_op = 'DELETE' then
     v_empresa := coalesce(to_jsonb(old) ->> 'empresa_id', public.empresa_atual());
     insert into public.cadastro_eventos (empresa_id, entidade, registro, acao, antes, por)
-    values (v_empresa, tg_table_name, old.id, 'excluido', to_jsonb(old), public.meu_colaborador_id());
+    values (v_empresa, tg_table_name, old.id, 'excluido',
+            case when tg_table_name = 'colaboradores' then to_jsonb(old) - 'role' else to_jsonb(old) end,
+            public.meu_colaborador_id());
     return null;
   end if;
   v_antes := '{}'::jsonb;
