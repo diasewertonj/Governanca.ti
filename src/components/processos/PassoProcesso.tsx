@@ -21,16 +21,18 @@ import { licencaAtiva } from '../../utils/licencas.ts';
 import { termoCancelado } from '../../utils/termos.ts';
 import { avisoSegundoAcessorio, avisoSegundoAtivo } from '../../utils/inventario.ts';
 import { FABRICANTES } from '../../utils/especificacoes.ts';
-import { diasAte, formatDate, formatDateTime, isoLocal } from '../../utils/formatters.ts';
+import { diasAte, formatDate, formatDateTime, isoLocal, plural } from '../../utils/formatters.ts';
 import { avisar, confirmar, confirmarMovimento, pedirTexto } from '../ui/dialogo.tsx';
 import { MenuAcoes } from '../ui/MenuAcoes.tsx';
 import { Janela } from '../ui/Janela.tsx';
-import { CampoMoeda, CampoSugestoes } from '../ui/Campos.tsx';import { NewEmployeeModal } from '../collaborators/NewEmployeeModal.tsx';
+import { CampoMoeda, CampoSugestoes } from '../ui/Campos.tsx';
+import { CampoData } from '../ui/CampoData.tsx';
+import { NewEmployeeModal } from '../collaborators/NewEmployeeModal.tsx';
 import { NewAssetModal } from '../assets/NewAssetModal.tsx';
 import { FormItemProcesso } from './FormItemProcesso.tsx';
 import { usePassoProcesso, type ResultadoLogin } from './usePassoProcesso.ts';
 import { EscolhaEquipamento } from './EscolhaEquipamento.tsx';
-import { ehKit, pecasDoPasso } from '../../utils/perifericos.ts';
+import { ativosParaPeca, ehKit, pecasDoPasso } from '../../utils/perifericos.ts';
 
 export const ROTULO_DESTINO: Record<DestinoRecurso, string> = {
   suspender: 'Suspender',
@@ -158,7 +160,10 @@ export const PassoProcesso: React.FC<Props> = ({ item, itensProcesso = [], ticke
 
   const [erro, setErro] = useState<string | null>(null);
   // Aviso da dependência não fica preso: confirmou o destino, o erro some
-  const erroVisivel = erro && !((erro.startsWith('Antes de ') || erro.startsWith(AGUARDANDO_DESTINO)) && !bloqueio) ? erro : null;
+  // (o aviso de ordem é o mesmo da linha do passo, que recalcula a cada mudança: some sozinho
+  // quando os passos que faltam forem resolvidos, sem recarregar)
+  const ehAvisoDeOrdem = !!erro && (erro.startsWith('Antes de ') || erro.startsWith(AGUARDANDO_DESTINO));
+  const erroVisivel = ehAvisoDeOrdem ? bloqueio : erro;
   const [gravando, setGravando] = useState(false);
   const [ident, setIdent] = useState(item.identificador || (item.tipo === 'grupo_email' ? item.titulo : ''));
   // Um id por peça (kit teclado + mouse = duas)
@@ -184,6 +189,10 @@ export const PassoProcesso: React.FC<Props> = ({ item, itensProcesso = [], ticke
   // O equipamento que chegou da compra já vem escolhido (a T.I. só confirma)
   const doPedido = item.tipo === 'equipamento' ? ativosLivres.find(chegouDoPedido) : undefined;
   const ativosEscolhidos = ativoIds.length ? ativoIds : doPedido ? [doPedido.id] : [];
+  // Peças do passo sem nenhum do tipo no estoque (ex.: nenhum notebook livre): avisa e oferece cadastrar
+  const pecasDoItem = item.tipo === 'equipamento' ? pecasDoPasso(item.titulo) : [];
+  const pecasSemEstoque = pecasDoItem.filter((p, i) => p.padrao && !ativosEscolhidos[i] && ativosParaPeca(assets, p).sugeridos.length === 0);
+  const tipoSemEstoque = pecasSemEstoque.map((p) => p.nomeTipo || p.rotulo.toLowerCase()).join(' e ');
   const pedirCompra = () =>
     setPedindo(
       pedidoVazio({
@@ -370,7 +379,8 @@ export const PassoProcesso: React.FC<Props> = ({ item, itensProcesso = [], ticke
     if (bloqueio) return bloqueio;
     if (!destino) return 'Escolha o destino da conta.';
     if (destino === 'transferir' && !destinoColab) return 'Escolha quem recebe.';
-    let observacao: string | undefined = destino === 'transferir' ? `Transferido para ${nomeDe(destinoColab)}` : undefined;
+    // "Destino: transferida para …" já vem do destino gravado (sem repetir na observação)
+    let observacao: string | undefined;
     if (destino === 'outro') {
       const t = await pedirTexto({ titulo: `O que foi feito com ${item.titulo}?`, rotulo: 'Descreva', minimo: 3, confirmar: 'Continuar' });
       if (!t) return null;
@@ -399,7 +409,7 @@ export const PassoProcesso: React.FC<Props> = ({ item, itensProcesso = [], ticke
   const definirDestino = async () => {
     if (!destino) return 'Escolha o destino.';
     if (destino === 'transferir' && !destinoColab) return 'Escolha quem recebe.';
-    let observacao: string | undefined = destino === 'transferir' ? `Transferido para ${nomeDe(destinoColab)}` : undefined;
+    let observacao: string | undefined;
     if (destino === 'outro') {
       const t = await pedirTexto({ titulo: 'Descreva o que foi feito', rotulo: 'O que foi feito', minimo: 3, confirmar: 'Registrar' });
       if (!t) return null;
@@ -608,7 +618,7 @@ export const PassoProcesso: React.FC<Props> = ({ item, itensProcesso = [], ticke
                 <option value="">Sem licença</option>
                 {planosDaConta.map((l) => (
                   <option key={l.id} value={l.id} disabled={assentosLivres(l) === 0}>
-                    {l.nome} · {assentosLivres(l)} livre(s)
+                    {l.nome} · {plural(assentosLivres(l), 'livre')}
                   </option>
                 ))}
               </select>
@@ -626,7 +636,7 @@ export const PassoProcesso: React.FC<Props> = ({ item, itensProcesso = [], ticke
               <option value="">Escolha a licença…</option>
               {licencasLivres.map((l) => (
                 <option key={l.id} value={l.id}>
-                  {l.nome} · {l.assentosTotais - l.assentosAlocados} livre(s)
+                  {l.nome} · {plural(l.assentosTotais - l.assentosAlocados, 'livre')}
                 </option>
               ))}
             </select>
@@ -643,12 +653,21 @@ export const PassoProcesso: React.FC<Props> = ({ item, itensProcesso = [], ticke
               titulo={item.titulo}
               assets={assets}
               valor={ativosEscolhidos}
-              onChange={setAtivoIds}
+              onChange={(ids) => {
+                setAtivoIds(ids);
+                // "Escolha o equipamento entregue." some ao escolher
+                setErro(null);
+              }}
               className={`${campoSm} w-full ${ehKit(item.titulo) ? 'sm:w-60' : 'sm:w-80'}`}
               destaque={(a) => (chegouDoPedido(a) ? 'chegou do pedido' : undefined)}
             />
-            <button type="button" onClick={() => setNovoAtivo(true)} title="Cadastrar um equipamento novo aqui" className="btn btn-sm btn-secundario">
-              <Plus aria-hidden="true" /> Novo equipamento
+            <button
+              type="button"
+              onClick={() => setNovoAtivo(true)}
+              title="Cadastrar um equipamento novo aqui, já com o tipo do passo"
+              className={`btn btn-sm ${pecasSemEstoque.length ? 'btn-primario' : 'btn-secundario'}`}
+            >
+              <Plus aria-hidden="true" /> {pecasSemEstoque.length ? `Cadastrar ${tipoSemEstoque}` : 'Novo equipamento'}
             </button>
             {botao('Registrar')}
             {pedidoDoItem ? (
@@ -739,7 +758,7 @@ export const PassoProcesso: React.FC<Props> = ({ item, itensProcesso = [], ticke
           <>
             {termo && (
               <button type="button" onClick={() => setSelectedTermForPrint(termo)} className="btn btn-sm btn-secundario">
-                Abrir termo
+                {ticket.tipo === 'offboarding' ? 'Abrir recibo' : 'Abrir termo'}
               </button>
             )}
             {termoOk ? botao('Registrar') : botao(termo ? 'Substituir ou conferir' : 'Conferir e gerar', undefined, onAbrir)}
@@ -794,7 +813,7 @@ export const PassoProcesso: React.FC<Props> = ({ item, itensProcesso = [], ticke
           )}
           {pendente && item.tipo === 'tarefa' && normalizar(item.titulo) === 'bloquear acessos' && (
             <span className="texto-aux block">
-              O bloqueio é feito no painel de cada plataforma e confirmado aqui (o Nexus não bloqueia sozinho):{' '}
+              Painéis:{' '}
               <a href="https://admin.microsoft.com/#/users" target="_blank" rel="noopener noreferrer" className="link">
                 Microsoft 365 admin
               </a>
@@ -805,7 +824,12 @@ export const PassoProcesso: React.FC<Props> = ({ item, itensProcesso = [], ticke
             </span>
           )}
           {pendente && item.lembreteEm && item.observacao && <span className="texto-aux block">“{item.observacao}”</span>}
-          {pendente && bloqueio && <span className="texto-aux block">{bloqueio}</span>}
+          {editavel && pecasSemEstoque.length > 0 && (
+            <span className="texto-aux block text-amber-700">
+              Não há {tipoSemEstoque} disponível no estoque: cadastre aqui ou abra um pedido de compra.
+            </span>
+          )}
+          {pendente && bloqueio && !erroVisivel && <span className="texto-aux block">{bloqueio}</span>}
         </div>
 
         {editavel && !aberto && (
@@ -883,9 +907,16 @@ export const PassoProcesso: React.FC<Props> = ({ item, itensProcesso = [], ticke
           inicial={(() => {
             // Kit: cadastra a peça que ainda falta (teclado ou mouse) ou o kit inteiro
             const pecas = pecasDoPasso(item.titulo);
-            const nome = pecas.length > 1 ? (pecas.find((_, i) => !ativoIds[i]) || pecas[0]).rotulo : item.titulo;
-            return { nome, categoria: categoriaDoNome(nome) };
+            const peca = pecas.length > 1 ? pecas.find((_, i) => !ativoIds[i]) || pecas[0] : pecas[0];
+            const nome = pecas.length > 1 ? peca.rotulo : item.titulo;
+            // Tipo do passo já escolhido (o nome segue tipo + marca + modelo); sem tipo conhecido, só o nome
+            // (kit inteiro ainda vazio: abre no modo kit, que define o próprio tipo)
+            const kitInteiro = pecas.length > 1 && !ativoIds.some(Boolean);
+            return !kitInteiro && peca.tipoCadastro && peca.categoria
+              ? { categoria: peca.categoria, customFields: { tipoEquipamento: peca.tipoCadastro } }
+              : { nome, categoria: categoriaDoNome(nome) };
           })()}
+          entregaNoPasso={colab?.nome || ob?.nomeColaborador}
           loteInicial={ehKit(item.titulo) && !ativoIds.some(Boolean) ? 'kit' : undefined}
           onCriadosVarios={(lista: Asset[]) => {
             // Cada peça criada vai para a lista do seu tipo (teclado, mouse)
@@ -953,7 +984,9 @@ const JanelaAgendar: React.FC<{ item: ProcessoItem; onFechar: () => void }> = ({
   const [erro, setErro] = useState<string | null>(null);
   const [gravando, setGravando] = useState(false);
   const salvar = async (nova: string | null) => {
+    if (gravando) return;
     if (nova !== null && !nova) return setErro('Escolha a data.');
+    setErro(null);
     setGravando(true);
     const f = await agendarPasso(item.id, nova, obs.trim() || undefined);
     setGravando(false);
@@ -998,7 +1031,15 @@ const JanelaAgendar: React.FC<{ item: ProcessoItem; onFechar: () => void }> = ({
             <label htmlFor="agenda-data" className="rotulo">
               Data *
             </label>
-            <input id="agenda-data" type="date" min={isoLocal(new Date())} value={data} onChange={(e) => setData(e.target.value)} className="campo" />
+            <CampoData
+              id="agenda-data"
+              min={isoLocal(new Date())}
+              valor={data}
+              onMudar={(v) => {
+                setData(v);
+                setErro(null);
+              }}
+            />
           </div>
           <div className="sm:col-span-2">
             <label htmlFor="agenda-obs" className="rotulo">

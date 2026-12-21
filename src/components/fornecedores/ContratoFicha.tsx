@@ -5,7 +5,7 @@ import { useRecursos } from '../../context/RecursosContext.tsx';
 import type { Contrato, LinhaTelefonica, TipoAnexoContrato } from '../../types/index.ts';
 import { useRegistrarPendencias } from '../../hooks/usePendencias.ts';
 import { validarArquivo } from '../../services/supabaseDb.ts';
-import { formatCurrency, formatDate, isoLocal } from '../../utils/formatters.ts';
+import { formatCurrency, formatDate, isoLocal, plural } from '../../utils/formatters.ts';
 import { ROTULO_PERIODICIDADE, ROTULO_TIPO_CONTRATO, contratoComMesmoNumero, nomeContrato, resumoItens, situacaoContrato } from '../../utils/contratos.ts';
 import { rotuloSituacao } from '../../utils/usoGeral.ts';
 import {
@@ -64,7 +64,7 @@ const QuantidadeContratada: React.FC<{ valor?: number; podeEditar: boolean; aoSa
   const [texto, setTexto] = useState(valor == null ? '' : String(valor));
   const [salvando, setSalvando] = useState(false);
   if (!podeEditar) {
-    return <span className="block font-normal text-slate-500">{valor != null ? `Contratado: ${valor} assento(s)` : 'Quantidade contratada não informada'}</span>;
+    return <span className="block font-normal text-slate-500">{valor != null ? `Contratado: ${plural(valor, 'assento')}` : 'Quantidade contratada não informada'}</span>;
   }
   const q = texto.trim() === '' ? undefined : Number(texto);
   const valido = q === undefined || (Number.isInteger(q) && q > 0);
@@ -625,7 +625,7 @@ export const ContratoFicha: React.FC<{ contratoId: string; onClose: () => void }
                           {ROTULO_ANEXO[a.tipo]}
                         </td>
                         <td data-label="Descrição">{a.descricao || '-'}</td>
-                        <td data-label="Data">{formatDate(a.criadoEm.slice(0, 10))}</td>
+                        <td data-label="Data">{formatDate(a.criadoEm)}</td>
                         <td data-label="Ações" className="col-acoes">
                           <span className="acoes-linha">
                             <button

@@ -1,6 +1,6 @@
 import React from 'react';
 import { useApp } from '../../context/AppContext.tsx';
-import { formatDate } from '../../utils/formatters.ts';
+import { formatDate, plural } from '../../utils/formatters.ts';
 import { situacaoTermo, termosParaVoceAssinar } from '../../utils/termos.ts';
 import { Laptop, Key, FileText, LifeBuoy, Plus, QrCode } from 'lucide-react';
 import { CabecalhoTela, Vazio } from '../ui/Tela.tsx';
@@ -40,7 +40,7 @@ export const MyAssetsView: React.FC<MyAssetsViewProps> = ({ onOpenNewTicketForAs
       {termosParaAssinar.length > 0 && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 space-y-2">
           <p className="font-semibold text-amber-900 flex items-center gap-2">
-            <FileText className="ico" /> Você tem {termosParaAssinar.length} termo(s) para ler e assinar
+            <FileText className="ico" /> Você tem {plural(termosParaAssinar.length, 'termo')} para ler e assinar
           </p>
           <ul className="space-y-2">
             {termosParaAssinar.map((t) => (

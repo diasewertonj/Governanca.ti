@@ -3,7 +3,7 @@ import { useApp } from '../../context/AppContext.tsx';
 import { ROTULO_PAPEL } from '../../utils/papeis.ts';
 import { TicketStatus, type TicketPriority } from '../../types/index.ts';
 import { useRecursos } from '../../context/RecursosContext.tsx';
-import { formatDateTime, formatDate, rotuloStatus, rotuloPrioridade } from '../../utils/formatters.ts';
+import { formatDateTime, formatDate, plural, rotuloStatus, rotuloPrioridade } from '../../utils/formatters.ts';
 import { enviarAnexoDb, linkTemporarioDb, mensagemDeErro, removerArquivosDb, TIPOS_ARQUIVO_ACEITOS, validarArquivo } from '../../services/supabaseDb.ts';
 import type { TicketAttachment } from '../../types/index.ts';
 import { AlteracoesChamado } from '../../context/AppContext.tsx';
@@ -247,7 +247,7 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
     setConcluindoOffboarding(false);
     if (resumo) {
       setResumoOffboarding(
-        `Desligamento concluído: ${resumo.ativosDevolvidos} equipamento(s) devolvido(s) ao estoque e ${resumo.licencasLiberadas} licença(s) liberada(s).`
+        `Desligamento concluído: ${plural(resumo.ativosDevolvidos, 'equipamento devolvido', 'equipamentos devolvidos')} ao estoque e ${plural(resumo.licencasLiberadas, 'licença liberada', 'licenças liberadas')}.`
       );
     }
   };

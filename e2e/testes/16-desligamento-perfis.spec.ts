@@ -5,7 +5,7 @@
 // → liberar licença por último → devolução do notebook → recibo (trava até as duas
 // assinaturas) → Olga assina antes de perder o login → administrador conclui.
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { clienteDe, entrar, menu, semRealtime, usuarios, type Perfil } from '../apoio/comum';
+import { clienteDe, entrar, escolherData, menu, semRealtime, usuarios, type Perfil } from '../apoio/comum';
 import { abrirProcessoDe, assinarComoTI, escolherOpcao, passo, pedirDesligamento } from '../apoio/processo';
 
 async function logar(browser: Browser, perfil: Perfil) {
@@ -71,12 +71,29 @@ test('desligamento: RH pede, T.I. segue a ordem segura com agendamento, Olga ass
   await passo(pop, 'Microsoft 365 Business Standard').getByRole('button', { name: 'Liberar assento' }).click();
   await expect(passo(pop, 'Microsoft 365 Business Standard').getByRole('alert')).toContainText(/Antes de liberar a licença/);
   await expect(passo(pop, 'Microsoft 365 Business Standard').getByRole('button', { name: /^Desfazer/ })).toHaveCount(0);
+  // O aviso diz exatamente quais passos faltam
+  await expect(passo(pop, 'Microsoft 365 Business Standard')).toContainText('"Caixa de e-mail (Microsoft 365)" e "Arquivos do OneDrive"');
+
+  // A trava vale também NO BANCO: marcar pelo cliente do banco (sem a tela) é recusado
+  const bancoSup = await clienteDe('suporte');
+  const { data: passosBanco } = await bancoSup.from('processo_itens').select('id, tipo').eq('chamado_id', chamado!.id);
+  const idConta = passosBanco!.find((i) => i.tipo === 'encerrar_recurso')!.id;
+  const idLicenca = passosBanco!.find((i) => i.tipo === 'liberar_licenca')!.id;
+  const direto = await bancoSup.from('processo_itens').update({ status: 'feito' }).eq('id', idConta).select('id');
+  expect(direto.error?.message, 'banco recusa encerrar a conta antes do destino dos dados').toMatch(/^Antes de encerrar a conta do Microsoft 365/);
+  const pelaFuncao = await bancoSup.rpc('registrar_item_processo', { p_item: idLicenca, p_status: 'feito' });
+  expect(pelaFuncao.error?.message, 'banco recusa liberar a licença antes do destino dos dados').toMatch(/^Antes de liberar a licença do Microsoft 365/);
+  expect((await banco.from('licencas_software').select('colaboradores_ids').eq('id', 'lic-m365').single()).data?.colaboradores_ids).toContain('e2e-off');
 
   // Bloquear acessos primeiro (feito no painel de cada plataforma e confirmado aqui)
   const bloquear = passo(pop, 'Bloquear acessos');
   await expect(bloquear.getByRole('link', { name: 'Microsoft 365 admin' })).toBeVisible();
   await bloquear.getByRole('button', { name: 'Feito' }).click();
   await expect(bloquear.getByRole('button', { name: /^Desfazer/ })).toBeVisible();
+  // 1º passo da T.I.: quem fez vira o técnico do processo e sai de "Aguardando a T.I."
+  await expect
+    .poll(async () => (await banco.from('chamados').select('status, tecnico_responsavel_nome').eq('id', chamado!.id).single()).data)
+    .toMatchObject({ status: 'em_andamento', tecnico_responsavel_nome: expect.any(String) });
 
   // AGENDAR o destino da caixa: o passo continua pendente e o encerramento segue travado
   const dataAgenda = isoDaqui(3);
@@ -84,7 +101,8 @@ test('desligamento: RH pede, T.I. segue a ordem segura com agendamento, Olga ass
   await pop.getByRole('button', { name: 'Mais ações do passo Caixa de e-mail (Microsoft 365)' }).click();
   await sup.page.getByRole('menuitem', { name: /^Agendar/ }).click();
   const agenda = sup.page.getByRole('dialog', { name: 'Agendar passo' });
-  await agenda.locator('#agenda-data').fill(dataAgenda);
+  // Mesmo calendário do resto do sistema (CampoData)
+  await escolherData(sup.page, agenda.locator('#agenda-data'), dataAgenda);
   await agenda.locator('#agenda-obs').fill('Aguardando o gestor dizer quem fica com a caixa (E2E)');
   await agenda.getByRole('button', { name: 'Agendar', exact: true }).click();
   await expect(agenda).toBeHidden();
@@ -200,5 +218,7 @@ test('desligamento: RH pede, T.I. segue a ordem segura com agendamento, Olga ass
   await dlg.getByLabel('Senha').fill(olga.senha);
   await dlg.getByRole('button', { name: 'Entrar', exact: true }).click();
   await expect(bloqueado).not.toHaveURL(/\/app\//, { timeout: 8_000 });
+  // Achado 7: mensagem de acesso encerrado (não "peça à T.I. para cadastrar seu e-mail")
+  await expect(dlg.getByRole('alert')).toHaveText('Seu acesso foi encerrado. Fale com o RH ou a T.I. da empresa.');
   await Promise.all([ctxDepois.close(), adm.ctx.close()]);
 });

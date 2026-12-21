@@ -193,7 +193,7 @@ export const Software360Modal: React.FC<Software360ModalProps> = ({ softwareId, 
     if (license.colaboradoresIds.length > 0) {
       setAba('pessoas');
       await avisar({
-        titulo: `Antes de inativar, libere os ${license.colaboradoresIds.length} assento(s) em uso.`,
+        titulo: `Antes de inativar, libere ${license.colaboradoresIds.length === 1 ? 'o assento' : `os ${license.colaboradoresIds.length} assentos`} em uso.`,
         mensagem: explicacao,
       });
       return;
@@ -634,7 +634,7 @@ export const Software360Modal: React.FC<Software360ModalProps> = ({ softwareId, 
 
             {contratada != null && (
               <p className="texto-aux">
-                Contratado: <span className="font-mono font-semibold text-slate-900">{contratada}</span> assento(s) no contrato.
+                Contratado: <span className="font-mono font-semibold text-slate-900">{contratada}</span> {contratada === 1 ? 'assento' : 'assentos'} no contrato.
               </p>
             )}
             {isTI && !podeAjustar && (
@@ -704,7 +704,7 @@ export const Software360Modal: React.FC<Software360ModalProps> = ({ softwareId, 
                 </div>
                 {(difAssentos !== 0 || difValor !== 0) && Number.isFinite(difAssentos) && (
                   <p className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-700">
-                    De <strong>{license.assentosTotais}</strong> para <strong>{newTotalSeats}</strong> assento(s)
+                    De <strong>{license.assentosTotais}</strong> para <strong>{newTotalSeats}</strong> {newTotalSeats === 1 ? 'assento' : 'assentos'}
                     {formaCobranca === 'propria' && (
                       <>
                         {' '}· valor de <strong>{formatCurrency(license.valorMensal || 0)}</strong> para <strong>{formatCurrency(novoValor ?? 0)}</strong>

@@ -185,6 +185,8 @@ test('compra: colaboradora pede, suporte cota, gestor aprova, Compras compra e a
   await colab.page.reload();
   await menu(colab.page).getByRole('button', { name: /^Meu perfil/ }).click();
   await expect(colab.page.getByText(`E2E-PC-${marca}-1`).first()).toBeVisible({ timeout: 15_000 });
+  // Achado 2: o colaborador vê o nome do próprio gestor em Meu perfil (antes aparecia "—")
+  await expect(colab.page.locator('dt', { hasText: /^Gestor$/ }).locator('xpath=following-sibling::dd[1]')).toHaveText('Gustavo Gestor');
 
   await Promise.all([colab.ctx.close(), sup.ctx.close(), gestor.ctx.close(), compras.ctx.close()]);
 });
@@ -239,17 +241,11 @@ test('compra: aprovação devolvida e pedido cancelado — encerrado, ninguém a
   await Promise.all([colab.ctx.close(), gestor.ctx.close()]);
 });
 
-// BUG (21/12, achado por este teste — fixme até corrigir no app, sem mexer aqui):
-// Compras/admin "Devolver" um pedido com a cotação pronta liga cotacao_reaberta (volta para a
-// T.I. ajustar e "precisa de nova aprovação"), mas:
-//  1) a ficha do GESTOR continua mostrando "Aprovar": pedidos_visiveis() não devolve
-//     cotacao_reaberta, então cotacaoPronta() no app acha a cotação pronta;
-//  2) o banco ACEITA a aprovação: aprovar_pedido() só confere status em ('em_cotacao','aguardando')
-//     e ignora cotacao_reaberta — o pedido vira "aprovado" sem a T.I. refazer a cotação.
-// Reproduzir: colaborador pede → T.I. cota → Compras clica "Devolver" (motivo) → gestor abre o
-// pedido e clica "Aprovar" → pedido aprovado com a cotação antiga.
-test.fixme('compra: pedido devolvido para ajuste não pode ser aprovado antes da nova cotação', async ({ browser }) => {
-  test.setTimeout(180_000);
+// Achado 21/12 (corrigido em 20270130000001_achados_compras.sql): Compras/admin "Devolver" um
+// pedido com a cotação pronta liga cotacao_reaberta. pedidos_visiveis() devolve a coluna (a ficha
+// do gestor não mostra "Aprovar") e aprovar_pedido() recusa até a T.I. salvar a cotação de novo.
+test('compra: pedido devolvido para ajuste não pode ser aprovado antes da nova cotação', async ({ browser }) => {
+  test.setTimeout(240_000);
   const titulo = `Teclado em ajuste ${marca}`;
   const banco = await clienteDe('admin');
   const colab = await sessao(browser, 'colaborador');
@@ -268,11 +264,30 @@ test.fixme('compra: pedido devolvido para ajuste não pode ser aprovado antes da
   // Na tela o gestor não deveria ter "Aprovar" (a cotação voltou para a T.I.)...
   const gestor = await sessao(browser, 'gestor');
   const ficha = await abrirPedido(gestor.page, titulo);
-  await expect.soft(ficha.getByRole('button', { name: 'Aprovar', exact: true }), 'gestor sem "Aprovar" com a cotação em ajuste').toHaveCount(0);
-  await gestor.ctx.close();
-  // ...e o banco também precisa recusar a aprovação enquanto a cotação está em ajuste
+  await expect(ficha.getByRole('button', { name: 'Aprovar', exact: true }), 'gestor sem "Aprovar" com a cotação em ajuste').toHaveCount(0);
+  // ...e o banco também recusa a aprovação enquanto a cotação está em ajuste
   const bancoGestor = await clienteDe('gestor');
   const { error } = await bancoGestor.rpc('aprovar_pedido', { p_pedido: pedidoId, p_aprovador: 'e2e-gestor', p_forma: 'sistema' });
-  expect.soft(error, 'aprovação recusada no banco com a cotação devolvida para ajuste').not.toBeNull();
+  expect(error?.message ?? '', 'aprovação recusada no banco com a cotação devolvida para ajuste').toMatch(/devolvido para ajuste da cotação/);
   expect((await banco.from('pedidos_compra').select('status').eq('id', pedidoId).single()).data?.status).not.toBe('aprovado');
+
+  // A T.I. refaz a cotação (salvar desliga a reabertura) e o gestor passa a aprovar
+  const sup2 = await sessao(browser, 'suporte');
+  await abrirPedido(sup2.page, titulo);
+  // (a opção já existe: ajusta o preço dela e salva — cotarPedido incluiria uma 2ª opção)
+  await sup2.page.getByRole('button', { name: 'Editar cotação' }).first().click();
+  await sup2.page.getByLabel('Preço unitário').first().fill('320');
+  await sup2.page.getByRole('button', { name: 'Salvar cotação' }).click();
+  await expect(sup2.page.getByRole('button', { name: 'Salvar cotação' })).toBeHidden();
+  await expect.poll(async () => (await banco.from('pedidos_compra').select('cotacao_reaberta').eq('id', pedidoId).single()).data?.cotacao_reaberta).toBe(false);
+  await sup2.ctx.close();
+  await gestor.page.reload();
+  await menu(gestor.page).getByRole('button', { name: /^Pedidos de compra/ }).click();
+  const ficha2 = await abrirPedido(gestor.page, titulo);
+  await ficha2.getByRole('button', { name: 'Aprovar', exact: true }).click();
+  await gestor.page.getByRole('alertdialog').getByRole('button', { name: 'Aprovar', exact: true }).click();
+  await expect
+    .poll(async () => (await banco.from('pedidos_compra').select('status, aprovador_id, cotacao_reaberta').eq('id', pedidoId).single()).data)
+    .toMatchObject({ status: 'aprovado', aprovador_id: 'e2e-gestor', cotacao_reaberta: false });
+  await gestor.ctx.close();
 });

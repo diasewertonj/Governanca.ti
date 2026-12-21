@@ -8,7 +8,7 @@ import React, { useEffect, useState } from 'react';
 import { ArrowLeft, CalendarClock, CheckCircle2, FileCheck, Lock, Printer, Send, ShieldCheck, StickyNote, UserMinus, UserPlus, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import type { AguardandoMotivo, Ticket, TicketStatus } from '../../types/index.ts';
-import { formatDate, formatDateTime } from '../../utils/formatters.ts';
+import { formatDate, formatDateTime, plural } from '../../utils/formatters.ts';
 import { chamadoEncerrado, rotuloSituacao } from '../../utils/atendimento.ts';
 import { situacaoSla } from '../../utils/sla.ts';
 import { AGUARDANDO_DESTINO, aguardandoDestinoDados } from '../../utils/processos.ts';
@@ -182,7 +182,8 @@ export const TelaProcesso: React.FC<{ chamadoId: string; onVoltar: () => void; e
           {data && <CartaoInfo rotulo={ehOnb ? 'Início' : 'Último dia'}>{formatDate(data)}</CartaoInfo>}
           {setor && <CartaoInfo rotulo="Setor">{setor}</CartaoInfo>}
           <CartaoInfo rotulo="Técnico" tom={ticket.tecnicoResponsavelNome || encerrado ? undefined : 'atencao'}>
-            {ticket.tecnicoResponsavelNome || 'Ninguém ainda'}
+            {/* Atribuído sozinho no 1º passo feito pela T.I. (o RH acompanha aqui quem está cuidando) */}
+            {ticket.tecnicoResponsavelNome || 'Ninguém da T.I. ainda'}
           </CartaoInfo>
           <CartaoInfo rotulo="Solicitante">
             {ticket.solicitanteNome}
@@ -471,7 +472,7 @@ const ChecklistLegado: React.FC<{
     setConcluindo(true);
     const r = await concluir(ticket.id);
     setConcluindo(false);
-    if (r) setResumo(`Desligamento concluído: ${r.ativosDevolvidos} equipamento(s) devolvido(s) e ${r.licencasLiberadas} licença(s) liberada(s).`);
+    if (r) setResumo(`Desligamento concluído: ${plural(r.ativosDevolvidos, 'equipamento devolvido', 'equipamentos devolvidos')} e ${plural(r.licencasLiberadas, 'licença liberada', 'licenças liberadas')}.`);
   };
 
   return (

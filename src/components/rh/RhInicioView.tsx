@@ -1,5 +1,6 @@
 import React from 'react';
-import { ArrowLeftRight } from 'lucide-react';
+import { UserMinus, UserPlus } from 'lucide-react';
+import { pedirFormularioRh } from './formularioRh.ts';
 import { useApp } from '../../context/AppContext.tsx';
 import { diasAte, formatDate } from '../../utils/formatters.ts';
 import { entregaDeDesligado, termoAberto } from '../../utils/termos.ts';
@@ -43,15 +44,26 @@ export const RhInicioView: React.FC<{ onNavigate: (view: string) => void }> = ({
         ? `Último dia ${formatDate(t.offboarding.dataDesligamento)}`
         : '');
 
+  const abrirNovo = (tipo: 'onboarding' | 'offboarding') => {
+    pedirFormularioRh(tipo);
+    onNavigate('rh_processes');
+  };
+
   return (
     <div className="space-y-4">
       <CabecalhoTela
         titulo={`Olá, ${currentUser?.nome.split(' ')[0] || 'RH'}`}
         subtitulo="Acompanhe as admissões e os desligamentos que a T.I. está executando. Os termos abaixo são pendências da empresa, para o RH acompanhar — não são seus."
         acoes={
-          <button type="button" onClick={() => onNavigate('rh_processes')} className="btn btn-primario">
-            <ArrowLeftRight aria-hidden="true" /> Nova admissão ou desligamento
-          </button>
+          // Abre direto o formulário escolhido (sem passar pela lista)
+          <span className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => abrirNovo('onboarding')} className="btn btn-primario">
+              <UserPlus aria-hidden="true" /> Nova admissão
+            </button>
+            <button type="button" onClick={() => abrirNovo('offboarding')} className="btn btn-secundario">
+              <UserMinus aria-hidden="true" /> Novo desligamento
+            </button>
+          </span>
         }
       />
 

@@ -15,11 +15,9 @@ const dia = (soma: number) => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
-// BUG (fixme): em Equipamentos › Novo equipamento, o Tab a partir do campo "Marca" (#ativo-marca, combobox
-// com a lista de sugestões aberta) manda o foco para o <body>: o foco sai da janela. Reproduzir: entrar como
-// admin › Equipamentos › Novo equipamento › Tab até "Marca" (a lista abre) › Tab → nada fica com foco.
-// Colaboradores › Novo colaborador passa. Não é dos fluxos de admissão/desligamento/compras; o teste já falhava na main.
-test.fixme('janelas: o foco entra no primeiro campo, o Tab não sai, Esc fecha e o foco volta ao botão', async ({ page }) => {
+// Achado 5 (21/12, corrigido): o Tab a partir de "Marca" (lista de sugestões aberta) ia para o <body>;
+// a lista com rolagem entrava na ordem do Tab e sumia ao perder o foco. Agora fica fora do Tab.
+test('janelas: o foco entra no primeiro campo, o Tab não sai, Esc fecha e o foco volta ao botão', async ({ page }) => {
   await entrar(page, 'admin');
   const casos = [
     { item: /^Colaboradores/, botao: /Novo colaborador/ },

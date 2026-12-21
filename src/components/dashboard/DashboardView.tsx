@@ -6,7 +6,7 @@
  */
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext.tsx';
-import { formatDate, isoLocal, rotuloStatus } from '../../utils/formatters.ts';
+import { formatDate, isoLocal, plural, rotuloStatus } from '../../utils/formatters.ts';
 import { esperaPorMim } from '../../utils/compras.ts';
 import { comAba } from '../../utils/navegacao.ts';
 import { useCompras } from '../../context/ComprasContext.tsx';
@@ -158,8 +158,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onAbri
     { rotulo: ROTULO_CONTAGEM_EQUIPAMENTOS.emManutencao.toLowerCase(), valor: String(contagem.emManutencao), icone: Wrench, vista: 'assets', oculto: !contagem.emManutencao },
     { rotulo: 'garantia vencendo em uso', valor: String(qtdGarantiaVencendo), icone: ShieldAlert, vista: 'assets', tom: 'atencao', oculto: !qtdGarantiaVencendo, dica: 'Equipamentos em uso com garantia vencendo nos próximos 30 dias (mesma regra da Agenda de prazos)' },
     { rotulo: 'estoque abaixo do mínimo', valor: String(estoqueBaixo), icone: PackageMinus, vista: 'assets', tom: 'atencao', oculto: !estoqueBaixo },
-    { rotulo: 'assentos livres', valor: String(assentosLivres), icone: KeyRound, vista: 'softwares' },
-    { rotulo: 'termos aguardando assinatura', valor: String(termosAguardando), icone: FileSignature, vista: 'collaborators', tom: 'atencao', oculto: !termosAguardando, dica: 'Abre o termo pendente mais recente (termos abertos de colaboradores ativos; contestados não contam)',
+    { rotulo: assentosLivres === 1 ? 'assento livre' : 'assentos livres', valor: String(assentosLivres), icone: KeyRound, vista: 'softwares' },
+    { rotulo: termosAguardando === 1 ? 'termo aguardando assinatura' : 'termos aguardando assinatura', valor: String(termosAguardando), icone: FileSignature, vista: 'collaborators', tom: 'atencao', oculto: !termosAguardando, dica: 'Abre o termo pendente mais recente (termos abertos de colaboradores ativos; contestados não contam)',
       // 17/12: o aviso abre o documento do termo, não a lista de Colaboradores
       aoClicar: () => { const t = [...termosPendentes].sort((a, b) => (b.dataEmissao || '').localeCompare(a.dataEmissao || ''))[0]; if (t) setSelectedTermForPrint(t); } },
   ];
@@ -186,7 +186,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onAbri
           {
             rotulo: 'Chamados em aberto',
             valor: String(abertos.length),
-            detalhe: `${urgentes.length ? `${urgentes.length} crítico(s)` : 'nenhum crítico'} · ${ROTULO_ESCOPO_CHAMADOS.empresa_ativa}`,
+            detalhe: `${urgentes.length ? plural(urgentes.length, 'crítico') : 'nenhum crítico'} · ${ROTULO_ESCOPO_CHAMADOS.empresa_ativa}`,
             cor: urgentes.length ? '#dc2626' : '#0891b2',
             icone: LifeBuoy,
             vista: 'servicedesk',
@@ -194,7 +194,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onAbri
         ]),
     // Pedidos: o número fica no badge do menu e na Agenda; aqui é só atalho, sem contagem nova
     ...(pedidosParaMim.length || veContas || isTI
-      ? [{ rotulo: 'Pedidos de compra', valor: 'Meus pedidos', detalhe: 'cotar, aprovar, comprar ou receber', cor: '#7c3aed', icone: ShoppingCart, vista: comAba('pedidos_compra', 'meus') }]
+      ? [{ rotulo: 'Pedidos de compra', valor: String(pedidosParaMim.length), detalhe: pedidosParaMim.length ? 'esperando você: cotar, aprovar, comprar ou receber' : 'nenhum esperando você', cor: '#7c3aed', icone: ShoppingCart, vista: comAba('pedidos_compra', 'meus') }]
       : []),
     { rotulo: 'Admissões e desligamentos', valor: String(processosAbertos.length), detalhe: 'em andamento', cor: '#db2777', icone: ArrowLeftRight, vista: 'rh_processes' },
   ];

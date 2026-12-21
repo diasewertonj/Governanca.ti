@@ -3,7 +3,8 @@
  * só para leitura (quem muda é o RH/T.I.), telefone/ramal e foto editáveis pela
  * própria pessoa, troca de senha e os direitos da LGPD.
  */
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { supabase } from '../../services/supabase.ts';
 import { Camera, KeyRound, Shield, Trash2 } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import { MeusDadosModal } from '../lgpd/MeusDadosModal.tsx';
@@ -46,11 +47,25 @@ export const MeuPerfil: React.FC = () => {
   const [showMeusDados, setShowMeusDados] = useState(false);
   const [trocarSenha, setTrocarSenha] = useState(false);
   const arquivo = useRef<HTMLInputElement>(null);
+  const [gestorDoBanco, setGestorDoBanco] = useState<string | undefined>();
+  const gestorId = currentUser?.gestorId;
+  const gestorVisivel = Boolean(gestorId && employees.some((e) => e.id === gestorId));
+  useEffect(() => {
+    if (!gestorId || gestorVisivel || !isSupabaseConnected || !supabase) return;
+    let vivo = true;
+    void supabase.rpc('meu_gestor_nome').then(({ data }) => {
+      if (vivo) setGestorDoBanco(data || undefined);
+    });
+    return () => {
+      vivo = false;
+    };
+  }, [gestorId, gestorVisivel, isSupabaseConnected]);
 
   if (!currentUser) return null;
 
   const setor = departments.find((d) => d.id === currentUser.setorId)?.nome;
-  const gestor = employees.find((e) => e.id === currentUser.gestorId)?.nome;
+  // O colaborador não lê o cadastro do gestor (RLS): o nome vem de meu_gestor_nome()
+  const gestor = employees.find((e) => e.id === currentUser.gestorId)?.nome || gestorDoBanco;
   const papel = ROTULO_PAPEL[(currentRole || 'colaborador') as keyof typeof ROTULO_PAPEL] || ROTULO_PAPEL.colaborador;
   const mudou = telefone.trim() !== (currentUser.telefone || '') || foto !== (currentUser.avatarUrl || '');
 

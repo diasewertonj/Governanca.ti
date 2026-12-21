@@ -3,7 +3,7 @@ import { supabase } from '../../services/supabase.ts';
 import { useApp } from '../../context/AppContext.tsx';
 import { useRecursos } from '../../context/RecursosContext.tsx';
 import { AtalhosPessoa } from './AtalhosPessoa.tsx';
-import { formatDate } from '../../utils/formatters.ts';
+import { formatDate, plural } from '../../utils/formatters.ts';
 import { chamadosDaPessoa, papelNoChamado, podeAbrirFicha } from '../../utils/vinculos.ts';
 import { ChamadosVinculados } from '../servicedesk/ChamadosVinculados.tsx';
 import { NewEmployeeModal } from './NewEmployeeModal.tsx';
@@ -718,7 +718,7 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
             )}
             <CartaoInfo rotulo="Equipamentos e licenças">
               <button type="button" onClick={() => setAba('inventario')} className="link text-left">
-                {currentAssets.length} equipamento(s) · {assignedLicenses.length} licença(s)
+                {plural(currentAssets.length, 'equipamento')} · {plural(assignedLicenses.length, 'licença')}
               </button>
             </CartaoInfo>
             {custo && <CartaoInfo rotulo="Custo por mês">{brl(custo.mensalTotal)}</CartaoInfo>}
@@ -1075,7 +1075,7 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
                         key={a.itemId}
                         icone={iconeDoAcessorio(item?.tipo)}
                         titulo={item?.nome || 'Acessório'}
-                        detalhes={[[item?.marca, item?.modelo].filter(Boolean).join(' '), a.ultimo && `recebeu em ${formatDate(a.ultimo.slice(0, 10))}`]}
+                        detalhes={[[item?.marca, item?.modelo].filter(Boolean).join(' '), a.ultimo && `recebeu em ${formatDate(a.ultimo)}`]}
                         extra={<span className="contador">× {a.qtd}</span>}
                       />
                     );
@@ -1101,7 +1101,7 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
                           <td data-label="Acessório" className="font-semibold text-slate-900">
                             {estoque.find((i) => i.id === m.itemId)?.nome || 'acessório'}
                           </td>
-                          <td data-label="Data">{formatDate(m.criadoEm.slice(0, 10))}</td>
+                          <td data-label="Data">{formatDate(m.criadoEm)}</td>
                           <td data-label="Quantidade" className="num">
                             {m.quantidade}
                           </td>
@@ -1146,7 +1146,7 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
                       const livres = assentosLivres(l);
                       return (
                         <option key={l.id} value={l.id} disabled={livres === 0}>
-                          {l.nome} · {livres === 0 ? `sem vaga (${l.assentosAlocados}/${l.assentosTotais} em uso)` : `${livres} livre(s) de ${l.assentosTotais}`}
+                          {l.nome} · {livres === 0 ? `sem vaga (${l.assentosAlocados}/${l.assentosTotais} em uso)` : `${plural(livres, 'livre')} de ${l.assentosTotais}`}
                         </option>
                       );
                     })}
@@ -1276,7 +1276,7 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
                         Teve a linha <span className="font-mono font-semibold">{linhas.find((l) => l.id === a.linhaId)?.numero || '—'}</span>
                       </span>
                       <span className="text-slate-600">
-                        {a.inicio ? formatDate(a.inicio.slice(0, 10)) : 'antes do histórico'} até {formatDate((a.fim || '').slice(0, 10))}
+                        {a.inicio ? formatDate(a.inicio) : 'antes do histórico'} até {formatDate(a.fim)}
                       </span>
                     </li>
                   ))}

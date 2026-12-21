@@ -5,7 +5,7 @@ import { useRecursos } from '../../context/RecursosContext.tsx';
 import { isSupabaseConfigured } from '../../services/supabase.ts';
 import { fetchEventosProcessoDb, mensagemDeErro } from '../../services/supabaseDb.ts';
 import type { ProcessoEvento, ProcessoItemRascunho, Ticket, TipoItemProcesso } from '../../types/index.ts';
-import { formatDateTime } from '../../utils/formatters.ts';
+import { formatDateTime, plural } from '../../utils/formatters.ts';
 import {
   ACAO_DO_TIPO,
   ORDEM_ETAPAS,
@@ -97,7 +97,7 @@ export const ChecklistProcesso: React.FC<{ ticket: Ticket }> = ({ ticket }) => {
 
   useRegistrarPendencias(
     `checklist-${ticket.id}`,
-    rascunho && rascunho.length > 0 ? [`Checklist: ${rascunho.length} passo(s) não salvos`] : []
+    rascunho && rascunho.length > 0 ? [`Checklist: ${plural(rascunho.length, 'passo não salvo', 'passos não salvos')}`] : []
   );
 
   // Trava síncrona: dois cliques seguidos antes de o estado atualizar não salvam duas vezes
@@ -138,7 +138,9 @@ export const ChecklistProcesso: React.FC<{ ticket: Ticket }> = ({ ticket }) => {
       return;
     }
     const acao = ehOnb ? 'a admissão' : `o desligamento${colab ? ` de ${colab.nome}` : ''}`;
-    const efeitos = ehOnb ? '' : '\nO colaborador será marcado como desligado.';
+    const efeitos = ehOnb
+      ? ''
+      : `\n${colab?.nome || 'O colaborador'} será marcado(a) como desligado(a) e o login no Nexus será bloqueado: a pessoa não entra mais no sistema.`;
     const falta = termoDoProc.termo ? 'assinado' : 'gerado';
     const quem = colab?.nome.split(' ')[0] || 'a pessoa';
     // Desligamento: depois de concluir o login é bloqueado e a assinatura eletrônica
@@ -303,7 +305,7 @@ export const ChecklistProcesso: React.FC<{ ticket: Ticket }> = ({ ticket }) => {
       )}
       {rascunho && (
         <BarraAlteracoes
-          itens={rascunho.length > 0 ? [`${rascunho.length} passo(s) a incluir no checklist`] : ['Nenhum passo escolhido']}
+          itens={rascunho.length > 0 ? [`${plural(rascunho.length, 'passo')} a incluir no checklist`] : ['Nenhum passo escolhido']}
           onCancelar={() => setRascunho(null)}
           onSalvar={salvarRascunho}
           salvando={salvando}

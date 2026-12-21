@@ -163,7 +163,8 @@ import { erroAjusteAssentos, quantidadeContratadaDaLicenca } from '../utils/lice
 import { formaCobrancaDe } from '../utils/financeiro.ts';
 import { ehProcesso, erroCancelamento, erroResolucao, passosAReverter, podeCancelar } from '../utils/atendimento.ts';
 import { prazosEfetivos, type PrazosSla } from '../utils/sla.ts';
-import { dataDoLembrete, formatDate, isoLocal } from '../utils/formatters.ts';
+import { dataDoLembrete, formatDate, isoLocal, plural } from '../utils/formatters.ts';
+import { ACESSO_ENCERRADO, SEM_PERFIL } from '../utils/mensagensLogin.ts';
 import { dataLimiteCancelamento } from '../utils/financeiro.ts';
 import { contratoQuePagaLicenca, resumoVinculos, temVinculos, vinculosDoFornecedor } from '../utils/contratos.ts';
 import { erroDuplicadoAtivo } from '../utils/patrimonio.ts';
@@ -636,11 +637,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
       return existing;
     }
     setCurrentUserId(null);
-    setAuthError(
-      existing
-        ? 'Seu acesso foi encerrado. Fale com a equipe de T.I.'
-        : 'Seu login ainda não tem um perfil liberado no sistema. Peça à equipe de T.I. para cadastrar seu e-mail em Colaboradores.'
-    );
+    setAuthError(existing ? ACESSO_ENCERRADO : SEM_PERFIL);
+    // A pessoa desligada não lê o próprio cadastro (RLS): o banco diz se o acesso foi encerrado
+    if (!existing && supabase) {
+      void supabase.rpc('meu_acesso_encerrado').then(({ data }) => {
+        if (data === true) setAuthError(ACESSO_ENCERRADO);
+      });
+    }
     return null;
   };
 
@@ -1201,7 +1204,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
     if (assetsWithUser.length > 0) {
       return {
         success: false,
-        message: `Não é possível excluir. O colaborador possui ${assetsWithUser.length} equipamento(s) sob sua custódia. Faça a devolução primeiro.`,
+        message: `Não é possível excluir. O colaborador possui ${plural(assetsWithUser.length, 'equipamento')} sob sua custódia. Faça a devolução primeiro.`,
       };
     }
     const antes = employees.find((e) => e.id === id);
@@ -1244,7 +1247,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
     if (linkedEmployees.length > 0) {
       return {
         success: false,
-        message: `Ação bloqueada: O setor possui ${linkedEmployees.length} colaborador(es) vinculado(s). Você pode inativá-lo, mas não excluí-lo.`,
+        message: `Ação bloqueada: o setor tem ${linkedEmployees.length === 1 ? '1 colaborador vinculado' : `${linkedEmployees.length} colaboradores vinculados`}. Você pode inativá-lo, mas não excluí-lo.`,
       };
     }
     const antes = departments.find((d) => d.id === id);
@@ -1749,7 +1752,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
     if (qtdFaturas > 0) {
       return {
         success: false,
-        message: `O contrato tem ${qtdFaturas} fatura(s) lançada(s) e não pode ser excluído. As faturas guardam o histórico de custo.`,
+        message: `O contrato tem ${qtdFaturas === 1 ? '1 fatura lançada' : `${qtdFaturas} faturas lançadas`} e não pode ser excluído. As faturas guardam o histórico de custo.`,
       };
     }
     setContratos((prev) => prev.filter((c) => c.id !== id));
@@ -1978,7 +1981,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
     }
     if ((motivo || '').trim().length < 5) return 'Informe o motivo da inativação.';
     if (antes.colaboradoresIds.length > 0) {
-      return `Libere os ${antes.colaboradoresIds.length} assento(s) em uso antes de inativar a licença.`;
+      return `Libere ${antes.colaboradoresIds.length === 1 ? 'o assento' : `os ${antes.colaboradoresIds.length} assentos`} em uso antes de inativar a licença.`;
     }
     const erro = await editarLicenca(id, {
       status: 'inativa',
@@ -2837,6 +2840,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
             }
       )
     );
+    // Mesmo efeito do banco (trg_processo_atribuir_tecnico): o 1º passo da T.I. define o técnico e tira de "Aguardando a T.I."
+    if (status !== 'pendente' && (currentRole === 'ti_admin' || currentRole === 'ti_suporte') && currentUserId) {
+      const eu = employees.find((e) => e.id === currentUserId);
+      setTickets((prev) =>
+        prev.map((t) =>
+          t.id === item.chamadoId && t.status !== 'resolvido' && t.status !== 'cancelado' && (!t.tecnicoResponsavelId || t.status === 'aberto')
+            ? {
+                ...t,
+                tecnicoResponsavelId: t.tecnicoResponsavelId || currentUserId,
+                tecnicoResponsavelNome: t.tecnicoResponsavelId ? t.tecnicoResponsavelNome : eu?.nome,
+                status: t.status === 'aberto' ? 'em_andamento' : t.status,
+              }
+            : t
+        )
+      );
+    }
     await cancelarLembretesDoPasso();
     // Mesmo efeito do banco: data informada vira lembrete do passo
     if (dados.lembrete_em && status === 'pendente') {
@@ -2892,7 +2911,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
       if (await encerrarLembrete(l.id, 'cancelado', motivo)) naoCancelados.push(l.id);
     }
     return naoCancelados.length
-      ? `${motivo}, mas ${naoCancelados.length} lembrete(s) antigo(s) continua(m) aberto(s): cancele em Lembretes.`
+      ? `${motivo}, mas ${naoCancelados.length === 1 ? '1 lembrete antigo continua aberto' : `${naoCancelados.length} lembretes antigos continuam abertos`}: cancele em Lembretes.`
       : null;
   };
 
@@ -2926,7 +2945,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
     const itens = processoItens.filter((i) => i.chamadoId === chamadoId);
     if (itens.length === 0) return 'Monte o checklist antes de concluir';
     const pendentes = itens.filter((i) => i.status === 'pendente' && i.tipo !== 'termo').length;
-    if (pendentes > 0) return `Ainda há ${pendentes} passo(s) pendente(s).`;
+    if (pendentes > 0) return `Ainda há ${plural(pendentes, 'passo pendente', 'passos pendentes')}.`;
     const tkt = tickets.find((t) => t.id === chamadoId);
     setTickets((prev) => prev.map((t) => (t.id === chamadoId ? { ...t, status: 'resolvido' } : t)));
     if (tkt?.tipo === 'offboarding' && tkt.colaboradorId) {

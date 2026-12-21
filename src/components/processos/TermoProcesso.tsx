@@ -42,10 +42,13 @@ export const TermoProcesso: React.FC<{ ticket: Ticket; podeEditar: boolean }> = 
   const nomeDoc = tipo === 'entrega' ? 'Termo de entrega' : 'Recibo de devolução';
   // Desligamento: o recibo só depois de recolher tudo (a condição vem do recolhimento)
   const faltamRecolher = tipo === 'devolucao' ? linhas.filter((l) => l.situacao === 'pendente').length : 0;
+  // Aguardando assinatura: quem já assinou ("colaborador ✓ · T.I. pendente")
+  const assinaturas =
+    termo && !ok ? `colaborador ${termo.aceiteColaboradorEm ? '✓' : 'pendente'} · T.I. ${termo.aceiteTiEm ? '✓' : 'pendente'}` : '';
   const situacao = faltamRecolher
     ? `Recolha os equipamentos primeiro (${faltamRecolher === 1 ? 'falta 1' : `faltam ${faltamRecolher}`})`
     : termo
-      ? `${termo.codigo} · ${ROTULO_FORMA[termo.formaAssinatura || 'pendente']}${!ok && tipo === 'devolucao' ? ' · colha antes de concluir' : ''}`
+      ? `${termo.codigo} · ${ROTULO_FORMA[termo.formaAssinatura || 'pendente']}${assinaturas ? ` (${assinaturas})` : ''}${!ok && tipo === 'devolucao' ? ' · colha antes de concluir' : ''}`
       : tipo === 'devolucao'
         ? 'Ainda não gerado · gere e colha a assinatura antes de concluir: depois a pessoa perde o acesso'
         : 'Ainda não gerado · gere e colha a assinatura antes de concluir a admissão';
@@ -131,7 +134,7 @@ export const TermoProcesso: React.FC<{ ticket: Ticket; podeEditar: boolean }> = 
           <div className="flex flex-wrap items-center gap-2">
             {termo && (
               <button type="button" onClick={() => setSelectedTermForPrint(termo)} className="btn btn-sm btn-secundario">
-                Abrir termo
+                {tipo === 'entrega' ? 'Abrir termo' : 'Abrir recibo'}
               </button>
             )}
             {podeEditar && (

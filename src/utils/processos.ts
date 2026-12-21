@@ -195,9 +195,10 @@ export function bloqueioDoEncerramento(
   );
   if (!pendentes.length) return null;
   const nome = plataforma === 'microsoft' ? 'Microsoft 365' : 'Google Workspace';
-  const oQue = pendentes.map((i) => (i.tipo === 'email' ? 'o destino da caixa de e-mail' : 'o destino dos arquivos')).join(' e ');
+  // Diz exatamente quais passos faltam (mesmo texto da trava do banco)
+  const faltam = pendentes.map((i) => `"${i.titulo}"`).join(' e ');
   const acao = item.tipo === 'liberar_licenca' ? 'liberar a licença' : 'encerrar a conta';
-  const explicacao = `Antes de ${acao} do ${nome}, confirme ${oQue} no passo acima — depois do encerramento não dá mais para redirecionar nem transferir.`;
+  const explicacao = `Antes de ${acao} do ${nome}, resolva ${faltam}: marque como feito ou "não se aplica" (agendar não libera). Depois do encerramento não dá mais para redirecionar nem transferir.`;
   const agendadoPara = pendentes
     .map((i) => i.lembreteEm)
     .filter((d): d is string => !!d)
@@ -582,8 +583,11 @@ export function detalheDoPasso(
     else if (i.tipo === 'entregar_linha' && i.identificador) partes.push(`Linha ${i.identificador}`);
     else partes.push(i.identificador);
     if (licenca && (i.tipo === 'licenca' || i.tipo === 'liberar_licenca' || i.tipo === 'conta')) partes.push(`Licença ${licenca.nome}`);
-    if (i.destino) partes.push(`Destino: ${DESTINO_TEXTO[i.destino] || i.destino}`);
-    if (i.destinoColaboradorId && ctx.nomeDe) partes.push(`para ${ctx.nomeDe(i.destinoColaboradorId)}`);
+    // Um texto só, em minúsculas: "Destino: transferida para Ana Souza"
+    const para = i.destinoColaboradorId && ctx.nomeDe ? ctx.nomeDe(i.destinoColaboradorId) : undefined;
+    const paraTexto = para && para !== '—' ? ` para ${para}` : '';
+    if (i.destino) partes.push(`Destino: ${DESTINO_TEXTO[i.destino] || i.destino}${paraTexto}`);
+    else if (paraTexto) partes.push(`Destino:${paraTexto}`);
     if (i.condicao) partes.push(`Condição: ${i.condicao === 'bom' ? 'bom estado' : 'com avaria'}`);
   }
   return partes.filter((p): p is string => !!p && p !== '—');

@@ -7,6 +7,7 @@ import { MapPin, Plus } from 'lucide-react';
 import { IconeDado } from '../ui/iconesDado.ts';
 import type { LocalFisico } from '../../types/index.ts';
 import { mensagemDeErro } from '../../services/supabaseDb.ts';
+import { chaveLocal, localParecido } from '../../utils/locais.ts';
 
 export const nomeDoLocal = (l?: LocalFisico, comUnidade = true) => (l ? (comUnidade && l.unidadeNome ? `${l.unidadeNome} › ${l.nome}` : l.nome) : '');
 
@@ -36,6 +37,8 @@ export const ComboLocal: React.FC<{
   const [unidade, setUnidade] = useState(unidadePadrao || (unidades.length === 1 ? unidades[0].id : ''));
   const [criando, setCriando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  // 21/12: nome quase igual a um local que já existe ("Estoque T.I." x "Estoque de T.I."): avisa antes de criar
+  const [confirmarParecido, setConfirmarParecido] = useState<string | null>(null);
   const fechar = useRef<number | undefined>(undefined);
 
   const busca = texto ?? '';
@@ -43,7 +46,7 @@ export const ComboLocal: React.FC<{
     const t = sem(busca.trim());
     return lista
       .filter((l) => l.ativo || l.id === valor)
-      .filter((l) => !t || sem(nomeDoLocal(l)).includes(t))
+      .filter((l) => !t || sem(nomeDoLocal(l)).includes(t) || chaveLocal(l.nome) === chaveLocal(busca))
       .sort((a, b) => nomeDoLocal(a).localeCompare(nomeDoLocal(b), 'pt-BR'))
       .slice(0, 50);
   }, [lista, busca, valor]);
@@ -60,6 +63,13 @@ export const ComboLocal: React.FC<{
   const criar = async () => {
     const nome = busca.trim();
     if (!nome) return;
+    const parecido = localParecido(nome, lista.filter((l) => l.ativo));
+    if (parecido && confirmarParecido !== nome) {
+      setConfirmarParecido(nome);
+      setErro(`Já existe o local "${nomeDoLocal(parecido)}", com nome quase igual. Escolha-o na lista ou clique de novo em Criar para criar "${nome}" mesmo assim.`);
+      return;
+    }
+    setConfirmarParecido(null);
     setCriando(true);
     setErro(null);
     try {
@@ -126,7 +136,7 @@ export const ComboLocal: React.FC<{
           />
           <MapPin className="ico-sm pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-slate-500" aria-hidden="true" />
           {aberto && (
-            <ul id={`${campoId}-lista`} role="listbox" className="cartao absolute z-30 mt-1 max-h-64 w-full overflow-y-auto p-1 shadow-lg">
+            <ul id={`${campoId}-lista`} role="listbox" tabIndex={-1} className="cartao absolute z-30 mt-1 max-h-64 w-full overflow-y-auto p-1 shadow-lg">
               {opcoes.map((l) => (
                 <li key={l.id} role="option" aria-selected={l.id === valor}>
                   <button
@@ -149,7 +159,7 @@ export const ComboLocal: React.FC<{
                     onClick={() => void criar()}
                     className="flex w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-left text-sm font-semibold text-blue-700 hover:bg-blue-50"
                   >
-                    <Plus className="ico-sm" aria-hidden="true" /> Criar «{busca.trim()}»
+                    <Plus className="ico-sm" aria-hidden="true" /> {confirmarParecido === busca.trim() ? 'Criar mesmo assim' : 'Criar'} «{busca.trim()}»
                     {unidade && <span className="texto-aux font-normal"> em {unidades.find((u) => u.id === unidade)?.nome}</span>}
                   </button>
                 </li>

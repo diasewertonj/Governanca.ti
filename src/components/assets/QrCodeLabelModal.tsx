@@ -4,6 +4,7 @@ import { Asset } from '../../types/index.ts';
 import { Printer, Download, ShieldCheck } from 'lucide-react';
 import { Janela } from '../ui/Janela.tsx';
 import { useApp } from '../../context/AppContext.tsx';
+import { plural } from '../../utils/formatters.ts';
 
 /** Uma etiqueta patrimonial (o mesmo adesivo de sempre, 80x45mm na impressão) */
 const EtiquetaQr: React.FC<{ asset: Asset; empresa: string; canvasRef?: React.RefObject<HTMLCanvasElement | null> }> = ({
@@ -160,7 +161,7 @@ export const QrCodeLabelsModal: React.FC<{ assets: Asset[]; onClose: () => void 
           </button>
           <button type="button" onClick={() => window.print()} className="btn btn-primario">
             <Printer />
-            Imprimir {assets.length} etiqueta(s)
+            Imprimir {plural(assets.length, 'etiqueta')}
           </button>
         </div>
       }

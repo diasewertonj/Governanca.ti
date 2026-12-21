@@ -5,6 +5,7 @@
 import React, { useState } from 'react';
 import { CheckCircle2, Circle, KeyRound } from 'lucide-react';
 import { Janela } from '../ui/Janela.tsx';
+import { CampoSenha } from '../ui/CampoSenha.tsx';
 import { definirSenhaSupabase } from '../../services/supabase.ts';
 
 export const TrocarSenhaModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
@@ -64,11 +65,11 @@ export const TrocarSenhaModal: React.FC<{ onClose: () => void }> = ({ onClose })
         <form id="form-trocar-senha" onSubmit={salvar} className="space-y-3">
           <div>
             <label htmlFor="senha-nova" className="rotulo">Nova senha</label>
-            <input id="senha-nova" type="password" autoComplete="new-password" autoFocus value={senha} onChange={(e) => setSenha(e.target.value)} className="campo" />
+            <CampoSenha id="senha-nova" autoComplete="new-password" autoFocus value={senha} onChange={(e) => setSenha(e.target.value)} className="campo" />
           </div>
           <div>
             <label htmlFor="senha-confirmacao" className="rotulo">Repita a nova senha</label>
-            <input id="senha-confirmacao" type="password" autoComplete="new-password" value={confirmacao} onChange={(e) => setConfirmacao(e.target.value)} className="campo" />
+            <CampoSenha id="senha-confirmacao" autoComplete="new-password" value={confirmacao} onChange={(e) => setConfirmacao(e.target.value)} className="campo" />
           </div>
           <ul className="space-y-1">
             {regras.map((r) => (

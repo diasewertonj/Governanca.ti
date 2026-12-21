@@ -1,4 +1,4 @@
-// Carga fictícia do teste E2E — SÓ no Supabase LOCAL.
+﻿// Carga fictícia do teste E2E — SÓ no Supabase LOCAL.
 // Senhas geradas na hora e gravadas só em e2e/.auth/usuarios.json (ignorado pelo git).
 import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -74,13 +74,13 @@ insert into public.fornecedores (id, nome, empresa_id) values
   ('forn-vivo', 'Telefônica Vivo', 'emp-0001');
 
 insert into public.ativos (id, tag, nome, categoria, marca, modelo, serial_number, status, localizacao_fisica, empresa_id) values
-  ('ast-nb-1', 'E2E-NB-001', 'Notebook Dell Latitude 5440', 'hardware', 'Dell', 'Latitude 5440', 'E2ESN0001', 'disponivel', 'Estoque T.I.', 'emp-0001'),
-  ('ast-nb-2', 'E2E-NB-002', 'Notebook Dell Latitude 5440', 'hardware', 'Dell', 'Latitude 5440', 'E2ESN0002', 'disponivel', 'Estoque T.I.', 'emp-0001'),
+  ('ast-nb-1', 'E2E-NB-001', 'Notebook Dell Latitude 5440', 'hardware', 'Dell', 'Latitude 5440', 'E2ESN0001', 'disponivel', 'Estoque de T.I.', 'emp-0001'),
+  ('ast-nb-2', 'E2E-NB-002', 'Notebook Dell Latitude 5440', 'hardware', 'Dell', 'Latitude 5440', 'E2ESN0002', 'disponivel', 'Estoque de T.I.', 'emp-0001'),
   ('ast-nb-3', 'E2E-NB-003', 'Notebook Dell Latitude 5440', 'hardware', 'Dell', 'Latitude 5440', 'E2ESN0003', 'em_uso', 'Comercial', 'emp-0001'),
-  ('ast-nb-5', 'E2E-NB-005', 'Notebook Dell Latitude 5440', 'hardware', 'Dell', 'Latitude 5440', 'E2ESN0005', 'disponivel', 'Estoque T.I.', 'emp-0001'),
-  ('ast-nb-6', 'E2E-NB-006', 'Notebook Dell Latitude 5440', 'hardware', 'Dell', 'Latitude 5440', 'E2ESN0006', 'disponivel', 'Estoque T.I.', 'emp-0001'),
-  ('ast-nb-7', 'E2E-NB-007', 'Notebook Dell Latitude 5440', 'hardware', 'Dell', 'Latitude 5440', 'E2ESN0007', 'disponivel', 'Estoque T.I.', 'emp-0001'),
-  ('ast-mon-1', 'E2E-MON-001', 'Monitor Dell 24', 'periferico', 'Dell', 'P2422H', 'E2ESN0101', 'disponivel', 'Estoque T.I.', 'emp-0001');
+  ('ast-nb-5', 'E2E-NB-005', 'Notebook Dell Latitude 5440', 'hardware', 'Dell', 'Latitude 5440', 'E2ESN0005', 'disponivel', 'Estoque de T.I.', 'emp-0001'),
+  ('ast-nb-6', 'E2E-NB-006', 'Notebook Dell Latitude 5440', 'hardware', 'Dell', 'Latitude 5440', 'E2ESN0006', 'disponivel', 'Estoque de T.I.', 'emp-0001'),
+  ('ast-nb-7', 'E2E-NB-007', 'Notebook Dell Latitude 5440', 'hardware', 'Dell', 'Latitude 5440', 'E2ESN0007', 'disponivel', 'Estoque de T.I.', 'emp-0001'),
+  ('ast-mon-1', 'E2E-MON-001', 'Monitor Dell 24', 'periferico', 'Dell', 'P2422H', 'E2ESN0101', 'disponivel', 'Estoque de T.I.', 'emp-0001');
 update public.ativos set custodiante_id = 'e2e-colab' where id = 'ast-nb-3';
 -- Olga (desligamento completo): notebook em uso com ela e conta Microsoft 365
 insert into public.ativos (id, tag, nome, categoria, marca, modelo, serial_number, status, localizacao_fisica, custodiante_id, empresa_id) values

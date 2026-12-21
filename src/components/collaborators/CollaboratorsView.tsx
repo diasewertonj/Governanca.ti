@@ -8,6 +8,7 @@ import { ehColaboradorDaEmpresa } from '../../types/index.ts';
 import { ROTULO_PAPEL } from '../../utils/papeis.ts';
 import { pessoaDaBase, totalPessoasDaBase } from '../../utils/pessoas.ts';
 import { baixarCsv, paraCsv } from '../../utils/financeiro.ts';
+import { plural } from '../../utils/formatters.ts';
 
 /** Seção 50: duas iniciais (primeiro e último nome), como foto da pessoa nas listas */
 const iniciais = (nome: string) => {
@@ -176,7 +177,7 @@ export const CollaboratorsView: React.FC<{ abaInicial?: string }> = ({ abaInicia
                       <div className="flex items-center gap-2">
                         <Laptop className="ico-sm text-blue-600" />
                         <span className="font-semibold text-slate-900">{custodyCount} item(ns)</span>
-                        {licCount > 0 && <span className="selo selo-neutro">+{licCount} licença(s)</span>}
+                        {licCount > 0 && <span className="selo selo-neutro">+{plural(licCount, 'licença')}</span>}
                       </div>
                     </td>
 

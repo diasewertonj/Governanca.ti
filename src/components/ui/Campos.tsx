@@ -260,6 +260,9 @@ export const CampoSugestoes: React.FC<PropsInput & { value: string; onChange: (v
         <ul
           id={idLista}
           role="listbox"
+          // Fora da ordem do Tab: o Chrome põe listas com rolagem na ordem do Tab; o Tab caía
+          // aqui, o campo perdia o foco, a lista fechava e o foco ia para o <body> (saía da janela)
+          tabIndex={-1}
           className="absolute left-0 right-0 top-full z-50 mt-1 max-h-60 overflow-auto rounded-lg border border-slate-200 bg-white py-1 text-left shadow-lg"
         >
           {lista.map((s, n) => (

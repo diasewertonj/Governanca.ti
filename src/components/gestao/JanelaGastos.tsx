@@ -13,6 +13,7 @@ import { nomeContrato } from '../../utils/contratos.ts';
 import type { Lancamento } from '../../utils/gestaoFinanceira.ts';
 import { LinkFicha } from './pecas.tsx';
 import { Janela } from '../ui/Janela.tsx';
+import { plural } from '../../utils/formatters.ts';
 
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const ROTULO_SITUACAO: Record<Lancamento['situacao'], string> = { realizado: 'Realizado', a_pagar: 'A pagar', comprometido: 'Comprometido' };
@@ -67,7 +68,7 @@ export const JanelaGastos: React.FC<{
     <Janela
       tamanho="m"
       titulo={titulo}
-      subtitulo={subtitulo ?? `${ano} · ${lista.length} gasto(s) · ${brl(total)}`}
+      subtitulo={subtitulo ?? `${ano} · ${plural(lista.length, 'gasto')} · ${brl(total)}`}
       icone={<ListTree className="ico" />}
       onFechar={onFechar}
     >

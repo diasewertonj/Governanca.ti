@@ -6208,6 +6208,8 @@ export type Database = {
       login_da_pessoa: { Args: { p_colaborador: string }; Returns: string }
       mensagem_so_leitura: { Args: Record<PropertyKey, never>; Returns: string }
       meu_colaborador_id: { Args: Record<PropertyKey, never>; Returns: string }
+      meu_gestor_nome: { Args: Record<PropertyKey, never>; Returns: string | null }
+      meu_acesso_encerrado: { Args: Record<PropertyKey, never>; Returns: boolean }
       meu_nivel: { Args: Record<PropertyKey, never>; Returns: number }
       meu_papel: { Args: Record<PropertyKey, never>; Returns: string }
       minha_assinatura: { Args: Record<PropertyKey, never>; Returns: Json }
@@ -6511,6 +6513,7 @@ export type Database = {
           chamado_id: string
           codigo: string
           colaborador_destino_id: string
+          cotacao_reaberta: boolean
           criado_em: string
           destino_nome: string
           eventos: Json

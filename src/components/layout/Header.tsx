@@ -9,6 +9,7 @@ import { SeletorTema } from '../ui/Tela.tsx';
 import { SinoNotificacoes } from './Notificacoes.tsx';
 import { arvoreEmpresas } from '../../utils/empresas.ts';
 import type { EmpresaDoLogin } from '../../services/empresasDb.ts';
+import { plural } from '../../utils/formatters.ts';
 
 interface HeaderProps {
   currentView: string;
@@ -269,7 +270,7 @@ export const Header: React.FC<HeaderProps> = ({ currentView, onAbrirMenu, menuAb
             <span className="texto-aux block leading-tight">{papel}</span>
           </span>
           {isTI && termosParaAssinar > 0 && (
-            <span className="contador contador-atencao" title={`${termosParaAssinar} termo(s) para você assinar`}>
+            <span className="contador contador-atencao" title={`${plural(termosParaAssinar, 'termo')} para você assinar`}>
               {termosParaAssinar}
             </span>
           )}

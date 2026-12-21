@@ -8,6 +8,7 @@ import { AlertTriangle, Rocket } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import { iniciarUsoRealDb, previaUsoRealDb, type ItemPreviaUsoReal } from '../../services/supabaseDb.ts';
 import { Janela } from '../ui/Janela.tsx';
+import { plural } from '../../utils/formatters.ts';
 
 export const IniciarUsoReal: React.FC = () => {
   const { settings } = useApp();
@@ -39,8 +40,8 @@ export const IniciarUsoReal: React.FC = () => {
     try {
       const r = await iniciarUsoRealDb(confirmacao, estrutura);
       setFeito(
-        `Base iniciada. ${r.loginsRemovidos} login(s) e ${r.arquivosRemovidos} arquivo(s) de teste removidos.` +
-          (r.loginsComFalha ? ` ${r.loginsComFalha} login(s) não saíram: remova em Supabase › Authentication.` : '') +
+        `Base iniciada. ${plural(r.loginsRemovidos, 'login')} e ${plural(r.arquivosRemovidos, 'arquivo')} de teste removidos.` +
+          (r.loginsComFalha ? ` ${plural(r.loginsComFalha, 'login')} não saíram: remova em Supabase › Authentication.` : '') +
           (r.falhaArquivos ? ' Alguns arquivos não saíram do armazenamento.' : '')
       );
     } catch (e) {

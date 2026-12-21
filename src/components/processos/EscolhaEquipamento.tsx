@@ -51,7 +51,13 @@ export const EscolhaEquipamento: React.FC<Props> = ({ titulo, assets, valor, onC
           assets.filter((a) => !usadosNasOutras.includes(a.id)),
           p
         );
-        const nada = sugeridos.length + outros.length === 0;
+        // Só o tipo do passo (notebook, fone, monitor…). Passo sem tipo conhecido: todos os livres.
+        // O já escolhido (ex.: acabou de ser cadastrado aqui) continua na lista.
+        const escolhido = assets.find((a) => a.id === valor[i]);
+        const lista = p.padrao ? sugeridos : [...sugeridos, ...outros];
+        const opcoes = escolhido && !lista.some((a) => a.id === escolhido.id) ? [escolhido, ...lista] : lista;
+        const nada = opcoes.length === 0;
+        const tipo = p.nomeTipo || p.rotulo.toLowerCase();
         return (
           <select
             key={p.rotulo}
@@ -60,31 +66,12 @@ export const EscolhaEquipamento: React.FC<Props> = ({ titulo, assets, valor, onC
             onChange={(e) => mudar(i, e.target.value)}
             className={className}
           >
-            <option value="">{nada ? 'Nada disponível no estoque' : kit ? `${p.rotulo}: escolha no estoque…` : 'Escolha no estoque…'}</option>
-            {outros.length > 0 && p.padrao ? (
-              <>
-                <optgroup label={sugeridos.length ? `${p.rotulo} disponíveis` : `Nenhum ${p.rotulo.toLowerCase()} disponível`}>
-                  {ordenar(sugeridos).map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {rotulo(a)}
-                    </option>
-                  ))}
-                </optgroup>
-                <optgroup label="Outros disponíveis">
-                  {ordenar(outros).map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {rotulo(a)}
-                    </option>
-                  ))}
-                </optgroup>
-              </>
-            ) : (
-              ordenar([...sugeridos, ...outros]).map((a) => (
-                <option key={a.id} value={a.id}>
-                  {rotulo(a)}
-                </option>
-              ))
-            )}
+            <option value="">{nada ? `Nenhum ${tipo} no estoque` : kit ? `${p.rotulo}: escolha no estoque…` : 'Escolha no estoque…'}</option>
+            {ordenar(opcoes).map((a) => (
+              <option key={a.id} value={a.id}>
+                {rotulo(a)}
+              </option>
+            ))}
           </select>
         );
       })}

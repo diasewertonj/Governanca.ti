@@ -211,17 +211,18 @@ select harness.rodar('fase6', 'F1 conta sem destino é recusada', 'erro: Escolha
   $q$select public.registrar_item_processo('o-conta', 'feito', null, '{}')$q$);
 select harness.rodar('fase6', 'F2 concluir com itens ainda vinculados é recusado', 'erro: Ainda vinculado ao colaborador: 1 equipamento(s) sob custódia. Inclua esses itens no checklist.', :'sup', 'authenticated',
   $q$do $x$ begin
+    -- Ordem segura: o destino do Drive antes de encerrar a conta Google
+    perform public.registrar_item_processo('o-drive', 'feito', 'Drive para o líder', '{"destino_colaborador_id":"emp-sup","lembrete_em":"2026-12-15"}');
     perform public.registrar_item_processo('o-conta', 'feito', null, '{"destino":"suspender"}');
     perform public.registrar_item_processo('o-fone', 'feito', null, '{"condicao":"bom"}');
     perform public.registrar_item_processo('o-equip', 'nao_se_aplica', 'colaborador não devolveu ainda');
-    perform public.registrar_item_processo('o-drive', 'feito', 'Drive para o líder', '{"destino_colaborador_id":"emp-sup","lembrete_em":"2026-12-15"}');
     perform public.concluir_processo('tkt-off6'); end $x$$q$);
 select harness.rodar('fase6', 'F3 offboarding completo: conta suspensa, fone devolvido, notebook com avaria vai para manutenção, desligado', 'ok', :'sup', 'authenticated',
   $q$do $x$ begin
+    perform public.registrar_item_processo('o-drive', 'feito', 'Drive para o líder', '{"destino_colaborador_id":"emp-sup"}');
     perform public.registrar_item_processo('o-conta', 'feito', 'suspensa no admin', '{"destino":"suspender","lembrete_em":"2026-12-10"}');
     perform public.registrar_item_processo('o-fone', 'feito', null, '{"condicao":"bom"}');
     perform public.registrar_item_processo('o-equip', 'feito', 'tela riscada', '{"condicao":"avaria"}');
-    perform public.registrar_item_processo('o-drive', 'feito', 'Drive para o líder', '{"destino_colaborador_id":"emp-sup"}');
     perform harness.espera($s$select 1 from public.colaborador_recursos where id = 'rec-1' and status = 'suspenso' and encerrado_por = 'emp-sup'$s$, 1);
     perform harness.espera($s$select 1 from public.colaborador_recursos where id = 'rec-2' and status = 'devolvido'$s$, 1);
     perform harness.espera($s$select 1 from public.ativos where id = 'ast-2' and custodiante_id is null and status = 'manutencao'$s$, 1);
@@ -238,10 +239,10 @@ select harness.rodar('fase6', 'F6 concluir sem recibo gerado é recusado; passo 
   $q$do $x$ begin
     perform public.registrar_item_processo('o-drive', 'pendente', null, '{"lembrete_em":"2026-12-20"}');
     perform harness.espera($s$select 1 from public.lembretes where item_id = 'o-drive' and status = 'aberto'$s$, 1);
-    perform public.registrar_item_processo('o-conta', 'feito', null, '{"destino":"suspender"}');
     perform public.registrar_item_processo('o-fone', 'feito', null, '{"condicao":"bom"}');
     perform public.registrar_item_processo('o-equip', 'feito', null, '{"condicao":"bom"}');
     perform public.registrar_item_processo('o-drive', 'feito', null, '{"destino_colaborador_id":"emp-sup"}');
+    perform public.registrar_item_processo('o-conta', 'feito', null, '{"destino":"suspender"}');
     perform harness.espera($s$select 1 from public.lembretes where item_id = 'o-drive' and status = 'aberto'$s$, 0);
     begin
       perform public.concluir_processo('tkt-off6');
@@ -252,6 +253,7 @@ select harness.rodar('fase6', 'F6 concluir sem recibo gerado é recusado; passo 
   end $x$$q$);
 select harness.rodar('fase6', 'F5 desfazer no desligamento: conta volta ativa e notebook volta para a pessoa', 'ok', :'sup', 'authenticated',
   $q$do $x$ begin
+    perform public.registrar_item_processo('o-drive', 'feito', null, '{"destino_colaborador_id":"emp-sup"}');
     perform public.registrar_item_processo('o-conta', 'feito', null, '{"destino":"suspender"}');
     perform public.registrar_item_processo('o-equip', 'feito', null, '{"condicao":"bom"}');
     perform public.desfazer_item_processo('o-conta', 'Conta ainda em uso pelo líder');

@@ -16,6 +16,7 @@ import { opcoesDoItem, unitarioDoItem } from '../../utils/compras.ts';
 import { fabricantesDaCategoria } from '../../utils/especificacoes.ts';
 import { camposEspec, descricaoSugerida, lerEspecItem, montarEspecItem, opcoesTipoItem, tipoEquipDoItem, valorTipoItem } from '../../utils/itemPedido.ts';
 import { CampoMoeda, CampoSugestoes } from '../ui/Campos.tsx';
+import { CampoPreco } from './CampoPreco.tsx';
 import { AbrirArquivo } from '../comum/AbrirArquivo.tsx';
 import { FornecedorFormModal } from '../fornecedores/FornecedorFormModal.tsx';
 
@@ -182,7 +183,8 @@ const CamposDoItem: React.FC<{
   return (
     <fieldset className="space-y-2 rounded-md border border-slate-200 bg-white p-3">
       <legend className="px-1 text-xs font-semibold uppercase tracking-wide text-slate-500">1 · O que é</legend>
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)_6rem_10rem]">
+      {/* Achado 22: em 1024 px a linha de 5 colunas espremia o "Tipo"; as 5 colunas só a partir de xl */}
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-[minmax(12rem,1.2fr)_minmax(0,1fr)_minmax(0,1fr)_6rem_10rem]">
         {!outros && (
           <div>
             <label htmlFor={id(`tipo-${n}`)} className="texto-aux">Tipo</label>
@@ -232,7 +234,7 @@ const CamposDoItem: React.FC<{
         {!simples && (
           <div>
             <label htmlFor={id(`valor-${n}`)} className="texto-aux">Valor unitário estimado</label>
-            <CampoMoeda id={id(`valor-${n}`)} className="campo campo-sm" valor={i.valorUnitario} onMudar={(v) => mudarItem(i.id, { valorUnitario: v })} />
+            <CampoPreco id={id(`valor-${n}`)} valor={i.valorUnitario} onMudar={(v) => mudarItem(i.id, { valorUnitario: v })} />
           </div>
         )}
       </div>
@@ -541,7 +543,7 @@ export const ProdutoDoItem: React.FC<PropsProduto> = ({ pedido: p, item: i, n, s
             </div>
             <div>
               <label htmlFor={id(`op-${n}-${k}-preco`)} className="texto-aux">Preço unitário</label>
-              <CampoMoeda id={id(`op-${n}-${k}-preco`)} className="campo campo-sm" valor={c.valor || undefined} onMudar={(v) => mudarPreco(c, v)} />
+              <CampoPreco id={id(`op-${n}-${k}-preco`)} valor={c.valor || undefined} onMudar={(v) => mudarPreco(c, v)} />
             </div>
           </div>
           {!c.fornecedorId && !(c.loja || '').trim() && !(c.link || '').trim() && (

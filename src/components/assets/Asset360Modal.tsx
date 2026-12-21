@@ -538,7 +538,7 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
                   </Dado>
                 )}
                 <Dado rotulo="Data de compra">{formatDate(asset.fiscal?.dataAquisicao)}</Dado>
-                {isTI && asset.fiscal?.dataEmissaoNF && <Dado rotulo="Emissão da NF">{formatDate(asset.fiscal.dataEmissaoNF.slice(0, 10))}</Dado>}
+                {isTI && asset.fiscal?.dataEmissaoNF && <Dado rotulo="Emissão da NF">{formatDate(asset.fiscal.dataEmissaoNF)}</Dado>}
                 {isTI && ipi !== undefined && <Dado rotulo="IPI">{formatCurrency(ipi)}</Dado>}
                 {asset.fiscal?.suporteContato && <Dado rotulo="Suporte do fabricante">{asset.fiscal.suporteContato}</Dado>}
               </dl>

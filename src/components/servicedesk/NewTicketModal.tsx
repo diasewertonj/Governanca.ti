@@ -20,6 +20,7 @@ import { useRecursos } from '../../context/RecursosContext.tsx';
 import { ondeFica } from '../../utils/usoGeral.ts';
 import { SugestaoArtigos } from '../materiais/SugestaoArtigos.tsx';
 import { pedirNavegacao } from '../../utils/navegacao.ts';
+import { plural } from '../../utils/formatters.ts';
 
 // Anexo escolhido, ainda só no navegador (Fase 5: sobe apenas ao enviar o chamado)
 interface AnexoPendente {
@@ -68,7 +69,7 @@ export const NewTicketModal: React.FC<NewTicketModalProps> = ({ onClose, ativoIn
   // Fase 5: chamado em preenchimento conta como alteração não salva
   const preenchido = titulo.trim() !== '' || descricao.trim() !== '' || anexos.length > 0;
   const itensPendentes = preenchido
-    ? [`Chamado novo não enviado${anexos.length ? ` (${anexos.length} anexo(s))` : ''}`]
+    ? [`Chamado novo não enviado${anexos.length ? ` (${plural(anexos.length, 'anexo')})` : ''}`]
     : [];
   useRegistrarPendencias('novo-chamado', itensPendentes);
 

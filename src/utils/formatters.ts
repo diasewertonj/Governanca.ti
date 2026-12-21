@@ -22,30 +22,47 @@ const ROTULO_PRIORIDADE: Record<string, string> = {
 export const rotuloStatus = (status: string): string => ROTULO_STATUS[status] || status.replace(/_/g, ' ');
 export const rotuloPrioridade = (prioridade: string): string => ROTULO_PRIORIDADE[prioridade] || prioridade;
 
-export const formatCurrency = (val: number, moeda: 'BRL' | 'USD' | 'EUR' = 'BRL'): string => {
+/**
+ * "1 termo" / "2 termos": número + palavra no singular ou plural.
+ * Sem `forma`, o plural é a palavra + "s" (serve para a maioria; passe a forma
+ * quando for irregular: plural(n, 'pedido aguardando', 'pedidos aguardando')).
+ */
+export const plural = (n: number, singular: string, forma?: string): string =>
+  `${n} ${n === 1 || n === -1 ? singular : (forma ?? `${singular}s`)}`;
+
+export const formatCurrency =(val: number, moeda: 'BRL' | 'USD' | 'EUR' = 'BRL'): string => {
   return new Intl.NumberFormat('pt-BR', {
     style: 'currency',
     currency: moeda,
   }).format(val);
 };
 
-export const formatDate = (dateString?: string): string => {
+/** Meia-noite em UTC: é uma data só-dia que o banco guardou numa coluna timestamptz */
+const MEIA_NOITE_UTC = /^(\d{4}-\d{2}-\d{2})[T ]00:00:00(?:\.0+)?(?:Z|[+-]00(?::?00)?)$/;
+
+/**
+ * Dia LOCAL ('AAAA-MM-DD') de uma data ou data-hora vinda do app ou do banco.
+ * - 'AAAA-MM-DD' fica como está (nunca passa por new Date, que lê em UTC);
+ * - 'AAAA-MM-DDT00:00:00+00:00' é uma data só-dia gravada em coluna timestamptz
+ *   (ex.: termos.data_emissao): vale o próprio dia, não o dia anterior no Brasil;
+ * - qualquer outra data-hora vira o dia no fuso de quem vê.
+ */
+export const diaLocal = (valor?: string | null): string => {
+  if (!valor) return '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(valor)) return valor;
+  const m = MEIA_NOITE_UTC.exec(valor);
+  if (m) return m[1];
+  const d = new Date(valor);
+  return Number.isNaN(d.getTime()) ? valor.slice(0, 10) : isoLocal(d);
+};
+
+/** Data para exibir (dd/mm/aaaa) de data só-dia ou data-hora, sempre no dia local certo */
+export const formatDate = (dateString?: string | null): string => {
   if (!dateString) return '-';
-  // Se for apenas YYYY-MM-DD
-  if (dateString.length === 10) {
-    const [year, month, day] = dateString.split('-');
-    return `${day}/${month}/${year}`;
-  }
-  try {
-    const d = new Date(dateString);
-    return d.toLocaleDateString('pt-BR', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-    });
-  } catch {
-    return dateString;
-  }
+  const dia = diaLocal(dateString);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dia)) return dateString;
+  const [year, month, day] = dia.split('-');
+  return `${day}/${month}/${year}`;
 };
 
 export const formatDateTime = (dateString?: string): string => {
