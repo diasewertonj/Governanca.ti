@@ -313,7 +313,7 @@ test.describe.serial('multiempresa, permissões por empresa e plataforma', () =>
 
   test('desativar a Onkos: ninguém entra, os dados ficam; reativar devolve o acesso', async ({ browser }) => {
     test.setTimeout(150_000);
-    // Mesma função do botão "Desativar" de Minha conta › Empresas (o botão está inacessível: ver o fixme abaixo)
+    // Mesma função do botão "Desativar" de Minha conta › Empresas (o botão é testado no próximo teste)
     const ba = await clienteDe('admin');
     expect((await ba.rpc('trocar_empresa', { p_empresa: 'emp-0001' })).error).toBeNull();
     expect((await ba.rpc('definir_situacao_empresa', { p_empresa: ids.onkos, p_ativa: false })).error).toBeNull();
@@ -333,13 +333,9 @@ test.describe.serial('multiempresa, permissões por empresa e plataforma', () =>
     expect(await empresasDe(bp), 'acesso do Pedro volta com a reativação').toEqual(['emp-0001', ids.onkos].sort());
   });
 
-  // BUG (21/12, achado por este teste — fixme até corrigir no app): em Minha conta › Empresas, na
-  // tela de 1280×720 (notebook comum), a coluna "Ações" (Entrar, Dar acesso a mim, Editar,
-  // Desativar/Reativar) fica cortada à direita: o .cartao-tabela tem overflow: clip e não rola, então
-  // o botão "Desativar" não pode ser clicado. Reproduzir: entrar como responsável da conta com 3+
-  // empresas → Minha conta → aba Empresas → a coluna Situação aparece, Ações não; o clique em
-  // "Desativar <empresa>" falha (elemento fora da área visível).
-  test.fixme('tela: Desativar e Reativar em Minha conta › Empresas ficam acessíveis em 1280×720', async ({ page }) => {
+  // Achado 21/12 (corrigido neste PR): em 1280×720 a coluna Ações de Minha conta › Empresas ficava
+  // cortada (overflow: clip) e o botão Desativar não era clicável.
+  test('tela: Desativar e Reativar em Minha conta › Empresas ficam acessíveis em 1280×720', async ({ page }) => {
     await entrar(page, 'admin');
     await menu(page).getByRole('button', { name: 'Minha conta', exact: true }).click();
     await page.getByRole('tab', { name: 'Empresas', exact: true }).click();
