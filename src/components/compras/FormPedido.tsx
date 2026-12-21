@@ -221,7 +221,7 @@ export const FormPedido: React.FC<{
                 ))}
               </select>
             </div>
-            <div>
+            <div className="min-w-0">
               <label htmlFor={id('quando')} className="rotulo"><IconeDado rotulo="Precisa até (opcional)" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Precisa até (opcional)</label>
               <input id={id('quando')} type="date" value={p.necessarioEm || ''} onChange={(e) => setP({ ...p, necessarioEm: e.target.value || undefined })} className="campo" />
             </div>

@@ -313,7 +313,7 @@ export const EditorMaterial: React.FC<Props> = ({ inicial, onVoltar, onSalvo }) 
   const listaColaboradores = employees.filter((p) => achar(p.nome)).slice(0, 6);
   const listaLicencas = licenses.filter((l) => achar(l.nome)).slice(0, 6);
 
-  const botao = 'inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-40';
+  const botao = 'inline-flex min-h-9 items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-40';
   const botaoAtivo = (ativo?: boolean) => (ativo ? `${botao} border-blue-600 bg-blue-50 font-semibold text-blue-800` : botao);
   const separador = <span aria-hidden="true" className="mx-1 h-5 w-px shrink-0 bg-slate-200" />;
   const internoEditando = linkEditando && lerHrefInterno(linkUrl) !== null;
@@ -321,9 +321,9 @@ export const EditorMaterial: React.FC<Props> = ({ inicial, onVoltar, onSalvo }) 
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-slate-100">
-      <header className="flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-5 py-3">
+      <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-slate-200 bg-white px-3 py-3 sm:px-5">
         <button type="button" onClick={voltar} className="text-sm text-slate-500 hover:text-slate-800">← Materiais de apoio</button>
-        <span className="text-xs text-slate-400" role="status">
+        <span className="order-3 w-full text-xs text-slate-400 sm:order-none sm:w-auto" role="status">
           {alterado
             ? publicadoAtual
               ? 'Alterações não salvas (material publicado não salva sozinho)'
@@ -340,7 +340,7 @@ export const EditorMaterial: React.FC<Props> = ({ inicial, onVoltar, onSalvo }) 
 
       {/* Barra agrupada por intenção (Lote 3, item 5 opção A):
           desfazer/refazer · seção/subtítulo · B/I/U/S · blocos · link/imagem/vincular */}
-      <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-200 bg-white px-5 py-2" role="toolbar" aria-label="Formatação do material">
+      <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-200 bg-white px-3 py-2 sm:px-5" role="toolbar" aria-label="Formatação do material">
         <button type="button" title="Desfazer" aria-label="Desfazer" disabled={!selecao.podeDesfazer} onClick={() => editor?.chain().focus().undo().run()} className={botao}><Undo2 size={15} /></button>
         <button type="button" title="Refazer" aria-label="Refazer" disabled={!selecao.podeRefazer} onClick={() => editor?.chain().focus().redo().run()} className={botao}><Redo2 size={15} /></button>
         {separador}
@@ -372,11 +372,11 @@ export const EditorMaterial: React.FC<Props> = ({ inicial, onVoltar, onSalvo }) 
         <button type="button" title="Imagem (ou cole/arraste)" disabled={ocupado} onClick={() => arquivoRef.current?.click()} className={botao}><ImageIcon size={15} /> Imagem</button>
         <input ref={arquivoRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => void enviarArquivos([...(e.target.files ?? [])])} />
         <button type="button" title="Vincular equipamento, colaborador ou licença (aparece como pílula)" onClick={() => setPainel(painel === 'vincular' ? null : 'vincular')} className={`${botao} border-blue-600 text-blue-700`}><Users size={15} /> Vincular</button>
-        <span className="ml-auto text-xs text-slate-400">Cole um link ou uma imagem · Vincular liga equipamento, colaborador ou licença</span>
+        <span className="ml-auto hidden text-xs text-slate-400 md:inline">Cole um link ou uma imagem · Vincular liga equipamento, colaborador ou licença</span>
       </div>
 
       {selecao.link && painel !== 'link' && (
-        <div className="mx-5 mt-3 flex flex-wrap items-center gap-2 text-sm text-slate-600">
+        <div className="mx-3 mt-3 sm:mx-5 flex flex-wrap items-center gap-2 text-sm text-slate-600">
           <span>{selecao.link.interno ? `Vínculo interno (${selecao.link.exibicao === 'pilula' ? 'pílula' : 'link simples'})` : 'Link comum'} selecionado:</span>
           <button type="button" onClick={abrirEditarLink} className={botao}>Editar link</button>
           <button type="button" onClick={removerLink} className={botao}>Remover link</button>
@@ -384,7 +384,7 @@ export const EditorMaterial: React.FC<Props> = ({ inicial, onVoltar, onSalvo }) 
       )}
 
       {painel === 'link' && (
-        <div className="mx-5 mt-3 max-w-md rounded-lg border border-slate-300 bg-white p-3 shadow-md">
+        <div className="mx-3 mt-3 sm:mx-5 max-w-[calc(100vw-1.5rem)] rounded-lg sm:max-w-md border border-slate-300 bg-white p-3 shadow-md">
           <div className="mb-2 text-sm font-semibold text-slate-800">{linkEditando ? 'Editar link' : 'Inserir link'}</div>
           <input value={internoEditando ? linkTitulo : linkUrl} disabled={internoEditando} onChange={(e) => setLinkUrl(e.target.value)} placeholder="https://…" className="mb-2 w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm disabled:bg-slate-50" />
           {!internoEditando && (
@@ -411,7 +411,7 @@ export const EditorMaterial: React.FC<Props> = ({ inicial, onVoltar, onSalvo }) 
       )}
 
       {painel === 'vincular' && (
-        <div className="mx-5 mt-3 max-h-80 max-w-md overflow-auto rounded-lg border border-slate-300 bg-white p-3 shadow-md">
+        <div className="mx-3 mt-3 sm:mx-5 max-h-80 max-w-md overflow-auto rounded-lg border border-slate-300 bg-white p-3 shadow-md">
           <div className="mb-2 flex items-center gap-2">
             <Search size={14} className="text-slate-400" />
             <input autoFocus value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar equipamento, pessoa ou licença" className="w-full text-sm outline-none" />
@@ -434,9 +434,9 @@ export const EditorMaterial: React.FC<Props> = ({ inicial, onVoltar, onSalvo }) 
         </div>
       )}
 
-      {erro && <div role="alert" className="mx-5 mt-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{erro}</div>}
+      {erro && <div role="alert" className="mx-3 mt-3 sm:mx-5 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{erro}</div>}
       {avisoColagem && (
-        <div role="status" className="mx-5 mt-3 flex items-start justify-between gap-2 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">
+        <div role="status" className="mx-3 mt-3 sm:mx-5 flex items-start justify-between gap-2 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">
           <span>{avisoColagem}</span>
           <button type="button" aria-label="Fechar aviso" onClick={() => setAvisoColagem(null)}><X size={15} /></button>
         </div>

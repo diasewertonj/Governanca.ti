@@ -24,6 +24,8 @@ import {
   KeyRound,
   Laptop,
   LogIn,
+  Menu,
+  X,
   MonitorCheck,
   Moon,
   QrCode,
@@ -419,6 +421,7 @@ export const Landing: React.FC = () => {
   useRevelar();
   // Login por cima da página (o código do login só carrega ao abrir)
   const [login, setLogin] = useState(() => window.location.hash === '#entrar');
+  const [menuAberto, setMenuAberto] = useState(false);
   const alternarTema = () => {
     const novo: Tema = tema === 'escuro' ? 'claro' : 'escuro';
     setTema(novo);
@@ -470,8 +473,40 @@ export const Landing: React.FC = () => {
             <button type="button" onClick={() => setLogin(true)} className="ml-1 inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 font-semibold text-white shadow-md shadow-blue-600/25 hover:bg-blue-700">
               <LogIn className="h-4 w-4" /> Entrar
             </button>
+            <button
+              type="button"
+              onClick={() => setMenuAberto((v) => !v)}
+              aria-expanded={menuAberto}
+              aria-label={menuAberto ? 'Fechar menu de seções' : 'Abrir menu de seções'}
+              className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 sm:hidden dark:text-slate-300 dark:hover:bg-slate-800"
+            >
+              {menuAberto ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            </button>
           </nav>
         </div>
+        {menuAberto && (
+          <nav aria-label="Seções" className="border-t border-slate-200/70 px-4 py-2 sm:hidden dark:border-slate-800">
+            {[
+              ['#modulos', 'Módulos'],
+              ['#como-funciona', 'Como funciona'],
+              ['#planos', 'Planos'],
+              ['#teste-gratis', 'Teste grátis'],
+              ['#contato', 'Contato'],
+            ].map(([href, rotulo]) => (
+              <a
+                key={href}
+                href={href}
+                onClick={() => setMenuAberto(false)}
+                className="block rounded-lg px-3 py-2.5 font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+              >
+                {rotulo}
+              </a>
+            ))}
+            <a href="/guia" className="block rounded-lg px-3 py-2.5 font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800">
+              Guia rápido
+            </a>
+          </nav>
+        )}
       </header>
 
       <main>
