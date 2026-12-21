@@ -708,6 +708,7 @@ export type Database = {
           resolucao_causa: string | null
           resolucao_proximo_passo: string | null
           resolucao_solucao: string | null
+          solucao_anterior: Json | null
           resolucao_tempo_min: number | null
           resolucao_tipo: string | null
           resolvido_em: string | null
@@ -753,6 +754,7 @@ export type Database = {
           resolucao_causa?: string | null
           resolucao_proximo_passo?: string | null
           resolucao_solucao?: string | null
+          solucao_anterior?: Json | null
           resolucao_tempo_min?: number | null
           resolucao_tipo?: string | null
           resolvido_em?: string | null
@@ -797,6 +799,7 @@ export type Database = {
           resolucao_causa?: string | null
           resolucao_proximo_passo?: string | null
           resolucao_solucao?: string | null
+          solucao_anterior?: Json | null
           resolucao_tempo_min?: number | null
           resolucao_tipo?: string | null
           resolvido_em?: string | null

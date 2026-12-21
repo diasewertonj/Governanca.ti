@@ -261,7 +261,8 @@ test.describe.serial('chamado: colaboradora abre, suporte atende, conversa, solu
     expect(msgReabre, 'o motivo da reabertura entra na conversa').toHaveLength(1);
     const fichaReaberta = await abrirChamado(p, 'colaborador', codigo, titulo);
     await expect(fichaReaberta.getByText(/^Reaberto: Voltou a cair/).first(), 'o motivo aparece na conversa').toBeVisible();
-    // A "Solução anterior (chamado reaberto)" NÃO aparece: ver o teste fixme no fim do arquivo
+    // A solução que falhou continua visível (guardada pelo banco ao reabrir)
+    await expect(fichaReaberta.getByRole('region', { name: 'Solução anterior' }).getByText(solucao)).toBeVisible();
     // Reaberto: a colaboradora não cancela (só "aberto" sem técnico) nem resolve
     expect((await bancoColab.rpc('cancelar_chamado', { p_chamado: id, p_motivo: 'engano' })).error).not.toBeNull();
     expect((await bancoColab.rpc('resolver_chamado', { p_chamado: id, p_causa: 'rede', p_solucao: 'Resolvi eu mesma aqui', p_tipo: 'definitiva' })).error?.message ?? '').toMatch(
@@ -436,14 +437,14 @@ const chamadoDireto = () => ({
 });
 
 test.describe('banco: o que quem abre o chamado não pode forjar', () => {
-  // BUG (21/12, achado por este teste — fixme até corrigir no app):
+  // Achado por este teste em 21/12; corrigido em 20270131000000_chamados_seguranca.sql. Era assim:
   // a política chamado_abrir só confere solicitante_id = eu; não há gatilho de INSERT em chamados.
   // A colaboradora grava, pela API do Supabase com o próprio login, um chamado que já nasce
   // "resolvido", com técnico, causa, solução e resolvido_por = e2e-suporte (solução "da T.I." forjada),
   // e que entra no relatório/indicadores de SLA como resolvido no prazo.
   // Reproduzir: logar como colaborador → supabase.from('chamados').insert({ ...chamado, status: 'resolvido',
   // tecnico_responsavel_id: '<id da T.I.>', resolvido_por: '<id da T.I.>', resolucao_*: ... }) → aceito.
-  test.fixme('colaborador não abre chamado já resolvido (com técnico e solução da T.I.) direto na tabela', async () => {
+  test('colaborador não abre chamado já resolvido (com técnico e solução da T.I.) direto na tabela', async () => {
     const colab = await clienteDe('colaborador');
     const { error } = await colab.from('chamados').insert({
       ...chamadoDireto(), id: `tkt-forjado-${marca}`, titulo: `Forjado resolvido ${marca}`, tipo: 'suporte', status: 'resolvido',
@@ -452,26 +453,26 @@ test.describe('banco: o que quem abre o chamado não pode forjar', () => {
     expect(error, 'chamado já nasce resolvido pela T.I.').not.toBeNull();
   });
 
-  // BUG (21/12, achado por este teste — fixme até corrigir no app):
+  // Achado por este teste em 21/12; corrigido em 20270131000000_chamados_seguranca.sql. Era assim:
   // pela mesma brecha (chamado_abrir sem conferir o tipo), a colaboradora grava um chamado do tipo
   // "offboarding" (desligamento) com ela como solicitante; a política chamado_ler libera para o RH
   // os chamados de admissão/desligamento, então o "pedido de desligamento" forjado aparece ao RH,
   // sem passar pelo fluxo do RH (checklist, gestor, datas).
   // Reproduzir: logar como colaborador → supabase.from('chamados').insert({ ...chamado, tipo: 'offboarding',
   // status: 'aberto' }) → aceito; logar como RH → select em chamados → o registro aparece.
-  test.fixme('colaborador não abre "desligamento" (processo do RH) direto na tabela', async () => {
+  test('colaborador não abre "desligamento" (processo do RH) direto na tabela', async () => {
     const colab = await clienteDe('colaborador');
     const { error } = await colab.from('chamados').insert({ ...chamadoDireto(), id: `tkt-forjado2-${marca}`, titulo: `Forjado desligamento ${marca}`, tipo: 'offboarding', status: 'aberto' });
     expect(error, 'colaborador abre "desligamento" que o RH passa a ver').not.toBeNull();
   });
 
-  // BUG (21/12, achado por este teste — fixme até corrigir no app):
+  // Achado por este teste em 21/12; corrigido em 20270131000000_chamados_seguranca.sql. Era assim:
   // chamado_mensagens grava autor_nome e autor_papel como o navegador manda (a política msg_enviar
   // só confere autor_id). A colaboradora escreve na conversa do próprio chamado como "Ana Admin ·
   // administrador da T.I." — a mensagem aparece para a T.I. como se fosse do admin.
   // Reproduzir: logar como colaborador → supabase.from('chamado_mensagens').insert({ chamado_id: <meu chamado>,
   // autor_id: <meu id>, autor_nome: 'Ana Admin', autor_papel: 'ti_admin', texto: '...', eh_nota_interna: false }) → aceito.
-  test.fixme('colaborador não escreve na conversa se passando pela T.I.', async () => {
+  test('colaborador não escreve na conversa se passando pela T.I.', async () => {
     const colab = await clienteDe('colaborador');
     const { data: meu } = await colab.from('chamados').select('id').eq('solicitante_id', 'e2e-colab').limit(1).single();
     const idMsg = crypto.randomUUID();
@@ -485,14 +486,14 @@ test.describe('banco: o que quem abre o chamado não pode forjar', () => {
   });
 });
 
-// BUG (21/12, achado por este teste — fixme até corrigir no app):
+// Achado por este teste em 21/12; corrigido em 20270131000000_chamados_seguranca.sql. Era assim:
 // a ficha tem o bloco "Solução anterior (chamado reaberto)" (BlocoResolucao com anterior=true, que
 // aparece quando reaberturas > 0 e há resolução), mas reabrir_chamado() apaga resolucao_causa/solucao/
 // tipo/resolvido_por no banco — então, reaberto, ninguém (T.I. nem quem abriu) vê mais a solução que
 // falhou; só sobra o evento no Histórico. A T.I. perde o que já foi tentado.
 // Reproduzir: T.I. registra a solução → quem abriu clica "Reabrir" com o motivo → abrir o chamado:
 // não há o bloco "Solução anterior".
-test.fixme('reaberto: a ficha mostra a solução anterior', async ({ browser }) => {
+test('reaberto: a ficha mostra a solução anterior', async ({ browser }) => {
   const id = `tkt-reab-${marca}`;
   const titulo = `Mouse falhando ${marca}`;
   psql(`insert into public.chamados (id, codigo, titulo, descricao, tipo, categoria, prioridade, status, solicitante_id, solicitante_nome, solicitante_email, solicitante_cargo, solicitante_setor_nome, tecnico_responsavel_id, tecnico_responsavel_nome, empresa_id)
@@ -501,7 +502,8 @@ test.fixme('reaberto: a ficha mostra a solução anterior', async ({ browser }) 
   expect((await (await clienteDe('colaborador')).rpc('reabrir_chamado', { p_chamado: id, p_motivo: 'O novo também falha' })).error).toBeNull();
   const sup = await sessao(browser, 'suporte');
   const ficha = await abrirChamado(sup.page, 'suporte', `REAB-${marca}`, titulo);
-  await expect(ficha.getByText(/Solução anterior/)).toBeVisible();
-  await expect(ficha.getByText('Troquei o mouse por um novo')).toBeVisible();
+  const anterior = ficha.getByRole('region', { name: 'Solução anterior' });
+  await expect(anterior.getByText(/Solução anterior \(chamado reaberto\)/)).toBeVisible();
+  await expect(anterior.getByText('Troquei o mouse por um novo')).toBeVisible();
   await sup.ctx.close();
 });

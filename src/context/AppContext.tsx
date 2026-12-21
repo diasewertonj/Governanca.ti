@@ -2524,6 +2524,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
         ...t,
         status: t.tecnicoResponsavelId ? 'em_andamento' : 'aberto',
         reaberturas: (t.reaberturas || 0) + 1,
+        solucaoAnterior: t.resolucao ?? t.solucaoAnterior,
         resolucao: undefined,
         avaliacao: undefined,
       }),
