@@ -28,7 +28,12 @@ async function sessao(browser: Browser, perfil: Perfil) {
 async function abrirChamado(page: Page, perfil: Perfil, codigo: string, titulo: string) {
   await page.reload();
   const ti = perfil === 'suporte' || perfil === 'admin';
-  if (ti) await menu(page).getByRole('button', { name: /^Chamados\b/ }).click();
+  if (ti) {
+    await menu(page).getByRole('button', { name: /^Chamados\b/ }).click();
+    // Encerrado fica na fila "Encerrados"
+    const encerrado = ['resolvido', 'cancelado'].includes((await (await admin()).from('chamados').select('status').eq('codigo', codigo).single()).data?.status ?? '');
+    if (encerrado) await page.getByRole('tab', { name: /^Encerrados/ }).click();
+  }
   else await menu(page).getByRole('button', { name: /^Meus chamados/ }).click();
   await page.getByRole('button', { name: `Abrir o chamado ${codigo}` }).first().click();
   const ficha = page.getByRole('dialog', { name: titulo });
