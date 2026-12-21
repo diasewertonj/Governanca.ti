@@ -217,8 +217,9 @@ test('desligamento: RH pede, T.I. segue a ordem segura com agendamento, Olga ass
   await dlg.getByLabel('E-mail').fill(olga.email);
   await dlg.getByLabel('Senha').fill(olga.senha);
   await dlg.getByRole('button', { name: 'Entrar', exact: true }).click();
-  await expect(bloqueado).not.toHaveURL(/\/app\//, { timeout: 8_000 });
-  // Achado 7: mensagem de acesso encerrado (não "peça à T.I. para cadastrar seu e-mail")
-  await expect(dlg.getByRole('alert')).toHaveText('Seu acesso foi encerrado. Fale com o RH ou a T.I. da empresa.');
+  // Achado 7: a pessoa desligada não entra e lê "acesso encerrado" (não "peça à T.I. para
+  // cadastrar seu e-mail"), venha a recusa do login (cartão da landing) ou do cadastro (página de login)
+  await expect(bloqueado.getByRole('alert').filter({ hasText: 'Seu acesso foi encerrado. Fale com o RH ou a T.I. da empresa.' })).toBeVisible({ timeout: 15_000 });
+  await expect(menu(bloqueado), 'não entra no sistema').toHaveCount(0);
   await Promise.all([ctxDepois.close(), adm.ctx.close()]);
 });
