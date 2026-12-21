@@ -350,7 +350,7 @@ function MainApp() {
               Gastos e notas fiscais abre de dentro da Visão, para admin e Compras */}
           {currentView === 'visao-financeira' && <VisaoFinanceiraView key={abaPedida} onNavigate={navegar} abaInicial={abaPedida} />}
           {currentView === 'financeiro' && <ContasView />}
-          {currentView === 'relatorios' && <RelatoriosView key={abaPedida} abaInicial={abaPedida} />}
+          {currentView === 'relatorios' && <RelatoriosView key={abaPedida} abaInicial={abaPedida} onNavigate={navegar} />}
           {currentView === 'custos_area' && <CustosMinhaAreaView />}
           {currentView === 'collaborators' && <CollaboratorsView key={abaPedida} abaInicial={abaPedida} />}
           {currentView === 'servicedesk' && (

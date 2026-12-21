@@ -205,7 +205,7 @@ export const VisaoFinanceiraView: React.FC<{ onNavigate: (v: string) => void; ab
           rotulo={`Gasto em ${ANO_ATUAL}`}
           valor={brl(gastoAno)}
           detalhe={`realizado ${brl(realizado)} · a pagar ${brl(aPagar)}`}
-          onAbrir={() => onNavigate('relatorios#despesas')}
+          onAbrir={() => onNavigate('financeiro')}
         />
         <Numero
           rotulo="Orçamento usado"
