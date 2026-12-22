@@ -7,14 +7,24 @@ import { useApp } from '../../context/AppContext.tsx';
 import { plural } from '../../utils/formatters.ts';
 
 /** Uma etiqueta patrimonial (o mesmo adesivo de sempre, 80x45mm na impressão) */
-const EtiquetaQr: React.FC<{ asset: Asset; empresa: string; canvasRef?: React.RefObject<HTMLCanvasElement | null> }> = ({
+/** Reteste 23/12: a mesma etiqueta serve ao imobilizado (tipo, conteúdo do QR e rodapé próprios) */
+interface OpcoesEtiqueta {
+  tipo?: string;
+  conteudoQr?: string;
+  rodape?: string;
+}
+
+const EtiquetaQr: React.FC<{ asset: Asset; empresa: string; canvasRef?: React.RefObject<HTMLCanvasElement | null> } & OpcoesEtiqueta> = ({
   asset,
   empresa,
   canvasRef,
+  tipo = 'Equipamento',
+  conteudoQr,
+  rodape = 'Inventário TI · Uso Obrigatório',
 }) => {
   const refInterna = useRef<HTMLCanvasElement | null>(null);
   const ref = canvasRef || refInterna;
-  const assetUrl = `${window.location.origin}/app/#asset/${asset.id}`;
+  const assetUrl = conteudoQr || `${window.location.origin}/app/#asset/${asset.id}`;
 
   useEffect(() => {
     if (ref.current) {
@@ -57,22 +67,26 @@ const EtiquetaQr: React.FC<{ asset: Asset; empresa: string; canvasRef?: React.Re
 
         <div className="flex-1 min-w-0 space-y-1">
           <div>
-            <span className="text-[10px] uppercase font-semibold text-slate-400 block">Equipamento</span>
+            <span className="text-[10px] uppercase font-semibold text-slate-400 block">{tipo}</span>
             <p className="text-xs font-medium text-slate-900 truncate">{asset.nome}</p>
           </div>
-          <div>
-            <span className="text-[10px] uppercase font-semibold text-slate-400 block">Marca / Modelo</span>
-            <p className="text-xs text-slate-700 truncate">{asset.marca} {asset.modelo}</p>
-          </div>
-          <div>
-            <span className="text-[10px] uppercase font-semibold text-slate-400 block">Número de Série</span>
-            <p className="font-mono text-xs text-slate-800 truncate">{asset.serialNumber}</p>
-          </div>
+          {(asset.marca || asset.modelo) && (
+            <div>
+              <span className="text-[10px] uppercase font-semibold text-slate-400 block">Marca / Modelo</span>
+              <p className="text-xs text-slate-700 truncate">{[asset.marca, asset.modelo].filter(Boolean).join(' ')}</p>
+            </div>
+          )}
+          {asset.serialNumber?.trim() && (
+            <div>
+              <span className="text-[10px] uppercase font-semibold text-slate-400 block">Número de Série</span>
+              <p className="font-mono text-xs text-slate-800 truncate">{asset.serialNumber}</p>
+            </div>
+          )}
         </div>
       </div>
 
       <div className="mt-3 pt-2 border-t border-slate-100 flex items-center justify-between text-[10px] text-slate-400">
-        <span>Inventário TI · Uso Obrigatório</span>
+        <span>{rodape}</span>
         <span className="truncate">Propriedade de {empresa}</span>
       </div>
     </div>
@@ -170,6 +184,39 @@ export const QrCodeLabelsModal: React.FC<{ assets: Asset[]; onClose: () => void 
         {assets.map((a) => (
           <EtiquetaQr key={a.id} asset={a} empresa={empresa} />
         ))}
+      </div>
+    </Janela>
+  );
+};
+
+/** Reteste 23/12: etiqueta do imobilizado (móveis, eletros…): mesmo adesivo, QR com o patrimônio */
+export const EtiquetaImobilizadoModal: React.FC<{
+  item: { id: string; tag: string; descricao: string; fabricante?: string };
+  onClose: () => void;
+}> = ({ item, onClose }) => {
+  const empresa = useEmpresaEtiqueta();
+  const comoAtivo = { id: item.id, tag: item.tag, nome: item.descricao, marca: item.fabricante || '', modelo: '', serialNumber: '' } as unknown as Asset;
+  return (
+    <Janela
+      tamanho="p"
+      icone={<Printer className="h-4 w-4" />}
+      titulo="Etiqueta patrimonial"
+      subtitulo="QR Code com o patrimônio, para conferência do imobilizado"
+      onFechar={onClose}
+      rodape={
+        <div className="no-print flex items-center justify-end gap-2">
+          <button type="button" onClick={onClose} className="btn btn-secundario">
+            Fechar
+          </button>
+          <button type="button" onClick={() => window.print()} className="btn btn-primario">
+            <Printer />
+            Imprimir etiqueta
+          </button>
+        </div>
+      }
+    >
+      <div className="flex flex-col items-center">
+        <EtiquetaQr asset={comoAtivo} empresa={empresa} tipo="Item" conteudoQr={item.tag} rodape="Imobilizado · Patrimônio" />
       </div>
     </Janela>
   );

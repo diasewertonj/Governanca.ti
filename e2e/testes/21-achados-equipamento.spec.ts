@@ -21,8 +21,10 @@ async function sessao(browser: Browser, perfil: Perfil) {
   return { ctx, page };
 }
 
-async function abrirFichaEquipamento(page: Page, tag: string, nome: string) {
+async function abrirFichaEquipamento(page: Page, tag: string, nome: string, status?: string) {
   await menu(page).getByRole('button', { name: 'Equipamentos', exact: true }).click();
+  // baixado não aparece no filtro padrão: o usuário escolhe "Baixados"
+  if (status) await page.getByLabel('Filtrar por status').selectOption(status);
   await page.locator('#inventario-busca').fill(tag);
   await page.getByRole('button', { name: nome, exact: true }).filter({ visible: true }).first().click();
   const ficha = page.getByRole('dialog').filter({ hasText: tag }).last();
@@ -113,15 +115,8 @@ test('repasse com manutenção aberta: "Com" atual, linha do tempo em ordem com 
   await sup.ctx.close();
 });
 
-// =====================================================================================
-test('termo: condição "Novo" na entrega e a T.I. que assina vira o responsável do documento', async ({ browser }) => {
-  test.setTimeout(180_000);
-  const banco = await clienteDe('admin');
-  const { id } = await novoNotebook('TRM');
-  const bSup = await clienteDe('suporte');
-  expect((await bSup.rpc('transferir_custodia', { p_ativo: id, p_para: 'e2e-gestor' })).error).toBeNull();
-
-  // O suporte (Sergio) gera o termo pela ficha da pessoa, marcando o notebook como "Novo"
+/** O suporte (Sergio) gera o termo de Gustavo pela ficha da pessoa, marcando os itens como "Novo" */
+async function gerarTermoPeloSuporte(browser: Browser, banco: Awaited<ReturnType<typeof clienteDe>>, id: string) {
   const sup = await sessao(browser, 'suporte');
   await menu(sup.page).getByRole('button', { name: 'Colaboradores', exact: true }).click();
   await sup.page.getByText('Gustavo Gestor').filter({ visible: true }).first().click();
@@ -144,6 +139,18 @@ test('termo: condição "Novo" na entrega e a T.I. que assina vira o responsáve
     }, { timeout: 20_000 })
     .toBe('e2e-suporte');
   await sup.ctx.close();
+  return termoId;
+}
+
+// =====================================================================================
+test('termo: condição "Novo" na entrega e a T.I. que assina vira o responsável do documento', async ({ browser }) => {
+  test.setTimeout(180_000);
+  const banco = await clienteDe('admin');
+  const { id } = await novoNotebook('TRM');
+  const bSup = await clienteDe('suporte');
+  expect((await bSup.rpc('transferir_custodia', { p_ativo: id, p_para: 'e2e-gestor' })).error).toBeNull();
+
+  const termoId = await gerarTermoPeloSuporte(browser, banco, id);
 
   // Ana (administradora) assina como T.I.: o documento passa a ter Ana como responsável
   const { error: assinou } = await banco.rpc('aceitar_termo', { p_termo: termoId });
@@ -156,6 +163,28 @@ test('termo: condição "Novo" na entrega e a T.I. que assina vira o responsáve
   expect((await banco.from('termos_responsabilidade').select('responsavel_ti_nome').eq('id', termoId).single()).data?.responsavel_ti_nome).toBe('Ana Admin');
 });
 
+// Reteste 23/12 (A): o que o colaborador aceitou fica congelado; a assinatura da T.I. fica à parte
+test('termo aceito pelo colaborador: a T.I. assinar depois não troca o responsável nem o hash', async ({ browser }) => {
+  test.setTimeout(180_000);
+  const banco = await clienteDe('admin');
+  const { id } = await novoNotebook('TRA');
+  const bSup = await clienteDe('suporte');
+  expect((await bSup.rpc('transferir_custodia', { p_ativo: id, p_para: 'e2e-gestor' })).error).toBeNull();
+  const termoId = await gerarTermoPeloSuporte(browser, banco, id);
+
+  // Gustavo aceita vendo "Responsável: Sergio Suporte"
+  const bGestor = await clienteDe('gestor');
+  expect((await bGestor.rpc('aceitar_termo', { p_termo: termoId })).error).toBeNull();
+  const antes = (await banco.from('termos_responsabilidade').select('hash_conteudo, responsavel_ti_nome').eq('id', termoId).single()).data;
+  expect(antes?.responsavel_ti_nome).toBe('Sergio Suporte');
+
+  // Ana assina como T.I. depois: o documento aceito não muda; quem assinou fica registrado à parte
+  expect((await banco.rpc('aceitar_termo', { p_termo: termoId })).error).toBeNull();
+  const depois = (await banco.from('termos_responsabilidade').select('hash_conteudo, responsavel_ti_nome, aceite_ti_por, aceite_ti_nome, status_assinatura').eq('id', termoId).single()).data;
+  expect(depois).toEqual({
+    hash_conteudo: antes?.hash_conteudo, responsavel_ti_nome: 'Sergio Suporte', aceite_ti_por: 'e2e-admin', aceite_ti_nome: 'Ana Admin', status_assinatura: 'assinado',
+  });
+});
 // =====================================================================================
 test('sem NF não inventa data/garantia; "Dar baixa" no ⋯ explica ao suporte; venda R$ 0,00 recusada; baixado sem empréstimo', async ({ browser }) => {
   test.setTimeout(180_000);
@@ -196,6 +225,13 @@ test('sem NF não inventa data/garantia; "Dar baixa" no ⋯ explica ao suporte; 
   await adm.page.getByRole('menuitem', { name: 'Dar baixa' }).click();
   const janela = adm.page.getByRole('dialog').filter({ hasText: 'Dar baixa' }).last();
   await expect(janela).toBeVisible();
+  // Reteste 23/12 (C): venda sem valor mostra o erro; trocar para Doação limpa o erro
+  await janela.locator('select[id$="motivo"]').selectOption('obsoleto');
+  await janela.locator('select[id$="destino"]').selectOption('venda');
+  await janela.locator('button[type="submit"]').click();
+  await expect(janela.getByText(/Informe o valor de venda/).first()).toBeVisible();
+  await janela.locator('select[id$="destino"]').selectOption('doacao');
+  await expect(janela.getByText(/Informe o valor de venda/)).toHaveCount(0);
   const { error: vendaZero } = await banco.rpc('baixar_ativo', { p_ativo: id, p_dados: { motivo: 'obsoleto', destino: 'venda', valor_venda: 0 } });
   expect(vendaZero?.message ?? '').toMatch(/Informe o valor de venda \(maior que zero\)/);
   await janela.getByRole('button', { name: /Cancelar|Fechar/ }).first().click();
@@ -203,9 +239,12 @@ test('sem NF não inventa data/garantia; "Dar baixa" no ⋯ explica ao suporte; 
   // 4) Baixado (por doação): a ficha mostra a situação, sem entrega/empréstimo
   expect((await banco.rpc('baixar_ativo', { p_ativo: id, p_dados: { motivo: 'obsoleto', destino: 'doacao' } })).error).toBeNull();
   await adm.page.reload();
-  const ficha = await abrirFichaEquipamento(adm.page, tag, nome);
+  const ficha = await abrirFichaEquipamento(adm.page, tag, nome, 'descartado');
   await expect(ficha.getByText('Baixado (fora do estoque)').first()).toBeVisible();
   await expect(ficha.getByText(/pronto para empréstimo/)).toHaveCount(0);
+  // Reteste 23/12: o cartão diz o destino da baixa, não "Estoque de T.I."
+  await expect(ficha.getByText('Destino da baixa').first()).toBeVisible();
+  await expect(ficha.getByText('Doação', { exact: true }).first()).toBeVisible();
   await ficha.getByRole('tab', { name: /Custódia e histórico/ }).click();
   await expect(ficha.getByText(/fora do estoque, não pode ser entregue nem emprestado/).first()).toBeVisible();
 });
@@ -241,7 +280,7 @@ test('material de apoio: o autor exclui pela tela e a imagem sai do Storage', as
   await menu(sup.page).getByRole('button', { name: 'Material de apoio', exact: true }).click();
   await sup.page.getByRole('button', { name: new RegExp(titulo) }).click();
   await sup.page.getByRole('button', { name: 'Excluir', exact: true }).click();
-  await sup.page.getByRole('dialog').getByRole('button', { name: 'Excluir', exact: true }).click();
+  await sup.page.getByRole('alertdialog').getByRole('button', { name: 'Excluir', exact: true }).click();
   await expect(sup.page.getByRole('heading', { name: 'Material de apoio' })).toBeVisible();
   await expect(sup.page.getByRole('button', { name: new RegExp(titulo) })).toHaveCount(0);
 

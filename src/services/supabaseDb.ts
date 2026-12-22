@@ -1937,6 +1937,7 @@ export async function fetchTermsFromDb(): Promise<ResponsibilityTerm[] | null> {
     contestacaoResposta: tm.contestacao_resposta || undefined,
     contestacaoRespondidaEm: tm.contestacao_respondida_em || undefined,
     aceiteTiPor: tm.aceite_ti_por || undefined,
+    aceiteTiNome: (tm as { aceite_ti_nome?: string | null }).aceite_ti_nome || undefined,
     formaAssinatura: (tm.forma_assinatura || 'pendente') as ResponsibilityTerm['formaAssinatura'],
     motivoDispensa: tm.motivo_dispensa || undefined,
     dataAssinatura: tm.data_assinatura || undefined,

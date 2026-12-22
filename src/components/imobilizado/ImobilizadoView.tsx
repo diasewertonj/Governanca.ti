@@ -6,7 +6,8 @@
  */
 import React, { useMemo, useState } from 'react';
 import { IconeDado } from '../ui/iconesDado.ts';
-import { AlertTriangle, Armchair, FileSpreadsheet, Hash, Plus, Undo2 } from 'lucide-react';
+import { AlertTriangle, Armchair, FileSpreadsheet, Hash, Plus, Printer, Undo2 } from 'lucide-react';
+import { EtiquetaImobilizadoModal } from '../assets/QrCodeLabelModal.tsx';
 import { useApp } from '../../context/AppContext.tsx';
 import { isSupabaseConfigured } from '../../services/supabase.ts';
 import { enviarArquivoImobilizadoDb, linkTemporarioDb, mensagemDeErro } from '../../services/supabaseDb.ts';
@@ -628,6 +629,7 @@ const FichaImobilizado: React.FC<{
   onAlterado: (i: Imobilizado) => void;
 }> = ({ item: i, nomeLocal, nomeSetor, onFechar, onEditar, onAlterado }) => {
   const [baixando, setBaixando] = useState(false);
+  const [etiqueta, setEtiqueta] = useState(false);
   // 22/12 (achado 46): etiqueta e quem cadastrou/quando ficam na ficha
   const { employees } = useApp();
   const quemCadastrou = i.criadoPor ? employees.find((e) => e.id === i.criadoPor)?.nome || 'usuário removido' : '';
@@ -660,6 +662,8 @@ const FichaImobilizado: React.FC<{
       acoes={
         <>
           <button type="button" onClick={onEditar} className="btn btn-secundario">Editar</button>
+          {/* Reteste 23/12: etiqueta com QR, como nos equipamentos */}
+          <button type="button" onClick={() => setEtiqueta(true)} className="btn btn-secundario"><Printer /> Etiqueta</button>
           {i.situacao === 'baixado' ? (
             <button type="button" onClick={() => void desfazer()} className="btn btn-secundario"><Undo2 /> Desfazer baixa</button>
           ) : (
@@ -772,6 +776,7 @@ const FichaImobilizado: React.FC<{
         </dl>
         {i.loteId && <p className="texto-aux">Cadastrado em lote, junto com outros itens da mesma nota.</p>}
       </div>
+      {etiqueta && <EtiquetaImobilizadoModal item={i} onClose={() => setEtiqueta(false)} />}
       {baixando && (
         <FormBaixaImobilizado
           item={i}

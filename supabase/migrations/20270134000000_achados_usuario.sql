@@ -19,6 +19,16 @@
 -- ------------------------------------------------------------------------------
 -- 1. Termo/recibo: o responsável T.I. é quem assinou
 -- ------------------------------------------------------------------------------
+-- Reteste 23/12 (A, documento legal): o que o colaborador ACEITOU fica congelado. Antes,
+-- a T.I. assinando depois trocava o "Responsável pelo recebimento" de um recibo já aceito
+-- (Olga aceitou com Ana; Sergio assinou e o documento passou a dizer Sergio). Agora:
+--   * a assinatura da T.I. fica registrada à parte: aceite_ti_por / aceite_ti_nome / aceite_ti_em;
+--   * se a T.I. assina ANTES do colaborador, o responsável passa a ser quem assinou
+--     (o colaborador aceita já vendo o nome certo);
+--   * depois do aceite do colaborador, responsável, itens, cláusula, equipamentos e o
+--     hash do conteúdo aceito não mudam (o responsável é mantido; o resto é recusado).
+alter table public.termos_responsabilidade add column if not exists aceite_ti_nome text;
+
 create or replace function public.termo_responsavel_quem_assinou()
 returns trigger
 language plpgsql
@@ -28,17 +38,34 @@ as $$
 declare
   v_nome text;
 begin
-  -- Depois da assinatura da T.I., o responsável do documento é sempre quem assinou
-  -- (vale para a função aceitar_termo e para qualquer gravação direta)
-  if new.aceite_ti_por is not null then
-    if new.aceite_ti_por is distinct from old.aceite_ti_por or new.responsavel_ti_id is distinct from new.aceite_ti_por then
-      select nome into v_nome from public.colaboradores where id = new.aceite_ti_por;
-      new.responsavel_ti_id := new.aceite_ti_por;
-      new.responsavel_ti_nome := coalesce(v_nome, new.responsavel_ti_nome);
-    elsif new.responsavel_ti_nome is distinct from old.responsavel_ti_nome then
-      -- o nome do responsável de um termo assinado não muda por fora
-      new.responsavel_ti_nome := old.responsavel_ti_nome;
+  -- Quem assinou pela T.I. (nome gravado: o colaborador não lê o cadastro da T.I.)
+  if new.aceite_ti_por is not null and new.aceite_ti_por is distinct from old.aceite_ti_por then
+    select nome into v_nome from public.colaboradores where id = new.aceite_ti_por;
+    new.aceite_ti_nome := v_nome;
+  elsif new.aceite_ti_por is not distinct from old.aceite_ti_por then
+    new.aceite_ti_nome := old.aceite_ti_nome;
+  end if;
+
+  if old.aceite_colaborador_em is not null then
+    -- Conteúdo aceito pelo colaborador: congelado
+    new.responsavel_ti_id := old.responsavel_ti_id;
+    new.responsavel_ti_nome := old.responsavel_ti_nome;
+    new.hash_conteudo := coalesce(old.hash_conteudo, new.hash_conteudo);
+    if new.itens is distinct from old.itens
+       or new.texto_clausula is distinct from old.texto_clausula
+       or new.ativo_ids is distinct from old.ativo_ids
+       or new.colaborador_id is distinct from old.colaborador_id then
+      raise exception 'O colaborador já aceitou este documento: o conteúdo não muda. Para corrigir, gere um novo termo/recibo.'
+        using errcode = '23514';
     end if;
+  elsif new.aceite_ti_por is not null and new.aceite_ti_por is distinct from old.aceite_ti_por then
+    -- T.I. assina antes do colaborador: o responsável passa a ser quem assinou
+    new.responsavel_ti_id := new.aceite_ti_por;
+    new.responsavel_ti_nome := coalesce(v_nome, new.responsavel_ti_nome);
+  elsif old.aceite_ti_por is not null then
+    -- já assinado pela T.I.: o responsável não muda por fora
+    new.responsavel_ti_id := old.responsavel_ti_id;
+    new.responsavel_ti_nome := old.responsavel_ti_nome;
   end if;
   return new;
 end;
@@ -50,13 +77,15 @@ create trigger trg_termo_responsavel_quem_assinou
   before update on public.termos_responsabilidade
   for each row execute function public.termo_responsavel_quem_assinou();
 
--- Termos já assinados pela T.I. com outra pessoa como responsável: passa a ser quem assinou
+-- Termos antigos: só completa o nome de quem assinou pela T.I. (não reescreve o que foi aceito).
+-- Sem gatilho no caminho: a coluna é nova e o update não toca no conteúdo.
+alter table public.termos_responsabilidade disable trigger trg_termo_responsavel_quem_assinou;
 update public.termos_responsabilidade t
-   set responsavel_ti_id = t.aceite_ti_por,
-       responsavel_ti_nome = c.nome
+   set aceite_ti_nome = c.nome
   from public.colaboradores c
  where c.id = t.aceite_ti_por
-   and t.responsavel_ti_id is distinct from t.aceite_ti_por;
+   and t.aceite_ti_nome is null;
+alter table public.termos_responsabilidade enable trigger trg_termo_responsavel_quem_assinou;
 
 -- ------------------------------------------------------------------------------
 -- 6/7. Custódia: quem entregou, quem registrou a devolução e quando

@@ -90,7 +90,8 @@ export const MyAssetsView: React.FC<MyAssetsViewProps> = ({ onOpenNewTicketForAs
                   <p className="texto-aux mt-0.5">
                     {asset.marca} {asset.modelo}
                   </p>
-                  <p className="font-mono texto-aux mt-1">S/N: {asset.serialNumber}</p>
+                  {/* Reteste 23/12: sem número de série, não mostra "S/N:" vazio */}
+                  {asset.serialNumber?.trim() && <p className="font-mono texto-aux mt-1">S/N: {asset.serialNumber}</p>}
 
                   <div className="mt-3 pt-2 border-t border-slate-100 texto-aux space-y-0.5">
                     {asset.dataEntregaAtual && (

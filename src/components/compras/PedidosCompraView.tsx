@@ -169,7 +169,7 @@ export const PedidosCompraView: React.FC<{ abas?: React.ReactNode; abaInicial?: 
                   <td data-label="Situação">
                     <span className={`selo ${p.cotacaoReaberta || (emCotacao(p) && cotacaoPronta(p)) ? 'selo-atencao' : SELO_STATUS_PEDIDO[p.status]}`}>{rotuloStatusPedido(p)}</span>
                     {esperaPorMim(p, currentRole, currentUser?.id) && <span className="selo selo-atencao ml-1">sua vez</span>}
-                    {proximoPasso(p) && <span className="block text-slate-500">{proximoPasso(p)}</span>}
+                    {proximoPasso(p, currentUser?.id) && <span className="block text-slate-500">{proximoPasso(p, currentUser?.id)}</span>}
                   </td>
                   <td data-label="Setor · quem pediu">
                     {p.area || 'Sem setor'}

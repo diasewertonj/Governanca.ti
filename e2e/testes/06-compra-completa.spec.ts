@@ -62,8 +62,8 @@ test('pedido de compra completo até o recebimento', async ({ browser }) => {
   await expect(rec.locator('#rec-nf')).toHaveValue('NF-9001');
   await expect(rec.locator('#rec-data')).toHaveValue('2026-12-02');
   await rec.getByLabel(/^Número de série/).last().fill(`SN-${Date.now()}`);
-  await rec.getByLabel('Marca', { exact: true }).last().fill('Dell');
-  await rec.getByLabel('Modelo', { exact: true }).last().fill('P2422H');
+  await rec.getByLabel(/^Marca/).last().fill('Dell');
+  await rec.getByLabel(/^Modelo/).last().fill('P2422H');
   await rec.getByLabel('Nome', { exact: true }).last().fill('Monitor extra recebido');
   // Destino: estoque (o teste confere o equipamento disponível)
   await rec.getByLabel('Destino desta unidade').last().selectOption('');

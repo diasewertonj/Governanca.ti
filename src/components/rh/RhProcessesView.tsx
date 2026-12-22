@@ -159,7 +159,10 @@ export const RhProcessesView: React.FC = () => {
   const custoAssento = (l: SoftwareLicense): string => {
     const fonte = fonteCustoLicenca(l, contratos, new Date(), todasLicencas);
     if (fonte.semContratoVigente) return 'custo pelo contrato (sem contrato vigente)';
-    if (fonte.forma === 'sem_custo' || fonte.mensalDaLicenca <= 0) return 'sem custo';
+    if (fonte.forma === 'sem_custo') return 'sem custo';
+    // Reteste 23/12 (G): o RH não recebe os valores (o banco esconde, licencas_visiveis); valor 0
+    // aqui é "não informado para você", não "sem custo"
+    if (fonte.mensalDaLicenca <= 0) return 'valor com a T.I.';
     const porAssento = custoMensalPorAssento(l, contratos, new Date(), todasLicencas);
     return `${brl(Math.round(porAssento * 100) / 100)}/mês por assento`;
   };
@@ -741,7 +744,7 @@ export const RhProcessesView: React.FC = () => {
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
               <div>
                 <label htmlFor="rh-campo-6" className="rotulo">
-                  Nome completo
+                  Nome completo<span aria-hidden="true"> *</span>
                 </label>
                 <input id="rh-campo-6"
                   type="text"
@@ -755,7 +758,7 @@ export const RhProcessesView: React.FC = () => {
 
               <div>
                 <label htmlFor="rh-campo-7" className="rotulo">
-                  E-mail corporativo
+                  E-mail corporativo<span aria-hidden="true"> *</span>
                 </label>
                 <input id="rh-campo-7"
                   type="email"

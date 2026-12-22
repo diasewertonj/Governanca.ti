@@ -21,6 +21,35 @@ select harness.rodar('achados_2212_equipamento', 'EQ1 admin assina o termo gerad
                               where id = 'tr-1' and responsavel_ti_nome = (select nome from public.colaboradores where id = 'emp-admin')$s$, 1);
   end $x$$q$);
 
+-- Reteste 23/12 (A): o que o colaborador aceitou fica congelado
+select harness.rodar('achados_2212_equipamento', 'EQ1b colaborador aceita (responsável Sup); T.I. assina depois: responsável e hash não mudam, quem assinou fica à parte', 'ok', null, null,
+  $q$do $x$ declare v_hash text; begin
+    update public.termos_responsabilidade set forma_assinatura = 'pendente' where id = 'tr-1';
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000002","email":"colab@x.test","role":"authenticated"}', true);
+    set local role authenticated;
+    perform public.aceitar_termo('tr-1');
+    reset role;
+    select hash_conteudo into v_hash from public.termos_responsabilidade where id = 'tr-1';
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","email":"admin@x.test","role":"authenticated"}', true);
+    set local role authenticated;
+    perform public.aceitar_termo('tr-1');
+    reset role;
+    perform harness.espera(format($s$select 1 from public.termos_responsabilidade t
+                              where t.id = 'tr-1' and t.responsavel_ti_id = 'emp-sup' and t.responsavel_ti_nome = 'Sup'
+                                and t.aceite_ti_por = 'emp-admin' and t.aceite_ti_nome = (select nome from public.colaboradores where id = 'emp-admin')
+                                and t.status_assinatura = 'assinado' and t.hash_conteudo = %L$s$, v_hash), 1);
+  end $x$$q$);
+select harness.rodar('achados_2212_equipamento', 'EQ1c depois do aceite do colaborador, itens/cláusula não mudam',
+  'erro: O colaborador já aceitou este documento: o conteúdo não muda. Para corrigir, gere um novo termo/recibo.', null, null,
+  $q$do $x$ begin
+    update public.termos_responsabilidade set forma_assinatura = 'pendente' where id = 'tr-1';
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000002","email":"colab@x.test","role":"authenticated"}', true);
+    set local role authenticated;
+    perform public.aceitar_termo('tr-1');
+    reset role;
+    update public.termos_responsabilidade set texto_clausula = 'Cláusula trocada depois' where id = 'tr-1';
+  end $x$$q$);
+
 -- 6/7 · Custódia carimbada pelo banco (quem entregou, quem devolveu, hora real) --------
 select harness.rodar('achados_2212_equipamento', 'EQ2 repasse grava justificativa, quem entregou e quem registrou a devolução', 'ok', :'sup', 'authenticated',
   $q$do $x$ begin

@@ -1,5 +1,5 @@
 /**
- * Tipos e Interfaces do Sistema Nexus IT & HR
+ * Tipos e Interfaces do Sistema Nexus
  */
 
 export type UserRole = 'colaborador' | 'rh' | 'ti_admin' | 'ti_suporte' | 'compras';
@@ -891,6 +891,8 @@ export interface ResponsibilityTerm {
   contestacaoResposta?: string;
   contestacaoRespondidaEm?: string;
   aceiteTiPor?: string;
+  /** Reteste 23/12 (A): nome de quem assinou pela T.I. (gravado pelo banco) */
+  aceiteTiNome?: string;
   formaAssinatura?: 'pendente' | 'eletronica' | 'documento' | 'dispensada';
   motivoDispensa?: string;
   dataAssinatura?: string;

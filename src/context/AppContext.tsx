@@ -2308,7 +2308,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
       )
     );
     persistir(
-      insertTicketMessageDb(ticketId, newMessage),
+      // Reteste 23/12 (H): o histórico relia antes de o banco gravar a volta de "aguardando
+      // solicitante"; depois de gravada a mensagem, toca a data para o histórico reler
+      insertTicketMessageDb(ticketId, newMessage).then((r) => {
+        setTickets((prev) => prev.map((tkt) => (tkt.id === ticketId ? { ...tkt, dataAtualizacao: new Date().toISOString() } : tkt)));
+        return r;
+      }),
       () =>
         setTickets((prev) =>
           prev.map((tkt) =>
@@ -3143,7 +3148,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
     const depois: ResponsibilityTerm = souColab
       ? { ...t, aceiteColaboradorEm: agora }
       : // 22/12 (achado 1): quem assina pela T.I. passa a ser o responsável do documento (como o banco grava)
-        { ...t, aceiteTiEm: agora, aceiteTiPor: currentUserId || undefined, responsavelTIId: currentUserId || t.responsavelTIId, responsavelTINome: currentUser?.nome || t.responsavelTINome };
+        // Reteste 23/12 (A): depois do aceite do colaborador, o responsável aceito não muda (só registra quem assinou)
+        t.aceiteColaboradorEm
+        ? { ...t, aceiteTiEm: agora, aceiteTiPor: currentUserId || undefined, aceiteTiNome: currentUser?.nome }
+        : { ...t, aceiteTiEm: agora, aceiteTiPor: currentUserId || undefined, aceiteTiNome: currentUser?.nome, responsavelTIId: currentUserId || t.responsavelTIId, responsavelTINome: currentUser?.nome || t.responsavelTINome };
     if (depois.aceiteColaboradorEm && depois.aceiteTiEm) {
       depois.statusAssinatura = 'assinado';
       depois.formaAssinatura = 'eletronica';

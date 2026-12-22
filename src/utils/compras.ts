@@ -348,7 +348,7 @@ export function impactoNoOrcamento(
 }
 
 /** O que falta para o pedido andar (texto curto da lista, da ficha e do Precisa de atenção) */
-export function proximoPasso(p: DadosVez & Pick<PedidoCompra, 'gestorNome'>): string {
+export function proximoPasso(p: DadosVez & Pick<PedidoCompra, 'gestorNome'>, eu?: string): string {
   switch (vezDoPedido(p)) {
     case 'solicitante':
       return p.status === 'recusado' ? 'quem pediu responde e reenvia, ou cancela' : 'enviar para cotação';
@@ -357,7 +357,7 @@ export function proximoPasso(p: DadosVez & Pick<PedidoCompra, 'gestorNome'>): st
     case 'compras_cotacao':
       return 'Compras inclui as opções de compra';
     case 'aprovacao':
-      return `aprovação de ${quemAprovaPedido(p)}`;
+      return `aprovação de ${quemAprovaPedido(p, eu)}`;
     case 'compras_compra':
       return 'Compras registra a compra';
     case 'recebimento':
@@ -390,7 +390,7 @@ export function minhaVez(p: PedidoCompra, papel: string, eu?: string): string {
 }
 /** Acompanhamento de cada etapa (texto da ficha): sem SMTP, não se afirma que alguém foi
  *  avisado — diz-se de quem é a vez e que o acompanhamento é pelo pedido. */
-export function quemEhAvisado(p: DadosVez & Pick<PedidoCompra, 'gestorNome' | 'solicitanteNome'>, eu?: string): string {
+export function quemEhAvisado(p: DadosVez & Pick<PedidoCompra, 'gestorNome' | 'solicitanteNome'> & { solicitanteId?: string }, eu?: string): string {
   switch (vezDoPedido(p)) {
     case 'solicitante':
       return p.status === 'recusado' ? 'Devolvido a quem pediu, com o motivo no pedido; acompanhe pelo pedido.' : '';
@@ -399,7 +399,8 @@ export function quemEhAvisado(p: DadosVez & Pick<PedidoCompra, 'gestorNome' | 's
     case 'compras_cotacao':
       return 'Aguardando Compras incluir as opções de compra; acompanhe pelo pedido.';
     case 'aprovacao':
-      return `Aguardando aprovação de ${quemAprovaPedido(p, eu)} — quem pediu não aprova o próprio pedido; acompanhe pelo pedido.`;
+      // Reteste 23/12 (F): a frase do próprio pedido só para quem pediu; os outros leem só de quem é a vez
+      return `Aguardando aprovação de ${quemAprovaPedido(p, eu)}${eu && p.solicitanteId === eu ? ' — você não aprova o próprio pedido' : ''}; acompanhe pelo pedido.`;
     case 'compras_compra':
       return 'Aguardando Compras registrar a compra; acompanhe pelo pedido.';
     case 'recebimento':
@@ -480,3 +481,13 @@ export function setorDeQuemPede(pessoa: { setorId?: string } | undefined | null,
 
 /** Coluna Valor na lista: equipe (T.I./Compras) sempre; o gestor nos pedidos da equipe dele */
 export const veValorNaLista = (p: Pick<PedidoCompra, 'gestorId'>, equipe: boolean, eu?: string) => equipe || (!!eu && p.gestorId === eu);
+
+/** Reteste 23/12 (E): "Gastos e notas fiscais" não é item de menu; Compras e o admin chegam por aqui */
+export const CAMINHO_GASTOS = 'Visão financeira › Gastos e notas fiscais';
+
+/** Reteste 23/12: o texto do recebimento diz o que vai junto, sem prometer NF que não veio */
+export function dadosConferidosRecebimento(temNf: boolean): string {
+  return temNf
+    ? 'com NF, fornecedor, valor, garantia e configuração conferidos'
+    : 'com fornecedor, valor, garantia e configuração conferidos (sem número da NF: entram sem nota; dá para anexar depois na ficha do pedido)';
+}

@@ -118,7 +118,7 @@ export const NotificacoesProvider: React.FC<{ children: React.ReactNode }> = ({ 
   // você", "avalie") — antes o sino só avisava o que chegasse com a pessoa logada
   useEffect(() => {
     const eu = currentUser?.id;
-    if (!eu || foto.chamados.length === 0) return;
+    if (!eu || (foto.chamados.length === 0 && foto.pedidosParaMim.length === 0)) return;
     const chaveVistos = `nexus_notif_vistos_${eu}`;
     const vistos = ((): VistosChamados | null => {
       try {

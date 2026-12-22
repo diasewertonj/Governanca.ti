@@ -81,26 +81,26 @@ export const LoginView: React.FC = () => {
 
   // 21/12: mesmo cartão do login da landing (LoginRapido): logo, textos, campos e botões iguais
   const campo =
-    'mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-500/15 dark:border-slate-600 dark:bg-slate-800 dark:text-white';
+    'mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-500/15';
   const erroVisivel =
     errorMessage || authError || (erroLinkAuth ? `O link do e-mail não é mais válido (${erroLinkAuth}). Peça um novo em "Esqueci minha senha".` : null);
   const confirmando = recuperacao.fase === 'confirmando' || recuperacao.fase === 'enviando';
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-slate-950/55 p-4">
-      <div className="surgir relative w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-7 shadow-2xl shadow-blue-900/20 dark:border-slate-700 dark:bg-slate-900">
+      <div className="surgir relative w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-7 shadow-2xl shadow-blue-900/20">
         <div className="flex items-center justify-between gap-3">
           <LogoNexus className="h-8 w-auto" />
           {settings.logoUrl && <img src={settings.logoUrl} alt="" className="h-8 w-auto max-w-[7rem] object-contain" referrerPolicy="no-referrer" />}
         </div>
-        <h2 className="mt-5 text-xl font-bold text-slate-900 dark:text-white">{LOGIN_TITULO}</h2>
-        <p className="text-sm text-slate-700 dark:text-slate-300">{LOGIN_SUBTITULO}</p>
+        <h2 className="mt-5 text-xl font-bold text-slate-900">{LOGIN_TITULO}</h2>
+        <p className="text-sm text-slate-700">{LOGIN_SUBTITULO}</p>
         <form onSubmit={handleSubmit} className="mt-5 space-y-3">
-          <label htmlFor="login-email" className="block text-sm font-medium text-slate-800 dark:text-slate-200">
+          <label htmlFor="login-email" className="block text-sm font-medium text-slate-800">
             E-mail
             <input id="login-email" name="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" className={campo} />
           </label>
-          <label htmlFor="login-senha" className="block text-sm font-medium text-slate-800 dark:text-slate-200">
+          <label htmlFor="login-senha" className="block text-sm font-medium text-slate-800">
             Senha
             <input
               id="login-senha"
@@ -116,7 +116,7 @@ export const LoginView: React.FC = () => {
           </label>
           {/* 22/12: motivo em destaque (acesso encerrado, sem perfil...) — antes era uma linha clara fácil de perder */}
           {erroVisivel && (
-            <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200">
+            <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-800">
               {erroVisivel}
             </p>
           )}
@@ -131,7 +131,7 @@ export const LoginView: React.FC = () => {
         <BotaoGoogle onClick={() => void handleGoogleLogin()} carregando={googleLoading} className="mt-3" />
         {isSupabaseConnected &&
           (confirmando ? (
-            <div className="mt-3 space-y-2 rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900 dark:border-blue-900 dark:bg-blue-950 dark:text-blue-100">
+            <div className="mt-3 space-y-2 rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
               <p>
                 Enviar o link para definir uma nova senha para <strong className="break-all">{recuperacao.email}</strong>?
               </p>
@@ -148,18 +148,18 @@ export const LoginView: React.FC = () => {
                   type="button"
                   onClick={() => setRecuperacao((r) => cancelarRecuperacao(r))}
                   disabled={recuperacao.fase === 'enviando'}
-                  className="rounded-lg border border-slate-300 px-3 py-1.5 font-semibold text-slate-700 hover:bg-white disabled:opacity-60 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800"
+                  className="rounded-lg border border-slate-300 px-3 py-1.5 font-semibold text-slate-700 hover:bg-white disabled:opacity-60"
                 >
                   Cancelar
                 </button>
               </div>
             </div>
           ) : (
-            <button type="button" onClick={esqueci} className="mt-3 text-sm text-blue-700 hover:underline dark:text-blue-400">
+            <button type="button" onClick={esqueci} className="mt-3 text-sm text-blue-700 hover:underline">
               Esqueci minha senha
             </button>
           ))}
-        {msgRecuperacao && <p className="mt-2 text-sm text-blue-700 dark:text-blue-300">{msgRecuperacao}</p>}
+        {msgRecuperacao && <p className="mt-2 text-sm text-blue-700">{msgRecuperacao}</p>}
         <p className="mt-4 flex justify-between text-sm">
           <a href="/" className="link">
             Conhecer o Nexus

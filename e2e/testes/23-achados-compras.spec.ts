@@ -206,7 +206,7 @@ test('compras: registro já traz fornecedor e preço aprovados; NF anexada depoi
   const fichaDepois = await abrirPedido(c, titulo);
   await expect(fichaDepois.getByText(/aguardando a T\.I\. receber|Comprado/).first()).toBeVisible();
   await fichaDepois.getByRole('button', { name: 'Anexar NF', exact: true }).click();
-  const nf = c.getByRole('dialog', { name: 'Anexar NF' });
+  const nf = c.getByRole('dialog').filter({ has: c.getByRole('heading', { name: 'Anexar NF', exact: true }) });
   await nf.getByLabel('Número da NF').fill(`NF-${marca}`);
   await nf.getByLabel('Arquivo da NF').setInputFiles({ name: 'nf.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF\n') });
   await expect(nf.getByRole('button', { name: 'Trocar' })).toBeVisible();

@@ -176,7 +176,11 @@ export const FormBaixa: React.FC<{ asset: Asset; onClose: () => void }> = ({ ass
                 id={id('destino')}
                 required
                 value={destino}
-                onChange={(e) => setDestino(e.target.value as DestinoBaixa | '')}
+                onChange={(e) => {
+                  // Reteste 23/12 (C): trocar o destino (ex.: Venda → Doação) limpa o erro da escolha anterior
+                  setDestino(e.target.value as DestinoBaixa | '');
+                  setErro('');
+                }}
                 className="campo"
               >
                 <option value="">Selecione...</option>
@@ -223,7 +227,10 @@ export const FormBaixa: React.FC<{ asset: Asset; onClose: () => void }> = ({ ass
             {destino === 'venda' && (
               <div>
                 <label htmlFor={id('valor')} className="rotulo"><IconeDado rotulo="Valor de venda" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Valor de venda *</label>
-                <CampoMoeda id={id('valor')} valor={valorVenda} onMudar={setValorVenda} />
+                <CampoMoeda id={id('valor')} valor={valorVenda} onMudar={(v) => {
+                  setValorVenda(v);
+                  setErro('');
+                }} />
                 <p className="ajuda">Maior que zero. Sem pagamento, use "Doação".</p>
               </div>
             )}

@@ -12,7 +12,7 @@ interface Props {
 // ATENÇÃO: texto-base técnico. Deve ser revisado pelo jurídico / encarregado (DPO)
 // antes de ser considerado a política oficial da empresa.
 export const PoliticaPrivacidadeModal: React.FC<Props> = ({ settings, onClose }) => (
-  <Janela tamanho="m" icone={<ShieldCheck className="ico" />} titulo="Aviso de privacidade · Nexus IT & HR" idTitulo="politica-titulo" onFechar={onClose}>
+  <Janela tamanho="m" icone={<ShieldCheck className="ico" />} titulo="Aviso de privacidade · Nexus" idTitulo="politica-titulo" onFechar={onClose}>
       <div className="space-y-4 text-slate-700 leading-relaxed">
         <p>
           <strong>Controlador:</strong> {settings.razaoSocial} (CNPJ {settings.cnpj}). Contato para assuntos de dados pessoais:{' '}

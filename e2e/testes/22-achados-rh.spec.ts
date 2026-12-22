@@ -53,7 +53,7 @@ test('admissão: RH edita o pedido enviado (com motivo na conversa) e depois can
   // Cancelar com motivo (nenhum passo feito pela T.I.)
   await ficha.getByRole('button', { name: 'Cancelar admissão' }).click();
   const cancelar = rh.page.getByRole('dialog', { name: /^Cancelar admissão/ });
-  await cancelar.getByLabel('Motivo *').selectOption({ index: 1 });
+  await cancelar.getByLabel('Motivo *', { exact: true }).selectOption({ index: 1 });
   await cancelar.getByLabel('Descreva o motivo *').fill('Candidata desistiu da vaga (E2E)');
   await cancelar.getByRole('button', { name: 'Cancelar processo' }).click();
   await expect(cancelar).toBeHidden({ timeout: 15_000 });

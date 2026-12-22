@@ -42,6 +42,7 @@ import { FormItemProcesso } from './FormItemProcesso.tsx';
 import { usePassoProcesso, type ResultadoLogin } from './usePassoProcesso.ts';
 import { EscolhaEquipamento } from './EscolhaEquipamento.tsx';
 import { ativosParaPeca, ehKit, pecasDoPasso } from '../../utils/perifericos.ts';
+import { comSetorDeQuemRecebe, setorDeQuemRecebe } from '../../utils/novoAtivoProcesso.ts';
 
 const ROTULO_TIPO_ACESSORIO: Record<TipoAcessorio, string> = {
   monitor: 'Monitor',
@@ -915,9 +916,12 @@ export const PassoProcesso: React.FC<Props> = ({ item, itensProcesso = [], ticke
             // Tipo do passo já escolhido (o nome segue tipo + marca + modelo); sem tipo conhecido, só o nome
             // (kit inteiro ainda vazio: abre no modo kit, que define o próprio tipo)
             const kitInteiro = pecas.length > 1 && !ativoIds.some(Boolean);
-            return !kitInteiro && peca.tipoCadastro && peca.categoria
-              ? { categoria: peca.categoria, customFields: { tipoEquipamento: peca.tipoCadastro } }
-              : { nome, categoria: categoriaDoNome(nome) };
+            const base: Partial<Asset> =
+              !kitInteiro && peca.tipoCadastro && peca.categoria
+                ? { categoria: peca.categoria, customFields: { tipoEquipamento: peca.tipoCadastro } }
+                : { nome, categoria: categoriaDoNome(nome) };
+            // 23/12 (reteste D): nasce no setor de quem recebe, não no padrão "T.I."
+            return comSetorDeQuemRecebe(base, setorDeQuemRecebe(colab, ob));
           })()}
           entregaNoPasso={colab?.nome || ob?.nomeColaborador}
           loteInicial={ehKit(item.titulo) && !ativoIds.some(Boolean) ? 'kit' : undefined}

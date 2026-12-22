@@ -37,6 +37,8 @@ import {
   nomeDaOpcao,
   sugestaoDaCompra,
   cotacaoConcluidaEm,
+  CAMINHO_GASTOS,
+  dadosConferidosRecebimento,
 } from '../../utils/compras.ts';
 import { padraoValido, proximasTagsDoTipo, tagsPeloPadrao } from '../../utils/patrimonio.ts';
 import {
@@ -162,7 +164,7 @@ export const FichaPedido: React.FC<{ pedidoId: string; onClose: () => void }> = 
   const podeCancelar = isTI ? ['rascunho', 'em_cotacao', 'aguardando', 'aprovado', 'recusado'].includes(p.status) : souSolicitante && ['rascunho', 'em_cotacao', 'aguardando', 'recusado'].includes(p.status);
   const valor = p.semValores ? undefined : valorDoPedido(p);
   const vez = minhaVez(p, currentRole, eu);
-  const passo = proximoPasso(p);
+  const passo = proximoPasso(p, eu);
   const semOpcoes = p.cotacoes.length === 0;
   const algumaEscolhida = p.cotacoes.some((c) => c.vencedora) || p.valorFinal != null;
   const fecharCotacao = () => {
@@ -833,9 +835,9 @@ const FormCompra: React.FC<{ pedido: PedidoCompra; onClose: () => void }> = ({ p
     const ok = await confirmar({
       titulo: `Registrar a compra de ${p.codigo}?`,
       // Achado 22/12: sem "não dá para desfazer… pode ser cancelado" (texto contraditório)
-      mensagem: `Gera o gasto de ${brl(total)} em Gastos e notas fiscais (vence em ${formatDate(vencimento)}) e o pedido passa para Comprado, com os valores fixos.${
+      mensagem: `Gera o gasto de ${brl(total)} em ${CAMINHO_GASTOS} (vence em ${formatDate(vencimento)}) e o pedido passa para Comprado, com os valores fixos.${
         nfArquivo || numeroNf.trim() ? '' : ' A NF pode ser anexada depois, na ficha do pedido.'
-      } Para corrigir um valor depois, cancele o gasto em Gastos e notas fiscais.`,
+      } Para corrigir um valor depois, cancele o gasto em ${CAMINHO_GASTOS}.`,
       confirmar: 'Registrar compra',
     });
     if (!ok) return;
@@ -930,7 +932,7 @@ const FormCompra: React.FC<{ pedido: PedidoCompra; onClose: () => void }> = ({ p
                 <input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" className="sr-only" onChange={(e) => anexarNf(e.target.files?.[0])} />
               </label>
             )}
-            <p className="ajuda">Vai junto com o gasto em Gastos e notas fiscais.</p>
+            <p className="ajuda">Vai junto com o gasto em {CAMINHO_GASTOS}.</p>
           </div>
           <div className="sm:col-span-2">
             <label htmlFor="compra-chave" className="rotulo">Chave de acesso da NF-e (44 dígitos)</label>
@@ -1048,7 +1050,7 @@ const FormNf: React.FC<{ pedido: PedidoCompra; onClose: (sucesso?: string) => vo
     const r = await corrigirNf(p.id, { numeroNf: numero || undefined, nfChave: chave || undefined, nfArquivo });
     setSalvando(false);
     if (r) setErro(r);
-    else onClose(`NF de ${p.codigo} ${p.nfArquivo || p.numeroNf || p.nfChave ? 'corrigida' : 'anexada'}: vale também para o gasto em Gastos e notas fiscais.`);
+    else onClose(`NF de ${p.codigo} ${p.nfArquivo || p.numeroNf || p.nfChave ? 'corrigida' : 'anexada'}: vale também para o gasto em ${CAMINHO_GASTOS}.`);
   };
   return (
     <Janela
@@ -1321,7 +1323,7 @@ const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: (sucesso?: stri
   const efeitos = [
     ...(unidadesEntrega
       ? [
-          `Cria ${plural(unidadesEntrega, 'equipamento')}: ${linhasEntrega.filter((l) => !l.colaboradorId).length} em "${localizacao}" e ${linhasEntrega.filter((l) => l.colaboradorId).length} já ${linhasEntrega.filter((l) => l.colaboradorId).length === 1 ? 'entregue' : 'entregues'} ao colaborador escolhido, com NF, fornecedor, valor, garantia e configuração conferidos`,
+          `Cria ${plural(unidadesEntrega, 'equipamento')}: ${linhasEntrega.filter((l) => !l.colaboradorId).length} em "${localizacao}" e ${linhasEntrega.filter((l) => l.colaboradorId).length} já ${linhasEntrega.filter((l) => l.colaboradorId).length === 1 ? 'entregue' : 'entregues'} ao colaborador escolhido, ${dadosConferidosRecebimento(!!(numeroNf.trim() || nfChave.replace(/\D/g, '')))}`,
         ]
       : []),
     completo ? 'O pedido passa a Recebido.' : 'Recebimento parcial: o pedido continua Comprado, esperando o restante.',
@@ -1384,7 +1386,7 @@ const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: (sucesso?: stri
     if (garantiaAntes) return setErro(`A garantia de "${garantiaAntes.item.descricao}" termina antes da data da compra.`);
     const ok = await confirmar({
       titulo: `Registrar o recebimento de ${p.codigo}?`,
-      mensagem: `${efeitos.join('\n')}${divergentes.length ? `\n\n${plural(divergentes.length, 'equipamento')} com nome diferente da marca e do modelo.` : ''}${unidadesEntrega && !numeroNf.trim() ? '\n\nSem número da NF: os equipamentos entram sem nota.' : ''}\n\nDepois de registrado, correções se fazem no cadastro do equipamento, no estoque ou na licença.`,
+      mensagem: `${efeitos.join('\n')}${divergentes.length ? `\n\n${plural(divergentes.length, 'equipamento')} com nome diferente da marca e do modelo.` : ''}\n\nDepois de registrado, correções se fazem no cadastro do equipamento, no estoque ou na licença.`,
       confirmar: 'Registrar recebimento',
     });
     if (!ok) return;
@@ -1669,12 +1671,12 @@ const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: (sucesso?: stri
                         <p className="texto-aux font-semibold">Unidade {idxUnidade + 1} de {d.linhas.length}</p>
                         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-[8rem_10rem_8rem_9rem_minmax(0,1fr)] lg:items-end">
                           <div>
-                            <label htmlFor={`rec-tag-${l.chave}`} className="texto-aux">Patrimônio</label>
+                            <label htmlFor={`rec-tag-${l.chave}`} className="texto-aux">Patrimônio<span aria-hidden="true"> *</span></label>
                             <input id={`rec-tag-${l.chave}`} value={l.tag} aria-invalid={faltando(l, 'tag')} onChange={(e) => mudarLinha(l.chave, 'tag', e.target.value)} className={`${classeCampo(faltando(l, 'tag'))} font-mono`} />
                           </div>
                           <div>
                             <label htmlFor={`rec-serie-${l.chave}`} className="texto-aux">
-                              {obrigatoria ? 'Número de série' : 'Número de série (opcional)'}
+                              {obrigatoria ? (<>Número de série<span aria-hidden="true"> *</span></>) : 'Número de série (opcional)'}
                             </label>
                             <input id={`rec-serie-${l.chave}`} value={l.serial} aria-invalid={faltando(l, 'serial')} onChange={(e) => mudarLinha(l.chave, 'serial', e.target.value)} className={`${classeCampo(faltando(l, 'serial'))} font-mono`} />
                           </div>

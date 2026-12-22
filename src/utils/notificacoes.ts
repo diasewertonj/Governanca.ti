@@ -97,8 +97,12 @@ export type VistosChamados = Record<string, { m?: string; s?: string }>;
 
 const SETE_DIAS_MS = 7 * 86400000;
 
-export function vistosDe(foto: Pick<Foto, 'chamados'>): VistosChamados {
-  return Object.fromEntries(foto.chamados.map((c) => [c.id, { m: c.ultimaMsg?.id, s: c.status }]));
+export function vistosDe(foto: Pick<Foto, 'chamados'> & Partial<Pick<Foto, 'pedidosParaMim'>>): VistosChamados {
+  return Object.fromEntries([
+    ...foto.chamados.map((c) => [c.id, { m: c.ultimaMsg?.id, s: c.status }]),
+    // Reteste 23/12 (B): pedidos de compra esperando por mim (ex.: gestor aprova)
+    ...(foto.pedidosParaMim ?? []).map((p) => [`pedido:${p.id}`, { s: p.status }]),
+  ]);
 }
 
 /**
@@ -108,12 +112,24 @@ export function vistosDe(foto: Pick<Foto, 'chamados'>): VistosChamados {
  */
 export function pendenciasDesdeVisita(
   vistos: VistosChamados | null,
-  agora: Pick<Foto, 'chamados'>,
+  agora: Pick<Foto, 'chamados'> & Partial<Pick<Foto, 'pedidosParaMim'>>,
   eu: { id?: string; papel: UserRole },
   quando: string
 ): Notificacao[] {
   if (!eu.id) return [];
   const out: Notificacao[] = [];
+  // Reteste 23/12 (B): pedido de compra que espera por mim (gestor com aprovação pendente
+  // ficava com o sino vazio se não estivesse logado na hora). Mesmo id do aviso ao vivo.
+  for (const p of agora.pedidosParaMim ?? []) {
+    if (vistos?.[`pedido:${p.id}`]?.s === p.status) continue;
+    out.push({
+      id: `pedido:${p.id}:${p.status}`,
+      titulo: `Pedido ${p.codigo || ''} esperando por você`.replace(/\s+/g, ' '),
+      texto: p.titulo,
+      criadaEm: quando,
+      acao: { tipo: 'vista', vista: 'pedidos_compra' },
+    });
+  }
   const agoraMs = new Date(quando).getTime();
   for (const c of agora.chamados) {
     const meu = c.solicitanteId === eu.id;

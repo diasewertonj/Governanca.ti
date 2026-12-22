@@ -133,8 +133,8 @@ test('pedido de compra: ficha aberta atualiza sozinha, Compras vê quem aprovou,
   expect(tag, 'monitor não leva a série dos notebooks').not.toMatch(/NB/);
   expect(tag).toMatch(/MON/);
   await expect(rec.getByLabel('Sistema operacional'), 'monitor não tem sistema operacional').toHaveCount(0);
-  await rec.getByLabel('Marca', { exact: true }).last().fill('Dell');
-  await rec.getByLabel('Modelo', { exact: true }).last().fill('P2422H');
+  await rec.getByLabel(/^Marca/).last().fill('Dell');
+  await rec.getByLabel(/^Modelo/).last().fill('P2422H');
   await expect(rec.getByLabel('Nome', { exact: true }).last()).toHaveValue('Monitor Dell P2422H');
   await expect(rec.getByText(/com nome diferente da marca e do modelo/)).toHaveCount(0);
   await ti.ctx.close();

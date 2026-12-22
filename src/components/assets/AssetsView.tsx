@@ -305,7 +305,7 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares'; abaInicial?
             <>
               <Busca id="inventario-busca" valor={searchTerm} onMudar={setSearchTerm} placeholder="Buscar patrimônio, modelo, série, Service Tag, IMEI ou NF..." />
               <select value={vinculoFilter} onChange={(e) => setVinculoFilter(e.target.value as typeof vinculoFilter)} aria-label="Filtrar por com quem fica" className="campo campo-sm">
-                <option value="todos">Com pessoa e uso geral</option>
+                <option value="todos">Todos: pessoa, estoque e uso geral</option>
                 <option value="pessoa">Só com pessoa / estoque</option>
                 <option value="uso_geral">Só uso geral (local)</option>
               </select>
