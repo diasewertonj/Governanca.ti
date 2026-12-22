@@ -346,7 +346,9 @@ export const EmpresasDaConta: React.FC = () => {
           Crie a primeira empresa atendida pela conta.
         </Vazio>
       ) : (
-        <div className="cartao-tabela">
+        // 21/12: em 1280×720 a coluna Ações saía da caixa (overflow: clip) e Desativar não era clicável:
+        // as ações quebram linha e, se ainda faltar espaço, a própria caixa rola na horizontal
+        <div className="cartao-tabela overflow-x-auto">
           <table className="tabela tabela-cartoes">
             <thead>
               <tr>
@@ -396,7 +398,7 @@ export const EmpresasDaConta: React.FC = () => {
                     <span className={`selo ${e.ativa ? 'selo-ok' : 'selo-neutro'}`}>{e.ativa ? 'Ativa' : 'Desativada'}</span>
                     {e.atual && <span className="selo selo-info ml-1">Em uso agora</span>}
                   </td>
-                  <td data-label="Ações" className="num whitespace-nowrap" onClick={(ev) => ev.stopPropagation()}>
+                  <td data-label="Ações" className="num" onClick={(ev) => ev.stopPropagation()}>
                     <span className="inline-flex flex-wrap justify-end gap-1">
                       {e.ativa && !e.atual && e.tenhoAcesso && (
                         <button type="button" onClick={() => entrar(e)} disabled={!!ocupado} className="btn btn-sm btn-secundario">
