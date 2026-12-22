@@ -42,6 +42,7 @@ import { useCompras } from '../../context/ComprasContext.tsx';
 import { useAgendaInicio } from '../dashboard/agendaInicio.ts';
 import { esperaPorMim } from '../../utils/compras.ts';
 import { useQtdAlertasConta } from '../../hooks/useMonitoramento.ts';
+import { useTemMaterial } from '../../hooks/useTemMaterial.ts';
 import { ROTULO_ESCOPO_MONITOR } from '../../utils/monitoramento.ts';
 import { contarChamadosDeSuporteEmAberto } from '../../utils/atendimento.ts';
 
@@ -92,6 +93,9 @@ interface SidebarProps {
  */
 export const Sidebar: React.FC<SidebarProps> = ({ currentView, onNavigate, recolhido = false, onAlternarRecolhido, aberto, onFechar }) => {
   const { currentRole, tickets, currentUser, lembretes, terms, processoItens, souAdminDaConta, souPlataforma } = useApp();
+  // Enquanto consulta, o grupo Conhecimento (fora da T.I.) não aparece: só surge se houver material
+  const temMaterialConsulta = useTemMaterial();
+  const temMaterial = temMaterialConsulta === null ? false : temMaterialConsulta;
   const { podePedirCompra, ehGestor, pedidos } = useCompras();
   // Seção 13: pedidos que esperam uma ação desta pessoa (cotar, aprovar, comprar, receber)
   const pedidosParaMim = useMemo(() => pedidos.filter((p) => esperaPorMim(p, currentRole, currentUser?.id)), [pedidos, currentRole, currentUser?.id]);
@@ -206,7 +210,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentView, onNavigate, recol
 
         <div className={`flex-1 ${estreito ? 'px-2 py-3' : 'p-3'}`}>
           <nav className={estreito ? 'space-y-2' : 'space-y-2.5'}>
-            {menuDoPapel(currentRole, { pedeCompra: podePedirCompra, gestor: ehGestor, adminConta: souAdminDaConta, plataforma: souPlataforma }).map((grupo, gi) => {
+            {menuDoPapel(currentRole, { pedeCompra: podePedirCompra, gestor: ehGestor, adminConta: souAdminDaConta, plataforma: souPlataforma, temMaterial: temMaterial ?? undefined }).map((grupo, gi) => {
               // Grupos recolhíveis: o do item atual fica sempre aberto (sem soma de contadores no grupo fechado)
               const temAtual = grupo.itens.some((it) => it.vista === itemDoMenu(currentView));
               const fechado = !estreito && !!grupo.titulo && !temAtual && !abertos.includes(grupo.titulo);

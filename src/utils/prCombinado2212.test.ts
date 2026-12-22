@@ -10,6 +10,7 @@ import { descreverEvento, motivosAnteriores } from './atendimento.ts';
 import { descricaoVezPedido, proximoPasso } from './compras.ts';
 import { iconeDoAtivo, iconeDoEquipamento } from '../components/ui/iconeEquipamento.ts';
 import { iconeDoAtivo as iconeDoAtivoAntigo } from '../components/comum/ItemPatrimonio.tsx';
+import { menuDoPapel } from './navegacao.ts';
 
 const off = { redirecionarEmail: true, redirecionarEmailParaId: 'gustavo', transferirDrive: true, transferirDriveParaId: 'gustavo' };
 const passo = (p: Partial<ProcessoItem>): ProcessoItem =>
@@ -97,5 +98,30 @@ describe('ícone do equipamento: fonte única', () => {
   });
   it('o atalho antigo (ItemPatrimonio) usa a mesma função', () => {
     expect(iconeDoAtivoAntigo).toBe(iconeDoAtivo);
+  });
+});
+
+describe('menu: Conhecimento por último fora da T.I. (pedido do dono, 22/12)', () => {
+  const titulos = (...a: Parameters<typeof menuDoPapel>) => menuDoPapel(...a).map((g) => g.titulo ?? '');
+  it.each([
+    ['colaborador', {}],
+    ['colaborador', { adminConta: true, gestor: true }],
+    ['compras', {}],
+    ['rh', {}],
+    ['rh', { adminConta: true }],
+  ] as const)('%s %o: Conhecimento é o último grupo', (papel, opcoes) => {
+    const t = titulos(papel, opcoes);
+    expect(t.at(-1)).toBe('Conhecimento');
+    expect(t.filter((x) => x === 'Conhecimento')).toHaveLength(1);
+    expect(t.indexOf('Minha área')).toBeLessThan(t.indexOf('Conhecimento'));
+  });
+  it('colaborador dono da conta: Minha área, Inventário contábil e por fim Conhecimento', () => {
+    expect(titulos('colaborador', { adminConta: true })).toEqual(['Minha área', 'Inventário', 'Conhecimento']);
+  });
+  it('T.I./admin não muda: Conhecimento logo depois de Atendimento', () => {
+    for (const papel of ['ti_admin', 'ti_suporte'] as const) {
+      const t = titulos(papel);
+      expect(t.indexOf('Conhecimento')).toBe(t.indexOf('Atendimento') + 1);
+    }
   });
 });

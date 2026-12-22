@@ -47,6 +47,7 @@ interface Consulta extends PromiseLike<Resposta<Linha[]>> {
   in(coluna: string, valores: unknown[]): Consulta;
   is(coluna: string, valor: null): Consulta;
   order(coluna: string, opcoes: { ascending: boolean }): Consulta;
+  limit(n: number): Consulta;
   single(): Promise<Resposta<Linha>>;
   select(colunas?: string): Consulta;
 }
@@ -90,6 +91,20 @@ const paraResumo = (l: Linha, audiencia?: unknown): MaterialResumo => ({
 async function audiencias(db: ReturnType<typeof cliente>): Promise<Map<string, unknown>> {
   const r = await (db.from('materiais_apoio').select('id,audiencia') as unknown as PromiseLike<Resposta<Linha[]>>);
   return new Map((r.data ?? []).map((l) => [String(l.id), l.audiencia]));
+}
+
+/** Avisa o app (menu) que materiais foram criados, publicados ou excluídos */
+export const EVENTO_MATERIAIS = 'nexus:materiais';
+const avisarMateriais = () => window.dispatchEvent(new Event(EVENTO_MATERIAIS));
+
+/**
+ * 22/12: há ao menos 1 material que este login vê? Fora da T.I. a RLS só
+ * devolve o publicado para a empresa e o de autoria da pessoa. Busca 1 id.
+ */
+export async function temMaterialVisivel(): Promise<boolean> {
+  const db = cliente();
+  const linhas = semErro(await (db.from('materiais_apoio').select('id').is('arquivado_em', null).limit(1) as unknown as PromiseLike<Resposta<Linha[]>>));
+  return (linhas ?? []).length > 0;
 }
 
 /** Lista os materiais que o banco deixa este login ver (sem arquivados) */
@@ -178,6 +193,7 @@ export async function salvarMaterial(m: NovoMaterial): Promise<string> {
       ) as unknown as PromiseLike<Resposta<Linha[]>>)
     );
   }
+  avisarMateriais();
   return id;
 }
 
@@ -189,6 +205,7 @@ export async function salvarMaterial(m: NovoMaterial): Promise<string> {
 export async function excluirMaterial(id: string): Promise<void> {
   const db = cliente();
   const imagens = semErro(await db.rpc('excluir_material', { p_material: id })) as string[] | null;
+  avisarMateriais();
   if (imagens && imagens.length > 0) await db.storage.from(BUCKET).remove(imagens);
 }
 

@@ -62,10 +62,31 @@ test.describe('Menu de cada perfil', () => {
     await expect(titulo('Pessoas')).toHaveAttribute('aria-expanded', 'false');
   });
 
-  test('grupos: no login só o da tela atual vem aberto', async ({ page }) => {
+  test('grupos: no login só o da tela atual vem aberto; Conhecimento só com material e por último (22/12)', async ({ page }) => {
+    const conhecimento = menu(page).getByRole('button', { name: 'Conhecimento', exact: true });
+    const colab = await clienteDe('colaborador');
+    const { data: visiveis } = await colab.from('materiais_apoio').select('id').is('arquivado_em', null).limit(1);
     await entrar(page, 'colaborador');
     await expect(menu(page).getByRole('button', { name: 'Minha área', exact: true })).toHaveAttribute('aria-expanded', 'true');
-    await expect(menu(page).getByRole('button', { name: 'Conhecimento', exact: true })).toHaveAttribute('aria-expanded', 'false');
+    // Sem material que o colaborador veja, o grupo nem aparece
+    if ((visiveis ?? []).length === 0) await expect(conhecimento).toHaveCount(0);
+
+    // A T.I. publica um material para a empresa: o grupo surge, fechado e como o último do menu
+    const sup = await clienteDe('suporte');
+    const { data: eu } = await sup.auth.getUser();
+    const id = `mat-e2e-menu-${Date.now()}`;
+    const { error } = await sup.from('materiais_apoio').insert({
+      id, empresa_id: 'emp-0001', titulo: 'Material do menu (E2E)', categoria: 'Procedimentos', autor_id: eu.user!.id, publicado: true, audiencia: 'empresa',
+      conteudo: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Passo único (E2E)' }] }] },
+    } as never);
+    expect(error, 'suporte publica o material').toBeNull();
+    try {
+      await page.reload();
+      await expect(conhecimento).toHaveAttribute('aria-expanded', 'false', { timeout: 15_000 });
+      await expect(menu(page).locator('nav button[aria-expanded]').last()).toHaveAccessibleName('Conhecimento');
+    } finally {
+      await sup.rpc('excluir_material', { p_material: id } as never);
+    }
   });
 
   test('dono da plataforma: só o painel da plataforma, sem dados dos clientes', async ({ page }) => {

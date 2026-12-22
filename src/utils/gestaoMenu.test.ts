@@ -124,6 +124,26 @@ describe('Lote 2 · Material de apoio no menu de todos os papéis', () => {
       expect(grupo?.itens.map((i) => i.vista)).toEqual(['materiais']);
     }
   });
+  // 22/12 (pedido do dono): fora da T.I., Conhecimento só com material visível, e por último
+  it('colaborador, RH e Compras COM material visível: Conhecimento aparece como último grupo', () => {
+    for (const papel of ['colaborador', 'rh', 'compras'] as const) {
+      const grupos = menuDoPapel(papel, { temMaterial: true });
+      expect(grupos.at(-1)?.titulo).toBe('Conhecimento');
+      expect(vistasDoPapel(papel, { temMaterial: true })).toContain('materiais');
+    }
+  });
+  it('colaborador, RH e Compras SEM material visível: o grupo e a tela somem', () => {
+    for (const papel of ['colaborador', 'rh', 'compras'] as const) {
+      expect(menuDoPapel(papel, { temMaterial: false, adminConta: true }).map((g) => g.titulo)).not.toContain('Conhecimento');
+      expect(vistasDoPapel(papel, { temMaterial: false })).not.toContain('materiais');
+    }
+  });
+  it('T.I./admin veem Conhecimento sempre (são quem cria), mesmo sem material', () => {
+    for (const papel of ['ti_admin', 'ti_suporte'] as const) {
+      expect(menuDoPapel(papel, { temMaterial: false }).map((g) => g.titulo)).toContain('Conhecimento');
+      expect(vistasDoPapel(papel, { temMaterial: false })).toContain('materiais');
+    }
+  });
 });
 
 describe('Lote 3 (item 2) · Relatórios como hub que aponta para a fonte', () => {

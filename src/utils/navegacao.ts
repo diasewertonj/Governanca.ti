@@ -144,6 +144,11 @@ export interface OpcoesMenu {
   adminConta?: boolean;
   /** 13.4: dono da plataforma vê o item Plataforma (contas, planos e contatos do site) */
   plataforma?: boolean;
+  /**
+   * 22/12 (pedido do dono): fora da T.I., o grupo Conhecimento só aparece com material
+   * que a pessoa vê. false = confirmado que não há; undefined = não se sabe (mostra).
+   */
+  temMaterial?: boolean;
 }
 
 /** 13.4: o painel da plataforma fica no fim do menu, em grupo próprio */
@@ -164,6 +169,13 @@ const INVENTARIO_CONTABIL: GrupoMenu = {
   itens: [item('patrimonio-contabil', 'contabil')],
 };
 
+/** Material de apoio (passo a passo e documentação) */
+const CONHECIMENTO: GrupoMenu = { titulo: 'Conhecimento', itens: [item('materiais', 'materiais')] };
+
+/** Perfis fora da T.I.: Conhecimento por último e só com material visível (a T.I. cria, vê sempre) */
+export const conhecimentoSoComMaterial = (papel: UserRole): boolean => papel === 'colaborador' || papel === 'compras' || papel === 'rh';
+const conhecimentoNoFim = (opcoes: OpcoesMenu): GrupoMenu[] => (opcoes.temMaterial === false ? [] : [CONHECIMENTO]);
+
 function menuDoPerfil(papel: UserRole, opcoes: OpcoesMenu): GrupoMenu[] {
   // Fase 11: o gestor (colaborador com equipe) pede compra pela Minha área
   if (papel === 'colaborador') {
@@ -171,7 +183,8 @@ function menuDoPerfil(papel: UserRole, opcoes: OpcoesMenu): GrupoMenu[] {
     if (opcoes.pedeCompra !== false) itens.push(item('pedidos_compra', 'compras', 'pedidos'));
     if (opcoes.gestor) itens.push(item('custos_area', 'orcamento'));
     // Lote 2: material publicado alcança o colaborador conforme a audiência
-    return [{ ...MINHA_AREA, itens }, { titulo: 'Conhecimento', itens: [item('materiais', 'materiais')] }, ...(opcoes.adminConta ? [INVENTARIO_CONTABIL] : [])];
+    // 22/12 (pedido do dono): fora da T.I., Conhecimento fica por último, e só com material
+    return [{ ...MINHA_AREA, itens }, ...(opcoes.adminConta ? [INVENTARIO_CONTABIL] : []), ...conhecimentoNoFim(opcoes)];
   }
 
   // Seção 13 + 17 (decisão 1): Compras paga todas as faturas, confirma recebimentos,
@@ -183,8 +196,8 @@ function menuDoPerfil(papel: UserRole, opcoes: OpcoesMenu): GrupoMenu[] {
       INVENTARIO_CONTABIL,
       // Custos da T.I. em 2 itens (a tela filtra por papel: Compras vê planejamento e gastos)
       { titulo: 'Custos da T.I.', itens: [item('visao-financeira', 'visao_financeira'), item('relatorios', 'relatorios')] },
-      { titulo: 'Conhecimento', itens: [item('materiais', 'materiais')] },
       MINHA_AREA,
+      ...conhecimentoNoFim(opcoes),
     ];
   }
 
@@ -196,9 +209,9 @@ function menuDoPerfil(papel: UserRole, opcoes: OpcoesMenu): GrupoMenu[] {
         titulo: 'Pessoas',
         itens: [item('rh_processes', 'admissoes', 'processos'), item('collaborators', 'colaboradores'), item('pedidos_compra', 'compras', 'pedidos')],
       },
-      { titulo: 'Conhecimento', itens: [item('materiais', 'materiais')] },
       ...(opcoes.adminConta ? [INVENTARIO_CONTABIL] : []),
       MINHA_AREA,
+      ...conhecimentoNoFim(opcoes),
     ];
   }
 
@@ -216,7 +229,7 @@ function menuDoPerfil(papel: UserRole, opcoes: OpcoesMenu): GrupoMenu[] {
       ],
     },
     // Material de apoio: passo a passo e documentação (autor e T.I. editam)
-    { titulo: 'Conhecimento', itens: [item('materiais', 'materiais')] },
+    CONHECIMENTO,
     { titulo: 'Pessoas', itens: [item('collaborators', 'colaboradores'), item('rh_processes', 'admissoes', 'processos')] },
     // Seção 6: inventário separado de fornecedores/contratos; Financeiro centraliza as despesas
     // 09/12: o Inventário físico saiu; o dono da conta também cuida do Imobilizado e vê o relatório contábil
