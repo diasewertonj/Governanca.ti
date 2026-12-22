@@ -120,12 +120,15 @@ export function pendenciasDesdeVisita(
   const out: Notificacao[] = [];
   // Reteste 23/12 (B): pedido de compra que espera por mim (gestor com aprovação pendente
   // ficava com o sino vazio se não estivesse logado na hora). Mesmo id do aviso ao vivo.
+  // Só a aprovação (o gestor não acompanha a fila de Compras); o texto não repete o título do
+  // pedido, para o aviso de canto não se confundir com a linha da lista
   for (const p of agora.pedidosParaMim ?? []) {
+    if (p.status !== 'aguardando') continue;
     if (vistos?.[`pedido:${p.id}`]?.s === p.status) continue;
     out.push({
       id: `pedido:${p.id}:${p.status}`,
-      titulo: `Pedido ${p.codigo || ''} esperando por você`.replace(/\s+/g, ' '),
-      texto: p.titulo,
+      titulo: `Pedido ${p.codigo || ''} esperando sua aprovação`.replace(/\s+/g, ' '),
+      texto: 'Abra Pedidos de compra para aprovar, devolver ou recusar.',
       criadaEm: quando,
       acao: { tipo: 'vista', vista: 'pedidos_compra' },
     });

@@ -6,10 +6,18 @@ import { pendenciasDesdeVisita, vistosDe } from './notificacoes.ts';
 
 describe('reteste 23/12 · compras', () => {
   it('B: sino do gestor avisa o pedido esperando por ele, uma vez por situação', () => {
-    const agora = { chamados: [], pedidosParaMim: [{ id: 'p1', codigo: 'PC-1', titulo: 'Notebook', status: 'em_cotacao' }] };
+    const agora = {
+      chamados: [],
+      pedidosParaMim: [
+        { id: 'p1', codigo: 'PC-1', titulo: 'Notebook', status: 'aguardando' },
+        { id: 'p2', codigo: 'PC-2', titulo: 'Mouse', status: 'em_cotacao' },
+      ],
+    };
     const eu = { id: 'g1', papel: 'colaborador' as const };
     const primeira = pendenciasDesdeVisita(null, agora, eu, '2026-12-23T10:00:00Z');
-    expect(primeira.map((n) => n.titulo)).toEqual(['Pedido PC-1 esperando por você']);
+    // só a aprovação; o texto não repete o título do pedido (não se confunde com a linha da lista)
+    expect(primeira.map((n) => n.titulo)).toEqual(['Pedido PC-1 esperando sua aprovação']);
+    expect(primeira[0].texto).not.toContain('Notebook');
     expect(pendenciasDesdeVisita(vistosDe(agora), agora, eu, '2026-12-23T10:05:00Z')).toEqual([]);
   });
   it('recebimento sem NF não promete "com NF" (confirmação não se contradiz)', () => {

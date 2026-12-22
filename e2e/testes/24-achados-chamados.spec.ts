@@ -152,7 +152,7 @@ test.describe.serial('achados 22/12: chamado do começo ao cancelamento, como us
     }, 'a resposta de quem abriu retoma o atendimento (e o prazo)').toEqual(['em_andamento', null]);
     await expect(ficha.getByText('A T.I. aguarda a sua resposta.')).toHaveCount(0);
     // Reteste 23/12 (H): o histórico registra a volta de "Aguardando" sem recarregar a página
-    await expect(historico.getByText(/Status: Aguardando[^→]*→ Em andamento/).first()).toBeVisible({ timeout: 15_000 });
+    await expect(historico.getByText(/Status: Aguardando[^→]*→ Em atendimento/).first()).toBeVisible({ timeout: 15_000 });
     await colab.ctx.close();
   });
 
