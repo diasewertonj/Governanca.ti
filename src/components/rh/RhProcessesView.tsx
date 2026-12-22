@@ -52,6 +52,7 @@ export const RhProcessesView: React.FC = () => {
     currentRole,
     createTicket,
     setSelectedTicketIdForDetail,
+    abrirProcesso,
     setSelectedAssetIdFor360,
   } = useApp();
   // Perfis de T.I. só a própria T.I. sugere (o RH escolhe entre colaborador e RH)
@@ -184,9 +185,9 @@ export const RhProcessesView: React.FC = () => {
       ? `o último dia (${formatDate(dataDesligamento)}) não pode ser antes da admissão (${formatDate(selectedColaborador!.dataAdmissao)})`
       : '',
     desligamentoJaAberto ? `já existe o desligamento ${desligamentoJaAberto.codigo} em andamento para esta pessoa` : '',
-    selectedColaborador && !tipoDesligamento ? 'escolher o tipo de desligamento' : '',
     selectedColaborador && redirecionarEmail && !destinatarioEmailId ? 'escolher quem recebe os e-mails (ou desmarcar o redirecionamento)' : '',
     selectedColaborador && transferirDrive && !destinatarioDriveId ? 'escolher quem recebe os arquivos do Drive (ou desmarcar a transferência)' : '',
+    selectedColaborador && !tipoDesligamento ? 'escolher o tipo de desligamento' : '',
   ].filter(Boolean);
 
   // INVENTÁRIO INSTANTÂNEO do colaborador selecionado no Offboarding
@@ -238,7 +239,9 @@ export const RhProcessesView: React.FC = () => {
     setPrioridadeOff('alta');
     setTimeout(() => {
       setSuccessMessage(null);
-      setSelectedTicketIdForDetail(ticket.id);
+      // 22/12: abre a tela do processo direto (pela lista de chamados o novo ainda não
+      // aparecia e caía na ficha de chamado, sem "Editar pedido"/"Cancelar")
+      abrirProcesso(ticket.id);
     }, 1500);
   };
 
@@ -296,7 +299,7 @@ export const RhProcessesView: React.FC = () => {
     setTimeout(() => {
       setSuccessMessage(null);
       setActiveTab('lista');
-      setSelectedTicketIdForDetail(ticket.id);
+      abrirProcesso(ticket.id);
     }, 1500);
   };
 

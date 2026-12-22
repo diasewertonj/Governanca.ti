@@ -26,7 +26,7 @@ test('admissão: RH edita o pedido enviado (com motivo na conversa) e depois can
 
   const rh = await logar(browser, 'rh');
   await pedirAdmissao(rh.page, nome, `paula${marca}@demo.e2e.test`, { jaLogado: true, gestor: /Gustavo Gestor/ });
-  const ficha = rh.page.getByRole('dialog').filter({ hasText: `Admissão & Kit de Entrada: ${nome}` });
+  const ficha = rh.page.getByRole('dialog', { name: `Admissão de ${nome}` });
   await expect(ficha).toBeVisible({ timeout: 15_000 });
   // Gestor no cartão do pedido: nome e cargo
   await expect(ficha.getByRole('region', { name: 'Pedido do RH' })).toContainText('Gustavo Gestor · Gerente comercial');
@@ -72,8 +72,8 @@ test('desligamento: tipo obrigatório, destinos coerentes, RH não cancela depoi
 
   // RH: o tipo do desligamento é obrigatório (o helper escolhe "Pedido de demissão")
   const rh = await logar(browser, 'rh');
-  await pedirDesligamento(rh.page, /Paulo Sem Login/, '2027-01-15', { redirecionarPara: /Gustavo Gestor/, tipo: /Pedido de demiss/ });
-  const ficha = rh.page.getByRole('dialog').filter({ hasText: /Offboarding & Desligamento: Paulo Sem Login/ });
+  await pedirDesligamento(rh.page, /Paulo Sem Login/, '2027-01-15', { redirecionarPara: /Gustavo Gestor/, drivePara: /Gustavo Gestor/, tipo: /Pedido de demiss/ });
+  const ficha = rh.page.getByRole('dialog', { name: /Desligamento de Paulo Sem Login/ });
   await expect(ficha).toBeVisible({ timeout: 15_000 });
   await expect(ficha.getByRole('region', { name: 'Pedido do RH' })).toContainText('Pedido de demissão');
   await expect(ficha.getByRole('region', { name: 'Pedido do RH' })).toContainText('Arquivos (Drive/OneDrive)');

@@ -40,7 +40,7 @@ test('desligamento: RH pede, T.I. segue a ordem segura com agendamento, Olga ass
   // 1) RH: pede o desligamento com redirecionamento do e-mail e dos arquivos para o gestor
   const rh = await logar(browser, 'rh');
   await pedirDesligamento(rh.page, /Olga Offboarding/, '2026-12-30', { redirecionarPara: /Gustavo Gestor/, drivePara: /Gustavo Gestor/ });
-  const fichaRh = rh.page.getByRole('dialog').filter({ hasText: /Offboarding & Desligamento: Olga/ });
+  const fichaRh = rh.page.getByRole('dialog', { name: /Desligamento de Olga/ });
   await expect(fichaRh).toBeVisible({ timeout: 15_000 });
   await expect(rh.page.getByRole('button', { name: 'Montar checklist' })).toHaveCount(0);
   await rh.ctx.close();

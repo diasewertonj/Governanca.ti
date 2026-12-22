@@ -30,7 +30,7 @@ test('desligamento: devolução do equipamento e o login deixa de entrar', async
   // Diego não tem conta Microsoft/Google no inventário: os destinos pedidos pelo RH viram passos genéricos
   await pedirDesligamento(rhPage, /Diego/, '2026-12-30', { redirecionarPara: /Gustavo Gestor/, drivePara: /Gustavo Gestor/ });
   // Depois de enviar, abre a ficha do pedido para o RH acompanhar
-  await expect(rhPage.getByText(/Offboarding & Desligamento: Diego/)).toBeVisible({ timeout: 15_000 });
+  await expect(rhPage.getByRole('dialog', { name: /Desligamento de Diego/ })).toBeVisible({ timeout: 15_000 });
   await rh.close();
 
   await page.reload();

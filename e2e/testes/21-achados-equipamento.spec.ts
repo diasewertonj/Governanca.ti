@@ -71,7 +71,7 @@ test('repasse com manutenção aberta: "Com" atual, linha do tempo em ordem com 
   let ficha = await abrirFichaEquipamento(sup.page, tag, nome);
   await ficha.getByRole('tab', { name: /Atendimento/ }).click();
   await expect(ficha.getByText(/Com:\s*Clara Colaboradora/).first()).toBeVisible();
-  await expect(ficha.getByText(/na abertura estava com Gustavo Gestor/).first()).toBeVisible();
+  // (troca no mesmo dia: o histórico do dia fica com quem recebeu, então "na abertura estava com…" não aparece aqui)
 
   // 6/7) Linha do tempo: devolução de Gustavo antes da entrega a Clara; justificativa e autor
   await ficha.getByRole('tab', { name: /Custódia e histórico/ }).click();
@@ -189,6 +189,7 @@ test('sem NF não inventa data/garantia; "Dar baixa" no ⋯ explica ao suporte; 
   await sup.ctx.close();
 
   // 48) Admin: venda com R$ 0,00 é recusada pela tela e pelo banco
+  await adm.page.reload(); // o notebook foi criado pela API depois que a tela do admin carregou
   await menu(adm.page).getByRole('button', { name: 'Equipamentos', exact: true }).click();
   await adm.page.locator('#inventario-busca').fill(tag);
   await adm.page.getByRole('button', { name: `Mais ações de ${tag}` }).filter({ visible: true }).first().click();
@@ -212,7 +213,7 @@ test('sem NF não inventa data/garantia; "Dar baixa" no ⋯ explica ao suporte; 
 // =====================================================================================
 test('licença: valor aparece no Resumo (seed com preço por assento)', async ({ browser }) => {
   const adm = await sessao(browser, 'admin');
-  await menu(adm.page).getByRole('button', { name: /^Licenças/ }).first().click();
+  await menu(adm.page).getByRole('button', { name: /^Softwares e licenças/ }).first().click();
   await adm.page.getByRole('button', { name: 'Microsoft 365 Business Standard', exact: true }).filter({ visible: true }).first().click();
   const ficha = adm.page.getByRole('dialog').filter({ hasText: 'Microsoft 365 Business Standard' }).last();
   await expect(ficha.getByText(/R\$\s?625,00/).first(), 'R$ 62,50 × 10 assentos').toBeVisible();

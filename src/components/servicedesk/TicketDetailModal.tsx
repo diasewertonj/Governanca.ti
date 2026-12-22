@@ -938,6 +938,14 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
                     {linha('Cargo', ticket.onboarding.cargo)}
                     {linha('E-mail', <span className="font-mono">{ticket.onboarding.emailColaborador}</span>)}
                     {linha('Setor', departments.find((d) => d.id === ticket.onboarding?.setorId)?.nome || 'Não definido')}
+                    {/* 22/12: gestor sempre visível (nome · cargo), ou "sem gestor definido" */}
+                    {linha(
+                      'Gestor(a)',
+                      (() => {
+                        const g = employees.find((e) => e.id === ticket.onboarding?.gestorId);
+                        return g ? `${g.nome}${g.cargo ? ` · ${g.cargo}` : ''}` : 'Sem gestor definido';
+                      })()
+                    )}
                     {linha('Início', formatDate(ticket.onboarding.dataAdmissao))}
                     {linha(
                       'Acesso sugerido',

@@ -115,7 +115,7 @@ export const PedidosCompraView: React.FC<{ abas?: React.ReactNode; abaInicial?: 
             base.length === 0 ? (
               podePedirCompra && (
                 <button type="button" onClick={() => setNovo(pedidoVazio({ colaboradorDestinoId: currentUser?.id }))} className="btn btn-primario">
-                  <Plus /> Novo pedido de compra
+                  <Plus /> Fazer o primeiro pedido
                 </button>
               )
             ) : (
@@ -125,7 +125,7 @@ export const PedidosCompraView: React.FC<{ abas?: React.ReactNode; abaInicial?: 
             )
           }
         >
-          {base.length === 0 ? (podePedirCompra ? 'Nenhum pedido de compra ainda. Use "Novo pedido de compra" para pedir o que precisa.' : 'Nenhum pedido de compra ainda.') : 'Nenhum pedido com estes filtros.'}
+          {base.length === 0 ? (podePedirCompra ? 'Nenhum pedido de compra ainda. Peça aqui o que você precisa.' : 'Nenhum pedido de compra ainda.') : 'Nenhum pedido com estes filtros.'}
         </Vazio>
       ) : (
         <div className="cartao-tabela">

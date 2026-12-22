@@ -94,8 +94,9 @@ export const BoasVindas: React.FC<{ onNavigate: (v: string) => void }> = ({ onNa
     setFechada(true);
     setReaberta(false);
     setPasso(0);
-    if (settings.boasVindasEm === null || (concluir && settings.boasVindasEm !== undefined))
-      updateSettings({ boasVindasEm: new Date().toISOString() });
+    if (concluir && settings.boasVindasEm !== undefined) updateSettings({ boasVindasEm: new Date().toISOString() });
+    // Pular/fechar: grava em silêncio (conta só leitura recusa sem mostrar erro)
+    else if (settings.boasVindasEm === null) updateSettings({ boasVindasEm: new Date().toISOString() }, { silencioso: true });
   };
   const pularPorAgora = () => encerrar();
 

@@ -41,7 +41,7 @@ test('admissão: RH pede, suporte executa o checklist, colaborador assina e o ad
     },
   });
   // Depois de enviar, o RH vê a ficha do pedido: acompanha, mas não executa o checklist da T.I.
-  const fichaRh = rh.page.getByRole('dialog').filter({ hasText: `Admissão & Kit de Entrada: ${nome}` });
+  const fichaRh = rh.page.getByRole('dialog', { name: `Admissão de ${nome}` });
   await expect(fichaRh).toBeVisible({ timeout: 15_000 });
   await expect(fichaRh.getByText(/A T\.I\. ainda não montou o checklist/)).toBeVisible();
   await expect(rh.page.getByRole('button', { name: 'Montar checklist' })).toHaveCount(0);

@@ -452,7 +452,7 @@ interface AppContextType {
   definirNovaSenha: (senha: string) => Promise<{ success: boolean; error?: string }>;
 
   // Configurações e Reset
-  updateSettings: (updates: Partial<CompanySettings>) => void;
+  updateSettings: (updates: Partial<CompanySettings>, opcoes?: { silencioso?: boolean }) => void;
   resetToInitialData: () => void;
   clearAllDataToProduction: () => Promise<void>;
 
@@ -3241,10 +3241,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
     return null;
   };
 
-  const updateSettings = (updates: Partial<CompanySettings>) => {
+  const updateSettings = (updates: Partial<CompanySettings>, opcoes?: { silencioso?: boolean }) => {
     const antes = settings;
     const depois = { ...settings, ...updates };
     setSettings(depois);
+    // 22/12: marca de fundo (ex.: boas-vindas vistas) não mostra erro nem desfaz — numa conta
+    // só leitura o banco recusa e tudo bem: a janela já fechou nesta sessão
+    if (opcoes?.silencioso) {
+      void saveSettingsDb(depois).catch(() => undefined);
+      return;
+    }
     persistir(saveSettingsDb(depois), () => setSettings(antes), 'Não foi possível salvar as configurações');
   };
 

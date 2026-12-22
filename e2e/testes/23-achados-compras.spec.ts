@@ -201,7 +201,11 @@ test('compras: registro já traz fornecedor e preço aprovados; NF anexada depoi
   await expect.poll(async () => (await banco.from('pedidos_compra').select('status').eq('id', pedidoId).single()).data?.status).toBe('comprado');
 
   // NF chegou depois: Compras anexa pela ficha e o gasto recebe o número
-  await ficha.getByRole('button', { name: 'Anexar NF', exact: true }).click();
+  // (dias depois: Compras abre o pedido de novo)
+  await c.reload();
+  const fichaDepois = await abrirPedido(c, titulo);
+  await expect(fichaDepois.getByText(/aguardando a T\.I\. receber|Comprado/).first()).toBeVisible();
+  await fichaDepois.getByRole('button', { name: 'Anexar NF', exact: true }).click();
   const nf = c.getByRole('dialog', { name: 'Anexar NF' });
   await nf.getByLabel('Número da NF').fill(`NF-${marca}`);
   await nf.getByLabel('Arquivo da NF').setInputFiles({ name: 'nf.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF\n') });
@@ -212,7 +216,7 @@ test('compras: registro já traz fornecedor e preço aprovados; NF anexada depoi
     .poll(async () => (await banco.from('pedidos_compra').select('numero_nf, nf_arquivo').eq('id', pedidoId).single()).data)
     .toMatchObject({ numero_nf: `NF-${marca}`, nf_arquivo: expect.stringContaining(`pedidos/${pedidoId}/`) });
   expect((await banco.from('faturas').select('numero_documento').eq('pedido_id', pedidoId)).data?.[0]?.numero_documento).toBe(`NF-${marca}`);
-  await expect(ficha.getByRole('button', { name: 'Corrigir NF', exact: true })).toBeVisible();
+  await expect(fichaDepois.getByRole('button', { name: 'Corrigir NF', exact: true })).toBeVisible();
 
   // Quem não é Compras/admin não corrige NF no banco
   const bancoColab = await clienteDe('colaborador');
