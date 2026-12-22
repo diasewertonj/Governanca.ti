@@ -745,7 +745,9 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
               {/* Desligamento: o pedido organizado, com o que está com a pessoa (só leitura) */}
               {ticket.tipo === 'offboarding' && ticket.offboarding && <PedidoDesligamento ticket={ticket} />}
               {/* A solução (ou o cancelamento) logo depois do problema */}
-              {ticket.resolucao && (ticket.status === 'resolvido' || (ticket.reaberturas || 0) > 0) && <BlocoResolucao ticket={ticket} anterior={ticket.status !== 'resolvido'} />}
+              {ticket.status === 'resolvido' && ticket.resolucao && <BlocoResolucao ticket={ticket} />}
+              {/* Reaberto: a solução que não resolveu continua visível (guardada pelo banco ao reabrir) */}
+              {ticket.status !== 'resolvido' && ticket.status !== 'cancelado' && ticket.solucaoAnterior && <BlocoResolucao ticket={ticket} anterior />}
               {ticket.status === 'cancelado' && ticket.cancelamento && <BlocoCancelamento ticket={ticket} />}
               {podeFecharAqui && (
                 <div className="flex flex-wrap items-center gap-2 rounded-xl border border-dashed border-slate-300 p-3">

@@ -8,7 +8,7 @@ select harness.rodar('fase2', 'P1 código do chamado vem do banco, ignora o do c
     insert into public.chamados (id, codigo, titulo, descricao, tipo, categoria, prioridade, status, solicitante_id, solicitante_nome, solicitante_email, solicitante_cargo, solicitante_setor_nome)
       values ('tkt-a','#CH-CLIENTE','t','d','suporte','c','critica','aberto','emp-colab','C','colab@x.test','A','TI') returning codigo into c1;
     insert into public.chamados (id, codigo, titulo, descricao, tipo, categoria, prioridade, status, solicitante_id, solicitante_nome, solicitante_email, solicitante_cargo, solicitante_setor_nome)
-      values ('tkt-b','#CH-CLIENTE','t','d','suporte','c','media','aguardando_terceiro','emp-colab','C','colab@x.test','A','TI') returning codigo into c2;
+      values ('tkt-b','#CH-CLIENTE','t','d','suporte','c','media','aberto','emp-colab','C','colab@x.test','A','TI') returning codigo into c2;
     if c1 !~ '^#CH-[0-9]{4}-[0-9]{4}$' or c1 = c2 then raise exception 'códigos % %', c1, c2; end if; end $x$$q$);
 select harness.rodar('fase2', 'P2 código do termo vem do banco', 'ok', :'sup', 'authenticated',
   $q$do $x$ declare c text; begin

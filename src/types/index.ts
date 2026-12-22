@@ -639,6 +639,8 @@ export interface Ticket {
   colaboradorId?: string; // Fase 6: a pessoa que entra/sai
   // Fase 10: atendimento documentado
   resolucao?: ResolucaoChamado;
+  /** 21/12: a solução que falhou, guardada pelo banco ao reabrir */
+  solucaoAnterior?: ResolucaoChamado;
   cancelamento?: { motivo: MotivoCancelamento; detalhe?: string; canceladoPor?: string };
   reaberturas?: number;
   avaliacao?: { nota: number; comentario?: string };

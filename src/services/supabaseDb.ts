@@ -48,6 +48,7 @@ import {
   StatusFatura,
   TipoContrato,
   ProcessoEvento,
+  ResolucaoChamado,
   ProcessoItem,
   ProcessoItemRascunho,
   StatusItemProcesso,
@@ -1718,6 +1719,23 @@ export async function fetchTicketsFromDb(): Promise<Ticket[] | null> {
   })) : [];
 }
 
+/** 21/12: a solução que falhou, guardada por reabrir_chamado() (jsonb) */
+function solucaoAnterior(j: Json | null | undefined): ResolucaoChamado | undefined {
+  if (!j || typeof j !== 'object' || Array.isArray(j)) return undefined;
+  const s = j as Record<string, Json | undefined>;
+  if (typeof s.solucao !== 'string' || !s.solucao) return undefined;
+  const texto = (v: Json | undefined) => (typeof v === 'string' && v ? v : undefined);
+  return {
+    causa: s.causa as CausaChamado,
+    solucao: s.solucao,
+    tipo: s.tipo as TipoSolucao,
+    proximoPasso: texto(s.proximo_passo),
+    tempoMin: typeof s.tempo_min === 'number' ? s.tempo_min : undefined,
+    resolvidoPor: texto(s.resolvido_por),
+    resolvidoEm: texto(s.resolvido_em),
+  };
+}
+
 /** Fase 10: solução, cancelamento, avaliação e "aguardando" vindos do banco */
 function camposAtendimento(t: Tables<'chamados'>): Partial<Ticket> {
   return {
@@ -1733,6 +1751,7 @@ function camposAtendimento(t: Tables<'chamados'>): Partial<Ticket> {
             resolvidoEm: t.resolvido_em || undefined,
           }
         : undefined,
+    solucaoAnterior: solucaoAnterior(t.solucao_anterior),
     cancelamento: t.cancelamento_motivo
       ? {
           motivo: t.cancelamento_motivo as MotivoCancelamento,

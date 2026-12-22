@@ -28,13 +28,14 @@ import { NomePessoa } from './NomeFicha.tsx';
 export const BlocoResolucao: React.FC<{ ticket: Ticket; anterior?: boolean }> = ({ ticket, anterior }) => {
   const { employees, currentRole, currentUser, avaliarChamado } = useApp();
   const [reabrindo, setReabrindo] = useState(false);
-  const r = ticket.resolucao;
+  // Reaberto: a solução que falhou fica guardada pelo banco (solucao_anterior)
+  const r = anterior ? ticket.solucaoAnterior : ticket.resolucao;
   if (!r) return null;
   const quem = employees.find((e) => e.id === r.resolvidoPor)?.nome;
   const isTI = currentRole === 'ti_admin' || currentRole === 'ti_suporte';
 
   return (
-    <section aria-label="Resolução" className="cartao p-4 space-y-3">
+    <section aria-label={anterior ? 'Solução anterior' : 'Resolução'} className="cartao p-4 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="secao-titulo flex items-center gap-2">
           <CheckCircle2 className="ico text-emerald-600" aria-hidden="true" />
@@ -44,8 +45,10 @@ export const BlocoResolucao: React.FC<{ ticket: Ticket; anterior?: boolean }> = 
           {/* Causa, tipo e tempo são da T.I.; quem abriu vê só quem resolveu e quando */}
           {isTI && (
             <>
-              {ROTULO_CAUSA[r.causa]} · {ROTULO_TIPO_SOLUCAO[r.tipo]}
-              {r.tempoMin !== undefined && ` · ${formatarTempo(r.tempoMin)}`}
+              {/* Solução anterior recuperada do histórico pode vir sem causa/tipo */}
+              {[r.causa && ROTULO_CAUSA[r.causa], r.tipo && ROTULO_TIPO_SOLUCAO[r.tipo], r.tempoMin !== undefined && formatarTempo(r.tempoMin)]
+                .filter(Boolean)
+                .join(' · ')}
               {quem && ' · '}
             </>
           )}
@@ -61,18 +64,20 @@ export const BlocoResolucao: React.FC<{ ticket: Ticket; anterior?: boolean }> = 
         </p>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
-        <Avaliacao ticket={ticket} podeAvaliar={podeAvaliar(ticket, currentUser?.id)} onAvaliar={avaliarChamado} />
-        {podeReabrirChamado(ticket, currentRole, currentUser?.id) && (
-          <span className="flex flex-wrap items-center gap-2">
-            <span className="texto-aux">Chamado encerrado. Para continuar, reabra.</span>
-            <button type="button" onClick={() => setReabrindo(true)} className="btn btn-sm btn-secundario">
-              <RotateCcw aria-hidden="true" />
-              Reabrir
-            </button>
-          </span>
-        )}
-      </div>
+      {!anterior && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+          <Avaliacao ticket={ticket} podeAvaliar={podeAvaliar(ticket, currentUser?.id)} onAvaliar={avaliarChamado} />
+          {podeReabrirChamado(ticket, currentRole, currentUser?.id) && (
+            <span className="flex flex-wrap items-center gap-2">
+              <span className="texto-aux">Chamado encerrado. Para continuar, reabra.</span>
+              <button type="button" onClick={() => setReabrindo(true)} className="btn btn-sm btn-secundario">
+                <RotateCcw aria-hidden="true" />
+                Reabrir
+              </button>
+            </span>
+          )}
+        </div>
+      )}
       {reabrindo && <FormReabrir ticket={ticket} onClose={() => setReabrindo(false)} />}
     </section>
   );
