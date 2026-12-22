@@ -2,7 +2,7 @@
 // Os dados extras entram direto no banco LOCAL e são apagados no fim.
 import { execFileSync } from 'node:child_process';
 import { expect, test } from '@playwright/test';
-import { ambiente, entrar, menu } from '../apoio/comum';
+import { abrirMenu, ambiente, entrar, mostrarItem } from '../apoio/comum';
 
 const container = (ambiente as unknown as { container: string }).container;
 const psql = (sql: string) =>
@@ -26,23 +26,23 @@ test('volume: listas, busca e Início seguem rápidos com 500 equipamentos, 200 
     const tempos: Record<string, number> = {};
     const t0 = Date.now();
     await entrar(page, 'admin');
-    await expect(menu(page).getByRole('button', { name: 'Equipamentos', exact: true })).toBeVisible({ timeout: 30_000 });
+    await expect(await mostrarItem(page, 'Equipamentos', 'Inventário')).toBeVisible();
     tempos['entrar + Início'] = Date.now() - t0;
 
-    const medir = async (nome: string, item: RegExp, depois: () => Promise<void>) => {
+    const medir = async (nome: string, item: RegExp, grupo: string | undefined, depois: () => Promise<void>) => {
       const t = Date.now();
-      await menu(page).getByRole('button', { name: item }).first().click();
+      await abrirMenu(page, item, grupo);
       await depois();
       tempos[nome] = Date.now() - t;
     };
-    await medir('Hardware (lista)', /^Equipamentos/, () => expect(page.getByText('VOL-0001').first()).toBeVisible({ timeout: 30_000 }));
+    await medir('Hardware (lista)', /^Equipamentos/, 'Inventário', () => expect(page.getByText('VOL-0001').first()).toBeVisible({ timeout: 30_000 }));
     const tb = Date.now();
     await page.getByPlaceholder(/Buscar patrimônio/).fill('VOL-0420');
     await expect(page.getByText('VOL-0420').first()).toBeVisible({ timeout: 15_000 });
     tempos['Hardware (busca)'] = Date.now() - tb;
-    await medir('Colaboradores (lista)', /^Colaboradores/, () => expect(page.getByText('Pessoa Volume 1', { exact: false }).first()).toBeVisible({ timeout: 30_000 }));
-    await medir('Chamados (lista)', /^Chamados/, () => expect(page.getByText('Chamado de volume').first()).toBeVisible({ timeout: 30_000 }));
-    await medir('Início', /^Início/, () => expect(page.getByText('Fila de hoje', { exact: false }).first()).toBeVisible({ timeout: 30_000 }));
+    await medir('Colaboradores (lista)', /^Colaboradores/, 'Pessoas', () => expect(page.getByText('Pessoa Volume 1', { exact: false }).first()).toBeVisible({ timeout: 30_000 }));
+    await medir('Chamados (lista)', /^Chamados/, 'Atendimento', () => expect(page.getByText('Chamado de volume').first()).toBeVisible({ timeout: 30_000 }));
+    await medir('Início', /^Início/, undefined, () => expect(page.getByText('Fila de hoje', { exact: false }).first()).toBeVisible({ timeout: 30_000 }));
 
     console.log('TEMPOS>>>' + JSON.stringify(tempos));
     for (const [tela, ms] of Object.entries(tempos)) expect(ms, `${tela} demorou ${ms} ms`).toBeLessThan(LIMITE_MS);

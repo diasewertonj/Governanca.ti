@@ -8,7 +8,7 @@
 // Tudo o que o teste usa é criado nele (marca única): não depende da ordem das outras specs.
 import fs from 'node:fs';
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { clienteDe, entrar, menu, type Perfil } from '../apoio/comum';
+import { expandirMenu, abrirMenu, clienteDe, entrar, menu, type Perfil } from '../apoio/comum';
 
 const marca = Date.now();
 
@@ -63,7 +63,7 @@ async function sessao(browser: Browser, perfil: Perfil) {
 
 /** Abre a ficha 360 do equipamento pela lista de Equipamentos (busca pela tag, clica no nome). */
 async function abrirFichaEquipamento(page: Page, tag: string, nome: string) {
-  await menu(page).getByRole('button', { name: 'Equipamentos', exact: true }).click();
+  await abrirMenu(page, 'Equipamentos', 'Inventário');
   await page.locator('#inventario-busca').fill(tag);
   await page.getByRole('button', { name: nome, exact: true }).filter({ visible: true }).first().click();
   const ficha = page.getByRole('dialog').filter({ hasText: tag }).last();
@@ -142,7 +142,7 @@ test('equipamento: cadastro com NF → entrega com termo → repasse → manuten
 
   // Termo pela ficha da pessoa: conferência item a item e geração
   await sup.page.reload();
-  await menu(sup.page).getByRole('button', { name: 'Colaboradores', exact: true }).click();
+  await abrirMenu(sup.page, 'Colaboradores', 'Pessoas');
   await sup.page.getByText('Gustavo Gestor').filter({ visible: true }).first().click();
   await sup.page.getByRole('button', { name: /^Gerar termo (de entrega|atualizado)$/ }).click();
   const condicoes = sup.page.getByRole('combobox', { name: /^Condição de/ });
@@ -164,7 +164,7 @@ test('equipamento: cadastro com NF → entrega com termo → repasse → manuten
 
   // Gustavo entra, vê o notebook em Meu perfil e assina o termo
   const gestor = await sessao(browser, 'gestor');
-  await menu(gestor.page).getByRole('button', { name: /^Meu perfil/ }).click();
+  await abrirMenu(gestor.page, /^Meu perfil/, 'Minha área');
   await expect(gestor.page.getByText(tag).first(), 'o gestor vê o notebook que está com ele').toBeVisible({ timeout: 15_000 });
   await gestor.page.getByRole('button', { name: 'Ler e assinar' }).first().click();
   await gestor.page.getByRole('button', { name: 'Li e concordo' }).click();
@@ -266,7 +266,7 @@ test('equipamento: cadastro com NF → entrega com termo → repasse → manuten
 
   // 7) Exportação do inventário (administrador): sem baixados por padrão; com a opção, entra
   await adm.page.reload();
-  await menu(adm.page).getByRole('button', { name: 'Equipamentos', exact: true }).click();
+  await abrirMenu(adm.page, 'Equipamentos', 'Inventário');
   const exportar = async (comBaixados: boolean) => {
     await adm.page.getByRole('button', { name: 'Exportar inventário' }).click();
     const jan = adm.page.getByRole('dialog').filter({ hasText: 'Escolha o que entra' });
@@ -294,7 +294,7 @@ test('equipamento: cadastro com NF → entrega com termo → repasse → manuten
   expect(comprasAltera ?? [], 'Compras não altera equipamento').toHaveLength(0);
 
   const compras = await sessao(browser, 'compras');
-  await menu(compras.page).getByRole('button', { name: 'Patrimônio e contábil', exact: true }).click();
+  await abrirMenu(compras.page, 'Patrimônio e contábil', 'Inventário');
   await compras.page.locator('#busca-contabil-ti').fill(tag);
   const linhaContabil = compras.page.getByRole('row').filter({ hasText: tag });
   await expect(linhaContabil).toHaveCount(1);
@@ -351,7 +351,7 @@ test('equipamento de uso geral: fica no local, não vai para pessoa e todos da e
 
   // Na tela (suporte): filtro "só uso geral", ficha com "Local e histórico" e sem "Transferir custódia"
   const sup = await sessao(browser, 'suporte');
-  await menu(sup.page).getByRole('button', { name: 'Equipamentos', exact: true }).click();
+  await abrirMenu(sup.page, 'Equipamentos', 'Inventário');
   await sup.page.getByLabel('Filtrar por com quem fica').selectOption('uso_geral');
   await sup.page.locator('#inventario-busca').fill(tag);
   await sup.page.getByRole('button', { name: nome, exact: true }).filter({ visible: true }).first().click();
@@ -444,7 +444,7 @@ test('licenças e contratos: assentos, limite, renovação, faturas previstas e 
 
   // Tela (suporte): "3 de 3 assentos em uso" e esgotado
   const sup = await sessao(browser, 'suporte');
-  await menu(sup.page).getByRole('button', { name: 'Softwares e licenças', exact: true }).click();
+  await abrirMenu(sup.page, 'Softwares e licenças', 'Inventário');
   await sup.page.locator('#inventario-busca').fill(licNome);
   const cartao = sup.page.locator('div.cartao').filter({ has: sup.page.getByRole('button', { name: licNome, exact: true }) });
   await expect(cartao).toContainText('3 de 3');
@@ -474,7 +474,7 @@ test('licenças e contratos: assentos, limite, renovação, faturas previstas e 
   const valorLic = (c: string) => (c === inicioMes(0) ? 150 : 250);
   expect((await faturasDe('licenca_id', licId)).map((f) => [f.competencia, f.valor]), 'previstas depois do ajuste').toEqual(comps.map((c) => [c, valorLic(c)]));
   await sup.page.reload();
-  await menu(sup.page).getByRole('button', { name: 'Softwares e licenças', exact: true }).click();
+  await abrirMenu(sup.page, 'Softwares e licenças', 'Inventário');
   await sup.page.locator('#inventario-busca').fill(licNome);
   await expect(cartao).toContainText('2 de 5');
   await expect(cartao, 'R$ 250,00 por mês (5 × R$ 50)').toContainText(reais(250));
@@ -555,10 +555,11 @@ test('licenças e contratos: assentos, limite, renovação, faturas previstas e 
   const esperadoFinal = soma([antes.total, ...doAno(comps).map(valorLic), 800, ...doAno(competenciasPrevistas(DIA, inicioMes(1))).map(() => 900)]);
   expect(final.total, 'gasto depois da renovação').toBe(esperadoFinal);
   const g = await sessao(browser, 'gestor');
-  await menu(g.page).getByRole('button', { name: 'Custos do meu setor', exact: true }).click();
+  await abrirMenu(g.page, 'Custos do meu setor', 'Minha área');
   await expect(g.page.getByText(/Comercial · orçamento de T\.I\./)).toBeVisible();
   await expect(g.page.getByText(reais(final.total)).first(), 'o gasto mostrado bate com a conta').toBeVisible();
   // O gestor não tem as telas da T.I. nem os contratos
+  await expandirMenu(g.page);
   await expect(menu(g.page).getByRole('button', { name: /^(Softwares e licenças|Contratos|Equipamentos)$/ })).toHaveCount(0);
   await g.ctx.close();
 });

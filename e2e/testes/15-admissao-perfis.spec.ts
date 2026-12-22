@@ -3,7 +3,7 @@
 // notebook, acessório, termo) → colaborador novo entra e assina → administrador da T.I. conclui.
 // Confere inventário (custódia), licença ocupada, histórico, notificação e o que cada perfil NÃO vê.
 import { expect, test, type Browser } from '@playwright/test';
-import { clienteDe, entrar, menu, semRealtime, type Perfil } from '../apoio/comum';
+import { expandirMenu, abrirMenu, clienteDe, entrar, menu, semRealtime, type Perfil } from '../apoio/comum';
 import { abrirProcessoDe, assinarComoTI, escolherOpcao, passo, pedirAdmissao } from '../apoio/processo';
 
 const marca = Date.now();
@@ -152,8 +152,9 @@ test('admissão: RH pede, suporte executa o checklist, colaborador assina e o ad
   await colab.locator('#confirma-senha').fill(definitiva);
   await colab.getByRole('button', { name: 'Salvar senha e entrar' }).click();
   // Colaborador não tem Admissões e desligamentos nem Pedidos da T.I. no menu
+  await expandirMenu(colab);
   await expect(menu(colab).getByRole('button', { name: /^Admissões e desligamentos/ })).toHaveCount(0);
-  await menu(colab).getByRole('button', { name: /^Meu perfil/ }).click();
+  await abrirMenu(colab, /^Meu perfil/, 'Minha área');
   await expect(colab.getByText(/Você tem \d+ termos? para ler e assinar/)).toBeVisible();
   // O notebook entregue aparece para ela
   await expect(colab.getByText('E2E-NB-005').first()).toBeVisible();

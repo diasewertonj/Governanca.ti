@@ -9,7 +9,7 @@
 import { execFileSync } from 'node:child_process';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { ambiente, clienteDe, entrar, fecharBoasVindas, menu, usuarios } from '../apoio/comum';
+import { expandirMenu, mostrarItem, abrirMenu, ambiente, clienteDe, entrar, fecharBoasVindas, menu, usuarios } from '../apoio/comum';
 import { exigirLocal } from '../apoio/local.mjs';
 
 const amb = ambiente as unknown as { apiUrl: string; anonKey: string; serviceKey: string; container: string };
@@ -90,7 +90,7 @@ test.describe.serial('multiempresa, permissões por empresa e plataforma', () =>
   test('responsável cria Dunker e Onkos em Minha conta › Empresas e o seletor mostra a árvore', async ({ page }) => {
     test.setTimeout(180_000);
     await entrar(page, 'admin');
-    await menu(page).getByRole('button', { name: 'Minha conta', exact: true }).click();
+    await abrirMenu(page, 'Minha conta', 'Administração');
     await page.getByRole('tab', { name: 'Empresas', exact: true }).click();
     for (const nome of [DUNKER, ONKOS]) {
       await page.getByRole('button', { name: 'Nova empresa' }).click();
@@ -145,13 +145,13 @@ test.describe.serial('multiempresa, permissões por empresa e plataforma', () =>
 
     // Na Dunker a tela só mostra os equipamentos da Dunker
     await trocarNaTela(page, DUNKER);
-    await menu(page).getByRole('button', { name: 'Equipamentos', exact: true }).click();
+    await abrirMenu(page, 'Equipamentos', 'Inventário');
     await expect(page.getByText(TAG_DNK).first()).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText(TAG_ONK)).toHaveCount(0);
     await expect(page.getByText('E2E-NB-001')).toHaveCount(0);
     // Volta à principal
     await trocarNaTela(page, 'Demo Ltda');
-    await menu(page).getByRole('button', { name: 'Equipamentos', exact: true }).click();
+    await abrirMenu(page, 'Equipamentos', 'Inventário');
     await expect(page.getByText('E2E-NB-001').first()).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText(TAG_DNK)).toHaveCount(0);
   });
@@ -159,7 +159,7 @@ test.describe.serial('multiempresa, permissões por empresa e plataforma', () =>
   test('permissões por empresa: Pedro é Suporte na Dunker e Compras na Onkos e só vê o concedido', async ({ page, browser }) => {
     test.setTimeout(240_000);
     await entrar(page, 'admin');
-    await menu(page).getByRole('button', { name: 'Colaboradores', exact: true }).click();
+    await abrirMenu(page, 'Colaboradores', 'Pessoas');
     await page.getByPlaceholder(/Buscar por nome, matrícula/).fill(pedro.nome);
     await page.getByText(pedro.nome).filter({ visible: true }).first().click();
     await expect(page.getByRole('heading', { name: 'Permissões por empresa' })).toBeVisible();
@@ -176,7 +176,8 @@ test.describe.serial('multiempresa, permissões por empresa e plataforma', () =>
 
     // Pedro entra: na principal é colaborador comum
     const p = await sessao(browser, loginDe(pedro));
-    await expect(menu(p.page).getByRole('button', { name: 'Meus chamados', exact: true })).toBeVisible();
+    await expect(await mostrarItem(p.page, 'Meus chamados', 'Minha área')).toBeVisible();
+    await expandirMenu(p.page);
     await expect(menu(p.page).getByRole('button', { name: 'Equipamentos', exact: true })).toHaveCount(0);
     await p.page.getByRole('button', { name: 'Trocar de empresa' }).click();
     for (const nome of ['Demo Ltda', DUNKER, ONKOS]) await expect(p.page.getByRole('menuitemradio', { name: new RegExp(nome) })).toBeVisible();
@@ -184,14 +185,17 @@ test.describe.serial('multiempresa, permissões por empresa e plataforma', () =>
     await p.page.keyboard.press('Escape');
     // Dunker: Suporte da T.I. (equipamentos e chamados, sem Pessoas e acessos), só dados da Dunker
     await trocarNaTela(p.page, DUNKER);
+    await mostrarItem(p.page, 'Equipamentos', 'Inventário');
+    await expandirMenu(p.page);
     await expect(menu(p.page).getByRole('button', { name: 'Pessoas e acessos', exact: true })).toHaveCount(0);
-    await menu(p.page).getByRole('button', { name: 'Equipamentos', exact: true }).click();
+    await abrirMenu(p.page, 'Equipamentos', 'Inventário');
     await expect(p.page.getByText(TAG_DNK).first()).toBeVisible({ timeout: 30_000 });
     await expect(p.page.getByText(TAG_ONK)).toHaveCount(0);
     await expect(p.page.getByText('E2E-NB-001')).toHaveCount(0);
     // Onkos: Compras (pedidos de compra, sem equipamentos)
     await trocarNaTela(p.page, ONKOS);
-    await expect(menu(p.page).getByRole('button', { name: /^Pedidos de compra/ })).toBeVisible();
+    await expect(await mostrarItem(p.page, /^Pedidos de compra/)).toBeVisible();
+    await expandirMenu(p.page);
     await expect(menu(p.page).getByRole('button', { name: 'Equipamentos', exact: true })).toHaveCount(0);
     await p.ctx.close();
 
@@ -219,10 +223,10 @@ test.describe.serial('multiempresa, permissões por empresa e plataforma', () =>
     const bp = await clienteCom(pedro.email);
     expect((await bp.rpc('trocar_empresa', { p_empresa: ids.dunker })).error).toBeNull();
     const p = await sessao(browser, loginDe(pedro));
-    await expect(menu(p.page).getByRole('button', { name: 'Equipamentos', exact: true })).toBeVisible({ timeout: 20_000 });
+    await expect(await mostrarItem(p.page, 'Equipamentos', 'Inventário')).toBeVisible();
 
     await entrar(page, 'admin');
-    await menu(page).getByRole('button', { name: 'Colaboradores', exact: true }).click();
+    await abrirMenu(page, 'Colaboradores', 'Pessoas');
     await page.getByPlaceholder(/Buscar por nome, matrícula/).fill(pedro.nome);
     await page.getByText(pedro.nome).filter({ visible: true }).first().click();
     await page.getByLabel(`Permissão de ${pedro.nome} em ${DUNKER}`).selectOption('');
@@ -238,7 +242,8 @@ test.describe.serial('multiempresa, permissões por empresa e plataforma', () =>
     for (const t of ['ativos', 'chamados', 'colaboradores', 'pedidos_compra']) expect(await empresasLidas(bp, t), `${t} sem a Dunker`).not.toContain(ids.dunker);
     // Tela: ao recarregar ele não está mais na Dunker
     await p.page.reload();
-    await expect(menu(p.page).getByRole('button', { name: 'Meus chamados', exact: true })).toBeVisible({ timeout: 20_000 });
+    await expect(await mostrarItem(p.page, 'Meus chamados', 'Minha área')).toBeVisible();
+    await expandirMenu(p.page);
     await expect(menu(p.page).getByRole('button', { name: 'Equipamentos', exact: true })).toHaveCount(0);
     await p.page.getByRole('button', { name: 'Trocar de empresa' }).click();
     await expect(p.page.getByRole('menuitemradio', { name: new RegExp(DUNKER) })).toHaveCount(0);
@@ -279,7 +284,7 @@ test.describe.serial('multiempresa, permissões por empresa e plataforma', () =>
     for (const t of ['chamados', 'colaboradores']) expect((await empresasLidas(be, t)).filter((e) => e !== 'emp-0001'), `externo: ${t}`).toEqual([]);
     expect((await be.rpc('trocar_empresa', { p_empresa: ids.onkos })).error).not.toBeNull();
     await entrar(page, 'externo');
-    await expect(menu(page).getByRole('button', { name: 'Meus chamados', exact: true })).toBeVisible();
+    await expect(await mostrarItem(page, 'Meus chamados', 'Minha área')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Trocar de empresa' })).toHaveCount(0);
   });
 
@@ -325,7 +330,7 @@ test.describe.serial('multiempresa, permissões por empresa e plataforma', () =>
     expect(psql(`select count(*) from public.pedidos_compra where empresa_id = '${ids.onkos}'`)).toBe('1');
     // Na tela do Pedro a Onkos some do seletor
     const p = await sessao(browser, loginDe(pedro));
-    await expect(menu(p.page).getByRole('button', { name: 'Meus chamados', exact: true })).toBeVisible({ timeout: 20_000 });
+    await expect(await mostrarItem(p.page, 'Meus chamados', 'Minha área')).toBeVisible();
     await expect(p.page.getByRole('button', { name: 'Trocar de empresa' })).toHaveCount(0);
     await p.ctx.close();
 
@@ -337,7 +342,7 @@ test.describe.serial('multiempresa, permissões por empresa e plataforma', () =>
   // cortada (overflow: clip) e o botão Desativar não era clicável.
   test('tela: Desativar e Reativar em Minha conta › Empresas ficam acessíveis em 1280×720', async ({ page }) => {
     await entrar(page, 'admin');
-    await menu(page).getByRole('button', { name: 'Minha conta', exact: true }).click();
+    await abrirMenu(page, 'Minha conta', 'Administração');
     await page.getByRole('tab', { name: 'Empresas', exact: true }).click();
     // Avisos (canto inferior direito) podem cobrir a última linha: a pessoa fecha e segue
     await page.waitForTimeout(1_500);

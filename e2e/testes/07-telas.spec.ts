@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { entrar, type Perfil } from '../apoio/comum';
+import { entrar, expandirMenu, type Perfil } from '../apoio/comum';
 
 const PERFIS: Perfil[] = ['admin', 'suporte', 'rh', 'compras', 'gestor', 'colaborador', 'externo'];
 const pasta = path.resolve(import.meta.dirname, '../achados');
@@ -15,8 +15,7 @@ type Achado = { perfil: string; modo: string; tela: string; tipo: string; detalh
 /** Abre (no celular) o menu e expande todos os grupos recolhidos. */
 async function expandirGrupos(page: Page, mobile: boolean) {
   if (mobile) await page.getByRole('button', { name: 'Abrir menu', exact: true }).click({ timeout: 3000 }).catch(() => undefined);
-  const grupos = page.getByRole('complementary', { name: 'Menu principal' }).locator('button[aria-expanded=false]');
-  for (let i = (await grupos.count()) - 1; i >= 0; i--) await grupos.nth(i).click({ timeout: 3000 }).catch(() => undefined);
+  await expandirMenu(page);
 }
 
 /** Nomes dos itens do menu lateral (sem o contador). */
@@ -35,7 +34,10 @@ async function itensDoMenu(page: Page): Promise<string[]> {
 async function abrirItem(page: Page, nome: string, mobile: boolean) {
   const menu = page.getByRole('complementary', { name: 'Menu principal' });
   if (mobile) await page.getByRole('button', { name: 'Abrir menu', exact: true }).click({ timeout: 4000 }).catch(() => undefined);
-  const botao = menu.getByRole('button', { name: new RegExp(`^${nome.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) }).first();
+  const botao = menu
+    .locator('button:not([aria-expanded])')
+    .and(menu.getByRole('button', { name: new RegExp(`^${nome.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) }))
+    .first();
   if (!(await botao.isVisible().catch(() => false))) await expandirGrupos(page, false);
   if (!(await botao.isVisible().catch(() => false))) return false;
   await botao.click();

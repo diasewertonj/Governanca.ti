@@ -7,7 +7,7 @@
 // 14:    Meu perfil mostra contas (Google, Slack...) e acessórios, não só a licença.
 // Gestor: o cartão do pedido mostra "Gestor(a)" com nome e cargo.
 import { expect, test, type Browser } from '@playwright/test';
-import { clienteDe, entrar, menu, type Perfil } from '../apoio/comum';
+import { abrirMenu, clienteDe, entrar, type Perfil } from '../apoio/comum';
 import { abrirProcessoDe, escolherOpcao, passo, pedirAdmissao, pedirDesligamento } from '../apoio/processo';
 
 const marca = Date.now();
@@ -129,7 +129,7 @@ test('desligamento: tipo obrigatório, destinos coerentes, RH não cancela depoi
   await sup.ctx.close();
 
   const rh2 = await logar(browser, 'rh');
-  await menu(rh2.page).getByRole('button', { name: /^Admissões e desligamentos/ }).click();
+  await abrirMenu(rh2.page, /^Admissões e desligamentos/, 'Pessoas');
   await rh2.page.getByPlaceholder(/Buscar pessoa ou código/).fill('Paulo Sem Login');
   await rh2.page.getByRole('button', { name: /^Abrir o processo/ }).first().click();
   const ficha2 = rh2.page.getByRole('dialog').first();
@@ -169,7 +169,7 @@ test('Meu perfil: mostra contas, grupos e acessórios recebidos, não só a lice
   expect(error).toBeNull();
   try {
     const colab = await logar(browser, 'colaborador');
-    await menu(colab.page).getByRole('button', { name: /^Meu perfil/ }).click();
+    await abrirMenu(colab.page, /^Meu perfil/, 'Minha área');
     await expect(colab.page.getByText('Slack', { exact: true })).toBeVisible({ timeout: 15_000 });
     await expect(colab.page.getByText(/Conta · clara\.slack/)).toBeVisible();
     await expect(colab.page.getByText('vendas@demo.e2e.test', { exact: true })).toBeVisible();

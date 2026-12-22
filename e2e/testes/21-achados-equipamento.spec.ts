@@ -10,7 +10,7 @@
 //   47 licença: valor no Resumo
 //   48 baixa por venda com R$ 0,00 é recusada (tela e banco)
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { clienteDe, entrar, menu, type Perfil } from '../apoio/comum';
+import { abrirMenu, clienteDe, entrar, type Perfil } from '../apoio/comum';
 
 const marca = Date.now();
 
@@ -22,7 +22,7 @@ async function sessao(browser: Browser, perfil: Perfil) {
 }
 
 async function abrirFichaEquipamento(page: Page, tag: string, nome: string, status?: string) {
-  await menu(page).getByRole('button', { name: 'Equipamentos', exact: true }).click();
+  await abrirMenu(page, 'Equipamentos', 'Inventário');
   // baixado não aparece no filtro padrão: o usuário escolhe "Baixados"
   if (status) await page.getByLabel('Filtrar por status').selectOption(status);
   await page.locator('#inventario-busca').fill(tag);
@@ -118,7 +118,7 @@ test('repasse com manutenção aberta: "Com" atual, linha do tempo em ordem com 
 /** O suporte (Sergio) gera o termo de Gustavo pela ficha da pessoa, marcando os itens como "Novo" */
 async function gerarTermoPeloSuporte(browser: Browser, banco: Awaited<ReturnType<typeof clienteDe>>, id: string) {
   const sup = await sessao(browser, 'suporte');
-  await menu(sup.page).getByRole('button', { name: 'Colaboradores', exact: true }).click();
+  await abrirMenu(sup.page, 'Colaboradores', 'Pessoas');
   await sup.page.getByText('Gustavo Gestor').filter({ visible: true }).first().click();
   await sup.page.getByRole('button', { name: /^Gerar termo (de entrega|atualizado)$/ }).click();
   const condicoes = sup.page.getByRole('combobox', { name: /^Condição de/ });
@@ -192,7 +192,7 @@ test('sem NF não inventa data/garantia; "Dar baixa" no ⋯ explica ao suporte; 
 
   // 5) Janela "Novo equipamento": a etapa Fiscal começa em branco (antes vinha hoje e garantia +1 ano)
   const adm = await sessao(browser, 'admin');
-  await menu(adm.page).getByRole('button', { name: 'Equipamentos', exact: true }).click();
+  await abrirMenu(adm.page, 'Equipamentos', 'Inventário');
   await adm.page.getByRole('button', { name: /Novo equipamento/ }).first().click();
   const cadastro = adm.page.getByRole('dialog').last();
   await cadastro.getByRole('tab', { name: /Fiscal e garantia/ }).click();
@@ -209,7 +209,7 @@ test('sem NF não inventa data/garantia; "Dar baixa" no ⋯ explica ao suporte; 
 
   // 8) Suporte: "Dar baixa" no ⋯ da lista explica por que não pode
   const sup = await sessao(browser, 'suporte');
-  await menu(sup.page).getByRole('button', { name: 'Equipamentos', exact: true }).click();
+  await abrirMenu(sup.page, 'Equipamentos', 'Inventário');
   await sup.page.locator('#inventario-busca').fill(tag);
   await sup.page.getByRole('button', { name: `Mais ações de ${tag}` }).filter({ visible: true }).first().click();
   await sup.page.getByRole('menuitem', { name: 'Dar baixa' }).click();
@@ -219,7 +219,7 @@ test('sem NF não inventa data/garantia; "Dar baixa" no ⋯ explica ao suporte; 
 
   // 48) Admin: venda com R$ 0,00 é recusada pela tela e pelo banco
   await adm.page.reload(); // o notebook foi criado pela API depois que a tela do admin carregou
-  await menu(adm.page).getByRole('button', { name: 'Equipamentos', exact: true }).click();
+  await abrirMenu(adm.page, 'Equipamentos', 'Inventário');
   await adm.page.locator('#inventario-busca').fill(tag);
   await adm.page.getByRole('button', { name: `Mais ações de ${tag}` }).filter({ visible: true }).first().click();
   await adm.page.getByRole('menuitem', { name: 'Dar baixa' }).click();
@@ -252,7 +252,7 @@ test('sem NF não inventa data/garantia; "Dar baixa" no ⋯ explica ao suporte; 
 // =====================================================================================
 test('licença: valor aparece no Resumo (seed com preço por assento)', async ({ browser }) => {
   const adm = await sessao(browser, 'admin');
-  await menu(adm.page).getByRole('button', { name: /^Softwares e licenças/ }).first().click();
+  await abrirMenu(adm.page, /^Softwares e licenças/, 'Inventário');
   await adm.page.getByRole('button', { name: 'Microsoft 365 Business Standard', exact: true }).filter({ visible: true }).first().click();
   const ficha = adm.page.getByRole('dialog').filter({ hasText: 'Microsoft 365 Business Standard' }).last();
   await expect(ficha.getByText(/R\$\s?625,00/).first(), 'R$ 62,50 × 10 assentos').toBeVisible();
@@ -277,7 +277,7 @@ test('material de apoio: o autor exclui pela tela e a imagem sai do Storage', as
   expect(error, 'suporte grava o material').toBeNull();
 
   const sup = await sessao(browser, 'suporte');
-  await menu(sup.page).getByRole('button', { name: 'Material de apoio', exact: true }).click();
+  await abrirMenu(sup.page, 'Material de apoio', 'Conhecimento');
   await sup.page.getByRole('button', { name: new RegExp(titulo) }).click();
   await sup.page.getByRole('button', { name: 'Excluir', exact: true }).click();
   await sup.page.getByRole('alertdialog').getByRole('button', { name: 'Excluir', exact: true }).click();

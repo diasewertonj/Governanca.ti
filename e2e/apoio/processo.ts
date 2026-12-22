@@ -1,6 +1,6 @@
 // Apoio aos testes de admissão/desligamento: tela do processo (abre em janela própria).
 import { expect, type Locator, type Page } from '@playwright/test';
-import { entrar, escolherData, menu } from './comum';
+import { abrirMenu, entrar, escolherData } from './comum';
 
 /** Linha de um passo do checklist (pelo título exato). */
 export const passo = (p: Page, titulo: string) =>
@@ -24,7 +24,7 @@ export async function pedirAdmissao(
   opcoes: { gestor?: RegExp; jaLogado?: boolean; antesDeEnviar?: (p: Page) => Promise<void> } = {}
 ) {
   if (!opcoes.jaLogado) await entrar(page, 'rh');
-  await menu(page).getByRole('button', { name: /^Admissões e desligamentos/ }).click();
+  await abrirMenu(page, /^Admissões e desligamentos/, 'Pessoas');
   await page.getByRole('button', { name: 'Nova admissão' }).click();
   await page.getByLabel('Nome completo').fill(nome);
   await page.getByLabel(/E-mail corporativo/).fill(email);
@@ -45,7 +45,7 @@ export async function pedirDesligamento(
   ultimoDia: string,
   opcoes: { redirecionarPara?: RegExp; drivePara?: RegExp; tipo?: RegExp } = {}
 ) {
-  await menu(page).getByRole('button', { name: /^Admissões e desligamentos/ }).click();
+  await abrirMenu(page, /^Admissões e desligamentos/, 'Pessoas');
   await page.getByRole('button', { name: 'Novo desligamento' }).click();
   await escolherOpcao(page.getByLabel(/^Quem sai$/), quem);
   await escolherData(page, page.locator('#rh-campo-2'), ultimoDia);
@@ -77,7 +77,7 @@ export async function assinarComoTI(page: Page) {
 
 /** A T.I. abre o processo da pessoa: abre em janela (modal) dentro do sistema, na mesma página. */
 export async function abrirProcessoDe(page: Page, nome: string): Promise<Page> {
-  await menu(page).getByRole('button', { name: /^Admissões e desligamentos/ }).click();
+  await abrirMenu(page, /^Admissões e desligamentos/, 'Pessoas');
   await page.getByPlaceholder(/Buscar pessoa ou código/).fill(nome);
   await page.getByRole('button', { name: /^Abrir o processo/ }).first().click();
   await expect(page.getByRole('dialog').first()).toBeVisible();

@@ -5,7 +5,7 @@
 // suporte vê "Respondeu" na fila → quem abriu cancela com motivo mesmo assumido (28/43).
 // À parte: busca em "Meus chamados", tela de entrar (19) e Empresas em 1100 px.
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { clienteDe, entrar, menu, usuarios } from '../apoio/comum';
+import { abrirMenu, clienteDe, entrar, menu, usuarios } from '../apoio/comum';
 
 const marca = Date.now();
 const admin = () => clienteDe('admin');
@@ -20,7 +20,7 @@ async function sessao(browser: Browser, perfil: 'colaborador' | 'suporte') {
 
 async function abrirPeloMenu(page: Page, perfil: 'colaborador' | 'suporte', codigo: string, titulo: string) {
   await page.reload();
-  await menu(page).getByRole('button', { name: perfil === 'suporte' ? /^Chamados\b/ : /^Meus chamados/ }).click();
+  await abrirMenu(page, perfil === 'suporte' ? /^Chamados\b/ : /^Meus chamados/, perfil === 'suporte' ? 'Atendimento' : 'Minha área');
   await page.getByRole('button', { name: `Abrir o chamado ${codigo}` }).first().click();
   const ficha = page.getByRole('dialog', { name: titulo });
   await expect(ficha).toBeVisible();
@@ -73,7 +73,7 @@ test.describe.serial('achados 22/12: chamado do começo ao cancelamento, como us
     await ficha.getByRole('button', { name: 'Fechar chamado' }).click();
 
     // Busca e filtro em Meus chamados
-    await menu(p).getByRole('button', { name: /^Meus chamados/ }).click();
+    await abrirMenu(p, /^Meus chamados/, 'Minha área');
     await p.locator('#meus-chamados-busca').fill(String(marca));
     await expect(p.getByRole('button', { name: `Abrir o chamado ${codigo}` })).toBeVisible();
     await p.locator('#meus-chamados-busca').fill(`nada-disso-${marca}`);
@@ -129,7 +129,7 @@ test.describe.serial('achados 22/12: chamado do começo ao cancelamento, como us
     await expect(p.getByText(`A T.I. aguarda sua resposta no chamado ${codigo}`).first()).toBeVisible();
     await p.keyboard.press('Escape');
 
-    await menu(p).getByRole('button', { name: /^Meus chamados/ }).click();
+    await abrirMenu(p, /^Meus chamados/, 'Minha área');
     const linha = p.getByRole('row').filter({ hasText: codigo });
     await expect(linha.getByText('Aguardando você')).toBeVisible();
     await expect(linha.getByRole('button', { name: `Abrir o chamado ${codigo}` })).toHaveText('Responder');
@@ -159,7 +159,7 @@ test.describe.serial('achados 22/12: chamado do começo ao cancelamento, como us
   test('4. suporte vê "Respondeu" na fila; colaboradora cancela com motivo mesmo assumido', async ({ browser }) => {
     test.setTimeout(150_000);
     const sup = await sessao(browser, 'suporte');
-    await menu(sup.page).getByRole('button', { name: /^Chamados\b/ }).click();
+    await abrirMenu(sup.page, /^Chamados\b/, 'Atendimento');
     const linha = sup.page.getByRole('row').filter({ hasText: codigo });
     await expect(linha.getByText('Respondeu', { exact: true })).toBeVisible();
     await expect(linha.getByText('Em atendimento')).toBeVisible();
@@ -209,7 +209,7 @@ test('acesso encerrado: a mensagem aparece ao entrar (19)', async ({ page }) => 
 test('Empresas em 1100 px: as ações de cada empresa ficam na tela', async ({ page }) => {
   await page.setViewportSize({ width: 1100, height: 800 });
   await entrar(page, 'admin');
-  await menu(page).getByRole('button', { name: 'Minha conta', exact: true }).click();
+  await abrirMenu(page, 'Minha conta', 'Administração');
   await page.getByRole('tab', { name: 'Empresas', exact: true }).click();
   const editar = page.getByTitle(/^Editar /).first();
   await expect(editar).toBeVisible();
