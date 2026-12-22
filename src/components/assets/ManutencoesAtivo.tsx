@@ -1,6 +1,10 @@
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { CheckCircle2, ExternalLink, Plus, ShieldCheck, XCircle } from 'lucide-react';
+import { CheckCircle2, ExternalLink, Pencil, Plus, ShieldCheck, Undo2, XCircle } from 'lucide-react';
+import { corrigirManutencaoDb, erroCorrecaoManutencao, reabrirManutencaoDb, type CorrecaoManutencao } from '../../services/manutencaoDb.ts';
+import { mensagemDeErro } from '../../services/supabaseDb.ts';
+import { pedirTexto } from '../ui/dialogo.tsx';
+import { CampoMoeda } from '../ui/Campos.tsx';
 import { comQuemEstava } from '../../utils/vinculos.ts';
 import { useApp } from '../../context/AppContext.tsx';
 import type { Asset, Manutencao, StatusManutencao } from '../../types/index.ts';
@@ -16,7 +20,7 @@ import {
 import { AbrirArquivo } from '../comum/AbrirArquivo.tsx';
 import { ROTULO_CATEGORIA_ANEXO } from './AnexosAtivo.tsx';
 import { FormManutencao, type ModoManutencao } from './FormManutencao.tsx';
-import { Dado } from '../ui/Janela.tsx';
+import { Dado, Janela } from '../ui/Janela.tsx';
 
 const SELO_STATUS: Record<StatusManutencao, string> = {
   em_andamento: 'selo-atencao',
@@ -33,8 +37,27 @@ const LINK = 'link inline-flex items-center gap-0.5';
  * e "Cancelar"; "Registrar manutenção já feita" lança histórico sem mudar o status.
  */
 export const ManutencoesAtivo: React.FC<{ asset: Asset; podeEditar: boolean }> = ({ asset, podeEditar }) => {
-  const { fornecedores, contratos, tickets, employees, setSelectedTicketIdForDetail, setSelectedEmployeeIdFor360 } = useApp();
+  const { fornecedores, contratos, tickets, employees, setSelectedTicketIdForDetail, setSelectedEmployeeIdFor360, refreshSupabaseData } = useApp();
   const [form, setForm] = useState<{ modo: ModoManutencao; manutencao?: Manutencao } | null>(null);
+  const [corrigindo, setCorrigindo] = useState<Manutencao | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  // Desfazer só quando não há outra em andamento (o banco garante uma aberta por ativo)
+  const podeReabrir = !(asset.historicoManutencao || []).some((x) => x.status === 'em_andamento');
+
+  const desfazer = async (m: Manutencao) => {
+    const motivo = await pedirTexto(
+      `${m.status === 'concluida' ? 'Desfazer a conclusão' : 'Desfazer o cancelamento'} de "${m.descricao}"?\n\n` +
+        'A manutenção volta a "em andamento" e o equipamento a "em manutenção". Informe o motivo (fica registrado na observação).'
+    );
+    if (!motivo) return;
+    setErro(null);
+    try {
+      await reabrirManutencaoDb(m.id, motivo);
+      await refreshSupabaseData();
+    } catch (e) {
+      setErro(mensagemDeErro(e));
+    }
+  };
 
   const lista = manutencoesOrdenadas(asset.historicoManutencao);
   const nomeFornecedor = (id?: string) => (id ? fornecedores.find((f) => f.id === id)?.nome || 'Fornecedor removido' : 'T.I. interna');
@@ -63,6 +86,11 @@ export const ManutencoesAtivo: React.FC<{ asset: Asset; podeEditar: boolean }> =
         </dl>
       </section>
 
+      {erro && (
+        <p className="erro" role="alert">
+          {erro}
+        </p>
+      )}
       {lista.length === 0 ? (
         <p className="cartao px-4 py-3 texto-aux">Nenhuma manutenção registrada.</p>
       ) : (
@@ -74,6 +102,11 @@ export const ManutencoesAtivo: React.FC<{ asset: Asset; podeEditar: boolean }> =
             // Fase 9: com quem estava o equipamento no dia e quem abriu (ambos abrem a ficha da pessoa)
             const comQuem = comQuemEstava(asset, m.abertaEm);
             const abriu = m.criadoPor ? employees.find((e) => e.id === m.criadoPor) : undefined;
+            // 22/12 (achado 3): manutenção em andamento mostra com quem o equipamento está AGORA;
+            // se mudou de mãos depois da abertura, quem estava com ele na abertura fica ao lado
+            const atual = m.status === 'em_andamento' && asset.custodianteId ? employees.find((e) => e.id === asset.custodianteId) : undefined;
+            const naAbertura = atual && comQuem && comQuem.colaboradorId !== atual.id ? comQuem : undefined;
+            const editavel = podeEditar && m.status !== 'em_andamento';
             return (
               <li key={m.id} className="cartao space-y-2 p-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
@@ -123,9 +156,18 @@ export const ManutencoesAtivo: React.FC<{ asset: Asset; podeEditar: boolean }> =
                     )}
                   </p>
                 )}
-                {(comQuem || abriu) && (
+                {(comQuem || abriu || atual) && (
                   <p className="break-words text-slate-600">
-                    {comQuem && (
+                    {atual ? (
+                      <>
+                        Com:{' '}
+                        <button type="button" onClick={() => setSelectedEmployeeIdFor360(atual.id)} className={LINK}>
+                          {atual.nome}
+                          <ExternalLink className="ico-sm" aria-hidden="true" />
+                        </button>
+                        {naAbertura && ` (na abertura estava com ${naAbertura.colaboradorNome})`}
+                      </>
+                    ) : comQuem && (
                       <>
                         {comQuem.devolvidoEm ? 'Último a usar' : 'Com'}:{' '}
                         <button type="button" onClick={() => setSelectedEmployeeIdFor360(comQuem.colaboradorId)} className={LINK}>
@@ -135,7 +177,7 @@ export const ManutencoesAtivo: React.FC<{ asset: Asset; podeEditar: boolean }> =
                         {comQuem.devolvidoEm && ` (devolvido em ${formatDate(comQuem.devolvidoEm)})`}
                       </>
                     )}
-                    {comQuem && abriu && ' · '}
+                    {(atual || comQuem) && abriu && ' · '}
                     {abriu && (
                       <>
                         Aberta por:{' '}
@@ -168,6 +210,23 @@ export const ManutencoesAtivo: React.FC<{ asset: Asset; podeEditar: boolean }> =
                     </button>
                   </div>
                 )}
+                {/* 22/12 (achado 45): encerrada também se corrige (valor, data, OS) ou se desfaz */}
+                {editavel && (
+                  <div className="flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-3">
+                    <button
+                      type="button"
+                      onClick={() => void desfazer(m)}
+                      className="btn btn-sm btn-secundario"
+                      title={podeReabrir ? undefined : 'Já há outra manutenção em andamento neste equipamento'}
+                      disabled={!podeReabrir}
+                    >
+                      <Undo2 aria-hidden="true" /> {m.status === 'concluida' ? 'Desfazer conclusão' : 'Desfazer cancelamento'}
+                    </button>
+                    <button type="button" onClick={() => setCorrigindo(m)} className="btn btn-sm btn-secundario">
+                      <Pencil aria-hidden="true" /> Corrigir
+                    </button>
+                  </div>
+                )}
               </li>
             );
           })}
@@ -181,6 +240,99 @@ export const ManutencoesAtivo: React.FC<{ asset: Asset; podeEditar: boolean }> =
           <FormManutencao asset={asset} modo={form.modo} manutencao={form.manutencao} onClose={() => setForm(null)} />,
           document.body
         )}
+      {corrigindo &&
+        createPortal(
+          <CorrigirManutencao
+            manutencao={corrigindo}
+            onFechar={() => setCorrigindo(null)}
+            onSalvo={async () => {
+              setCorrigindo(null);
+              await refreshSupabaseData();
+            }}
+          />,
+          document.body
+        )}
     </div>
+  );
+};
+
+/** 22/12 (achado 45): corrige a manutenção encerrada (o banco recusa se o ativo estiver baixado) */
+const CorrigirManutencao: React.FC<{ manutencao: Manutencao; onFechar: () => void; onSalvo: () => void | Promise<void> }> = ({
+  manutencao: m,
+  onFechar,
+  onSalvo,
+}) => {
+  const [dados, setDados] = useState<CorrecaoManutencao>({
+    descricao: m.descricao,
+    numeroOs: m.numeroOs || '',
+    custo: Number(m.custo) || 0,
+    concluidaEm: m.concluidaEm || '',
+    observacoes: m.observacoes || '',
+  });
+  const [erro, setErro] = useState<string | null>(null);
+  const [salvando, setSalvando] = useState(false);
+  const concluida = m.status === 'concluida';
+  const salvar = async () => {
+    const problema = erroCorrecaoManutencao(dados, m.abertaEm, concluida);
+    if (problema) return setErro(problema);
+    setSalvando(true);
+    setErro(null);
+    try {
+      await corrigirManutencaoDb(m.id, dados);
+      await onSalvo();
+    } catch (e) {
+      setErro(mensagemDeErro(e));
+    } finally {
+      setSalvando(false);
+    }
+  };
+  const id = (c: string) => `corrigir-man-${m.id}-${c}`;
+  return (
+    <Janela
+      tamanho="m"
+      titulo="Corrigir manutenção"
+      subtitulo={`${ROTULO_TIPO_MANUTENCAO[m.tipo]} · ${ROTULO_STATUS_MANUTENCAO[m.status]}`}
+      onFechar={onFechar}
+      rodape={
+        <>
+          <button type="button" onClick={onFechar} disabled={salvando} className="btn btn-secundario">
+            Cancelar
+          </button>
+          <button type="button" onClick={() => void salvar()} disabled={salvando} className="btn btn-primario">
+            {salvando ? 'Salvando...' : 'Salvar correção'}
+          </button>
+        </>
+      }
+    >
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        <div className="md:col-span-2">
+          <label htmlFor={id('descricao')} className="rotulo">Descrição *</label>
+          <input id={id('descricao')} value={dados.descricao} onChange={(e) => setDados({ ...dados, descricao: e.target.value })} className="campo" />
+        </div>
+        <div>
+          <label htmlFor={id('os')} className="rotulo">Nº da OS</label>
+          <input id={id('os')} value={dados.numeroOs} onChange={(e) => setDados({ ...dados, numeroOs: e.target.value })} className="campo" />
+        </div>
+        <div>
+          <label htmlFor={id('custo')} className="rotulo">Custo</label>
+          <CampoMoeda id={id('custo')} valor={dados.custo} onMudar={(v) => setDados({ ...dados, custo: v ?? 0 })} />
+        </div>
+        {concluida && (
+          <div>
+            <label htmlFor={id('conclusao')} className="rotulo">Data de conclusão *</label>
+            <input id={id('conclusao')} type="date" value={dados.concluidaEm} onChange={(e) => setDados({ ...dados, concluidaEm: e.target.value })} className="campo" />
+          </div>
+        )}
+        <div className="md:col-span-2">
+          <label htmlFor={id('obs')} className="rotulo">Observações</label>
+          <textarea id={id('obs')} rows={3} value={dados.observacoes} onChange={(e) => setDados({ ...dados, observacoes: e.target.value })} className="campo" />
+        </div>
+        {erro && (
+          <p className="erro md:col-span-2" role="alert">
+            {erro}
+          </p>
+        )}
+      </div>
+    </Janela>
   );
 };

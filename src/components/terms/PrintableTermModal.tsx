@@ -426,6 +426,7 @@ export const PrintableTermModal: React.FC<PrintableTermModalProps> = ({ term, on
                         </td>
                         <td className={`${celula} font-mono`}>{l.patrimonio || SEM_TOMBO}</td>
                         <td className={celula}>
+                          {isEntrega && <Caixa marcada={l.condicao === 'novo'} rotulo="Novo" />}
                           <Caixa marcada={l.condicao === 'bom'} rotulo="Bom" />
                           <Caixa marcada={l.condicao === 'avaria'} rotulo="Avaria" />
                         </td>
@@ -488,6 +489,12 @@ export const PrintableTermModal: React.FC<PrintableTermModalProps> = ({ term, on
                   </div>
                   <p className="font-semibold">{t.responsavelTINome}</p>
                   <p className="text-[10px] text-slate-500">Responsável T.I.</p>
+                  {/* Reteste 23/12 (A): quem assinou pela T.I. fica à parte; o responsável aceito pelo colaborador não muda */}
+                  {t.aceiteTiEm && t.aceiteTiNome && t.aceiteTiNome !== t.responsavelTINome && (
+                    <p className="text-[10px] text-slate-600" data-testid="assinado-pela-ti">
+                      Assinado pela T.I.: {t.aceiteTiNome} em {formatDateTime(t.aceiteTiEm)}
+                    </p>
+                  )}
                 </div>
               </div>
             </section>

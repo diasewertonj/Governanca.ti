@@ -537,10 +537,21 @@ export const Software360Modal: React.FC<Software360ModalProps> = ({ softwareId, 
               </button>
             </CartaoInfo>
             <CartaoInfo rotulo="Fornecedor">{nomeFornecedor || license.fabricante || 'Não informado'}</CartaoInfo>
-            {isTI && fonte.valor > 0 && (
-              <CartaoInfo rotulo="Valor">
-                {formatCurrency(fonte.valor)}
-                {fonte.periodicidade === 'anual' ? '/ano' : fonte.periodicidade === 'unico' ? ' (único)' : '/mês'}
+            {/* 22/12 (achado 47): o valor sempre aparece no Resumo para a T.I. (sem custo / não informado também) */}
+            {isTI && (
+              <CartaoInfo rotulo="Valor" tom={fonte.forma !== 'sem_custo' && !(fonte.valor > 0) ? 'atencao' : undefined}>
+                {fonte.forma === 'sem_custo' ? (
+                  'Sem custo'
+                ) : fonte.valor > 0 ? (
+                  <>
+                    {formatCurrency(fonte.valor)}
+                    {fonte.periodicidade === 'anual' ? '/ano' : fonte.periodicidade === 'unico' ? ' (único)' : '/mês'}
+                  </>
+                ) : (
+                  'Não informado'
+                )}
+                {fonte.forma === 'contrato' && <span className="block texto-aux font-normal">pelo contrato</span>}
+                {fonte.forma !== 'sem_custo' && !(fonte.valor > 0) && <span className="block texto-aux font-normal">informe em Editar</span>}
               </CartaoInfo>
             )}
             {fonte.renovacao && (

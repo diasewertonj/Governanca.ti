@@ -13,7 +13,7 @@ import { useApp } from '../../context/AppContext.tsx';
 import { useCompras } from '../../context/ComprasContext.tsx';
 import type { CategoriaDespesa, CotacaoPedido, ItemPedido, PedidoCompra } from '../../types/index.ts';
 import { ROTULO_CATEGORIA, brl } from '../../utils/financeiro.ts';
-import { unitarioDoItem } from '../../utils/compras.ts';
+import { setorDeQuemPede, unitarioDoItem } from '../../utils/compras.ts';
 import { validarArquivo } from '../../services/supabaseDb.ts';
 import { Janela } from '../ui/Janela.tsx';
 import { CampoMoeda } from '../ui/Campos.tsx';
@@ -53,13 +53,15 @@ export const FormPedido: React.FC<{
   onSalvo?: (p: PedidoCompra) => void;
 }> = ({ inicial, simples, somenteDados, onClose, onSalvo }) => {
   const { employees, departments, fornecedores, tickets, currentUser, currentRole } = useApp();
-  const { salvarPedido, solicitarCompra, anexarCotacao } = useCompras();
-  // O setor começa vazio ("Escolha o setor", obrigatório): nada de pré-preencher com o de quem pede.
+  const { salvarPedido, solicitarCompra, anexarCotacao, editarPedidoSolicitante } = useCompras();
+  // Achado 22/12: o setor começa com o de quem pede (cadastro), e dá para trocar (continua obrigatório).
   // Consultor externo pede só para si (destino = ele mesmo).
   const externo = currentUser?.tipoVinculo === 'externo';
   // O ponto de partida conta como "sem alteração": Esc fecha sem perguntar
   const [partida] = useState<PedidoCompra>(() =>
-    inicial.codigo ? inicial : { ...inicial, ...(externo ? { colaboradorDestinoId: currentUser?.id } : {}) }
+    inicial.codigo
+      ? inicial
+      : { ...inicial, area: inicial.area || setorDeQuemPede(currentUser, departments), ...(externo ? { colaboradorDestinoId: currentUser?.id } : {}) }
   );
   const [p, setP] = useState<PedidoCompra>(partida);
   const [erro, setErro] = useState('');
@@ -115,7 +117,8 @@ export const FormPedido: React.FC<{
     ].filter(Boolean);
     if (falta.length) return setErro(`Preencha ${falta.join(', ')}.`);
     setSalvando(true);
-    const r = simples ? await solicitarCompra(p) : await salvarPedido(p, enviar);
+    // Achado 23: quem pediu edita o próprio pedido (enquanto ninguém cotou) pela mesma janela
+    const r = simples ? (novo ? await solicitarCompra(p) : await editarPedidoSolicitante(p)) : await salvarPedido(p, enviar);
     setSalvando(false);
     if (r.erro && !r.item) return setErro(r.erro);
     if (r.erro) setErro(r.erro);
@@ -141,7 +144,7 @@ export const FormPedido: React.FC<{
           </button>
           {simples ? (
             <button type="button" disabled={salvando} onClick={() => salvar(true)} className="btn btn-primario">
-              <Send /> {salvando ? 'Enviando…' : 'Enviar pedido'}
+              {novo ? <Send /> : <Save />} {salvando ? (novo ? 'Enviando…' : 'Salvando…') : novo ? 'Enviar pedido' : 'Salvar alterações'}
             </button>
           ) : (
             <>
@@ -171,11 +174,11 @@ export const FormPedido: React.FC<{
               <legend className="rotulo">Tipo de pedido</legend>
               <div className="flex flex-col gap-2 sm:flex-row sm:gap-6">
                 <label className="inline-flex items-center gap-2 text-slate-700">
-                  <input type="radio" name={id('tipo')} checked={p.tipoPedido !== 'outros'} onChange={() => setP({ ...p, tipoPedido: 'ti', categoria: p.categoria === 'outros' ? 'hardware' : p.categoria, itens: p.itens.map((i) => (i.tipo === 'servico' ? { ...i, tipo: 'equipamento', categoriaAtivo: 'hardware' } : i)) })} />
+                  <input type="radio" name={id('tipo')} disabled={simples && !novo} checked={p.tipoPedido !== 'outros'} onChange={() => setP({ ...p, tipoPedido: 'ti', categoria: p.categoria === 'outros' ? 'hardware' : p.categoria, itens: p.itens.map((i) => (i.tipo === 'servico' ? { ...i, tipo: 'equipamento', categoriaAtivo: 'hardware' } : i)) })} />
                   De T.I. (equipamento, acessório, software) — a T.I. cota
                 </label>
                 <label className="inline-flex items-center gap-2 text-slate-700">
-                  <input type="radio" name={id('tipo')} checked={p.tipoPedido === 'outros'} onChange={() => setP({ ...p, tipoPedido: 'outros', categoria: 'outros', itens: p.itens.map((i) => ({ ...i, tipo: 'servico', estoqueItemId: undefined, licencaId: undefined })) })} />
+                  <input type="radio" name={id('tipo')} disabled={simples && !novo} checked={p.tipoPedido === 'outros'} onChange={() => setP({ ...p, tipoPedido: 'outros', categoria: 'outros', itens: p.itens.map((i) => ({ ...i, tipo: 'servico', estoqueItemId: undefined, licencaId: undefined })) })} />
                   Outros (móveis, material, serviços) — Compras cota
                 </label>
               </div>

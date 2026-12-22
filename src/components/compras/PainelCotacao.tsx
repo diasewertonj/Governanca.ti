@@ -12,6 +12,7 @@ import { validarArquivo } from '../../services/supabaseDb.ts';
 import { confirmar } from '../ui/dialogo.tsx';
 import { useRegistrarPendencias } from '../../hooks/usePendencias.ts';
 import { ItensDoPedido } from './ItensDoPedido.tsx';
+import { cotacaoPronta } from '../../utils/compras.ts';
 
 const chave = (p: Pick<PedidoCompra, 'itens' | 'cotacoes'>) => JSON.stringify({ i: p.itens, c: p.cotacoes });
 
@@ -21,7 +22,7 @@ export const PainelCotacao: React.FC<{ pedido: PedidoCompra; onAlterado: (altera
   onAlterado,
   onConcluir,
 }) => {
-  const { salvarPedido, anexarCotacao } = useCompras();
+  const { salvarPedido, anexarCotacao, concluirCotacao } = useCompras();
   const [p, setP] = useState(pedido);
   const [base, setBase] = useState(chave(pedido));
   const [erro, setErro] = useState('');
@@ -67,14 +68,29 @@ export const PainelCotacao: React.FC<{ pedido: PedidoCompra; onAlterado: (altera
     });
     if (ok) setP((x) => ({ ...x, itens: x.itens.filter((y) => y.id !== i.id), cotacoes: x.cotacoes.filter((c) => c.itemId !== i.id) }));
   };
+  // Achado 20: com opção em todo item, salvar já põe o pedido na aprovação — o botão diz isso e pede confirmação
+  const vaiParaAprovacao = cotacaoPronta({ ...pedido, itens: p.itens, cotacoes: p.cotacoes, cotacaoReaberta: false });
+  const semOpcao = p.itens.filter((i) => !p.cotacoes.some((c) => c.itemId === i.id)).length;
   const salvar = async () => {
     if (p.itens.some((i) => !i.descricao.trim())) return setErro('Descreva cada item.');
+    if (
+      vaiParaAprovacao &&
+      !(await confirmar({
+        titulo: `Enviar ${pedido.codigo} para aprovação?`,
+        mensagem: `Todos os itens têm opção de compra: ao salvar, a cotação fica pronta e o pedido passa para a aprovação (${pedido.gestorNome ? `gestor ${pedido.gestorNome}, ` : ''}Compras ou admin da T.I.). Ainda dá para ajustar enquanto ninguém aprovar.`,
+        confirmar: 'Enviar para aprovação',
+        cancelar: 'Continuar editando',
+      }))
+    )
+      return;
     setSalvando(true);
     // Salvar a cotação fecha a reabertura da devolução para ajuste
     const r = await salvarPedido({ ...pedido, itens: p.itens, cotacoes: p.cotacoes, cotacaoReaberta: false }, false);
+    // A etapa "Aguardando aprovação" ganha data e quem (evento no histórico)
+    const e2 = !r.erro && vaiParaAprovacao ? await concluirCotacao(pedido.id) : null;
     setSalvando(false);
-    setErro(r.erro || '');
-    if (!r.erro) onConcluir?.();
+    setErro(r.erro || (e2 ? `Cotação salva, mas o histórico não registrou a conclusão: ${e2}` : ''));
+    if (!r.erro && !e2) onConcluir?.();
   };
 
   return (
@@ -99,9 +115,14 @@ export const PainelCotacao: React.FC<{ pedido: PedidoCompra; onAlterado: (altera
         )}
         {/* Devolvido para ajuste: salvar (mesmo sem mudança) confirma a cotação e a devolve para a aprovação */}
         <button type="button" disabled={salvando || (!alterado && !pedido.cotacaoReaberta)} onClick={salvar} className="btn btn-sm btn-primario">
-          <Save /> {salvando ? 'Salvando…' : 'Salvar cotação'}
+          <Save /> {salvando ? 'Salvando…' : vaiParaAprovacao ? 'Salvar e enviar para aprovação' : 'Salvar cotação'}
         </button>
       </div>
+      {!vaiParaAprovacao && semOpcao > 0 && (alterado || pedido.cotacaoReaberta) && (
+        <p className="texto-aux text-right">
+          {semOpcao === 1 ? 'Falta opção em 1 item' : `Falta opção em ${semOpcao} itens`}: ao salvar, o pedido continua em cotação (não vai para a aprovação).
+        </p>
+      )}
       {pedido.cotacaoReaberta && !alterado && (
         <p className="texto-aux text-right">Devolvido para ajuste: ajuste as opções ou salve como está para liberar a nova aprovação.</p>
       )}

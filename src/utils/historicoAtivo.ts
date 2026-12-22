@@ -22,6 +22,40 @@ export interface EventoAtivo {
   detalhe?: string;
   /** Termo da entrega, quando houver (botão "Ver termo" no evento) */
   termoId?: string;
+  /** 22/12 (achado 6): data e hora reais do registro (desempate no mesmo dia) */
+  momento?: string;
+  /** 22/12 (achado 7): quem fez (id do colaborador) e o rótulo do detalhe (Motivo, Justificativa...) */
+  por?: string;
+  rotuloDetalhe?: string;
+  /** Entrada de custódia de origem (entrega e devolução da mesma pessoa andam juntas) */
+  custodiaId?: string;
+}
+
+const PREFIXO_JUSTIFICATIVA = 'Entrega pela T.I. — justificativa: ';
+const OBS_GENERICA = 'Transferência de custódia realizada pelo setor de TI';
+
+/** Observação da entrega: a justificativa do repasse (2º equipamento) ou a observação gravada */
+export function detalheDaEntrega(observacoes?: string): { rotulo: string; texto: string } | undefined {
+  const obs = observacoes?.trim();
+  if (!obs || obs === OBS_GENERICA) return undefined;
+  if (obs.startsWith(PREFIXO_JUSTIFICATIVA)) return { rotulo: 'Justificativa', texto: obs.slice(PREFIXO_JUSTIFICATIVA.length).trim() };
+  return { rotulo: 'Obs.', texto: obs };
+}
+
+/**
+ * 22/12 (achado 6): ordem real da linha do tempo. Dia primeiro; no mesmo dia, a hora gravada
+ * pelo banco quando os dois eventos têm; sem hora, a devolução de uma pessoa vem antes da
+ * entrega a outra (troca de mãos) e a entrega antes da devolução da mesma pessoa.
+ * Último desempate: a ordem do tipo e o id (estável).
+ */
+export function compararEventos(a: EventoAtivo, b: EventoAtivo): number {
+  const dia = a.data.slice(0, 10).localeCompare(b.data.slice(0, 10));
+  if (dia) return dia;
+  if (a.momento && b.momento && a.momento !== b.momento) return a.momento.localeCompare(b.momento);
+  if (a.grupo === 'custodia' && b.grupo === 'custodia' && a.custodiaId !== b.custodiaId && a.ordem !== b.ordem) {
+    return a.ordem === 3 ? -1 : 1;
+  }
+  return a.ordem - b.ordem || a.id.localeCompare(b.id);
 }
 
 /** Linha do tempo do equipamento: compra, entregas/devoluções, manutenções e baixas */
@@ -49,6 +83,11 @@ export function eventosDoAtivo(asset: Asset, nomeFornecedor?: string): EventoAti
         selo: 'selo-info',
         texto: `Entregue a ${h.colaboradorNome}`,
         termoId: h.termoId,
+        momento: h.criadoEm,
+        por: h.entreguePor,
+        custodiaId: h.id,
+        detalhe: detalheDaEntrega(h.observacoes)?.texto,
+        rotuloDetalhe: detalheDaEntrega(h.observacoes)?.rotulo,
       });
     }
     if (h.dataDevolucao) {
@@ -61,6 +100,10 @@ export function eventosDoAtivo(asset: Asset, nomeFornecedor?: string): EventoAti
         selo: 'selo-neutro',
         texto: `Devolvido por ${h.colaboradorNome}`,
         detalhe: h.motivoDevolucao,
+        rotuloDetalhe: 'Motivo',
+        momento: h.devolvidoEm,
+        por: h.devolvidoPor,
+        custodiaId: h.id,
       });
     }
   }
@@ -73,6 +116,8 @@ export function eventosDoAtivo(asset: Asset, nomeFornecedor?: string): EventoAti
       rotulo: 'Manutenção',
       selo: 'selo-atencao',
       texto: `${ROTULO_TIPO_MANUTENCAO[m.tipo]} aberta: ${m.descricao}`,
+      momento: m.criadoEm,
+      por: m.criadoPor,
     });
     if (m.status === 'concluida' && m.concluidaEm) {
       ev.push({
@@ -83,6 +128,8 @@ export function eventosDoAtivo(asset: Asset, nomeFornecedor?: string): EventoAti
         rotulo: 'Manutenção',
         selo: 'selo-ok',
         texto: `Manutenção concluída: ${m.descricao}`,
+        momento: m.encerradoEm,
+        por: m.encerradoPor,
       });
     }
     if (m.status === 'cancelada' && m.encerradoEm) {
@@ -94,6 +141,8 @@ export function eventosDoAtivo(asset: Asset, nomeFornecedor?: string): EventoAti
         rotulo: 'Manutenção',
         selo: 'selo-neutro',
         texto: `Manutenção cancelada: ${m.descricao}`,
+        momento: m.encerradoEm,
+        por: m.encerradoPor,
       });
     }
   }
@@ -106,6 +155,8 @@ export function eventosDoAtivo(asset: Asset, nomeFornecedor?: string): EventoAti
       rotulo: 'Baixa',
       selo: 'selo-problema',
       texto: `Baixa patrimonial: ${ROTULO_MOTIVO_BAIXA[b.motivo]}`,
+      momento: b.criadoEm,
+      por: b.criadoPor,
     });
     if (b.estornadaEm) {
       ev.push({
@@ -117,11 +168,14 @@ export function eventosDoAtivo(asset: Asset, nomeFornecedor?: string): EventoAti
         selo: 'selo-neutro',
         texto: 'Baixa estornada',
         detalhe: b.motivoEstorno,
+        rotuloDetalhe: 'Motivo',
+        momento: b.estornadaEm,
+        por: b.estornadaPor,
       });
     }
   }
   // Ordem cronológica (do mais antigo ao mais recente), não agrupada por tipo
-  return ev.sort((a, b) => a.data.localeCompare(b.data) || a.ordem - b.ordem);
+  return ev.sort(compararEventos);
 }
 
 /** Filtro da linha do tempo: "tudo" inclui a compra; os demais isolam o grupo */

@@ -114,6 +114,18 @@ describe('com quem o equipamento estava', () => {
     expect(comQuemEstava(asset, '2026-01-01')?.colaboradorId).toBe('emp-2');
   });
 
+  it('22/12 (achado 3): troca de mãos no mesmo dia fica com quem recebeu (não com quem devolveu)', () => {
+    const troca = {
+      historicoCustodia: [
+        { id: 'h1', colaboradorId: 'emp-g', colaboradorNome: 'Gustavo', dataEntrega: '2025-01-10', dataDevolucao: '2025-07-01' },
+        { id: 'h2', colaboradorId: 'emp-c', colaboradorNome: 'Clara', dataEntrega: '2025-07-01' },
+      ],
+    } as Pick<Asset, 'historicoCustodia'>;
+    expect(comQuemEstava(troca, '2025-07-01')?.colaboradorNome).toBe('Clara');
+    expect(comQuemEstava({ historicoCustodia: [...troca.historicoCustodia].reverse() }, '2025-07-01')?.colaboradorNome).toBe('Clara');
+    expect(comQuemEstava(troca, '2025-06-30')?.colaboradorNome).toBe('Gustavo');
+  });
+
   it('ninguém na data: a última pessoa, marcada como devolvido', () => {
     const devolvido = {
       historicoCustodia: [

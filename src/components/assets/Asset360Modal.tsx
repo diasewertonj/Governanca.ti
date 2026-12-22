@@ -43,7 +43,7 @@ import { ManutencoesAtivo } from './ManutencoesAtivo.tsx';
 import { FormManutencao } from './FormManutencao.tsx';
 import { FormBaixa } from './FormBaixa.tsx';
 import { BaixaPatrimonial } from './BaixaPatrimonial.tsx';
-import { ROTULO_MOTIVO_BAIXA, baixaVigente, podeEnviarParaManutencao, statusAoMudarCustodia } from '../../utils/cicloVida.ts';
+import { ROTULO_DESTINO_BAIXA, ROTULO_MOTIVO_BAIXA, baixaVigente, motivoSemBaixa, podeEnviarParaManutencao, statusAoMudarCustodia } from '../../utils/cicloVida.ts';
 import { contarAtendimentoAberto, eventosDoAtivo, filtrarEventosDoAtivo, type FiltroHistoricoAtivo } from '../../utils/historicoAtivo.ts';
 import { chamadosDoAtivo } from '../../utils/vinculos.ts';
 import { ChamadosVinculados } from '../servicedesk/ChamadosVinculados.tsx';
@@ -347,7 +347,8 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
             {' · '}
             {tipoEquipamento ? <span>{tipoEquipamento}</span> : <span className="capitalize">{asset.categoria}</span>}
             {' · S/N '}
-            <span className="font-mono">{asset.serialNumber}</span>
+            {/* 22/12: série em branco não deixa "S/N" solto */}
+            {asset.serialNumber?.trim() ? <span className="font-mono">{asset.serialNumber}</span> : <span className="italic">não informado</span>}
           </>
         }
         onFechar={onClose}
@@ -405,8 +406,19 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
               <QrCode />
               <Rotulo texto="Etiqueta QR" />
             </button>
-            {currentRole === 'ti_admin' && !descartado && (
-              <button type="button" title="Dar baixa" aria-label="Dar baixa" onClick={() => setDandoBaixa(true)} className="btn btn-sm btn-perigo">
+            {/* 22/12 (achado 8): a T.I. vê "Dar baixa"; quem não pode recebe o motivo (o banco também recusa) */}
+            {isTI && !descartado && (
+              <button
+                type="button"
+                title={motivoSemBaixa(currentRole) || 'Dar baixa'}
+                aria-label="Dar baixa"
+                onClick={() => {
+                  const motivo = motivoSemBaixa(currentRole);
+                  if (motivo) void avisar({ titulo: 'Dar baixa', mensagem: motivo });
+                  else setDandoBaixa(true);
+                }}
+                className="btn btn-sm btn-perigo"
+              >
                 <Archive aria-hidden="true" />
                 <Rotulo texto="Dar baixa" />
               </button>
@@ -438,13 +450,21 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
               </CartaoInfo>
             ) : (
               <CartaoInfo rotulo="Com quem está" icone={currentCustodian ? undefined : Package}>
-                {currentCustodian ? pessoa(currentCustodian.id, currentCustodian.nome) : 'Em estoque'}
+                {currentCustodian ? pessoa(currentCustodian.id, currentCustodian.nome) : descartado ? 'Baixado (fora do estoque)' : 'Em estoque'}
                 {currentCustodian?.cargo && <span className="block texto-aux font-normal">{currentCustodian.cargo}</span>}
               </CartaoInfo>
             )}
-            <CartaoInfo rotulo="Local" icone={usoGeral ? MapPin : undefined}>
-              {(usoGeral ? localCompleto : [department?.nome, localCompleto].filter(Boolean).join(' · ')) || 'Sem local informado'}
-            </CartaoInfo>
+            {/* Reteste 23/12: baixado não está no "Estoque de T.I.": o cartão diz para onde foi */}
+            {descartado && !usoGeral ? (
+              <CartaoInfo rotulo="Destino da baixa">
+                {baixa ? ROTULO_DESTINO_BAIXA[baixa.destino] : 'Fora da empresa'}
+                {baixa?.destinatario && <span className="block texto-aux font-normal">{baixa.destinatario}</span>}
+              </CartaoInfo>
+            ) : (
+              <CartaoInfo rotulo="Local" icone={usoGeral ? MapPin : undefined}>
+                {(usoGeral ? localCompleto : [department?.nome, localCompleto].filter(Boolean).join(' · ')) || 'Sem local informado'}
+              </CartaoInfo>
+            )}
             <CartaoInfo rotulo="Garantia até" tom={warranty.status === 'expirada' ? 'problema' : warranty.status === 'expirando' ? 'atencao' : undefined}>
               {warranty.fim || asset.fiscal?.dataGarantia ? formatDate(warranty.fim || asset.fiscal?.dataGarantia) : 'Sem garantia informada'}
               <span className="block texto-aux font-normal">{textoGarantia}</span>
@@ -519,7 +539,8 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
                 )}
                 {isTI && (
                   <Dado rotulo="Nota fiscal">
-                    Nº {asset.fiscal?.numeroNF || 'S/N'}
+                    {/* Reteste 23/12: "S/N" parecia número de série; sem nota, diz que não há */}
+                    {asset.fiscal?.numeroNF ? `Nº ${asset.fiscal.numeroNF}` : 'Sem nota fiscal'}
                     {asset.fiscal?.serieNF ? ` · série ${asset.fiscal.serieNF}` : ''}
                     {linkNfDrive && (
                       <>
@@ -723,6 +744,12 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
                 <Dado rotulo="Pessoa">{pessoa(currentCustodian.id, currentCustodian.nome)}</Dado>
                 <Dado rotulo="Em posse desde">{formatDate(asset.dataEntregaAtual)}</Dado>
               </dl>
+            ) : descartado ? (
+              // 22/12 (achado 4): baixado não está no estoque nem pode ser entregue
+              <p className="texto-aux">
+                Equipamento baixado{baixa ? ` em ${formatDate(baixa.dataBaixa)} (${ROTULO_MOTIVO_BAIXA[baixa.motivo]})` : ''}: fora do estoque, não pode ser
+                entregue nem emprestado. Para voltar a usar, o administrador estorna a baixa.
+              </p>
             ) : (
               <p className="texto-aux">
                 Nenhum colaborador alocado no momento. O item está no estoque e pronto para empréstimo.
@@ -836,7 +863,13 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
                     <span className={`selo ${ev.selo} shrink-0`}>{ev.rotulo}</span>
                     <span className="min-w-0 flex-1 break-words text-slate-800">
                       {ev.texto}
-                      {ev.detalhe && <span className="block text-slate-500">Motivo: {ev.detalhe}</span>}
+                      {ev.detalhe && (
+                        <span className="block text-slate-500">
+                          {ev.rotuloDetalhe || 'Motivo'}: {ev.detalhe}
+                        </span>
+                      )}
+                      {/* 22/12 (achado 7): quem registrou */}
+                      {ev.por && <span className="block texto-aux">por {employees.find((e) => e.id === ev.por)?.nome || 'usuário removido'}</span>}
                     </span>
                     {ev.termoId && (
                       <button type="button" onClick={() => handleViewTerm(ev.termoId)} className="btn btn-sm btn-secundario shrink-0">

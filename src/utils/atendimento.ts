@@ -120,12 +120,35 @@ export const passosAReverter = <T extends { tipo: string; status: string; titulo
 const ehTI = (papel: UserRole) => papel === 'ti_admin' || papel === 'ti_suporte';
 
 /**
- * Suporte: quem abriu cancela enquanto ninguém começou; a T.I. cancela qualquer um em aberto.
- * Admissão/desligamento: só a T.I.
+ * Suporte: quem abriu cancela (com motivo) enquanto não encerrado, mesmo depois de assumido;
+ * a T.I. cancela qualquer um em aberto. Admissão/desligamento: só a T.I. (mesma regra do banco)
  */
 export const podeCancelar = (t: Pick<Ticket, 'status' | 'solicitanteId' | 'tipo'>, papel: UserRole, meuId?: string) =>
-  !chamadoEncerrado(t) &&
-  (ehTI(papel) || (t.tipo === 'suporte' && t.solicitanteId === meuId && t.status === 'aberto'));
+  !chamadoEncerrado(t) && (ehTI(papel) || (t.tipo === 'suporte' && !!meuId && t.solicitanteId === meuId));
+
+/** 22/12: quem abriu edita título e descrição enquanto o chamado não for encerrado (editar_meu_chamado) */
+export const podeEditarMeuChamado = (t: Pick<Ticket, 'status' | 'solicitanteId' | 'tipo'>, meuId?: string) =>
+  t.tipo === 'suporte' && !!meuId && t.solicitanteId === meuId && !chamadoEncerrado(t);
+
+/** Mesmas regras do banco (editar_meu_chamado), para avisar antes de enviar */
+export function erroEdicaoChamado(titulo: string, descricao: string): string | null {
+  const t = titulo.trim();
+  if (t.length < 3 || t.length > 150) return 'O título precisa ter de 3 a 150 caracteres.';
+  if (descricao.trim().length < 5) return 'Descreva o problema (pelo menos 5 caracteres).';
+  return null;
+}
+
+/** 22/12: a T.I. pediu uma resposta de quem abriu (destaque "aguardando você") */
+export const aguardandoSolicitante = (t: Pick<Ticket, 'status' | 'aguardandoMotivo'>) =>
+  t.status === 'aguardando_terceiro' && t.aguardandoMotivo === 'solicitante';
+
+/** 22/12: quem abriu respondeu por último na conversa (a T.I. vê "Respondeu" na fila) */
+export function solicitanteRespondeu(t: Pick<Ticket, 'status' | 'solicitanteId' | 'mensagens'>): boolean {
+  if (chamadoEncerrado(t)) return false;
+  const publicas = (t.mensagens || []).filter((m) => !m.ehNotaInterna);
+  const ultima = publicas[publicas.length - 1];
+  return !!ultima && ultima.autorId === t.solicitanteId;
+}
 
 /** Reabrir: chamado de suporte encerrado; quem abriu ou a T.I. */
 export const podeReabrirChamado = (t: Pick<Ticket, 'status' | 'solicitanteId' | 'tipo'>, papel: UserRole, meuId?: string) =>
@@ -138,6 +161,20 @@ export const podeAvaliar = (t: Pick<Ticket, 'status' | 'solicitanteId' | 'tecnic
   t.solicitanteId === meuId &&
   !!t.tecnicoResponsavelId &&
   t.tecnicoResponsavelId !== t.solicitanteId;
+
+/**
+ * 22/12: o que pede algo de quem abriu — responder (a T.I. aguarda) ou avaliar (resolvido sem nota).
+ * Em "Meus chamados" vem primeiro e com destaque.
+ */
+export function pendenciaDoSolicitante(
+  t: Pick<Ticket, 'status' | 'aguardandoMotivo' | 'solicitanteId' | 'tecnicoResponsavelId' | 'avaliacao'>,
+  meuId?: string
+): 'responder' | 'avaliar' | null {
+  if (!meuId || t.solicitanteId !== meuId) return null;
+  if (aguardandoSolicitante(t)) return 'responder';
+  if (podeAvaliar(t, meuId) && !t.avaliacao) return 'avaliar';
+  return null;
+}
 
 /** "1h 20min" a partir de minutos */
 export function formatarTempo(min?: number): string {
@@ -172,6 +209,7 @@ export function descreverEvento(e: Pick<EventoChamado, 'tipo' | 'de' | 'para' | 
     case 'prioridade':
       return `Prioridade: ${seta(e.de && rotuloPrioridade(e.de), e.para && rotuloPrioridade(e.para))}`;
     case 'dados':
+      if (e.detalhe === 'descrição') return 'Descrição atualizada';
       return `${e.detalhe === 'categoria' ? 'Categoria corrigida' : 'Título corrigido'}: ${seta(e.de, e.para)}`;
     case 'vinculo':
       return `${ROTULO_VINCULO_EVENTO[e.detalhe || ''] || 'Vínculo'}: ${seta(e.de, e.para)}`;

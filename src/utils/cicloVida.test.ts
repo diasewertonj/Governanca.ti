@@ -10,6 +10,7 @@ import {
   custoAcumulado,
   erroAoAbrirManutencao,
   juntarObservacoes,
+  motivoSemBaixa,
   manutencaoEmAndamento,
   manutencoesOrdenadas,
   novaManutencao,
@@ -194,6 +195,21 @@ describe('baixa patrimonial', () => {
     expect(validarBaixa({ ...ok, dataBaixa: '' })).toBe('Informe a data da baixa.');
     expect(validarBaixa({ ...ok, destino: 'doacao' })).toBe('O valor de venda só vale quando o destino é venda.');
     expect(validarBaixa({ ...ok, valorVenda: -5 })).toBe('Informe um valor de venda válido (zero ou mais).');
+  });
+
+  it('22/12 (achado 48): venda exige valor maior que zero', () => {
+    const venda = { dataBaixa: '2026-11-12', motivo: 'obsoleto' as const, destino: 'venda' as const };
+    const msg = 'Informe o valor de venda (maior que zero). Se não houve pagamento, use o destino "Doação".';
+    expect(validarBaixa({ ...venda, valorVenda: 0 })).toBe(msg);
+    expect(validarBaixa(venda)).toBe(msg);
+    expect(validarBaixa({ ...venda, valorVenda: 0.01 })).toBeNull();
+    expect(validarBaixa({ ...venda, destino: 'doacao' })).toBeNull();
+  });
+
+  it('22/12 (achado 8): só o administrador da T.I. dá baixa; os demais recebem o motivo', () => {
+    expect(motivoSemBaixa('ti_admin')).toBeNull();
+    expect(motivoSemBaixa('ti_suporte')).toMatch(/Só o administrador da T\.I\./);
+    expect(motivoSemBaixa(undefined)).toMatch(/devolução/);
   });
 
   it('roubo encerra a custódia aberta com o motivo e tira o ativo da circulação', () => {

@@ -181,10 +181,15 @@ export async function salvarMaterial(m: NovoMaterial): Promise<string> {
   return id;
 }
 
-/** Arquivar em vez de apagar (o banco não permite excluir o material) */
-export async function arquivarMaterial(id: string): Promise<void> {
+/**
+ * Exclui de vez (autor ou T.I., conferido no banco). O banco devolve as imagens
+ * que nenhum outro material usa; elas saem do Storage em seguida. Falha ao
+ * apagar imagem não desfaz a exclusão (o material já saiu; a imagem fica órfã).
+ */
+export async function excluirMaterial(id: string): Promise<void> {
   const db = cliente();
-  semErro(await (db.from('materiais_apoio').update({ arquivado_em: new Date().toISOString() }).eq('id', id) as unknown as PromiseLike<Resposta<Linha[]>>));
+  const imagens = semErro(await db.rpc('excluir_material', { p_material: id })) as string[] | null;
+  if (imagens && imagens.length > 0) await db.storage.from(BUCKET).remove(imagens);
 }
 
 /** Envia uma imagem para o bucket privado. Devolve o caminho e um link para mostrar já. */

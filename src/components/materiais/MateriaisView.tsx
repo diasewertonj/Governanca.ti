@@ -1,16 +1,16 @@
 // Tela "Material de apoio": lista, visualização (modelo A, documento) e edição.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { EditorContent, useEditor } from '@tiptap/react';
-import { Link2, Pencil, Plus, Archive, Search } from 'lucide-react';
+import { Link2, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import { extensoesMaterial } from './extensoesMaterial.ts';
 import { aplicarImagens, atualizarRotulosVinculos, exibicaoEfetivaLink, extrairVinculos, hrefInterno, lerHrefInterno, dominioDe, materialCombinaBusca, ROTULO_AUDIENCIA, type TipoVinculo, type VinculoExtraido } from '../../utils/materiaisConteudo.ts';
 import { podeAbrirFicha } from '../../utils/vinculos.ts';
 import { ligarBotoesCopiar, useResolverVinculos } from './resolverVinculos.ts';
-import { arquivarMaterial, listarMateriais, lerMaterial, podeEditar, resolverImagens, type MaterialCompleto, type MaterialResumo } from '../../services/materiaisDb.ts';
+import { excluirMaterial, listarMateriais, lerMaterial, podeEditar, resolverImagens, type MaterialCompleto, type MaterialResumo } from '../../services/materiaisDb.ts';
 import type { TipoFicha } from '../../utils/fichas.ts';
 import { EditorMaterial } from './EditorMaterial.tsx';
-import { confirmar } from '../ui/dialogo.tsx';
+import { avisar, confirmar } from '../ui/dialogo.tsx';
 import './materiais.css';
 
 /** Tipo do vínculo no banco → tipo da ficha que abre */
@@ -103,8 +103,21 @@ export const MateriaisView: React.FC<{ materialInicial?: string }> = ({ material
         onEditar={() => abrirEdicao(modo.material.id)}
         onAbrirFicha={(tipo, id) => abrirFicha({ tipo, id })}
         onArquivar={async () => {
-          if (!(await confirmar({ titulo: 'Arquivar este material?', mensagem: 'Ele sai da lista, mas não é apagado.', confirmar: 'Arquivar', cancelar: 'Voltar' }))) return;
-          await arquivarMaterial(modo.material.id);
+          if (
+            !(await confirmar({
+              titulo: 'Excluir este material?',
+              mensagem: 'O material, os vínculos e as imagens dele são apagados de vez. Não dá para desfazer.',
+              confirmar: 'Excluir',
+              cancelar: 'Voltar',
+            }))
+          )
+            return;
+          try {
+            await excluirMaterial(modo.material.id);
+          } catch (e) {
+            await avisar({ titulo: 'Não foi possível excluir', mensagem: e instanceof Error ? e.message : 'Tente de novo.' });
+            return;
+          }
           setModo({ tipo: 'lista' });
           recarregar();
         }}
@@ -221,7 +234,7 @@ const VisualizarMaterial: React.FC<VisualizarProps> = ({ material, podeEditar: e
         <div className="flex gap-2">
           {editavel && (
             <button type="button" onClick={onArquivar} className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-50">
-              <Archive size={15} /> Arquivar
+              <Trash2 size={15} /> Excluir
             </button>
           )}
           {editavel && (

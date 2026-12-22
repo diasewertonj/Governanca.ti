@@ -2,9 +2,12 @@ import React from 'react';
 import { useApp } from '../../context/AppContext.tsx';
 import { formatDate, plural } from '../../utils/formatters.ts';
 import { situacaoTermo, termosParaVoceAssinar } from '../../utils/termos.ts';
-import { Laptop, Key, FileText, LifeBuoy, Plus, QrCode } from 'lucide-react';
+import { Laptop, Key, FileText, LifeBuoy, Package, Plus, QrCode } from 'lucide-react';
 import { CabecalhoTela, Vazio } from '../ui/Tela.tsx';
 import { MeuPerfil } from './MeuPerfil.tsx';
+import { acessoriosDaPessoa, acessosDaPessoa } from '../../utils/meusAcessos.ts';
+
+const ROTULO_ACESSO = { licenca: 'Licença', conta: 'Conta', grupo_email: 'Grupo de e-mail' } as const;
 
 interface MyAssetsViewProps {
   onOpenNewTicketForAsset: (assetId: string) => void;
@@ -13,12 +16,14 @@ interface MyAssetsViewProps {
 const SELO_TOM: Record<string, string> = { ok: 'selo-ok', pendente: 'selo-atencao', neutro: 'selo-neutro', cancelado: 'selo-neutro' };
 
 export const MyAssetsView: React.FC<MyAssetsViewProps> = ({ onOpenNewTicketForAsset }) => {
-  const { currentUser, assets, licenses, terms, setSelectedAssetIdFor360, setSelectedTermForPrint, setSelectedAssetForQrCode } = useApp();
+  const { currentUser, assets, licenses, recursos, terms, setSelectedAssetIdFor360, setSelectedTermForPrint, setSelectedAssetForQrCode } = useApp();
 
   if (!currentUser) return null;
 
   const myAssets = assets.filter((a) => a.custodianteId === currentUser.id);
-  const myLicenses = licenses.filter((l) => l.colaboradoresIds.includes(currentUser.id));
+  // 22/12 (achado 14): licenças + contas/grupos criados no checklist + acessórios entregues
+  const myLicenses = acessosDaPessoa(currentUser.id, licenses, recursos);
+  const meusAcessorios = acessoriosDaPessoa(currentUser.id, recursos);
   const myTerms = terms.filter((t) => t.colaboradorId === currentUser.id);
   // Contexto pessoal: termos para você assinar (aguardando o seu "Li e concordo")
   const termosParaAssinar = termosParaVoceAssinar(myTerms, currentUser.id);
@@ -60,7 +65,7 @@ export const MyAssetsView: React.FC<MyAssetsViewProps> = ({ onOpenNewTicketForAs
       {/* Equipamentos físicos */}
       <section className="space-y-3">
         <h3 className="secao-titulo flex items-center gap-2">
-          <Laptop className="ico" /> Equipamentos físicos ({myAssets.length})
+          <Laptop className="ico" /> Equipamentos físicos ({myAssets.length + meusAcessorios.length})
         </h3>
 
         {myAssets.length > 0 ? (
@@ -85,7 +90,8 @@ export const MyAssetsView: React.FC<MyAssetsViewProps> = ({ onOpenNewTicketForAs
                   <p className="texto-aux mt-0.5">
                     {asset.marca} {asset.modelo}
                   </p>
-                  <p className="font-mono texto-aux mt-1">S/N: {asset.serialNumber}</p>
+                  {/* Reteste 23/12: sem número de série, não mostra "S/N:" vazio */}
+                  {asset.serialNumber?.trim() && <p className="font-mono texto-aux mt-1">S/N: {asset.serialNumber}</p>}
 
                   <div className="mt-3 pt-2 border-t border-slate-100 texto-aux space-y-0.5">
                     {asset.dataEntregaAtual && (
@@ -114,11 +120,24 @@ export const MyAssetsView: React.FC<MyAssetsViewProps> = ({ onOpenNewTicketForAs
             ))}
           </div>
         ) : (
-          <Vazio>
-            {currentUser.tipoVinculo === 'externo'
-              ? 'Nenhum equipamento da empresa com você. Se precisar de um, abra um chamado em Meus chamados.'
-              : 'Nenhum equipamento com você no momento. Se precisar de um, abra um chamado em Meus chamados.'}
-          </Vazio>
+          meusAcessorios.length === 0 && (
+            <Vazio>
+              {currentUser.tipoVinculo === 'externo'
+                ? 'Nenhum equipamento da empresa com você. Se precisar de um, abra um chamado em Meus chamados.'
+                : 'Nenhum equipamento com você no momento. Se precisar de um, abra um chamado em Meus chamados.'}
+            </Vazio>
+          )
+        )}
+        {/* Acessórios entregues (sem patrimônio): suporte, mouse, fone... */}
+        {meusAcessorios.length > 0 && (
+          <div aria-label="Acessórios com você" className="flex flex-wrap gap-2">
+            {meusAcessorios.map((r) => (
+              <span key={r.id} className="selo selo-neutro">
+                <Package aria-hidden="true" /> {r.nome}
+                {r.identificador && r.identificador !== r.nome ? ` · ${r.identificador}` : ''}
+              </span>
+            ))}
+          </div>
         )}
       </section>
 
@@ -131,10 +150,13 @@ export const MyAssetsView: React.FC<MyAssetsViewProps> = ({ onOpenNewTicketForAs
         {myLicenses.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {myLicenses.map((lic) => (
-              <div key={lic.id} className="cartao p-4 flex items-center justify-between">
-                <div>
+              <div key={lic.id} className="cartao p-4 flex items-center justify-between gap-2">
+                <div className="min-w-0">
                   <p className="font-semibold text-slate-900">{lic.nome}</p>
-                  <p className="text-slate-500">{lic.fornecedor}</p>
+                  <p className="text-slate-500 break-all">
+                    {ROTULO_ACESSO[lic.tipo]}
+                    {lic.detalhe ? ` · ${lic.detalhe}` : ''}
+                  </p>
                 </div>
                 <span className="selo selo-ok">Acesso liberado</span>
               </div>

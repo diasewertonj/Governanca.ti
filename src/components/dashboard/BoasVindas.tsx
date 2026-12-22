@@ -3,9 +3,9 @@
  * 4 passos na ordem lógica: Empresa · Setores e patrimônio · Pessoas e equipe ·
  * Começar (setor antes de pessoa; pessoa antes de perfil/login; tag antes de
  * equipamento). Cada "Próximo" grava o passo; "Pular este passo" avança sem
- * gravar. Lote 2: "Pular por agora" e fechar NÃO gravam — as boas-vindas
- * voltam no próximo acesso; só Concluir (ou sair por um botão do passo
- * Começar) grava a data em configuracoes_empresa.boas_vindas_em.
+ * gravar. 22/12: "Pular por agora", fechar e Concluir gravam a data em
+ * configuracoes_empresa.boas_vindas_em (antes pular não gravava e a janela
+ * voltava a cada acesso).
  * Na demonstração (sem banco) não aparece.
  * "Rever boas-vindas" (Empresa e configurações › Dados e logo) reabre pelo evento EVENTO_BOAS_VINDAS.
  */
@@ -88,14 +88,17 @@ export const BoasVindas: React.FC<{ onNavigate: (v: string) => void }> = ({ onNa
   const primeiraVez = isSupabaseConnected && ehAdmin && settings.boasVindasEm === null && !fechada;
   if (!ehAdmin || !isSupabaseConnected || !(primeiraVez || reaberta)) return null;
 
-  // Concluir grava a data; pular/fechar só fecha nesta sessão e volta no próximo acesso
-  const encerrar = (concluir: boolean) => {
+  // 22/12 (achado do teste como usuário): "Pular por agora" e fechar também gravam a data —
+  // antes a janela voltava a cada acesso. Para ver de novo: "Rever boas-vindas" (Empresa e configurações)
+  const encerrar = (concluir = false) => {
     setFechada(true);
     setReaberta(false);
     setPasso(0);
     if (concluir && settings.boasVindasEm !== undefined) updateSettings({ boasVindasEm: new Date().toISOString() });
+    // Pular/fechar: grava em silêncio (conta só leitura recusa sem mostrar erro)
+    else if (settings.boasVindasEm === null) updateSettings({ boasVindasEm: new Date().toISOString() }, { silencioso: true });
   };
-  const pularPorAgora = () => encerrar(false);
+  const pularPorAgora = () => encerrar();
 
   // Busca de CNPJ: vazio preenche; razão social diferente só troca com confirmação
   const preencherDoCnpj = async (d: DadosCnpj) => {

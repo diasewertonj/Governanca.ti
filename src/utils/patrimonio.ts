@@ -1,6 +1,7 @@
 // Lote 1: tag de patrimônio sugerida e conferência de duplicados.
 // Fase 11: depreciação linear por grupo de vida útil (valor atual e valor contábil).
 import type { Asset, GrupoDepreciacao, VidaUtil } from '../types/index.ts';
+import { SIGLAS_CONHECIDAS, siglaDoTipo } from './categoriasAtivo.ts';
 
 const normalizar = (s: string) => s.trim().toLowerCase().replace(/\s+/g, '');
 
@@ -26,6 +27,24 @@ export function proximasTagsDoTipo(ativos: { tag: string; tipo: string }[], quan
   });
   const prefixos = new Set(comNumero.map((a) => a.prefixo));
   const mesmoTipo = tipo ? comNumero.filter((a) => a.tipo === tipo) : [];
+  // 22/12 (achado 9): a empresa numera por tipo (toda série é "base + SIGLA + separador",
+  // ex.: E2E-NB-, E2E-MON-) e não há item deste tipo: o tipo ganha a própria série com a
+  // sua sigla (fone → E2E-FON-001, desktop → E2E-DT-001), em vez de herdar a dos notebooks.
+  // Tipo sem sigla conhecida segue a regra abaixo (base comum), como antes.
+  const sigla = siglaDoTipo(tipo);
+  if (sigla && mesmoTipo.length === 0 && prefixos.size > 0) {
+    const series = [...prefixos].map((p) => /^(.*?)([A-Za-z]{2,5})([-./_])$/.exec(p));
+    const [primeira] = series;
+    const porTipo = series.every(
+      (m) => m && primeira && SIGLAS_CONHECIDAS.has(m[2].toUpperCase()) && m[1] === primeira[1] && m[3] === primeira[3]
+    );
+    if (porTipo && primeira) {
+      const novo = `${primeira[1]}${primeira[2] === primeira[2].toLowerCase() ? sigla.toLowerCase() : sigla}${primeira[3]}`;
+      const digitos = comNumero.reduce((d, a) => Math.max(d, a.digitos), 3);
+      const maior = comNumero.filter((a) => a.prefixo === novo).reduce((mx, a) => Math.max(mx, a.n), 0);
+      return Array.from({ length: Math.max(0, quantidade) }, (_, i) => `${novo}${String(maior + 1 + i).padStart(digitos, '0')}`);
+    }
+  }
   if (prefixos.size <= 1 || mesmoTipo.length > 0) {
     const base = mesmoTipo.length > 0 ? mesmoTipo : comNumero;
     const topo = base.reduce((m, a) => (a.n > m.n ? a : m), { prefixo: prefixoPadrao, n: 0, digitos: 4, tipo: '' });

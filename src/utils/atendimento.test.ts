@@ -59,9 +59,13 @@ describe('registrar solução', () => {
 
 describe('cancelar, reabrir e avaliar', () => {
   const t = { status: 'aberto' as const, solicitanteId: 'emp-1', tipo: 'suporte' as const };
-  it('cancelar: quem abriu só antes do atendimento; T.I. sempre que em aberto', () => {
+  it('cancelar: quem abriu enquanto não encerrado (22/12: também depois de assumido); T.I. sempre que em aberto', () => {
     expect(podeCancelar(t, 'colaborador', 'emp-1')).toBe(true);
-    expect(podeCancelar({ ...t, status: 'em_andamento' }, 'colaborador', 'emp-1')).toBe(false);
+    expect(podeCancelar({ ...t, status: 'em_andamento' }, 'colaborador', 'emp-1')).toBe(true);
+    expect(podeCancelar({ ...t, status: 'aguardando_terceiro' }, 'colaborador', 'emp-1')).toBe(true);
+    expect(podeCancelar({ ...t, status: 'resolvido' }, 'colaborador', 'emp-1')).toBe(false);
+    expect(podeCancelar(t, 'colaborador', 'emp-2'), 'chamado de outra pessoa').toBe(false);
+    expect(podeCancelar(t, 'colaborador', undefined)).toBe(false);
     expect(podeCancelar({ ...t, status: 'em_andamento' }, 'ti_suporte', 'emp-9')).toBe(true);
     expect(podeCancelar({ ...t, status: 'resolvido' }, 'ti_admin')).toBe(false);
     expect(erroCancelamento('', '')).toMatch(/motivo/);

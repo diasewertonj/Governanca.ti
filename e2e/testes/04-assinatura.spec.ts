@@ -96,7 +96,7 @@ test('assinatura: fim do teste deixa só leitura e o pagamento registrado pelo d
   // 5) O cliente volta a gravar e vê o pagamento no histórico
   await page.reload();
   await expect(page.getByText('O teste grátis terminou', { exact: false })).toHaveCount(0);
-  // "Pular por agora" só vale na sessão: depois de recarregar a janela de boas-vindas volta
+  // 22/12: "Pular por agora" fica gravado; com a conta só leitura o banco recusou, então a janela pode voltar
   await fecharBoasVindas(page, 8_000);
   await menu(page).getByRole('button', { name: 'Minha conta', exact: true }).click();
   await expect(page.getByText(/Assinatura em dia até/)).toBeVisible({

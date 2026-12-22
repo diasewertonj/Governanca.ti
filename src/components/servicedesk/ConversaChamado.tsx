@@ -127,7 +127,7 @@ export const ConversaChamado: React.FC<ConversaChamadoProps> = ({ ticket, podeVe
           {aba === 'notas' ? 'Nenhum passo anotado. Anote abaixo o que foi verificado e feito.' : 'Ainda sem respostas.'}
         </p>
       ) : (
-        <ol ref={rolagem} className={parte === 'conversa' ? 'max-h-[45vh] space-y-3 overflow-y-auto pr-1 lg:max-h-none lg:min-h-0 lg:flex-1' : 'space-y-3'}>
+        <ol ref={rolagem} className={parte === 'conversa' ? 'max-h-[60vh] space-y-3 overflow-y-auto pr-1 lg:max-h-none lg:min-h-0 lg:flex-1' : 'space-y-3'}>
           {lista.map((msg) => {
             const minha = msg.autorId === meuId;
             return (

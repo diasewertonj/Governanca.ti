@@ -5,7 +5,8 @@ import { licencaAtiva } from './licencas.ts';
 /** Descrição curta do chamado de admissão (o resto já fica organizado no pedido) */
 export function descricaoAdmissao(d: { nome: string; cargo: string; setor?: string; gestor?: string; inicio: string }): string {
   const partes = [`Admissão de ${d.nome.trim()}`, d.cargo.trim(), d.setor].filter(Boolean).join(' · ');
-  return `${partes}. Início em ${d.inicio}${d.gestor ? `; gestor: ${d.gestor}` : ''}.`;
+  // 22/12: "Gestor(a): X" em frase própria (antes "; gestor: X" colado no início confundia)
+  return `${partes}. Início em ${d.inicio}.${d.gestor ? ` Gestor(a): ${d.gestor}.` : ''}`;
 }
 
 /** Minúsculas, sem acentos e sem pontuação: "Microsoft 365" = "microsoft-365" */

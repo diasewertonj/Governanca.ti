@@ -11,10 +11,17 @@ describe('patrimônio sugerido conforme o tipo (achado 12)', () => {
     expect(proximasTagsDoTipo(por_tipo, 2, 'Monitor')).toEqual(['E2E-MON-002', 'E2E-MON-003']);
     expect(proximasTagsDoTipo(por_tipo, 1, 'Notebook')).toEqual(['E2E-NB-006']);
   });
-  it('tipo sem equipamento na série usa a base comum, sem o código de outro tipo', () => {
+  it('tipo sem equipamento ganha a própria série pela sigla (achado 9 de 22/12), sem o código de outro tipo', () => {
     const [tag] = proximasTagsDoTipo(por_tipo, 1, 'Webcam');
-    expect(tag).toBe('E2E-001');
+    expect(tag).toBe('E2E-CAM-001');
     expect(tag).not.toContain('NB');
+    expect(proximasTagsDoTipo(por_tipo, 1, 'Fone de ouvido')).toEqual(['E2E-FON-001']);
+    expect(proximasTagsDoTipo(por_tipo, 1, 'Desktop')).toEqual(['E2E-DT-001']);
+    // Só notebooks cadastrados (uma série): o fone não herda o NB
+    expect(proximasTagsDoTipo(por_tipo.slice(0, 2), 2, 'Headset')).toEqual(['E2E-FON-001', 'E2E-FON-002']);
+  });
+  it('tipo sem sigla conhecida usa a base comum, como antes', () => {
+    expect(proximasTagsDoTipo(por_tipo, 1, 'Leitor biométrico')).toEqual(['E2E-001']);
   });
   it('série única continua igual', () => {
     const unica = [{ tag: '#PAT-1041', tipo: 'Notebook' }, { tag: '#PAT-1050', tipo: 'Monitor' }];

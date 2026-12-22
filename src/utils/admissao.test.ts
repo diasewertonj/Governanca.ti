@@ -16,7 +16,7 @@ const lic = (id: string, nome: string, total = 10, usados = 3) =>
 describe('descrição curta da admissão', () => {
   it('nome, cargo, setor, início e gestor', () => {
     expect(descricaoAdmissao({ nome: 'Tiana de Souza', cargo: 'Analista', setor: 'Faturamento', inicio: '16/11/2026', gestor: 'Ana' })).toBe(
-      'Admissão de Tiana de Souza · Analista · Faturamento. Início em 16/11/2026; gestor: Ana.'
+      'Admissão de Tiana de Souza · Analista · Faturamento. Início em 16/11/2026. Gestor(a): Ana.'
     );
     expect(descricaoAdmissao({ nome: 'Bia', cargo: 'Dev', inicio: '01/12/2026' })).toBe('Admissão de Bia · Dev. Início em 01/12/2026.');
   });

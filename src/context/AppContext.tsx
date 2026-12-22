@@ -78,6 +78,7 @@ import {
   updateTicketDb,
   resolverChamadoDb,
   cancelarChamadoDb,
+  editarMeuChamadoDb,
   cancelarProcessoDb,
   reabrirChamadoDb,
   avaliarChamadoDb,
@@ -161,10 +162,21 @@ import { notaDaManutencao } from '../utils/vinculos.ts';
 import type { AguardandoMotivo, AtribuicaoLicenca, DadosResolucao, EventoChamado, EventoLicenca, MotivoCancelamento } from '../types/index.ts';
 import { erroAjusteAssentos, quantidadeContratadaDaLicenca } from '../utils/licencas.ts';
 import { formaCobrancaDe } from '../utils/financeiro.ts';
-import { ehProcesso, erroCancelamento, erroResolucao, passosAReverter, podeCancelar } from '../utils/atendimento.ts';
+import {
+  aguardandoSolicitante,
+  ehProcesso,
+  erroCancelamento,
+  erroEdicaoChamado,
+  erroResolucao,
+  passosAReverter,
+  podeCancelar,
+  podeEditarMeuChamado,
+} from '../utils/atendimento.ts';
+import { rhPodeCancelar } from '../utils/pedidoRh.ts';
+import { editarPedidoProcessoDb } from '../services/pedidoRhDb.ts';
 import { prazosEfetivos, type PrazosSla } from '../utils/sla.ts';
 import { dataDoLembrete, formatDate, isoLocal, plural } from '../utils/formatters.ts';
-import { ACESSO_ENCERRADO, SEM_PERFIL } from '../utils/mensagensLogin.ts';
+import { ACESSO_ENCERRADO, SEM_PERFIL, guardarMotivoLogin } from '../utils/mensagensLogin.ts';
 import { dataLimiteCancelamento } from '../utils/financeiro.ts';
 import { contratoQuePagaLicenca, resumoVinculos, temVinculos, vinculosDoFornecedor } from '../utils/contratos.ts';
 import { erroDuplicadoAtivo } from '../utils/patrimonio.ts';
@@ -307,6 +319,8 @@ interface AppContextType {
   // Fase 10: atendimento documentado (devolvem o erro em texto ou null)
   resolverChamado: (ticketId: string, dados: DadosResolucao) => Promise<string | null>;
   cancelarChamado: (ticketId: string, motivo: MotivoCancelamento, detalhe?: string, ciente?: boolean) => Promise<string | null>;
+  /** 22/12: quem abriu edita título e descrição (enquanto não encerrado) */
+  editarMeuChamado: (ticketId: string, titulo: string, descricao: string) => Promise<string | null>;
   reabrirChamado: (ticketId: string, motivo: string) => Promise<string | null>;
   avaliarChamado: (ticketId: string, nota: number, comentario?: string) => Promise<string | null>;
   carregarEventosChamado: (ticketId: string) => Promise<EventoChamado[]>;
@@ -371,6 +385,8 @@ interface AppContextType {
   agendarPasso: (itemId: string, data: string | null, observacao?: string) => Promise<string | null>;
   /** Seção 9.2: anotações fixas do processo */
   salvarAnotacoesProcesso: (chamadoId: string, texto: string) => Promise<string | null>;
+  /** 22/12 (achado 12): o RH altera o pedido (só o que mudou; o banco confere o que ainda pode mudar) */
+  editarPedidoProcesso: (chamadoId: string, alteracoes: Record<string, unknown>, motivo?: string) => Promise<string | null>;
   /** Seção 9.2: tela própria do processo (no lugar da janela do chamado) */
   processoAberto: string | null;
   abrirProcesso: (chamadoId: string) => void;
@@ -436,7 +452,7 @@ interface AppContextType {
   definirNovaSenha: (senha: string) => Promise<{ success: boolean; error?: string }>;
 
   // Configurações e Reset
-  updateSettings: (updates: Partial<CompanySettings>) => void;
+  updateSettings: (updates: Partial<CompanySettings>, opcoes?: { silencioso?: boolean }) => void;
   resetToInitialData: () => void;
   clearAllDataToProduction: () => Promise<void>;
 
@@ -868,7 +884,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
         if (!perfil) {
           // 13.4: conta suspensa ou cancelada esconde tudo; o motivo vem da situação da conta
           const aviso = avisoDaConta(await minhaConta());
-          if (aviso?.tom === 'problema') setAuthError(aviso.texto);
+          // 22/12: pergunta ao banco ANTES de sair (depois do signOut a resposta era sempre "não")
+          const encerrado =
+            !!supabase && (await supabase.rpc('meu_acesso_encerrado').then(({ data }) => data === true, () => false));
+          const cadastroDesligado = (lista || []).some(
+            (e) => e.email.toLowerCase() === (authUser.email || '').toLowerCase() && e.status === 'desligado'
+          );
+          const motivo = aviso?.tom === 'problema' ? aviso.texto : encerrado || cadastroDesligado ? ACESSO_ENCERRADO : SEM_PERFIL;
+          setAuthError(motivo);
+          // Se a tela de login for a da landing, o motivo vai junto (sessionStorage)
+          guardarMotivoLogin(motivo);
           // Login válido, mas sem perfil liberado: encerra a sessão e mostra o motivo
           await signOutSupabase();
         }
@@ -2274,12 +2299,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
               primeiraRespostaEm:
                 tkt.primeiraRespostaEm ||
                 (ehTI && !ehNotaInterna && tkt.solicitanteId !== currentUser.id ? now : undefined),
+              // 22/12: a resposta de quem abriu tira de "aguardando solicitante" (o banco faz o mesmo)
+              ...(!ehNotaInterna && tkt.solicitanteId === currentUser.id && aguardandoSolicitante(tkt)
+                ? { status: tkt.tecnicoResponsavelId ? ('em_andamento' as const) : ('aberto' as const), aguardandoMotivo: undefined }
+                : {}),
             }
           : tkt
       )
     );
     persistir(
-      insertTicketMessageDb(ticketId, newMessage),
+      // Reteste 23/12 (H): o histórico relia antes de o banco gravar a volta de "aguardando
+      // solicitante"; depois de gravada a mensagem, toca a data para o histórico reler
+      insertTicketMessageDb(ticketId, newMessage).then((r) => {
+        setTickets((prev) => prev.map((tkt) => (tkt.id === ticketId ? { ...tkt, dataAtualizacao: new Date().toISOString() } : tkt)));
+        return r;
+      }),
       () =>
         setTickets((prev) =>
           prev.map((tkt) =>
@@ -2335,6 +2369,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
             tecnicoResponsavelId: mudancas.tecnicoId || undefined,
             tecnicoResponsavelNome: mudancas.tecnicoId ? tecnico?.nome || 'Técnico de TI' : undefined,
           };
+          // 22/12: assumir um chamado "aberto" põe "em atendimento" (mesma regra do banco)
+          if (mudancas.tecnicoId && !t.tecnicoResponsavelId && t.tipo === 'suporte' && t.status === 'aberto' && novo.status === 'aberto') {
+            novo = { ...novo, status: 'em_andamento' };
+          }
         }
         if (mudancas.checklist && t.offboarding) {
           const marcados = mudancas.checklist;
@@ -2471,7 +2509,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
     const chamado = tickets.find((t) => t.id === ticketId);
     const problema = erroCancelamento(motivo, detalhe || '', chamado?.tipo);
     if (problema) return problema;
-    if (chamado && !podeCancelar(chamado, currentRole, currentUser?.id)) return 'Não é possível cancelar este chamado.';
+    // 22/12 (achado 42): o RH cancela admissão/desligamento enquanto a T.I. não fez passo com efeito
+    if (
+      chamado &&
+      !podeCancelar(chamado, currentRole, currentUser?.id) &&
+      !rhPodeCancelar(chamado, currentRole, processoItens.filter((i) => i.chamadoId === ticketId))
+    )
+      return 'Não é possível cancelar este chamado.';
     const local = (t: Ticket): Ticket => ({
       ...t,
       status: 'cancelado',
@@ -2513,6 +2557,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
       return erro;
     }
     return acaoNoChamado(ticketId, () => cancelarChamadoDb(ticketId, motivo, detalhe?.trim()), local, 'Cancelar chamado');
+  };
+
+  const editarMeuChamado = async (ticketId: string, titulo: string, descricao: string) => {
+    const problema = erroEdicaoChamado(titulo, descricao);
+    if (problema) return problema;
+    const chamado = tickets.find((t) => t.id === ticketId);
+    if (chamado && !podeEditarMeuChamado(chamado, currentUser?.id)) return 'Só quem abriu edita o chamado, enquanto ele não for encerrado.';
+    return acaoNoChamado(
+      ticketId,
+      () => editarMeuChamadoDb(ticketId, titulo.trim(), descricao.trim()),
+      (t) => ({ ...t, titulo: titulo.trim(), descricao: descricao.trim() }),
+      'Editar chamado'
+    );
   };
 
   const reabrirChamado = async (ticketId: string, motivo: string) => {
@@ -2933,6 +2990,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
     return null;
   };
 
+  const editarPedidoProcesso = async (chamadoId: string, alteracoes: Record<string, unknown>, motivo?: string): Promise<string | null> => {
+    const antes = tickets.find((t) => t.id === chamadoId);
+    if (!antes) return 'Processo não encontrado';
+    if (isProduction) {
+      try {
+        await editarPedidoProcessoDb(chamadoId, alteracoes, motivo);
+        await loadDataFromSupabase();
+        return null;
+      } catch (err) {
+        return mensagemDeErro(err);
+      }
+    }
+    // Demonstração: aplica na memória (as travas do banco valem só com o banco)
+    const limpar = (o: object) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null && v !== undefined && v !== ''));
+    const depois: Ticket =
+      antes.tipo === 'onboarding' && antes.onboarding
+        ? { ...antes, onboarding: limpar({ ...antes.onboarding, ...alteracoes }) as unknown as Ticket['onboarding'] }
+        : antes.offboarding
+          ? { ...antes, offboarding: limpar({ ...antes.offboarding, ...alteracoes }) as unknown as Ticket['offboarding'] }
+          : antes;
+    setTickets((prev) => trocar(prev, depois));
+    return null;
+  };
+
   const concluirProcesso = async (chamadoId: string): Promise<string | null> => {
     if (isProduction) {
       try {
@@ -3066,7 +3147,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
     const souColab = currentUserId === t.colaboradorId;
     const depois: ResponsibilityTerm = souColab
       ? { ...t, aceiteColaboradorEm: agora }
-      : { ...t, aceiteTiEm: agora, aceiteTiPor: currentUserId || undefined };
+      : // 22/12 (achado 1): quem assina pela T.I. passa a ser o responsável do documento (como o banco grava)
+        // Reteste 23/12 (A): depois do aceite do colaborador, o responsável aceito não muda (só registra quem assinou)
+        t.aceiteColaboradorEm
+        ? { ...t, aceiteTiEm: agora, aceiteTiPor: currentUserId || undefined, aceiteTiNome: currentUser?.nome }
+        : { ...t, aceiteTiEm: agora, aceiteTiPor: currentUserId || undefined, aceiteTiNome: currentUser?.nome, responsavelTIId: currentUserId || t.responsavelTIId, responsavelTINome: currentUser?.nome || t.responsavelTINome };
     if (depois.aceiteColaboradorEm && depois.aceiteTiEm) {
       depois.statusAssinatura = 'assinado';
       depois.formaAssinatura = 'eletronica';
@@ -3164,10 +3249,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
     return null;
   };
 
-  const updateSettings = (updates: Partial<CompanySettings>) => {
+  const updateSettings = (updates: Partial<CompanySettings>, opcoes?: { silencioso?: boolean }) => {
     const antes = settings;
     const depois = { ...settings, ...updates };
     setSettings(depois);
+    // 22/12: marca de fundo (ex.: boas-vindas vistas) não mostra erro nem desfaz — numa conta
+    // só leitura o banco recusa e tudo bem: a janela já fechou nesta sessão
+    if (opcoes?.silencioso) {
+      void saveSettingsDb(depois).catch(() => undefined);
+      return;
+    }
     persistir(saveSettingsDb(depois), () => setSettings(antes), 'Não foi possível salvar as configurações');
   };
 
@@ -3277,6 +3368,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
         reabrirProcesso,
         agendarPasso,
         salvarAnotacoesProcesso,
+        editarPedidoProcesso,
         processoAberto,
         abrirProcesso,
         fecharProcesso,
@@ -3367,6 +3459,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
         salvarAlteracoesChamado,
         resolverChamado,
         cancelarChamado,
+        editarMeuChamado,
         reabrirChamado,
         avaliarChamado,
         carregarEventosChamado,

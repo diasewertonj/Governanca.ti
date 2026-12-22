@@ -17,14 +17,15 @@ describe('horário comercial', () => {
   it('conta só seg–sex, 8h–18h', () => {
     expect(minutosUteisEntre(d(16, 9), d(16, 11))).toBe(120);
     expect(minutosUteisEntre(d(16, 17), d(17, 9))).toBe(120); // 17h–18h + 8h–9h
-    expect(minutosUteisEntre(d(20, 17), d(23, 9))).toBe(120); // sexta → segunda
+    // 22/12: 20/11 virou feriado nacional (Consciência Negra): a sexta comum é 27/11
+    expect(minutosUteisEntre(d(27, 17), d(30, 9))).toBe(120); // sexta → segunda
     expect(minutosUteisEntre(d(21, 10), d(22, 15))).toBe(0); // fim de semana
     expect(minutosUteisEntre(d(16, 6), d(16, 7))).toBe(0);
   });
   it('soma minutos úteis pulando noite e fim de semana', () => {
     expect(somarMinutosUteis(d(16, 9), 60)).toEqual(d(16, 10));
     expect(somarMinutosUteis(d(16, 17), 120)).toEqual(d(17, 9));
-    expect(somarMinutosUteis(d(20, 17), 120)).toEqual(d(23, 9));
+    expect(somarMinutosUteis(d(27, 17), 120)).toEqual(d(30, 9));
     expect(somarMinutosUteis(d(21, 10), 30)).toEqual(d(23, 8, 30)); // aberto no sábado
     expect(somarMinutosUteis(d(16, 20), 600)).toEqual(d(17, 18));
   });

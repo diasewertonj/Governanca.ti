@@ -42,8 +42,14 @@ select harness.rodar('lote1', 'P8b com ciência cancela e cria lembrete do que r
     perform harness.espera($s$select 1 from public.lembretes where chamado_id = 'tkt-3' and status = 'aberto'
       and descricao like 'Processo cancelado com passos já feitos. Reverter: Conta Microsoft 365%'$s$, 1);
   end $x$$q$);
-select harness.rodar('lote1', 'P8c RH não usa cancelar_processo', 'bloqueado', :'rh', 'authenticated',
-  $q$select public.cancelar_processo('tkt-3', 'engano', 'Candidato desistiu', true)$q$);
+-- 22/12 (achados 12/42): o RH cancela enquanto a T.I. não fez passo com efeito; depois, só a T.I.
+select harness.rodar('lote1', 'P8c RH não cancela processo com passo feito (nem com ciência)',
+  'erro: A T.I. já fez passos que mudam cadastro, acesso ou inventário (Conta Microsoft 365). Peça o cancelamento à T.I. pela conversa: ela reverte esses passos.', :'rh', null,
+  $q$do $x$ begin
+    insert into public.processo_itens (chamado_id, tipo, titulo, status) values ('tkt-3', 'conta', 'Conta Microsoft 365', 'feito');
+    set local role authenticated;
+    perform public.cancelar_processo('tkt-3', 'engano', 'Candidato desistiu', true);
+  end $x$$q$);
 select harness.rodar('lote1', 'P8d processo não vira chamado de suporte',
   'erro: O tipo de uma admissão ou de um desligamento não pode ser alterado.', :'sup', 'authenticated',
   $q$update public.chamados set tipo = 'suporte' where id = 'tkt-3'$q$);

@@ -276,6 +276,11 @@ const AbaAssinatura: React.FC<{ abas: React.ReactNode }> = ({ abas }) => {
                   )}
                 </li>
               ))}
+              {m.empresas.length > 1 && (
+                <li className="texto-aux py-2" data-testid="nota-assento-unico">
+                  Cada pessoa com login conta um assento só na conta, na primeira empresa em que foi cadastrada. Por isso uma empresa pode mostrar menos assentos (até 0) do que pessoas.
+                </li>
+              )}
               <li className="flex justify-between py-2">
                 <span>
                   {v.cobrados.toLocaleString('pt-BR')} × {formatCurrency(v.preco_faixa)}

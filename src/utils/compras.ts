@@ -348,7 +348,7 @@ export function impactoNoOrcamento(
 }
 
 /** O que falta para o pedido andar (texto curto da lista, da ficha e do Precisa de atenção) */
-export function proximoPasso(p: DadosVez & Pick<PedidoCompra, 'gestorNome'>): string {
+export function proximoPasso(p: DadosVez & Pick<PedidoCompra, 'gestorNome'>, eu?: string): string {
   switch (vezDoPedido(p)) {
     case 'solicitante':
       return p.status === 'recusado' ? 'quem pediu responde e reenvia, ou cancela' : 'enviar para cotação';
@@ -357,7 +357,7 @@ export function proximoPasso(p: DadosVez & Pick<PedidoCompra, 'gestorNome'>): st
     case 'compras_cotacao':
       return 'Compras inclui as opções de compra';
     case 'aprovacao':
-      return `aprovação de ${quemAprovaPedido(p)}`;
+      return `aprovação de ${quemAprovaPedido(p, eu)}`;
     case 'compras_compra':
       return 'Compras registra a compra';
     case 'recebimento':
@@ -378,8 +378,8 @@ export function minhaVez(p: PedidoCompra, papel: string, eu?: string): string {
       return 'inclua as opções de compra de cada item em "Editar cotação".';
     case 'aprovacao':
       return p.gestorId === eu && papel !== 'ti_admin' && papel !== 'compras'
-        ? 'você é o gestor de quem pediu: confira os valores e aprove, ou peça ajuste na conversa.'
-        : 'a cotação está pronta. Registre quem aprovou (ou devolva).';
+        ? 'você é o gestor de quem pediu: confira os valores e o fornecedor e aprove, devolva para ajuste ou recuse.'
+        : 'a cotação está pronta. Registre quem aprovou, devolva para ajuste ou recuse.';
     case 'compras_compra':
       return 'registre a compra com a nota fiscal (gera a fatura).';
     case 'recebimento':
@@ -390,7 +390,7 @@ export function minhaVez(p: PedidoCompra, papel: string, eu?: string): string {
 }
 /** Acompanhamento de cada etapa (texto da ficha): sem SMTP, não se afirma que alguém foi
  *  avisado — diz-se de quem é a vez e que o acompanhamento é pelo pedido. */
-export function quemEhAvisado(p: DadosVez & Pick<PedidoCompra, 'gestorNome' | 'solicitanteNome'>, eu?: string): string {
+export function quemEhAvisado(p: DadosVez & Pick<PedidoCompra, 'gestorNome' | 'solicitanteNome'> & { solicitanteId?: string }, eu?: string): string {
   switch (vezDoPedido(p)) {
     case 'solicitante':
       return p.status === 'recusado' ? 'Devolvido a quem pediu, com o motivo no pedido; acompanhe pelo pedido.' : '';
@@ -399,7 +399,8 @@ export function quemEhAvisado(p: DadosVez & Pick<PedidoCompra, 'gestorNome' | 's
     case 'compras_cotacao':
       return 'Aguardando Compras incluir as opções de compra; acompanhe pelo pedido.';
     case 'aprovacao':
-      return `Aguardando aprovação de ${quemAprovaPedido(p, eu)} — quem pediu não aprova o próprio pedido; acompanhe pelo pedido.`;
+      // Reteste 23/12 (F): a frase do próprio pedido só para quem pediu; os outros leem só de quem é a vez
+      return `Aguardando aprovação de ${quemAprovaPedido(p, eu)}${eu && p.solicitanteId === eu ? ' — você não aprova o próprio pedido' : ''}; acompanhe pelo pedido.`;
     case 'compras_compra':
       return 'Aguardando Compras registrar a compra; acompanhe pelo pedido.';
     case 'recebimento':
@@ -418,3 +419,75 @@ export const totalDaCompra = (subtotalItens: number, frete = 0, desconto = 0) =>
 /** Recebimento completo: toda quantidade já chegou */
 export const recebimentoCompleto = (p: Pick<PedidoCompra, 'itens'>) =>
   p.itens.length > 0 && p.itens.every((i) => (i.quantidadeRecebida ?? 0) >= i.quantidade);
+
+// -----------------------------------------------------------------------------
+// Achados do teste "como usuário" (22/12)
+// -----------------------------------------------------------------------------
+const semAcentoMinusculo = (s: string) =>
+  s
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLowerCase();
+
+/** Nome de quem vende a opção: fornecedor do cadastro, o nome que o banco mandou (gestor) ou a loja */
+export function nomeDaOpcao(o: Pick<PedidoCompra['cotacoes'][number], 'fornecedorId' | 'fornecedorNome' | 'loja' | 'link'>, fornecedores: { id: string; nome: string }[]): string {
+  const doLink = (/^https?:\/\/(?:www\.)?([^/:]+)/i.exec(o.link || '') || [])[1];
+  return fornecedores.find((f) => f.id === o.fornecedorId)?.nome || o.fornecedorNome || o.loja || doLink || 'Loja não informada';
+}
+
+/**
+ * Registrar compra (achados 21/44): começa com o que foi aprovado — o fornecedor (do cadastro ou
+ * a loja da opção escolhida, ligada ao cadastro quando o nome bate) e o unitário de cada item
+ * (gravado na aprovação, senão a opção escolhida ou a única opção).
+ */
+export function sugestaoDaCompra(
+  p: Pick<PedidoCompra, 'fornecedorId' | 'cotacoes' | 'itens'>,
+  fornecedores: { id: string; nome: string; ativo?: boolean }[]
+): { fornecedorId: string; loja: string; link: string; valores: Record<string, number | undefined> } {
+  const escolhidas = p.itens.map((i) => opcaoEscolhida(p, i.id) || (opcoesDoItem(p, i.id).length === 1 ? opcoesDoItem(p, i.id)[0] : undefined)).filter((o) => !!o);
+  const geral = p.cotacoes.find((c) => c.vencedora && !c.itemId);
+  const comFornecedor = [geral, ...escolhidas].find((o) => o?.fornecedorId);
+  const comLoja = escolhidas.find((o) => o?.loja?.trim());
+  const lojaCadastrada = comLoja ? fornecedores.find((f) => f.ativo !== false && semAcentoMinusculo(f.nome) === semAcentoMinusculo(comLoja.loja || '')) : undefined;
+  const fornecedorId = p.fornecedorId || comFornecedor?.fornecedorId || lojaCadastrada?.id || '';
+  const valores = Object.fromEntries(
+    p.itens.map((i) => {
+      if (i.valorUnitario != null && i.valorUnitario > 0) return [i.id, i.valorUnitario];
+      const o = opcaoEscolhida(p, i.id) || (opcoesDoItem(p, i.id).length === 1 ? opcoesDoItem(p, i.id)[0] : undefined);
+      if (o && o.valor > 0) return [i.id, o.valor];
+      // Cotação antiga do pedido inteiro com um item só: o unitário sai do total
+      if (geral && p.itens.length === 1 && i.quantidade > 0) return [i.id, Math.round((geral.valor / i.quantidade) * 100) / 100];
+      return [i.id, i.valorUnitario];
+    })
+  );
+  return {
+    fornecedorId,
+    loja: fornecedorId ? '' : comLoja?.loja?.trim() || '',
+    link: fornecedorId ? '' : comLoja?.link || '',
+    valores,
+  };
+}
+
+/** Etapa "Aguardando aprovação" (achado 20): a última cotação concluída (depois da última devolução) */
+export function cotacaoConcluidaEm(p: Pick<PedidoCompra, 'eventos'>): PedidoCompra['eventos'][number] | undefined {
+  return [...p.eventos].reverse().find((e) => e.campo === 'cotacao');
+}
+
+/** Setor do pedido novo: o de quem pede (quando o cadastro tem), senão vazio para escolher */
+export function setorDeQuemPede(pessoa: { setorId?: string } | undefined | null, setores: { id: string; nome: string }[]): string {
+  return setores.find((s) => s.id === pessoa?.setorId)?.nome || '';
+}
+
+/** Coluna Valor na lista: equipe (T.I./Compras) sempre; o gestor nos pedidos da equipe dele */
+export const veValorNaLista = (p: Pick<PedidoCompra, 'gestorId'>, equipe: boolean, eu?: string) => equipe || (!!eu && p.gestorId === eu);
+
+/** Reteste 23/12 (E): "Gastos e notas fiscais" não é item de menu; Compras e o admin chegam por aqui */
+export const CAMINHO_GASTOS = 'Visão financeira › Gastos e notas fiscais';
+
+/** Reteste 23/12: o texto do recebimento diz o que vai junto, sem prometer NF que não veio */
+export function dadosConferidosRecebimento(temNf: boolean): string {
+  return temNf
+    ? 'com NF, fornecedor, valor, garantia e configuração conferidos'
+    : 'com fornecedor, valor, garantia e configuração conferidos (sem número da NF: entram sem nota; dá para anexar depois na ficha do pedido)';
+}

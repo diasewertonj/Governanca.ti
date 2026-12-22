@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Asset } from '../types/index.ts';
-import { contarAtendimentoAberto, eventosDoAtivo, filtrarEventosDoAtivo } from './historicoAtivo.ts';
+import { contarAtendimentoAberto, detalheDaEntrega, eventosDoAtivo, filtrarEventosDoAtivo } from './historicoAtivo.ts';
 
 const ativo = (p: Partial<Asset> = {}) =>
   ({
@@ -71,5 +71,59 @@ describe('contarAtendimentoAberto', () => {
 
   it('sem T.I., manutenções não entram no contador', () => {
     expect(contarAtendimentoAberto(chamados, manutencoes, false)).toBe(2);
+  });
+});
+
+describe('achados 22/12 — linha do tempo do equipamento', () => {
+  const troca = (p: Partial<Asset> = {}) =>
+    ativo({
+      fiscal: undefined,
+      historicoManutencao: [],
+      baixas: [],
+      historicoCustodia: [
+        // ordem do banco propositalmente trocada: a entrega de Clara chega antes da devolução de Gustavo
+        { id: 'c2', colaboradorId: 'e2', colaboradorNome: 'Clara', dataEntrega: '2025-06-01', observacoes: 'Entrega pela T.I. — justificativa: Troca de função', entreguePor: 'ti-ana' },
+        { id: 'c1', colaboradorId: 'e1', colaboradorNome: 'Gustavo', dataEntrega: '2025-01-01', dataDevolucao: '2025-06-01', motivoDevolucao: 'Repasse', devolvidoPor: 'ti-ana' },
+      ],
+      ...p,
+    } as Partial<Asset>);
+
+  it('no mesmo dia, a devolução de quem tinha vem antes da entrega para a próxima pessoa', () => {
+    const ev = eventosDoAtivo(troca());
+    expect(ev.map((e) => `${e.rotulo}:${e.texto.includes('Clara') ? 'Clara' : 'Gustavo'}`)).toEqual([
+      'Entrega:Gustavo',
+      'Devolução:Gustavo',
+      'Entrega:Clara',
+    ]);
+  });
+
+  it('com hora real gravada, ordena pela hora', () => {
+    const ev = eventosDoAtivo(
+      troca({
+        historicoCustodia: [
+          { id: 'c2', colaboradorId: 'e2', colaboradorNome: 'Clara', dataEntrega: '2025-06-01', criadoEm: '2025-06-01T15:00:00Z' },
+          { id: 'c1', colaboradorId: 'e1', colaboradorNome: 'Gustavo', dataEntrega: '2025-01-01', criadoEm: '2025-01-01T09:00:00Z', dataDevolucao: '2025-06-01', devolvidoEm: '2025-06-01T14:59:00Z' },
+        ],
+      } as Partial<Asset>)
+    );
+    expect(ev.map((e) => e.rotulo)).toEqual(['Entrega', 'Devolução', 'Entrega']);
+    expect(ev[2].texto).toContain('Clara');
+  });
+
+  it('a justificativa do repasse e quem fez aparecem no evento', () => {
+    const entregaClara = eventosDoAtivo(troca()).find((e) => e.rotulo === 'Entrega' && e.texto.includes('Clara'));
+    expect(entregaClara?.rotuloDetalhe).toBe('Justificativa');
+    expect(entregaClara?.detalhe).toBe('Troca de função');
+    expect(entregaClara?.por).toBe('ti-ana');
+    const devolucao = eventosDoAtivo(troca()).find((e) => e.rotulo === 'Devolução');
+    expect(devolucao?.por).toBe('ti-ana');
+    expect(devolucao?.rotuloDetalhe).toBe('Motivo');
+  });
+
+  it('detalheDaEntrega ignora o texto genérico e mantém outras observações', () => {
+    expect(detalheDaEntrega('Transferência de custódia realizada pelo setor de TI')).toBeUndefined();
+    expect(detalheDaEntrega(undefined)).toBeUndefined();
+    expect(detalheDaEntrega('Entrega pela T.I. — justificativa: Projeto X')).toEqual({ rotulo: 'Justificativa', texto: 'Projeto X' });
+    expect(detalheDaEntrega('Com carregador')).toEqual({ rotulo: 'Obs.', texto: 'Com carregador' });
   });
 });

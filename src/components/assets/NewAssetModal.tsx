@@ -16,7 +16,8 @@ import { confirmarDescarte } from '../comum/BarraAlteracoes.tsx';
 import { useRegistrarPendencias } from '../../hooks/usePendencias.ts';
 import { TIPOS_ARQUIVO_ACEITOS, validarArquivo } from '../../services/supabaseDb.ts';
 import { isoLocal } from '../../utils/formatters.ts';
-import { erroDuplicadoAtivo, padraoValido, proximaTag, tagsPeloPadrao } from '../../utils/patrimonio.ts';
+import { erroDuplicadoAtivo, padraoValido, proximaTag, proximasTagsDoTipo, tagsPeloPadrao } from '../../utils/patrimonio.ts';
+import { tipoDoNome } from '../../utils/itemPedido.ts';
 import { MASCARAS, aplicarMascara, soDigitos } from '../../utils/mascaras.ts';
 import { erroCnpjFornecedor, linkNotaDrive, numeroFiscal } from '../../utils/ativoFiscal.ts';
 import {
@@ -215,7 +216,15 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
   const modoLote: ModoLote = ativo ? 'um' : ehTipoKit(espec.tipo || '') ? 'kit' : qtd > 1 ? 'varios' : 'um';
   const emLote = modoLote !== 'um';
   const padraoTag = padraoValido(settings.padraoTag) ? settings.padraoTag : null;
-  const tag = tagManual ?? (padraoTag ? tagsPeloPadrao(assets, padraoTag, espec.tipo || '', 1)[0] : tagAntiga);
+  // 22/12 (achado 9): sem padrão configurado, a sugestão segue a série do TIPO (fone e desktop não
+  // herdam o prefixo dos notebooks); sem tipo escolhido, a regra antiga (maior tag + 1)
+  const tag =
+    tagManual ??
+    (padraoTag
+      ? tagsPeloPadrao(assets, padraoTag, espec.tipo || '', 1)[0]
+      : espec.tipo
+        ? proximasTagsDoTipo(assets.map((a) => ({ tag: a.tag, tipo: a.customFields?.[CHAVE.tipo] || tipoDoNome(a.nome, a.categoria) })), 1, espec.tipo)[0]
+        : tagAntiga);
   const [numeracaoKit, setNumeracaoKitEstado] = useState<NumeracaoKit>(numeracaoKitSalva);
   const setNumeracaoKit = (v: NumeracaoKit) => {
     setNumeracaoKitEstado(v);
@@ -268,8 +277,10 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
   const [fornecedor] = useState(fiscalAtual?.fornecedor ?? '');
   const [novoFornecedor, setNovoFornecedor] = useState(false);
   const opcoesFornecedor = fornecedores.filter((f) => f.ativo || f.id === fornecedorId);
-  const [dataAquisicao, setDataAquisicao] = useState(() => fiscalAtual?.dataAquisicao ?? isoLocal(new Date()));
-  // Garantia: num cadastro novo, sugere aquisição + 12 meses (acompanha a data de compra até ser editada)
+  // 22/12 (achado 5): cadastro novo começa SEM data de compra — não inventa "hoje"; vazio fica
+  // vazio (a depreciação e o relatório contábil tratam como "sem data", fora da soma)
+  const [dataAquisicao, setDataAquisicao] = useState(() => fiscalAtual?.dataAquisicao ?? '');
+  // Garantia: com data de compra informada, sugere aquisição + 12 meses (acompanha até ser editada); sem data, vazia
   const [garantiaManual, setDataGarantia] = useState<string | null>(fiscalAtual?.dataGarantia ?? (ativo ? '' : null));
   const dataGarantia = garantiaManual ?? garantiaSugerida(dataAquisicao);
   const [suporteContato, setSuporteContato] = useState(fiscalAtual?.suporteContato ?? '');
@@ -1296,9 +1307,8 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
               <TituloSecao icone={Receipt} cor={COR_ASSUNTO.gasto}>Dados fiscais e garantia</TituloSecao>
               {!ativo && (!numeroNF.trim() || valorCompra === undefined) && (
                 <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900" role="status">
-                  Sem nota/valor informados, ao cadastrar serão gravados os padrões: compra em {dataAquisicao.split('-').reverse().join('/')},
-                  garantia até {dataGarantia ? dataGarantia.split('-').reverse().join('/') : '—'} (aquisição + 12 meses), valor R$ 0,00 e NF em branco.
-                  Preencha os campos se for diferente.
+                  Sem nota/valor informados: o que ficar em branco é gravado em branco (sem data de compra, sem garantia e sem valor), e o
+                  equipamento fica fora do valor do patrimônio e da depreciação até completar. Preencha o que tiver.
                 </p>
               )}
               {ultimoIgual && (
@@ -1361,7 +1371,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
                 <div>
                   <label htmlFor="ativo-aquisicao" className="rotulo"><IconeDado rotulo="Data de aquisição" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Data de aquisição</label>
                   <input id="ativo-aquisicao" type="date" value={dataAquisicao} onChange={(e) => setDataAquisicao(e.target.value)} className="campo" />
-                  {!ativo && !fiscalAtual?.dataAquisicao && <p className="ajuda min-h-[1.25em]">Sugerida: hoje. Ajuste se a compra foi antes.</p>}
+                  {!ativo && !fiscalAtual?.dataAquisicao && <p className="ajuda min-h-[1.25em]">Data da nota fiscal. Em branco se não souber.</p>}
                 </div>
                 <div>
                   <label htmlFor="ativo-garantia" className="rotulo"><IconeDado rotulo="Fim da garantia" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Fim da garantia</label>

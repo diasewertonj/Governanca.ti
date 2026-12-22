@@ -18,6 +18,7 @@ import {
   descricaoVezPedido,
   itensSemEscolha,
   quemEhAvisado,
+  proximoPasso,
   recebimentoCompleto,
   totalDaCompra,
 } from './compras.ts';
@@ -297,9 +298,12 @@ describe('Fluxo de compra (16/12)', () => {
   });
   it('acompanhamento por etapa nomeia quem aprova, sem afirmar aviso (sem SMTP)', () => {
     const p = pedido({ status: 'em_cotacao', gestorId: 'g1', gestorNome: 'Maria Gestora', cotacoes: [{ id: 'o1', itemId: 'i1', fornecedorId: '', valor: 10, vencedora: true }] });
-    expect(quemEhAvisado(p)).toBe(
-      'Aguardando aprovação de Compras, outro admin da T.I. ou gestor Maria Gestora — quem pediu não aprova o próprio pedido; acompanhe pelo pedido.'
-    );
+    expect(quemEhAvisado(p)).toBe('Aguardando aprovação de Compras, outro admin da T.I. ou gestor Maria Gestora; acompanhe pelo pedido.');
+    // Reteste 23/12 (F): conforme quem lê — quem pediu lê que não aprova; o gestor lê "você"
+    expect(quemEhAvisado({ ...p, solicitanteId: 's1' }, 's1')).toContain('— você não aprova o próprio pedido');
+    expect(quemEhAvisado({ ...p, solicitanteId: 's1' }, 'suporte')).not.toContain('próprio pedido');
+    expect(proximoPasso(p, 'g1')).toContain('você (gestor de quem pediu)');
+    expect(proximoPasso(p, 'g1')).not.toContain('Maria Gestora');
     expect(quemEhAvisado(pedido({ status: 'comprado' }))).toContain('Aguardando a T.I. registrar o recebimento');
     const etapas = [
       pedido({ status: 'rascunho' }),

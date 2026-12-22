@@ -604,6 +604,11 @@ export async function fetchAssetsFromDb(): Promise<Asset[] | null> {
       motivoDevolucao: c.motivo_devolucao || undefined,
       termoId: c.termo_id || undefined,
       observacoes: c.observacoes || undefined,
+      // 22/12 (achados 6/7): colunas novas (20270134000000); antes da migration ficam vazias
+      criadoEm: c.created_at || undefined,
+      entreguePor: (c as { entregue_por?: string | null }).entregue_por || undefined,
+      devolvidoEm: (c as { devolvido_em?: string | null }).devolvido_em || undefined,
+      devolvidoPor: (c as { devolvido_por?: string | null }).devolvido_por || undefined,
     });
   });
 
@@ -1815,6 +1820,12 @@ export async function cancelarChamadoDb(chamadoId: string, motivo: MotivoCancela
   await checar(supabase.rpc('cancelar_chamado', { p_chamado: chamadoId, p_motivo: motivo, p_detalhe: detalhe || undefined }));
 }
 
+/** 22/12: quem abriu edita título e descrição enquanto o chamado não for encerrado (regra no banco) */
+export async function editarMeuChamadoDb(chamadoId: string, titulo: string, descricao: string) {
+  if (!supabase) return;
+  await checar(supabase.rpc('editar_meu_chamado', { p_chamado: chamadoId, p_titulo: titulo, p_descricao: descricao }));
+}
+
 /** Lote 1: admissão/desligamento; com passos feitos, exige a ciência (o banco cria o lembrete) */
 export async function cancelarProcessoDb(chamadoId: string, motivo: MotivoCancelamento, detalhe: string, ciente: boolean) {
   if (!supabase) return;
@@ -1860,6 +1871,7 @@ export async function fetchEventosChamadoDb(chamadoId: string): Promise<EventoCh
     para: e.para || undefined,
     detalhe: e.detalhe || undefined,
     autorId: e.autor_id || undefined,
+    autorNome: e.autor_nome || undefined,
     criadoEm: e.criado_em,
   }));
 }
@@ -1925,6 +1937,7 @@ export async function fetchTermsFromDb(): Promise<ResponsibilityTerm[] | null> {
     contestacaoResposta: tm.contestacao_resposta || undefined,
     contestacaoRespondidaEm: tm.contestacao_respondida_em || undefined,
     aceiteTiPor: tm.aceite_ti_por || undefined,
+    aceiteTiNome: (tm as { aceite_ti_nome?: string | null }).aceite_ti_nome || undefined,
     formaAssinatura: (tm.forma_assinatura || 'pendente') as ResponsibilityTerm['formaAssinatura'],
     motivoDispensa: tm.motivo_dispensa || undefined,
     dataAssinatura: tm.data_assinatura || undefined,
@@ -2191,6 +2204,18 @@ export async function enviarAnexoPedidoDb(pedidoId: string, arquivo: File): Prom
   if (erro) throw new DbError(erro, 'validacao');
   if (!supabase) return URL.createObjectURL(arquivo);
   return enviar(`pedidos/${pedidoId}/${crypto.randomUUID()}-${nomeSeguro(arquivo.name)}`, arquivo);
+}
+
+/** Achado 22/12 (item 43): anexo da conversa do pedido por quem não é T.I./Compras
+ *  (pedidos/<pedido_id>/conversa/<o próprio login>/...; o banco confere a pasta) */
+export async function enviarAnexoConversaPedidoDb(pedidoId: string, arquivo: File): Promise<string> {
+  const erro = validarArquivo(arquivo);
+  if (erro) throw new DbError(erro, 'validacao');
+  if (!supabase) return URL.createObjectURL(arquivo);
+  const { data } = await supabase.auth.getSession();
+  const uid = data.session?.user.id;
+  if (!uid) throw new DbError('Entre de novo para anexar o arquivo.', 'validacao');
+  return enviar(`pedidos/${pedidoId}/conversa/${uid}/${crypto.randomUUID()}-${nomeSeguro(arquivo.name)}`, arquivo);
 }
 
 /** Anexo da licença (licencas/<licenca_id>/...; só a T.I. envia); devolve o caminho */

@@ -5,7 +5,8 @@ import { useRecursos } from '../../context/RecursosContext.tsx';
 import { isSupabaseConfigured } from '../../services/supabase.ts';
 import { fetchEventosProcessoDb, mensagemDeErro } from '../../services/supabaseDb.ts';
 import type { ProcessoEvento, ProcessoItemRascunho, Ticket, TipoItemProcesso } from '../../types/index.ts';
-import { formatDateTime, plural } from '../../utils/formatters.ts';
+import { formatDateTime, isoLocal, plural } from '../../utils/formatters.ts';
+import { avisoConclusaoAntecipada } from '../../utils/pedidoRh.ts';
 import {
   ACAO_DO_TIPO,
   ORDEM_ETAPAS,
@@ -159,7 +160,15 @@ export const ChecklistProcesso: React.FC<{ ticket: Ticket }> = ({ ticket }) => {
     const contas = contasAtivas.length
       ? `\n\nContas que continuam ativas no sistema de origem:\n${contasAtivas.join('\n')}\nO Nexus não acompanha essas contas depois da conclusão; confira se é isso mesmo.`
       : '';
-    if (!(await confirmar(`Concluir ${acao}?\n\nO processo é encerrado e não volta a ficar aberto (as anotações continuam editáveis).${efeitos}${contas}${termo}`))) return;
+    // 22/12 (achado 18): concluir antes do último dia corta o login hoje — o aviso vem primeiro
+    const antecipado = ehOnb ? null : avisoConclusaoAntecipada(ticket.offboarding?.dataDesligamento, isoLocal(new Date()), colab?.nome);
+    // 22/12 (achado 15): o texto diz a verdade — o administrador da T.I. pode reabrir, com motivo
+    if (
+      !(await confirmar(
+        `Concluir ${acao}?\n\n${antecipado ? `${antecipado}\n\n` : ''}O processo é encerrado (as anotações continuam editáveis). Se precisar, o administrador da T.I. pode reabri-lo informando o motivo, que fica no histórico.${efeitos}${contas}${termo}`
+      ))
+    )
+      return;
     setConcluindo(true);
     const erro = await concluirProcesso(ticket.id);
     // Desligamento: o termo de entrega da pessoa deixa de valer (os itens voltaram pelo checklist)

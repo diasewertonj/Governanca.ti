@@ -4,6 +4,8 @@ import {
   CATALOGO_PADRAO,
   SEM_TOMBO,
   aguardandoDestinoDados,
+  destinoPedePessoa,
+  destinosDoPasso,
   bloqueioDoEncerramento,
   etapaDoItem,
   itensDoTermo,
@@ -217,7 +219,7 @@ describe('montarOffboarding', () => {
       'Microsoft 365',
       'Microsoft 365 Business Standard',
       'Caixa de e-mail (Google Workspace)',
-      'Dados do Meu Drive',
+      'Arquivos do Google Drive',
       'Google Workspace',
       'Google Workspace Business Starter',
       'Fone de ouvido',
@@ -264,6 +266,21 @@ describe('montarOffboarding', () => {
     );
     expect(itens.find((i) => i.tipo === 'dados_drive')).toMatchObject({ sugeridoPor: 'rh', detalhe: expect.stringContaining('Gestor Teste') });
     expect(itens.find((i) => i.tipo === 'email')?.sugeridoPor).toBe('rh');
+    // 22/12 (baixa): sem plataforma, o título é neutro ("Meu Drive" é do Google) e não trava Microsoft/Google
+    const drive = itens.find((i) => i.tipo === 'dados_drive')!;
+    expect(drive.titulo).toBe('Arquivos da pessoa (nuvem)');
+    expect(etapaDoItem(drive)).not.toBe('Google Workspace');
+  });
+
+  it('22/12 (achado 16): destinos coerentes por passo', () => {
+    expect(destinosDoPasso('email')).toEqual(expect.arrayContaining(['redirecionar', 'resposta_automatica', 'compartilhada', 'arquivar']));
+    expect(destinosDoPasso('email')).not.toContain('suspender');
+    expect(destinosDoPasso('dados_drive')).toEqual(['transferir', 'arquivar', 'excluir', 'outro']);
+    expect(destinosDoPasso('encerrar_recurso')).toEqual(['suspender', 'excluir', 'manter', 'transferir', 'outro']);
+    expect(destinoPedePessoa('redirecionar')).toBe(true);
+    expect(destinoPedePessoa('compartilhada')).toBe(true);
+    expect(destinoPedePessoa('resposta_automatica')).toBe(false);
+    expect(destinoPedePessoa('arquivar')).toBe(false);
   });
 
   it('sem colaborador identificado não sugere nada', () => {

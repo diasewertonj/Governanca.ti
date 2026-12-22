@@ -238,7 +238,7 @@ export const Header: React.FC<HeaderProps> = ({ currentView, onAbrirMenu, menuAb
           <div className="flex shrink-0 items-center gap-2 lg:pl-3">
             <LogoEmpresa />
             <span className="hidden font-semibold tracking-tight whitespace-nowrap text-slate-900 sm:inline">
-              {settings.nomeFantasia ? 'Nexus' : 'Nexus IT & HR'}
+              Nexus
             </span>
           </div>
         )}

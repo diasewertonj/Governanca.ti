@@ -44,7 +44,7 @@ export const DefinirSenhaView: React.FC = () => {
           <KeyRound className="ico-lg" />
         </div>
         <h1 className="text-xl font-semibold tracking-tight text-slate-900">{titulo}</h1>
-        <p className="mt-1 texto-aux">{settings.razaoSocial} · Nexus IT & HR</p>
+        <p className="mt-1 texto-aux">{settings.razaoSocial} · Nexus</p>
       </div>
 
       <div className="mt-6 sm:mx-auto sm:w-full sm:max-w-md">

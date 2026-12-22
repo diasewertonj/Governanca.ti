@@ -96,8 +96,10 @@ insert into public.locais (id, empresa_id, unidade_id, nome, ativo) values
 insert into public.estoque_itens (id, nome, empresa_id) values
   ('est-mouse', 'Mouse USB', 'emp-0001'), ('est-teclado', 'Teclado USB', 'emp-0001');
 
-insert into public.licencas_software (id, nome, fornecedor, assentos_totais, valor_assento, data_renovacao, empresa_id) values
-  ('lic-m365', 'Microsoft 365 Business Standard', 'Microsoft do Brasil', 10, 62.5, '2027-06-30', 'emp-0001');
+-- 22/12: preço por assento de verdade (R$ 62,50 × 10 = R$ 625,00/mês). Antes só valor_assento ia gravado,
+-- sem preco_por_assento nem valor_mensal: a tela (valor fechado) mostrava R$ 0,00
+insert into public.licencas_software (id, nome, fornecedor, assentos_totais, preco_por_assento, valor_assento, valor_mensal, data_renovacao, empresa_id) values
+  ('lic-m365', 'Microsoft 365 Business Standard', 'Microsoft do Brasil', 10, true, 62.5, 625, '2027-06-30', 'emp-0001');
 -- O assento da Olga (o gatilho registra a atribuição em licenca_atribuicoes)
 update public.licencas_software set colaboradores_ids = '["e2e-off"]'::jsonb where id = 'lic-m365';
 

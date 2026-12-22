@@ -9,7 +9,7 @@ import { useApp } from '../../context/AppContext.tsx';
 import { useCompras } from '../../context/ComprasContext.tsx';
 import type { PedidoCompra, StatusPedido } from '../../types/index.ts';
 import { ROTULO_CATEGORIA, baixarCsv, brl, paraCsv } from '../../utils/financeiro.ts';
-import { SELO_STATUS_PEDIDO, rotuloStatusPedido, cotacaoPronta, esperaPorMim, proximoPasso, valorDoPedido } from '../../utils/compras.ts';
+import { SELO_STATUS_PEDIDO, rotuloStatusPedido, cotacaoPronta, esperaPorMim, proximoPasso, valorDoPedido, veValorNaLista } from '../../utils/compras.ts';
 
 const emCotacao = (p: PedidoCompra) => p.status === 'em_cotacao' || p.status === 'aguardando';
 import { normalizar } from '../../utils/processos.ts';
@@ -48,6 +48,8 @@ export const PedidosCompraView: React.FC<{ abas?: React.ReactNode; abaInicial?: 
     )
     .filter((p) => !termo || normalizar(`${p.codigo} ${p.titulo} ${p.area} ${p.itens.map((i) => i.descricao).join(' ')}`).includes(termo));
   const nome = (id?: string, reserva?: string) => employees.find((e) => e.id === id)?.nome || reserva || '—';
+  // Achado 22/12: o gestor vê a coluna Valor (dos pedidos da equipe dele)
+  const comValor = isTI || pedidos.some((p) => veValorNaLista(p, false, currentUser?.id));
   const totalLista = isTI ? lista.filter((p) => p.status !== 'cancelado' && p.status !== 'recusado').reduce((s, p) => s + valorDoPedido(p), 0) : 0;
 
   const exportar = () =>
@@ -108,8 +110,22 @@ export const PedidosCompraView: React.FC<{ abas?: React.ReactNode; abaInicial?: 
         }
       />
       {lista.length === 0 ? (
-        <Vazio>
-          {base.length === 0 ? (podePedirCompra ? 'Nenhum pedido de compra ainda. Use "Novo pedido de compra" para pedir o que precisa.' : 'Nenhum pedido de compra ainda.') : 'Nenhum pedido com estes filtros.'}
+        <Vazio
+          acao={
+            base.length === 0 ? (
+              podePedirCompra && (
+                <button type="button" onClick={() => setNovo(pedidoVazio({ colaboradorDestinoId: currentUser?.id }))} className="btn btn-primario">
+                  <Plus /> Fazer o primeiro pedido
+                </button>
+              )
+            ) : (
+              <button type="button" onClick={() => { setFiltro('todos'); setBusca(''); }} className="btn btn-secundario">
+                Ver todos os pedidos
+              </button>
+            )
+          }
+        >
+          {base.length === 0 ? (podePedirCompra ? 'Nenhum pedido de compra ainda. Peça aqui o que você precisa.' : 'Nenhum pedido de compra ainda.') : 'Nenhum pedido com estes filtros.'}
         </Vazio>
       ) : (
         <div className="cartao-tabela">
@@ -119,7 +135,7 @@ export const PedidosCompraView: React.FC<{ abas?: React.ReactNode; abaInicial?: 
                 <th>Pedido</th>
                 <th>Situação</th>
                 <th>Setor · quem pediu</th>
-                {isTI && <th className="num">Valor</th>}
+                {comValor && <th className="num">Valor</th>}
                 <th className="col-acoes">
                   <span className="sr-only">Abrir</span>
                 </th>
@@ -153,15 +169,17 @@ export const PedidosCompraView: React.FC<{ abas?: React.ReactNode; abaInicial?: 
                   <td data-label="Situação">
                     <span className={`selo ${p.cotacaoReaberta || (emCotacao(p) && cotacaoPronta(p)) ? 'selo-atencao' : SELO_STATUS_PEDIDO[p.status]}`}>{rotuloStatusPedido(p)}</span>
                     {esperaPorMim(p, currentRole, currentUser?.id) && <span className="selo selo-atencao ml-1">sua vez</span>}
-                    {proximoPasso(p) && <span className="block text-slate-500">{proximoPasso(p)}</span>}
+                    {proximoPasso(p, currentUser?.id) && <span className="block text-slate-500">{proximoPasso(p, currentUser?.id)}</span>}
                   </td>
                   <td data-label="Setor · quem pediu">
                     {p.area || 'Sem setor'}
                     <span className="block text-slate-500">{nome(p.solicitanteId, p.solicitanteNome)}</span>
                   </td>
-                  {isTI && (
+                  {comValor && (
                     <td data-label="Valor" className="num">
-                      {valorDoPedido(p) > 0 ? (
+                      {!veValorNaLista(p, isTI, currentUser?.id) ? (
+                        <span className="texto-aux">—</span>
+                      ) : valorDoPedido(p) > 0 ? (
                         <>
                           {brl(valorDoPedido(p))}
                           {p.valorFinal == null && !p.cotacoes.some((c) => c.vencedora) && <span className="texto-aux"> estimado</span>}

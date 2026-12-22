@@ -1,7 +1,8 @@
 /**
  * Seção 13 · Conversa do pedido de compra, como no chamado: quem pediu, o gestor,
  * a T.I. e Compras conversam; nota interna (T.I. e Compras) não aparece para quem pediu.
- * Anexo só pela T.I. e por Compras (pasta pedidos/ do Storage).
+ * Anexo: T.I. e Compras na pasta pedidos/<id>/; os demais (achado 43, 22/12) na pasta
+ * pedidos/<id>/conversa/<login>/ — quem vê o pedido abre os anexos das mensagens não internas.
  */
 import React, { useEffect, useState } from 'react';
 import { Lock, Paperclip, Send } from 'lucide-react';
@@ -93,26 +94,26 @@ export const ConversaPedido: React.FC<{ pedido: PedidoCompra }> = ({ pedido: p }
           />
           <div className="flex flex-wrap items-center gap-3">
             {equipeCompras && (
-              <>
-                <label className="inline-flex items-center gap-2 text-slate-700">
-                  <input type="checkbox" checked={interna} onChange={(e) => setInterna(e.target.checked)} /> Nota interna (só T.I. e Compras)
-                </label>
-                <label className="btn btn-sm btn-secundario cursor-pointer">
-                  <Paperclip /> {arquivo ? arquivo.name : 'Anexar'}
-                  <input
-                    type="file"
-                    accept=".pdf,.png,.jpg,.jpeg,.webp,.txt"
-                    className="sr-only"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0] || null;
-                      const invalido = f ? validarArquivo(f) : null;
-                      setErro(invalido || '');
-                      setArquivo(invalido ? null : f);
-                    }}
-                  />
-                </label>
-              </>
+              <label className="inline-flex items-center gap-2 text-slate-700">
+                <input type="checkbox" checked={interna} onChange={(e) => setInterna(e.target.checked)} /> Nota interna (só T.I. e Compras)
+              </label>
             )}
+            {/* Achado 43: quem pediu e o gestor também anexam (foto, orçamento, print) */}
+            <label className="btn btn-sm btn-secundario cursor-pointer">
+              <Paperclip /> {arquivo ? arquivo.name : 'Anexar arquivo'}
+              <input
+                type="file"
+                accept=".pdf,.png,.jpg,.jpeg,.webp,.txt"
+                className="sr-only"
+                aria-label="Anexar arquivo na conversa"
+                onChange={(e) => {
+                  const f = e.target.files?.[0] || null;
+                  const invalido = f ? validarArquivo(f) : null;
+                  setErro(invalido || '');
+                  setArquivo(invalido ? null : f);
+                }}
+              />
+            </label>
             <button type="submit" disabled={enviando || !texto.trim()} className="btn btn-sm btn-primario ml-auto">
               <Send /> {enviando ? 'Enviando…' : 'Enviar'}
             </button>

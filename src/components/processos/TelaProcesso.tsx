@@ -15,6 +15,8 @@ import { AGUARDANDO_DESTINO, aguardandoDestinoDados } from '../../utils/processo
 import { useRegistrarPendencias } from '../../hooks/usePendencias.ts';
 import { ChecklistProcesso, TrilhaAuditoria } from './ChecklistProcesso.tsx';
 import { PedidoDesligamento } from '../servicedesk/PedidoDesligamento.tsx';
+import { EditarPedidoProcesso } from './EditarPedidoProcesso.tsx';
+import { podeEditarPedido, rhPodeCancelar } from '../../utils/pedidoRh.ts';
 import { ConversaChamado } from '../servicedesk/ConversaChamado.tsx';
 import { BlocoCancelamento, FormCancelamento } from '../servicedesk/AtendimentoChamado.tsx';
 import { SELO_STATUS_CHAMADO } from '../servicedesk/SeloSla.tsx';
@@ -65,6 +67,7 @@ export const TelaProcesso: React.FC<{ chamadoId: string; onVoltar: () => void; e
   const ticket = tickets.find((t) => t.id === chamadoId);
   const isTI = currentRole === 'ti_admin' || currentRole === 'ti_suporte';
   const [cancelando, setCancelando] = useState(false);
+  const [editandoPedido, setEditandoPedido] = useState(false);
 
   // Abre no topo da página (a lista podia estar rolada) e com o título do processo na aba
   const codigo = ticket?.codigo;
@@ -107,6 +110,7 @@ export const TelaProcesso: React.FC<{ chamadoId: string; onVoltar: () => void; e
   const colab = employees.find((e) => e.id === colabId);
   const nomePessoa = colab?.nome || ticket.onboarding?.nomeColaborador || 'colaborador';
   const itens = processoItens.filter((i) => i.chamadoId === ticket.id);
+  const rhCancela = rhPodeCancelar(ticket, currentRole, itens);
   const proximo = itens
     .filter((i) => i.status === 'pendente' && i.lembreteEm)
     .sort((a, b) => (a.lembreteEm || '').localeCompare(b.lembreteEm || ''))[0];
@@ -251,7 +255,31 @@ export const TelaProcesso: React.FC<{ chamadoId: string; onVoltar: () => void; e
             </button>
           </div>
         )}
+        {/* 22/12 (achados 12 e 42): o RH altera o pedido e cancela enquanto a T.I. não fez passo com efeito */}
+        {!encerrado && !isTI && podeEditarPedido(ticket, currentRole) && (
+          <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
+            <span className="texto-aux flex-1">
+              {rhCancela ? 'Algo mudou? Altere o pedido ou cancele o processo.' : 'Algo mudou? Altere o pedido. Para cancelar, a T.I. já fez passos: peça pela conversa.'}
+            </span>
+            <button type="button" onClick={() => setEditandoPedido(true)} className="btn btn-sm btn-secundario">
+              Editar pedido
+            </button>
+            {rhCancela && (
+              <button type="button" onClick={() => setCancelando(true)} className="btn btn-sm btn-perigo">
+                {ehOnb ? 'Cancelar admissão' : 'Cancelar desligamento'}
+              </button>
+            )}
+          </div>
+        )}
+        {isTI && currentRole === 'ti_admin' && !encerrado && (
+          <div className="flex justify-end">
+            <button type="button" onClick={() => setEditandoPedido(true)} className="btn btn-sm btn-secundario">
+              Editar pedido do RH
+            </button>
+          </div>
+        )}
       </section>
+      {editandoPedido && <EditarPedidoProcesso ticket={ticket} onClose={() => setEditandoPedido(false)} />}
 
       {ticket.status === 'cancelado' && ticket.cancelamento && <BlocoCancelamento ticket={ticket} />}
 
@@ -295,7 +323,8 @@ const PedidoAdmissao: React.FC<{ ticket: Ticket }> = ({ ticket }) => {
           <span className="font-mono">{ob.emailColaborador}</span>
         </Linha>
         <Linha rotulo="Setor">{departments.find((d) => d.id === ob.setorId)?.nome || '—'}</Linha>
-        {gestor && <Linha rotulo="Gestor">{gestor.nome}</Linha>}
+        {/* 22/12: gestor sempre visível (nome · cargo), ou "sem gestor definido" */}
+        <Linha rotulo="Gestor(a)">{gestor ? `${gestor.nome}${gestor.cargo ? ` · ${gestor.cargo}` : ''}` : 'Sem gestor definido'}</Linha>
         <Linha rotulo="Início">{formatDate(ob.dataAdmissao)}</Linha>
         <Linha rotulo="Acesso sugerido">
           <span className="inline-flex items-center gap-1">

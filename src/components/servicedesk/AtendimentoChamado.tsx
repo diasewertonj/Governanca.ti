@@ -209,7 +209,8 @@ export const HistoricoChamado: React.FC<{ ticket: Ticket }> = ({ ticket }) => {
           <p className="text-slate-900 break-words">{descreverEvento(e)}</p>
           <p className="text-slate-500">
             {formatDateTime(e.criadoEm)}
-            {e.autorId && ` · ${employees.find((x) => x.id === e.autorId)?.nome || 'usuário'}`}
+            {/* 22/12: o nome vem gravado no evento (quem abriu não lê o cadastro da T.I.) */}
+            {e.autorId && ` · ${e.autorNome || employees.find((x) => x.id === e.autorId)?.nome || 'outra pessoa'}`}
           </p>
         </li>
       ))}
@@ -418,6 +419,59 @@ export const FormCancelamento: React.FC<{ ticket: Ticket; onClose: () => void }>
         <div>
           <label htmlFor={`${id}-detalhe`} className={CLASSE_ROTULO}>{processo ? 'Descreva o motivo *' : `Detalhe ${detalheObrigatorio ? '*' : '(opcional)'}`}</label>
           <textarea id={`${id}-detalhe`} rows={3} value={detalhe} onChange={(e) => setDetalhe(e.target.value)} className={CLASSE_CAMPO} />
+        </div>
+        {erro && <p role="alert" className="erro">{erro}</p>}
+      </form>
+    </JanelaAcao>
+  );
+};
+
+/** 22/12: quem abriu corrige título e descrição enquanto o chamado não for encerrado (regra no banco) */
+export const FormEditarChamado: React.FC<{ ticket: Ticket; onClose: () => void }> = ({ ticket, onClose }) => {
+  const { editarMeuChamado } = useApp();
+  const id = useId();
+  const [titulo, setTitulo] = useState(ticket.titulo);
+  const [descricao, setDescricao] = useState(ticket.descricao);
+  const [erro, setErro] = useState<string | null>(null);
+  const [salvando, setSalvando] = useState(false);
+  const mudou = titulo.trim() !== ticket.titulo || descricao.trim() !== ticket.descricao.trim();
+
+  const enviar = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!mudou) return onClose();
+    setSalvando(true);
+    const falha = await editarMeuChamado(ticket.id, titulo, descricao);
+    setSalvando(false);
+    if (falha) setErro(falha);
+    else onClose();
+  };
+
+  return (
+    <JanelaAcao
+      titulo={`Editar chamado · ${ticket.codigo}`}
+      onClose={onClose}
+      idForm={`${id}-form`}
+      rodape={
+        <>
+          <span />
+          <span className="flex gap-2">
+            <button type="button" onClick={onClose} className="btn btn-secundario">Cancelar</button>
+            <button type="submit" form={`${id}-form`} disabled={salvando || !mudou} className="btn btn-primario">
+              {salvando ? 'Salvando…' : 'Salvar alterações'}
+            </button>
+          </span>
+        </>
+      }
+    >
+      <form id={`${id}-form`} onSubmit={enviar} className="space-y-4">
+        <p className="ajuda">A T.I. vê a mudança no histórico do chamado.</p>
+        <div>
+          <label htmlFor={`${id}-titulo`} className={CLASSE_ROTULO}>Título *</label>
+          <input id={`${id}-titulo`} value={titulo} maxLength={150} onChange={(e) => setTitulo(e.target.value)} className={CLASSE_CAMPO} required />
+        </div>
+        <div>
+          <label htmlFor={`${id}-descricao`} className={CLASSE_ROTULO}>Descrição *</label>
+          <textarea id={`${id}-descricao`} rows={6} value={descricao} onChange={(e) => setDescricao(e.target.value)} className={CLASSE_CAMPO} required />
         </div>
         {erro && <p role="alert" className="erro">{erro}</p>}
       </form>

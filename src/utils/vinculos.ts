@@ -81,9 +81,16 @@ export function comQuemEstava(
 ): { colaboradorId: string; colaboradorNome: string; devolvidoEm?: string } | null {
   const dia = dataISO.slice(0, 10);
   const historico = asset.historicoCustodia || [];
-  const naData = historico.find(
-    (h) => h.dataEntrega.slice(0, 10) <= dia && (!h.dataDevolucao || h.dataDevolucao.slice(0, 10) >= dia)
-  );
+  // 22/12 (achado 3): troca de mãos no mesmo dia (Gustavo devolve, Clara recebe) casa as duas
+  // entradas; vale quem ainda está com o equipamento (sem devolução) ou, senão, a entrega mais recente
+  const naData = historico
+    .filter((h) => h.dataEntrega.slice(0, 10) <= dia && (!h.dataDevolucao || h.dataDevolucao.slice(0, 10) >= dia))
+    .sort(
+      (a, b) =>
+        Number(Boolean(a.dataDevolucao)) - Number(Boolean(b.dataDevolucao)) ||
+        b.dataEntrega.localeCompare(a.dataEntrega) ||
+        (b.criadoEm || '').localeCompare(a.criadoEm || '')
+    )[0];
   if (naData) return { colaboradorId: naData.colaboradorId, colaboradorNome: naData.colaboradorNome };
   const anteriores = historico
     .filter((h) => h.dataDevolucao && h.dataDevolucao.slice(0, 10) < dia)
