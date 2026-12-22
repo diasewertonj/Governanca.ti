@@ -47,7 +47,7 @@ export async function pedirDesligamento(
 ) {
   await abrirMenu(page, /^Admissões e desligamentos/, 'Pessoas');
   await page.getByRole('button', { name: 'Novo desligamento' }).click();
-  await escolherOpcao(page.getByLabel(/^Quem sai$/), quem);
+  await escolherOpcao(page.getByLabel(/^Quem sai( \*)?$/), quem);
   await escolherData(page, page.locator('#rh-campo-2'), ultimoDia);
   // 22/12: tipo do desligamento é obrigatório
   await escolherOpcao(page.getByLabel('Tipo de desligamento *'), opcoes.tipo || /sem justa causa/i);

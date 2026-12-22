@@ -50,7 +50,7 @@ test('desligamento: a própria pessoa não recebe e-mails nem Drive e o botão d
   await expect(enviar).toBeDisabled();
   await expect(page.getByText(/Falta: escolher quem sai/)).toBeVisible();
 
-  const quemSai = page.getByLabel(/^Quem sai$/);
+  const quemSai = page.getByLabel(/^Quem sai( \*)?$/);
   const opcoes = await quemSai.locator('option').allInnerTexts();
   const alvo = opcoes.find((t, i) => i > 0 && !/em andamento/.test(t))!;
   await quemSai.selectOption({ label: alvo });
