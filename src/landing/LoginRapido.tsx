@@ -36,10 +36,19 @@ export const LoginRapido: React.FC<{ onFechar: () => void }> = ({ onFechar }) =>
     lerMotivoLogin();
   }, []);
 
+  // 22/12 (reteste): ao fechar, a aba volta ao título da página e o endereço sai do #entrar
   useEffect(() => {
+    const tituloAnterior = document.title;
     document.title = 'Entrar · Nexus';
     import('../services/supabase.ts').then(setServico);
     campoEmail.current?.focus();
+    return () => {
+      document.title = tituloAnterior === 'Entrar · Nexus' ? 'Nexus · Cada pessoa, equipamento e licença no lugar certo' : tituloAnterior;
+      if (window.location.hash === '#entrar') window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    };
+  }, []);
+
+  useEffect(() => {
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && onFechar();
     window.addEventListener('keydown', esc);
     return () => window.removeEventListener('keydown', esc);

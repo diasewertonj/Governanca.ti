@@ -505,8 +505,9 @@ export const FormItemProcesso: React.FC<Props> = ({ item, ticket, onFechar, onLo
         </div>
       )}
 
+      {/* 22/12 (reteste): um embaixo do outro — lado a lado o texto do destino era cortado */}
       {pedeDestino && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <div className="grid grid-cols-1 gap-2">
           <div>
             <label className={rotulo}>
               {item.tipo === 'dados_drive' ? 'Destino dos arquivos' : item.tipo === 'email' ? 'Destino da caixa' : 'Destino da conta'}

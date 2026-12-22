@@ -125,8 +125,8 @@ test('desligamento: tipo obrigatório, destinos coerentes, RH não cancela depoi
   const fichaClara = sup.page.getByRole('dialog').filter({ has: sup.page.getByRole('tablist', { name: 'Seções da ficha da pessoa' }) }).last();
   await expect(fichaClara.getByRole('region', { name: 'Recebido de quem saiu' })).toContainText('Recebe os e-mails encaminhados de Paulo Sem Login');
   await fichaClara.getByRole('button', { name: 'Fechar', exact: true }).first().click();
-  // Quem foi só sugerido não ganha nada na própria ficha
-  await pedidoRh.getByRole('button', { name: 'Gustavo Gestor', exact: true }).click();
+  // Quem foi só sugerido não ganha nada na própria ficha (Gustavo aparece no e-mail e no Drive)
+  await pedidoRh.getByRole('button', { name: 'Gustavo Gestor', exact: true }).first().click();
   const fichaGustavo = sup.page.getByRole('dialog').filter({ has: sup.page.getByRole('tablist', { name: 'Seções da ficha da pessoa' }) }).last();
   await expect(fichaGustavo).toContainText('Gerente comercial');
   await expect(fichaGustavo.getByText(/de Paulo Sem Login/)).toHaveCount(0);

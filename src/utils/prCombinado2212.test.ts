@@ -1,7 +1,8 @@
 // 22/12 · PR combinado: destino real x sugestão do RH, 360 de quem recebeu, sino do gestor,
 // textos ("Comercial · Comercial", "sua aprovação", "Aguardando solicitante") e ícone por tipo.
 import { describe, expect, it } from 'vitest';
-import { Headphones, Laptop, Monitor, Package, PcCase, Smartphone } from 'lucide-react';
+import { CalendarDays, Headphones, Keyboard, KeyRound, Laptop, Monitor, Package, PcCase, Phone, Smartphone, Wallet } from 'lucide-react';
+import { IconeDado, iconeDoDado } from '../components/ui/iconesDado.ts';
 import type { ProcessoItem } from '../types/index.ts';
 import { destinoTrocado, recebidosNaSaida, sugestaoDoRh } from './processos.ts';
 import { pendenciasDesdeVisita, vistosDe } from './notificacoes.ts';
@@ -123,5 +124,23 @@ describe('menu: Conhecimento por último fora da T.I. (pedido do dono, 22/12)', 
       const t = titulos(papel);
       expect(t.indexOf('Conhecimento')).toBe(t.indexOf('Atendimento') + 1);
     }
+  });
+});
+describe('reteste do #217: ícones dos rótulos (discretos, sem vão)', () => {
+  it('"Com a pessoa hoje" e "Custo da pessoa": todos os rótulos têm ícone; linha é telefone', () => {
+    expect(iconeDoDado('Equipamentos (2)')).toBe(Laptop);
+    expect(iconeDoDado('Acessórios (0)')).toBe(Keyboard);
+    expect(iconeDoDado('Licenças (8)')).toBe(KeyRound);
+    expect(iconeDoDado('Linhas (1)')).toBe(Phone);
+    expect(iconeDoDado('Linha')).toBe(Phone);
+    expect(iconeDoDado('Total recorrente')).toBe(Wallet);
+    expect(iconeDoDado('Linha do processador')).not.toBe(Phone);
+  });
+  it('"Troca prevista em" tem ícone (sem quadrado vazio)', () => {
+    expect(iconeDoDado('Troca prevista em')).toBe(CalendarDays);
+  });
+  it('rótulo sem ícone não reserva espaço (sem recuo), a não ser em lista de colunas', () => {
+    expect(IconeDado({ rotulo: 'Matrícula (opcional)' })).toBeNull();
+    expect(IconeDado({ rotulo: 'Matrícula (opcional)', reservar: true })).not.toBeNull();
   });
 });

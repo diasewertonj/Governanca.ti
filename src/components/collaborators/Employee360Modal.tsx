@@ -30,7 +30,7 @@ import { avisar, confirmar, confirmarMovimento } from '../ui/dialogo.tsx';
 import { Janela, DadoLinha } from '../ui/Janela.tsx';
 import { CartaoInfo, GradeInfo } from '../ui/CartaoInfo.tsx';
 import { CartaoItem, iconeDoAcessorio } from '../comum/ItemPatrimonio.tsx';
-import { IconeTipo, iconeDoAtivo } from '../ui/iconeEquipamento.ts';
+import { iconeDoAtivo } from '../ui/iconeEquipamento.ts';
 import { Abas, type ItemAba } from '../ui/Abas.tsx';
 import { ArtigosVinculados } from '../materiais/ArtigosVinculados.tsx';
 import { Vazio } from '../ui/Tela.tsx';
@@ -778,9 +778,8 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
                   <span className="flex flex-wrap gap-x-1">
                     {currentAssets.map((a, i) => (
                       <React.Fragment key={a.id}>
-                        {/* 22/12: ícone discreto do tipo (notebook, monitor, fone…) para reconhecer de relance */}
-                        <button type="button" onClick={() => handleOpenAsset(a.id)} className="link inline-flex items-center gap-1 text-left">
-                          <IconeTipo nome={a.nome} categoria={a.categoria} modelo={a.modelo} />
+                        {/* 22/12 (reteste): ícones só na coluna do rótulo, iguais em todas as linhas */}
+                        <button type="button" onClick={() => handleOpenAsset(a.id)} className="link text-left">
                           {a.tag} · {a.nome}
                         </button>
                         {i < currentAssets.length - 1 && <span aria-hidden="true">,</span>}

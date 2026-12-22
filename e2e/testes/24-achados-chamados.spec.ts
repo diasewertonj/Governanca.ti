@@ -191,6 +191,11 @@ test('tela de entrar: título da aba, senha com rótulo e botão Google ativo (1
   await expect(page).toHaveTitle('Entrar · Nexus');
   await expect(dlg.getByLabel('Senha')).toHaveAttribute('type', 'password');
   await expect(dlg.getByRole('button', { name: /Google/ })).toBeEnabled();
+  // 22/12 (reteste do #217): fechar o login devolve o título da página e tira o #entrar do endereço
+  await page.keyboard.press('Escape');
+  await expect(dlg).toBeHidden();
+  await expect(page).not.toHaveTitle('Entrar · Nexus');
+  await expect(page).not.toHaveURL(/#entrar/);
 });
 
 test('acesso encerrado: a mensagem aparece ao entrar (19)', async ({ page }) => {

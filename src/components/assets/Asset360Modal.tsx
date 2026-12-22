@@ -602,7 +602,8 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
                     <button
                       type="button"
                       onClick={() => {
-                        setTempSO(asset.sistemaOperacional || (tablet ? (/apple/i.test(asset.marca) ? 'iPadOS' : 'Android') : 'Windows 11 Pro 64-bit'));
+                        // 22/12 (reteste): sem SO cadastrado o campo abre vazio (nada inventado)
+                        setTempSO(asset.sistemaOperacional || '');
                         setTempBitlocker(asset.bitlockerKey || '');
                         setIsEditingSecurity(true);
                       }}
@@ -652,8 +653,7 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
                   ) : (
                     <dl className="grid grid-cols-2 gap-3">
                       <Dado rotulo="Sistema operacional" className="col-span-2">
-                        {asset.sistemaOperacional || (tablet ? (/apple/i.test(asset.marca) ? 'iPadOS' : 'Android') : 'Windows 11 Pro 64-bit (Padrão Corporativo)')}{' '}
-                        {!tablet && <span className="selo selo-info ml-1">Licenciado OEM/Volume</span>}
+                        {asset.sistemaOperacional || <span className="font-normal text-slate-500">Não informado</span>}
                       </Dado>
                       {!tablet && (
                       <Dado rotulo="Chave de recuperação BitLocker" className="col-span-2">

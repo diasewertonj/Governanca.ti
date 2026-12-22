@@ -51,8 +51,9 @@ export const CartaoItem: React.FC<{
 }> = ({ icone: Icone, titulo, codigo, detalhes = [], extra, onAbrir, rotuloAbrir }) => {
   const conteudo = (
     <>
-      <span className="janela-icone" aria-hidden="true">
-        <Icone className="ico" />
+      {/* 22/12 (reteste): ícone do tipo discreto, cinza (sem cor por tipo) */}
+      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-500" aria-hidden="true">
+        <Icone className="h-4 w-4" />
       </span>
       <span className="min-w-0 flex-1">
         {codigo && <span className="texto-aux block font-mono">{codigo}</span>}
