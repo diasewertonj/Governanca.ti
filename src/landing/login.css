@@ -1,0 +1,135 @@
+/*
+ * 22/12 · Cores do login (cartão da landing e página /app), nos dois temas.
+ * O login segue o tema do SITE (localStorage nexus_landing_tema, ver utils/tema.ts):
+ * site escuro → login escuro. Cores fixas aqui (e não "dark:" do Tailwind) porque o
+ * mesmo cartão aparece na landing (paleta normal) e no /app (onde o tema escuro troca a
+ * paleta inteira: "dark:text-slate-300" virava texto escuro sobre fundo escuro).
+ * O teste src/utils/loginTema.test.ts confere o contraste (AA) de cada par abaixo.
+ */
+.login-fundo {
+  background-color: rgb(2 6 23 / 0.55);
+}
+.login-cartao {
+  background-color: #ffffff;
+  border-color: #e2e8f0;
+  color: #0f172a;
+}
+.login-titulo {
+  color: #0f172a;
+}
+.login-texto {
+  color: #334155;
+}
+.login-rotulo {
+  color: #1e293b;
+}
+.login-campo {
+  background-color: #ffffff;
+  border-color: #94a3b8;
+  color: #0f172a;
+}
+.login-campo:focus {
+  border-color: #3b82f6;
+}
+.login-alerta {
+  background-color: #fef2f2;
+  border-color: #fecaca;
+  color: #991b1b;
+}
+.login-aviso {
+  color: #1e40af;
+}
+.login-caixa {
+  background-color: #eff6ff;
+  border-color: #bfdbfe;
+  color: #1e3a8a;
+}
+.login-link {
+  color: #1d4ed8;
+}
+.login-secundario {
+  border-color: #94a3b8;
+  color: #334155;
+}
+.login-secundario:hover:not(:disabled) {
+  background-color: #ffffff;
+}
+.login-fechar {
+  color: #475569;
+}
+.login-fechar:hover {
+  background-color: #f1f5f9;
+}
+.login-google {
+  background-color: #ffffff;
+  border-color: #94a3b8;
+  color: #1e293b;
+}
+.login-google:hover:not(:disabled) {
+  background-color: #f8fafc;
+  border-color: #64748b;
+}
+
+.dark .login-fundo {
+  background-color: rgb(0 0 0 / 0.65);
+}
+.dark .login-cartao {
+  background-color: #0f172a;
+  border-color: #334155;
+  color: #f1f5f9;
+}
+.dark .login-titulo {
+  color: #f8fafc;
+}
+.dark .login-texto {
+  color: #cbd5e1;
+}
+.dark .login-rotulo {
+  color: #e2e8f0;
+}
+.dark .login-campo {
+  background-color: #020617;
+  border-color: #64748b;
+  color: #f8fafc;
+}
+.dark .login-campo:focus {
+  border-color: #60a5fa;
+}
+.dark .login-alerta {
+  background-color: #2d1215;
+  border-color: #7f1d1d;
+  color: #fecaca;
+}
+.dark .login-aviso {
+  color: #93c5fd;
+}
+.dark .login-caixa {
+  background-color: #172554;
+  border-color: #1e40af;
+  color: #dbeafe;
+}
+.dark .login-link {
+  color: #93c5fd;
+}
+.dark .login-secundario {
+  border-color: #64748b;
+  color: #e2e8f0;
+}
+.dark .login-secundario:hover:not(:disabled) {
+  background-color: #1e293b;
+}
+.dark .login-fechar {
+  color: #cbd5e1;
+}
+.dark .login-fechar:hover {
+  background-color: #1e293b;
+}
+.dark .login-google {
+  background-color: #1e293b;
+  border-color: #64748b;
+  color: #f1f5f9;
+}
+.dark .login-google:hover:not(:disabled) {
+  background-color: #334155;
+  border-color: #94a3b8;
+}

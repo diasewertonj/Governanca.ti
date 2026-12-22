@@ -16,6 +16,7 @@ import {
 } from '../utils/recuperacaoSenha.ts';
 import { LOGIN_SUBTITULO, LOGIN_TITULO, erroDeLogin, lerMotivoLogin } from '../utils/mensagensLogin.ts';
 import { BotaoGoogle } from './BotaoGoogle.tsx';
+import './login.css';
 
 type Servico = typeof import('../services/supabase.ts');
 
@@ -81,19 +82,19 @@ export const LoginRapido: React.FC<{ onFechar: () => void }> = ({ onFechar }) =>
   };
 
   const campo =
-    'mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-500/15';
+    'login-campo mt-1 w-full rounded-lg border px-3 py-2.5 focus:outline-none focus:ring-4 focus:ring-blue-500/15';
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Entrar no Nexus">
-      <button type="button" aria-label="Fechar" onClick={onFechar} className="fundo-login absolute inset-0 bg-slate-950/55 backdrop-blur-md" />
-      <div className="surgir relative w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-7 shadow-2xl shadow-blue-900/20">
-        <button type="button" onClick={onFechar} aria-label="Fechar" className="absolute right-3 top-3 rounded-lg p-1.5 text-slate-500 hover:bg-slate-100">
+      <button type="button" aria-label="Fechar" onClick={onFechar} className="fundo-login login-fundo absolute inset-0 backdrop-blur-md" />
+      <div className="login-cartao surgir relative w-full max-w-sm rounded-2xl border p-7 shadow-2xl shadow-blue-900/20">
+        <button type="button" onClick={onFechar} aria-label="Fechar" className="login-fechar absolute right-3 top-3 rounded-lg p-1.5">
           <X className="h-5 w-5" />
         </button>
         <LogoNexus className="h-8 w-auto" />
-        <h2 className="mt-5 text-xl font-bold text-slate-900">{LOGIN_TITULO}</h2>
-        <p className="text-sm text-slate-700">{LOGIN_SUBTITULO}</p>
+        <h2 className="login-titulo mt-5 text-xl font-bold">{LOGIN_TITULO}</h2>
+        <p className="login-texto text-sm">{LOGIN_SUBTITULO}</p>
         <form onSubmit={entrar} className="mt-5 space-y-3">
-          <label htmlFor="login-rapido-email" className="block text-sm font-medium text-slate-800">
+          <label htmlFor="login-rapido-email" className="login-rotulo block text-sm font-medium">
             E-mail
             <input
               id="login-rapido-email"
@@ -107,7 +108,7 @@ export const LoginRapido: React.FC<{ onFechar: () => void }> = ({ onFechar }) =>
               className={campo}
             />
           </label>
-          <label htmlFor="login-rapido-senha" className="block text-sm font-medium text-slate-800">
+          <label htmlFor="login-rapido-senha" className="login-rotulo block text-sm font-medium">
             Senha
             <input
               id="login-rapido-senha"
@@ -122,11 +123,11 @@ export const LoginRapido: React.FC<{ onFechar: () => void }> = ({ onFechar }) =>
             />
           </label>
           {erro && (
-            <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-800">
+            <p role="alert" className="login-alerta rounded-lg border px-3 py-2 text-sm font-medium">
               {erro}
             </p>
           )}
-          {aviso && <p className="text-sm text-blue-800">{aviso}</p>}
+          {aviso && <p className="login-aviso text-sm">{aviso}</p>}
           <button
             type="submit"
             disabled={enviando || !servico}
@@ -137,7 +138,7 @@ export const LoginRapido: React.FC<{ onFechar: () => void }> = ({ onFechar }) =>
         </form>
         <BotaoGoogle onClick={() => void google()} className="mt-3" />
         {recuperacao.fase === 'confirmando' || recuperacao.fase === 'enviando' ? (
-          <div className="mt-3 space-y-2 rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
+          <div className="login-caixa mt-3 space-y-2 rounded-lg border p-3 text-sm">
             <p>
               Enviar o link para definir uma nova senha para <strong className="break-all">{recuperacao.email}</strong>?
             </p>
@@ -154,14 +155,14 @@ export const LoginRapido: React.FC<{ onFechar: () => void }> = ({ onFechar }) =>
                 type="button"
                 onClick={() => setRecuperacao((r) => cancelarRecuperacao(r))}
                 disabled={recuperacao.fase === 'enviando'}
-                className="rounded-lg border border-slate-300 px-3 py-1.5 font-semibold text-slate-700 hover:bg-white disabled:opacity-60"
+                className="login-secundario rounded-lg border px-3 py-1.5 font-semibold disabled:opacity-60"
               >
                 Cancelar
               </button>
             </div>
           </div>
         ) : (
-          <button type="button" onClick={esqueci} className="mt-3 text-sm text-blue-700 hover:underline">
+          <button type="button" onClick={esqueci} className="login-link mt-3 text-sm hover:underline">
             Esqueci minha senha
           </button>
         )}

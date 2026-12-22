@@ -7,6 +7,7 @@ import type { CausaChamado, EventoChamado, MotivoCancelamento, Ticket, TipoSoluc
 import { formatDateTime } from '../../utils/formatters.ts';
 import {
   descreverEvento,
+  motivosAnteriores,
   erroCancelamento,
   passosAReverter,
   erroResolucao,
@@ -201,12 +202,13 @@ export const HistoricoChamado: React.FC<{ ticket: Ticket }> = ({ ticket }) => {
 
   if (!eventos) return <p className="texto-aux">Carregando histórico…</p>;
   if (eventos.length === 0) return <p className="texto-aux">Sem registros.</p>;
+  const anteriores = motivosAnteriores(eventos);
   return (
     <ol className="relative border-l border-slate-200 ml-2 space-y-3">
       {eventos.map((e) => (
         <li key={e.id} className="ml-4">
           <span className="absolute -left-1.5 mt-1 w-3 h-3 rounded-full bg-white border-2 border-slate-300" aria-hidden="true" />
-          <p className="text-slate-900 break-words">{descreverEvento(e)}</p>
+          <p className="text-slate-900 break-words">{descreverEvento(e, anteriores[e.id])}</p>
           <p className="text-slate-500">
             {formatDateTime(e.criadoEm)}
             {/* 22/12: o nome vem gravado no evento (quem abriu não lê o cadastro da T.I.) */}

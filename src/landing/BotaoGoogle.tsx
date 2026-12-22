@@ -4,6 +4,7 @@
  * e só fica apagado de verdade quando está carregando.
  */
 import React from 'react';
+import './login.css';
 
 export const BotaoGoogle: React.FC<{ onClick: () => void; carregando?: boolean; className?: string }> = ({ onClick, carregando, className = '' }) => (
   <button
@@ -11,7 +12,7 @@ export const BotaoGoogle: React.FC<{ onClick: () => void; carregando?: boolean; 
     onClick={onClick}
     disabled={carregando}
     aria-busy={carregando || undefined}
-    className={`flex w-full items-center justify-center gap-2 rounded-xl border border-slate-400 bg-white px-5 py-2.5 text-sm font-semibold text-slate-800 shadow-sm hover:border-slate-500 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/25 disabled:cursor-wait disabled:opacity-60 ${className}`}
+    className={`login-google flex w-full items-center justify-center gap-2 rounded-xl border px-5 py-2.5 text-sm font-semibold shadow-sm focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/25 disabled:cursor-wait disabled:opacity-60 ${className}`}
   >
     <svg aria-hidden="true" viewBox="0 0 48 48" className="h-4 w-4 shrink-0">
       <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />

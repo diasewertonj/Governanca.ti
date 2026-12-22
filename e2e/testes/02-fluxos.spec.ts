@@ -129,7 +129,14 @@ test('acesso: o admin cria o acesso pela ficha e a pessoa troca a senha provisó
 
   const ctx = await browser.newContext();
   const novo = await ctx.newPage();
-  await entrar(novo, { email: 'paulo@demo.e2e.test', senha, uid: '', colaboradorId: 'e2e-sem-login', nome: 'Paulo' });
+  const paulo = { email: 'paulo@demo.e2e.test', senha, uid: '', colaboradorId: 'e2e-sem-login', nome: 'Paulo' };
+  await entrar(novo, paulo);
+  await expect(novo.getByText('Primeiro acesso: troque a senha provisória')).toBeVisible();
+  // 22/12: "Cancelar e voltar ao login" volta mesmo para o login (antes a tela não mudava)
+  await novo.getByRole('button', { name: 'Cancelar e voltar ao login' }).click();
+  await expect(novo.getByRole('dialog', { name: 'Entrar no Nexus' })).toBeVisible({ timeout: 15_000 });
+  await expect(novo.getByText('Primeiro acesso: troque a senha provisória')).toHaveCount(0);
+  await entrar(novo, paulo);
   await expect(novo.getByText('Primeiro acesso: troque a senha provisória')).toBeVisible();
   const definitiva = `Paulo${Date.now()}x`;
   await novo.locator('#nova-senha').fill(definitiva);

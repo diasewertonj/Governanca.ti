@@ -98,6 +98,10 @@ export async function criarAcessoPelaFicha(page: Page, nome: string): Promise<st
   await page.getByRole('alertdialog').getByRole('button', { name: 'Gerar', exact: true }).click();
   const senha = page.locator('code.select-all').first();
   await expect(senha).toBeVisible({ timeout: 15_000 });
+  // 22/12: a ficha atualiza na hora (antes continuava "Sem login" com a senha na tela)
+  const ficha = page.getByRole('dialog').filter({ hasText: nome }).last();
+  await expect(ficha.getByText('Tem login', { exact: true })).toBeVisible();
+  await expect(ficha.getByText('Sem login', { exact: true })).toHaveCount(0);
   return (await senha.innerText()).trim();
 }
 

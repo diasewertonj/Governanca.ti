@@ -15,8 +15,10 @@ describe('reteste 23/12 · telas', () => {
     const com = arquivos(raiz).filter((f) => readFileSync(f, 'utf8').includes('Nexus IT & HR') && !f.endsWith(join('types', 'index.ts')));
     expect(com).toEqual([]);
   });
-  it('19: login sem variantes dark: (o tema escuro já troca a paleta; dark:text-slate-300 virava texto escuro sobre fundo escuro)', () => {
-    for (const f of ['components/auth/LoginView.tsx', 'landing/LoginRapido.tsx', 'landing/BotaoGoogle.tsx'])
-      expect(readFileSync(join(raiz, f), 'utf8'), f).not.toMatch(/\bdark:/);
+  it('I: título da aba do sistema (app/index.html) é "Nexus"', () => {
+    const html = readFileSync(join(raiz, '..', 'app', 'index.html'), 'utf8');
+    expect(html).toContain('<title>Nexus</title>');
+    expect(html).not.toContain('Nexus IT & HR');
   });
+  // 19 (login legível nos dois temas): ver src/utils/loginTema.test.ts
 });

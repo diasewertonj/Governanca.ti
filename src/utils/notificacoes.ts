@@ -33,7 +33,8 @@ export interface ChamadoFoto {
 export interface Foto {
   chamados: ChamadoFoto[];
   termosParaAssinar: { id: string; codigo: string }[];
-  pedidosParaMim: { id: string; codigo: string; titulo: string; status: string }[];
+  /** vez: de quem é a vez (vezDoPedido). O pedido pronto para aprovar fica "em_cotacao" com vez "aprovacao" */
+  pedidosParaMim: { id: string; codigo: string; titulo: string; status: string; vez?: string | null }[];
 }
 
 const ehTI = (p: UserRole) => p === 'ti_admin' || p === 'ti_suporte';
@@ -75,11 +76,11 @@ export function novidades(antes: Foto, agora: Foto, eu: { id?: string; papel: Us
   for (const t of agora.termosParaAssinar)
     if (!termosAntes.has(t.id))
       out.push({ id: `termo:${t.id}`, titulo: `Termo ${t.codigo} para você assinar`, criadaEm: quando, acao: { tipo: 'vista', vista: 'my_assets' } });
-  const pedidosAntes = new Map(antes.pedidosParaMim.map((p) => [p.id, p.status]));
+  const pedidosAntes = new Map(antes.pedidosParaMim.map((p) => [p.id, marcaDoPedido(p)]));
   for (const p of agora.pedidosParaMim)
-    if (pedidosAntes.get(p.id) !== p.status)
+    if (pedidosAntes.get(p.id) !== marcaDoPedido(p))
       out.push({
-        id: `pedido:${p.id}:${p.status}`,
+        id: `pedido:${p.id}:${marcaDoPedido(p)}`,
         titulo: `Pedido ${p.codigo || ''} esperando por você`.replace(/\s+/g, ' '),
         texto: p.titulo,
         criadaEm: quando,
@@ -97,11 +98,14 @@ export type VistosChamados = Record<string, { m?: string; s?: string }>;
 
 const SETE_DIAS_MS = 7 * 86400000;
 
+/** Situação vista do pedido: status + vez (cotando → aprovação muda a vez sem mudar o status) */
+const marcaDoPedido = (p: { status: string; vez?: string | null }) => (p.vez ? `${p.status}:${p.vez}` : p.status);
+
 export function vistosDe(foto: Pick<Foto, 'chamados'> & Partial<Pick<Foto, 'pedidosParaMim'>>): VistosChamados {
   return Object.fromEntries([
     ...foto.chamados.map((c) => [c.id, { m: c.ultimaMsg?.id, s: c.status }]),
     // Reteste 23/12 (B): pedidos de compra esperando por mim (ex.: gestor aprova)
-    ...(foto.pedidosParaMim ?? []).map((p) => [`pedido:${p.id}`, { s: p.status }]),
+    ...(foto.pedidosParaMim ?? []).map((p) => [`pedido:${p.id}`, { s: marcaDoPedido(p) }]),
   ]);
 }
 
@@ -123,10 +127,11 @@ export function pendenciasDesdeVisita(
   // Só a aprovação (o gestor não acompanha a fila de Compras); o texto não repete o título do
   // pedido, para o aviso de canto não se confundir com a linha da lista
   for (const p of agora.pedidosParaMim ?? []) {
-    if (p.status !== 'aguardando') continue;
-    if (vistos?.[`pedido:${p.id}`]?.s === p.status) continue;
+    // 22/12: pela VEZ do pedido (a cotação pronta continua "em_cotacao"); sem vez, o status antigo
+    if (!(p.vez === 'aprovacao' || (p.vez === undefined && p.status === 'aguardando'))) continue;
+    if (vistos?.[`pedido:${p.id}`]?.s === marcaDoPedido(p)) continue;
     out.push({
-      id: `pedido:${p.id}:${p.status}`,
+      id: `pedido:${p.id}:${marcaDoPedido(p)}`,
       titulo: `Pedido ${p.codigo || ''} esperando sua aprovação`.replace(/\s+/g, ' '),
       texto: 'Abra Pedidos de compra para aprovar, devolver ou recusar.',
       criadaEm: quando,

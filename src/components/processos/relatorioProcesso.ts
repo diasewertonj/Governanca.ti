@@ -4,7 +4,7 @@
 // passo de quem mudou o quê e sem a conversa (isso fica no sistema).
 import type { Asset, Employee, ProcessoItem, ResponsibilityTerm, SoftwareLicense, Ticket } from '../../types/index.ts';
 import { formatDate, formatDateTime } from '../../utils/formatters.ts';
-import { ACAO_DO_TIPO, detalheDoPasso } from '../../utils/processos.ts';
+import { ACAO_DO_TIPO, destinoTrocado, detalheDoPasso } from '../../utils/processos.ts';
 import { rotuloSituacao } from '../../utils/atendimento.ts';
 import { situacaoTermo, termoCancelado } from '../../utils/termos.ts';
 
@@ -89,7 +89,11 @@ export function htmlRelatorioProcesso(t: Ticket, employees: Employee[], dados: D
 
   // ---- O que foi feito, agrupado ----
   const linhaFeita = (i: ProcessoItem) => {
-    const det = detalheDoPasso(i, { assets: dados.assets, licenses: dados.licenses, nomeDe: nome }).filter((d) => d !== i.titulo);
+    const troca = destinoTrocado(i, off);
+    // 22/12: T.I. escolheu outra pessoa que não a sugerida pelo RH: as duas aparecem
+    const det = detalheDoPasso(i, { assets: dados.assets, licenses: dados.licenses, nomeDe: nome })
+      .filter((d) => d !== i.titulo)
+      .map((d) => (troca && d.startsWith('Destino:') ? `RH sugeriu ${nome(troca.sugeridoId) || 'outra pessoa'} · T.I. ${troca.verbo} ${nome(troca.realId) || 'outra pessoa'}` : d));
     // Equipamento: o detalhe já traz tag e nome; nos demais, o nome do passo vem primeiro
     const principal = (i.tipo === 'equipamento' || i.tipo === 'devolver_equipamento') && det.length ? det.shift()! : i.titulo;
     if (i.tipo === 'cadastro') return `<li><b>Cadastro no sistema</b></li>`;

@@ -34,6 +34,27 @@ export function salvarTema(t: Tema): void {
   }
 }
 
+/** Tema do site (landing), escolhido no botão de lá; sem escolha, segue o sistema */
+export const CHAVE_TEMA_SITE = 'nexus_landing_tema';
+export function temaDoSite(): 'claro' | 'escuro' {
+  try {
+    const salvo = localStorage.getItem(CHAVE_TEMA_SITE);
+    if (salvo === 'claro' || salvo === 'escuro') return salvo;
+  } catch {
+    // sem armazenamento: segue o sistema
+  }
+  return consultaEscuro()?.matches ? 'escuro' : 'claro';
+}
+
+/**
+ * 22/12 · "SE O SITE ESTIVER ESCURO MANTENHA": a tela de login do /app usa o tema do
+ * site (sem botão). Devolve a função que volta ao tema do sistema ao sair do login.
+ */
+export function aplicarTemaDoLogin(): () => void {
+  aplicarTema(temaDoSite() === 'escuro' ? 'escuro' : 'claro');
+  return () => aplicarTema(lerTema());
+}
+
 /** No automático, acompanha a troca de tema do computador/celular */
 export function acompanharSistema(): () => void {
   const c = consultaEscuro();

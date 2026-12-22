@@ -5,6 +5,9 @@ import type { Ticket } from '../../types/index.ts';
 import { formatDate } from '../../utils/formatters.ts';
 import { IconeDado } from '../ui/iconesDado.ts';
 import { ROTULO_TIPO_DESLIGAMENTO, resumoPedidoDesligamento } from '../../utils/pedidoRh.ts';
+import { destinoTrocado } from '../../utils/processos.ts';
+import { NomePessoa } from './NomeFicha.tsx';
+import { iconeDoEquipamento } from '../ui/iconeEquipamento.ts';
 
 /**
  * Ajustes do desligamento: o "Pedido do RH" organizado (no lugar do texto
@@ -18,9 +21,29 @@ export const PedidoDesligamento: React.FC<{ ticket: Ticket; acoes?: React.ReactN
   const pessoaId = ticket.colaboradorId || off.colaboradorId;
   const pessoa = employees.find((e) => e.id === pessoaId);
   const nome = (id?: string) => employees.find((e) => e.id === id)?.nome || 'a definir';
+  const link = (id?: string) => (id ? <NomePessoa id={id} nome={nome(id)} className="font-normal" /> : 'a definir');
   // 22/12 (achado 17): depois do recolhimento a lista vem do checklist (pedido/recolhido), não do "agora" zerado
   const itens = processoItens.filter((i) => i.chamadoId === ticket.id);
+  /** Sugestão do RH com nome clicável; se a T.I. passou para outra pessoa, mostra as duas */
+  const destinoComTroca = (tipo: 'email' | 'dados_drive', texto: string, sugeridoId?: string): React.ReactNode => {
+    const troca = itens.map((i) => (i.tipo === tipo ? destinoTrocado(i, off) : null)).find(Boolean);
+    if (troca)
+      return (
+        <>
+          RH sugeriu {link(troca.sugeridoId)} · T.I. {troca.verbo} {link(troca.realId)}
+        </>
+      );
+    return (
+      <>
+        {texto} {link(sugeridoId)}
+      </>
+    );
+  };
   const { equipamentos, softwares, doChecklist } = resumoPedidoDesligamento(pessoaId, itens, { ativos: assets, licencas: licenses, recursos });
+  const iconeDeAtivo = (ativoId: string | undefined, texto: string) => {
+    const a = assets.find((x) => x.id === ativoId);
+    return React.createElement(iconeDoEquipamento(a?.nome || texto, a?.categoria, a?.modelo), { 'aria-hidden': true });
+  };
   const sufixo = (s?: string) => (s === 'feito' ? ' · recolhido' : s === 'nao_se_aplica' ? ' · não se aplica' : s === 'pendente' ? ' · a recolher' : '');
   const sufixoSw = (s?: string) => (s === 'feito' ? ' · encerrado' : s === 'nao_se_aplica' ? ' · não se aplica' : s === 'pendente' ? ' · a encerrar' : '');
   const linha = (rotulo: string, valor: React.ReactNode) => (
@@ -43,11 +66,21 @@ export const PedidoDesligamento: React.FC<{ ticket: Ticket; acoes?: React.ReactN
         {acoes}
       </div>
       <div className="grid grid-cols-1 gap-y-2">
-        {linha('Quem sai', pessoa ? `${pessoa.nome} · ${pessoa.cargo}` : 'colaborador não encontrado')}
+        {linha(
+          'Quem sai',
+          pessoa ? (
+            <>
+              <NomePessoa id={pessoa.id} nome={pessoa.nome} className="font-normal" />
+              {pessoa.cargo ? ` · ${pessoa.cargo}` : ''}
+            </>
+          ) : (
+            'colaborador não encontrado'
+          )
+        )}
         {linha('Último dia', formatDate(off.dataDesligamento))}
         {off.tipoDesligamento && linha('Tipo', ROTULO_TIPO_DESLIGAMENTO[off.tipoDesligamento] || off.tipoDesligamento)}
-        {linha('E-mail', off.redirecionarEmail ? `encaminhar/dar acesso para ${nome(off.redirecionarEmailParaId)}` : 'não redirecionar')}
-        {linha('Arquivos (Drive/OneDrive)', off.transferirDrive ? `transferir para ${nome(off.transferirDriveParaId)}` : 'não transferir')}
+        {linha('E-mail', off.redirecionarEmail ? destinoComTroca('email', 'encaminhar/dar acesso para', off.redirecionarEmailParaId) : 'não redirecionar')}
+        {linha('Arquivos (Drive/OneDrive)', off.transferirDrive ? destinoComTroca('dados_drive', 'transferir para', off.transferirDriveParaId) : 'não transferir')}
         {off.recolhimentoInstrucoes?.trim() && linha('Recolhimento', off.recolhimentoInstrucoes)}
         {off.observacoes?.trim() && linha('Observações', <span className="whitespace-pre-wrap">{off.observacoes}</span>)}
       </div>
@@ -60,6 +93,8 @@ export const PedidoDesligamento: React.FC<{ ticket: Ticket; acoes?: React.ReactN
             id: a.id,
             texto: `${a.texto}${sufixo(a.situacao)}`,
             onClick: a.ativoId ? () => setSelectedAssetIdFor360(a.ativoId!) : undefined,
+            // 22/12: ícone do tipo de cada equipamento (antes, notebook para todos)
+            icone: iconeDeAtivo(a.ativoId, a.texto),
           }))}
           icone={<Laptop aria-hidden="true" />}
         />
@@ -83,7 +118,7 @@ const LIMITE_ETIQUETAS = 12;
 /** Etiquetas lado a lado (quebram linha); acima de 12, "mostrar todas" */
 const ListaEtiquetas: React.FC<{
   titulo: string;
-  itens: { id: string; texto: string; onClick?: () => void }[];
+  itens: { id: string; texto: string; onClick?: () => void; icone?: React.ReactNode }[];
   icone: React.ReactNode;
 }> = ({ titulo, itens, icone }) => {
   const [todas, setTodas] = useState(false);
@@ -98,7 +133,7 @@ const ListaEtiquetas: React.FC<{
           {visiveis.map((i) => {
             const conteudo = (
               <>
-                {icone}
+                {i.icone ?? icone}
                 <span className="truncate max-w-[16rem]">{i.texto}</span>
               </>
             );

@@ -772,7 +772,7 @@ export const RhProcessesView: React.FC = () => {
 
               <div>
                 <label htmlFor="rh-campo-8" className="rotulo">
-                  Cargo / função
+                  Cargo / função<span aria-hidden="true"> *</span>
                 </label>
                 <input id="rh-campo-8"
                   type="text"

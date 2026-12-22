@@ -1,8 +1,9 @@
 import React from 'react';
 import { useApp } from '../../context/AppContext.tsx';
+import { IconeTipo } from '../ui/iconeEquipamento.ts';
 import { formatDate, plural } from '../../utils/formatters.ts';
 import { situacaoTermo, termosParaVoceAssinar } from '../../utils/termos.ts';
-import { Laptop, Key, FileText, LifeBuoy, Package, Plus, QrCode } from 'lucide-react';
+import { Laptop, Key, FileText, LifeBuoy, Plus, QrCode } from 'lucide-react';
 import { CabecalhoTela, Vazio } from '../ui/Tela.tsx';
 import { MeuPerfil } from './MeuPerfil.tsx';
 import { acessoriosDaPessoa, acessosDaPessoa } from '../../utils/meusAcessos.ts';
@@ -86,7 +87,11 @@ export const MyAssetsView: React.FC<MyAssetsViewProps> = ({ onOpenNewTicketForAs
                     </button>
                   </div>
 
-                  <h4 className="font-semibold text-slate-900 mt-2">{asset.nome}</h4>
+                  {/* 22/12: ícone discreto do tipo, ao lado do nome (cinza, tamanho do texto secundário) */}
+                  <h4 className="font-semibold text-slate-900 mt-2 flex items-center gap-1.5">
+                    <IconeTipo nome={asset.nome} categoria={asset.categoria} modelo={asset.modelo} />
+                    {asset.nome}
+                  </h4>
                   <p className="texto-aux mt-0.5">
                     {asset.marca} {asset.modelo}
                   </p>
@@ -133,7 +138,7 @@ export const MyAssetsView: React.FC<MyAssetsViewProps> = ({ onOpenNewTicketForAs
           <div aria-label="Acessórios com você" className="flex flex-wrap gap-2">
             {meusAcessorios.map((r) => (
               <span key={r.id} className="selo selo-neutro">
-                <Package aria-hidden="true" /> {r.nome}
+                <IconeTipo nome={r.nome} /> {r.nome}
                 {r.identificador && r.identificador !== r.nome ? ` · ${r.identificador}` : ''}
               </span>
             ))}

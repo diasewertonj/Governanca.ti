@@ -43,21 +43,15 @@ import { Rodape } from './Rodape.tsx';
 import { VERSAO_TERMOS } from './publico.ts';
 import { cnpjValido } from '../utils/mascaras.ts';
 import { CampoMascara } from '../components/ui/Campos.tsx';
+import { CHAVE_TEMA_SITE, temaDoSite } from '../utils/tema.ts';
 
 const URL_BANCO = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const CHAVE_PUBLICA = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
-const CHAVE_TEMA = 'nexus_landing_tema';
+// 22/12: a chave e a regra ficam em utils/tema.ts (o login do /app usa o mesmo tema do site)
+const CHAVE_TEMA = CHAVE_TEMA_SITE;
 
 type Tema = 'claro' | 'escuro';
-export function temaInicialLanding(): Tema {
-  try {
-    const salvo = localStorage.getItem(CHAVE_TEMA);
-    if (salvo === 'claro' || salvo === 'escuro') return salvo;
-  } catch {
-    // sem armazenamento: segue o sistema
-  }
-  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'escuro' : 'claro';
-}
+export const temaInicialLanding = (): Tema => temaDoSite();
 
 export const LogoNexus: React.FC<{ className?: string; textoBranco?: boolean }> = ({ className = 'h-9 w-auto', textoBranco }) => (
   <svg viewBox="0 0 520 160" className={className} role="img" aria-label="Nexus">

@@ -9,7 +9,7 @@ import { ChamadosVinculados } from '../servicedesk/ChamadosVinculados.tsx';
 import { NewEmployeeModal } from './NewEmployeeModal.tsx';
 import { ConferenciaTermo } from '../terms/ConferenciaTermo.tsx';
 import type { EmployeeStatus, ItemTermo, SoftwareLicense, Ticket } from '../../types/index.ts';
-import { DOC_DEVOLUCAO_PADRAO, DOC_ENTREGA_PADRAO } from '../../utils/processos.ts';
+import { DOC_DEVOLUCAO_PADRAO, DOC_ENTREGA_PADRAO, recebidosNaSaida } from '../../utils/processos.ts';
 import { situacaoTermo, type TomSituacao } from '../../utils/termos.ts';
 import { pendenciaTermo, resumoPendenciaTermo, termoVigente } from '../../utils/inventario.ts';
 import { historicoAssentos, licencaAtiva } from '../../utils/licencas.ts';
@@ -29,7 +29,8 @@ import { baixarExcelColaborador, imprimirRelatorioColaborador, type DadosRelator
 import { avisar, confirmar, confirmarMovimento } from '../ui/dialogo.tsx';
 import { Janela, DadoLinha } from '../ui/Janela.tsx';
 import { CartaoInfo, GradeInfo } from '../ui/CartaoInfo.tsx';
-import { CartaoItem, iconeDoAcessorio, iconeDoAtivo } from '../comum/ItemPatrimonio.tsx';
+import { CartaoItem, iconeDoAcessorio } from '../comum/ItemPatrimonio.tsx';
+import { IconeTipo, iconeDoAtivo } from '../ui/iconeEquipamento.ts';
 import { Abas, type ItemAba } from '../ui/Abas.tsx';
 import { ArtigosVinculados } from '../materiais/ArtigosVinculados.tsx';
 import { Vazio } from '../ui/Tela.tsx';
@@ -106,6 +107,7 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
     allocateLicense,
     revokeLicense,
     empresas,
+    processoItens,
   } = useApp();
   const { linhas, atribuicoesLinha, movimentos, estoque } = useRecursos();
 
@@ -471,6 +473,8 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
       <span key={id}>{nome}</span>
     );
   const casa = tempoDeCasa(employee.dataAdmissao);
+  // 22/12 · regra do dono: só quem DE FATO recebeu (destino registrado pela T.I.), não quem o RH só sugeriu
+  const recebidos = recebidosNaSaida(employee.id, processoItens, tickets);
   // Custo da pessoa: só o admin (mesmo cálculo de Análises › Custo por pessoa; equipamento pelo valor de compra)
   const verCusto = currentRole === 'ti_admin';
   const custo = verCusto ? custoPorPessoa([employee], { ativos: assets, licencas: licenses, linhas, contratos })[0] : undefined;
@@ -774,7 +778,11 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
                   <span className="flex flex-wrap gap-x-1">
                     {currentAssets.map((a, i) => (
                       <React.Fragment key={a.id}>
-                        <button type="button" onClick={() => handleOpenAsset(a.id)} className="link text-left">{a.tag} · {a.nome}</button>
+                        {/* 22/12: ícone discreto do tipo (notebook, monitor, fone…) para reconhecer de relance */}
+                        <button type="button" onClick={() => handleOpenAsset(a.id)} className="link inline-flex items-center gap-1 text-left">
+                          <IconeTipo nome={a.nome} categoria={a.categoria} modelo={a.modelo} />
+                          {a.tag} · {a.nome}
+                        </button>
                         {i < currentAssets.length - 1 && <span aria-hidden="true">,</span>}
                       </React.Fragment>
                     ))}
@@ -821,6 +829,24 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
               <p className="ajuda">A T.I. devolve e desvincula tudo pelo checklist do desligamento.</p>
             )}
           </section>
+
+          {recebidos.length > 0 && (
+            <section className="cartao space-y-3 p-4" aria-label="Recebido de quem saiu">
+              <h3 className="secao-titulo">Recebido de quem saiu</h3>
+              <ul className="space-y-1">
+                {recebidos.map((r) => {
+                  const de = employees.find((e) => e.id === r.deId);
+                  return (
+                    <li key={r.itemId}>
+                      {r.texto}
+                      {de && <> de {nomePessoa(de.id, de.nome)}</>}
+                      {r.em && <span className="texto-aux">, em {formatDate(r.em.slice(0, 10))}</span>}
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          )}
 
           {custo && (
             <section className="cartao space-y-3 p-4">

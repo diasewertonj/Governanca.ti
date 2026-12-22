@@ -1077,6 +1077,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
   const logout = async () => {
     await signOutSupabase();
     setAuthError(null);
+    // 22/12: sair da tela "Primeiro acesso" não pode deixar a tela de senha montada
+    setPrecisaDefinirSenha(false);
     limparEstado();
   };
 
@@ -3061,6 +3063,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
   const acessoNexus = async (colaboradorId: string, acao: 'criar' | 'redefinir', chamadoId?: string) => {
     try {
       const r = await acessoNexusDb(colaboradorId, acao, chamadoId);
+      // 22/12: a ficha deixa de dizer "Sem login" assim que o acesso é criado (sem recarregar)
+      setEmployees((prev) => prev.map((e) => (e.id === colaboradorId && !e.temLogin ? { ...e, temLogin: true } : e)));
       return { email: r.email, senha: r.senha };
     } catch (err) {
       return { erro: mensagemDeErro(err) };

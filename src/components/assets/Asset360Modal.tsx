@@ -21,19 +21,15 @@ import {
   ArrowRightLeft,
   Lock,
   Archive,
-  Laptop,
-  Mouse,
-  Smartphone,
   Package,
   ChevronRight,
   Building2,
   MapPin,
-  Router,
-  Projector,
-  Printer,
 } from 'lucide-react';
 import { useRecursos } from '../../context/RecursosContext.tsx';
-import { ondeFica, rotuloSituacao } from '../../utils/usoGeral.ts';
+import { juntarSemRepetir, ondeFica, rotuloSituacao } from '../../utils/usoGeral.ts';
+import { rotuloCategoria } from '../../utils/categoriasAtivo.ts';
+import { iconeDoAtivo } from '../ui/iconeEquipamento.ts';
 import { NewAssetModal } from './NewAssetModal.tsx';
 import { AnexosAtivo } from './AnexosAtivo.tsx';
 import { DepreciacaoAtivo } from './DepreciacaoAtivo.tsx';
@@ -51,7 +47,7 @@ import { ContratoPorId } from '../financeiro/FinanceiroViews.tsx';
 import { Janela, Dado } from '../ui/Janela.tsx';
 import { Abas, type ItemAba } from '../ui/Abas.tsx';
 import { CartaoInfo, GradeInfo } from '../ui/CartaoInfo.tsx';
-import type { AssetCategory, AssetStatus } from '../../types/index.ts';
+import type { AssetStatus } from '../../types/index.ts';
 import { MonitoramentoAtivo } from '../monitoramento/MonitoramentoAtivo.tsx';
 import { ArtigosVinculados } from '../materiais/ArtigosVinculados.tsx';
 
@@ -71,16 +67,6 @@ const SITUACAO: Record<AssetStatus, { rotulo: string; selo: string }> = {
   em_uso: { rotulo: 'Em uso', selo: 'selo-info' },
   manutencao: { rotulo: 'Em manutenção', selo: 'selo-atencao' },
   descartado: { rotulo: 'Baixado', selo: 'selo-neutro' },
-};
-
-const ICONE_CATEGORIA: Record<AssetCategory, React.ReactNode> = {
-  hardware: <Laptop className="ico" />,
-  periferico: <Mouse className="ico" />,
-  telefonia: <Smartphone className="ico" />,
-  rede: <Router className="ico" />,
-  audiovisual: <Projector className="ico" />,
-  impressao: <Printer className="ico" />,
-  software: <Package className="ico" />,
 };
 
 /** Texto do botão some no celular (fica só o ícone, com o nome no title/aria-label) */
@@ -332,7 +318,8 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
     <>
       <Janela
         tamanho="ficha"
-        icone={ICONE_CATEGORIA[asset.categoria] || <Package className="ico" />}
+        /* 22/12: ícone do tipo (notebook, monitor, fone…), da fonte única ui/iconeEquipamento */
+        icone={React.createElement(iconeDoAtivo(asset), { className: 'ico' })}
         rotuloCaminho={`${asset.tag} · ${asset.nome}`}
         titulo={
           <span className="flex min-w-0 items-center gap-2">
@@ -345,7 +332,8 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
           <>
             {[asset.marca, asset.modelo].filter(Boolean).join(' ')}
             {' · '}
-            {tipoEquipamento ? <span>{tipoEquipamento}</span> : <span className="capitalize">{asset.categoria}</span>}
+            {/* 22/12: rótulo com acento ("Periférico"), não o código da categoria */}
+            <span>{tipoEquipamento || rotuloCategoria(asset.categoria)}</span>
             {' · S/N '}
             {/* 22/12: série em branco não deixa "S/N" solto */}
             {asset.serialNumber?.trim() ? <span className="font-mono">{asset.serialNumber}</span> : <span className="italic">não informado</span>}
@@ -462,7 +450,7 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
               </CartaoInfo>
             ) : (
               <CartaoInfo rotulo="Local" icone={usoGeral ? MapPin : undefined}>
-                {(usoGeral ? localCompleto : [department?.nome, localCompleto].filter(Boolean).join(' · ')) || 'Sem local informado'}
+                {(usoGeral ? localCompleto : juntarSemRepetir([department?.nome, ...localCompleto.split(' · ')])) || 'Sem local informado'}
               </CartaoInfo>
             )}
             <CartaoInfo rotulo="Garantia até" tom={warranty.status === 'expirada' ? 'problema' : warranty.status === 'expirando' ? 'atencao' : undefined}>

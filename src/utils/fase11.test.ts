@@ -302,7 +302,10 @@ describe('Fluxo de compra (16/12)', () => {
     // Reteste 23/12 (F): conforme quem lê — quem pediu lê que não aprova; o gestor lê "você"
     expect(quemEhAvisado({ ...p, solicitanteId: 's1' }, 's1')).toContain('— você não aprova o próprio pedido');
     expect(quemEhAvisado({ ...p, solicitanteId: 's1' }, 'suporte')).not.toContain('próprio pedido');
-    expect(proximoPasso(p, 'g1')).toContain('você (gestor de quem pediu)');
+    // 22/12: "sua aprovação", nunca "aprovação de você"
+    expect(proximoPasso(p, 'g1')).toContain('sua aprovação, como gestor de quem pediu');
+    expect(proximoPasso(p, 'g1')).not.toContain('de você');
+    expect(quemEhAvisado(p, 'g1')).toMatch(/^Aguardando sua aprovação/);
     expect(proximoPasso(p, 'g1')).not.toContain('Maria Gestora');
     expect(quemEhAvisado(pedido({ status: 'comprado' }))).toContain('Aguardando a T.I. registrar o recebimento');
     const etapas = [

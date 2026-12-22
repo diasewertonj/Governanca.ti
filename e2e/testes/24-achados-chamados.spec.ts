@@ -206,6 +206,31 @@ test('acesso encerrado: a mensagem aparece ao entrar (19)', async ({ page }) => 
   await expect(menu(page)).toHaveCount(0);
 });
 
+test('login segue o tema do site, sem botão: site escuro → login escuro, também no "acesso encerrado" (22/12)', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto('/');
+  // A pessoa escolhe o tema ESCURO no site (botão da landing) e abre o login
+  await page.getByRole('button', { name: 'Usar tema escuro' }).click();
+  await page.getByRole('button', { name: 'Entrar', exact: true }).first().click();
+  const dlg = page.getByRole('dialog', { name: 'Entrar no Nexus' });
+  await expect(dlg).toBeVisible();
+  await expect(page.locator('html')).toHaveClass(/\bdark\b/);
+  await expect(dlg.locator('.login-cartao')).toHaveCSS('background-color', 'rgb(15, 23, 42)');
+  await expect(dlg.getByRole('button', { name: /tema/i })).toHaveCount(0);
+
+  // "Acesso encerrado" (página de login do /app): continua escura e com a mensagem legível
+  const { data } = await (await admin()).from('colaboradores').select('status').eq('id', 'e2e-off').single();
+  test.skip(data?.status === 'ativo', 'Olga ainda ativa (spec 16 não rodou)');
+  await dlg.getByLabel('E-mail').fill(usuarios.desligada.email);
+  await dlg.getByLabel('Senha').fill(usuarios.desligada.senha);
+  await dlg.getByRole('button', { name: 'Entrar', exact: true }).click();
+  const aviso = page.getByRole('alert').filter({ hasText: 'Seu acesso foi encerrado' });
+  await expect(aviso).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('html')).toHaveClass(/\bdark\b/);
+  await expect(aviso).toHaveCSS('color', 'rgb(254, 202, 202)');
+  await expect(aviso).toHaveCSS('background-color', 'rgb(45, 18, 21)');
+});
+
 test('Empresas em 1100 px: as ações de cada empresa ficam na tela', async ({ page }) => {
   await page.setViewportSize({ width: 1100, height: 800 });
   await entrar(page, 'admin');

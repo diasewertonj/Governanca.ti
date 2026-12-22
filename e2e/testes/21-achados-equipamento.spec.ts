@@ -230,6 +230,9 @@ test('sem NF não inventa data/garantia; "Dar baixa" no ⋯ explica ao suporte; 
   await janela.locator('select[id$="destino"]').selectOption('venda');
   await janela.locator('button[type="submit"]').click();
   await expect(janela.getByText(/Informe o valor de venda/).first()).toBeVisible();
+  // 22/12: o aviso fica embaixo do campo, que recebe o foco (antes aparecia fora da área visível)
+  await expect(janela.getByText(/Informe o valor de venda/).first()).toBeInViewport();
+  await expect(janela.getByLabel(/Valor de venda/)).toBeFocused();
   await janela.locator('select[id$="destino"]').selectOption('doacao');
   await expect(janela.getByText(/Informe o valor de venda/)).toHaveCount(0);
   const { error: vendaZero } = await banco.rpc('baixar_ativo', { p_ativo: id, p_dados: { motivo: 'obsoleto', destino: 'venda', valor_venda: 0 } });

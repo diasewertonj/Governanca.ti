@@ -18,6 +18,7 @@ import type {
   DestinoRecurso,
   ItemTermo,
   ModeloDocumento,
+  OffboardingData,
   ProcessoItem,
   ProcessoItemRascunho,
   SoftwareLicense,
@@ -596,6 +597,75 @@ export function destinosDoPasso(tipo: TipoItemProcesso): DestinoRecurso[] {
 
 /** Destinos que precisam de quem recebe (o banco também exige) */
 export const destinoPedePessoa = (d: DestinoRecurso | '') => d === 'transferir' || d === 'redirecionar' || d === 'compartilhada';
+
+/** 22/12: quem o RH sugeriu para receber a caixa de e-mail ou os arquivos (só sugestão) */
+export function sugestaoDoRh(item: Pick<ProcessoItem, 'tipo'>, off?: Pick<OffboardingData, 'redirecionarEmail' | 'redirecionarEmailParaId' | 'transferirDrive' | 'transferirDriveParaId'>): string | undefined {
+  if (!off) return undefined;
+  if (item.tipo === 'dados_drive' && off.transferirDrive) return off.transferirDriveParaId || undefined;
+  if (item.tipo === 'email' && off.redirecionarEmail) return off.redirecionarEmailParaId || undefined;
+  return undefined;
+}
+
+/** Verbo do destino real, para "T.I. transferiu para Clara" */
+export const VERBO_DESTINO: Partial<Record<DestinoRecurso, string>> = {
+  transferir: 'transferiu para',
+  redirecionar: 'encaminhou para',
+  compartilhada: 'deu acesso a',
+};
+
+/**
+ * 22/12: passo feito com OUTRA pessoa que não a sugerida pelo RH
+ * ("RH sugeriu Gustavo · T.I. transferiu para Clara"). Nulo quando seguiu a sugestão.
+ */
+export function destinoTrocado(
+  item: Pick<ProcessoItem, 'tipo' | 'status' | 'destino' | 'destinoColaboradorId'>,
+  off?: Parameters<typeof sugestaoDoRh>[1]
+): { sugeridoId: string; realId: string; verbo: string } | null {
+  const sugerido = sugestaoDoRh(item, off);
+  if (item.status !== 'feito' || !sugerido || !item.destinoColaboradorId || item.destinoColaboradorId === sugerido) return null;
+  return { sugeridoId: sugerido, realId: item.destinoColaboradorId, verbo: (item.destino && VERBO_DESTINO[item.destino]) || 'passou para' };
+}
+
+export interface RecebidoNaSaida {
+  itemId: string;
+  chamadoId: string;
+  /** Quem saiu */
+  deId?: string;
+  /** "Recebeu os arquivos do Google Drive" (o "de Olga, em dd/mm" a tela completa) */
+  texto: string;
+  em?: string;
+}
+
+/**
+ * 22/12 · regra do dono: "somente fica no 360 quem de fato foi transferido".
+ * O que a pessoa recebeu de quem saiu, pelo destino REAL registrado pela T.I.
+ * (quem foi só sugerido pelo RH não ganha nada na própria ficha).
+ */
+export function recebidosNaSaida(
+  pessoaId: string,
+  itens: Pick<ProcessoItem, 'id' | 'chamadoId' | 'tipo' | 'titulo' | 'status' | 'destino' | 'destinoColaboradorId' | 'concluidoEm'>[],
+  chamados: Pick<Ticket, 'id' | 'tipo' | 'colaboradorId' | 'offboarding'>[]
+): RecebidoNaSaida[] {
+  const minusculo = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
+  return itens
+    .filter((i) => i.status === 'feito' && i.destinoColaboradorId === pessoaId && !!i.destino && destinoPedePessoa(i.destino))
+    .filter((i) => i.tipo === 'dados_drive' || i.tipo === 'email' || i.tipo === 'encerrar_recurso')
+    .map((i) => {
+      const chamado = chamados.find((c) => c.id === i.chamadoId);
+      const texto =
+        i.tipo === 'dados_drive'
+          ? `Recebeu os ${minusculo(i.titulo)}`
+          : i.tipo === 'email'
+            ? i.destino === 'redirecionar'
+              ? 'Recebe os e-mails encaminhados'
+              : i.destino === 'compartilhada'
+                ? 'Tem acesso à caixa de e-mail (compartilhada)'
+                : 'Recebeu a caixa de e-mail'
+            : `Recebeu a conta ${i.titulo}`;
+      return { itemId: i.id, chamadoId: i.chamadoId, deId: chamado?.colaboradorId || chamado?.offboarding?.colaboradorId, texto, em: i.concluidoEm };
+    })
+    .sort((a, b) => (b.em || '').localeCompare(a.em || ''));
+}
 
 /**
  * O que foi registrado no passo, em texto curto (tela do checklist e relatório):
