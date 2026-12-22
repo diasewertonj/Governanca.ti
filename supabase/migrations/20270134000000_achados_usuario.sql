@@ -260,3 +260,73 @@ drop trigger if exists trg_imobilizados_valor_venda on public.imobilizados;
 create trigger trg_imobilizados_valor_venda
   before insert or update on public.imobilizados
   for each row execute function public.exigir_valor_venda_imobilizado();
+
+-- 49) Material de apoio não excluía --------------------------------------------
+-- Causas: (a) a tela só "arquivava" e engolia o erro (nada acontecia); (b) o
+-- gatilho "não publica vazio" disparava em QUALQUER update, então arquivar um
+-- material publicado antes da regra (ou só com imagem antiga) falhava; (c) não
+-- havia exclusão de verdade nem limpeza das imagens no Storage.
+-- Agora: o gatilho só olha quando publica ou muda o conteúdo; excluir_material
+-- apaga o material e os vínculos (autor ou T.I. da empresa) e devolve as
+-- imagens que ninguém mais usa; o autor pode apagar essas imagens no Storage.
+create or replace function public.bloquear_publicar_material_vazio()
+returns trigger
+language plpgsql set search_path = ''
+as $$
+begin
+  if new.publicado
+     and (tg_op = 'INSERT' or not old.publicado or new.conteudo is distinct from old.conteudo)
+     and not public.material_tem_conteudo(new.conteudo) then
+    raise exception 'Não dá para publicar um material vazio. Escreva o passo a passo ou salve como rascunho.';
+  end if;
+  return new;
+end;
+$$;
+
+-- Imagem ainda usada por algum material (de qualquer empresa: o caminho já
+-- começa pelo id da empresa, então só casa com materiais dela)
+create or replace function public.imagem_material_em_uso(p_nome text)
+returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select exists (select 1 from public.materiais_apoio m
+                  where strpos(m.conteudo::text, '"' || p_nome || '"') > 0);
+$$;
+revoke all on function public.imagem_material_em_uso(text) from public, anon;
+grant execute on function public.imagem_material_em_uso(text) to authenticated;
+
+create or replace function public.excluir_material(p_material text)
+returns text[]
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_m       public.materiais_apoio%rowtype;
+  v_imagens text[];
+begin
+  select * into v_m from public.materiais_apoio where id = p_material;
+  if not found or v_m.empresa_id is distinct from public.empresa_atual() then
+    raise exception 'Material não encontrado.' using errcode = 'P0002';
+  end if;
+  if not public.pode_editar_material(p_material) then
+    raise exception 'Só quem escreveu o material ou a T.I. pode excluí-lo.' using errcode = '42501';
+  end if;
+  select coalesce(array_agg(distinct c), '{}') into v_imagens
+    from (select coalesce(no -> 'attrs' ->> 'caminho', no -> 'attrs' ->> 'src') as c
+            from jsonb_path_query(coalesce(v_m.conteudo, '{}'::jsonb), '$.**') as no
+           where no ->> 'type' = 'image') x
+   where c is not null and c like v_m.empresa_id || '/materiais/%';
+  delete from public.materiais_vinculos where material_id = p_material;
+  delete from public.materiais_apoio where id = p_material;
+  return array(select i from unnest(v_imagens) i where not public.imagem_material_em_uso(i));
+end;
+$$;
+revoke all on function public.excluir_material(text) from public, anon;
+grant execute on function public.excluir_material(text) to authenticated;
+
+-- Imagem órfã de material: quem tem papel na empresa apaga (a policy restritiva
+-- documentos_empresa segura a empresa; imagem em uso não sai)
+drop policy if exists documentos_excluir_materiais on storage.objects;
+create policy documentos_excluir_materiais on storage.objects for delete to authenticated
+  using (bucket_id = 'documentos' and public.meu_papel() is not null
+         and (public.pastas_documento(name))[1] = 'materiais'
+         and not public.imagem_material_em_uso(name));

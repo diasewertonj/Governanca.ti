@@ -217,3 +217,38 @@ test('licença: valor aparece no Resumo (seed com preço por assento)', async ({
   const ficha = adm.page.getByRole('dialog').filter({ hasText: 'Microsoft 365 Business Standard' }).last();
   await expect(ficha.getByText(/R\$\s?625,00/).first(), 'R$ 62,50 × 10 assentos').toBeVisible();
 });
+
+// =====================================================================================
+// 49 (pedido do dono em 22/12): "material de apoio não exclui"
+test('material de apoio: o autor exclui pela tela e a imagem sai do Storage', async ({ browser }) => {
+  const bSup = await clienteDe('suporte');
+  const { data: eu } = await bSup.auth.getUser();
+  const titulo = `Material para excluir ${marca}`;
+  const caminho = `emp-0001/materiais/e2e-excluir-${marca}.png`;
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64');
+  expect((await bSup.storage.from('documentos').upload(caminho, png, { contentType: 'image/png' })).error, 'imagem sobe').toBeNull();
+  const { error } = await bSup.from('materiais_apoio').insert({
+    id: `mat-e2e-excluir-${marca}`, empresa_id: 'emp-0001', titulo, categoria: 'Procedimentos', autor_id: eu.user!.id, publicado: true, audiencia: 'empresa',
+    conteudo: { type: 'doc', content: [
+      { type: 'paragraph', content: [{ type: 'text', text: 'Passo único (E2E)' }] },
+      { type: 'image', attrs: { caminho } },
+    ] },
+  } as never);
+  expect(error, 'suporte grava o material').toBeNull();
+
+  const sup = await sessao(browser, 'suporte');
+  await menu(sup.page).getByRole('button', { name: 'Material de apoio', exact: true }).click();
+  await sup.page.getByRole('button', { name: new RegExp(titulo) }).click();
+  await sup.page.getByRole('button', { name: 'Excluir', exact: true }).click();
+  await sup.page.getByRole('dialog').getByRole('button', { name: 'Excluir', exact: true }).click();
+  await expect(sup.page.getByRole('heading', { name: 'Material de apoio' })).toBeVisible();
+  await expect(sup.page.getByRole('button', { name: new RegExp(titulo) })).toHaveCount(0);
+
+  const banco = await clienteDe('admin');
+  const { data: resto } = await banco.from('materiais_apoio').select('id').eq('id', `mat-e2e-excluir-${marca}`);
+  expect(resto, 'material apagado no banco').toEqual([]);
+  await expect
+    .poll(async () => (await banco.storage.from('documentos').list('emp-0001/materiais', { search: `e2e-excluir-${marca}` })).data?.length ?? -1, { message: 'imagem apagada do Storage' })
+    .toBe(0);
+  await sup.ctx.close();
+});
