@@ -166,7 +166,20 @@ export function validarBaixa(dados: DadosBaixa): string | null {
     if (dados.destino !== 'venda') return 'O valor de venda só vale quando o destino é venda.';
     if (!custoValido(dados.valorVenda)) return 'Informe um valor de venda válido (zero ou mais).';
   }
+  // 22/12 (achado 48): venda sem valor (ou R$ 0,00) não é venda — o banco recusa igual
+  if (dados.destino === 'venda' && !(Number(dados.valorVenda) > 0)) {
+    return 'Informe o valor de venda (maior que zero). Se não houve pagamento, use o destino "Doação".';
+  }
   return null;
+}
+
+/**
+ * 22/12 (achado 8): por que este perfil não pode dar baixa (null = pode). A baixa é só do
+ * administrador da T.I. (baixar_ativo recusa os demais); a tela explica em vez de esconder.
+ */
+export function motivoSemBaixa(papel: string | null | undefined): string | null {
+  if (papel === 'ti_admin') return null;
+  return 'Só o administrador da T.I. dá baixa em equipamentos. Peça a um administrador da T.I.; se o equipamento estiver com alguém, registre a devolução antes (perda, roubo/furto e sinistro dispensam).';
 }
 
 /**

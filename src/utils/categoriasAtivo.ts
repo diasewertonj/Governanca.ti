@@ -301,3 +301,40 @@ export function valorCampo(chave: string, valor: string): string {
   }
   return c.unidade && /^[\d.,]+$/.test(valor.trim()) ? `${valor.trim()}${c.unidade === 'pol.' ? '"' : ` ${c.unidade}`}` : valor;
 }
+
+// -----------------------------------------------------------------------------
+// 22/12 (achado 9): sigla do tipo para a série de patrimônio. Fone e desktop não
+// herdam a série dos notebooks (E2E-NB-…): quando a empresa numera por tipo, o tipo
+// novo ganha a própria série trocando a sigla (E2E-FON-001, E2E-DT-001).
+// -----------------------------------------------------------------------------
+const SIGLAS_TIPO: [RegExp, string][] = [
+  [/notebook|laptop|ultrabook/, 'NB'],
+  [/desktop|all.?in.?one|workstation|computador|mini ?pc/, 'DT'],
+  [/servidor/, 'SRV'],
+  [/tablet|ipad/, 'TAB'],
+  [/smartphone|celular|iphone/, 'CEL'],
+  [/telefone/, 'TEL'],
+  [/monitor/, 'MON'],
+  [/fone|headset|head set/, 'FON'],
+  [/webcam|camera de video/, 'CAM'],
+  [/kit teclado/, 'KIT'],
+  [/teclado/, 'TEC'],
+  [/mouse/, 'MOU'],
+  [/dock|docking/, 'DOC'],
+  [/impressora|multifuncional|scanner/, 'IMP'],
+  [/switch/, 'SW'],
+  [/roteador|router|access point|^ap$|firewall/, 'RED'],
+  [/nobreak|ups/, 'NBK'],
+  [/projetor/, 'PRJ'],
+  [/\btv\b|televis/, 'TV'],
+];
+
+/** Siglas reconhecidas numa série de patrimônio (a parte entre separadores antes do número) */
+export const SIGLAS_CONHECIDAS = new Set([...SIGLAS_TIPO.map(([, s]) => s), 'NOTE', 'NTB', 'PC', 'CPU', 'MN', 'HS']);
+
+/** Sigla do tipo do equipamento (vazio = tipo sem sigla conhecida: segue a regra antiga) */
+export function siglaDoTipo(tipo = ''): string {
+  const t = tipo.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+  if (!t) return '';
+  return SIGLAS_TIPO.find(([re]) => re.test(t))?.[1] || '';
+}

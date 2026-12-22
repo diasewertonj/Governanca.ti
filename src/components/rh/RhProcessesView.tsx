@@ -18,7 +18,10 @@ import { licencaAtiva } from '../../utils/licencas.ts';
 import { brl, custoMensalPorAssento, fonteCustoLicenca } from '../../utils/financeiro.ts';
 import { SoftwareFormModal } from '../assets/SoftwareFormModal.tsx';
 import { chamadoEncerrado } from '../../utils/atendimento.ts';
-import type { CatalogoItem, SoftwareLicense, TicketPriority } from '../../types/index.ts';
+import type { CatalogoItem, SoftwareLicense, TicketPriority, TipoDesligamento } from '../../types/index.ts';
+import { ROTULO_TIPO_DESLIGAMENTO, TIPOS_DESLIGAMENTO } from '../../utils/pedidoRh.ts';
+
+const RECOLHIMENTO_PADRAO = 'Entrega presencial à T.I. ou ao gestor direto no último dia de trabalho.';
 import { ROTULO_PAPEL } from '../../utils/papeis.ts';
 import { ehColaboradorDaEmpresa } from '../../types/index.ts';
 import {
@@ -87,9 +90,10 @@ export const RhProcessesView: React.FC = () => {
   const [destinatarioEmailId, setDestinatarioEmailId] = useState('');
   const [transferirDrive, setTransferirDrive] = useState(true);
   const [destinatarioDriveId, setDestinatarioDriveId] = useState('');
-  const [recolhimentoInstrucoes, setRecolhimentoInstrucoes] = useState(
-    'Devolução presencial agendada na recepção da filial central ou entrega direta ao gestor imediato.'
-  );
+  // 22/12: texto padrão sem "filial central" (nem toda empresa tem filial); o RH ajusta se precisar
+  const [recolhimentoInstrucoes, setRecolhimentoInstrucoes] = useState(RECOLHIMENTO_PADRAO);
+  // 22/12 (achado 42): tipo do desligamento (o banco confere os valores)
+  const [tipoDesligamento, setTipoDesligamento] = useState<TipoDesligamento | ''>('');
   const [observacoesOff, setObservacoesOff] = useState('');
   const [prioridadeOff, setPrioridadeOff] = useState<TicketPriority>('alta');
 
@@ -180,6 +184,7 @@ export const RhProcessesView: React.FC = () => {
       ? `o último dia (${formatDate(dataDesligamento)}) não pode ser antes da admissão (${formatDate(selectedColaborador!.dataAdmissao)})`
       : '',
     desligamentoJaAberto ? `já existe o desligamento ${desligamentoJaAberto.codigo} em andamento para esta pessoa` : '',
+    selectedColaborador && !tipoDesligamento ? 'escolher o tipo de desligamento' : '',
     selectedColaborador && redirecionarEmail && !destinatarioEmailId ? 'escolher quem recebe os e-mails (ou desmarcar o redirecionamento)' : '',
     selectedColaborador && transferirDrive && !destinatarioDriveId ? 'escolher quem recebe os arquivos do Drive (ou desmarcar a transferência)' : '',
   ].filter(Boolean);
@@ -191,7 +196,7 @@ export const RhProcessesView: React.FC = () => {
   // Submissão do Offboarding Inteligente
   const handleOffboardingSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedColaborador || desligamentoJaAberto || ultimoDiaAntesDaAdmissao) return;
+    if (!selectedColaborador || desligamentoJaAberto || ultimoDiaAntesDaAdmissao || !tipoDesligamento) return;
 
     // Fase 6: o checklist é montado pela T.I. no chamado, a partir do inventário
     // real da pessoa (contas, grupos, equipamentos, acessórios e licenças).
@@ -209,6 +214,7 @@ export const RhProcessesView: React.FC = () => {
       offboarding: {
         colaboradorId: selectedColaborador.id, // Fase 3: usado na conclusão automática
         dataDesligamento,
+        tipoDesligamento,
         redirecionarEmail,
         redirecionarEmailParaId: destinatarioEmailId || undefined,
         transferirDrive,
@@ -223,6 +229,7 @@ export const RhProcessesView: React.FC = () => {
     setSuccessMessage(`Requisição de Offboarding aberta com sucesso (${ticket.codigo})!`);
     setSelectedColabId('');
     setDataDesligamento(daquiA(5));
+    setTipoDesligamento('');
     setRedirecionarEmail(true);
     setDestinatarioEmailId('');
     setTransferirDrive(true);
@@ -429,6 +436,26 @@ export const RhProcessesView: React.FC = () => {
                     Admissão em {formatDate(selectedColaborador.dataAdmissao)}: o último dia não pode ser antes disso.
                   </p>
                 )}
+              </div>
+
+              <div>
+                <label htmlFor="off-tipo" className="rotulo">
+                  Tipo de desligamento *
+                </label>
+                <select
+                  id="off-tipo"
+                  required
+                  value={tipoDesligamento}
+                  onChange={(e) => setTipoDesligamento(e.target.value as TipoDesligamento | '')}
+                  className="campo w-full"
+                >
+                  <option value="">Selecione o tipo...</option>
+                  {TIPOS_DESLIGAMENTO.map((t) => (
+                    <option key={t} value={t}>
+                      {ROTULO_TIPO_DESLIGAMENTO[t]}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div>
@@ -774,17 +801,18 @@ export const RhProcessesView: React.FC = () => {
 
               <div>
                 <label htmlFor="rh-campo-10" className="rotulo">
-                  Gestor
+                  Gestor(a) direto(a)
                 </label>
                 <select id="rh-campo-10"
                   value={onbGestorId}
                   onChange={(e) => setOnbGestorId(e.target.value)}
                   className="campo w-full"
                 >
-                  <option value="">Selecione o gestor...</option>
+                  <option value="">Sem gestor definido</option>
                   {activeEmployees.map((emp) => (
                     <option key={emp.id} value={emp.id}>
-                      {emp.nome} ({emp.cargo})
+                      {/* 22/12: nome + cargo + setor, para não confundir homônimos/cargos iguais */}
+                      {emp.nome} ({[emp.cargo, departments.find((d) => d.id === emp.setorId)?.nome].filter(Boolean).join(' · ')})
                     </option>
                   ))}
                 </select>

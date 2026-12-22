@@ -87,8 +87,19 @@ export async function cotarPedido(page: Page, valor: string) {
   // Cada opção precisa da loja, do fornecedor ou do link
   await page.getByLabel('Loja/fornecedor').selectOption({ label: 'Dell Computadores do Brasil' });
   await page.getByLabel('Preço unitário').fill(valor);
-  await page.getByRole('button', { name: 'Salvar cotação' }).click();
-  await expect(page.getByRole('button', { name: 'Salvar cotação' })).toBeHidden();
+  await salvarCotacao(page);
+}
+
+/**
+ * Achado 22/12 (20): com opção em todo item, o botão é "Salvar e enviar para aprovação" e pede
+ * confirmação; com item sem opção continua "Salvar cotação" (o pedido fica em cotação).
+ */
+export async function salvarCotacao(page: Page) {
+  const salvar = page.getByRole('button', { name: /^(Salvar cotação|Salvar e enviar para aprovação)$/ });
+  const vaiParaAprovacao = (await salvar.innerText()).includes('enviar para aprovação');
+  await salvar.click();
+  if (vaiParaAprovacao) await page.getByRole('alertdialog').getByRole('button', { name: 'Enviar para aprovação', exact: true }).click();
+  await expect(salvar).toBeHidden();
 }
 
 /**

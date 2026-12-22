@@ -53,8 +53,9 @@ test('desligamento: devolução do equipamento e o login deixa de entrar', async
   await expect(passo(pop, 'Bloquear acessos').getByRole('button', { name: 'Desfazer' })).toBeVisible();
   await passo(pop, 'Notebook Dell Latitude 5440').getByRole('button', { name: 'Devolvido em bom estado' }).click();
   await expect(passo(pop, 'Notebook Dell Latitude 5440').getByRole('button', { name: 'Desfazer' })).toBeVisible();
-  for (const titulo of ['Dados do Meu Drive', 'Caixa de e-mail']) {
-    await passo(pop, titulo).getByRole('combobox', { name: 'Destino' }).selectOption({ label: 'Suspender' });
+  // 22/12: "Suspender" não vale para arquivos nem caixa de e-mail; "Arquivar" vale para os dois
+  for (const titulo of ['Arquivos da pessoa (nuvem)', 'Caixa de e-mail']) {
+    await passo(pop, titulo).getByRole('combobox', { name: 'Destino' }).selectOption({ label: 'Arquivar (exportar uma cópia)' });
     await passo(pop, titulo).getByRole('button', { name: 'Registrar' }).click();
     await expect(passo(pop, titulo).getByRole('button', { name: 'Desfazer' })).toBeVisible();
   }

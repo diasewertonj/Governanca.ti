@@ -426,6 +426,7 @@ export const PrintableTermModal: React.FC<PrintableTermModalProps> = ({ term, on
                         </td>
                         <td className={`${celula} font-mono`}>{l.patrimonio || SEM_TOMBO}</td>
                         <td className={celula}>
+                          {isEntrega && <Caixa marcada={l.condicao === 'novo'} rotulo="Novo" />}
                           <Caixa marcada={l.condicao === 'bom'} rotulo="Bom" />
                           <Caixa marcada={l.condicao === 'avaria'} rotulo="Avaria" />
                         </td>

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import type { CondicaoItem, ItemTermo, ResponsibilityTerm } from '../../types/index.ts';
+import type { CondicaoTermo, ItemTermo, ResponsibilityTerm } from '../../types/index.ts';
 import { erroCancelarTermo, erroConferenciaTermo } from '../../utils/termos.ts';
 
 const campo = 'campo';
@@ -73,11 +73,13 @@ export const ConferenciaTermo: React.FC<Props> = ({
               disabled={travada(i)}
               className={`${campo} disabled:bg-slate-100`}
               value={l.condicao || ''}
-              onChange={(e) => mudar(i, { condicao: (e.target.value || undefined) as CondicaoItem | undefined })}
+              onChange={(e) => mudar(i, { condicao: (e.target.value || undefined) as CondicaoTermo | undefined })}
             >
               <option value="">Condição…</option>
-              <option value="bom">Bom</option>
-              <option value="avaria">Com avaria</option>
+              {/* 22/12: na entrega, equipamento novo (sem uso) tem condição própria */}
+              {tipo === 'entrega' && <option value="novo">Novo (sem uso)</option>}
+              <option value="bom">Bom (usado, funcionando)</option>
+              <option value="avaria">Com avaria (descrever)</option>
             </select>
             <select
               aria-label={`Situação de ${l.descricao}`}

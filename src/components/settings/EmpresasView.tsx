@@ -353,9 +353,10 @@ export const EmpresasDaConta: React.FC = () => {
             <thead>
               <tr>
                 <th>Empresa</th>
-                <th>CNPJ</th>
+                {/* 22/12: de 768 a 1279 px o CNPJ vai para baixo do nome e "Logins" some: as Ações cabem na tela */}
+                <th className="md:max-xl:hidden">CNPJ</th>
                 <th className="num">Pessoas</th>
-                <th className="num">Logins com acesso</th>
+                <th className="num md:max-xl:hidden">Logins com acesso</th>
                 <th>Situação</th>
                 <th className="num">Ações</th>
               </tr>
@@ -382,16 +383,19 @@ export const EmpresasDaConta: React.FC = () => {
                           )}
                         </span>
                         {e.razaoSocial && e.razaoSocial !== e.nome && <span className="texto-aux block truncate">{e.razaoSocial}</span>}
+                        <span className="texto-aux hidden md:max-xl:block">
+                          {e.cnpj || 'Sem CNPJ'} · {e.acessos} {e.acessos === 1 ? 'login' : 'logins'}
+                        </span>
                       </span>
                     </span>
                   </td>
-                  <td data-label="CNPJ" className="whitespace-nowrap">
+                  <td data-label="CNPJ" className="whitespace-nowrap md:max-xl:hidden">
                     {e.cnpj || <span className="texto-aux">Sem CNPJ</span>}
                   </td>
                   <td data-label="Pessoas" className="num">
                     {e.pessoas}
                   </td>
-                  <td data-label="Logins com acesso" className="num">
+                  <td data-label="Logins com acesso" className="num md:max-xl:hidden">
                     {e.acessos}
                   </td>
                   <td data-label="Situação" className="whitespace-nowrap">
@@ -409,7 +413,7 @@ export const EmpresasDaConta: React.FC = () => {
                       {e.ativa && !e.tenhoAcesso && currentUser && (
                         <button type="button" onClick={() => void darAcessoAMim(e)} disabled={!!ocupado} className="btn btn-sm btn-secundario">
                           <UserPlus />
-                          Dar acesso a mim
+                          <span className="md:max-xl:sr-only">Dar acesso a mim</span>
                         </button>
                       )}
                       <button type="button" onClick={() => setEditando(e)} disabled={!!ocupado} className="btn btn-sm btn-discreto" title={`Editar ${e.nome}`}>
@@ -426,7 +430,7 @@ export const EmpresasDaConta: React.FC = () => {
                           title={e.ativa ? `Desativar ${e.nome}` : `Reativar ${e.nome}`}
                         >
                           <Power />
-                          {e.ativa ? 'Desativar' : 'Reativar'}
+                          <span className="md:max-xl:sr-only">{e.ativa ? 'Desativar' : 'Reativar'}</span>
                         </button>
                       )}
                     </span>

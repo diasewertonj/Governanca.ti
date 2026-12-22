@@ -22,6 +22,12 @@ export interface ChamadoFoto {
   tipo: string;
   solicitanteId?: string;
   ultimaMsg?: { id: string; autorId: string; autorNome: string; interna: boolean };
+  /** 22/12: para os avisos de "aguardando você", "avalie" e "respondeu" */
+  status?: string;
+  tecnicoId?: string;
+  aguardandoVoce?: boolean;
+  avaliar?: boolean;
+  resolvidoEm?: string;
 }
 
 export interface Foto {
@@ -79,6 +85,79 @@ export function novidades(antes: Foto, agora: Foto, eu: { id?: string; papel: Us
         criadaEm: quando,
         acao: { tipo: 'vista', vista: 'pedidos_compra' },
       });
+  return out;
+}
+
+// -----------------------------------------------------------------------------
+// 22/12 · O que mudou desde a última visita (o sino ficava vazio para quem não estava
+// logado na hora da resposta). Guarda, por chamado, a última mensagem e a situação vistas
+// neste navegador; ao entrar (e a cada releitura) compara com o que está no banco.
+// -----------------------------------------------------------------------------
+export type VistosChamados = Record<string, { m?: string; s?: string }>;
+
+const SETE_DIAS_MS = 7 * 86400000;
+
+export function vistosDe(foto: Pick<Foto, 'chamados'>): VistosChamados {
+  return Object.fromEntries(foto.chamados.map((c) => [c.id, { m: c.ultimaMsg?.id, s: c.status }]));
+}
+
+/**
+ * Avisos dos MEUS chamados (resposta da T.I., T.I. aguarda você, resolvido: avalie) e, para a
+ * T.I., dos chamados que ela atende (quem abriu respondeu). `vistos` null = primeira vez neste
+ * navegador: só avisa o que ainda pede algo (chamado em aberto; resolvido há até 7 dias).
+ */
+export function pendenciasDesdeVisita(
+  vistos: VistosChamados | null,
+  agora: Pick<Foto, 'chamados'>,
+  eu: { id?: string; papel: UserRole },
+  quando: string
+): Notificacao[] {
+  if (!eu.id) return [];
+  const out: Notificacao[] = [];
+  const agoraMs = new Date(quando).getTime();
+  for (const c of agora.chamados) {
+    const meu = c.solicitanteId === eu.id;
+    const atendoEu = ehTI(eu.papel) && c.tipo === 'suporte' && !!c.tecnicoId && c.tecnicoId === eu.id && !meu;
+    if (!meu && !atendoEu) continue;
+    const v = vistos?.[c.id];
+    const emAberto = c.status !== 'resolvido' && c.status !== 'cancelado';
+    const acao = c.tipo === 'suporte' ? ({ tipo: 'chamado', id: c.id } as const) : ({ tipo: 'processo', id: c.id } as const);
+
+    // Mensagem nova: para quem abriu, a da T.I.; para o técnico, a de quem abriu
+    const m = c.ultimaMsg;
+    const msgNova =
+      !!m && !m.interna && m.autorId !== eu.id && m.id !== v?.m && (meu ? m.autorId !== c.solicitanteId : m.autorId === c.solicitanteId);
+    if (m && msgNova && (vistos !== null || emAberto)) {
+      out.push({
+        id: `msg:${m.id}`,
+        titulo: meu ? `Resposta no seu chamado ${c.codigo}` : `${m.autorNome} respondeu no chamado ${c.codigo}`,
+        texto: meu ? `${m.autorNome}: ${c.titulo}` : c.titulo,
+        criadaEm: quando,
+        acao,
+      });
+    }
+    if (!meu || c.status === v?.s) continue;
+    if (c.aguardandoVoce) {
+      out.push({
+        id: `aguardando:${c.id}:${m?.id || ''}`,
+        titulo: `A T.I. aguarda sua resposta no chamado ${c.codigo}`,
+        texto: c.titulo,
+        criadaEm: quando,
+        acao,
+      });
+    } else if (c.avaliar && c.status === 'resolvido') {
+      const recente = !c.resolvidoEm || agoraMs - new Date(c.resolvidoEm).getTime() <= SETE_DIAS_MS;
+      if (vistos !== null || recente) {
+        out.push({
+          id: `resolvido:${c.id}:${c.resolvidoEm || ''}`,
+          titulo: `Chamado ${c.codigo} resolvido: avalie o atendimento`,
+          texto: c.titulo,
+          criadaEm: quando,
+          acao,
+        });
+      }
+    }
+  }
   return out;
 }
 

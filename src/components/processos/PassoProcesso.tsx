@@ -15,7 +15,16 @@ import { FichaPedido } from '../compras/FichaPedido.tsx';
 import { ROTULO_STATUS_PEDIDO } from '../../utils/compras.ts';
 import type { Asset, AssetCategory, DestinoRecurso, ItemEstoque, PedidoCompra, ProcessoItem, SoftwareLicense, Ticket, TipoAcessorio } from '../../types/index.ts';
 import { SoftwareFormModal } from '../assets/SoftwareFormModal.tsx';
-import { ACAO_DO_TIPO, AGUARDANDO_DESTINO, bloqueioDoEncerramento, detalheDoPasso, normalizar } from '../../utils/processos.ts';
+import {
+  ACAO_DO_TIPO,
+  AGUARDANDO_DESTINO,
+  ROTULO_DESTINO,
+  bloqueioDoEncerramento,
+  destinoPedePessoa,
+  destinosDoPasso,
+  detalheDoPasso,
+  normalizar,
+} from '../../utils/processos.ts';
 import { assentosLivres, licencaDaConta } from '../../utils/admissao.ts';
 import { licencaAtiva } from '../../utils/licencas.ts';
 import { termoCancelado } from '../../utils/termos.ts';
@@ -33,14 +42,6 @@ import { FormItemProcesso } from './FormItemProcesso.tsx';
 import { usePassoProcesso, type ResultadoLogin } from './usePassoProcesso.ts';
 import { EscolhaEquipamento } from './EscolhaEquipamento.tsx';
 import { ativosParaPeca, ehKit, pecasDoPasso } from '../../utils/perifericos.ts';
-
-export const ROTULO_DESTINO: Record<DestinoRecurso, string> = {
-  suspender: 'Suspender',
-  excluir: 'Excluir',
-  manter: 'Manter ativa',
-  transferir: 'Transferir para outra pessoa',
-  outro: 'Outro (descrever)',
-};
 
 const ROTULO_TIPO_ACESSORIO: Record<TipoAcessorio, string> = {
   monitor: 'Monitor',
@@ -172,7 +173,8 @@ export const PassoProcesso: React.FC<Props> = ({ item, itensProcesso = [], ticke
   const [estoqueId, setEstoqueId] = useState(() => (acessoriosEmEstoque.find(casaEstoque)?.id ?? ''));
   const [qtd, setQtd] = useState('1');
   const [linhaId, setLinhaId] = useState('');
-  const [destino, setDestino] = useState<DestinoRecurso | ''>(sugestaoDestino ? 'transferir' : '');
+  // RH pediu "redirecionar e-mails": a caixa já vem como encaminhar para a pessoa sugerida
+  const [destino, setDestino] = useState<DestinoRecurso | ''>(sugestaoDestino ? (item.tipo === 'email' ? 'redirecionar' : 'transferir') : '');
   const [destinoColab, setDestinoColab] = useState(sugestaoDestino || '');
   const [destinoLinha, setDestinoLinha] = useState<'estoque' | 'transferir' | 'cancelar'>('estoque');
   const [cadastrando, setCadastrando] = useState(false);
@@ -408,14 +410,14 @@ export const PassoProcesso: React.FC<Props> = ({ item, itensProcesso = [], ticke
 
   const definirDestino = async () => {
     if (!destino) return 'Escolha o destino.';
-    if (destino === 'transferir' && !destinoColab) return 'Escolha quem recebe.';
+    if (destinoPedePessoa(destino) && !destinoColab) return 'Escolha quem recebe.';
     let observacao: string | undefined;
     if (destino === 'outro') {
       const t = await pedirTexto({ titulo: 'Descreva o que foi feito', rotulo: 'O que foi feito', minimo: 3, confirmar: 'Registrar' });
       if (!t) return null;
       observacao = t;
     }
-    return registrar(item, 'feito', { dados: { destino, destino_colaborador_id: destino === 'transferir' ? destinoColab : undefined }, observacao });
+    return registrar(item, 'feito', { dados: { destino, destino_colaborador_id: destinoPedePessoa(destino) ? destinoColab : undefined }, observacao });
   };
 
   const devolverEquipamento = (condicao: 'bom' | 'avaria') =>
@@ -576,13 +578,14 @@ export const PassoProcesso: React.FC<Props> = ({ item, itensProcesso = [], ticke
     <>
       <select aria-label="Destino" value={destino} onChange={(e) => setDestino(e.target.value as DestinoRecurso | '')} className={`${campoSm} w-full sm:w-48`}>
         <option value="">{item.tipo === 'dados_drive' ? 'Destino dos arquivos…' : item.tipo === 'email' ? 'Destino da caixa…' : 'Destino da conta…'}</option>
-        {(Object.keys(ROTULO_DESTINO) as DestinoRecurso[]).map((d) => (
+        {/* 22/12 (achado 16): só os destinos que fazem sentido para este passo */}
+        {destinosDoPasso(encerraConta ? 'encerrar_recurso' : item.tipo).map((d) => (
           <option key={d} value={d}>
             {ROTULO_DESTINO[d]}
           </option>
         ))}
       </select>
-      {destino === 'transferir' && selectPessoa(destinoColab, setDestinoColab, 'Quem recebe')}
+      {destinoPedePessoa(destino) && selectPessoa(destinoColab, setDestinoColab, 'Quem recebe')}
       {botao('Registrar')}
     </>
   );

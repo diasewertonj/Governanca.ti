@@ -12,6 +12,7 @@ import {
   ROTULO_MOTIVO_BAIXA,
   bloqueiosDaBaixa,
   motivoDevolucaoNaBaixa,
+  validarBaixa,
 } from '../../utils/cicloVida.ts';
 import { isoLocal } from '../../utils/formatters.ts';
 import { ArquivosParaEnviar, enviarArquivos, type ArquivoParaEnviar } from './ArquivosParaEnviar.tsx';
@@ -62,6 +63,9 @@ export const FormBaixa: React.FC<{ asset: Asset; onClose: () => void }> = ({ ass
   const registrar = async (e: React.FormEvent) => {
     e.preventDefault();
     if (salvando || bloqueios.length > 0 || !motivo || !destino) return;
+    // 22/12 (achado 48): venda exige valor > 0 antes de pedir confirmação (o banco recusa igual)
+    const invalido = validarBaixa({ motivo, destino, dataBaixa, valorVenda: destino === 'venda' ? valorVenda : undefined });
+    if (invalido) return setErro(invalido);
     const ok = await confirmar({
       titulo: `Dar baixa em ${asset.tag}?`,
       mensagem:
@@ -218,8 +222,9 @@ export const FormBaixa: React.FC<{ asset: Asset; onClose: () => void }> = ({ ass
             </div>
             {destino === 'venda' && (
               <div>
-                <label htmlFor={id('valor')} className="rotulo"><IconeDado rotulo="Valor de venda" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Valor de venda</label>
+                <label htmlFor={id('valor')} className="rotulo"><IconeDado rotulo="Valor de venda" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Valor de venda *</label>
                 <CampoMoeda id={id('valor')} valor={valorVenda} onMudar={setValorVenda} />
+                <p className="ajuda">Maior que zero. Sem pagamento, use "Doação".</p>
               </div>
             )}
             <div className="md:col-span-2 xl:col-span-2">

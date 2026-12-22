@@ -562,6 +562,7 @@ export type Database = {
       chamado_eventos: {
         Row: {
           autor_id: string | null
+          autor_nome: string | null
           chamado_id: string
           criado_em: string
           de: string | null
@@ -574,6 +575,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           autor_id?: string | null
+          autor_nome?: string | null
           chamado_id: string
           criado_em?: string
           de?: string | null
@@ -585,6 +587,7 @@ export type Database = {
         }
         Update: {
           autor_id?: string | null
+          autor_nome?: string | null
           chamado_id?: string
           criado_em?: string
           de?: string | null
@@ -5841,6 +5844,10 @@ export type Database = {
       }
       cancelar_chamado: {
         Args: { p_chamado: string; p_detalhe?: string; p_motivo: string }
+        Returns: undefined
+      }
+      editar_meu_chamado: {
+        Args: { p_chamado: string; p_descricao: string; p_titulo: string }
         Returns: undefined
       }
       cancelar_processo: {

@@ -132,6 +132,7 @@ const deCotacao = (r: Linha): CotacaoPedido => ({
   id: String(r.id),
   itemId: txt(r.item_id),
   fornecedorId: txt(r.fornecedor_id) || '',
+  fornecedorNome: txt(r.fornecedor_nome),
   loja: txt(r.loja),
   link: txt(r.link),
   marca: txt(r.marca),
@@ -198,6 +199,7 @@ const dePedido = (r: Linha, itens: ItemPedido[], cotacoes: CotacaoPedido[], even
   aprovadoEm: txt(r.aprovado_em),
   recebidoPor: txt(r.recebido_por),
   cotacaoReaberta: !!r.cotacao_reaberta,
+  editavelSolicitante: !!r.editavel_solicitante,
   compraFrete: num(r.compra_frete),
   compraDesconto: num(r.compra_desconto),
   compraParcelas: num(r.compra_parcelas),
@@ -427,6 +429,43 @@ export async function fetchPessoasAprovacaoDb(): Promise<{ id: string; nome: str
 export async function mudarStatusPedidoDb(id: string, acao: 'enviar' | 'devolver' | 'aprovar' | 'recusar' | 'cancelar', motivo?: string) {
   if (!supabase) return;
   await checar(bd().rpc('mudar_status_pedido', { p_pedido: id, p_acao: acao, p_motivo: motivo || null }));
+}
+
+/** Achado 22/12 (item 23): quem pediu edita o pedido enquanto ninguém cotou (regra no banco) */
+export async function editarPedidoSolicitanteDb(p: PedidoCompra) {
+  if (!supabase) return;
+  await checar(
+    bd().rpc('editar_pedido_solicitante', {
+      p_pedido: p.id,
+      p_dados: { titulo: p.titulo, justificativa: p.justificativa || '', area: p.area, necessario_em: p.necessarioEm || '' },
+      p_itens: p.itens.map((i) => ({
+        id: i.id,
+        tipo: i.tipo,
+        descricao: i.descricao,
+        categoria_ativo: i.categoriaAtivo || '',
+        especificacao: i.especificacao || '',
+        quantidade: i.quantidade,
+        marca: i.marca || '',
+        modelo: i.modelo || '',
+        link: i.link || '',
+        valor_referencia: i.valorReferencia ?? '',
+      })),
+    })
+  );
+}
+
+/** Achado 22/12 (item 20): a cotação concluída entra no histórico com data e quem */
+export async function registrarCotacaoConcluidaDb(id: string) {
+  if (!supabase) return;
+  await checar(bd().rpc('registrar_cotacao_concluida', { p_pedido: id }));
+}
+
+/** Achados 21/44: anexar ou corrigir a NF depois de registrar a compra (vazio mantém o gravado) */
+export async function corrigirNfPedidoDb(id: string, d: { numeroNf?: string; nfChave?: string; nfArquivo?: string }) {
+  if (!supabase) return;
+  await checar(
+    bd().rpc('corrigir_nf_pedido', { p_pedido: id, p_dados: { numero_nf: d.numeroNf || '', nf_chave: d.nfChave || '', nf_arquivo: d.nfArquivo || '' } })
+  );
 }
 
 export interface DadosCompra {

@@ -87,6 +87,11 @@ export interface CustodyHistoryEntry {
   motivoDevolucao?: string;
   termoId?: string;
   observacoes?: string;
+  /** 22/12 (achados 6/7): quando e por quem a entrega/devolução foi registrada (carimbado pelo banco) */
+  criadoEm?: string;
+  entreguePor?: string;
+  devolvidoEm?: string;
+  devolvidoPor?: string;
 }
 
 // -----------------------------------------------------------------------------
@@ -579,9 +584,13 @@ export interface OffboardingChecklistItem {
   categoria: 'equipamento' | 'acesso' | 'termo' | 'geral';
 }
 
+export type TipoDesligamento = 'sem_justa_causa' | 'pedido_demissao' | 'justa_causa' | 'termino_contrato' | 'acordo' | 'outro';
+
 export interface OffboardingData {
   colaboradorId?: string; // Fase 3: quem será desligado (usado pelo offboarding automático)
   dataDesligamento: string;
+  /** 22/12 (achado 42): tipo do desligamento (o banco aceita só os valores fechados) */
+  tipoDesligamento?: TipoDesligamento;
   redirecionarEmail: boolean;
   redirecionarEmailParaId?: string;
   transferirDrive: boolean;
@@ -691,6 +700,8 @@ export interface EventoChamado {
   para?: string;
   detalhe?: string;
   autorId?: string;
+  /** 22/12: nome de quem fez, gravado pelo banco (quem abriu não lê o cadastro da T.I.) */
+  autorNome?: string;
   criadoEm: string;
 }
 
@@ -728,8 +739,20 @@ export type TipoItemProcesso =
   | 'tarefa';
 
 export type StatusItemProcesso = 'pendente' | 'feito' | 'nao_se_aplica';
-export type DestinoRecurso = 'suspender' | 'excluir' | 'manter' | 'transferir' | 'outro';
+export type DestinoRecurso =
+  | 'suspender'
+  | 'excluir'
+  | 'manter'
+  | 'transferir'
+  | 'outro'
+  // 22/12 (achado 16): destinos próprios da caixa de e-mail e dos arquivos
+  | 'redirecionar'
+  | 'resposta_automatica'
+  | 'compartilhada'
+  | 'arquivar';
 export type CondicaoItem = 'bom' | 'avaria';
+/** Condição no termo: entrega pode ser de equipamento novo; avaria sempre com descrição */
+export type CondicaoTermo = CondicaoItem | 'novo';
 
 export interface ProcessoItem {
   id: string;
@@ -827,7 +850,8 @@ export interface ItemTermo {
   descricao: string;
   patrimonio?: string;
   marcaModelo?: string;
-  condicao?: CondicaoItem;
+  /** 22/12: o termo de entrega aceita também "novo" (o checklist do processo segue bom/avaria) */
+  condicao?: CondicaoTermo;
   situacao: 'entregue' | 'devolvido' | 'pendente' | 'na';
   observacao?: string;
   ativoId?: string;
@@ -912,7 +936,7 @@ export interface CompanySettings {
   /** Lote 2: itens da configuração inicial já feitos na 1ª vez que o cartão foi visto (nascidos prontos, fora da conta; null = ainda não gravado; ausente = coluna ainda não existe) */
   baseConfiguracaoInicial?: string[] | null;
   /** Fase 10 C1: prazos por prioridade em minutos úteis (vazio = padrão) */
-  sla?: Partial<Record<TicketPriority, { resposta?: number; solucao?: number }>>;
+  sla?: Partial<Record<TicketPriority, { resposta?: number; solucao?: number }>> & { feriados?: string[] };
   textoTermoEntrega: string;
   textoTermoDevolucao: string;
   camposPersonalizados: CustomFieldDefinition[];
@@ -980,6 +1004,8 @@ export interface CotacaoPedido {
   itemId?: string;
   /** Fornecedor do cadastro ou só o nome da loja */
   fornecedorId: string;
+  /** Achado 22/12: nome do fornecedor (quem não lê o cadastro, como o gestor, recebe do banco) */
+  fornecedorNome?: string;
   loja?: string;
   link?: string;
   marca?: string;
@@ -1069,6 +1095,8 @@ export interface PedidoCompra {
   recebidoEm?: string;
   /** Devolução para ajuste: cotação reaberta (a vez volta para quem cota) */
   cotacaoReaberta?: boolean;
+  /** Achado 22/12: quem pediu ainda edita (ninguém cotou; regra do banco) */
+  editavelSolicitante?: boolean;
   /** Compra: frete, desconto e parcelas (o total final já inclui frete e desconto) */
   compraFrete?: number;
   compraDesconto?: number;

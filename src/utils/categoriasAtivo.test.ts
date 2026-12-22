@@ -141,3 +141,16 @@ describe('17/12 · Infraestrutura funde rede + salas e TVs + impressão', () => 
     expect(itens.map((i) => i.rotulo)).toEqual(['Tipo', 'Suprimento (toner / cartucho)']);
   });
 });
+
+describe('22/12 (achado 9): sigla da etiqueta por tipo', () => {
+  it('cada tipo tem a própria sigla (fone e desktop não viram notebook)', async () => {
+    const { siglaDoTipo } = await import('./categoriasAtivo.ts');
+    expect(siglaDoTipo('Notebook')).toBe('NB');
+    expect(siglaDoTipo('Desktop')).toBe('DT');
+    expect(siglaDoTipo('Fone de ouvido')).toBe('FON');
+    expect(siglaDoTipo('Headset')).toBe('FON');
+    expect(siglaDoTipo('Webcam')).toBe('CAM');
+    expect(siglaDoTipo('')).toBe('');
+    expect(siglaDoTipo('Leitor biométrico')).toBe('');
+  });
+});

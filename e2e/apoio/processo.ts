@@ -43,12 +43,14 @@ export async function pedirDesligamento(
   page: Page,
   quem: RegExp,
   ultimoDia: string,
-  opcoes: { redirecionarPara?: RegExp; drivePara?: RegExp } = {}
+  opcoes: { redirecionarPara?: RegExp; drivePara?: RegExp; tipo?: RegExp } = {}
 ) {
   await menu(page).getByRole('button', { name: /^Admissões e desligamentos/ }).click();
   await page.getByRole('button', { name: 'Novo desligamento' }).click();
   await escolherOpcao(page.getByLabel(/^Quem sai$/), quem);
   await escolherData(page, page.locator('#rh-campo-2'), ultimoDia);
+  // 22/12: tipo do desligamento é obrigatório
+  await escolherOpcao(page.getByLabel('Tipo de desligamento *'), opcoes.tipo || /sem justa causa/i);
   if (opcoes.redirecionarPara) {
     await page.getByRole('checkbox', { name: /Redirecionar e-mails/ }).check();
     await escolherOpcao(page.locator('#rh-campo-3'), opcoes.redirecionarPara);

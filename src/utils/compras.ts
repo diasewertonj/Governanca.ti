@@ -378,8 +378,8 @@ export function minhaVez(p: PedidoCompra, papel: string, eu?: string): string {
       return 'inclua as opções de compra de cada item em "Editar cotação".';
     case 'aprovacao':
       return p.gestorId === eu && papel !== 'ti_admin' && papel !== 'compras'
-        ? 'você é o gestor de quem pediu: confira os valores e aprove, ou peça ajuste na conversa.'
-        : 'a cotação está pronta. Registre quem aprovou (ou devolva).';
+        ? 'você é o gestor de quem pediu: confira os valores e o fornecedor e aprove, devolva para ajuste ou recuse.'
+        : 'a cotação está pronta. Registre quem aprovou, devolva para ajuste ou recuse.';
     case 'compras_compra':
       return 'registre a compra com a nota fiscal (gera a fatura).';
     case 'recebimento':
@@ -418,3 +418,65 @@ export const totalDaCompra = (subtotalItens: number, frete = 0, desconto = 0) =>
 /** Recebimento completo: toda quantidade já chegou */
 export const recebimentoCompleto = (p: Pick<PedidoCompra, 'itens'>) =>
   p.itens.length > 0 && p.itens.every((i) => (i.quantidadeRecebida ?? 0) >= i.quantidade);
+
+// -----------------------------------------------------------------------------
+// Achados do teste "como usuário" (22/12)
+// -----------------------------------------------------------------------------
+const semAcentoMinusculo = (s: string) =>
+  s
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLowerCase();
+
+/** Nome de quem vende a opção: fornecedor do cadastro, o nome que o banco mandou (gestor) ou a loja */
+export function nomeDaOpcao(o: Pick<PedidoCompra['cotacoes'][number], 'fornecedorId' | 'fornecedorNome' | 'loja' | 'link'>, fornecedores: { id: string; nome: string }[]): string {
+  const doLink = (/^https?:\/\/(?:www\.)?([^/:]+)/i.exec(o.link || '') || [])[1];
+  return fornecedores.find((f) => f.id === o.fornecedorId)?.nome || o.fornecedorNome || o.loja || doLink || 'Loja não informada';
+}
+
+/**
+ * Registrar compra (achados 21/44): começa com o que foi aprovado — o fornecedor (do cadastro ou
+ * a loja da opção escolhida, ligada ao cadastro quando o nome bate) e o unitário de cada item
+ * (gravado na aprovação, senão a opção escolhida ou a única opção).
+ */
+export function sugestaoDaCompra(
+  p: Pick<PedidoCompra, 'fornecedorId' | 'cotacoes' | 'itens'>,
+  fornecedores: { id: string; nome: string; ativo?: boolean }[]
+): { fornecedorId: string; loja: string; link: string; valores: Record<string, number | undefined> } {
+  const escolhidas = p.itens.map((i) => opcaoEscolhida(p, i.id) || (opcoesDoItem(p, i.id).length === 1 ? opcoesDoItem(p, i.id)[0] : undefined)).filter((o) => !!o);
+  const geral = p.cotacoes.find((c) => c.vencedora && !c.itemId);
+  const comFornecedor = [geral, ...escolhidas].find((o) => o?.fornecedorId);
+  const comLoja = escolhidas.find((o) => o?.loja?.trim());
+  const lojaCadastrada = comLoja ? fornecedores.find((f) => f.ativo !== false && semAcentoMinusculo(f.nome) === semAcentoMinusculo(comLoja.loja || '')) : undefined;
+  const fornecedorId = p.fornecedorId || comFornecedor?.fornecedorId || lojaCadastrada?.id || '';
+  const valores = Object.fromEntries(
+    p.itens.map((i) => {
+      if (i.valorUnitario != null && i.valorUnitario > 0) return [i.id, i.valorUnitario];
+      const o = opcaoEscolhida(p, i.id) || (opcoesDoItem(p, i.id).length === 1 ? opcoesDoItem(p, i.id)[0] : undefined);
+      if (o && o.valor > 0) return [i.id, o.valor];
+      // Cotação antiga do pedido inteiro com um item só: o unitário sai do total
+      if (geral && p.itens.length === 1 && i.quantidade > 0) return [i.id, Math.round((geral.valor / i.quantidade) * 100) / 100];
+      return [i.id, i.valorUnitario];
+    })
+  );
+  return {
+    fornecedorId,
+    loja: fornecedorId ? '' : comLoja?.loja?.trim() || '',
+    link: fornecedorId ? '' : comLoja?.link || '',
+    valores,
+  };
+}
+
+/** Etapa "Aguardando aprovação" (achado 20): a última cotação concluída (depois da última devolução) */
+export function cotacaoConcluidaEm(p: Pick<PedidoCompra, 'eventos'>): PedidoCompra['eventos'][number] | undefined {
+  return [...p.eventos].reverse().find((e) => e.campo === 'cotacao');
+}
+
+/** Setor do pedido novo: o de quem pede (quando o cadastro tem), senão vazio para escolher */
+export function setorDeQuemPede(pessoa: { setorId?: string } | undefined | null, setores: { id: string; nome: string }[]): string {
+  return setores.find((s) => s.id === pessoa?.setorId)?.nome || '';
+}
+
+/** Coluna Valor na lista: equipe (T.I./Compras) sempre; o gestor nos pedidos da equipe dele */
+export const veValorNaLista = (p: Pick<PedidoCompra, 'gestorId'>, equipe: boolean, eu?: string) => equipe || (!!eu && p.gestorId === eu);

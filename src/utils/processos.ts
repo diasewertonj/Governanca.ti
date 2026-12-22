@@ -15,6 +15,7 @@ import type {
   Asset,
   CatalogoItem,
   ColaboradorRecurso,
+  DestinoRecurso,
   ItemTermo,
   ModeloDocumento,
   ProcessoItem,
@@ -422,7 +423,7 @@ export function montarOffboarding(
   //    (desmarcado = decisão já tomada, sem passo pendente para "outro destino").
   const plataformas: { id: Plataforma; nome: string; caixa: string; arquivos: string }[] = [
     { id: 'microsoft', nome: 'Microsoft 365', caixa: 'Caixa de e-mail (Microsoft 365)', arquivos: 'Arquivos do OneDrive' },
-    { id: 'google', nome: 'Google Workspace', caixa: 'Caixa de e-mail (Google Workspace)', arquivos: 'Dados do Meu Drive' },
+    { id: 'google', nome: 'Google Workspace', caixa: 'Caixa de e-mail (Google Workspace)', arquivos: 'Arquivos do Google Drive' },
   ];
   const temPlataforma = (plataforma: Plataforma) =>
     contas.some((r) => plataformaDoNome(r.nome) === plataforma) ||
@@ -437,7 +438,7 @@ export function montarOffboarding(
           sugeridoPor: destino ? 'rh' : 'sistema',
           detalhe: destino
             ? `RH sugere dar acesso/importar para ${destino}`
-            : 'Definir o destino da caixa (redirecionar, converter em compartilhada ou arquivar)',
+            : 'Definir o destino da caixa (encaminhar, resposta automática, caixa compartilhada ou arquivar)',
         })
       );
     }
@@ -473,7 +474,8 @@ export function montarOffboarding(
   if (!algumaPlataforma && off?.transferirDrive) {
     const destino = nomeDe(off.transferirDriveParaId);
     itens.push(
-      item('dados_drive', 'Dados do Meu Drive', {
+      // Sem plataforma no inventário: título neutro (não "Meu Drive", que é do Google)
+      item('dados_drive', 'Arquivos da pessoa (nuvem)', {
         sugeridoPor: 'rh',
         detalhe: destino ? `RH sugere transferir para ${destino}` : 'Definir quem recebe os arquivos',
       })
@@ -556,13 +558,44 @@ export function termoObrigatorio(
 }
 
 /** Passos que não mexem no inventário e podem voltar para "pendente" */
-const DESTINO_TEXTO: Record<string, string> = {
+const DESTINO_TEXTO: Record<DestinoRecurso, string> = {
   suspender: 'suspensa',
   excluir: 'excluída',
   manter: 'mantida ativa',
   transferir: 'transferida',
   outro: 'outro destino',
+  redirecionar: 'e-mails encaminhados',
+  resposta_automatica: 'resposta automática',
+  compartilhada: 'caixa compartilhada',
+  arquivar: 'arquivada (cópia exportada)',
 };
+
+/** Rótulo do destino na tela (o mesmo para conta, caixa e arquivos) */
+export const ROTULO_DESTINO: Record<DestinoRecurso, string> = {
+  suspender: 'Suspender',
+  excluir: 'Excluir',
+  manter: 'Manter ativa',
+  transferir: 'Transferir para outra pessoa',
+  outro: 'Outro (descrever)',
+  redirecionar: 'Encaminhar os e-mails para outra pessoa',
+  resposta_automatica: 'Resposta automática (avisa quem escrever)',
+  compartilhada: 'Converter em caixa compartilhada',
+  arquivar: 'Arquivar (exportar uma cópia)',
+};
+
+/**
+ * 22/12 (achado 16): destinos que fazem sentido em cada passo (o banco recusa os outros).
+ * Caixa de e-mail: encaminhar, compartilhada, resposta automática... ("suspender" não serve);
+ * arquivos: transferir, arquivar ou excluir; conta: suspender, excluir, manter ou transferir.
+ */
+export function destinosDoPasso(tipo: TipoItemProcesso): DestinoRecurso[] {
+  if (tipo === 'email') return ['redirecionar', 'compartilhada', 'resposta_automatica', 'transferir', 'arquivar', 'excluir', 'outro'];
+  if (tipo === 'dados_drive') return ['transferir', 'arquivar', 'excluir', 'outro'];
+  return ['suspender', 'excluir', 'manter', 'transferir', 'outro'];
+}
+
+/** Destinos que precisam de quem recebe (o banco também exige) */
+export const destinoPedePessoa = (d: DestinoRecurso | '') => d === 'transferir' || d === 'redirecionar' || d === 'compartilhada';
 
 /**
  * O que foi registrado no passo, em texto curto (tela do checklist e relatório):

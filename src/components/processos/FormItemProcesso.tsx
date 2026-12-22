@@ -12,15 +12,8 @@ import { usePassoProcesso, type ResultadoLogin } from './usePassoProcesso.ts';
 import { licencaAtiva } from '../../utils/licencas.ts';
 import { ehKit, pecasDoPasso } from '../../utils/perifericos.ts';
 import { EscolhaEquipamento } from './EscolhaEquipamento.tsx';
+import { ROTULO_DESTINO, destinoPedePessoa, destinosDoPasso } from '../../utils/processos.ts';
 import { plural } from '../../utils/formatters.ts';
-
-const ROTULO_DESTINO: Record<DestinoRecurso, string> = {
-  suspender: 'Suspender',
-  excluir: 'Excluir',
-  manter: 'Manter ativa',
-  transferir: 'Transferir para outra pessoa',
-  outro: 'Outro (descrever)',
-};
 
 const campo = 'campo';
 const rotulo = 'rotulo';
@@ -174,10 +167,10 @@ export const FormItemProcesso: React.FC<Props> = ({ item, ticket, onFechar, onLo
       }
       if (pedeDestino) {
         if (!destino) return setErro('Escolha o destino.');
-        if (destino === 'transferir' && !destinoColab) return setErro('Escolha quem recebe.');
+        if (destinoPedePessoa(destino) && !destinoColab) return setErro('Escolha quem recebe.');
         if (destino === 'outro' && !obs.trim()) return setErro('Descreva o que foi feito.');
         dados.destino = destino;
-        if (destino === 'transferir') dados.destino_colaborador_id = destinoColab;
+        if (destinoPedePessoa(destino)) dados.destino_colaborador_id = destinoColab;
       }
       if (item.tipo === 'entregar_linha' && !linhaEscolhida) return setErro('Escolha a linha entregue.');
       if (item.tipo === 'liberar_linha' && destinoLinha === 'transferir' && !destinoColab) return setErro('Escolha quem fica com a linha.');
@@ -520,14 +513,14 @@ export const FormItemProcesso: React.FC<Props> = ({ item, ticket, onFechar, onLo
             </label>
             <select className={campo} value={destino} onChange={(e) => setDestino(e.target.value as DestinoRecurso | '')}>
               <option value="">Escolha...</option>
-              {(Object.keys(ROTULO_DESTINO) as DestinoRecurso[]).map((d) => (
+              {destinosDoPasso(encerraConta ? 'encerrar_recurso' : item.tipo).map((d) => (
                 <option key={d} value={d}>
                   {ROTULO_DESTINO[d]}
                 </option>
               ))}
             </select>
           </div>
-          {destino === 'transferir' && (
+          {destinoPedePessoa(destino) && (
             <div>
               <label className={rotulo}><IconeDado rotulo="Quem recebe" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Quem recebe</label>
               <select className={campo} value={destinoColab} onChange={(e) => setDestinoColab(e.target.value)}>
@@ -662,7 +655,7 @@ export const FormItemProcesso: React.FC<Props> = ({ item, ticket, onFechar, onLo
               onClick={() =>
                 registrar(
                   'feito',
-                  pedeDestino && destino === 'transferir' ? `Transferido para ${nomeDe(destinoColab)}` : undefined
+                  pedeDestino && destinoPedePessoa(destino) ? `${ROTULO_DESTINO[destino as DestinoRecurso]}: ${nomeDe(destinoColab)}` : undefined
                 )
               }
               disabled={gravando}

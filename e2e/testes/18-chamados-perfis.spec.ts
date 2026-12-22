@@ -263,8 +263,7 @@ test.describe.serial('chamado: colaboradora abre, suporte atende, conversa, solu
     await expect(fichaReaberta.getByText(/^Reaberto: Voltou a cair/).first(), 'o motivo aparece na conversa').toBeVisible();
     // A solução que falhou continua visível (guardada pelo banco ao reabrir)
     await expect(fichaReaberta.getByRole('region', { name: 'Solução anterior' }).getByText(solucao)).toBeVisible();
-    // Reaberto: a colaboradora não cancela (só "aberto" sem técnico) nem resolve
-    expect((await bancoColab.rpc('cancelar_chamado', { p_chamado: id, p_motivo: 'engano' })).error).not.toBeNull();
+    // Reaberto: a colaboradora não resolve (22/12: cancelar com motivo passou a valer enquanto não encerrado — ver 24-achados-chamados)
     expect((await bancoColab.rpc('resolver_chamado', { p_chamado: id, p_causa: 'rede', p_solucao: 'Resolvi eu mesma aqui', p_tipo: 'definitiva' })).error?.message ?? '').toMatch(
       /Apenas a T\.I\./
     );

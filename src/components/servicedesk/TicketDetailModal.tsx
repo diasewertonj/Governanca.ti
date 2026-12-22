@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext.tsx';
 import { ROTULO_PAPEL } from '../../utils/papeis.ts';
 import { TicketStatus, type TicketPriority } from '../../types/index.ts';
@@ -12,12 +12,20 @@ import { useRegistrarPendencias } from '../../hooks/usePendencias.ts';
 import { ChecklistProcesso } from '../processos/ChecklistProcesso.tsx';
 import { VinculosChamado } from './VinculosChamado.tsx';
 import { NewEmployeeModal } from '../collaborators/NewEmployeeModal.tsx';
-import { BlocoCancelamento, BlocoResolucao, FormCancelamento, FormResolucao } from './AtendimentoChamado.tsx';
+import { BlocoCancelamento, BlocoResolucao, FormCancelamento, FormEditarChamado, FormResolucao } from './AtendimentoChamado.tsx';
 import { imprimirRelatorio } from './relatorioChamado.ts';
 import { SELO_PRIORIDADE_CHAMADO, SELO_STATUS_CHAMADO } from './SeloSla.tsx';
 import { seloSla, situacaoSla, type EstadoSla } from '../../utils/sla.ts';
 import { PedidoDesligamento } from './PedidoDesligamento.tsx';
-import { CATEGORIAS_CHAMADO, chamadoEncerrado, podeCancelar, rotuloSituacao, ROTULO_AGUARDANDO } from '../../utils/atendimento.ts';
+import {
+  aguardandoSolicitante,
+  CATEGORIAS_CHAMADO,
+  chamadoEncerrado,
+  podeCancelar,
+  podeEditarMeuChamado,
+  rotuloSituacao,
+  ROTULO_AGUARDANDO,
+} from '../../utils/atendimento.ts';
 import type { AguardandoMotivo } from '../../types/index.ts';
 import { ConversaChamado } from './ConversaChamado.tsx';
 import { mensagensDaConversa } from '../../utils/conversa.ts';
@@ -36,6 +44,9 @@ import {
   UserPlus,
   ShieldCheck,
   Paperclip,
+  Pencil,
+  Ban,
+  MessageSquareReply,
 } from 'lucide-react';
 
 /** Prazo no cabeçalho: texto curto e cor (amarelo vence logo, vermelho atrasado, verde cumprido) */
@@ -108,6 +119,8 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
   const [rascAguardando, setRascAguardando] = useState<AguardandoMotivo | '' | null>(null);
   const [resolvendo, setResolvendo] = useState(false);
   const [cancelando, setCancelando] = useState(false);
+  // 22/12: quem abriu edita título e descrição
+  const [editandoMeu, setEditandoMeu] = useState(false);
   // Entrega A: correção de título, categoria e prioridade pela T.I. (rascunho)
   const [rascDados, setRascDados] = useState<{ titulo: string; categoria: string; prioridade: TicketPriority } | null>(null);
   const [transferindo, setTransferindo] = useState(false);
@@ -143,10 +156,8 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
       itensPendentes.push(`Aguardando: ${rascAguardando ? ROTULO_AGUARDANDO[rascAguardando] : 'sem motivo'}`);
     }
     if (rascDados) {
+      // 22/12: só o título fica em rascunho (prioridade e categoria salvam na hora, na faixa do topo)
       if (rascDados.titulo.trim() && rascDados.titulo.trim() !== ticket.titulo) itensPendentes.push(`Título: ${rascDados.titulo.trim()}`);
-      if (rascDados.categoria !== ticket.categoria) itensPendentes.push(`Categoria: ${ticket.categoria} → ${rascDados.categoria}`);
-      if (rascDados.prioridade !== ticket.prioridade)
-        itensPendentes.push(`Prioridade: ${rotuloPrioridade(ticket.prioridade)} → ${rotuloPrioridade(rascDados.prioridade)}`);
     }
     for (const campo of mudancasVinculos(ticket, rascVinculos)) {
       const rotulo = (id?: string) => {
@@ -166,6 +177,16 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
   const fecharChamado = () => void confirmarDescarte(itensPendentes).then((ok) => ok && onClose());
   const nav = useNivelNavegacao(ticket ? `Chamado ${ticket.codigo}` : 'Chamado', fecharChamado);
   const foco = useFocoJanela(nav.topo);
+  // 22/12: a aba do navegador mostra o chamado aberto (volta ao título da tela ao fechar)
+  const codigoAba = ticket?.codigo;
+  useEffect(() => {
+    if (!codigoAba || !nav.topo) return;
+    const antes = document.title;
+    document.title = `${codigoAba} · Nexus`;
+    return () => {
+      document.title = antes;
+    };
+  }, [codigoAba, nav.topo]);
 
   if (!ticket) return null;
   const temAnterior = nav.noCaminho && nav.indice > 0;
@@ -199,8 +220,6 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
     if (rascAguardando !== null && rascAguardando !== (ticket.aguardandoMotivo || '')) mudancas.aguardandoMotivo = rascAguardando;
     if (rascDados) {
       if (rascDados.titulo.trim() && rascDados.titulo.trim() !== ticket.titulo) mudancas.titulo = rascDados.titulo.trim();
-      if (rascDados.categoria !== ticket.categoria) mudancas.categoria = rascDados.categoria;
-      if (rascDados.prioridade !== ticket.prioridade) mudancas.prioridade = rascDados.prioridade;
     }
     salvarAlteracoesChamado(ticket.id, mudancas);
     descartarRascunho();
@@ -334,9 +353,16 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
   const meuId = currentUser?.id;
   // Assumir grava na hora; com troca de técnico pendente, vale o rascunho
   const podeAssumir = isTI && !encerrado && !tecnicoExibido && rascTecnico === null && !!meuId;
-  const assumir = () => meuId && salvarAlteracoesChamado(ticket.id, { tecnicoId: meuId });
+  // 22/12: assumir põe "Em atendimento" (a tela e o banco fazem o mesmo)
+  const assumir = () => {
+    if (!meuId) return;
+    salvarAlteracoesChamado(ticket.id, { tecnicoId: meuId });
+    avisarSalvo(ticket.status === 'aberto' && ticket.tipo === 'suporte' ? 'Chamado assumido: Em atendimento.' : 'Chamado assumido.');
+  };
   const podeCancelarAqui = podeCancelar(ticket, currentRole, meuId);
+  const podeEditarAqui = !isTI && podeEditarMeuChamado(ticket, meuId);
   const podeCorrigir = isTI && ticket.tipo === 'suporte' && !encerrado && !rascDados;
+  const aguardandoVoce = souSolicitante && aguardandoSolicitante(ticket);
   const textoCancelar =
     ticket.tipo === 'suporte' ? 'Cancelar chamado' : ticket.tipo === 'onboarding' ? 'Cancelar admissão' : 'Cancelar desligamento';
   const abertoHa = tempoRelativo(ticket.dataCriacao);
@@ -407,7 +433,31 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
         <span className={SELO_STATUS_CHAMADO[ticket.status]}>{rotuloSituacao(ticket)}</span>
       ),
     },
-    { rotulo: 'Prioridade', conteudo: <span className={SELO_PRIORIDADE_CHAMADO[ticket.prioridade]}>{rotuloPrioridade(ticket.prioridade)}</span> },
+    // 22/12: a T.I. muda prioridade e categoria aqui mesmo (antes ficavam escondidas em "Mais")
+    {
+      rotulo: 'Prioridade',
+      conteudo:
+        editavel && ticket.tipo === 'suporte' ? (
+          <select
+            aria-label="Prioridade"
+            title="Mudar a prioridade muda o prazo"
+            value={ticket.prioridade}
+            onChange={(e) => {
+              const v = e.target.value as TicketPriority;
+              salvarAlteracoesChamado(ticket.id, { prioridade: v });
+              avisarSalvo(`Prioridade salva: ${rotuloPrioridade(v)}.`);
+            }}
+            className="campo campo-sm w-full max-w-full"
+          >
+            <option value="baixa">Baixa</option>
+            <option value="media">Média</option>
+            <option value="alta">Alta</option>
+            <option value="critica">Urgente</option>
+          </select>
+        ) : (
+          <span className={SELO_PRIORIDADE_CHAMADO[ticket.prioridade]}>{rotuloPrioridade(ticket.prioridade)}</span>
+        ),
+    },
     {
       rotulo: 'Técnico',
       tom: podeAssumir ? 'atencao' : undefined,
@@ -464,7 +514,30 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
           },
         ]
       : []),
-    { rotulo: 'Categoria', conteudo: <span className="break-words text-slate-900">{ticket.categoria}</span> },
+    {
+      rotulo: 'Categoria',
+      conteudo:
+        editavel && ticket.tipo === 'suporte' ? (
+          <select
+            aria-label="Categoria"
+            value={ticket.categoria}
+            onChange={(e) => {
+              salvarAlteracoesChamado(ticket.id, { categoria: e.target.value });
+              avisarSalvo('Categoria salva.');
+            }}
+            className="campo campo-sm w-full max-w-full"
+          >
+            {!CATEGORIAS_CHAMADO.some((c) => c.valor === ticket.categoria) && <option value={ticket.categoria}>{ticket.categoria}</option>}
+            {CATEGORIAS_CHAMADO.map((c) => (
+              <option key={c.valor} value={c.valor}>
+                {c.rotulo}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <span className="break-words text-slate-900">{ticket.categoria}</span>
+        ),
+    },
   ];
 
   const podeFecharAqui = isTI && !encerrado && ticket.tipo === 'suporte';
@@ -486,7 +559,7 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
         </label>
         <textarea
           id={id}
-          rows={interna ? 3 : 2}
+          rows={3}
           value={textos[tipo]}
           onChange={(e) => setTextos((t) => ({ ...t, [tipo]: e.target.value }))}
           placeholder={interna ? 'O que foi verificado, testado ou feito…' : 'Escreva uma resposta…'}
@@ -564,7 +637,20 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
               <Printer aria-hidden="true" />
               Relatório
             </button>
-            {(podeCorrigir || podeCancelarAqui) && (
+            {/* 22/12: quem abriu vê Editar e Cancelar à vista (antes não editava e o cancelar sumia ao ser assumido) */}
+            {podeEditarAqui && (
+              <button type="button" onClick={() => setEditandoMeu(true)} className="btn btn-sm btn-secundario">
+                <Pencil aria-hidden="true" />
+                Editar
+              </button>
+            )}
+            {!isTI && podeCancelarAqui && (
+              <button type="button" onClick={() => setCancelando(true)} className="btn btn-sm btn-secundario text-red-700">
+                <Ban aria-hidden="true" />
+                {textoCancelar}
+              </button>
+            )}
+            {isTI && (podeCorrigir || podeCancelarAqui) && (
             <div className="relative">
               <button
                 type="button"
@@ -590,7 +676,7 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
                         }}
                         className="block w-full px-3 py-2 text-left hover:bg-slate-50"
                       >
-                        Corrigir título, categoria ou prioridade
+                        Corrigir título
                       </button>
                     )}
                     {podeCancelarAqui && (
@@ -690,8 +776,17 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
                   <p className="mt-1 whitespace-pre-wrap break-words leading-relaxed text-slate-700">{ticket.descricao}</p>
                 )}
               </div>
+              {/* 22/12: a T.I. pediu uma resposta de quem abriu: o aviso fica no topo, não só no selo */}
+              {aguardandoVoce && (
+                <p role="status" className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-amber-900">
+                  <MessageSquareReply className="ico mt-0.5 shrink-0" aria-hidden="true" />
+                  <span>
+                    <strong>A T.I. aguarda a sua resposta.</strong> Responda na conversa: o atendimento continua assim que você enviar.
+                  </span>
+                </p>
+              )}
               {rascDados && (
-                <div className="grid gap-2 rounded-lg border border-slate-200 bg-white p-3 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
+                <div className="grid gap-2 rounded-lg border border-slate-200 bg-white p-3">
                   <div>
                     <label htmlFor={`chamado-${ticket.id}-titulo`} className="rotulo">
                       Título
@@ -704,41 +799,8 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
                       className="campo campo-sm"
                     />
                   </div>
-                  <div>
-                    <label htmlFor={`chamado-${ticket.id}-categoria`} className="rotulo">
-                      Categoria
-                    </label>
-                    <select
-                      id={`chamado-${ticket.id}-categoria`}
-                      value={rascDados.categoria}
-                      onChange={(e) => setRascDados({ ...rascDados, categoria: e.target.value })}
-                      className="campo campo-sm"
-                    >
-                      {!CATEGORIAS_CHAMADO.some((c) => c.valor === ticket.categoria) && <option value={ticket.categoria}>{ticket.categoria}</option>}
-                      {CATEGORIAS_CHAMADO.map((c) => (
-                        <option key={c.valor} value={c.valor}>
-                          {c.rotulo}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label htmlFor={`chamado-${ticket.id}-prioridade`} className="rotulo" title="Mudar a prioridade muda o prazo">
-                      Prioridade
-                    </label>
-                    <select
-                      id={`chamado-${ticket.id}-prioridade`}
-                      value={rascDados.prioridade}
-                      onChange={(e) => { const v = e.target.value as TicketPriority; setRascDados({ ...rascDados, prioridade: v }); salvarAlteracoesChamado(ticket.id, { prioridade: v }); avisarSalvo(`Prioridade salva: ${rotuloPrioridade(v)}.`); }}
-                      className="campo campo-sm"
-                    >
-                      <option value="baixa">Baixa</option>
-                      <option value="media">Média</option>
-                      <option value="alta">Alta</option>
-                      <option value="critica">Urgente</option>
-                    </select>
-                  </div>
-                  {!rascDados.titulo.trim() && <p className="erro md:col-span-3">O título não pode ficar vazio.</p>}
+                  {/* 22/12: prioridade e categoria mudam direto na faixa do topo */}
+                  {!rascDados.titulo.trim() && <p className="erro">O título não pode ficar vazio.</p>}
                 </div>
               )}
               {erroArquivo && <p className="erro">{erroArquivo}</p>}
@@ -953,7 +1015,8 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
                 </section>
               )}
               {/* No computador, a caixa interna fica solta (absolute): a conversa não estica a página, só preenche a altura */}
-              <div className="border-t border-slate-200 pt-4 lg:relative lg:min-h-80 lg:flex-1 lg:pt-0">
+              {/* 22/12: a conversa ganhou altura mínima maior (estava pequena para ler e escrever) */}
+              <div className="border-t border-slate-200 pt-4 lg:relative lg:min-h-[30rem] lg:flex-1 lg:pt-0">
                 <div className="flex flex-col gap-3 lg:absolute lg:inset-x-0 lg:top-4 lg:bottom-0">
                 <ConversaChamado ticket={ticket} parte="conversa" podeVerNotas={isTI} meuId={currentUser?.id} onAbrirAnexo={abrirAnexo} />
                 {!encerrado && <div className="shrink-0">{caixa('resposta')}</div>}
@@ -966,6 +1029,7 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
       </div>
       {resolvendo && <FormResolucao ticket={ticket} onClose={() => setResolvendo(false)} />}
       {cancelando && <FormCancelamento ticket={ticket} onClose={() => setCancelando(false)} />}
+      {editandoMeu && <FormEditarChamado ticket={ticket} onClose={() => setEditandoMeu(false)} />}
       {cadastrandoAdmitido && ticket.onboarding && (
         <NewEmployeeModal
           inicial={{

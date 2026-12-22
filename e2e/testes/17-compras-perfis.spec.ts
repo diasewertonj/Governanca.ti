@@ -5,7 +5,7 @@
 // Casos negativos: botões ausentes + recusa no banco para quem não pode, série/patrimônio
 // repetidos, devolução da aprovação seguida de cancelamento encerra o pedido.
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { clienteDe, cotarPedido, entrar, menu, type Perfil } from '../apoio/comum';
+import { clienteDe, cotarPedido, entrar, menu, salvarCotacao, type Perfil } from '../apoio/comum';
 
 const marca = Date.now();
 
@@ -206,7 +206,8 @@ test('compra: aprovação devolvida e pedido cancelado — encerrado, ninguém a
   // Compras (aprovador) não aprova: devolve para ajuste com o motivo
   const compras = await sessao(browser, 'compras');
   const ficha = await abrirPedido(compras.page, titulo);
-  await ficha.getByRole('button', { name: 'Devolver', exact: true }).click();
+  // Achado 22/12: na aprovação, "Devolver para ajuste" fica na faixa, junto de Registrar aprovação e Recusar
+  await ficha.getByRole('button', { name: 'Devolver para ajuste', exact: true }).click();
   await compras.page.getByLabel('Motivo').fill('Aprovação negada: fora do orçamento do trimestre');
   await compras.page.getByRole('alertdialog').getByRole('button', { name: 'Devolver', exact: true }).click();
   await expect
@@ -277,8 +278,7 @@ test('compra: pedido devolvido para ajuste não pode ser aprovado antes da nova 
   // (a opção já existe: ajusta o preço dela e salva — cotarPedido incluiria uma 2ª opção)
   await sup2.page.getByRole('button', { name: 'Editar cotação' }).first().click();
   await sup2.page.getByLabel('Preço unitário').first().fill('320');
-  await sup2.page.getByRole('button', { name: 'Salvar cotação' }).click();
-  await expect(sup2.page.getByRole('button', { name: 'Salvar cotação' })).toBeHidden();
+  await salvarCotacao(sup2.page);
   await expect.poll(async () => (await banco.from('pedidos_compra').select('cotacao_reaberta').eq('id', pedidoId).single()).data?.cotacao_reaberta).toBe(false);
   await sup2.ctx.close();
   await gestor.page.reload();

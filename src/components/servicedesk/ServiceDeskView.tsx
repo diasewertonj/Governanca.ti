@@ -6,6 +6,7 @@ import {
   chamadoEncerrado,
   contarChamadosDeSuporteEmAberto,
   ROTULO_CAUSA,
+  solicitanteRespondeu,
 } from '../../utils/atendimento.ts';
 import { situacaoSla } from '../../utils/sla.ts';
 import { SeloSla } from './SeloSla.tsx';
@@ -225,7 +226,10 @@ export const ServiceDeskView: React.FC<ServiceDeskViewProps> = ({ onOpenNewTicke
 
                     <td data-label="Título do chamado" className="md:overflow-hidden">
                       <div className="min-w-0">
-                        <span className="font-semibold text-slate-900 block truncate">{tkt.titulo}</span>
+                        {/* 22/12: o título quebra em até 2 linhas (antes cortava com "…") */}
+                        <span className="font-semibold text-slate-900 block line-clamp-2 break-words" title={tkt.titulo}>
+                          {tkt.titulo}
+                        </span>
                         <span className="texto-aux flex items-center gap-2 mt-0.5">
                           <span className="capitalize">{tkt.categoria}</span>
                           {tkt.mensagens.length > 1 && (
@@ -277,6 +281,12 @@ export const ServiceDeskView: React.FC<ServiceDeskViewProps> = ({ onOpenNewTicke
                       <span className="flex flex-wrap items-center gap-1">
                         <span className={`selo ${statusInfo.cls}`}>{statusInfo.label}</span>
                         <SeloSla tkt={tkt} />
+                        {/* 22/12: quem abriu respondeu por último — a T.I. vê na fila sem abrir */}
+                        {solicitanteRespondeu(tkt) && (
+                          <span className="selo selo-info" title="A última mensagem da conversa é de quem abriu">
+                            Respondeu
+                          </span>
+                        )}
                       </span>
                     </td>
 

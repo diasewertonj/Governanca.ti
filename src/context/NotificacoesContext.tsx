@@ -9,7 +9,8 @@ import { useCompras } from './ComprasContext.tsx';
 import { supabase } from '../services/supabase.ts';
 import { esperaPorMim } from '../utils/compras.ts';
 import { termosParaVoceAssinar } from '../utils/termos.ts';
-import { novidades, type Foto, type Notificacao } from '../utils/notificacoes.ts';
+import { novidades, pendenciasDesdeVisita, vistosDe, type Foto, type Notificacao, type VistosChamados } from '../utils/notificacoes.ts';
+import { aguardandoSolicitante, pendenciaDoSolicitante } from '../utils/atendimento.ts';
 import { pendenciasTermo } from '../utils/inventario.ts';
 
 interface NotificacoesContextType {
@@ -67,6 +68,11 @@ export const NotificacoesProvider: React.FC<{ children: React.ReactNode }> = ({ 
           tipo: t.tipo,
           solicitanteId: t.solicitanteId,
           ultimaMsg: m ? { id: m.id, autorId: m.autorId, autorNome: m.autorNome, interna: m.ehNotaInterna } : undefined,
+          status: t.status,
+          tecnicoId: t.tecnicoResponsavelId,
+          aguardandoVoce: aguardandoSolicitante(t),
+          avaliar: pendenciaDoSolicitante(t, currentUser?.id) === 'avaliar',
+          resolvidoEm: t.resolucao?.resolvidoEm || t.dataResolucao,
         };
       }),
       termosParaAssinar: termosParaVoceAssinar(terms, currentUser?.id).map((t) => ({ id: t.id, codigo: t.codigo })),
@@ -106,6 +112,40 @@ export const NotificacoesProvider: React.FC<{ children: React.ReactNode }> = ({ 
       for (const n of frescas) window.setTimeout(() => setPopups((p) => p.filter((x) => x.id !== n.id)), TEMPO_POPUP_MS);
     }, 0);
     return () => window.clearTimeout(t);
+  }, [foto, currentUser?.id, currentRole, chave]);
+
+  // 22/12: o que mudou nos meus chamados desde a última visita (resposta da T.I., "aguardando
+  // você", "avalie") — antes o sino só avisava o que chegasse com a pessoa logada
+  useEffect(() => {
+    const eu = currentUser?.id;
+    if (!eu || foto.chamados.length === 0) return;
+    const chaveVistos = `nexus_notif_vistos_${eu}`;
+    const vistos = ((): VistosChamados | null => {
+      try {
+        const salvo = localStorage.getItem(chaveVistos);
+        return salvo ? (JSON.parse(salvo) as VistosChamados) : null;
+      } catch {
+        return null;
+      }
+    })();
+    const novas = pendenciasDesdeVisita(vistos, foto, { id: eu, papel: currentRole }, new Date().toISOString());
+    try {
+      localStorage.setItem(chaveVistos, JSON.stringify(vistosDe(foto)));
+    } catch {
+      /* sem armazenamento: avisa de novo na próxima carga */
+    }
+    const ja = new Set(listaRef.current.map((n) => n.id));
+    const frescas = novas.filter((n) => !ja.has(n.id));
+    if (!frescas.length) return;
+    const nova = [...frescas, ...listaRef.current].slice(0, MAX_LISTA);
+    listaRef.current = nova;
+    gravarLista(chave, nova);
+    // Sem cancelar na limpeza: os "vistos" já foram gravados, então este é o único aviso
+    window.setTimeout(() => {
+      setLista(listaRef.current);
+      setPopups((p) => [...frescas, ...p].slice(0, 3));
+      for (const n of frescas) window.setTimeout(() => setPopups((p) => p.filter((x) => x.id !== n.id)), TEMPO_POPUP_MS);
+    }, 0);
   }, [foto, currentUser?.id, currentRole, chave]);
 
   // Aviso direto (eventos que já trazem o que aconteceu, como a mensagem do pedido)

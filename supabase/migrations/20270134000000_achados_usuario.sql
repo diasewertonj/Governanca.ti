@@ -1,0 +1,262 @@
+-- ==============================================================================
+-- 22/12 · ACHADOS DO TESTE "COMO USUÁRIO" — EQUIPAMENTO, TERMO, IMOBILIZADO
+-- ------------------------------------------------------------------------------
+--   1. (Alta) "Assinar como T.I.": o termo/recibo mostrava quem GEROU o documento
+--      (responsavel_ti_nome), não quem assinou. Agora, quando a T.I. assina
+--      (aceite_ti_por), o responsável do documento passa a ser quem assinou — o
+--      banco grava, a tela só mostra. Termos já assinados são corrigidos.
+--   6/7. Linha do tempo do equipamento: a custódia guarda QUEM entregou e QUEM
+--      registrou a devolução, e a hora real da devolução (desempate no mesmo dia).
+--      Carimbado pelo banco (o navegador não escolhe).
+--   45. Manutenção encerrada: corrigir (corrigir_manutencao) e desfazer o
+--      encerramento (reabrir_manutencao), só a T.I., nunca em ativo baixado.
+--   48. Baixa por venda exige valor maior que zero (equipamento e imobilizado).
+--
+-- Reexecutável (create or replace / if not exists / drop trigger if exists).
+-- Não apaga dados.
+-- ==============================================================================
+
+-- ------------------------------------------------------------------------------
+-- 1. Termo/recibo: o responsável T.I. é quem assinou
+-- ------------------------------------------------------------------------------
+create or replace function public.termo_responsavel_quem_assinou()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_nome text;
+begin
+  -- Depois da assinatura da T.I., o responsável do documento é sempre quem assinou
+  -- (vale para a função aceitar_termo e para qualquer gravação direta)
+  if new.aceite_ti_por is not null then
+    if new.aceite_ti_por is distinct from old.aceite_ti_por or new.responsavel_ti_id is distinct from new.aceite_ti_por then
+      select nome into v_nome from public.colaboradores where id = new.aceite_ti_por;
+      new.responsavel_ti_id := new.aceite_ti_por;
+      new.responsavel_ti_nome := coalesce(v_nome, new.responsavel_ti_nome);
+    elsif new.responsavel_ti_nome is distinct from old.responsavel_ti_nome then
+      -- o nome do responsável de um termo assinado não muda por fora
+      new.responsavel_ti_nome := old.responsavel_ti_nome;
+    end if;
+  end if;
+  return new;
+end;
+$$;
+revoke all on function public.termo_responsavel_quem_assinou() from public, anon, authenticated;
+
+drop trigger if exists trg_termo_responsavel_quem_assinou on public.termos_responsabilidade;
+create trigger trg_termo_responsavel_quem_assinou
+  before update on public.termos_responsabilidade
+  for each row execute function public.termo_responsavel_quem_assinou();
+
+-- Termos já assinados pela T.I. com outra pessoa como responsável: passa a ser quem assinou
+update public.termos_responsabilidade t
+   set responsavel_ti_id = t.aceite_ti_por,
+       responsavel_ti_nome = c.nome
+  from public.colaboradores c
+ where c.id = t.aceite_ti_por
+   and t.responsavel_ti_id is distinct from t.aceite_ti_por;
+
+-- ------------------------------------------------------------------------------
+-- 6/7. Custódia: quem entregou, quem registrou a devolução e quando
+-- ------------------------------------------------------------------------------
+alter table public.historico_custodia
+  add column if not exists entregue_por  text references public.colaboradores (id) on delete set null,
+  add column if not exists devolvido_em  timestamptz,
+  add column if not exists devolvido_por text references public.colaboradores (id) on delete set null;
+
+comment on column public.historico_custodia.entregue_por is 'Quem registrou a entrega (carimbado pelo banco).';
+comment on column public.historico_custodia.devolvido_em is 'Data e hora reais em que a devolução foi registrada (carimbado pelo banco).';
+comment on column public.historico_custodia.devolvido_por is 'Quem registrou a devolução (carimbado pelo banco).';
+
+create or replace function public.carimbar_custodia()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if tg_op = 'INSERT' then
+    new.entregue_por := public.meu_colaborador_id();
+    new.devolvido_em := case when new.data_devolucao is not null then now() end;
+    new.devolvido_por := case when new.data_devolucao is not null then public.meu_colaborador_id() end;
+    return new;
+  end if;
+  new.entregue_por := old.entregue_por;
+  if old.data_devolucao is null and new.data_devolucao is not null then
+    new.devolvido_em := now();
+    new.devolvido_por := public.meu_colaborador_id();
+  elsif new.data_devolucao is null then
+    -- devolução desfeita: some também o carimbo
+    new.devolvido_em := null;
+    new.devolvido_por := null;
+  else
+    new.devolvido_em := old.devolvido_em;
+    new.devolvido_por := old.devolvido_por;
+  end if;
+  return new;
+end;
+$$;
+revoke all on function public.carimbar_custodia() from public, anon, authenticated;
+
+drop trigger if exists trg_custodia_carimbar on public.historico_custodia;
+create trigger trg_custodia_carimbar
+  before insert or update on public.historico_custodia
+  for each row execute function public.carimbar_custodia();
+
+-- ------------------------------------------------------------------------------
+-- 45. Manutenção encerrada: corrigir e desfazer
+-- ------------------------------------------------------------------------------
+alter table public.manutencoes
+  add column if not exists corrigido_por text references public.colaboradores (id) on delete set null,
+  add column if not exists corrigido_em  timestamptz;
+
+-- Corrige descrição, OS, custo, data de conclusão e observação (SECURITY INVOKER: a RLS vale)
+create or replace function public.corrigir_manutencao(p_manutencao text, p_dados jsonb)
+returns void
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v_m      public.manutencoes%rowtype;
+  v_status text;
+  v_desc   text := btrim(coalesce(p_dados ->> 'descricao', ''));
+  v_custo  numeric;
+  v_conc   date;
+begin
+  if coalesce(public.meu_papel(), '') not in ('ti_admin', 'ti_suporte') then
+    raise exception 'Apenas a T.I. corrige manutenções' using errcode = '42501';
+  end if;
+  select * into v_m from public.manutencoes where id = p_manutencao for update;
+  if not found then
+    raise exception 'Manutenção não encontrada' using errcode = '23514';
+  end if;
+  if v_m.status = 'em_andamento' then
+    raise exception 'Manutenção em andamento: use Concluir ou Cancelar' using errcode = '23514';
+  end if;
+  select status into v_status from public.ativos where id = v_m.ativo_id;
+  if v_status = 'descartado' then
+    raise exception 'O equipamento está baixado: estorne a baixa antes de corrigir a manutenção' using errcode = '23514';
+  end if;
+  if v_desc = '' then
+    raise exception 'Descreva o problema ou o serviço' using errcode = '23514';
+  end if;
+  v_custo := coalesce(nullif(p_dados ->> 'custo', '')::numeric, v_m.custo);
+  if v_custo < 0 then
+    raise exception 'Informe um custo válido (zero ou mais)' using errcode = '23514';
+  end if;
+  v_conc := coalesce(nullif(p_dados ->> 'concluida_em', '')::date, v_m.concluida_em);
+  if v_m.status = 'concluida' and v_conc < v_m.aberta_em then
+    raise exception 'A conclusão não pode ser anterior à abertura' using errcode = '23514';
+  end if;
+
+  update public.manutencoes
+     set descricao     = v_desc,
+         numero_os     = nullif(btrim(coalesce(p_dados ->> 'numero_os', '')), ''),
+         custo         = round(v_custo, 2),
+         concluida_em  = case when status = 'concluida' then v_conc else concluida_em end,
+         observacoes   = nullif(btrim(coalesce(p_dados ->> 'observacoes', '')), ''),
+         corrigido_por = public.meu_colaborador_id(),
+         corrigido_em  = now()
+   where id = p_manutencao;
+end;
+$$;
+
+-- Desfaz a conclusão/cancelamento: volta a "em andamento" e o ativo a "em manutenção"
+create or replace function public.reabrir_manutencao(p_manutencao text, p_motivo text)
+returns void
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v_m      public.manutencoes%rowtype;
+  v_ativo  public.ativos%rowtype;
+  v_motivo text := btrim(coalesce(p_motivo, ''));
+begin
+  if coalesce(public.meu_papel(), '') not in ('ti_admin', 'ti_suporte') then
+    raise exception 'Apenas a T.I. reabre manutenções' using errcode = '42501';
+  end if;
+  if length(v_motivo) < 5 then
+    raise exception 'Informe o motivo para desfazer (mínimo 5 caracteres)' using errcode = '23514';
+  end if;
+  select * into v_m from public.manutencoes where id = p_manutencao for update;
+  if not found then
+    raise exception 'Manutenção não encontrada' using errcode = '23514';
+  end if;
+  if v_m.status = 'em_andamento' then
+    raise exception 'Esta manutenção já está em andamento' using errcode = '23514';
+  end if;
+  select * into v_ativo from public.ativos where id = v_m.ativo_id for update;
+  if v_ativo.status = 'descartado' then
+    raise exception 'O equipamento está baixado: estorne a baixa antes de reabrir a manutenção' using errcode = '23514';
+  end if;
+  if exists (select 1 from public.manutencoes where ativo_id = v_m.ativo_id and status = 'em_andamento') then
+    raise exception 'O equipamento % já tem outra manutenção em andamento', v_ativo.tag using errcode = '23514';
+  end if;
+
+  update public.manutencoes
+     set status        = 'em_andamento',
+         concluida_em  = null,
+         encerrado_por = null,
+         encerrado_em  = null,
+         observacoes   = concat_ws(E'\n', nullif(btrim(coalesce(observacoes, '')), ''),
+                           (case v_m.status when 'concluida' then 'Conclusão desfeita' else 'Cancelamento desfeito' end) || ' em '
+                           || to_char(now() at time zone 'America/Sao_Paulo', 'DD/MM/YYYY') || ': ' || v_motivo),
+         corrigido_por = public.meu_colaborador_id(),
+         corrigido_em  = now()
+   where id = p_manutencao;
+
+  update public.ativos set status = 'manutencao' where id = v_m.ativo_id and status <> 'manutencao';
+end;
+$$;
+
+revoke all on function public.corrigir_manutencao(text, jsonb) from public, anon;
+revoke all on function public.reabrir_manutencao(text, text) from public, anon;
+grant execute on function public.corrigir_manutencao(text, jsonb) to authenticated;
+grant execute on function public.reabrir_manutencao(text, text) to authenticated;
+
+-- ------------------------------------------------------------------------------
+-- 48. Baixa por venda: valor maior que zero
+-- ------------------------------------------------------------------------------
+create or replace function public.exigir_valor_venda_baixa()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if new.destino = 'venda' and coalesce(new.valor_venda, 0) <= 0 then
+    raise exception 'Informe o valor de venda (maior que zero). Se não houve pagamento, use o destino "Doação".'
+      using errcode = '23514';
+  end if;
+  return new;
+end;
+$$;
+revoke all on function public.exigir_valor_venda_baixa() from public, anon, authenticated;
+
+drop trigger if exists trg_baixas_valor_venda on public.ativo_baixas;
+create trigger trg_baixas_valor_venda
+  before insert on public.ativo_baixas
+  for each row execute function public.exigir_valor_venda_baixa();
+
+-- Imobilizado: a baixa fica na própria linha (situacao = 'baixado')
+create or replace function public.exigir_valor_venda_imobilizado()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if new.situacao = 'baixado' and new.baixa_destino = 'venda' and coalesce(new.baixa_valor_venda, 0) <= 0
+     and (tg_op = 'INSERT'
+          or (old.situacao, old.baixa_destino, old.baixa_valor_venda) is distinct from (new.situacao, new.baixa_destino, new.baixa_valor_venda)) then
+    raise exception 'Informe o valor de venda (maior que zero). Se não houve pagamento, use o destino "Doação".'
+      using errcode = '23514';
+  end if;
+  return new;
+end;
+$$;
+revoke all on function public.exigir_valor_venda_imobilizado() from public, anon, authenticated;
+
+drop trigger if exists trg_imobilizados_valor_venda on public.imobilizados;
+create trigger trg_imobilizados_valor_venda
+  before insert or update on public.imobilizados
+  for each row execute function public.exigir_valor_venda_imobilizado();

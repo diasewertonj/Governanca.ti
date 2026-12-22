@@ -33,6 +33,10 @@ import {
   quemEhAvisado,
   totalDaCompra,
   valorDoPedido,
+  podeRegistrarAprovacao,
+  nomeDaOpcao,
+  sugestaoDaCompra,
+  cotacaoConcluidaEm,
 } from '../../utils/compras.ts';
 import { padraoValido, proximasTagsDoTipo, tagsPeloPadrao } from '../../utils/patrimonio.ts';
 import {
@@ -107,6 +111,8 @@ export const FichaPedido: React.FC<{ pedidoId: string; onClose: () => void }> = 
   const { linhas: linhasAnoAtual } = useOrcamentoAtual();
   const p = pedidos.find((x) => x.id === pedidoId);
   const [editando, setEditando] = useState(false);
+  const [editandoPedido, setEditandoPedido] = useState(false);
+  const [corrigindoNf, setCorrigindoNf] = useState(false);
   const [comprando, setComprando] = useState(false);
   const [recebendo, setRecebendo] = useState(false);
   const [registrando, setRegistrando] = useState(false);
@@ -137,8 +143,18 @@ export const FichaPedido: React.FC<{ pedidoId: string; onClose: () => void }> = 
   const equipeDoTipo = isAdmin || (p.tipoPedido === 'outros' ? ehCompras : ehTI);
   const podeEditar = equipeDoTipo && aberto;
   const podeCotar = equipeDoTipo && aberto;
+  // Achado 22/12: na aprovação, o aprovador elegível (gestor de quem pediu, Compras ou admin) também
+  // devolve para ajuste e recusa; "Devolver" não aparece no pedido já devolvido para ajuste nem
+  // enquanto a cotação está aberta na tela (ali ele não cabe)
+  const aprovadorDaVez = podeRegistrarAprovacao(p, currentRole, eu);
+  const gestorDaVez = aprovadorDaVez && !!eu && p.gestorId === eu && !isAdmin && !ehCompras;
   const podeDevolver =
-    ['em_cotacao', 'aguardando', 'aprovado'].includes(p.status) && (equipeDoTipo || ehCompras || isAdmin) && !(p.status === 'aprovado' && !(ehCompras || isAdmin));
+    !p.cotacaoReaberta &&
+    !editandoCotacao &&
+    ((['em_cotacao', 'aguardando', 'aprovado'].includes(p.status) && (equipeDoTipo || ehCompras || isAdmin) && !(p.status === 'aprovado' && !(ehCompras || isAdmin))) || gestorDaVez);
+  const podeRecusar = aprovadorDaVez;
+  // Achado 23: quem pediu edita enquanto ninguém cotou (o banco decide: editavelSolicitante)
+  const podeEditarComoSolicitante = souSolicitante && !equipeDoTipo && !!p.editavelSolicitante;
   // Ação primária e vez derivadas da fonte única (utils/compras.ts): aprovador elegível
   // registra/aprova, quem pediu e cota edita a cotação, quem pediu sem cotar só acompanha
   const acaoPrimaria = acaoPrimariaPedido(p, currentRole, eu);
@@ -181,6 +197,19 @@ export const FichaPedido: React.FC<{ pedidoId: string; onClose: () => void }> = 
     });
     if (motivo !== null) await agir(() => mudarStatusPedido(p.id, 'devolver', motivo));
   };
+  // Achado 22/12 (2/41): recusar na aprovação encerra o pedido com o motivo (quem pediu vê)
+  const recusar = async () => {
+    const motivo = await pedirTexto({
+      titulo: `Recusar ${p.codigo}?`,
+      mensagem: 'O pedido é encerrado como recusado e quem pediu vê o motivo. Se só precisa de ajuste (outra opção, outro preço), use "Devolver para ajuste".',
+      rotulo: 'Motivo da recusa',
+      minimo: 5,
+      confirmar: 'Recusar pedido',
+      cancelar: 'Voltar',
+      perigo: true,
+    });
+    if (motivo !== null) await agir(() => mudarStatusPedido(p.id, 'recusar', motivo));
+  };
   const enviar = async () => {
     if (p.status === 'recusado') {
       // Devolvido: a resposta vai para a conversa e o pedido volta para a cotação
@@ -212,8 +241,11 @@ export const FichaPedido: React.FC<{ pedidoId: string; onClose: () => void }> = 
   const alcancado = parado ? Math.max(0, ...p.eventos.map((e) => indiceEtapa(e.de as StatusPedido | undefined))) : passoAtual;
   const quandoEtapa = (s: string): { em: string; por: string; soData?: boolean } | null => {
     if (s === 'rascunho') return { em: p.criadoEm, por: nome(p.solicitanteId, p.solicitanteNome) };
-    // A cotação pronta não muda o status: não há evento com data para esta etapa
-    if (s === 'aguardando_aprovacao') return null;
+    // Achado 20: a cotação pronta não muda o status; a data e quem vêm do evento "cotação concluída"
+    if (s === 'aguardando_aprovacao') {
+      const c = cotacaoConcluidaEm(p);
+      return c ? { em: c.em, por: nome(c.por, c.porNome) } : null;
+    }
     const e = [...p.eventos].reverse().find((x) => !x.campo && (x.para === s || (s === 'em_cotacao' && x.para === 'aguardando')));
     // Recebido: vale a data informada da entrega (só o dia; o banco grava meio-dia, que não é horário real)
     if (s === 'recebido' && p.recebidoEm) return { em: p.recebidoEm, por: e ? nome(e.por, e.porNome) : nome(p.recebidoPor), soData: true };
@@ -240,6 +272,17 @@ export const FichaPedido: React.FC<{ pedidoId: string; onClose: () => void }> = 
       {acaoPrimaria === 'aprovar' && (
         <button type="button" disabled={ocupado} onClick={aprovarComoGestor} className="btn btn-sm btn-primario">
           <Check /> Aprovar
+        </button>
+      )}
+      {/* Achado 2/41: quem aprova também devolve para ajuste ou recusa, ali mesmo */}
+      {(acaoPrimaria === 'aprovar' || acaoPrimaria === 'registrar_aprovacao') && podeDevolver && (
+        <button type="button" disabled={ocupado} onClick={devolver} className="btn btn-sm btn-secundario">
+          <Undo2 /> Devolver para ajuste
+        </button>
+      )}
+      {(acaoPrimaria === 'aprovar' || acaoPrimaria === 'registrar_aprovacao') && podeRecusar && (
+        <button type="button" disabled={ocupado} onClick={recusar} className="btn btn-sm btn-secundario text-red-700">
+          <Ban /> Recusar
         </button>
       )}
       {acaoPrimaria === 'registrar_compra' && (
@@ -288,7 +331,13 @@ export const FichaPedido: React.FC<{ pedidoId: string; onClose: () => void }> = 
                 <Pencil /> Editar dados
               </button>
             )}
-            {podeDevolver && (
+            {podeEditarComoSolicitante && (
+              <button type="button" onClick={() => setEditandoPedido(true)} className="btn btn-sm btn-secundario">
+                <Pencil /> Editar pedido
+              </button>
+            )}
+            {/* Na aprovação, "Devolver para ajuste" fica na faixa, junto de Aprovar/Recusar */}
+            {podeDevolver && acaoPrimaria !== 'aprovar' && acaoPrimaria !== 'registrar_aprovacao' && (
               <button type="button" disabled={ocupado} onClick={devolver} className="btn btn-sm btn-secundario">
                 <Undo2 /> Devolver
               </button>
@@ -450,7 +499,8 @@ export const FichaPedido: React.FC<{ pedidoId: string; onClose: () => void }> = 
                                             {forn.nome}
                                           </button>
                                         ) : (
-                                          <span className="break-words font-semibold text-slate-900">{forn?.nome || o.loja || 'Opção'}</span>
+                                          // Achado 22/12: o fornecedor (ou a loja), nunca "Opção"
+                                          <span className="break-words font-semibold text-slate-900">{nomeDaOpcao(o, fornecedores)}</span>
                                         )}
                                         {marcaModelo && <span className="texto-aux">{marcaModelo}</span>}
                                         {o.valor > 0 && <span className="num text-slate-900">{brl(o.valor)}</span>}
@@ -527,7 +577,15 @@ export const FichaPedido: React.FC<{ pedidoId: string; onClose: () => void }> = 
 
               {(p.status === 'comprado' || p.status === 'recebido') && !p.semValores && (
                 <section className="cartao space-y-2 p-4">
-                  <h3 className="secao-titulo">Compra</h3>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="secao-titulo">Compra</h3>
+                    {/* Achados 21/44: a NF chega depois (ou veio errada): Compras anexa/corrige aqui */}
+                    {(ehCompras || isAdmin) && (
+                      <button type="button" onClick={() => setCorrigindoNf(true)} className="btn btn-sm btn-secundario">
+                        <Paperclip /> {p.nfArquivo || p.numeroNf || p.nfChave ? 'Corrigir NF' : 'Anexar NF'}
+                      </button>
+                    )}
+                  </div>
                   <dl className="grade-dados">
                     <DadoLinha rotulo="Fornecedor">
                       {p.lojaCompra ? (
@@ -582,9 +640,13 @@ export const FichaPedido: React.FC<{ pedidoId: string; onClose: () => void }> = 
                   {p.recebimentoAnexo && <AbrirArquivo caminho={p.recebimentoAnexo} rotulo="Anexo da entrega" />}
                 </section>
               )}
-              {p.status === 'recebido' && (
+              {/* Achado 22/12: os patrimônios criados aparecem também no recebimento parcial */}
+              {(p.status === 'recebido' || (p.status === 'comprado' && ativosRecebidos.length > 0)) && (
                 <section className="cartao space-y-2 p-4">
-                  <h3 className="secao-titulo">Recebimento {p.recebidoEm ? `em ${formatDate(p.recebidoEm)}` : ''}</h3>
+                  <h3 className="secao-titulo">
+                    {p.status === 'recebido' ? `Recebimento ${p.recebidoEm ? `em ${formatDate(p.recebidoEm)}` : ''}` : 'Equipamentos já recebidos'}
+                    {ativosRecebidos.length > 0 ? ` · ${plural(ativosRecebidos.length, 'patrimônio', 'patrimônios')}` : ''}
+                  </h3>
                   {ativosRecebidos.length > 0 ? (
                     <ul className="flex flex-wrap gap-2">
                       {ativosRecebidos.map((a) => {
@@ -665,6 +727,10 @@ export const FichaPedido: React.FC<{ pedidoId: string; onClose: () => void }> = 
                         <span className="font-semibold">
                           {e.campo === 'item'
                             ? 'Item alterado'
+                            : e.campo === 'cotacao'
+                            ? 'Cotação concluída'
+                            : e.campo === 'nf'
+                            ? 'Nota fiscal'
                             : e.de === 'aguardando' && e.para === 'aguardando'
                               ? 'Aprovação do gestor'
                               : !e.de
@@ -684,6 +750,8 @@ export const FichaPedido: React.FC<{ pedidoId: string; onClose: () => void }> = 
         </div>
       </Janela>
       {editando && <FormPedido inicial={p} somenteDados onClose={() => setEditando(false)} />}
+      {editandoPedido && <FormPedido inicial={p} simples onClose={() => setEditandoPedido(false)} />}
+      {corrigindoNf && <FormNf pedido={p} onClose={(msg) => { setCorrigindoNf(false); if (msg) setSucesso(msg); }} />}
       {comprando && <FormCompra pedido={p} onClose={() => setComprando(false)} />}
       {recebendo && <FormRecebimento pedido={p} onClose={(msg) => { setRecebendo(false); if (msg) setSucesso(msg); }} />}
       {registrando && <FormAprovacao pedido={p} impacto={impacto} onClose={() => setRegistrando(false)} />}
@@ -698,7 +766,9 @@ const FormCompra: React.FC<{ pedido: PedidoCompra; onClose: () => void }> = ({ p
   const vencedora = p.cotacoes.find((c) => c.vencedora && !c.itemId);
   // Seção 14: fornecedores das opções escolhidas (por item)
   const sugeridos = [...new Set(p.cotacoes.filter((c) => c.vencedora && c.fornecedorId).map((c) => c.fornecedorId))];
-  const [fornecedorId, setFornecedorId] = useState(p.fornecedorId || sugeridos[0] || '');
+  // Achados 21/44: começa com o que foi aprovado (fornecedor ou loja da opção escolhida e o preço de cada item)
+  const [sugestao] = useState(() => sugestaoDaCompra(p, fornecedores));
+  const [fornecedorId, setFornecedorIdBase] = useState(sugestao.fornecedorId);
   const [numeroNf, setNumeroNf] = useState('');
   const [dataCompra, setDataCompra] = useState(hoje());
   const [vencimento, setVencimento] = useState('');
@@ -709,9 +779,18 @@ const FormCompra: React.FC<{ pedido: PedidoCompra; onClose: () => void }> = ({ p
   const [enviandoNf, setEnviandoNf] = useState(false);
   const [motivoTroca, setMotivoTroca] = useState('');
   // Seção 16: compra fora do cadastro e fora da lista de opções
-  const [loja, setLoja] = useState('');
-  const [linkCompra, setLinkCompra] = useState('');
+  const [loja, setLojaBase] = useState(sugestao.loja);
+  const [linkCompra, setLinkCompra] = useState(sugestao.link);
   const trocou = sugeridos.length > 0 && !sugeridos.includes(fornecedorId);
+  // Achado 22/12: o aviso vermelho some assim que a pessoa corrige o campo
+  const setFornecedorId = (v: string) => {
+    setFornecedorIdBase(v);
+    setErro('');
+  };
+  const setLoja = (v: string) => {
+    setLojaBase(v);
+    setErro('');
+  };
   const anexarNf = async (arquivo?: File) => {
     if (!arquivo) return;
     setEnviandoNf(true);
@@ -720,11 +799,13 @@ const FormCompra: React.FC<{ pedido: PedidoCompra; onClose: () => void }> = ({ p
     if (r.erro) setErro(`Não foi possível enviar a NF: ${r.erro}`);
     else setNfArquivo(r.caminho);
   };
-  // Um item só e cotação vencedora: o unitário sai da cotação
-  const [valores, setValores] = useState<Record<string, number | undefined>>(() =>
-    Object.fromEntries(p.itens.map((i) => [i.id, p.itens.length === 1 && vencedora && !opcaoEscolhida(p, i.id) ? Math.round((vencedora.valor / i.quantidade) * 100) / 100 : i.valorUnitario]))
-  );
+  // Achados 21/44: o unitário aprovado (gravado na aprovação, a opção escolhida ou a cotação antiga)
+  const [valores, setValoresBase] = useState<Record<string, number | undefined>>(sugestao.valores);
   const [erro, setErro] = useState('');
+  const setValores = (v: Record<string, number | undefined>) => {
+    setValoresBase(v);
+    setErro('');
+  };
   const [tentou, setTentou] = useState(false);
   const [frete, setFrete] = useState<number | undefined>();
   const [desconto, setDesconto] = useState<number | undefined>();
@@ -751,7 +832,10 @@ const FormCompra: React.FC<{ pedido: PedidoCompra; onClose: () => void }> = ({ p
     if (chave && chave.length !== 44) return setErro('A chave da NF-e tem 44 dígitos.');
     const ok = await confirmar({
       titulo: `Registrar a compra de ${p.codigo}?`,
-      mensagem: `Gera o gasto de ${brl(total)} em Gastos e notas fiscais (vence em ${formatDate(vencimento)}). Os valores do pedido ficam fixos. Não dá para desfazer pela tela: o gasto pode ser cancelado em Gastos e notas fiscais.`,
+      // Achado 22/12: sem "não dá para desfazer… pode ser cancelado" (texto contraditório)
+      mensagem: `Gera o gasto de ${brl(total)} em Gastos e notas fiscais (vence em ${formatDate(vencimento)}) e o pedido passa para Comprado, com os valores fixos.${
+        nfArquivo || numeroNf.trim() ? '' : ' A NF pode ser anexada depois, na ficha do pedido.'
+      } Para corrigir um valor depois, cancele o gasto em Gastos e notas fiscais.`,
       confirmar: 'Registrar compra',
     });
     if (!ok) return;
@@ -859,7 +943,18 @@ const FormCompra: React.FC<{ pedido: PedidoCompra; onClose: () => void }> = ({ p
           </div>
           <div>
             <label htmlFor="compra-venc" className="rotulo">Vencimento da fatura *</label>
-            <input id="compra-venc" type="date" value={vencimento} min={dataCompra} aria-invalid={tentou && !vencimento} onChange={(e) => setVencimento(e.target.value)} className={`campo${tentou && !vencimento ? ' border-red-400' : ''}`} />
+            <input
+              id="compra-venc"
+              type="date"
+              value={vencimento}
+              min={dataCompra}
+              aria-invalid={tentou && !vencimento}
+              onChange={(e) => {
+                setVencimento(e.target.value);
+                setErro('');
+              }}
+              className={`campo${tentou && !vencimento ? ' border-red-400' : ''}`}
+            />
             {tentou && !vencimento && <p role="alert" className="erro">Informe o vencimento da fatura.</p>}
           </div>
           <div>
@@ -918,6 +1013,108 @@ const FormCompra: React.FC<{ pedido: PedidoCompra; onClose: () => void }> = ({ p
         </fieldset>
         {erro && (
           <p ref={avisoErro} role="alert" className="erro">
+            {erro}
+          </p>
+        )}
+      </div>
+    </Janela>
+  );
+};
+
+/** Achados 21/44: anexar ou corrigir a NF depois de registrar a compra (Compras ou admin da T.I.) */
+const FormNf: React.FC<{ pedido: PedidoCompra; onClose: (sucesso?: string) => void }> = ({ pedido: p, onClose }) => {
+  const { corrigirNf, anexarCotacao } = useCompras();
+  const [numeroNf, setNumeroNf] = useState(p.numeroNf || '');
+  const [nfChave, setNfChave] = useState(p.nfChave || '');
+  const [nfArquivo, setNfArquivo] = useState<string | undefined>();
+  const [enviando, setEnviando] = useState(false);
+  const [salvando, setSalvando] = useState(false);
+  const [erro, setErro] = useState('');
+  const anexar = async (arquivo?: File) => {
+    if (!arquivo) return;
+    setErro('');
+    setEnviando(true);
+    const r = await anexarCotacao(p.id, arquivo);
+    setEnviando(false);
+    if (r.erro) setErro(`Não foi possível enviar a NF: ${r.erro}`);
+    else setNfArquivo(r.caminho);
+  };
+  const salvar = async () => {
+    const numero = numeroNf.trim() !== (p.numeroNf || '') ? numeroNf.trim() : '';
+    const chave = nfChave.replace(/\D/g, '') !== (p.nfChave || '').replace(/\D/g, '') ? nfChave.replace(/\D/g, '') : '';
+    if (!numero && !chave && !nfArquivo) return setErro('Informe o número, a chave ou o arquivo da NF.');
+    if (chave && chave.length !== 44) return setErro('A chave da NF-e tem 44 dígitos.');
+    setSalvando(true);
+    const r = await corrigirNf(p.id, { numeroNf: numero || undefined, nfChave: chave || undefined, nfArquivo });
+    setSalvando(false);
+    if (r) setErro(r);
+    else onClose(`NF de ${p.codigo} ${p.nfArquivo || p.numeroNf || p.nfChave ? 'corrigida' : 'anexada'}: vale também para o gasto em Gastos e notas fiscais.`);
+  };
+  return (
+    <Janela
+      titulo={p.nfArquivo || p.numeroNf || p.nfChave ? 'Corrigir NF' : 'Anexar NF'}
+      subtitulo={`${p.codigo} · ${p.titulo}`}
+      tamanho="m"
+      onFechar={() => onClose()}
+      rodape={
+        <>
+          <button type="button" onClick={() => onClose()} className="btn btn-secundario">
+            <X /> Cancelar
+          </button>
+          <button type="button" disabled={salvando || enviando} onClick={salvar} className="btn btn-primario">
+            <Check /> {salvando ? 'Salvando…' : 'Salvar NF'}
+          </button>
+        </>
+      }
+    >
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div>
+          <label htmlFor="nf-numero" className="rotulo">Número da NF</label>
+          <input
+            id="nf-numero"
+            value={numeroNf}
+            onChange={(e) => {
+              setNumeroNf(e.target.value);
+              setErro('');
+            }}
+            className="campo"
+          />
+        </div>
+        <div>
+          <span className="rotulo">Arquivo da NF (PDF ou imagem)</span>
+          {nfArquivo ? (
+            <span className="inline-flex items-center gap-1">
+              <AbrirArquivo caminho={nfArquivo} />
+              <button type="button" onClick={() => setNfArquivo(undefined)} className="btn btn-sm btn-discreto">
+                Trocar
+              </button>
+            </span>
+          ) : (
+            <label className="btn btn-secundario cursor-pointer">
+              <Paperclip /> {enviando ? 'Enviando…' : p.nfArquivo ? 'Trocar arquivo da NF' : 'Anexar NF'}
+              <input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" className="sr-only" aria-label="Arquivo da NF" onChange={(e) => anexar(e.target.files?.[0])} />
+            </label>
+          )}
+          {p.nfArquivo && !nfArquivo && (
+            <p className="ajuda">
+              Atual: <AbrirArquivo caminho={p.nfArquivo} rotulo="Abrir NF" />
+            </p>
+          )}
+        </div>
+        <div className="sm:col-span-2">
+          <label htmlFor="nf-chave" className="rotulo">Chave de acesso da NF-e (44 dígitos)</label>
+          <CampoMascara
+            id="nf-chave"
+            tipo="chave_nfe"
+            value={nfChave}
+            onChange={(v) => {
+              setNfChave(v);
+              setErro('');
+            }}
+          />
+        </div>
+        {erro && (
+          <p role="alert" className="erro sm:col-span-2">
             {erro}
           </p>
         )}
@@ -995,6 +1192,8 @@ const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: (sucesso?: stri
   // Nome editado à mão não é mais trocado; enquanto não, ele acompanha "tipo marca modelo" (sem aviso de divergência)
   const [nomeManual, setNomeManual] = useState<string[]>([]);
   const mudarLinha = (chave: string, campo: keyof LinhaRecebimento, valor: string) => {
+    // Achado 22/12: o aviso vermelho some ao corrigir (a conferência roda de novo ao salvar)
+    setErro('');
     if (campo === 'nome') setNomeManual((s) => (s.includes(chave) ? s : [...s, chave]));
     setLinhas((ls) =>
       ls.map((x) => {
@@ -1009,12 +1208,16 @@ const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: (sucesso?: stri
 
   // Achado 12: marca, modelo e nome da unidade 1 para as demais unidades do mesmo item
   // (a garantia já é uma só por item: vale para todas as unidades)
+  // Achado 22/12: copia do estado mais recente (o 1º clique, logo depois de digitar a marca, falhava)
   const copiarUnidade1 = (itemId: string) => {
-    const doIt = linhas.filter((l) => l.itemId === itemId);
-    const primeira = doIt[0];
-    if (!primeira) return;
-    setLinhas((ls) => ls.map((x) => (x.itemId === itemId && x.chave !== primeira.chave ? { ...x, marca: primeira.marca, modelo: primeira.modelo, nome: primeira.nome } : x)));
-    if (nomeManual.includes(primeira.chave)) setNomeManual((s) => [...new Set([...s, ...doIt.map((l) => l.chave)])]);
+    setErro('');
+    setLinhas((ls) => {
+      const doIt = ls.filter((l) => l.itemId === itemId);
+      const primeira = doIt[0];
+      if (!primeira) return ls;
+      setNomeManual((s) => (s.includes(primeira.chave) ? [...new Set([...s, ...doIt.map((l) => l.chave)])] : s));
+      return ls.map((x) => (x.itemId === itemId && x.chave !== primeira.chave ? { ...x, marca: primeira.marca, modelo: primeira.modelo, nome: primeira.nome } : x));
+    });
   };
 
   // Dados do pedido (uma vez só), vindos do registro da compra
@@ -1181,7 +1384,7 @@ const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: (sucesso?: stri
     if (garantiaAntes) return setErro(`A garantia de "${garantiaAntes.item.descricao}" termina antes da data da compra.`);
     const ok = await confirmar({
       titulo: `Registrar o recebimento de ${p.codigo}?`,
-      mensagem: `${efeitos.join('\n')}${divergentes.length ? `\n\n${plural(divergentes.length, 'equipamento')} com nome diferente da marca e do modelo.` : ''}${unidadesEntrega && !numeroNf.trim() ? '\n\nSem número da NF: os equipamentos entram sem nota.' : ''}\n\nNão dá para desfazer pela tela: ajuste o cadastro, o estoque ou a licença se algo vier errado.`,
+      mensagem: `${efeitos.join('\n')}${divergentes.length ? `\n\n${plural(divergentes.length, 'equipamento')} com nome diferente da marca e do modelo.` : ''}${unidadesEntrega && !numeroNf.trim() ? '\n\nSem número da NF: os equipamentos entram sem nota.' : ''}\n\nDepois de registrado, correções se fazem no cadastro do equipamento, no estoque ou na licença.`,
       confirmar: 'Registrar recebimento',
     });
     if (!ok) return;
@@ -1222,12 +1425,16 @@ const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: (sucesso?: stri
     });
     setSalvando(false);
     if (r) setErro(r);
-    else
+    else {
+      // Achado 22/12: diz quais patrimônios (etiquetas) foram criados
+      const tags = linhasEntrega.map((l) => l.tag.trim()).filter(Boolean);
+      const etiquetas = tags.length ? ` Patrimônios: ${tags.join(', ')}.` : '';
       onClose(
         completo
-          ? `Recebimento de ${p.codigo} registrado: ${plural(unidadesEntrega, 'equipamento criado', 'equipamentos criados')} e pedido Recebido.`
-          : `Recebimento parcial de ${p.codigo} registrado. O pedido continua aberto esperando o restante.`
+          ? `Recebimento de ${p.codigo} registrado: ${plural(unidadesEntrega, 'equipamento criado', 'equipamentos criados')} e pedido Recebido.${etiquetas}`
+          : `Recebimento parcial de ${p.codigo} registrado. O pedido continua aberto esperando o restante.${etiquetas}`
       );
+    }
   };
 
   return (
@@ -1440,6 +1647,7 @@ const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: (sucesso?: stri
                     <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
+                        onMouseDown={(e) => e.preventDefault()}
                         onClick={() => copiarUnidade1(d.item.id)}
                         disabled={!d.linhas[0].marca.trim() && !d.linhas[0].modelo.trim() && !d.linhas[0].nome.trim()}
                         className="btn btn-sm btn-secundario"
@@ -1471,11 +1679,11 @@ const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: (sucesso?: stri
                             <input id={`rec-serie-${l.chave}`} value={l.serial} aria-invalid={faltando(l, 'serial')} onChange={(e) => mudarLinha(l.chave, 'serial', e.target.value)} className={`${classeCampo(faltando(l, 'serial'))} font-mono`} />
                           </div>
                           <div>
-                            <label htmlFor={`rec-marca-${l.chave}`} className="texto-aux">Marca</label>
+                            <label htmlFor={`rec-marca-${l.chave}`} className="texto-aux">Marca<span aria-hidden="true"> *</span></label>
                             <CampoSugestoes id={`rec-marca-${l.chave}`} sugestoes={d.marcas} value={l.marca} aria-invalid={faltando(l, 'marca')} onChange={(v) => mudarLinha(l.chave, 'marca', v)} className={classeCampo(faltando(l, 'marca'))} />
                           </div>
                           <div>
-                            <label htmlFor={`rec-modelo-${l.chave}`} className="texto-aux">Modelo</label>
+                            <label htmlFor={`rec-modelo-${l.chave}`} className="texto-aux">Modelo<span aria-hidden="true"> *</span></label>
                             <input id={`rec-modelo-${l.chave}`} value={l.modelo} aria-invalid={faltando(l, 'modelo')} onChange={(e) => mudarLinha(l.chave, 'modelo', e.target.value)} className={classeCampo(faltando(l, 'modelo'))} />
                           </div>
                           <div>

@@ -22,6 +22,9 @@ import { Numero } from '../gestao/pecas.tsx';
 import { COR_ASSUNTO } from '../ui/CartaoInfo.tsx';
 import { NewAssetModal } from './NewAssetModal.tsx';
 import { MenuAcoes } from '../ui/MenuAcoes.tsx';
+import { FormBaixa } from './FormBaixa.tsx';
+import { avisar } from '../ui/dialogo.tsx';
+import { motivoSemBaixa } from '../../utils/cicloVida.ts';
 import { CHAVE } from '../../utils/especificacoes.ts';
 import { soDigitos } from '../../utils/mascaras.ts';
 import { Abas } from '../ui/Abas.tsx';
@@ -97,6 +100,7 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares'; abaInicial?
   const [searchTerm, setSearchTerm] = useState('');
   const [showNewAssetModal, setShowNewAssetModal] = useState(false);
   const [duplicarDe, setDuplicarDe] = useState<Asset | null>(null);
+  const [baixaDe, setBaixaDe] = useState<Asset | null>(null);
   const [novoAcessorio, setNovoAcessorio] = useState(false);
   const [mostrarDesativados, setMostrarDesativados] = useState(false);
   const [exportando, setExportando] = useState(false);
@@ -677,7 +681,11 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares'; abaInicial?
                       </td>
                       <td data-label="Número de série" className="hidden xl:table-cell font-mono text-slate-600">
                         {/* Fase 11: recebido de pedido sem série informada */}
-                        {asset.serialNumber.startsWith('A-PREENCHER') ? <span className="selo selo-atencao font-sans">a preencher</span> : asset.serialNumber}
+                        {asset.serialNumber.startsWith('A-PREENCHER') ? (
+                          <span className="selo selo-atencao font-sans">a preencher</span>
+                        ) : (
+                          asset.serialNumber?.trim() || <span className="font-sans text-slate-400" title="Número de série não informado">—</span>
+                        )}
                       </td>
 
                       {/* Custodiante com link contextual 360° */}
@@ -753,6 +761,18 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares'; abaInicial?
                                 onClick: () => setDuplicarDe(asset),
                                 oculto: !isTI || asset.status === 'descartado',
                               },
+                              // 22/12 (achado 8): "Dar baixa" também no ⋯ da lista; quem não pode recebe o motivo
+                              {
+                                rotulo: 'Dar baixa',
+                                icone: <Archive />,
+                                perigo: true,
+                                onClick: () => {
+                                  const motivo = motivoSemBaixa(currentRole);
+                                  if (motivo) void avisar({ titulo: `Dar baixa em ${asset.tag}`, mensagem: motivo });
+                                  else setBaixaDe(asset);
+                                },
+                                oculto: !isTI || asset.status === 'descartado',
+                              },
                             ]}
                           />
                         </span>
@@ -786,6 +806,7 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares'; abaInicial?
         <NewAssetModal inicial={abaCat ? { categoria: abaCat.id, usoGeral: abaCat.usoGeral || undefined } : undefined} onClose={() => setShowNewAssetModal(false)} />
       )}
       {duplicarDe && <NewAssetModal duplicarDe={duplicarDe} onClose={() => setDuplicarDe(null)} />}
+      {baixaDe && <FormBaixa asset={baixaDe} onClose={() => setBaixaDe(null)} />}
     </div>
   );
 };

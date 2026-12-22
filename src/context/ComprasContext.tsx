@@ -13,8 +13,11 @@ import { useApp } from './AppContext.tsx';
 import { chamadoEncerrado } from '../utils/atendimento.ts';
 import { useRecursos } from './RecursosContext.tsx';
 import { isSupabaseConfigured } from '../services/supabase.ts';
-import { mensagemDeErro, enviarAnexoPedidoDb } from '../services/supabaseDb.ts';
+import { mensagemDeErro, enviarAnexoPedidoDb, enviarAnexoConversaPedidoDb } from '../services/supabaseDb.ts';
 import {
+  corrigirNfPedidoDb,
+  editarPedidoSolicitanteDb,
+  registrarCotacaoConcluidaDb,
   enviarMensagemPedidoDb,
   excluirOrcamentoDb,
   fetchMensagensPedidoDb,
@@ -36,7 +39,7 @@ import {
   type DadosRecebimento,
 } from '../services/comprasDb.ts';
 import type { Employee, EventoPedido, FormaAprovacao, MensagemPedido, Orcamento, PedidoCompra, StatusPedido } from '../types/index.ts';
-import { distribuirMensal, opcaoEscolhida } from '../utils/compras.ts';
+import { distribuirMensal, opcaoEscolhida, vezDoPedido } from '../utils/compras.ts';
 import { patrimoniosDoItem } from '../utils/itemPedido.ts';
 
 export type AcaoPedido = 'enviar' | 'devolver' | 'aprovar' | 'recusar' | 'cancelar';
@@ -67,6 +70,12 @@ interface ComprasContextType {
   registrarAprovacao: (id: string, aprovadorId: string, forma: FormaAprovacao, obs?: string, escolhidas?: Record<string, string>) => Promise<string | null>;
   /** Quem pode constar como "Aprovado por" (T.I. e Compras) */
   pessoasAprovacao: { id: string; nome: string; cargo?: string }[];
+  /** Achado 22/12 (23): quem pediu edita o pedido enquanto ninguém cotou */
+  editarPedidoSolicitante: (p: PedidoCompra) => Promise<{ item?: PedidoCompra; erro?: string }>;
+  /** Achado 22/12 (20): cotação concluída no histórico (data e quem) */
+  concluirCotacao: (id: string) => Promise<string | null>;
+  /** Achados 21/44: anexar ou corrigir a NF depois da compra */
+  corrigirNf: (id: string, d: { numeroNf?: string; nfChave?: string; nfArquivo?: string }) => Promise<string | null>;
 }
 
 const ComprasContext = createContext<ComprasContextType | undefined>(undefined);
@@ -386,9 +395,9 @@ export const ComprasProvider: React.FC<{ children: React.ReactNode }> = ({ child
     if (interna && !equipe) return 'Só T.I. e Compras escrevem nota interna.';
     let anexoCaminho: string | undefined;
     if (arquivo) {
-      if (!equipe) return 'Só T.I. e Compras anexam arquivos na conversa.';
+      // Achado 43: quem vê o pedido também anexa (pasta própria da conversa; o banco confere)
       try {
-        anexoCaminho = await enviarAnexoPedidoDb(pedidoId, arquivo);
+        anexoCaminho = equipe ? await enviarAnexoPedidoDb(pedidoId, arquivo) : await enviarAnexoConversaPedidoDb(pedidoId, arquivo);
       } catch (err) {
         return mensagemDeErro(err);
       }
@@ -538,8 +547,12 @@ export const ComprasProvider: React.FC<{ children: React.ReactNode }> = ({ child
   async function mudar(p: PedidoCompra, acao: AcaoPedido, motivo?: string): Promise<string | null> {
     const precisaMotivo = acao === 'cancelar' || acao === 'devolver' || acao === 'recusar';
     if (precisaMotivo && (motivo || '').trim().length < 5) return 'Explique o motivo.';
-    if (acao === 'aprovar' || acao === 'recusar') return 'Use "Registrar aprovação" (com quem aprovou) ou "Devolver".';
-    if (acao === 'devolver' && !(equipe && ['em_cotacao', 'aguardando', 'aprovado'].includes(p.status))) return 'Só a T.I. ou Compras devolvem um pedido em cotação ou aprovado.';
+    if (acao === 'aprovar') return 'Use "Registrar aprovação" (com quem aprovou) ou "Devolver".';
+    // Achado 22/12: o gestor de quem pediu devolve ou recusa o pedido que aguarda a aprovação dele
+    const gestorNaAprovacao = !!eu && p.gestorId === eu && p.solicitanteId !== eu && vezDoPedido(p) === 'aprovacao';
+    if (acao === 'recusar' && !((gestorNaAprovacao || ((isCompras || isAdmin) && p.solicitanteId !== eu)) && vezDoPedido(p) === 'aprovacao'))
+      return 'Só o gestor de quem pediu, Compras ou o administrador da T.I. recusam o pedido que aguarda aprovação.';
+    if (acao === 'devolver' && !gestorNaAprovacao && !(equipe && ['em_cotacao', 'aguardando', 'aprovado'].includes(p.status))) return 'Só a T.I. ou Compras devolvem um pedido em cotação ou aprovado.';
     if (acao === 'devolver' && p.status === 'aprovado' && !(isCompras || isAdmin)) return 'Só Compras ou o administrador da T.I. devolvem um pedido aprovado.';
     if (acao === 'enviar' && !['rascunho', 'recusado'].includes(p.status)) return 'Só um rascunho ou um pedido devolvido vai para cotação.';
     const erro = await noBanco(() => mudarStatusPedidoDb(p.id, acao, motivo));
@@ -555,9 +568,53 @@ export const ComprasProvider: React.FC<{ children: React.ReactNode }> = ({ child
       const reabre = p.status === 'aprovado' || pronta;
       mudarLocal(p.id, reabre ? 'em_cotacao' : 'recusado', { motivo: motivo?.trim(), cotacaoReaberta: reabre, ...(reabre ? limpaAprov : {}) }, motivo?.trim());
     }
-    else mudarLocal(p.id, 'cancelado', { motivo: motivo?.trim() }, motivo?.trim());
+    else {
+      const texto = acao === 'recusar' ? `Recusado na aprovação: ${motivo?.trim()}` : motivo?.trim();
+      mudarLocal(p.id, 'cancelado', { motivo: texto }, texto);
+    }
     return null;
   }
+
+  // Achado 22/12 (23): quem pediu edita enquanto ninguém cotou (o banco confere a regra)
+  const editarPedidoSolicitante: ComprasContextType['editarPedidoSolicitante'] = async (dados) => {
+    const p = pedidosTodos.find((x) => x.id === dados.id);
+    if (!p) return { erro: 'Pedido não encontrado.' };
+    if (!eu || p.solicitanteId !== eu) return { erro: 'Só quem pediu edita o pedido por aqui.' };
+    if ((dados.justificativa || '').trim().length < 5) return { erro: 'Explique para que é a compra.' };
+    const invalido = validarPedido({ ...dados, semValores: true });
+    if (invalido) return { erro: invalido };
+    const item: PedidoCompra = { ...p, titulo: dados.titulo.trim(), justificativa: dados.justificativa?.trim(), area: dados.area, necessarioEm: dados.necessarioEm, itens: dados.itens.map((i, n) => ({ ...i, ordem: n + 1 })) };
+    const erro = await noBanco(() => editarPedidoSolicitanteDb(item));
+    if (erro) return { erro };
+    if (demo) setPedidos((prev) => prev.map((x) => (x.id === item.id ? item : x)));
+    else await recarregarCompras();
+    return { item };
+  };
+
+  // Achado 22/12 (20): a cotação concluída entra no histórico (data e quem)
+  const concluirCotacao: ComprasContextType['concluirCotacao'] = async (id) => {
+    const erro = await noBanco(() => registrarCotacaoConcluidaDb(id));
+    if (erro) return erro;
+    if (demo) setPedidos((prev) => prev.map((p) => (p.id === id ? { ...p, eventos: [...p.eventos, { de: p.status, para: p.status, campo: 'cotacao', motivo: 'Cotação concluída e enviada para aprovação', por: eu, em: agoraIso() }] } : p)));
+    else await recarregarCompras();
+    return null;
+  };
+
+  // Achados 21/44: anexar ou corrigir a NF depois da compra (Compras ou admin da T.I.)
+  const corrigirNf: ComprasContextType['corrigirNf'] = async (id, d) => {
+    if (!(isCompras || isAdmin)) return 'Só Compras (ou o administrador da T.I.) anexa ou corrige a NF.';
+    const chave = (d.nfChave || '').replace(/\D/g, '');
+    if (chave && chave.length !== 44) return 'A chave da NF-e tem 44 dígitos.';
+    if (!d.numeroNf?.trim() && !chave && !d.nfArquivo) return 'Informe o número, a chave ou o arquivo da NF.';
+    const erro = await noBanco(() => corrigirNfPedidoDb(id, { numeroNf: d.numeroNf?.trim(), nfChave: chave, nfArquivo: d.nfArquivo }));
+    if (erro) return erro;
+    if (demo)
+      setPedidos((prev) =>
+        prev.map((p) => (p.id === id ? { ...p, numeroNf: d.numeroNf?.trim() || p.numeroNf, nfChave: chave || p.nfChave, nfArquivo: d.nfArquivo || p.nfArquivo } : p))
+      );
+    else await recarregarCompras();
+    return null;
+  };
 
   // Seção 15: aprovação registrada — T.I./Compras registram quem aprovou; o gestor de quem pediu aprova ele mesmo
   const registrarAprovacao: ComprasContextType['registrarAprovacao'] = async (id, aprovadorId, forma, obs, escolhidas) => {
@@ -814,6 +871,9 @@ export const ComprasProvider: React.FC<{ children: React.ReactNode }> = ({ child
         lerDadosDoLink: lerDadosDoLinkDb,
         registrarAprovacao,
         pessoasAprovacao,
+        editarPedidoSolicitante,
+        concluirCotacao,
+        corrigirNf,
       }}
     >
       {children}
