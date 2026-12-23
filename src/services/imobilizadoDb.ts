@@ -101,6 +101,7 @@ export const deImobilizado = (r: Linha): Imobilizado => {
     anexoNome: txt(r.anexo_nome),
     vidaUtilAnos: Number(r.vida_util_anos) || 10,
     loteId: txt(r.lote_id),
+    codigoEtiqueta: txt(r.codigo_etiqueta),
     baixa,
     criadoPor: txt(r.criado_por),
     criadoEm: String(r.criado_em || ''),
@@ -130,7 +131,14 @@ export const linhaImobilizado = (i: Omit<Imobilizado, 'id' | 'criadoEm' | 'criad
   anexo_nome: i.anexoNome || null,
   vida_util_anos: i.vidaUtilAnos || 10,
   lote_id: i.loteId || null,
+  // 23/12: código da etiqueta de gráfica (só vai quando informado; '' = limpar). O banco normaliza.
+  ...(i.codigoEtiqueta !== undefined ? { codigo_etiqueta: i.codigoEtiqueta || null } : {}),
 });
+
+/** 23/12 · Escanear etiqueta: grava (ou limpa, com '') o código da etiqueta de um item */
+export async function gravarCodigoEtiquetaImobilizadoDb(id: string, codigo: string): Promise<Imobilizado> {
+  return alterarImobilizadoDb(id, { codigo_etiqueta: codigo || null });
+}
 
 export async function listarImobilizadoDb(): Promise<Imobilizado[]> {
   if (!supabase) return [];

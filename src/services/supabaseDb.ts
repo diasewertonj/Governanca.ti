@@ -176,6 +176,9 @@ const MENSAGEM_DA_REGRA: Record<string, string> = {
   uq_pedido_cotacao_vencedora: 'O pedido já tem uma cotação vencedora',
   // 09/12: Imobilizado e locais
   uq_imobilizados_tag: 'Essa tag já está em uso em outro item do imobilizado',
+  // 23/12: código da etiqueta de gráfica
+  uq_ativos_codigo_etiqueta: 'Este código de etiqueta já está em outro item desta empresa',
+  uq_imobilizados_codigo_etiqueta: 'Este código de etiqueta já está em outro item desta empresa',
   uq_locais_nome: 'Já existe um local com esse nome nesta unidade',
   imobilizados_chave_acesso_check: 'A chave de acesso da NF-e tem 44 números',
   imobilizados_vida_util_anos_check: 'A vida útil vai de 1 a 100 anos',
@@ -298,6 +301,8 @@ const linhaAtivo = (a: Asset): TablesInsert<'ativos'> => ({
   ...(a.unidadeId !== undefined ? { unidade_id: a.unidadeId || null } : {}),
   // 09/12: local da lista compartilhada (só vai quando informado; '' = sem local da lista)
   ...((a.localId !== undefined ? { local_id: a.localId || null } : {}) as Record<string, unknown>),
+  // 23/12: código da etiqueta de gráfica (só vai quando informado; '' = limpar). O banco normaliza.
+  ...((a.codigoEtiqueta !== undefined ? { codigo_etiqueta: a.codigoEtiqueta || null } : {}) as Record<string, unknown>),
 });
 
 const linhaCustodia = (ativoId: string, c: CustodyHistoryEntry): TablesInsert<'historico_custodia'> => ({
@@ -628,6 +633,8 @@ export async function fetchAssetsFromDb(): Promise<Asset[] | null> {
     unidadeId: a.unidade_id || undefined,
     // 09/12: local da lista compartilhada (coluna nova, fora do database.types gerado)
     localId: (a as unknown as { local_id?: string | null }).local_id || undefined,
+    // 23/12: código da etiqueta de gráfica (coluna nova, fora do database.types gerado)
+    codigoEtiqueta: (a as unknown as { codigo_etiqueta?: string | null }).codigo_etiqueta || undefined,
     dataEntregaAtual: a.data_entrega_atual || undefined,
     sistemaOperacional: a.sistema_operacional || undefined,
     bitlockerKey: bitlockerByAssetId[a.id] || undefined,

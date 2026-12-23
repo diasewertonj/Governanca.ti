@@ -10,6 +10,7 @@ import { Abas } from '../ui/Abas.tsx';
 import { RodapeEtapas } from '../ui/RodapeEtapas.tsx';
 import { CampoMascara, CampoMoeda, CampoSugestoes } from '../ui/Campos.tsx';
 import { ComboLocal } from '../imobilizado/ComboLocal.tsx';
+import { itemComCodigo, normalizarCodigo } from '../../utils/escanear.ts';
 import { useLocais } from '../../hooks/useImobilizado.ts';
 import { confirmarMovimento } from '../ui/dialogo.tsx';
 import { confirmarDescarte } from '../comum/BarraAlteracoes.tsx';
@@ -189,6 +190,9 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
   // 09/12: o local do uso geral vem da lista de locais da empresa (a mesma do Imobilizado)
   const locaisApi = useLocais();
   const [localId, setLocalId] = useState(origem.localId ?? '');
+  // 23/12: código impresso por gráfica (o leitor já preenche ao "Cadastrar novo com este código")
+  const [codigoEtiqueta, setCodigoEtiqueta] = useState(origem.codigoEtiqueta ?? '');
+  const [dupCodigo, setDupCodigo] = useState(false);
   // Uso geral novo: em operação (instalado) ou guardado (reserva)
   const [guardado, setGuardado] = useState(false);
   const mudarUsoGeral = (sim: boolean) => {
@@ -410,7 +414,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
   ];
   const abasComErro: AbaAtivo[] = mostrarFaltas
     ? faltasAtuais.map((f) => f.aba)
-    : dupTag || dupSerie
+    : dupTag || dupSerie || dupCodigo
       ? ['ident']
       : [];
 
@@ -418,7 +422,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
   const valores = JSON.stringify([tag, nome, categoria, marca, modelo, serialNumber, serviceTag, nomeMaquina, imei, mac, espec,
     localizacaoFisica, localId, setorId, custodianteId, usoGeral, unidadeId, guardado, tecnicos, numeroNF, chaveNfe, valorCompra, fornecedorId, fornecedor, dataAquisicao,
     dataGarantia, suporteContato, sistemaOperacional, bitlockerKey, customFields, observacoes,
-    serieNF, dataEmissaoNF, cnpjFornecedor, ipi, conservacao, patrimonioAntigo, propriedade, locadora, fimLocacao]);
+    serieNF, dataEmissaoNF, cnpjFornecedor, ipi, conservacao, patrimonioAntigo, propriedade, locadora, fimLocacao, codigoEtiqueta]);
   const [valoresIniciais] = useState(valores);
   const itensPendentes =
     valores !== valoresIniciais || notaFiscal
@@ -529,8 +533,18 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
       setDupSerie(/série/.test(duplicado));
       return setErroSalvar(duplicado);
     }
+    // 23/12: código da etiqueta único (o banco confere também o imobilizado)
+    const outroCodigo = emLote ? undefined : itemComCodigo(codigoEtiqueta, assets, [], ativo ? { tipo: 'ativo', id: ativo.id } : undefined);
+    if (outroCodigo) {
+      setAba('ident');
+      setDupCodigo(true);
+      return setErroSalvar(`Este código de etiqueta já está em outro equipamento (${outroCodigo.tag}).`);
+    }
     setDupTag(false);
     setDupSerie(false);
+    setDupCodigo(false);
+    // Vazio limpa o código que existia; sem código e sem antes, nem vai ao banco
+    const codigoFinal = emLote ? undefined : normalizarCodigo(codigoEtiqueta) || (ativo?.codigoEtiqueta ? '' : undefined);
     setErroSalvar(null);
     setMostrarFaltas(false);
 
@@ -582,6 +596,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
         customFields: cfFinal,
         observacoes: observacoes.trim() || undefined,
         fornecedorId: fornecedorId || undefined,
+        codigoEtiqueta: codigoFinal,
       });
       setSalvando(false);
       if (falha) return setErroSalvar(`Não foi possível salvar: ${falha}`);
@@ -680,6 +695,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
       setorId,
       custodianteId: custodian?.id,
       ...camposUsoGeral,
+      codigoEtiqueta: codigoFinal,
       status: usoGeral ? statusUsoGeral : isEmUso ? 'em_uso' : 'disponivel',
       dataEntregaAtual: isEmUso ? today : undefined,
       sistemaOperacional: temSo ? sistemaOperacional.trim() || undefined : undefined,
@@ -942,6 +958,13 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
                   <div>
                     <label htmlFor="ativo-serie" className="rotulo"><IconeDado rotulo="Número de série" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Número de série{semSerieObrig ? ' (opcional)' : ' *'}</label>
                     <input id="ativo-serie" type="text" value={serialNumber} aria-invalid={dupSerie || undefined} onChange={(e) => { setSerialNumber(e.target.value); setDupSerie(false); }} placeholder={semSerieObrig ? 'A tag de patrimônio já identifica' : 'Ex.: CN084920M12'} className={`campo font-mono ${dupSerie ? 'campo-invalido' : ''}`} />
+                  </div>
+                )}
+                {!emLote && (
+                  <div>
+                    <label htmlFor="ativo-codigo-etiqueta" className="rotulo"><IconeDado rotulo="Código da etiqueta" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Código da etiqueta</label>
+                    <input id="ativo-codigo-etiqueta" type="text" value={codigoEtiqueta} maxLength={120} autoComplete="off" aria-invalid={dupCodigo || undefined} onChange={(e) => { setCodigoEtiqueta(e.target.value); setDupCodigo(false); }} className={`campo font-mono ${dupCodigo ? 'campo-invalido' : ''}`} />
+                    <p className="ajuda">Código impresso por gráfica, se houver</p>
                   </div>
                 )}
                 {/* 17/12: estado de conservação e patrimônio antigo (vieram da planilha da ONKOS) */}
