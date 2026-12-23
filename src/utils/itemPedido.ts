@@ -14,7 +14,7 @@ import {
   lerEspecificacoes,
 } from './especificacoes.ts';
 import { normalizar } from './processos.ts';
-import { CATEGORIAS_ATIVO, normalizarCategoria, type CategoriaEquipamento } from './categoriasAtivo.ts';
+import { CATEGORIAS_ATIVO, normalizarCategoria, rotuloCategoria, type CategoriaEquipamento } from './categoriasAtivo.ts';
 
 export interface OpcaoTipoItem {
   valor: string;
@@ -179,6 +179,22 @@ export function tipoECategoriaDaDescricao(descricao: string): { tipo: string; ca
   for (const [categoria, lista] of Object.entries(TIPOS_EQUIPAMENTO) as [AssetCategory, string[]][])
     for (const t of lista) if (t !== 'Outro' && d.startsWith(normalizar(t)) && (!melhor || t.length > melhor.tipo.length)) melhor = { tipo: t, categoria };
   return melhor;
+}
+
+/**
+ * 23/12: rótulo do "Tipo" do item na ficha do pedido. Equipamento mostra a categoria escolhida
+ * no campo Tipo ("Mouse" → Periférico), não o genérico "Equipamento". A categoria gravada vale;
+ * se ela é o "hardware" padrão (ou não veio, como para quem não é da equipe), lê do começo da
+ * descrição, que é montada com o tipo escolhido ("Mouse Logitech M90").
+ */
+export function rotuloTipoDoItem(
+  i: Pick<ItemPedido, 'tipo' | 'descricao' | 'categoriaAtivo'>,
+  rotulosTipo: Record<TipoItemPedido, string>
+): string {
+  if (i.tipo !== 'equipamento') return rotulosTipo[i.tipo];
+  const gravada = i.categoriaAtivo && normalizarCategoria(i.categoriaAtivo);
+  const categoria = gravada && gravada !== 'hardware' ? gravada : tipoECategoriaDaDescricao(i.descricao)?.categoria || gravada || 'hardware';
+  return rotuloCategoria(categoria);
 }
 
 /** Garantia de um ativo igual (mesma marca e modelo) já no inventário, em meses */
