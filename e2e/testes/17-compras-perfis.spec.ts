@@ -5,7 +5,7 @@
 // Casos negativos: botões ausentes + recusa no banco para quem não pode, série/patrimônio
 // repetidos, devolução da aprovação seguida de cancelamento encerra o pedido.
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { clienteDe, cotarPedido, entrar, menu, salvarCotacao, type Perfil } from '../apoio/comum';
+import { abrirMenu, clienteDe, cotarPedido, entrar, salvarCotacao, type Perfil } from '../apoio/comum';
 
 const marca = Date.now();
 
@@ -13,7 +13,7 @@ async function sessao(browser: Browser, perfil: Perfil) {
   const ctx = await browser.newContext();
   const page = await ctx.newPage();
   await entrar(page, perfil);
-  await menu(page).getByRole('button', { name: /^Pedidos de compra/ }).click();
+  await abrirMenu(page, /^Pedidos de compra/);
   return { ctx, page };
 }
 
@@ -112,13 +112,13 @@ test('compra: colaboradora pede, suporte cota, gestor aprova, Compras compra e a
     .toMatchObject({ status: 'comprado', nf_chave: chaveOk, valor_final: 9000 });
   // Compras não registra o recebimento de pedido de T.I. (é a T.I. que confere)
   await c.reload();
-  await menu(c).getByRole('button', { name: /^Pedidos de compra/ }).click();
+  await abrirMenu(c, /^Pedidos de compra/);
   const fichaCompras2 = await abrirPedido(c, titulo);
   await expect(fichaCompras2.getByRole('button', { name: 'Registrar recebimento' })).toHaveCount(0);
 
   // 5) Suporte registra o recebimento: 2 unidades, 1 para a colaboradora (custódia) e 1 para o estoque
   await sup.page.reload();
-  await menu(sup.page).getByRole('button', { name: /^Pedidos de compra/ }).click();
+  await abrirMenu(sup.page, /^Pedidos de compra/, 'Compras');
   const fichaRec = await abrirPedido(sup.page, titulo);
   await fichaRec.getByRole('button', { name: 'Registrar recebimento' }).click();
   const rec = sup.page.getByRole('dialog').filter({ has: sup.page.getByRole('heading', { name: 'Registrar recebimento', level: 2 }) });
@@ -183,7 +183,7 @@ test('compra: colaboradora pede, suporte cota, gestor aprova, Compras compra e a
 
   // A colaboradora vê o notebook novo em Meu perfil
   await colab.page.reload();
-  await menu(colab.page).getByRole('button', { name: /^Meu perfil/ }).click();
+  await abrirMenu(colab.page, /^Meu perfil/, 'Minha área');
   await expect(colab.page.getByText(`E2E-PC-${marca}-1`).first()).toBeVisible({ timeout: 15_000 });
   // Achado 2: o colaborador vê o nome do próprio gestor em Meu perfil (antes aparecia "—")
   await expect(colab.page.locator('dt', { hasText: /^Gestor$/ }).locator('xpath=following-sibling::dd[1]')).toHaveText('Gustavo Gestor');
@@ -217,7 +217,7 @@ test('compra: aprovação devolvida e pedido cancelado — encerrado, ninguém a
 
   // Quem pediu decide encerrar: cancela o pedido
   await colab.page.reload();
-  await menu(colab.page).getByRole('button', { name: /^Pedidos de compra/ }).click();
+  await abrirMenu(colab.page, /^Pedidos de compra/, 'Minha área');
   const fichaColab = await abrirPedido(colab.page, titulo);
   await fichaColab.getByRole('button', { name: 'Cancelar pedido' }).click();
   await colab.page.getByLabel('Motivo').fill('Não precisa mais, seguimos com o equipamento atual');
@@ -282,7 +282,7 @@ test('compra: pedido devolvido para ajuste não pode ser aprovado antes da nova 
   await expect.poll(async () => (await banco.from('pedidos_compra').select('cotacao_reaberta').eq('id', pedidoId).single()).data?.cotacao_reaberta).toBe(false);
   await sup2.ctx.close();
   await gestor.page.reload();
-  await menu(gestor.page).getByRole('button', { name: /^Pedidos de compra/ }).click();
+  await abrirMenu(gestor.page, /^Pedidos de compra/, 'Minha área');
   const ficha2 = await abrirPedido(gestor.page, titulo);
   await ficha2.getByRole('button', { name: 'Aprovar', exact: true }).click();
   await gestor.page.getByRole('alertdialog').getByRole('button', { name: 'Aprovar', exact: true }).click();

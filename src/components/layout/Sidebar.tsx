@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../../context/AppContext.tsx';
 import { isoLocal } from '../../utils/formatters.ts';
+import { CHAVE_MENU_ABERTOS } from '../../services/supabase.ts';
 import {
   Activity,
   ArrowLeftRight,
@@ -41,6 +42,7 @@ import { useCompras } from '../../context/ComprasContext.tsx';
 import { useAgendaInicio } from '../dashboard/agendaInicio.ts';
 import { esperaPorMim } from '../../utils/compras.ts';
 import { useQtdAlertasConta } from '../../hooks/useMonitoramento.ts';
+import { useTemMaterial } from '../../hooks/useTemMaterial.ts';
 import { ROTULO_ESCOPO_MONITOR } from '../../utils/monitoramento.ts';
 import { contarChamadosDeSuporteEmAberto } from '../../utils/atendimento.ts';
 
@@ -91,6 +93,9 @@ interface SidebarProps {
  */
 export const Sidebar: React.FC<SidebarProps> = ({ currentView, onNavigate, recolhido = false, onAlternarRecolhido, aberto, onFechar }) => {
   const { currentRole, tickets, currentUser, lembretes, terms, processoItens, souAdminDaConta, souPlataforma } = useApp();
+  // Enquanto consulta, o grupo Conhecimento (fora da T.I.) não aparece: só surge se houver material
+  const temMaterialConsulta = useTemMaterial();
+  const temMaterial = temMaterialConsulta === null ? false : temMaterialConsulta;
   const { podePedirCompra, ehGestor, pedidos } = useCompras();
   // Seção 13: pedidos que esperam uma ação desta pessoa (cotar, aprovar, comprar, receber)
   const pedidosParaMim = useMemo(() => pedidos.filter((p) => esperaPorMim(p, currentRole, currentUser?.id)), [pedidos, currentRole, currentUser?.id]);
@@ -149,19 +154,21 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentView, onNavigate, recol
     processos: (n) => plural(n, 'admissão ou desligamento em andamento', 'admissões e desligamentos em andamento'),
   };
 
-  // Grupos recolhidos ficam guardados neste navegador (só conveniência)
-  const [recolhidos, setRecolhidos] = useState<string[]>(() => {
+  // 22/12: no login os grupos começam FECHADOS (só o da tela atual fica aberto).
+  // Os que a pessoa abre ficam lembrados só durante a sessão (sessionStorage),
+  // e a lista é apagada ao sair (signOutSupabase).
+  const [abertos, setAbertos] = useState<string[]>(() => {
     try {
-      return JSON.parse(localStorage.getItem("nexus_menu_recolhidos") || "[]");
+      return JSON.parse(sessionStorage.getItem(CHAVE_MENU_ABERTOS) || "[]");
     } catch {
       return [];
     }
   });
   const alternarGrupo = (titulo: string) =>
-    setRecolhidos((prev) => {
+    setAbertos((prev) => {
       const novo = prev.includes(titulo) ? prev.filter((x) => x !== titulo) : [...prev, titulo];
       try {
-        localStorage.setItem("nexus_menu_recolhidos", JSON.stringify(novo));
+        sessionStorage.setItem(CHAVE_MENU_ABERTOS, JSON.stringify(novo));
       } catch {
         /* sem armazenamento: só não lembra */
       }
@@ -203,10 +210,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentView, onNavigate, recol
 
         <div className={`flex-1 ${estreito ? 'px-2 py-3' : 'p-3'}`}>
           <nav className={estreito ? 'space-y-2' : 'space-y-2.5'}>
-            {menuDoPapel(currentRole, { pedeCompra: podePedirCompra, gestor: ehGestor, adminConta: souAdminDaConta, plataforma: souPlataforma }).map((grupo, gi) => {
+            {menuDoPapel(currentRole, { pedeCompra: podePedirCompra, gestor: ehGestor, adminConta: souAdminDaConta, plataforma: souPlataforma, temMaterial: temMaterial ?? undefined }).map((grupo, gi) => {
               // Grupos recolhíveis: o do item atual fica sempre aberto (sem soma de contadores no grupo fechado)
               const temAtual = grupo.itens.some((it) => it.vista === itemDoMenu(currentView));
-              const fechado = !estreito && !!grupo.titulo && !temAtual && recolhidos.includes(grupo.titulo);
+              const fechado = !estreito && !!grupo.titulo && !temAtual && !abertos.includes(grupo.titulo);
               return (
               <div key={grupo.titulo || gi} className={estreito && gi > 0 ? 'space-y-0.5 border-t border-slate-100 pt-2' : 'space-y-0.5'}>
                 {grupo.titulo && !estreito && (

@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useLayoutEffect, useState } from 'react';
+import { aplicarTemaDoLogin } from '../../utils/tema.ts';
 import { useApp } from '../../context/AppContext.tsx';
 import { CampoSenha } from '../ui/CampoSenha.tsx';
 import { KeyRound, Loader2 } from 'lucide-react';
@@ -10,6 +11,15 @@ export const DefinirSenhaView: React.FC = () => {
   const [confirmacao, setConfirmacao] = useState('');
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
+  const [saindo, setSaindo] = useState(false);
+  // 22/12: mesma regra do login: segue o tema do site
+  useLayoutEffect(() => aplicarTemaDoLogin(), []);
+  // 22/12: antes encerrava a sessão mas a tela continuava aqui; agora volta ao login (landing)
+  const cancelar = async () => {
+    setSaindo(true);
+    await logout();
+    window.location.replace('/#entrar');
+  };
 
   const regras = [
     { ok: senha.length >= 10, texto: 'Pelo menos 10 caracteres' },
@@ -89,7 +99,7 @@ export const DefinirSenhaView: React.FC = () => {
           >
             {salvando ? <Loader2 className="animate-spin" /> : 'Salvar senha e entrar'}
           </button>
-          <button type="button" onClick={logout} className="btn btn-secundario w-full">
+          <button type="button" onClick={() => void cancelar()} disabled={saindo} className="btn btn-secundario w-full">
             Cancelar e voltar ao login
           </button>
         </form>

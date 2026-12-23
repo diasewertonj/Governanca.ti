@@ -175,8 +175,14 @@ export const CollaboratorsView: React.FC<{ abaInicial?: string }> = ({ abaInicia
 
                     <td data-label="Equipamentos em uso" className="hidden xl:table-cell">
                       <div className="flex items-center gap-2">
-                        <Laptop className="ico-sm text-blue-600" />
-                        <span className="font-semibold text-slate-900">{custodyCount} item(ns)</span>
+                        {custodyCount > 0 ? (
+                          <>
+                            <Laptop className="ico-sm text-slate-400" aria-hidden="true" />
+                            <span className="font-semibold text-slate-900">{plural(custodyCount, 'item', 'itens')}</span>
+                          </>
+                        ) : (
+                          <span className="text-slate-500">Nenhum</span>
+                        )}
                         {licCount > 0 && <span className="selo selo-neutro">+{plural(licCount, 'licença')}</span>}
                       </div>
                     </td>

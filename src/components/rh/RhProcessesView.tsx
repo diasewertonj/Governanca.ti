@@ -373,7 +373,7 @@ export const RhProcessesView: React.FC = () => {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label htmlFor="rh-campo-1" className="rotulo">
-                  Quem sai
+                  Quem sai<span aria-hidden="true"> *</span>
                 </label>
                 <select id="rh-campo-1"
                   value={selectedColabId}
@@ -772,7 +772,7 @@ export const RhProcessesView: React.FC = () => {
 
               <div>
                 <label htmlFor="rh-campo-8" className="rotulo">
-                  Cargo / função
+                  Cargo / função<span aria-hidden="true"> *</span>
                 </label>
                 <input id="rh-campo-8"
                   type="text"

@@ -1,12 +1,12 @@
 // Pedido de compra completo: pedido, aprovação, cotação, compra, recebimento com conferência.
 import { expect, test, type Browser } from '@playwright/test';
-import { clienteDe, cotarPedido, entrar, menu, semRealtime, type Perfil } from '../apoio/comum';
+import { abrirMenu, clienteDe, cotarPedido, entrar, semRealtime, type Perfil } from '../apoio/comum';
 
 async function sessao(browser: Browser, perfil: Perfil) {
   const ctx = await browser.newContext();
   const page = await ctx.newPage();
   await entrar(page, perfil);
-  await menu(page).getByRole('button', { name: /^Pedidos de compra/ }).click();
+  await abrirMenu(page, /^Pedidos de compra/);
   return { ctx, page };
 }
 
@@ -47,7 +47,7 @@ test('pedido de compra completo até o recebimento', async ({ browser }) => {
   await c.getByRole('alertdialog').getByRole('button', { name: 'Registrar compra', exact: true }).click();
   await expect(c.getByText(/^Comprado · /).first()).toBeVisible({ timeout: 10_000 });
   await ti.page.reload();
-  await menu(ti.page).getByRole('button', { name: /^Pedidos de compra/ }).click();
+  await abrirMenu(ti.page, /^Pedidos de compra/, 'Compras');
   await ti.page.getByText(titulo).filter({ visible: true }).first().click();
   await expect(ti.page.getByText(/^Comprado · /).first()).toBeVisible({ timeout: 15_000 });
   // Conversa do pedido ao vivo entre dois navegadores (T.I. escreve, Compras vê sem recarregar)

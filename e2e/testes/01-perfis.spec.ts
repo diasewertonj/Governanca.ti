@@ -1,6 +1,6 @@
 // Por perfil: o menu certo, o que vê e a recusa do que não pode (na tela e no banco).
 import { expect, test } from '@playwright/test';
-import { clienteDe, entrar, menu, type Perfil } from '../apoio/comum';
+import { abrirMenu, clienteDe, entrar, expandirMenu, menu, mostrarItem, type Perfil } from '../apoio/comum';
 
 // (a Olga, "desligada", é colaboradora comum usada só no desligamento completo — spec 16)
 const MENUS: Record<Exclude<Perfil, 'plataforma' | 'desligada'>, { tem: string[]; naoTem: string[] }> = {
@@ -34,10 +34,60 @@ test.describe('Menu de cada perfil', () => {
       await entrar(page, perfil);
       const m = menu(page);
       await expect(m).toBeVisible();
-      for (const item of esperado.tem) await expect(m.getByRole('button', { name: item, exact: true }), `${perfil} deve ver "${item}"`).toBeVisible();
+      for (const item of esperado.tem) await expect(await mostrarItem(page, item), `${perfil} deve ver "${item}"`).toBeVisible();
+      // Todos os grupos abertos: o que não aparece não está só escondido
+      await expandirMenu(page);
       for (const item of esperado.naoTem) await expect(m.getByRole('button', { name: item, exact: true }), `${perfil} não deve ver "${item}"`).toHaveCount(0);
     });
   }
+
+  test('grupos: fechados no login, lembrados na sessão e fechados de novo depois de sair', async ({ page }) => {
+    await entrar(page, 'admin');
+    const titulo = (nome: string) => menu(page).getByRole('button', { name: nome, exact: true });
+    // O Início não tem grupo: nenhum título aberto
+    await expect(titulo('Atendimento')).toHaveAttribute('aria-expanded', 'false');
+    await expect(menu(page).locator('nav button[aria-expanded="true"]')).toHaveCount(0);
+    await expect(titulo('Chamados')).toHaveCount(0);
+
+    await titulo('Pessoas').click();
+    await expect(titulo('Pessoas')).toHaveAttribute('aria-expanded', 'true');
+    await page.reload();
+    await expect(titulo('Pessoas')).toHaveAttribute('aria-expanded', 'true');
+    await expect(titulo('Atendimento')).toHaveAttribute('aria-expanded', 'false');
+
+    await page.getByRole('button', { name: 'Abrir menu da conta' }).click();
+    await page.getByRole('menuitem', { name: 'Sair' }).click();
+    await expect(menu(page)).toHaveCount(0);
+    await entrar(page, 'admin');
+    await expect(titulo('Pessoas')).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  test('grupos: no login só o da tela atual vem aberto; Conhecimento só com material e por último (22/12)', async ({ page }) => {
+    const conhecimento = menu(page).getByRole('button', { name: 'Conhecimento', exact: true });
+    const colab = await clienteDe('colaborador');
+    const { data: visiveis } = await colab.from('materiais_apoio').select('id').is('arquivado_em', null).limit(1);
+    await entrar(page, 'colaborador');
+    await expect(menu(page).getByRole('button', { name: 'Minha área', exact: true })).toHaveAttribute('aria-expanded', 'true');
+    // Sem material que o colaborador veja, o grupo nem aparece
+    if ((visiveis ?? []).length === 0) await expect(conhecimento).toHaveCount(0);
+
+    // A T.I. publica um material para a empresa: o grupo surge, fechado e como o último do menu
+    const sup = await clienteDe('suporte');
+    const { data: eu } = await sup.auth.getUser();
+    const id = `mat-e2e-menu-${Date.now()}`;
+    const { error } = await sup.from('materiais_apoio').insert({
+      id, empresa_id: 'emp-0001', titulo: 'Material do menu (E2E)', categoria: 'Procedimentos', autor_id: eu.user!.id, publicado: true, audiencia: 'empresa',
+      conteudo: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Passo único (E2E)' }] }] },
+    } as never);
+    expect(error, 'suporte publica o material').toBeNull();
+    try {
+      await page.reload();
+      await expect(conhecimento).toHaveAttribute('aria-expanded', 'false', { timeout: 15_000 });
+      await expect(menu(page).locator('nav button[aria-expanded]').last()).toHaveAccessibleName('Conhecimento');
+    } finally {
+      await sup.rpc('excluir_material', { p_material: id } as never);
+    }
+  });
 
   test('dono da plataforma: só o painel da plataforma, sem dados dos clientes', async ({ page }) => {
     await entrar(page, 'plataforma');
@@ -52,7 +102,7 @@ test.describe('Menu de cada perfil', () => {
 test.describe('Recusa no banco (a tela não é a única barreira)', () => {
   test('colaborador vê só o próprio equipamento e não se promove', async ({ page }) => {
     await entrar(page, 'colaborador');
-    await menu(page).getByRole('button', { name: 'Meu perfil', exact: true }).click();
+    await abrirMenu(page, 'Meu perfil', 'Minha área');
     await expect(page.getByText('E2E-NB-003').first()).toBeVisible();
     await expect(page.getByText('E2E-NB-001')).toHaveCount(0);
     const banco = await clienteDe('colaborador');

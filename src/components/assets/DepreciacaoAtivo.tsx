@@ -37,7 +37,16 @@ export const DepreciacaoAtivo: React.FC<{ asset: Asset; podeEditar: boolean }> =
       <dl className="grid grid-cols-2 gap-3">
         <Dado rotulo="Tempo de troca do tipo">{anos ? `${anos} ${anos === 1 ? 'ano' : 'anos'}` : 'Este tipo não tem troca prevista'}</Dado>
         <Dado rotulo="Troca prevista em">
-          {troca ? mesAno(troca) : anos ? 'Informe a data de compra (Editar) para calcular a troca' : 'Sem troca prevista'}
+          {/* 22/12: equipamento baixado não tem "Editar": o texto não manda para um botão que não existe */}
+          {troca
+            ? mesAno(troca)
+            : asset.status === 'descartado'
+              ? 'Sem troca (equipamento baixado)'
+              : anos
+                ? podeEditar
+                  ? 'Informe a data de compra (botão Editar, no topo da ficha) para calcular a troca'
+                  : 'Sem data de compra: a troca não é calculada'
+                : 'Sem troca prevista'}
         </Dado>
         <Dado rotulo="Valor atual (depreciado)">{valorAtual === null ? '—' : formatCurrency(valorAtual)}</Dado>
         <Dado rotulo="Depreciação acumulada">{dep.semDados ? '—' : formatCurrency(dep.acumulada)}</Dado>

@@ -7,7 +7,7 @@
 import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
-import { ambiente, clienteDe, entrar, menu, usuarios, type Perfil } from '../apoio/comum';
+import { abrirMenu, ambiente, clienteDe, entrar, usuarios, type Perfil } from '../apoio/comum';
 
 const marca = Date.now();
 const container = (ambiente as unknown as { container: string }).container;
@@ -29,12 +29,12 @@ async function abrirChamado(page: Page, perfil: Perfil, codigo: string, titulo: 
   await page.reload();
   const ti = perfil === 'suporte' || perfil === 'admin';
   if (ti) {
-    await menu(page).getByRole('button', { name: /^Chamados\b/ }).click();
+    await abrirMenu(page, /^Chamados\b/, 'Atendimento');
     // Encerrado fica na fila "Encerrados"
     const encerrado = ['resolvido', 'cancelado'].includes((await (await admin()).from('chamados').select('status').eq('codigo', codigo).single()).data?.status ?? '');
     if (encerrado) await page.getByRole('tab', { name: /^Encerrados/ }).click();
   }
-  else await menu(page).getByRole('button', { name: /^Meus chamados/ }).click();
+  else await abrirMenu(page, /^Meus chamados/, 'Minha área');
   await page.getByRole('button', { name: `Abrir o chamado ${codigo}` }).first().click();
   const ficha = page.getByRole('dialog', { name: titulo });
   await expect(ficha).toBeVisible();
@@ -113,7 +113,7 @@ test.describe.serial('chamado: colaboradora abre, suporte atende, conversa, solu
     await expect(ficha.getByRole('button', { name: /Registrar solução/ })).toHaveCount(0);
     // Aparece em Meus chamados
     await ficha.getByRole('button', { name: 'Fechar chamado' }).click();
-    await menu(p).getByRole('button', { name: /^Meus chamados/ }).click();
+    await abrirMenu(p, /^Meus chamados/, 'Minha área');
     await expect(p.getByRole('button', { name: `Abrir o chamado ${codigo}` })).toBeVisible();
     await colab.ctx.close();
 
@@ -125,7 +125,7 @@ test.describe.serial('chamado: colaboradora abre, suporte atende, conversa, solu
     }
     // ...e o gestor também não vê na tela (Meus chamados mostra só os dele)
     const gestor = await sessao(browser, 'gestor');
-    await menu(gestor.page).getByRole('button', { name: /^Meus chamados/ }).click();
+    await abrirMenu(gestor.page, /^Meus chamados/, 'Minha área');
     await expect(gestor.page.getByRole('heading', { name: 'Meus chamados' })).toBeVisible();
     await expect(gestor.page.getByText(titulo)).toHaveCount(0);
     await gestor.ctx.close();
@@ -135,7 +135,7 @@ test.describe.serial('chamado: colaboradora abre, suporte atende, conversa, solu
     test.setTimeout(150_000);
     const sup = await sessao(browser, 'suporte');
     const p = sup.page;
-    await menu(p).getByRole('button', { name: /^Chamados\b/ }).click();
+    await abrirMenu(p, /^Chamados\b/, 'Atendimento');
     const linha = p.getByRole('row').filter({ hasText: codigo });
     await expect(linha).toBeVisible();
     await expect(linha.getByText(/Vence em/), 'prazo (SLA) na fila').toBeVisible();
@@ -327,7 +327,7 @@ test('prazo: chamado aberto há 10 dias aparece atrasado para a T.I.; quem abriu
         values ('${id}', '${codigo}', '${titulo}', 'Ninguém atendeu ainda.', 'suporte', 'Periféricos / Telas / Cabos', 'alta', 'aberto', 'e2e-colab', 'Clara Colaboradora', 'colaborador@demo.e2e.test', 'Vendedora', 'Comercial', 'emp-0001', now() - interval '10 days', now() - interval '10 days')`);
 
   const sup = await sessao(browser, 'suporte');
-  await menu(sup.page).getByRole('button', { name: /^Chamados\b/ }).click();
+  await abrirMenu(sup.page, /^Chamados\b/, 'Atendimento');
   await sup.page.getByLabel('Filtrar por prioridade').selectOption('alta');
   const linha = sup.page.getByRole('row').filter({ hasText: codigo });
   await expect(linha.getByText(/^Atrasado/), 'selo de atraso na fila').toBeVisible();
@@ -363,7 +363,7 @@ test('monitoramento: alerta crítico vira chamado com o equipamento; colaborador
   expect((await colab.from('monitor_alertas').select('id').eq('id', alerta)).data ?? []).toHaveLength(0);
 
   const sup = await sessao(browser, 'suporte');
-  await menu(sup.page).getByRole('button', { name: /^Chamados\b/ }).click();
+  await abrirMenu(sup.page, /^Chamados\b/, 'Atendimento');
   await sup.page.getByRole('tab', { name: /^Alertas/ }).click();
   const linha = sup.page.getByRole('listitem').filter({ hasText: tituloAlerta });
   await linha.getByRole('button', { name: /Virar chamado/ }).click();
@@ -418,12 +418,12 @@ test('relatório de chamados e outra empresa: só a T.I. tira o relatório; a Fi
 
   // Na tela: o relatório do admin abre e não cita a Filial Norte; a fila também não
   const adm = await sessao(browser, 'admin');
-  await menu(adm.page).getByRole('button', { name: 'Relatórios', exact: true }).click();
+  await abrirMenu(adm.page, 'Relatórios', 'Custos da T.I.');
   await adm.page.getByRole('button', { name: /Abrir relatório de chamados/ }).click();
   await expect(adm.page.getByRole('heading', { name: 'Relatório de chamados' })).toBeVisible();
   await expect(adm.page.getByRole('main').getByText('Total', { exact: true }).first()).toBeVisible({ timeout: 20_000 });
   await expect(adm.page.getByText('Filial Norte')).toHaveCount(0);
-  await menu(adm.page).getByRole('button', { name: /^Chamados\b/ }).click();
+  await abrirMenu(adm.page, /^Chamados\b/, 'Atendimento');
   await adm.page.getByPlaceholder(/Buscar chamado, código ou solicitante/).fill(tituloNorte);
   await expect(adm.page.getByText('Nenhum chamado com os filtros selecionados.')).toBeVisible();
   await adm.ctx.close();

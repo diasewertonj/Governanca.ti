@@ -191,8 +191,22 @@ const ROTULO_VINCULO_EVENTO: Record<string, string> = {
   linha: 'Linha telefônica',
 };
 
+/**
+ * 22/12: para cada evento de status que SAI de "aguardando", o motivo com que entrou
+ * (o evento de saída não grava o motivo; vem do evento de entrada anterior).
+ */
+export function motivosAnteriores(eventos: Pick<EventoChamado, 'id' | 'tipo' | 'para' | 'detalhe' | 'criadoEm'>[]): Record<string, string | undefined> {
+  const out: Record<string, string | undefined> = {};
+  let motivo: string | undefined;
+  for (const e of [...eventos].filter((x) => x.tipo === 'status').sort((a, b) => a.criadoEm.localeCompare(b.criadoEm))) {
+    out[e.id] = motivo;
+    motivo = e.para === 'aguardando_terceiro' ? e.detalhe || undefined : undefined;
+  }
+  return out;
+}
+
 /** Frase do histórico ("Status: Aberto → Em andamento") */
-export function descreverEvento(e: Pick<EventoChamado, 'tipo' | 'de' | 'para' | 'detalhe'>): string {
+export function descreverEvento(e: Pick<EventoChamado, 'tipo' | 'de' | 'para' | 'detalhe'>, motivoAnterior?: string): string {
   const seta = (de?: string, para?: string) => `${de || 'nenhum'} → ${para || 'nenhum'}`;
   switch (e.tipo) {
     case 'aberto':
@@ -202,7 +216,8 @@ export function descreverEvento(e: Pick<EventoChamado, 'tipo' | 'de' | 'para' | 
         s === 'aguardando_terceiro'
           ? `Aguardando${motivo ? ` ${ROTULO_AGUARDANDO[motivo as AguardandoMotivo] || motivo}` : ''}`
           : s && rotuloStatus(s);
-      return `Status: ${seta(rotulo(e.de), rotulo(e.para, e.detalhe))}`;
+      // 22/12: o lado "de" também diz por quem esperava ("Aguardando solicitante → Em atendimento")
+      return `Status: ${seta(rotulo(e.de, motivoAnterior), rotulo(e.para, e.detalhe))}`;
     }
     case 'tecnico':
       return `Técnico: ${seta(e.de, e.para)}`;

@@ -1,11 +1,11 @@
 // Admissão pedida pelo RH e entrega de equipamento pela ficha da pessoa.
 import { expect, test } from '@playwright/test';
-import { clienteDe, entrar, escolherData, menu } from '../apoio/comum';
+import { abrirMenu, clienteDe, entrar, escolherData } from '../apoio/comum';
 
 test('admissão: o RH pede (setor escolhido de propósito) e a T.I. recebe o processo', async ({ page, browser }) => {
   const nome = `Bruna Admissao ${Date.now()}`;
   await entrar(page, 'rh');
-  await menu(page).getByRole('button', { name: 'Admissões e desligamentos', exact: true }).click();
+  await abrirMenu(page, 'Admissões e desligamentos', 'Pessoas');
   await page.getByRole('button', { name: 'Nova admissão' }).click();
   await page.getByLabel('Nome completo').fill(nome);
   await page.getByLabel(/E-mail corporativo/).fill(`bruna${Date.now()}@demo.e2e.test`);
@@ -19,7 +19,7 @@ test('admissão: o RH pede (setor escolhido de propósito) e a T.I. recebe o pro
   const sup = await browser.newContext();
   const ti = await sup.newPage();
   await entrar(ti, 'suporte');
-  await menu(ti).getByRole('button', { name: /^Admissões e desligamentos/ }).click();
+  await abrirMenu(ti, /^Admissões e desligamentos/, 'Pessoas');
   await expect(ti.getByText(nome).first()).toBeVisible({ timeout: 20_000 });
   const banco = await clienteDe('suporte');
   const { data } = await banco.from('chamados').select('onboarding').eq('tipo', 'onboarding').ilike('titulo', `%${nome}%`);
@@ -29,7 +29,7 @@ test('admissão: o RH pede (setor escolhido de propósito) e a T.I. recebe o pro
 
 test('entrega de equipamento pela ficha da pessoa: registra uma vez e fecha a confirmação', async ({ page }) => {
   await entrar(page, 'suporte');
-  await menu(page).getByRole('button', { name: 'Colaboradores', exact: true }).click();
+  await abrirMenu(page, 'Colaboradores', 'Pessoas');
   await page.getByText('Gustavo Gestor').filter({ visible: true }).first().click();
   await page.getByRole('button', { name: 'Entregar equipamento' }).click();
   await page.locator('#atalho-item').selectOption({ label: 'E2E-NB-002 · Notebook Dell Latitude 5440' });

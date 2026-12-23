@@ -1,7 +1,7 @@
 // Correções dos achados da segunda rodada (seção 41, achados 9 a 16): cada item tem a sua prova aqui.
 // (Achados 4, 9, 10 e 15 também estão nos testes 02, 09, 11 e 04, que passaram a exigir o comportamento novo.)
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { clienteDe, cotarPedido, entrar, menu, semRealtime, usuarios, type Perfil } from '../apoio/comum';
+import { abrirMenu, clienteDe, cotarPedido, entrar, semRealtime, usuarios, type Perfil } from '../apoio/comum';
 
 async function sessao(browser: Browser, perfil: Perfil, viewport?: { width: number; height: number }) {
   const ctx = await browser.newContext(viewport ? { viewport, hasTouch: true } : {});
@@ -20,12 +20,12 @@ const dia = (soma: number) => {
 test('janelas: o foco entra no primeiro campo, o Tab não sai, Esc fecha e o foco volta ao botão', async ({ page }) => {
   await entrar(page, 'admin');
   const casos = [
-    { item: /^Colaboradores/, botao: /Novo colaborador/ },
-    { item: /^Equipamentos/, botao: /Novo equipamento/ },
-    { item: /^Pedidos de compra/, botao: /Novo pedido|Pedir compra/ },
+    { item: /^Colaboradores/, botao: /Novo colaborador/, grupo: 'Pessoas' },
+    { item: /^Equipamentos/, botao: /Novo equipamento/, grupo: 'Inventário' },
+    { item: /^Pedidos de compra/, botao: /Novo pedido|Pedir compra/, grupo: 'Compras' },
   ];
   for (const c of casos) {
-    await menu(page).getByRole('button', { name: c.item }).first().click();
+    await abrirMenu(page, c.item, c.grupo);
     const abre = page.getByRole('button', { name: c.botao }).first();
     await abre.click();
     const janela = page.getByRole('dialog').last();
@@ -44,13 +44,13 @@ test('janelas: o foco entra no primeiro campo, o Tab não sai, Esc fecha e o foc
 
 test('desligamento: a própria pessoa não recebe e-mails nem Drive e o botão diz o que falta', async ({ browser }) => {
   const { ctx, page } = await sessao(browser, 'rh');
-  await menu(page).getByRole('button', { name: /^Admissões e desligamentos/ }).click();
+  await abrirMenu(page, /^Admissões e desligamentos/, 'Pessoas');
   await page.getByRole('button', { name: 'Novo desligamento' }).click();
   const enviar = page.getByRole('button', { name: 'Enviar pedido de desligamento' });
   await expect(enviar).toBeDisabled();
   await expect(page.getByText(/Falta: escolher quem sai/)).toBeVisible();
 
-  const quemSai = page.getByLabel(/^Quem sai$/);
+  const quemSai = page.getByLabel(/^Quem sai( \*)?$/);
   const opcoes = await quemSai.locator('option').allInnerTexts();
   const alvo = opcoes.find((t, i) => i > 0 && !/em andamento/.test(t))!;
   await quemSai.selectOption({ label: alvo });
@@ -71,7 +71,7 @@ test('pedido de compra: ficha aberta atualiza sozinha, Compras vê quem aprovou,
   test.setTimeout(240_000);
   const titulo = `Monitor para conferência ${Date.now()}`;
   const colab = await sessao(browser, 'colaborador');
-  await menu(colab.page).getByRole('button', { name: /^Pedidos de compra/ }).click();
+  await abrirMenu(colab.page, /^Pedidos de compra/, 'Minha área');
   await colab.page.getByRole('button', { name: 'Novo pedido de compra' }).click();
   const form = colab.page.getByRole('dialog', { name: 'Novo pedido de compra' });
   await form.getByLabel('O que precisa ser comprado').fill(titulo);
@@ -84,7 +84,7 @@ test('pedido de compra: ficha aberta atualiza sozinha, Compras vê quem aprovou,
 
   // A T.I. abre a ficha do pedido (em cotação) e registra a aprovação pela tela: o aviso de orçamento diz se bloqueia
   const ti = await sessao(browser, 'admin');
-  await menu(ti.page).getByRole('button', { name: /^Pedidos de compra/ }).click();
+  await abrirMenu(ti.page, /^Pedidos de compra/, 'Compras');
   await ti.page.getByText(titulo).filter({ visible: true }).first().click();
   await cotarPedido(ti.page, '1200');
   await ti.page.getByRole('button', { name: 'Registrar aprovação' }).first().click();
@@ -110,14 +110,14 @@ test('pedido de compra: ficha aberta atualiza sozinha, Compras vê quem aprovou,
   if (semRealtime) {
     // Sem o Realtime local: reabre a ficha (no CI a ficha muda sozinha)
     await ti.page.reload();
-    await menu(ti.page).getByRole('button', { name: /^Pedidos de compra/ }).click();
+    await abrirMenu(ti.page, /^Pedidos de compra/, 'Compras');
     await ti.page.getByText(titulo).filter({ visible: true }).first().click();
   }
   await expect(ti.page.getByText(/^Comprado · /).first()).toBeVisible({ timeout: 20_000 });
 
   // Achado 10: Compras (que não lê o cadastro de pessoas) vê o nome de quem aprovou
   const cp = await sessao(browser, 'compras');
-  await menu(cp.page).getByRole('button', { name: /^Pedidos de compra/ }).click();
+  await abrirMenu(cp.page, /^Pedidos de compra/);
   await cp.page.getByText(titulo).filter({ visible: true }).first().click();
   const ficha = cp.page.getByRole('dialog').last();
   // Cartão "Aprovado por" no topo da ficha (rótulo + nome logo abaixo)
@@ -145,13 +145,7 @@ test.describe('celular (375px): abas e busca', () => {
 
   async function abrir(page: Page, nome: RegExp) {
     await page.getByRole('button', { name: 'Abrir menu', exact: true }).click({ timeout: 4000 }).catch(() => undefined);
-    const lateral = menu(page);
-    const botao = lateral.getByRole('button', { name: nome }).first();
-    if (!(await botao.isVisible().catch(() => false))) {
-      const grupos = lateral.locator('button[aria-expanded=false]');
-      for (let i = (await grupos.count()) - 1; i >= 0; i--) await grupos.nth(i).click({ timeout: 3000 }).catch(() => undefined);
-    }
-    await botao.click();
+    await abrirMenu(page, nome);
     await page.waitForTimeout(800);
   }
 

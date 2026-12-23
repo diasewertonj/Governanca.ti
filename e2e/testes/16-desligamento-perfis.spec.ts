@@ -5,7 +5,7 @@
 // → liberar licença por último → devolução do notebook → recibo (trava até as duas
 // assinaturas) → Olga assina antes de perder o login → administrador conclui.
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { clienteDe, entrar, escolherData, menu, semRealtime, usuarios, type Perfil } from '../apoio/comum';
+import { abrirMenu, clienteDe, entrar, escolherData, menu, semRealtime, usuarios, type Perfil } from '../apoio/comum';
 import { abrirProcessoDe, assinarComoTI, escolherOpcao, passo, pedirDesligamento } from '../apoio/processo';
 
 async function logar(browser: Browser, perfil: Perfil) {
@@ -163,7 +163,7 @@ test('desligamento: RH pede, T.I. segue a ordem segura com agendamento, Olga ass
   const ctxOlga = await browser.newContext();
   const pOlga = await ctxOlga.newPage();
   await entrar(pOlga, 'desligada');
-  await menu(pOlga).getByRole('button', { name: /^Meu perfil/ }).click();
+  await abrirMenu(pOlga, /^Meu perfil/, 'Minha área');
   await expect(pOlga.getByText(/Você tem \d+ termos? para ler e assinar/)).toBeVisible();
   await pOlga.getByRole('button', { name: 'Ler e assinar' }).click();
   await pOlga.getByRole('button', { name: 'Li e concordo' }).click();

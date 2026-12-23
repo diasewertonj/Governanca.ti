@@ -225,6 +225,12 @@ export function quemAprovaPedido(p: Pick<PedidoCompra, 'gestorId' | 'gestorNome'
   return `Compras, outro admin da T.I.${p.gestorId ? ` ou gestor${p.gestorNome ? ` ${p.gestorNome}` : ' de quem pediu'}` : ''}`;
 }
 
+/** 22/12: "aprovação de você" → "sua aprovação" (quando quem lê é o gestor que aprova) */
+export function textoAprovacao(p: Pick<PedidoCompra, 'gestorId' | 'gestorNome'>, eu?: string): string {
+  if (p.gestorId && eu && p.gestorId === eu) return 'sua aprovação, como gestor de quem pediu (Compras ou outro admin da T.I. também podem aprovar)';
+  return `aprovação de ${quemAprovaPedido(p, eu)}`;
+}
+
 /** Etapas da ficha: a cotação pronta tem a etapa própria "Aguardando aprovação" (o status continua em_cotacao) */
 export type EtapaPedido = 'rascunho' | 'em_cotacao' | 'aguardando_aprovacao' | 'aprovado' | 'comprado' | 'recebido';
 export const ETAPAS_PEDIDO: EtapaPedido[] = ['rascunho', 'em_cotacao', 'aguardando_aprovacao', 'aprovado', 'comprado', 'recebido'];
@@ -260,7 +266,7 @@ export function descricaoVezPedido(p: DadosVez & Pick<PedidoCompra, 'gestorNome'
     case 'compras_cotacao':
       return p.cotacaoReaberta ? 'Compras ajusta a cotação' : 'Compras está cotando';
     case 'aprovacao':
-      return `aprovação com ${quemAprovaPedido(p, eu)}`;
+      return p.gestorId && eu && p.gestorId === eu ? 'aguardando sua aprovação' : `aprovação com ${quemAprovaPedido(p, eu)}`;
     case 'compras_compra':
       return 'aguardando Compras registrar a compra';
     case 'recebimento':
@@ -357,7 +363,7 @@ export function proximoPasso(p: DadosVez & Pick<PedidoCompra, 'gestorNome'>, eu?
     case 'compras_cotacao':
       return 'Compras inclui as opções de compra';
     case 'aprovacao':
-      return `aprovação de ${quemAprovaPedido(p, eu)}`;
+      return textoAprovacao(p, eu);
     case 'compras_compra':
       return 'Compras registra a compra';
     case 'recebimento':
@@ -400,7 +406,7 @@ export function quemEhAvisado(p: DadosVez & Pick<PedidoCompra, 'gestorNome' | 's
       return 'Aguardando Compras incluir as opções de compra; acompanhe pelo pedido.';
     case 'aprovacao':
       // Reteste 23/12 (F): a frase do próprio pedido só para quem pediu; os outros leem só de quem é a vez
-      return `Aguardando aprovação de ${quemAprovaPedido(p, eu)}${eu && p.solicitanteId === eu ? ' — você não aprova o próprio pedido' : ''}; acompanhe pelo pedido.`;
+      return `Aguardando ${textoAprovacao(p, eu)}${eu && p.solicitanteId === eu ? ' — você não aprova o próprio pedido' : ''}; acompanhe pelo pedido.`;
     case 'compras_compra':
       return 'Aguardando Compras registrar a compra; acompanhe pelo pedido.';
     case 'recebimento':

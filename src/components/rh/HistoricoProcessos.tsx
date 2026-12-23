@@ -8,6 +8,7 @@ import { normalizar } from '../../utils/processos.ts';
 import { termoCancelado } from '../../utils/termos.ts';
 import { situacaoProcesso } from './pendenciaProcesso.ts';
 import { Vazio } from '../ui/Tela.tsx';
+import { NomePessoa } from '../servicedesk/NomeFicha.tsx';
 
 export type FiltroTipoProcesso = 'todos' | 'onboarding' | 'offboarding';
 export type FiltroSituacaoProcesso = 'andamento' | 'concluidos' | 'cancelados' | 'todos';
@@ -25,6 +26,7 @@ export const HistoricoProcessos: React.FC<{ tipo: FiltroTipoProcesso; situacao: 
     t.tipo === 'onboarding'
       ? t.onboarding?.nomeColaborador || employees.find((e) => e.id === t.colaboradorId)?.nome || '—'
       : employees.find((e) => e.id === (t.colaboradorId || t.offboarding?.colaboradorId))?.nome || '—';
+  const idPessoa = (t: Ticket) => t.colaboradorId || t.offboarding?.colaboradorId || undefined;
   const dataProcesso = (t: Ticket) => (t.tipo === 'onboarding' ? t.onboarding?.dataAdmissao : t.offboarding?.dataDesligamento);
 
   const lista = tickets
@@ -85,7 +87,10 @@ export const HistoricoProcessos: React.FC<{ tipo: FiltroTipoProcesso; situacao: 
                   <span className="block font-mono text-slate-500">{t.codigo}</span>
                 </td>
                 <td data-label="Pessoa" className="font-semibold text-slate-900">
-                  {pessoa(t)}
+                  {/* 22/12 (reteste): o nome abre a ficha 360 (sem abrir o processo da linha) */}
+                  <span onClick={(e) => e.stopPropagation()}>
+                    <NomePessoa id={idPessoa(t)} nome={pessoa(t)} className="font-semibold" />
+                  </span>
                   {/* Seção 9.2: anotações fixas do processo, visíveis também depois de concluir */}
                   {t.anotacoesProcesso && (
                     <span className="block max-w-xs truncate font-normal text-slate-500" title={t.anotacoesProcesso}>

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Archive, Info } from 'lucide-react';
 import { IconeDado } from '../ui/iconesDado.ts';
 import { Janela } from '../ui/Janela.tsx';
@@ -37,7 +37,13 @@ export const FormBaixa: React.FC<{ asset: Asset; onClose: () => void }> = ({ ass
   const [observacoes, setObservacoes] = useState('');
   const [evidencias, setEvidencias] = useState<ArquivoParaEnviar[]>([]);
   const [erro, setErro] = useState('');
+  const [erroValor, setErroValor] = useState('');
   const [salvando, setSalvando] = useState(false);
+  // 22/12: erro do envio sempre à vista (rola até ele)
+  const caixaErro = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (erro) caixaErro.current?.scrollIntoView({ block: 'nearest' });
+  }, [erro]);
 
   const custodiante = employees.find((e) => e.id === asset.custodianteId);
   const bloqueios = bloqueiosDaBaixa(asset, motivo);
@@ -65,7 +71,17 @@ export const FormBaixa: React.FC<{ asset: Asset; onClose: () => void }> = ({ ass
     if (salvando || bloqueios.length > 0 || !motivo || !destino) return;
     // 22/12 (achado 48): venda exige valor > 0 antes de pedir confirmação (o banco recusa igual)
     const invalido = validarBaixa({ motivo, destino, dataBaixa, valorVenda: destino === 'venda' ? valorVenda : undefined });
-    if (invalido) return setErro(invalido);
+    if (invalido) {
+      // 22/12: venda sem valor → o aviso aparece embaixo do campo, que recebe o foco (antes ficava fora da tela)
+      if (destino === 'venda' && !(valorVenda && valorVenda > 0)) {
+        setErroValor(invalido);
+        const campo = document.getElementById(id('valor'));
+        campo?.scrollIntoView({ block: 'center' });
+        campo?.focus();
+        return;
+      }
+      return setErro(invalido);
+    }
     const ok = await confirmar({
       titulo: `Dar baixa em ${asset.tag}?`,
       mensagem:
@@ -180,6 +196,7 @@ export const FormBaixa: React.FC<{ asset: Asset; onClose: () => void }> = ({ ass
                   // Reteste 23/12 (C): trocar o destino (ex.: Venda → Doação) limpa o erro da escolha anterior
                   setDestino(e.target.value as DestinoBaixa | '');
                   setErro('');
+                  setErroValor('');
                 }}
                 className="campo"
               >
@@ -230,8 +247,15 @@ export const FormBaixa: React.FC<{ asset: Asset; onClose: () => void }> = ({ ass
                 <CampoMoeda id={id('valor')} valor={valorVenda} onMudar={(v) => {
                   setValorVenda(v);
                   setErro('');
+                  setErroValor('');
                 }} />
-                <p className="ajuda">Maior que zero. Sem pagamento, use "Doação".</p>
+                {erroValor ? (
+                  <p role="alert" className="erro">
+                    {erroValor}
+                  </p>
+                ) : (
+                  <p className="ajuda">Maior que zero. Sem pagamento, use "Doação".</p>
+                )}
               </div>
             )}
             <div className="md:col-span-2 xl:col-span-2">
@@ -261,7 +285,7 @@ export const FormBaixa: React.FC<{ asset: Asset; onClose: () => void }> = ({ ass
           </p>
 
           {erro && (
-            <p className="text-red-700 bg-red-50 border border-red-200 rounded-md px-3 py-2" role="alert">
+            <p ref={caixaErro} className="text-red-700 bg-red-50 border border-red-200 rounded-md px-3 py-2" role="alert">
               {erro}
             </p>
           )}

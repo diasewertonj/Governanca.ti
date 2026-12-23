@@ -5,7 +5,7 @@
 // - Compras: registro da compra já vem com fornecedor e preço aprovados; NF anexada depois.
 // SQL: 20270136000000_achados_usuario_compras.sql (test:db achados_2212_compras).
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { clienteDe, cotarPedido, entrar, menu, type Perfil } from '../apoio/comum';
+import { abrirMenu, clienteDe, cotarPedido, entrar, type Perfil } from '../apoio/comum';
 
 const marca = Date.now();
 
@@ -13,7 +13,7 @@ async function sessao(browser: Browser, perfil: Perfil) {
   const ctx = await browser.newContext();
   const page = await ctx.newPage();
   await entrar(page, perfil);
-  await menu(page).getByRole('button', { name: /^Pedidos de compra/ }).click();
+  await abrirMenu(page, /^Pedidos de compra/);
   return { ctx, page };
 }
 
@@ -71,7 +71,7 @@ test('compras: quem pediu edita antes da cotação e anexa arquivo na conversa',
   await cotarPedido(sup.page, '900');
   await sup.ctx.close();
   await colab.page.reload();
-  await menu(colab.page).getByRole('button', { name: /^Pedidos de compra/ }).click();
+  await abrirMenu(colab.page, /^Pedidos de compra/, 'Minha área');
   const ficha2 = await abrirPedido(colab.page, titulo);
   await expect(ficha2.getByRole('button', { name: 'Editar pedido' })).toHaveCount(0);
   const bancoColab = await clienteDe('colaborador');
@@ -158,7 +158,7 @@ test('compras: gestor recusa com motivo e o pedido é encerrado', async ({ brows
 
   // Quem pediu vê o motivo da recusa
   await colab.page.reload();
-  await menu(colab.page).getByRole('button', { name: /^Pedidos de compra/ }).click();
+  await abrirMenu(colab.page, /^Pedidos de compra/, 'Minha área');
   await colab.page.getByLabel('Situação').selectOption('todos');
   const fichaColab = await abrirPedido(colab.page, titulo);
   await expect(fichaColab.getByText(/Sem orçamento neste trimestre/).first()).toBeVisible();

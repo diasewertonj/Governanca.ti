@@ -1,13 +1,13 @@
 // Documentos: exportação de pedidos (CSV), "Meus dados (LGPD)" e relatório do chamado — conteúdo e acentos.
 import fs from 'node:fs';
 import { expect, test } from '@playwright/test';
-import { entrar, menu, usuarios } from '../apoio/comum';
+import { abrirMenu, entrar, usuarios } from '../apoio/comum';
 
 const MOJIBAKE = /Ã[§£¡©³ª­µ]|Â[ºª°]|ï»¿/;
 
 test('exportar pedidos de compra (CSV): abre no Excel com acentos corretos', async ({ page }) => {
   await entrar(page, 'admin');
-  await menu(page).getByRole('button', { name: /^Pedidos de compra/ }).click();
+  await abrirMenu(page, /^Pedidos de compra/, 'Compras');
   // Espera a lista carregar (o botão só aparece com os pedidos na tela) antes de exportar
   const exportar = page.getByRole('button', { name: 'Exportar CSV' });
   await expect(exportar).toBeEnabled({ timeout: 30_000 });
@@ -24,7 +24,7 @@ test('exportar pedidos de compra (CSV): abre no Excel com acentos corretos', asy
 test('"Meus dados (LGPD)": o arquivo baixado é JSON legível com os dados da pessoa', async ({ page }) => {
   await entrar(page, 'colaborador');
   // Menu da conta enxuto: "Meus dados (LGPD)" fica dentro de Meu perfil
-  await menu(page).getByRole('button', { name: /^Meu perfil/ }).click();
+  await abrirMenu(page, /^Meu perfil/, 'Minha área');
   await page.getByRole('button', { name: /Meus dados \(LGPD\)/ }).click();
   const [baixa] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /Baixar|Exportar|Download/ }).first().click()]);
   const texto = fs.readFileSync((await baixa.path())!, 'utf8');

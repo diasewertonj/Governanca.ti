@@ -59,13 +59,15 @@ export const PermissoesPorEmpresa: React.FC<{ colaboradorId: string; nome: strin
     Object.keys(pendentes).length ? [`Permissões por empresa de ${nome} não salvas`] : []
   );
 
+  // 22/12 (reteste): depois de "Criar acesso" (temLogin vira true) relê na hora, sem reabrir a ficha
+  const temLogin = employees.find((e) => e.id === colaboradorId)?.temLogin;
   useEffect(() => {
     let vivo = true;
     void ler().then((r) => vivo && aplicar(r));
     return () => {
       vivo = false;
     };
-  }, [ler]);
+  }, [ler, temLogin]);
 
 
   const meuNivel = souAdminDaConta ? NIVEL_DONO : NIVEL_PAPEL[currentRole] || 1;

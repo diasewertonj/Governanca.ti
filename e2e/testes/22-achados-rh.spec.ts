@@ -7,7 +7,7 @@
 // 14:    Meu perfil mostra contas (Google, Slack...) e acessórios, não só a licença.
 // Gestor: o cartão do pedido mostra "Gestor(a)" com nome e cargo.
 import { expect, test, type Browser } from '@playwright/test';
-import { clienteDe, entrar, menu, type Perfil } from '../apoio/comum';
+import { abrirMenu, clienteDe, entrar, type Perfil } from '../apoio/comum';
 import { abrirProcessoDe, escolherOpcao, passo, pedirAdmissao, pedirDesligamento } from '../apoio/processo';
 
 const marca = Date.now();
@@ -108,11 +108,29 @@ test('desligamento: tipo obrigatório, destinos coerentes, RH não cancela depoi
   expect(opcoes).toContain('Converter em caixa compartilhada');
   expect(opcoes).toContain('Resposta automática (avisa quem escrever)');
   expect(opcoes).not.toContain('Suspender');
-  // Encaminhar pede quem recebe
+  // 22/12: a sugestão do RH tem o nome clicável (abre a ficha 360)
+  await expect(caixa.getByRole('button', { name: 'Gustavo Gestor', exact: true })).toBeVisible();
+  // Encaminhar pede quem recebe; a T.I. escolhe OUTRA pessoa (o RH sugeriu Gustavo)
   await caixa.getByRole('combobox', { name: 'Destino' }).selectOption({ label: 'Encaminhar os e-mails para outra pessoa' });
-  await escolherOpcao(caixa.getByRole('combobox', { name: 'Quem recebe' }), /Gustavo Gestor/);
+  await escolherOpcao(caixa.getByRole('combobox', { name: 'Quem recebe' }), /Clara Colaboradora/);
   await caixa.getByRole('button', { name: 'Registrar' }).click();
   await expect(caixa.getByRole('button', { name: /^Desfazer/ })).toBeVisible();
+  // 22/12: processo e cartão do pedido mostram a sugestão e o destino real, com os nomes clicáveis
+  await expect(caixa).toContainText('RH sugeriu Gustavo Gestor · T.I. encaminhou para Clara Colaboradora');
+  const pedidoRh = pop.getByRole('region', { name: 'Pedido do RH' });
+  await expect(pedidoRh).toContainText('RH sugeriu Gustavo Gestor · T.I. encaminhou para Clara Colaboradora');
+  await expect(pedidoRh.getByRole('button', { name: 'Paulo Sem Login', exact: true })).toBeVisible();
+  // Ficha 360 de quem DE FATO recebeu: "Recebe os e-mails encaminhados de Paulo Sem Login"
+  await pedidoRh.getByRole('button', { name: 'Clara Colaboradora', exact: true }).click();
+  const fichaClara = sup.page.getByRole('dialog').filter({ has: sup.page.getByRole('tablist', { name: 'Seções da ficha da pessoa' }) }).last();
+  await expect(fichaClara.getByRole('region', { name: 'Recebido de quem saiu' })).toContainText('Recebe os e-mails encaminhados de Paulo Sem Login');
+  await fichaClara.getByRole('button', { name: 'Fechar', exact: true }).first().click();
+  // Quem foi só sugerido não ganha nada na própria ficha (Gustavo aparece no e-mail e no Drive)
+  await pedidoRh.getByRole('button', { name: 'Gustavo Gestor', exact: true }).first().click();
+  const fichaGustavo = sup.page.getByRole('dialog').filter({ has: sup.page.getByRole('tablist', { name: 'Seções da ficha da pessoa' }) }).last();
+  await expect(fichaGustavo).toContainText('Gerente comercial');
+  await expect(fichaGustavo.getByText(/de Paulo Sem Login/)).toHaveCount(0);
+  await fichaGustavo.getByRole('button', { name: 'Fechar', exact: true }).first().click();
   // Encerrar a conta Slack (passo com efeito): a partir daqui o RH não cancela mais sozinho
   const slack = passo(pop, 'Slack');
   const destinosConta = await slack.getByRole('combobox', { name: 'Destino' }).locator('option').allInnerTexts();
@@ -129,7 +147,7 @@ test('desligamento: tipo obrigatório, destinos coerentes, RH não cancela depoi
   await sup.ctx.close();
 
   const rh2 = await logar(browser, 'rh');
-  await menu(rh2.page).getByRole('button', { name: /^Admissões e desligamentos/ }).click();
+  await abrirMenu(rh2.page, /^Admissões e desligamentos/, 'Pessoas');
   await rh2.page.getByPlaceholder(/Buscar pessoa ou código/).fill('Paulo Sem Login');
   await rh2.page.getByRole('button', { name: /^Abrir o processo/ }).first().click();
   const ficha2 = rh2.page.getByRole('dialog').first();
@@ -169,7 +187,7 @@ test('Meu perfil: mostra contas, grupos e acessórios recebidos, não só a lice
   expect(error).toBeNull();
   try {
     const colab = await logar(browser, 'colaborador');
-    await menu(colab.page).getByRole('button', { name: /^Meu perfil/ }).click();
+    await abrirMenu(colab.page, /^Meu perfil/, 'Minha área');
     await expect(colab.page.getByText('Slack', { exact: true })).toBeVisible({ timeout: 15_000 });
     await expect(colab.page.getByText(/Conta · clara\.slack/)).toBeVisible();
     await expect(colab.page.getByText('vendas@demo.e2e.test', { exact: true })).toBeVisible();

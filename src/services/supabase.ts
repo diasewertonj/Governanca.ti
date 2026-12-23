@@ -146,10 +146,19 @@ export async function definirSenhaSupabase(senha: string) {
   return { error: error?.message };
 }
 
+/** Grupos do menu abertos nesta sessão (Sidebar). Apagado ao sair: no login tudo começa fechado. */
+export const CHAVE_MENU_ABERTOS = 'nexus_menu_abertos';
+
 /**
  * Realiza logout no Supabase
  */
 export async function signOutSupabase() {
+  try {
+    sessionStorage.removeItem(CHAVE_MENU_ABERTOS);
+    localStorage.removeItem('nexus_menu_recolhidos'); // chave antiga (até 22/12)
+  } catch {
+    /* sem armazenamento */
+  }
   if (!supabase) return;
   await supabase.auth.signOut();
 }

@@ -80,7 +80,22 @@ export function contagemEquipamentos(
 
 /** Onde fica: "Sala de reunião 2 · Matriz" (o local e, se houver, a unidade) */
 export const ondeFica = (a: Pick<Asset, 'localizacaoFisica' | 'unidadeId'>, unidades: Pick<Unidade, 'id' | 'nome'>[]): string =>
-  [a.localizacaoFisica?.trim(), unidades.find((u) => u.id === a.unidadeId)?.nome].filter(Boolean).join(' · ');
+  juntarSemRepetir([a.localizacaoFisica, unidades.find((u) => u.id === a.unidadeId)?.nome]);
+
+/** 22/12: "Comercial · Comercial" → "Comercial" (setor e local com o mesmo nome aparecem uma vez) */
+export function juntarSemRepetir(partes: (string | undefined | null)[]): string {
+  const vistos = new Set<string>();
+  return partes
+    .map((p) => p?.trim())
+    .filter((p): p is string => {
+      if (!p) return false;
+      const chave = p.toLocaleLowerCase('pt-BR');
+      if (vistos.has(chave)) return false;
+      vistos.add(chave);
+      return true;
+    })
+    .join(' · ');
+}
 
 export interface GrupoLocal<T> {
   chave: string;

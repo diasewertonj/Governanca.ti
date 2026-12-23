@@ -7,7 +7,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { useApp } from './AppContext.tsx';
 import { useCompras } from './ComprasContext.tsx';
 import { supabase } from '../services/supabase.ts';
-import { esperaPorMim } from '../utils/compras.ts';
+import { esperaPorMim, vezDoPedido } from '../utils/compras.ts';
 import { termosParaVoceAssinar } from '../utils/termos.ts';
 import { novidades, pendenciasDesdeVisita, vistosDe, type Foto, type Notificacao, type VistosChamados } from '../utils/notificacoes.ts';
 import { aguardandoSolicitante, pendenciaDoSolicitante } from '../utils/atendimento.ts';
@@ -78,7 +78,7 @@ export const NotificacoesProvider: React.FC<{ children: React.ReactNode }> = ({ 
       termosParaAssinar: termosParaVoceAssinar(terms, currentUser?.id).map((t) => ({ id: t.id, codigo: t.codigo })),
       pedidosParaMim: pedidos
         .filter((p) => esperaPorMim(p, currentRole, currentUser?.id))
-        .map((p) => ({ id: p.id, codigo: p.codigo, titulo: p.titulo, status: p.status })),
+        .map((p) => ({ id: p.id, codigo: p.codigo, titulo: p.titulo, status: p.status, vez: vezDoPedido(p) })),
     }),
     [tickets, terms, pedidos, currentRole, currentUser?.id]
   );

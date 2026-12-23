@@ -1,7 +1,7 @@
 // 13.5 · Assinatura por assento: teste → fim do teste (só leitura) → pedido → pagamento registrado → ativa.
 import { execFileSync } from 'node:child_process';
 import { expect, test } from '@playwright/test';
-import { clienteDe, entrar, fecharBoasVindas, menu, type Login } from '../apoio/comum';
+import { abrirMenu, clienteDe, entrar, fecharBoasVindas, type Login } from '../apoio/comum';
 
 /** Muda datas da conta direto no banco LOCAL do e2e (o painel não volta o tempo) */
 function sqlLocal(sql: string) {
@@ -69,7 +69,7 @@ test('assinatura: fim do teste deixa só leitura e o pagamento registrado pelo d
       exact: false,
     })
   ).toBeVisible({ timeout: 20_000 });
-  await menu(page).getByRole('button', { name: 'Minha conta', exact: true }).click();
+  await abrirMenu(page, 'Minha conta', 'Administração');
   // Seção 47: os dois planos aparecem e "Quero assinar" pede o aceite dos termos
   await expect(page.getByText('Profissional', { exact: true }).first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'Quero assinar' })).toBeDisabled();
@@ -98,7 +98,7 @@ test('assinatura: fim do teste deixa só leitura e o pagamento registrado pelo d
   await expect(page.getByText('O teste grátis terminou', { exact: false })).toHaveCount(0);
   // 22/12: "Pular por agora" fica gravado; com a conta só leitura o banco recusou, então a janela pode voltar
   await fecharBoasVindas(page, 8_000);
-  await menu(page).getByRole('button', { name: 'Minha conta', exact: true }).click();
+  await abrirMenu(page, 'Minha conta', 'Administração');
   await expect(page.getByText(/Assinatura em dia até/)).toBeVisible({
     timeout: 20_000,
   });

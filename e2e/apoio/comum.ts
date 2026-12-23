@@ -52,12 +52,38 @@ export async function fecharBoasVindas(page: Page, espera = 8_000) {
 
 export const menu = (page: Page) => page.getByRole('complementary', { name: 'Menu principal' });
 
-/** Abre um item do menu lateral, expandindo o grupo se preciso. */
-export async function abrirMenu(page: Page, item: string, grupo?: string) {
+/**
+ * Os grupos do menu começam fechados (fora o da tela atual) e os itens deles nem existem
+ * na página. Abre o `grupo` (ou todos) só quando está fechado, sem fechar o que já está aberto.
+ * Use antes de afirmar que um item NÃO está no menu.
+ */
+export async function expandirMenu(page: Page, grupo?: string) {
+  const titulos = menu(page).locator('nav button[aria-expanded]');
+  await expect(menu(page).locator('nav button').first()).toBeAttached();
+  const alvo = grupo ? titulos.and(menu(page).getByRole('button', { name: grupo, exact: true })) : titulos;
+  const fechados = alvo.and(page.locator('[aria-expanded="false"]'));
+  while (await fechados.count()) await fechados.first().click();
+}
+
+/** Deixa o item visível no menu (abrindo o grupo se preciso) e o devolve, para clicar ou conferir. */
+export async function mostrarItem(page: Page, item: string | RegExp, grupo?: string): Promise<Locator> {
   const m = menu(page);
-  const botao = m.getByRole('button', { name: item, exact: true });
-  if (grupo && !(await botao.isVisible())) await m.getByRole('button', { name: grupo }).click();
-  await botao.click();
+  // Sem os títulos de grupo: "Plataforma" e "Fornecedores e contratos" também casariam
+  const botao = m
+    .locator('button:not([aria-expanded])')
+    .and(typeof item === 'string' ? m.getByRole('button', { name: item, exact: true }) : m.getByRole('button', { name: item }))
+    .first();
+  // Repete: o menu ainda pode estar carregando (ou trocando de empresa)
+  await expect(async () => {
+    if (!(await botao.isVisible())) await expandirMenu(page, grupo);
+    await expect(botao).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 30_000 });
+  return botao;
+}
+
+/** Abre um item do menu lateral, expandindo o grupo se preciso. */
+export async function abrirMenu(page: Page, item: string | RegExp, grupo?: string) {
+  await (await mostrarItem(page, item, grupo)).click();
 }
 
 /**
@@ -65,13 +91,17 @@ export async function abrirMenu(page: Page, item: string, grupo?: string) {
  * sistema; os demais funcionários ficam em Colaboradores). Devolve a senha provisória.
  */
 export async function criarAcessoPelaFicha(page: Page, nome: string): Promise<string> {
-  await menu(page).getByRole('button', { name: 'Colaboradores', exact: true }).click();
+  await abrirMenu(page, 'Colaboradores', 'Pessoas');
   await page.getByPlaceholder(/Buscar por nome, matrícula/).fill(nome);
   await page.getByText(nome).filter({ visible: true }).first().click();
   await page.getByRole('button', { name: 'Criar acesso', exact: true }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Gerar', exact: true }).click();
   const senha = page.locator('code.select-all').first();
   await expect(senha).toBeVisible({ timeout: 15_000 });
+  // 22/12: a ficha atualiza na hora (antes continuava "Sem login" com a senha na tela)
+  const ficha = page.getByRole('dialog').filter({ hasText: nome }).last();
+  await expect(ficha.getByText('Tem login', { exact: true })).toBeVisible();
+  await expect(ficha.getByText('Sem login', { exact: true })).toHaveCount(0);
   return (await senha.innerText()).trim();
 }
 

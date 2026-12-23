@@ -13,6 +13,7 @@ import { ComprasProvider, useCompras } from './context/ComprasContext.tsx';
 import { NotificacoesProvider } from './context/NotificacoesContext.tsx';
 import { PopupsNotificacoes } from './components/layout/Notificacoes.tsx';
 import { vistaPermitida } from './utils/permissoes.ts';
+import { useTemMaterial } from './hooks/useTemMaterial.ts';
 import { EVENTO_NAVEGAR, normalizarPedido, separarAba } from './utils/navegacao.ts';
 import { avisoDaConta } from './services/plataformaDb.ts';
 import { ehSessaoVencida } from './services/supabaseDb.ts';
@@ -187,7 +188,9 @@ function MainApp() {
   // e sem renderização extra). A proteção real está no banco (RLS das Fases 0-1).
   // "vista#aba" abre a tela já na aba pedida (atalhos das boas-vindas, da ficha e do Início)
   const pedido = separarAba(normalizarPedido(viewSolicitada));
-  const currentView = vistaPermitida(currentRole, pedido.vista, { pedeCompra: podePedirCompra, gestor: ehGestor, adminConta: souAdminDaConta, plataforma: souPlataforma });
+  // Material: só barra a tela depois de saber que não há nenhum (enquanto consulta, deixa abrir)
+  const temMaterial = useTemMaterial() ?? undefined;
+  const currentView = vistaPermitida(currentRole, pedido.vista, { pedeCompra: podePedirCompra, gestor: ehGestor, adminConta: souAdminDaConta, plataforma: souPlataforma, temMaterial });
   const abaPedida = currentView === pedido.vista ? pedido.aba : undefined;
   const avisoConta = avisoDaConta(contaAtual);
   useEffect(() => {

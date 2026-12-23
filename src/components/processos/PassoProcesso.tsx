@@ -21,10 +21,13 @@ import {
   ROTULO_DESTINO,
   bloqueioDoEncerramento,
   destinoPedePessoa,
+  destinoTrocado,
   destinosDoPasso,
   detalheDoPasso,
   normalizar,
+  sugestaoDoRh,
 } from '../../utils/processos.ts';
+import { NomePessoa } from '../servicedesk/NomeFicha.tsx';
 import { assentosLivres, licencaDaConta } from '../../utils/admissao.ts';
 import { licencaAtiva } from '../../utils/licencas.ts';
 import { termoCancelado } from '../../utils/termos.ts';
@@ -115,8 +118,9 @@ export const PassoProcesso: React.FC<Props> = ({ item, itensProcesso = [], ticke
   const recurso = recursos.find((r) => r.id === item.recursoId);
   const encerraConta = item.tipo === 'encerrar_recurso' && recurso?.tipo !== 'acessorio';
   const bloqueio = item.status === 'pendente' ? bloqueioDoEncerramento(item, itensProcesso, recursos, licenses) : null;
-  const sugestaoDestino =
-    item.tipo === 'dados_drive' && off?.transferirDrive ? off.transferirDriveParaId : item.tipo === 'email' && off?.redirecionarEmail ? off.redirecionarEmailParaId : undefined;
+  const sugestaoDestino = sugestaoDoRh(item, off);
+  // 22/12: T.I. escolheu outra pessoa → "RH sugeriu X · T.I. transferiu para Y"
+  const trocado = destinoTrocado(item, off);
   const pessoas = employees.filter((e) => e.status !== 'desligado' && e.id !== colabId);
 
   const alvo = normalizar(item.titulo);
@@ -546,7 +550,40 @@ export const PassoProcesso: React.FC<Props> = ({ item, itensProcesso = [], ticke
       <Circle className="ico mt-0.5 text-slate-400" aria-label="Pendente" />
     );
   const cadastrada = item.tipo === 'cadastro' ? employees.find((e) => e.id === ticket.colaboradorId) : undefined;
-  const registro = detalheDoPasso(item, { assets, licenses, nomeDe });
+  // 22/12: o nome de quem recebe vira link para a ficha 360 (fora do texto montado)
+  const registro = detalheDoPasso(item, { assets, licenses });
+  const paraId = item.status === 'feito' && item.destinoColaboradorId ? item.destinoColaboradorId : undefined;
+  const linkPessoa = (id: string) => <NomePessoa id={id} nome={nomeDe(id)} className="font-normal" />;
+  const partesRegistro: React.ReactNode[] = registro.map((r) => {
+    if (!r.startsWith('Destino:') || !paraId) return r;
+    if (trocado)
+      return (
+        <>
+          RH sugeriu {linkPessoa(trocado.sugeridoId)} · T.I. {trocado.verbo} {linkPessoa(trocado.realId)}
+        </>
+      );
+    return (
+      <>
+        {r} para {linkPessoa(paraId)}
+      </>
+    );
+  });
+  if (paraId && !registro.some((r) => r.startsWith('Destino:'))) partesRegistro.push(<>Destino: {linkPessoa(paraId)}</>);
+  /** Detalhe da linha auxiliar: a sugestão do RH com o nome clicável (some depois de registrado: o registro já diz quem recebeu) */
+  const detalheAux = (): React.ReactNode => {
+    if (!item.detalhe) return null;
+    if (sugestaoDestino && item.status === 'feito') return null;
+    const nome = sugestaoDestino ? nomeDe(sugestaoDestino) : undefined;
+    if (sugestaoDestino && nome && nome !== '—' && item.detalhe.endsWith(nome))
+      return (
+        <>
+          {' · '}
+          {item.detalhe.slice(0, -nome.length)}
+          {linkPessoa(sugestaoDestino)}
+        </>
+      );
+    return ` · ${item.detalhe}`;
+  };
   const dias = item.lembreteEm ? diasAte(item.lembreteEm) : undefined;
   const seloAgenda =
     pendente && item.lembreteEm ? (
@@ -789,9 +826,7 @@ export const PassoProcesso: React.FC<Props> = ({ item, itensProcesso = [], ticke
             {item.sugeridoPor === 'rh' ? ' · pedido do RH' : ''}
             {item.tipo === 'cadastro' && item.status === 'feito' && cadastrada
               ? ` · ${cadastrada.nome} · ${cadastrada.email}`
-              : item.detalhe
-                ? ` · ${item.detalhe}`
-                : ''}
+              : detalheAux()}
           </span>
           {item.tipo === 'conta' && pendente && planosDaConta.length === 0 && (
             <span className="texto-aux block">
@@ -809,7 +844,9 @@ export const PassoProcesso: React.FC<Props> = ({ item, itensProcesso = [], ticke
           )}
           {item.status !== 'pendente' && (
             <span className="texto-aux block">
-              {registro.length > 0 && <>{registro.join(' · ')} · </>}
+              {partesRegistro.map((p, n) => (
+                <React.Fragment key={n}>{p} · </React.Fragment>
+              ))}
               {item.observacao && <>“{item.observacao}” · </>}
               {nomeDe(item.concluidoPor) !== '—' ? nomeDe(item.concluidoPor) : 'T.I.'}
               {item.concluidoEm ? ` em ${formatDateTime(item.concluidoEm)}` : ''}

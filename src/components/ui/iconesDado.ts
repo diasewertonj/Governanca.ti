@@ -29,11 +29,11 @@ import {
   History,
   Hourglass,
   IdCard,
+  Keyboard,
   KeyRound,
   Laptop,
   Layers,
   LifeBuoy,
-  ListTree,
   Lock,
   Mail,
   MapPin,
@@ -63,7 +63,10 @@ import {
 const REGRAS: [RegExp, LucideIcon][] = [
   [/bitlocker|criptograf|senha|recupera/i, Lock],
   [/processador|cpu/i, Cpu],
-  [/^linha( do processador)?\b/i, ListTree],
+  // 22/12: linha telefônica (ficha da pessoa, custos) usa telefone, não lista
+  [/^linhas?\b/i, Phone],
+  [/^equipamentos?\b/i, Laptop],
+  [/^acess[óo]rios?\b/i, Keyboard],
   [/mem[óo]ria|\bram\b/i, MemoryStick],
   [/capacidade/i, Gauge],
   [/armazenamento|disco|ssd|\bhd\b/i, HardDrive],
@@ -91,7 +94,7 @@ const REGRAS: [RegExp, LucideIcon][] = [
   [/anexo|arquivo|foto/i, Paperclip],
   [/reajuste|renova/i, RefreshCw],
   [/vida [úu]til/i, Hourglass],
-  [/[úu]ltimo dia|data|admiss|cadastrad|desde|validade|garantia|vig[êe]ncia|in[íi]cio|fim|prazo|aviso|aberta em|conclu[íi]da em|previs[ãa]o|emiss[ãa]o/i, CalendarDays],
+  [/[úu]ltimo dia|data|admiss|cadastrad|desde|validade|garantia|vig[êe]ncia|in[íi]cio|fim|prazo|aviso|aberta em|conclu[íi]da em|previs[ãa]o|prevista|emiss[ãa]o/i, CalendarDays],
   [/pagamento|cart[ãa]o/i, CreditCard],
   [/moeda|c[âa]mbio/i, Coins],
   [/\bipi\b|percentual|al[íi]quota/i, Percent],
@@ -118,12 +121,17 @@ const REGRAS: [RegExp, LucideIcon][] = [
 
 export const iconeDoDado = (rotulo: string): LucideIcon | undefined => REGRAS.find(([r]) => r.test(rotulo))?.[1];
 
-/** Ícone do dado (ou nada), sem criar componente durante o render */
-export const IconeDado: React.FC<{ rotulo: string; className?: string }> = ({ rotulo, className = 'h-3.5 w-3.5 shrink-0 text-slate-400' }) => {
+/**
+ * Ícone do dado (ou nada), sem criar componente durante o render.
+ * 22/12 (reteste): rótulo sem ícone não fica recuado. `reservar` guarda o espaço só
+ * nas listas de rótulo e valor em colunas (DadoLinha), para o texto começar no mesmo x.
+ */
+export const IconeDado: React.FC<{ rotulo: string; className?: string; reservar?: boolean }> = ({
+  rotulo,
+  className = 'h-3.5 w-3.5 shrink-0 text-slate-400',
+  reservar = false,
+}) => {
   const icone = iconeDoDado(rotulo);
-  // 17/12 (teste do inventário): sem ícone para o rótulo, o espaço fica reservado —
-  // o texto de todos os rótulos começa no mesmo x, com ou sem ícone
-  return icone
-    ? React.createElement(icone, { className, 'aria-hidden': true })
-    : React.createElement('span', { className: `${className} inline-block`, 'aria-hidden': true });
+  if (icone) return React.createElement(icone, { className, 'aria-hidden': true });
+  return reservar ? React.createElement('span', { className: `${className} inline-block`, 'aria-hidden': true }) : null;
 };

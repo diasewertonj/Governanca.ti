@@ -1,6 +1,6 @@
 // Acessibilidade básica: uso só por teclado e rótulos ligados aos campos nas telas principais.
 import { expect, test } from '@playwright/test';
-import { entrar, menu } from '../apoio/comum';
+import { abrirMenu, entrar } from '../apoio/comum';
 
 test('login: rótulos ligados aos campos e entrada só pelo teclado', async ({ page }) => {
   await page.goto('/#entrar');
@@ -49,8 +49,8 @@ test('teclado: abrir chamado, preencher e enviar sem o mouse', async ({ page }) 
 
 test('rótulos: campos das telas principais têm nome acessível', async ({ page }) => {
   await entrar(page, 'admin');
-  for (const [item] of [['Equipamentos'], ['Colaboradores'], ['Pedidos de compra']] as const) {
-    await menu(page).getByRole('button', { name: new RegExp(`^${item}`) }).first().click();
+  for (const [item, grupo] of [['Equipamentos', 'Inventário'], ['Colaboradores', 'Pessoas'], ['Pedidos de compra', 'Compras']] as const) {
+    await abrirMenu(page, new RegExp(`^${item}`), grupo);
     await page.waitForTimeout(800);
     const semNome = await page.evaluate(() =>
       [...document.querySelectorAll('main input:not([type=hidden]), main select, main textarea')]
