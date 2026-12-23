@@ -82,7 +82,7 @@ export const PainelCotacao: React.FC<{ pedido: PedidoCompra; onAlterado: (altera
       zeradas.length &&
       !(await confirmar({
         titulo: 'Opção sem preço',
-        mensagem: `${zeradas.length === 1 ? 'Uma opção está' : `${zeradas.length} opções estão`} sem preço (R$ 0,00). Quem aprova verá R$ 0,00. Salvar assim mesmo?`,
+        mensagem: `${zeradas.length === 1 ? 'Uma opção está' : `${zeradas.length} opções estão`} sem preço. A opção fica sem preço na aprovação. Salvar assim mesmo?`,
         confirmar: 'Salvar sem preço',
         cancelar: 'Informar o preço',
       }))

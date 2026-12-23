@@ -41,6 +41,8 @@ update public.pedidos_compra
  where id = 'cl-p9';
 set session_replication_role = replica;
 update public.pedidos_compra set status = 'aprovado' where id in ('cl-pv', 'cl-pw');
+-- Opção da T.I. (99) no item de cl-pn: quem pediu só sabe que existe (tem_opcao), sem ler a opção
+insert into public.pedido_cotacoes (id, empresa_id, pedido_id, item_id, valor, criado_por, fornecedor_id) values ('cl-op', 'emp-0001', 'cl-pn', 'cl-in', 99, 'emp-sup', 'cl-forn');
 set session_replication_role = origin;
 select set_config('app.operacao_pedido', '', false);
 -- Licença de OUTRA empresa (achado D); com 2 empresas, o que segue diz a empresa
@@ -127,6 +129,9 @@ select harness.rodar('compra_licenca', 'CL19 pedidos_visiveis devolve a cobranç
     perform harness.espera($s$select 1 from public.pedidos_visiveis() v, jsonb_array_elements(v.itens) i
                                where v.id = 'cl-pn' and i ->> 'licenca_cobranca' = 'mensal' and (i ->> 'licenca_preco_assento')::boolean
                                  and (i ->> 'licenca_renovacao_auto')::boolean and i ? 'licenca_id'$s$, 1);
+    -- tem_opcao: sabe que há opção sem ler a opção nem o preço
+    perform harness.espera($s$select 1 from public.pedidos_visiveis() v, jsonb_array_elements(v.itens) i
+                               where v.id = 'cl-pn' and (i ->> 'tem_opcao')::boolean and jsonb_array_length(i -> 'opcoes') = 0$s$, 1);
   end $x$$q$);
 
 -- Licença nova --------------------------------------------------------------------------------------
@@ -202,6 +207,7 @@ delete from public.empresas where id = 'emp-cl9';
 select set_config('app.operacao_pedido', 'sim', false);
 delete from public.pedido_itens where pedido_id like 'cl-%';
 delete from public.pedido_eventos where pedido_id like 'cl-%';
+delete from public.pedido_cotacoes where id = 'cl-op';
 delete from public.pedidos_compra where id like 'cl-%';
 select set_config('app.operacao_pedido', '', false);
 delete from public.licenca_eventos where licenca_id like 'cl-%';

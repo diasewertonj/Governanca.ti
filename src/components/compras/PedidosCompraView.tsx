@@ -9,7 +9,7 @@ import { useApp } from '../../context/AppContext.tsx';
 import { useCompras } from '../../context/ComprasContext.tsx';
 import type { PedidoCompra, StatusPedido } from '../../types/index.ts';
 import { ROTULO_CATEGORIA, baixarCsv, brl, paraCsv } from '../../utils/financeiro.ts';
-import { SELO_STATUS_PEDIDO, rotuloStatusPedido, cotacaoPronta, esperaPorMim, proximoPasso, valorDoPedido, veValorNaLista } from '../../utils/compras.ts';
+import { SELO_STATUS_PEDIDO, rotuloStatusPedido, cotacaoPronta, esperaPorMim, periodoDoPedido, proximoPasso, totaisPorPeriodo, valorDoPedido, veValorNaLista } from '../../utils/compras.ts';
 
 const emCotacao = (p: PedidoCompra) => p.status === 'em_cotacao' || p.status === 'aguardando';
 import { normalizar } from '../../utils/processos.ts';
@@ -50,7 +50,13 @@ export const PedidosCompraView: React.FC<{ abas?: React.ReactNode; abaInicial?: 
   const nome = (id?: string, reserva?: string) => employees.find((e) => e.id === id)?.nome || reserva || '—';
   // Achado 22/12: o gestor vê a coluna Valor (dos pedidos da equipe dele)
   const comValor = isTI || pedidos.some((p) => veValorNaLista(p, false, currentUser?.id));
-  const totalLista = isTI ? lista.filter((p) => p.status !== 'cancelado' && p.status !== 'recusado').reduce((s, p) => s + valorDoPedido(p), 0) : 0;
+  // 23/12: não soma mensal com anual: gasto único, /mês e /ano separados
+  const totalLista = isTI ? totaisPorPeriodo(lista.filter((p) => p.status !== 'cancelado' && p.status !== 'recusado')) : { unico: 0, mensal: 0, anual: 0 };
+  const partesTotal = [
+    totalLista.unico > 0 || (!totalLista.mensal && !totalLista.anual) ? brl(totalLista.unico) : '',
+    totalLista.mensal > 0 ? `+ ${brl(totalLista.mensal)}/mês` : '',
+    totalLista.anual > 0 ? `+ ${brl(totalLista.anual)}/ano` : '',
+  ].filter(Boolean);
 
   const exportar = () =>
     baixarCsv(
@@ -103,7 +109,7 @@ export const PedidosCompraView: React.FC<{ abas?: React.ReactNode; abaInicial?: 
             )}
             {isTI && (
               <span className="ml-auto texto-aux">
-                Total na lista: <span className="num font-semibold text-slate-900">{brl(totalLista)}</span>
+                Total na lista: <span className="num font-semibold text-slate-900">{partesTotal.join(' ').replace(/^\+ /, '')}</span>
               </span>
             )}
           </>
@@ -182,6 +188,7 @@ export const PedidosCompraView: React.FC<{ abas?: React.ReactNode; abaInicial?: 
                       ) : valorDoPedido(p) > 0 ? (
                         <>
                           {brl(valorDoPedido(p))}
+                          {periodoDoPedido(p) === 'mensal' ? '/mês' : periodoDoPedido(p) === 'anual' ? '/ano' : ''}
                           {p.valorFinal == null && !p.cotacoes.some((c) => c.vencedora) && <span className="texto-aux"> estimado</span>}
                         </>
                       ) : (

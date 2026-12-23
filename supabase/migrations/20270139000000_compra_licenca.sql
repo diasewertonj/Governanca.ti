@@ -53,7 +53,7 @@ alter table public.licencas_software
 
 -- 2b) Quem vê o pedido pela função (gestor, RH, colaborador) vê também como a licença é cobrada
 -- Base: 20270136000000_achados_usuario_compras.sql (mesmas colunas e regras de valor; o item
--- ganha licenca_id, licenca_cobranca, licenca_preco_assento, licenca_renovacao_auto e quantidade_recebida).
+-- ganha licenca_id, licenca_cobranca, licenca_preco_assento, licenca_renovacao_auto, quantidade_recebida e tem_opcao).
 create or replace function public.pedidos_visiveis()
 returns table (
   id text, codigo text, titulo text, justificativa text, categoria text, area text, status text, tipo_pedido text,
@@ -82,6 +82,8 @@ as $$
                      'licenca_id', i.licenca_id, 'licenca_cobranca', i.licenca_cobranca,
                      'licenca_preco_assento', i.licenca_preco_assento, 'licenca_renovacao_auto', i.licenca_renovacao_auto,
                      'quantidade_recebida', i.quantidade_recebida,
+                     -- 23/12: quem pediu vê "Aguardando aprovação" sem ler as opções da T.I. (só se há opção, sem preço)
+                     'tem_opcao', exists (select 1 from public.pedido_cotacoes oc where oc.item_id = i.id),
                      'valor_referencia', case when p.solicitante_id = public.meu_colaborador_id()
                                                 or p.gestor_id = public.meu_colaborador_id() then i.valor_referencia end,
                      'valor_unitario', case when p.gestor_id = public.meu_colaborador_id() then i.valor_unitario end,

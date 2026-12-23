@@ -129,6 +129,8 @@ const deItem = (r: Linha): ItemPedido => ({
   valorReferencia: num(r.valor_referencia),
   imagemUrl: txt(r.imagem_url),
   quantidadeRecebida: num(r.quantidade_recebida),
+  // 23/12: quem não lê as opções (quem pediu) sabe só que o item já foi cotado (pedidos_visiveis, sem preço)
+  temOpcao: r.tem_opcao === true ? true : undefined,
   divergencia: txt(r.divergencia),
 });
 

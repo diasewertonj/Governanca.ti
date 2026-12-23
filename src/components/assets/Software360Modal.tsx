@@ -125,6 +125,7 @@ export const Software360Modal: React.FC<Software360ModalProps> = ({ softwareId, 
     mudarSituacaoLicenca,
     editarLicenca,
     faturas,
+    abrirFicha,
   } = useApp();
   const [aba, setAba] = useState<AbaSoftware>(entregarPara ? 'pessoas' : 'resumo');
   // Seção 6: contrato aberto por cima da ficha (renovar, ver faturas)
@@ -399,6 +400,9 @@ export const Software360Modal: React.FC<Software360ModalProps> = ({ softwareId, 
       {nome}
     </button>
   );
+
+  // 23/12: licença criada por compra: a fatura do pedido de origem (é do pedido, não da licença: chk_fatura_alvo)
+  const compraOrigem = license.pedidoId ? faturas.filter((f) => f.pedidoId === license.pedidoId) : [];
 
   // Gastos no lugar certo: software pago por contrato mostra (e lança) os do contrato
   const secaoFaturas = (() => {
@@ -1008,6 +1012,25 @@ export const Software360Modal: React.FC<Software360ModalProps> = ({ softwareId, 
           )}
 
           {isTI && <LembreteLicenca licenca={license} />}
+          {isTI && compraOrigem.length > 0 && (
+            <section className="cartao space-y-2 p-4" aria-label="Compra de origem">
+              <h3 className="secao-titulo">Compra de origem</h3>
+              <p className="texto-aux">Licença criada pelo pedido de compra: o 1º pagamento é o gasto do pedido (as faturas da licença começam depois dele).</p>
+              <ul className="space-y-1">
+                {compraOrigem.map((f) => (
+                  <li key={f.id} className="flex flex-wrap items-center justify-between gap-2">
+                    <button type="button" onClick={() => abrirFicha({ tipo: 'pedido', id: f.pedidoId as string })} className="link text-left">
+                      {f.descricao || 'Pedido de compra'}
+                    </button>
+                    <span className="num font-semibold text-slate-900">
+                      {formatCurrency(f.valor)}
+                      {f.vencimento && <span className="texto-aux font-normal"> · vence {formatDate(f.vencimento)}</span>}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           {isTI && secaoFaturas}
         </div>
 

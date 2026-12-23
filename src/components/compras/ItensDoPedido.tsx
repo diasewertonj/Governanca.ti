@@ -435,7 +435,7 @@ const LicencaDoItem: React.FC<{
         </select>
       </div>
       {parecida && (
-        <p role="status" className="flex flex-wrap items-center gap-2 rounded-md border border-amber-300 bg-amber-50 p-2 text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100">
+        <p role="status" className="flex flex-wrap items-center gap-2 rounded-md border border-amber-300 bg-amber-50 p-2 text-amber-900">
           Já existe &quot;{parecida.nome}&quot; ({parecida.assentosTotais} assento(s)).
           <button type="button" className="btn btn-sm btn-secundario" onClick={() => usar(parecida.id)}>
             Usar a licença existente (+{i.quantidade} {i.quantidade === 1 ? 'assento' : 'assentos'})

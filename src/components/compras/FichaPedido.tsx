@@ -582,7 +582,7 @@ export const FichaPedido: React.FC<{ pedidoId: string; onClose: () => void }> = 
                             {/* 23/12: licença mostra o período (/mês, /ano); valor fechado é o valor do plano, sem × assentos */}
                             {!p.semValores && (
                               <td data-label="Unitário" className="num">
-                                {unit != null ? (valorFechado(i) ? 'plano' : `${brl(unit)}${i.tipo === 'licenca' ? sufixoCobranca(i.licencaCobranca) : ''}`) : '—'}
+                                {unit != null ? `${brl(unit)}${i.tipo === 'licenca' ? sufixoCobranca(i.licencaCobranca) : ''}${valorFechado(i) ? ' (plano)' : ''}` : '—'}
                               </td>
                             )}
                             {!p.semValores && (
@@ -1122,7 +1122,7 @@ const FormCompra: React.FC<{ pedido: PedidoCompra; onClose: () => void }> = ({ p
                 </div>
                 {/* 23/12: pedido antigo sem cobrança — informada aqui (sugestão pela licença existente ou pelo nome) */}
                 {perguntaCobranca.some((x) => x.id === i.id) && (
-                  <div className="grid grid-cols-1 gap-2 rounded-md border border-amber-300 bg-amber-50 p-2 sm:grid-cols-2 dark:border-amber-700 dark:bg-amber-950/40">
+                  <div className="grid grid-cols-1 gap-2 rounded-md border border-amber-300 bg-amber-50 p-2 sm:grid-cols-2">
                     <div>
                       <label htmlFor={`compra-cob-${i.id}`} className="texto-aux">Cobrança da licença *</label>
                       <select

@@ -138,7 +138,8 @@ export function cotacaoPronta(p: Pick<PedidoCompra, 'status' | 'cotacoes' | 'ite
   if (p.cotacaoReaberta) return false;
   if (p.status === 'aguardando') return true;
   if (p.cotacoes.some((c) => !c.itemId)) return true;
-  return p.itens.length > 0 && p.itens.every((i) => p.cotacoes.some((c) => c.itemId === i.id));
+  // temOpcao: quem pediu não lê as opções da T.I., mas o banco diz que o item já foi cotado (sem preço)
+  return p.itens.length > 0 && p.itens.every((i) => i.temOpcao || p.cotacoes.some((c) => c.itemId === i.id));
 }
 
 export function vezDoPedido(p: DadosVez): VezPedido {
@@ -277,6 +278,20 @@ export function descricaoVezPedido(p: DadosVez & Pick<PedidoCompra, 'gestorNome'
   }
 }
 /** Valor do pedido: o final (comprado), a cotação vencedora ou a soma estimada dos itens */
+/** 23/12: período do valor do pedido — só licenças com a mesma cobrança recorrente viram "/mês" ou "/ano"; o resto é gasto único */
+export function periodoDoPedido(p: Pick<PedidoCompra, 'itens'>): 'mensal' | 'anual' | 'unico' {
+  const c = p.itens.length > 0 && p.itens.every((i) => i.tipo === 'licenca') ? new Set(p.itens.map((i) => i.licencaCobranca || 'unico')) : null;
+  if (!c || c.size !== 1) return 'unico';
+  const [v] = [...c];
+  return v === 'mensal' || v === 'anual' ? v : 'unico';
+}
+
+/** Soma de pedidos sem misturar períodos: gasto único, por mês e por ano separados */
+export function totaisPorPeriodo(lista: Pick<PedidoCompra, 'itens' | 'valorFinal' | 'cotacoes'>[]): Record<'mensal' | 'anual' | 'unico', number> {
+  const r = { mensal: 0, anual: 0, unico: 0 };
+  for (const p of lista) r[periodoDoPedido(p)] += valorDoPedido(p);
+  return { mensal: centavos(r.mensal), anual: centavos(r.anual), unico: centavos(r.unico) };
+}
 export function valorDoPedido(p: Pick<PedidoCompra, 'valorFinal' | 'cotacoes' | 'itens'>): number {
   if (p.valorFinal != null) return p.valorFinal;
   // Cotação antiga (do pedido inteiro): valor total

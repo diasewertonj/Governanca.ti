@@ -1,3 +1,4 @@
+import { cotacaoPronta, periodoDoPedido, totaisPorPeriodo } from './compras.ts';
 import { describe, expect, it } from 'vitest';
 import {
   camposLicencaNova,
@@ -107,5 +108,19 @@ describe('nomeLicencaIgual (pré-seleciona a existente)', () => {
   it('igual sem acento/maiúsculas/parênteses; prefixo não conta', () => {
     expect(nomeLicencaIgual('Adobe Acrobat Pro', 'adobe acrobat pro (assento anual)')).toBe(true);
     expect(nomeLicencaIgual('Adobe Acrobat Pro', 'Adobe Acrobat Pro DC')).toBe(false);
+  });
+});
+describe('lista e status sem misturar nem expor', () => {
+  const lic = (c: 'mensal' | 'anual' | 'unico', v: number) => ({ valorFinal: v, cotacoes: [], itens: [{ id: 'i', tipo: 'licenca' as const, descricao: 'x', quantidade: 1, licencaCobranca: c }] });
+  it('total da lista separa gasto único, /mês e /ano', () => {
+    const eq = { valorFinal: 1000, cotacoes: [], itens: [{ id: 'e', tipo: 'equipamento' as const, descricao: 'n', quantidade: 1 }] };
+    expect(periodoDoPedido(lic('anual', 3000))).toBe('anual');
+    expect(periodoDoPedido(eq)).toBe('unico');
+    expect(totaisPorPeriodo([lic('mensal', 125), lic('anual', 3000), lic('unico', 50), eq] as never)).toEqual({ mensal: 125, anual: 3000, unico: 1050 });
+  });
+  it('quem pediu (sem ler as opções) vê a cotação pronta pelo temOpcao do banco', () => {
+    const base = { status: 'em_cotacao' as const, cotacoes: [], cotacaoReaberta: false };
+    expect(cotacaoPronta({ ...base, itens: [{ id: 'i', tipo: 'licenca', descricao: 'x', quantidade: 1 }] } as never)).toBe(false);
+    expect(cotacaoPronta({ ...base, itens: [{ id: 'i', tipo: 'licenca', descricao: 'x', quantidade: 1, temOpcao: true }] } as never)).toBe(true);
   });
 });

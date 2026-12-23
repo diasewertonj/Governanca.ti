@@ -1006,6 +1006,8 @@ export interface ItemPedido {
   imagemUrl?: string;
   /** Recebimento parcial: quantas unidades já chegaram e a divergência registrada */
   quantidadeRecebida?: number;
+  /** O item já tem opção de compra (vem da pedidos_visiveis para quem não lê as opções) */
+  temOpcao?: boolean;
   divergencia?: string;
 }
 
