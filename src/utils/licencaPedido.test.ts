@@ -114,8 +114,8 @@ describe('lista e status sem misturar nem expor', () => {
   const lic = (c: 'mensal' | 'anual' | 'unico', v: number) => ({ valorFinal: v, cotacoes: [], itens: [{ id: 'i', tipo: 'licenca' as const, descricao: 'x', quantidade: 1, licencaCobranca: c }] });
   it('total da lista separa gasto único, /mês e /ano', () => {
     const eq = { valorFinal: 1000, cotacoes: [], itens: [{ id: 'e', tipo: 'equipamento' as const, descricao: 'n', quantidade: 1 }] };
-    expect(periodoDoPedido(lic('anual', 3000))).toBe('anual');
-    expect(periodoDoPedido(eq)).toBe('unico');
+    expect(periodoDoPedido(lic('anual', 3000) as never)).toBe('anual');
+    expect(periodoDoPedido(eq as never)).toBe('unico');
     expect(totaisPorPeriodo([lic('mensal', 125), lic('anual', 3000), lic('unico', 50), eq] as never)).toEqual({ mensal: 125, anual: 3000, unico: 1050 });
   });
   it('quem pediu (sem ler as opções) vê a cotação pronta pelo temOpcao do banco', () => {
