@@ -3,7 +3,12 @@
 // esperando por ela, admissão/desligamento). Regras puras (testadas).
 import type { UserRole } from '../types/index.ts';
 
-export type AcaoNotificacao = { tipo: 'chamado'; id: string } | { tipo: 'processo'; id: string } | { tipo: 'vista'; vista: string };
+/** 23/12: 'pedido' abre a ficha do pedido (antes o aviso levava só à lista de pedidos) */
+export type AcaoNotificacao =
+  | { tipo: 'chamado'; id: string }
+  | { tipo: 'processo'; id: string }
+  | { tipo: 'pedido'; id: string }
+  | { tipo: 'vista'; vista: string };
 
 export interface Notificacao {
   /** Chave estável (evita avisar a mesma coisa duas vezes) */
@@ -84,7 +89,7 @@ export function novidades(antes: Foto, agora: Foto, eu: { id?: string; papel: Us
         titulo: `Pedido ${p.codigo || ''} esperando por você`.replace(/\s+/g, ' '),
         texto: p.titulo,
         criadaEm: quando,
-        acao: { tipo: 'vista', vista: 'pedidos_compra' },
+        acao: { tipo: 'pedido', id: p.id },
       });
   return out;
 }
@@ -133,9 +138,9 @@ export function pendenciasDesdeVisita(
     out.push({
       id: `pedido:${p.id}:${marcaDoPedido(p)}`,
       titulo: `Pedido ${p.codigo || ''} esperando sua aprovação`.replace(/\s+/g, ' '),
-      texto: 'Abra Pedidos de compra para aprovar, devolver ou recusar.',
+      texto: 'Abra o pedido para aprovar, devolver ou recusar.',
       criadaEm: quando,
-      acao: { tipo: 'vista', vista: 'pedidos_compra' },
+      acao: { tipo: 'pedido', id: p.id },
     });
   }
   const agoraMs = new Date(quando).getTime();
