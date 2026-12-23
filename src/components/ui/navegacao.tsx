@@ -111,8 +111,11 @@ export const Caminho: React.FC<{ niveis: { id: number; rotulo: string }[]; indic
   const ate = niveis.slice(0, indice + 1);
   // Caminhos longos: o primeiro, "…" e os dois últimos
   const mostrar = ate.length > 4 ? [ate[0], null, ...ate.slice(-3)] : ate;
+  // 23/12: o nível de onde a janela saiu (ex.: a ficha em "Dar baixa") aparece inteiro,
+  // quebrando linha — o "…" cortava o nome do equipamento; os mais antigos seguem curtos
+  const pai = ate[ate.length - 2];
   return (
-    <nav aria-label="Caminho" className="hidden sm:flex min-w-0 items-center gap-1 texto-aux">
+    <nav aria-label="Caminho" className="hidden sm:flex min-w-0 flex-wrap items-center gap-x-1 texto-aux">
       {mostrar.map((n, i) =>
         n === null ? (
           <span key={`r${i}`} className="flex items-center gap-1">
@@ -126,7 +129,7 @@ export const Caminho: React.FC<{ niveis: { id: number; rotulo: string }[]; indic
               </span>
             ) : (
               <>
-                <button type="button" onClick={() => voltarAte?.(niveis.findIndex((x) => x.id === n.id))} className="link truncate max-w-[12rem]">
+                <button type="button" onClick={() => voltarAte?.(niveis.findIndex((x) => x.id === n.id))} className={n.id === pai?.id ? 'link min-w-0 break-words text-left' : 'link truncate max-w-[12rem]'}>
                   {n.rotulo}
                 </button>
                 <ChevronRight className="ico-sm" aria-hidden="true" />
