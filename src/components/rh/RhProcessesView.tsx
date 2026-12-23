@@ -59,10 +59,11 @@ export const RhProcessesView: React.FC = () => {
   const sugereTI = currentRole === 'ti_admin' || currentRole === 'ti_suporte';
   const sugereAdmin = currentRole === 'ti_admin';
   // Solicitante é quem está abrindo, com o papel real: T.I. abrindo o processo
-  // não vira "(Gente & Gestão)" nem setor Recursos Humanos
+  // não vira setor Recursos Humanos. 23/12: só o nome do cadastro (como o banco grava e
+  // como o pedido de compra mostra); o setor vai em solicitanteSetorNome, não colado no nome
   const solicitante = {
     solicitanteId: currentUser?.id || 'emp-2',
-    solicitanteNome: `${currentUser?.nome || ROTULO_PAPEL[currentRole]} (${currentRole === 'rh' ? 'Gente & Gestão' : ROTULO_PAPEL[currentRole]})`,
+    solicitanteNome: currentUser?.nome || ROTULO_PAPEL[currentRole],
     solicitanteEmail: currentUser?.email || (currentRole === 'rh' ? 'rh@nexuscorp.com.br' : ''),
     solicitanteCargo: currentUser?.cargo || ROTULO_PAPEL[currentRole],
     solicitanteSetorNome:

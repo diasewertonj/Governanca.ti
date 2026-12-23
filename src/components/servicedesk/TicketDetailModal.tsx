@@ -715,7 +715,7 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
           {/* 07/12 (modelo A): o solicitante na caixinha de sempre, no topo */}
           {!souSolicitante && (
             <CartaoInfo rotulo="Solicitante" className="mt-2">
-              <NomePessoa id={ticket.solicitanteId} nome={ticket.solicitanteNome} title={ticket.solicitanteEmail} />
+              <NomePessoa id={ticket.solicitanteId} nome={employees.find((e) => e.id === ticket.solicitanteId)?.nome || ticket.solicitanteNome} title={ticket.solicitanteEmail} />
               <span className="block text-xs text-slate-500">
                 {[
                   ticket.solicitanteSetorNome,

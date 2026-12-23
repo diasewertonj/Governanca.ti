@@ -190,7 +190,8 @@ export const TelaProcesso: React.FC<{ chamadoId: string; onVoltar: () => void; e
             {ticket.tecnicoResponsavelNome || 'Ninguém da T.I. ainda'}
           </CartaoInfo>
           <CartaoInfo rotulo="Solicitante">
-            {ticket.solicitanteNome}
+            {/* 23/12: nome do cadastro, igual para RH e T.I. (processos antigos gravavam "Nome (Gente & Gestão)") */}
+            {employees.find((e) => e.id === ticket.solicitanteId)?.nome || ticket.solicitanteNome}
             <span className="block texto-aux font-normal">{formatDateTime(ticket.dataCriacao)}</span>
           </CartaoInfo>
         </GradeInfo>
