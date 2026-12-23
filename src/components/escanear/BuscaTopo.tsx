@@ -8,6 +8,7 @@
  *   e manda Enter — mesmo sem achar, a folha abre (para vincular). Senão, segue a busca por texto.
  */
 import React, { lazy, Suspense, useId, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Armchair, Laptop, ScanLine, Search, UserRound, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import { casaBusca, decidirEnterBusca, pareceBipador, resolverCodigo } from '../../utils/escanear.ts';
@@ -238,6 +239,8 @@ export const BuscaTopo: React.FC = () => {
         )}
       </div>
 
+      {/* Fora do topo (portal): o cabeçalho cria o próprio empilhamento e os avisos ficariam por cima */}
+      {createPortal(
       <Suspense fallback={null}>
         {leitor && (
           <EscanearEtiqueta
@@ -256,7 +259,9 @@ export const BuscaTopo: React.FC = () => {
         )}
         {cadastroAtivo !== null && <NewAssetModal inicial={{ codigoEtiqueta: cadastroAtivo }} onClose={() => setCadastroAtivo(null)} />}
         {imobilizado && <ImobilizadoAvulso fichaId={imobilizado.fichaId} novoComCodigo={imobilizado.novoComCodigo} onFechar={() => setImobilizado(null)} />}
-      </Suspense>
+      </Suspense>,
+      document.body
+      )}
     </>
   );
 };

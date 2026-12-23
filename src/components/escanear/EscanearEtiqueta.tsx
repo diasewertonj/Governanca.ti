@@ -396,8 +396,8 @@ export const EscanearEtiqueta: React.FC<EscanearProps> = ({ onFechar, codigoInic
   }
 
   return (
-    <div className="modal-tela fixed inset-0 z-[65] bg-slate-950/70 sm:flex sm:items-center sm:justify-center sm:p-4" role="dialog" aria-modal="true" aria-label="Escanear etiqueta">
-      <div className="relative flex h-[100dvh] w-full flex-col overflow-hidden bg-slate-950 text-white sm:h-[min(40rem,calc(100dvh-2rem))] sm:max-w-md sm:rounded-2xl sm:shadow-2xl">
+    <div className="modal-tela fixed inset-0 z-[65] bg-black/70 sm:flex sm:items-center sm:justify-center sm:p-4" role="dialog" aria-modal="true" aria-label="Escanear etiqueta">
+      <div className="relative flex h-[100dvh] w-full flex-col overflow-hidden bg-[#020617] text-white sm:h-[min(40rem,calc(100dvh-2rem))] sm:max-w-md sm:rounded-2xl sm:shadow-2xl">
         {/* Câmera (fica sempre escura, nos dois temas) */}
         <video ref={videoRef} className={`absolute inset-0 h-full w-full object-cover ${modo === 'camera' && pronta ? '' : 'invisible'}`} playsInline muted aria-hidden="true" />
         <div className="relative z-10 flex items-center justify-between gap-2 p-3">
