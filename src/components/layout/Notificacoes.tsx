@@ -9,7 +9,7 @@ import { useNotificacoes } from '../../context/NotificacoesContext.tsx';
 import { tempoRelativo, type Notificacao } from '../../utils/notificacoes.ts';
 
 function useAbrir(onNavigate?: (v: string) => void) {
-  const { setSelectedTicketIdForDetail, abrirProcesso } = useApp();
+  const { setSelectedTicketIdForDetail, abrirProcesso, abrirFicha } = useApp();
   const { marcarLida } = useNotificacoes();
   return (n: Notificacao) => {
     marcarLida(n.id);
@@ -17,6 +17,8 @@ function useAbrir(onNavigate?: (v: string) => void) {
     if (!a) return;
     if (a.tipo === 'chamado') setSelectedTicketIdForDetail(a.id);
     else if (a.tipo === 'processo') abrirProcesso(a.id);
+    // 23/12: aviso de pedido abre a ficha do próprio pedido (não a lista)
+    else if (a.tipo === 'pedido') abrirFicha({ tipo: 'pedido', id: a.id });
     else onNavigate?.(a.vista);
   };
 }
@@ -83,9 +85,10 @@ export const SinoNotificacoes: React.FC<{ onNavigate?: (v: string) => void }> = 
                     className={`flex w-full items-start gap-2 px-3 py-2 text-left hover:bg-slate-50 ${n.lida ? '' : 'bg-blue-50/60'}`}
                   >
                     {!n.lida && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-blue-600" aria-label="não lida" />}
+                    {/* 23/12: título e texto quebram linha (o "…" escondia o código do pedido) */}
                     <span className="min-w-0 flex-1">
-                      <span className={`block truncate ${n.lida ? 'text-slate-700' : 'font-semibold text-slate-900'}`}>{n.titulo}</span>
-                      {n.texto && <span className="block truncate texto-aux">{n.texto}</span>}
+                      <span className={`block break-words ${n.lida ? 'text-slate-700' : 'font-semibold text-slate-900'}`}>{n.titulo}</span>
+                      {n.texto && <span className="block break-words texto-aux">{n.texto}</span>}
                     </span>
                     <span className="shrink-0 texto-aux">{tempoRelativo(n.criadaEm)}</span>
                   </button>
@@ -111,12 +114,8 @@ export const PopupsNotificacoes: React.FC<{ onNavigate?: (v: string) => void }> 
             <Bell className="ico mt-0.5 shrink-0 text-blue-600" aria-hidden="true" />
             <div className="min-w-0 flex-1">
               <p className="break-words font-semibold text-slate-900">{n.titulo}</p>
-              {/* Sem cortar no meio da linha: até 3 linhas, o texto inteiro fica no título ao passar o mouse */}
-              {n.texto && (
-                <p className="texto-aux line-clamp-3 break-words" title={n.texto}>
-                  {n.texto}
-                </p>
-              )}
+              {/* 23/12: texto inteiro, quebrando linha (o "…" escondia quem está sem termo) */}
+              {n.texto && <p className="texto-aux break-words">{n.texto}</p>}
               {n.acao && (
                 <button
                   type="button"

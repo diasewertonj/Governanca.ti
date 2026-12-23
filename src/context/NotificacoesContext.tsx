@@ -235,7 +235,7 @@ export const NotificacoesProvider: React.FC<{ children: React.ReactNode }> = ({ 
         titulo: `Nova mensagem no pedido ${ped?.codigo || ''}`.trim(),
         texto: (m.texto || ped?.titulo || '').slice(0, 120),
         criadaEm: new Date().toISOString(),
-        acao: { tipo: 'vista', vista: 'pedidos_compra' },
+        acao: { tipo: 'pedido', id: m.pedido_id },
       });
     });
     canal.subscribe((status: string) => {

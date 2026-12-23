@@ -604,11 +604,11 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares'; abaInicial?
                       type="button"
                       onClick={() => { setGrupoSel({ visao, chave: g.chave, titulo: g.local }); setVisao('lista'); }}
                       title="Ver só estes na lista"
-                      className="block max-w-full truncate text-left font-semibold text-slate-900 hover:text-blue-700"
+                      className="block max-w-full break-words text-left font-semibold text-slate-900 hover:text-blue-700"
                     >
                       {g.local}
                     </button>
-                    <p className="texto-aux truncate">
+                    <p className="texto-aux break-words">
                       {[g.unidade, `${g.itens.length} ${g.itens.length === 1 ? 'equipamento' : 'equipamentos'}`].filter(Boolean).join(' · ')}
                     </p>
                   </div>
@@ -623,11 +623,15 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares'; abaInicial?
                         className="flex w-full items-center gap-2.5 rounded-md px-1 py-1.5 text-left hover:bg-slate-50"
                       >
                         <MarcadorEquipamento nome={a.nome} categoria={a.categoria} />
+                        {/* 23/12: nome inteiro, quebrando linha (o "…" cortava o modelo do notebook) */}
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate font-medium text-slate-900">{a.nome}</span>
+                          <span className="block break-words font-medium text-slate-900">{a.nome}</span>
                           <span className="texto-aux"><span className="font-mono">{a.tag}</span>{visao !== 'pessoa' && getCustodian(a.custodianteId) ? ` · ${getCustodian(a.custodianteId)?.nome}` : ''}</span>
                         </span>
-                        <span className={`selo ${SELO_STATUS_ATIVO[a.status] || 'selo-neutro'} shrink-0`}>{rotuloSituacao(a)}</span>
+                        {/* Por pessoa, "Em uso" se repetia em todas as linhas e tomava a largura do nome: só o que foge disso */}
+                        {!(visao === 'pessoa' && a.status === 'em_uso') && (
+                          <span className={`selo ${SELO_STATUS_ATIVO[a.status] || 'selo-neutro'} shrink-0`}>{rotuloSituacao(a)}</span>
+                        )}
                       </button>
                     </li>
                   ))}

@@ -190,7 +190,7 @@ export function htmlRelatorioProcesso(t: Ticket, employees: Employee[], dados: D
 </div>
 
 <h2>${admissao ? 'Pessoa admitida' : 'Pessoa desligada'}</h2>
-<div class="grade">${dadosPessoa}${campo('Pedido por', `${esc(t.solicitanteNome)} · ${esc(formatDate(t.dataCriacao))}`)}${campo(
+<div class="grade">${dadosPessoa}${campo('Pedido por', `${esc(nome(t.solicitanteId) || t.solicitanteNome)} · ${esc(formatDate(t.dataCriacao))}`)}${campo(
     'Responsável T.I.',
     esc(t.tecnicoResponsavelNome || '')
   )}${campo(encerrado ? 'Concluído em' : 'Atualizado em', esc(formatDate(t.resolucao?.resolvidoEm || t.dataAtualizacao)))}</div>

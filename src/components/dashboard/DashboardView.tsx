@@ -216,8 +216,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onAbri
             </span>
             <span className="min-w-0">
               <span className="block texto-aux leading-tight">{k.rotulo}</span>
-              <span className="block truncate text-base font-semibold leading-tight sm:text-lg" style={{ color: 'var(--cor-texto-forte)' }}>{k.valor}</span>
-              <span className="hidden truncate texto-aux sm:block">{k.detalhe}</span>
+              <span className="block break-words text-base font-semibold leading-tight sm:text-lg" style={{ color: 'var(--cor-texto-forte)' }}>{k.valor}</span>
+              <span className="hidden break-words texto-aux leading-snug sm:block">{k.detalhe}</span>
             </span>
           </button>
         ))}
@@ -300,8 +300,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onAbri
                       </span>
                       <Icone className="ico shrink-0 text-slate-400" aria-hidden="true" />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate font-semibold text-slate-900">{i.titulo}</span>
-                        <span className="texto-aux block truncate">
+                        <span className="block break-words font-semibold text-slate-900">{i.titulo}</span>
+                        <span className="texto-aux block break-words">
                           {i.rotulo}
                           {i.detalhe ? ` · ${i.detalhe}` : ''}
                         </span>
@@ -344,8 +344,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onAbri
                 <li key={t.id}>
                   <button type="button" onClick={() => setSelectedTicketIdForDetail(t.id)} className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-slate-50">
                     <span className="min-w-0 flex-1">
-                      <span className="line-clamp-2 block break-words font-semibold text-slate-900">{t.titulo}</span>
-                      <span className="texto-aux block truncate">
+                      <span className="block break-words font-semibold text-slate-900">{t.titulo}</span>
+                      <span className="texto-aux block break-words">
                         <span className="font-mono">{t.codigo}</span> · {t.solicitanteNome} · aberto em <span className="num">{formatDate(t.dataCriacao)}</span>{t.tecnicoResponsavelNome ? ` · ${t.tecnicoResponsavelNome}` : ''}
                       </span>
                     </span>

@@ -63,6 +63,7 @@ import {
   nomeDivergente,
   patrimoniosDoItem,
   pecasDoItemPedido,
+  rotuloTipoDoItem,
   tipoDoNome,
   tipoEquipDoItem,
   tipoECategoriaDaDescricao,
@@ -577,7 +578,7 @@ export const FichaPedido: React.FC<{ pedidoId: string; onClose: () => void }> = 
                                 </ul>
                               )}
                             </td>
-                            <td data-label="Tipo">{p.tipoPedido === 'outros' ? 'Fora do inventário' : ROTULO_TIPO_ITEM[i.tipo]}</td>
+                            <td data-label="Tipo">{p.tipoPedido === 'outros' ? 'Fora do inventário' : rotuloTipoDoItem(i, ROTULO_TIPO_ITEM)}</td>
                             <td data-label="Qtd." className="num">{i.quantidade}</td>
                             {/* 23/12: licença mostra o período (/mês, /ano); valor fechado é o valor do plano, sem × assentos */}
                             {!p.semValores && (

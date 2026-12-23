@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, Archive, Info } from 'lucide-react';
+import { AlertTriangle, Archive, Info, Undo2 } from 'lucide-react';
 import { IconeDado } from '../ui/iconesDado.ts';
 import { Janela } from '../ui/Janela.tsx';
 import { useApp } from '../../context/AppContext.tsx';
@@ -26,7 +26,12 @@ import { brl } from '../../utils/financeiro.ts';
  * impede a baixa (ativo com alguém, manutenção em andamento) antes de enviar,
  * pede confirmação e só então grava; as evidências sobem depois, ligadas à baixa.
  */
-export const FormBaixa: React.FC<{ asset: Asset; onClose: () => void }> = ({ asset, onClose }) => {
+export const FormBaixa: React.FC<{
+  asset: Asset;
+  onClose: () => void;
+  /** 23/12: baixa travada porque o equipamento está com alguém → abre a devolução que já existe na ficha */
+  onRegistrarDevolucao?: () => void;
+}> = ({ asset, onClose, onRegistrarDevolucao }) => {
   const { employees, baixarAtivo, anexarArquivoAtivo, settings } = useApp();
   const [motivo, setMotivo] = useState<MotivoBaixa | ''>('');
   const [destino, setDestino] = useState<DestinoBaixa | ''>('');
@@ -48,6 +53,8 @@ export const FormBaixa: React.FC<{ asset: Asset; onClose: () => void }> = ({ ass
   const custodiante = employees.find((e) => e.id === asset.custodianteId);
   const bloqueios = bloqueiosDaBaixa(asset, motivo);
   const encerraCustodia = Boolean(asset.custodianteId && motivo && MOTIVOS_SEM_DEVOLUCAO.includes(motivo));
+  // Travada pela custódia (não por manutenção): a saída é registrar a devolução
+  const travadaPelaCustodia = Boolean(asset.custodianteId && !encerraCustodia && asset.status !== 'descartado');
   // Fase 11: valor contábil na data da baixa (compra − depreciação até lá)
   const contabil = depreciacao(asset, settings.vidaUtil, dataBaixa || isoLocal(new Date()));
 
@@ -156,6 +163,16 @@ export const FormBaixa: React.FC<{ asset: Asset; onClose: () => void }> = ({ ass
                   <li key={b}>{b}</li>
                 ))}
               </ul>
+              {travadaPelaCustodia && onRegistrarDevolucao && (
+                <button
+                  type="button"
+                  onClick={() => void confirmarDescarte(itensPendentes).then((ok) => ok && onRegistrarDevolucao())}
+                  className="btn btn-sm btn-secundario"
+                >
+                  <Undo2 aria-hidden="true" />
+                  Registrar devolução{custodiante ? ` de ${custodiante.nome}` : ''}
+                </button>
+              )}
             </div>
           )}
           {encerraCustodia && (
