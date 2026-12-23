@@ -206,6 +206,8 @@ export interface Asset {
 export interface SoftwareLicense {
   id: string;
   nome: string;
+  /** 23/12: pedido de compra que criou a licença */
+  pedidoId?: string;
   fornecedor: string;
   chaveContrato: string;
   assentosTotais: number;
@@ -979,6 +981,9 @@ export interface Orcamento {
 export type StatusPedido = 'rascunho' | 'em_cotacao' | 'aguardando' | 'aprovado' | 'recusado' | 'comprado' | 'recebido' | 'cancelado';
 export type TipoItemPedido = 'equipamento' | 'acessorio' | 'licenca' | 'servico';
 
+/** Como a licença comprada é cobrada (pagamento único = sem custo recorrente) */
+export type CobrancaLicenca = 'mensal' | 'anual' | 'unico';
+
 export interface ItemPedido {
   id: string;
   tipo: TipoItemPedido;
@@ -989,6 +994,10 @@ export interface ItemPedido {
   especificacao?: string;
   estoqueItemId?: string;
   licencaId?: string;
+  /** 23/12: item de licença — cobrança, preço por assento e renovação (cotação; vazio = pedido antigo) */
+  licencaCobranca?: CobrancaLicenca;
+  licencaPrecoAssento?: boolean;
+  licencaRenovacaoAuto?: boolean;
   quantidade: number;
   /** Estimado até a compra; depois, o valor pago (RH e gestor não recebem) */
   valorUnitario?: number;
@@ -999,6 +1008,8 @@ export interface ItemPedido {
   imagemUrl?: string;
   /** Recebimento parcial: quantas unidades já chegaram e a divergência registrada */
   quantidadeRecebida?: number;
+  /** O item já tem opção de compra (vem da pedidos_visiveis para quem não lê as opções) */
+  temOpcao?: boolean;
   divergencia?: string;
 }
 

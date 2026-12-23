@@ -73,6 +73,21 @@ export const PainelCotacao: React.FC<{ pedido: PedidoCompra; onAlterado: (altera
   const semOpcao = p.itens.filter((i) => !p.cotacoes.some((c) => c.itemId === i.id)).length;
   const salvar = async () => {
     if (p.itens.some((i) => !i.descricao.trim())) return setErro('Descreva cada item.');
+    // 23/12: licença nova precisa da cobrança (mensal, anual ou pagamento único)
+    const semCobranca = p.itens.find((i) => i.tipo === 'licenca' && !i.licencaId && !i.licencaCobranca);
+    if (semCobranca) return setErro(`Escolha a cobrança de "${semCobranca.descricao}" (mensal, anual ou pagamento único).`);
+    // Opção com preço em branco: confirma antes (antes ia para a aprovação como R$ 0,00)
+    const zeradas = p.cotacoes.filter((c) => c.itemId && !(c.valor > 0));
+    if (
+      zeradas.length &&
+      !(await confirmar({
+        titulo: 'Opção sem preço',
+        mensagem: `${zeradas.length === 1 ? 'Uma opção está' : `${zeradas.length} opções estão`} sem preço. A opção fica sem preço na aprovação. Salvar assim mesmo?`,
+        confirmar: 'Salvar sem preço',
+        cancelar: 'Informar o preço',
+      }))
+    )
+      return;
     if (
       vaiParaAprovacao &&
       !(await confirmar({

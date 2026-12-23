@@ -5,14 +5,28 @@
  * opção de compra). O preenchimento segue a lógica do cadastro de ativos: um campo "Tipo",
  * marcas do tipo, modelos já cadastrados e descrição montada (tudo editável).
  */
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, ExternalLink, Paperclip, Plus, Search, Trash2 } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import { useRecursos } from '../../context/RecursosContext.tsx';
 import { useCompras } from '../../context/ComprasContext.tsx';
-import type { CotacaoPedido, ItemPedido, PedidoCompra } from '../../types/index.ts';
+import type { CobrancaLicenca, CotacaoPedido, ItemPedido, PedidoCompra } from '../../types/index.ts';
 import { brl } from '../../utils/financeiro.ts';
 import { opcoesDoItem, unitarioDoItem } from '../../utils/compras.ts';
+import {
+  ROTULO_COBRANCA,
+  camposLicencaNova,
+  cobrancaDaLicenca,
+  dadosLicencaDoItem,
+  licencaComMesmoNome,
+  licencaDepois,
+  nomeLicencaIgual,
+  rotuloValorLicenca,
+  sufixoCobranca,
+  totalDoItem,
+  valorFechado,
+  valorPorAssento,
+} from '../../utils/licencaPedido.ts';
 import { fabricantesDaCategoria } from '../../utils/especificacoes.ts';
 import { camposEspec, descricaoSugerida, lerEspecItem, montarEspecItem, opcoesTipoItem, tipoEquipDoItem, valorTipoItem } from '../../utils/itemPedido.ts';
 import { CampoMoeda, CampoSugestoes } from '../ui/Campos.tsx';
@@ -55,10 +69,13 @@ export const ItensDoPedido: React.FC<Props> = ({ pedido: p, setP, simples, id, a
         const qtdOpcoes = opcoesDoItem(p, i.id).length;
         // Unitário: preço da opção recomendada, senão o estimado (utils/compras)
         const unitario = unitarioDoItem(p, i);
-        const total = i.quantidade * (unitario || 0);
+        // Licença com valor fechado: o total é o valor do plano (sem × assentos)
+        const total = totalDoItem(i, unitario);
+        const fechado = valorFechado(i);
+        const sufixo = i.tipo === 'licenca' ? sufixoCobranca(i.licencaCobranca) : '';
         const resumo = [
-          `${i.quantidade} ${i.quantidade === 1 ? 'unid.' : 'unids.'}`,
-          !simples && total ? brl(total) : '',
+          i.tipo === 'licenca' ? `${i.quantidade} ${i.quantidade === 1 ? 'assento' : 'assentos'}` : `${i.quantidade} ${i.quantidade === 1 ? 'unid.' : 'unids.'}`,
+          !simples && total ? `${brl(total)}${sufixo}` : '',
           qtdOpcoes ? `${qtdOpcoes} ${qtdOpcoes === 1 ? 'opção' : 'opções'}` : '',
         ].filter(Boolean);
         return (
@@ -97,10 +114,18 @@ export const ItensDoPedido: React.FC<Props> = ({ pedido: p, setP, simples, id, a
                   <p className="texto-aux text-right">
                     Subtotal do item:{' '}
                     {unitario ? (
-                      <>
-                        <span className="num">{i.quantidade}</span> × <span className="num">{brl(unitario)}</span> ={' '}
-                        <span className="num font-semibold text-slate-900">{brl(total)}</span>
-                      </>
+                      fechado ? (
+                        <>
+                          valor do plano <span className="num font-semibold text-slate-900">{brl(total)}</span>
+                          {sufixo} ({i.quantidade} {i.quantidade === 1 ? 'assento' : 'assentos'})
+                        </>
+                      ) : (
+                        <>
+                          <span className="num">{i.quantidade}</span> × <span className="num">{brl(unitario)}</span> ={' '}
+                          <span className="num font-semibold text-slate-900">{brl(total)}</span>
+                          {sufixo}
+                        </>
+                      )
                     ) : (
                       <span className="font-semibold text-slate-900">a cotar</span>
                     )}
@@ -130,8 +155,9 @@ const CamposDoItem: React.FC<{
   id: (c: string) => string;
   mudarItem: (id: string, mud: Partial<ItemPedido>) => void;
 }> = ({ item: i, n, simples, outros, id, mudarItem }) => {
-  const { assets, licenses } = useApp();
+  const { assets } = useApp();
   const { estoque } = useRecursos();
+  const licenca = i.tipo === 'licenca';
   // Tipo do equipamento: lido da descrição; a descrição segue tipo + marca + modelo até ser editada
   const [tipoEquip, setTipoEquip] = useState(() => tipoEquipDoItem(i));
   // Item novo (equipamento sem tipo nem descrição) começa sem pré-seleção: "Escolha o tipo…"
@@ -153,7 +179,16 @@ const CamposDoItem: React.FC<{
     setTipoEscolhido(true);
     setTipoEquip(o.tipoEquip || '');
     atualizar(
-      { tipo: o.tipo, categoriaAtivo: o.tipo === 'equipamento' ? o.categoria : undefined, estoqueItemId: undefined, licencaId: undefined },
+      {
+        tipo: o.tipo,
+        categoriaAtivo: o.tipo === 'equipamento' ? o.categoria : undefined,
+        estoqueItemId: undefined,
+        licencaId: undefined,
+        // Licença nova começa com preço por assento e renovação automática; a cobrança vem do nome ("anual") ou é escolhida
+        ...(o.tipo === 'licenca'
+          ? { ...camposLicencaNova(i.descricao), marca: undefined, modelo: undefined, especificacao: undefined }
+          : { licencaCobranca: undefined, licencaPrecoAssento: undefined, licencaRenovacaoAuto: undefined }),
+      },
       o.tipoEquip || ''
     );
   };
@@ -214,13 +249,20 @@ const CamposDoItem: React.FC<{
             </div>
           </>
         ) : (
-          <div className="sm:col-span-2 lg:col-span-2">
-            <label htmlFor={id(`desc-${n}`)} className="texto-aux">Descrição</label>
-            <input id={id(`desc-${n}`)} value={i.descricao} onChange={(e) => mudarItem(i.id, { descricao: e.target.value })} placeholder={i.tipo === 'servico' ? 'Ex.: Instalação de rede no 2º andar' : 'O que é'} className="campo campo-sm" />
+          // Software: o nome do plano costuma ser longo — ocupa a linha toda ao lado do Tipo
+          <div className={licenca ? 'sm:col-span-2 xl:col-span-4' : 'sm:col-span-2 lg:col-span-2'}>
+            <label htmlFor={id(`desc-${n}`)} className="texto-aux">{licenca ? 'Nome do software / plano' : 'Descrição'}</label>
+            <input
+              id={id(`desc-${n}`)}
+              value={i.descricao}
+              onChange={(e) => mudarItem(i.id, { descricao: e.target.value })}
+              placeholder={i.tipo === 'servico' ? 'Ex.: Instalação de rede no 2º andar' : licenca ? 'Ex.: Microsoft 365 Business Standard' : 'O que é'}
+              className="campo campo-sm"
+            />
           </div>
         )}
         <div>
-          <label htmlFor={id(`qtd-${n}`)} className="texto-aux">Quantidade</label>
+          <label htmlFor={id(`qtd-${n}`)} className="texto-aux">{licenca ? 'Assentos (usuários)' : 'Quantidade'}</label>
           <input
             id={id(`qtd-${n}`)}
             type="number"
@@ -233,7 +275,9 @@ const CamposDoItem: React.FC<{
         </div>
         {!simples && (
           <div>
-            <label htmlFor={id(`valor-${n}`)} className="texto-aux">Valor unitário estimado</label>
+            <label htmlFor={id(`valor-${n}`)} className="texto-aux">
+              {licenca ? rotuloValorLicenca(i) : 'Valor unitário estimado'}
+            </label>
             <CampoPreco id={id(`valor-${n}`)} valor={i.valorUnitario} onMudar={(v) => mudarItem(i.id, { valorUnitario: v })} />
           </div>
         )}
@@ -324,28 +368,150 @@ const CamposDoItem: React.FC<{
           </select>
         </div>
       )}
-      {i.tipo === 'licenca' && (
-        <div>
-          <label htmlFor={id(`lic-${n}`)} className="texto-aux">Licença (os assentos aumentam ao receber)</label>
-          <select
-            id={id(`lic-${n}`)}
-            value={i.licencaId || ''}
-            onChange={(e) => {
-              const l = licenses.find((x) => x.id === e.target.value);
-              mudarItem(i.id, { licencaId: e.target.value || undefined, descricao: l ? `${l.nome} (assentos)` : i.descricao });
-            }}
-            className="campo campo-sm sm:w-96"
-          >
-            <option value="">Licença nova (cadastre ao receber)</option>
-            {licenses.filter((l) => l.status !== 'inativa').map((l) => (
+      {i.tipo === 'licenca' && !simples && <LicencaDoItem item={i} n={n} id={id} mudarItem={mudarItem} />}
+      {i.tipo === 'licenca' && simples && <p className="ajuda">A T.I. confere se o software já existe na empresa e cota o plano (mensal, anual ou pagamento único).</p>}
+    </fieldset>
+  );
+};
+
+/** 23/12 · Licença do item: existente (+N assentos) ou nova (cobrança, tipo de preço e renovação) */
+const LicencaDoItem: React.FC<{
+  item: ItemPedido;
+  n: number;
+  id: (c: string) => string;
+  mudarItem: (id: string, mud: Partial<ItemPedido>) => void;
+}> = ({ item: i, n, id, mudarItem }) => {
+  const { licenses } = useApp();
+  const existente = licenses.find((l) => l.id === i.licencaId);
+  const parecida = !existente ? licencaComMesmoNome(i.descricao, licenses) : undefined;
+  // "Licença nova" escolhida de propósito: não volta a pré-selecionar a existente
+  const escolheuNova = useRef(false);
+  const usar = (licencaId: string) => {
+    const l = licenses.find((x) => x.id === licencaId);
+    if (!l) return mudarItem(i.id, { licencaId: undefined, ...camposLicencaNova(i.descricao) });
+    const d = dadosLicencaDoItem({ descricao: l.nome }, l);
+    const porAssento = valorPorAssento(l);
+    mudarItem(i.id, {
+      licencaId: l.id,
+      descricao: l.nome,
+      licencaCobranca: d.cobranca,
+      licencaPrecoAssento: d.precoAssento,
+      licencaRenovacaoAuto: d.renovacaoAuto,
+      // Valor fechado: o acréscimo no plano (assentos novos pelo valor médio do assento)
+      valorUnitario: i.valorUnitario ?? (porAssento != null ? (d.precoAssento ? porAssento : Math.round(porAssento * i.quantidade * 100) / 100) : undefined),
+    });
+  };
+  // 23/12: nome igual ao de uma licença cadastrada — já vem a existente (dá para trocar para "Licença nova")
+  const igual = !existente && parecida && nomeLicencaIgual(parecida.nome, i.descricao) ? parecida : undefined;
+  useEffect(() => {
+    if (igual && !escolheuNova.current) usar(igual.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [igual?.id]);
+  const cobranca = i.licencaCobranca;
+  const sufixo = sufixoCobranca(cobranca);
+  const depois = existente ? licencaDepois(existente, i.quantidade, totalDoItem(i, i.valorUnitario)) : null;
+  return (
+    <div className="space-y-2 rounded-md border border-slate-300 bg-slate-50 p-3">
+      <div>
+        <label htmlFor={id(`lic-${n}`)} className="texto-aux">Licença</label>
+        <select
+          id={id(`lic-${n}`)}
+          value={i.licencaId || ''}
+          onChange={(e) => {
+            escolheuNova.current = !e.target.value;
+            usar(e.target.value);
+          }}
+          className="campo campo-sm sm:w-96"
+        >
+          <option value="">Licença nova (criada ao receber)</option>
+          {licenses
+            .filter((l) => l.status !== 'inativa')
+            .sort((a, b) => a.nome.localeCompare(b.nome))
+            .map((l) => (
               <option key={l.id} value={l.id}>
-                {l.nome} · {l.assentosTotais} assento(s)
+                {l.nome} · {l.assentosTotais} assento(s) — somar assentos
               </option>
             ))}
-          </select>
+        </select>
+      </div>
+      {parecida && (
+        <p role="status" className="flex flex-wrap items-center gap-2 rounded-md border border-amber-300 bg-amber-50 p-2 text-amber-900">
+          Já existe &quot;{parecida.nome}&quot; ({parecida.assentosTotais} assento(s)).
+          <button type="button" className="btn btn-sm btn-secundario" onClick={() => usar(parecida.id)}>
+            Usar a licença existente (+{i.quantidade} {i.quantidade === 1 ? 'assento' : 'assentos'})
+          </button>
+        </p>
+      )}
+      {existente && depois ? (
+        <p className="texto-aux">
+          {cobranca ? `${ROTULO_COBRANCA[cobranca]} · ` : existente.formaCobranca === 'contrato' ? 'Paga pelo contrato · ' : 'Sem custo próprio · '}
+          {existente.pagamento?.precoPorAssento ? 'preço por assento' : 'valor fechado'} · hoje {existente.assentosTotais} assento(s)
+          {existente.valorMensal > 0 ? ` · ${brl(existente.valorMensal)}${sufixoCobranca(cobrancaDaLicenca(existente))}` : ''} → depois {depois.assentos} assento(s)
+          {depois.automatico
+            ? depois.valor
+              ? ` · ${brl(depois.valor)}${sufixoCobranca(cobrancaDaLicenca(existente))}`
+              : ''
+            : ` · o novo valor é informado no recebimento${depois.sugerido ? ` (sugestão ${brl(depois.sugerido)}${sufixoCobranca(cobrancaDaLicenca(existente))})` : ''}`}
+          .
+        </p>
+      ) : (
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+          <div>
+            <label htmlFor={id(`lic-cob-${n}`)} className="texto-aux">Cobrança</label>
+            <select
+              id={id(`lic-cob-${n}`)}
+              value={cobranca || ''}
+              onChange={(e) =>
+                // Grava também os padrões que a tela mostra (por assento, renova sozinha)
+                mudarItem(i.id, {
+                  licencaCobranca: (e.target.value || undefined) as CobrancaLicenca | undefined,
+                  licencaPrecoAssento: i.licencaPrecoAssento ?? true,
+                  licencaRenovacaoAuto: i.licencaRenovacaoAuto ?? true,
+                })
+              }
+              className="campo campo-sm"
+              aria-invalid={!cobranca}
+            >
+              {!cobranca && <option value="">Escolha…</option>}
+              {(Object.keys(ROTULO_COBRANCA) as CobrancaLicenca[]).map((c) => (
+                <option key={c} value={c}>
+                  {ROTULO_COBRANCA[c]}
+                </option>
+              ))}
+            </select>
+          </div>
+          {cobranca !== 'unico' && (
+            <>
+              <div>
+                <label htmlFor={id(`lic-preco-${n}`)} className="texto-aux">Tipo de preço</label>
+                <select
+                  id={id(`lic-preco-${n}`)}
+                  value={i.licencaPrecoAssento === false ? 'fechado' : 'assento'}
+                  onChange={(e) => mudarItem(i.id, { licencaPrecoAssento: e.target.value === 'assento', licencaRenovacaoAuto: i.licencaRenovacaoAuto ?? true })}
+                  className="campo campo-sm"
+                >
+                  <option value="assento">Por assento (o total acompanha os assentos)</option>
+                  <option value="fechado">Valor fechado do plano</option>
+                </select>
+              </div>
+              <label className="inline-flex items-center gap-2 self-end pb-1.5 text-slate-700">
+                <input type="checkbox" checked={i.licencaRenovacaoAuto !== false} onChange={(e) => mudarItem(i.id, { licencaRenovacaoAuto: e.target.checked })} />
+                Renovação automática
+              </label>
+            </>
+          )}
+          <p className="ajuda sm:col-span-3">
+            {cobranca === 'unico'
+              ? 'Pagamento único: a licença entra sem custo recorrente; o custo fica no gasto do pedido.'
+              : !cobranca
+                ? 'Escolha a cobrança: sem ela a cotação não é salva.'
+                : `O 1º vencimento é informado ao registrar a compra; a renovação é ${cobranca === 'anual' ? '1 ano' : '1 mês'} depois. ${
+                    i.licencaPrecoAssento === false ? `Valor fechado: o valor do plano${sufixo}, sem multiplicar pelos assentos.` : `Valor por assento${sufixo}.`
+                  }`}
+          </p>
         </div>
       )}
-    </fieldset>
+    </div>
   );
 };
 
@@ -375,7 +541,8 @@ export const ProdutoDoItem: React.FC<PropsProduto> = ({ pedido: p, item: i, n, s
   const opcoes = opcoesDoItem(p, i.id);
   const mudarOp = (oid: string, mud: Partial<CotacaoPedido>) => setP((x) => ({ ...x, cotacoes: x.cotacoes.map((c) => (c.id === oid ? { ...c, ...mud } : c)) }));
   const criarOpcao = (link = '') => {
-    const nova: CotacaoPedido = { id: `cot-${crypto.randomUUID()}`, itemId: i.id, fornecedorId: '', valor: 0, vencedora: false, link: link || undefined };
+    // 23/12: a opção já nasce com o valor que a T.I. informou no item (antes ficava R$ 0,00)
+    const nova: CotacaoPedido = { id: `cot-${crypto.randomUUID()}`, itemId: i.id, fornecedorId: '', valor: simples ? 0 : i.valorUnitario || 0, vencedora: false, link: link || undefined };
     setP((x) => ({ ...x, cotacoes: [...x.cotacoes, nova] }));
     return nova;
   };
@@ -498,20 +665,28 @@ export const ProdutoDoItem: React.FC<PropsProduto> = ({ pedido: p, item: i, n, s
               id={id(`op-${n}-${k}-desc`)}
               value={c.descricao || ''}
               onChange={(e) => mudarOp(c.id, { descricao: e.target.value })}
-              placeholder="Ex.: Notebook Dell Inspiron 15, Core i5, 16 GB"
+              placeholder={i.tipo === 'licenca' ? 'Ex.: Microsoft 365 Business Standard (anual)' : 'Ex.: Notebook Dell Inspiron 15, Core i5, 16 GB'}
               className="campo campo-sm"
             />
           </div>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {i.tipo === 'licenca' ? (
+            // Software: só o fabricante (marca/modelo são de equipamento)
             <div>
-              <label htmlFor={id(`op-${n}-${k}-marca`)} className="texto-aux">Marca</label>
-              <input id={id(`op-${n}-${k}-marca`)} value={c.marca || ''} onChange={(e) => mudarOp(c.id, { marca: e.target.value })} placeholder="Opcional" className="campo campo-sm" />
+              <label htmlFor={id(`op-${n}-${k}-marca`)} className="texto-aux">Fabricante</label>
+              <input id={id(`op-${n}-${k}-marca`)} value={c.marca || ''} onChange={(e) => mudarOp(c.id, { marca: e.target.value })} placeholder="Ex.: Microsoft, Adobe (opcional)" className="campo campo-sm" />
             </div>
-            <div>
-              <label htmlFor={id(`op-${n}-${k}-modelo`)} className="texto-aux">Modelo</label>
-              <input id={id(`op-${n}-${k}-modelo`)} value={c.modelo || ''} onChange={(e) => mudarOp(c.id, { modelo: e.target.value })} placeholder="Opcional" className="campo campo-sm" />
+          ) : (
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <div>
+                <label htmlFor={id(`op-${n}-${k}-marca`)} className="texto-aux">Marca</label>
+                <input id={id(`op-${n}-${k}-marca`)} value={c.marca || ''} onChange={(e) => mudarOp(c.id, { marca: e.target.value })} placeholder="Opcional" className="campo campo-sm" />
+              </div>
+              <div>
+                <label htmlFor={id(`op-${n}-${k}-modelo`)} className="texto-aux">Modelo</label>
+                <input id={id(`op-${n}-${k}-modelo`)} value={c.modelo || ''} onChange={(e) => mudarOp(c.id, { modelo: e.target.value })} placeholder="Opcional" className="campo campo-sm" />
+              </div>
             </div>
-          </div>
+          )}
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_10rem]">
             <div>
               <label htmlFor={id(`op-${n}-${k}-loja`)} className="texto-aux">{simples ? 'Loja' : 'Loja/fornecedor'}</label>
@@ -542,7 +717,9 @@ export const ProdutoDoItem: React.FC<PropsProduto> = ({ pedido: p, item: i, n, s
               )}
             </div>
             <div>
-              <label htmlFor={id(`op-${n}-${k}-preco`)} className="texto-aux">Preço unitário</label>
+              <label htmlFor={id(`op-${n}-${k}-preco`)} className="texto-aux">
+                {i.tipo === 'licenca' ? rotuloValorLicenca(i, 'Preço') : 'Preço unitário'}
+              </label>
               <CampoPreco id={id(`op-${n}-${k}-preco`)} valor={c.valor || undefined} onMudar={(v) => mudarPreco(c, v)} />
             </div>
           </div>
@@ -558,7 +735,7 @@ export const ProdutoDoItem: React.FC<PropsProduto> = ({ pedido: p, item: i, n, s
               type="url"
               value={c.link || ''}
               onChange={(e) => mudarOp(c.id, { link: e.target.value })}
-              placeholder="https://loja.com.br/produto"
+              placeholder={i.tipo === 'licenca' ? 'https://site-do-fabricante.com/planos' : 'https://loja.com.br/produto'}
               className="campo campo-sm"
             />
           </div>
@@ -615,7 +792,7 @@ export const ProdutoDoItem: React.FC<PropsProduto> = ({ pedido: p, item: i, n, s
                   (e.target as HTMLInputElement).blur();
                 }
               }}
-              placeholder="https://loja.com.br/produto"
+              placeholder={i.tipo === 'licenca' ? 'https://site-do-fabricante.com/planos' : 'https://loja.com.br/produto'}
               className="campo campo-sm"
             />
           </div>

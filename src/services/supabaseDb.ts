@@ -943,6 +943,8 @@ export async function fetchLicensesFromDb(): Promise<SoftwareLicense[] | null> {
     urlPainel: l.url_painel || undefined,
     observacoes: l.observacoes || undefined,
     fornecedorId: l.fornecedor_id || undefined,
+    // 23/12: pedido de compra que criou a licença (migration 20270139)
+    pedidoId: (l as { pedido_id?: string | null }).pedido_id || undefined,
     status: (l.status === 'inativa' ? 'inativa' : 'ativa') as 'ativa' | 'inativa',
     inativadaEm: l.inativada_em || undefined,
     inativadaPor: l.inativada_por || undefined,
