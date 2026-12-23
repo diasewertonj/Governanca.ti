@@ -40,7 +40,8 @@ export function opcoesTipoItem(simples: boolean): OpcaoTipoItem[] {
   ]);
   const outros: OpcaoTipoItem[] = [
     ...(simples ? [] : [{ valor: 'acessorio', rotulo: 'Acessório do estoque (por quantidade)', grupo: 'Outros', tipo: 'acessorio' as const }]),
-    ...(simples ? [] : [{ valor: 'licenca', rotulo: 'Assentos de licença', grupo: 'Outros', tipo: 'licenca' as const }]),
+    // 23/12: quem pede (RH, gestor, colaborador) também pede software; a T.I. decide existente x nova na cotação
+    { valor: 'licenca', rotulo: 'Software / licença', grupo: 'Outros', tipo: 'licenca' as const },
     { valor: 'servico', rotulo: 'Serviço', grupo: 'Outros', tipo: 'servico' },
   ];
   return [...equip, ...outros];

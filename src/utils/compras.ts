@@ -105,7 +105,7 @@ export const SELO_STATUS_PEDIDO: Record<StatusPedido, string> = {
 export const ROTULO_TIPO_ITEM: Record<TipoItemPedido, string> = {
   equipamento: 'Equipamento',
   acessorio: 'Acessório do estoque',
-  licenca: 'Assentos de licença',
+  licenca: 'Software / licença',
   servico: 'Serviço',
 };
 

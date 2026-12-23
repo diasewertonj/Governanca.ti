@@ -88,6 +88,14 @@ export const FormPedido: React.FC<{
   // Estimado pela opção recomendada quando houver (senão o unitário estimado do item)
   const estimado = p.itens.reduce((s, i) => s + i.quantidade * (unitarioDoItem(p, i) || 0), 0);
 
+  // 23/12: pedido só de software — a categoria do gasto passa sozinha de Hardware para Software
+  const soLicencas = p.itens.length > 0 && p.itens.every((i) => i.tipo === 'licenca');
+  const setPItens: React.Dispatch<React.SetStateAction<PedidoCompra>> = (acao) =>
+    setP((x) => {
+      const prox = typeof acao === 'function' ? acao(x) : acao;
+      return prox.itens.length > 0 && prox.itens.every((i) => i.tipo === 'licenca') && prox.categoria === 'hardware' ? { ...prox, categoria: 'software' } : prox;
+    });
+
   const mudarCot = (id: string, mud: Partial<CotacaoPedido>) => setP((x) => ({ ...x, cotacoes: x.cotacoes.map((c) => (c.id === id ? { ...c, ...mud } : c)) }));
 
   const fechar = async () => {
@@ -216,7 +224,7 @@ export const FormPedido: React.FC<{
             <div>
               <label htmlFor={id('pessoa')} className="rotulo"><IconeDado rotulo="Para quem" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Para quem</label>
               <select id={id('pessoa')} value={p.colaboradorDestinoId || ''} disabled={pessoas.length <= 1 && !escolheQualquer} onChange={(e) => setP({ ...p, colaboradorDestinoId: e.target.value || undefined })} className="campo">
-                {escolheQualquer && <option value="">Ninguém (vai para o estoque)</option>}
+                {escolheQualquer && <option value="">{soLicencas ? 'Ninguém (assentos livres)' : 'Ninguém (vai para o estoque)'}</option>}
                 {pessoas.map((e) => (
                   <option key={e.id} value={e.id}>
                     {e.nome}
@@ -250,7 +258,7 @@ export const FormPedido: React.FC<{
               <TituloSecao icone={ListChecks}>Itens ({p.itens.length})</TituloSecao>
               {!simples && <span className="texto-aux">Estimado: <span className="num font-semibold text-slate-900">{brl(estimado)}</span></span>}
             </div>
-            <ItensDoPedido pedido={p} setP={setP} simples={!!simples} id={id} anexar={anexar} enviandoArquivo={enviandoArquivo} novoItem={(n) => ({ ...itemVazio(n), ...(p.tipoPedido === 'outros' ? { tipo: 'servico' as const, categoriaAtivo: undefined } : {}) })} />
+            <ItensDoPedido pedido={p} setP={setPItens} simples={!!simples} id={id} anexar={anexar} enviandoArquivo={enviandoArquivo} novoItem={(n) => ({ ...itemVazio(n), ...(p.tipoPedido === 'outros' ? { tipo: 'servico' as const, categoriaAtivo: undefined } : {}) })} />
           </section>
         )}
 

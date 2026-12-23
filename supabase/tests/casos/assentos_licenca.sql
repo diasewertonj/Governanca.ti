@@ -86,8 +86,9 @@ select harness.rodar('assentos', 'C5 renovar contrato copia a quantidade contrat
 -- Recebimento de pedido continua somando e deixa histórico ----------------------------------------------
 select harness.rodar('assentos', 'R1 receber pedido soma assentos e grava histórico', 'ok', :'sup', 'authenticated',
   $q$do $x$ begin
-    perform public.receber_pedido('asl-pc');
-    perform harness.espera($s$select 1 from public.licencas_software where id = 'asl-ped' and assentos_totais = 7$s$, 1);
+    -- 23/12 (20270139): valor fechado com cobrança própria pede o novo valor no recebimento
+    perform public.receber_pedido('asl-pc', '{"licencas":[{"item_id":"asl-pi","valor_total":70}]}');
+    perform harness.espera($s$select 1 from public.licencas_software where id = 'asl-ped' and assentos_totais = 7 and valor_mensal = 70$s$, 1);
     perform harness.espera($s$select 1 from public.licenca_eventos where licenca_id = 'asl-ped' and tipo = 'recebimento' and total_antes = 4 and total_depois = 7 and motivo = 'Recebimento de pedido'$s$, 1);
   end $x$$q$);
 

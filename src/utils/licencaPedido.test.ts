@@ -1,0 +1,72 @@
+import { describe, expect, it } from 'vitest';
+import { camposLicencaNova, custoRecorrente, dadosLicencaDoItem, licencaComMesmoNome, licencaDepois, renovacaoSugerida, valorPorAssento } from './licencaPedido.ts';
+
+const lic = (nome: string, extra: Record<string, unknown> = {}) => ({ id: nome, nome, status: 'ativa' as const, ...extra });
+
+describe('licencaComMesmoNome', () => {
+  const lista = [lic('Microsoft 365 Business Standard'), lic('Adobe Acrobat Pro'), lic('Antigo', { status: 'inativa' as const })];
+  it('acha sem acento, maiúsculas e o que está entre parênteses', () => {
+    expect(licencaComMesmoNome('adobe acrobat pro (assento anual)', lista)?.id).toBe('Adobe Acrobat Pro');
+    expect(licencaComMesmoNome('MICROSOFT 365 business standard', lista)?.id).toBe('Microsoft 365 Business Standard');
+  });
+  it('nome que começa com o da licença também sugere', () => {
+    expect(licencaComMesmoNome('Adobe Acrobat Pro DC', lista)?.id).toBe('Adobe Acrobat Pro');
+  });
+  it('não sugere inativa, nome curto nem diferente', () => {
+    expect(licencaComMesmoNome('Antigo', lista)).toBeUndefined();
+    expect(licencaComMesmoNome('Ad', lista)).toBeUndefined();
+    expect(licencaComMesmoNome('Figma', lista)).toBeUndefined();
+  });
+});
+
+describe('dadosLicencaDoItem', () => {
+  it('item com cobrança gravada vale o do item', () => {
+    expect(dadosLicencaDoItem({ descricao: 'X', licencaCobranca: 'unico', licencaPrecoAssento: false, licencaRenovacaoAuto: false })).toEqual({
+      cobranca: 'unico',
+      precoAssento: false,
+      renovacaoAuto: false,
+    });
+  });
+  it('pedido antigo: sugere pela licença existente', () => {
+    expect(dadosLicencaDoItem({ descricao: 'X' }, { tipoCobranca: 'anual', formaCobranca: 'propria', pagamento: { precoPorAssento: true } }).cobranca).toBe('anual');
+  });
+  it('pedido antigo sem licença: "anual" no nome sugere anual; senão fica para escolher', () => {
+    expect(camposLicencaNova('Adobe Acrobat Pro (assento anual)')).toEqual({ licencaCobranca: 'anual', licencaPrecoAssento: true, licencaRenovacaoAuto: true });
+    expect(camposLicencaNova('Figma').licencaCobranca).toBeUndefined();
+  });
+});
+
+describe('renovacaoSugerida', () => {
+  it('1º vencimento + 1 mês ou + 1 ano; pagamento único não renova', () => {
+    expect(renovacaoSugerida('2026-12-10', 'mensal')).toBe('2027-01-10');
+    expect(renovacaoSugerida('2026-12-10', 'anual')).toBe('2027-12-10');
+    expect(renovacaoSugerida('2026-01-31', 'mensal')).toBe('2026-02-28');
+    expect(renovacaoSugerida('2026-12-10', 'unico')).toBe('');
+    expect(renovacaoSugerida(undefined, 'mensal')).toBe('');
+  });
+});
+
+describe('licencaDepois e valorPorAssento', () => {
+  it('preço por assento: o total acompanha', () => {
+    const l = { valorMensal: 100, assentosTotais: 4, formaCobranca: 'propria' as const, pagamento: { precoPorAssento: true, valorAssento: 25 } };
+    expect(licencaDepois(l, 2)).toEqual({ assentos: 6, valor: 150, automatico: true });
+    expect(valorPorAssento(l)).toBe(25);
+  });
+  it('valor fechado: pede o novo valor e sugere o atual + os novos pelo preço cotado', () => {
+    const l = { valorMensal: 40, assentosTotais: 4, formaCobranca: 'propria' as const };
+    expect(licencaDepois(l, 2, 10)).toEqual({ assentos: 6, valor: null, automatico: false, sugerido: 60 });
+    expect(valorPorAssento(l)).toBe(10);
+  });
+  it('pelo contrato ou sem custo: só os assentos', () => {
+    expect(licencaDepois({ valorMensal: 0, assentosTotais: 5, formaCobranca: 'contrato' }, 1)).toEqual({ assentos: 6, valor: 0, automatico: true });
+  });
+});
+
+describe('custoRecorrente', () => {
+  it('mensal soma 12 meses; anual é o próprio; único não tem', () => {
+    expect(custoRecorrente('mensal', 90)).toEqual({ porPeriodo: 90, em12Meses: 1080 });
+    expect(custoRecorrente('anual', 1200)).toEqual({ porPeriodo: 1200, em12Meses: 1200 });
+    expect(custoRecorrente('unico', 500)).toBeNull();
+    expect(custoRecorrente(undefined, 500)).toBeNull();
+  });
+});

@@ -977,6 +977,9 @@ export interface Orcamento {
 export type StatusPedido = 'rascunho' | 'em_cotacao' | 'aguardando' | 'aprovado' | 'recusado' | 'comprado' | 'recebido' | 'cancelado';
 export type TipoItemPedido = 'equipamento' | 'acessorio' | 'licenca' | 'servico';
 
+/** Como a licença comprada é cobrada (pagamento único = sem custo recorrente) */
+export type CobrancaLicenca = 'mensal' | 'anual' | 'unico';
+
 export interface ItemPedido {
   id: string;
   tipo: TipoItemPedido;
@@ -987,6 +990,10 @@ export interface ItemPedido {
   especificacao?: string;
   estoqueItemId?: string;
   licencaId?: string;
+  /** 23/12: item de licença — cobrança, preço por assento e renovação (cotação; vazio = pedido antigo) */
+  licencaCobranca?: CobrancaLicenca;
+  licencaPrecoAssento?: boolean;
+  licencaRenovacaoAuto?: boolean;
   quantidade: number;
   /** Estimado até a compra; depois, o valor pago (RH e gestor não recebem) */
   valorUnitario?: number;

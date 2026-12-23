@@ -12,6 +12,7 @@ import { DbError } from './supabaseDb.ts';
 import type {
   AssetCategory,
   CategoriaDespesa,
+  CobrancaLicenca,
   CotacaoPedido,
   EventoPedido,
   FormaAprovacao,
@@ -118,6 +119,9 @@ const deItem = (r: Linha): ItemPedido => ({
   especificacao: txt(r.especificacao),
   estoqueItemId: txt(r.estoque_item_id),
   licencaId: txt(r.licenca_id),
+  licencaCobranca: (txt(r.licenca_cobranca) as CobrancaLicenca | undefined) || undefined,
+  licencaPrecoAssento: r.licenca_preco_assento == null ? undefined : !!r.licenca_preco_assento,
+  licencaRenovacaoAuto: r.licenca_renovacao_auto == null ? undefined : !!r.licenca_renovacao_auto,
   quantidade: Number(r.quantidade) || 1,
   valorUnitario: num(r.valor_unitario),
   ordem: Number(r.ordem) || 0,
@@ -291,7 +295,18 @@ const linhaPedido = (p: PedidoCompra, comReaberta = true) => ({
   ...(comReaberta ? { cotacao_reaberta: !!p.cotacaoReaberta } : {}),
 });
 
-const linhaItem = (pedidoId: string, i: ItemPedido) => ({
+// 23/12: cobrança da licença (migration 20270139). Antes dela as colunas não existem:
+// a gravação tenta com elas e, se o banco recusar por coluna ausente, repete sem.
+const semColunaLicenca = (e: unknown) => e instanceof DbError && (e.code === 'PGRST204' || /licenca_(cobranca|preco_assento|renovacao_auto)/.test(e.message));
+
+const linhaItem = (pedidoId: string, i: ItemPedido, comLicenca = true) => ({
+  ...(comLicenca
+    ? {
+        licenca_cobranca: i.tipo === 'licenca' ? i.licencaCobranca || null : null,
+        licenca_preco_assento: i.tipo === 'licenca' ? (i.licencaPrecoAssento ?? null) : null,
+        licenca_renovacao_auto: i.tipo === 'licenca' ? (i.licencaRenovacaoAuto ?? null) : null,
+      }
+    : {}),
   id: i.id,
   pedido_id: pedidoId,
   tipo: i.tipo,
@@ -354,7 +369,14 @@ export async function salvarPedidoDb(p: PedidoCompra, novo: boolean): Promise<st
   const idsItens = p.itens.map((i) => i.id);
   const idsCot = p.cotacoes.map((c) => c.id);
   // Grava primeiro (upsert) e só depois apaga o que saiu: se algo falhar, nada some
-  if (p.itens.length) await checar(bd().from('pedido_itens').upsert(p.itens.map((i) => linhaItem(p.id, i)), { onConflict: 'id' }));
+  if (p.itens.length) {
+    try {
+      await checar(bd().from('pedido_itens').upsert(p.itens.map((i) => linhaItem(p.id, i)), { onConflict: 'id' }));
+    } catch (e) {
+      if (!semColunaLicenca(e)) throw e;
+      await checar(bd().from('pedido_itens').upsert(p.itens.map((i) => linhaItem(p.id, i, false)), { onConflict: 'id' }));
+    }
+  }
   if (p.cotacoes.length) {
     // Primeiro todas sem vencedora; depois marca a escolhida (índice único por pedido)
     await checar(bd().from('pedido_cotacoes').upsert(p.cotacoes.map((c) => ({ ...linhaCotacao(p.id, c), vencedora: false })), { onConflict: 'id' }));
@@ -544,6 +566,18 @@ export interface DadosRecebimento {
   nfChave?: string;
   dataCompra?: string;
   fornecedor?: string;
+  /** 23/12: licenças — cobrança e valor (pedido antigo ou conferência), renovação e o assento de quem pediu */
+  licencas?: {
+    itemId: string;
+    cobranca?: CobrancaLicenca;
+    precoAssento?: boolean;
+    renovacaoAuto?: boolean;
+    /** Valor da licença inteira por período, depois do recebimento */
+    valorTotal?: number;
+    renovacao?: string;
+    /** Colaborador que recebe 1 assento */
+    atribuir?: string;
+  }[];
 }
 
 export async function receberPedidoDb(id: string, d: DadosRecebimento) {
@@ -561,6 +595,19 @@ export async function receberPedidoDb(id: string, d: DadosRecebimento) {
         data_recebimento: d.dataRecebimento || '',
         observacao: d.observacao || '',
         anexo: d.anexo || '',
+        ...(d.licencas?.length
+          ? {
+              licencas: d.licencas.map((l) => ({
+                item_id: l.itemId,
+                cobranca: l.cobranca || '',
+                preco_assento: l.precoAssento == null ? '' : String(l.precoAssento),
+                renovacao_auto: l.renovacaoAuto == null ? '' : String(l.renovacaoAuto),
+                valor_total: l.valorTotal ?? '',
+                renovacao: l.renovacao || '',
+                atribuir: l.atribuir || '',
+              })),
+            }
+          : {}),
         itens_recebimento: (d.itensRecebimento || []).map((i) => ({
           item_id: i.itemId,
           quantidade: i.quantidade,

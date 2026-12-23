@@ -9,7 +9,16 @@ import { Ban, Check, ExternalLink, PackageCheck, Paperclip, Pencil, Printer, Sen
 import { useApp } from '../../context/AppContext.tsx';
 import { useCompras } from '../../context/ComprasContext.tsx';
 import { useOrcamentoAtual } from '../gestao/useGestao.ts';
-import type { AssetCategory, FormaAprovacao, FormaPagamento, PedidoCompra, StatusPedido } from '../../types/index.ts';
+import type { AssetCategory, CobrancaLicenca, FormaAprovacao, FormaPagamento, PedidoCompra, StatusPedido } from '../../types/index.ts';
+import {
+  ROTULO_COBRANCA,
+  custoRecorrente,
+  dadosLicencaDoItem,
+  licencaDepois,
+  renovacaoSugerida,
+  sufixoCobranca,
+  type DadosLicencaItem,
+} from '../../utils/licencaPedido.ts';
 import { ROTULO_CATEGORIA, ROTULO_FORMA_PAGAMENTO, brl } from '../../utils/financeiro.ts';
 import {
   ROTULO_FORMA_APROVACAO,
@@ -488,6 +497,19 @@ export const FichaPedido: React.FC<{ pedidoId: string; onClose: () => void }> = 
                                 </a>
                               )}
                               {(i.marca || i.modelo || i.especificacao) && <span className="block text-slate-500">{[i.marca, i.modelo, i.especificacao].filter(Boolean).join(' · ')}</span>}
+                              {i.tipo === 'licenca' && (
+                                <span className="block text-slate-500">
+                                  {[
+                                    i.licencaId ? 'Licença existente (soma assentos)' : 'Licença nova',
+                                    i.licencaCobranca ? ROTULO_COBRANCA[i.licencaCobranca] : 'cobrança a definir',
+                                    i.licencaCobranca && i.licencaCobranca !== 'unico' && i.licencaPrecoAssento != null ? (i.licencaPrecoAssento ? 'preço por assento' : 'valor fechado') : '',
+                                  ]
+                                    .filter(Boolean)
+                                    .join(' · ')}
+                                </span>
+                              )}
+                              {/* 23/12: quem aprova (gestor/admin) vê o custo que se repete, não só a 1ª cobrança */}
+                              {i.tipo === 'licenca' && !p.semValores && unit != null && unit > 0 && <CustoRecorrenteItem item={i} unitario={unit} />}
                               {opcoesDoItem(p, i.id).length > 0 && (
                                 <ul className="mt-1 space-y-1" aria-label={`Opções de compra de ${i.descricao}`}>
                                   {opcoesDoItem(p, i.id).map((o) => {
@@ -635,6 +657,11 @@ export const FichaPedido: React.FC<{ pedidoId: string; onClose: () => void }> = 
                       <li key={i.id}>
                         {i.descricao}: <span className="font-semibold">{i.quantidadeRecebida ?? 0} de {i.quantidade}</span> recebido(s)
                         {i.divergencia && <span className="text-amber-800"> · divergência: {i.divergencia}</span>}
+                        {i.tipo === 'licenca' && i.licencaId && (i.quantidadeRecebida ?? 0) > 0 && ehTI && (
+                          <button type="button" onClick={() => abrirFicha({ tipo: 'software', id: i.licencaId as string })} className="link ml-2">
+                            Abrir a licença
+                          </button>
+                        )}
                       </li>
                     ))}
                   </ul>
@@ -815,6 +842,9 @@ const FormCompra: React.FC<{ pedido: PedidoCompra; onClose: () => void }> = ({ p
   const [salvando, setSalvando] = useState(false);
   const subtotal = p.itens.reduce((s, i) => s + i.quantidade * (valores[i.id] || 0), 0);
   const total = totalDaCompra(subtotal, frete, desconto);
+  // 23/12: com licença, o vencimento da fatura é o 1º vencimento dela; só software/serviço não tem frete
+  const temLicenca = p.itens.some((i) => i.tipo === 'licenca');
+  const soDigital = p.itens.length > 0 && p.itens.every((i) => i.tipo === 'licenca' || i.tipo === 'servico');
 
   // O erro fica no fim da janela: rola até ele
   const avisoErro = useRef<HTMLParagraphElement>(null);
@@ -899,7 +929,7 @@ const FormCompra: React.FC<{ pedido: PedidoCompra; onClose: () => void }> = ({ p
             <>
               <div>
                 <label htmlFor="compra-loja" className="rotulo">Loja *</label>
-                <input id="compra-loja" value={loja} onChange={(e) => setLoja(e.target.value)} placeholder="Ex.: Kabum" className="campo" />
+                <input id="compra-loja" value={loja} onChange={(e) => setLoja(e.target.value)} placeholder={soDigital ? 'Ex.: revenda ou site do fabricante' : 'Ex.: Kabum'} className="campo" />
               </div>
               <div>
                 <label htmlFor="compra-link" className="rotulo">Link da compra (opcional)</label>
@@ -941,10 +971,10 @@ const FormCompra: React.FC<{ pedido: PedidoCompra; onClose: () => void }> = ({ p
           <div>
             <label htmlFor="compra-data" className="rotulo">Data da compra</label>
             <input id="compra-data" type="date" value={dataCompra} max={hoje()} onChange={(e) => setDataCompra(e.target.value)} className="campo" />
-            <p className="ajuda">Vira a data de aquisição dos equipamentos e a competência da fatura.</p>
+            <p className="ajuda">{soDigital ? 'Vira a competência da fatura.' : 'Vira a data de aquisição dos equipamentos e a competência da fatura.'}</p>
           </div>
           <div>
-            <label htmlFor="compra-venc" className="rotulo">Vencimento da fatura *</label>
+            <label htmlFor="compra-venc" className="rotulo">{temLicenca ? '1º vencimento *' : 'Vencimento da fatura *'}</label>
             <input
               id="compra-venc"
               type="date"
@@ -958,6 +988,7 @@ const FormCompra: React.FC<{ pedido: PedidoCompra; onClose: () => void }> = ({ p
               className={`campo${tentou && !vencimento ? ' border-red-400' : ''}`}
             />
             {tentou && !vencimento && <p role="alert" className="erro">Informe o vencimento da fatura.</p>}
+            {temLicenca && <p className="ajuda">Vence a fatura desta compra e é o 1º vencimento da licença; a renovação fica 1 período (mês ou ano) depois.</p>}
           </div>
           <div>
             <label htmlFor="compra-forma" className="rotulo">Forma de pagamento</label>
@@ -971,11 +1002,13 @@ const FormCompra: React.FC<{ pedido: PedidoCompra; onClose: () => void }> = ({ p
             </select>
           </div>
         </div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <div>
-            <label htmlFor="compra-frete" className="rotulo">Frete (opcional)</label>
-            <CampoMoeda id="compra-frete" className="campo" valor={frete} onMudar={setFrete} />
-          </div>
+        <div className={`grid grid-cols-1 gap-3 ${soDigital ? 'sm:grid-cols-2' : 'sm:grid-cols-3'}`}>
+          {!soDigital && (
+            <div>
+              <label htmlFor="compra-frete" className="rotulo">Frete (opcional)</label>
+              <CampoMoeda id="compra-frete" className="campo" valor={frete} onMudar={setFrete} />
+            </div>
+          )}
           <div>
             <label htmlFor="compra-desconto" className="rotulo">Desconto (opcional)</label>
             <CampoMoeda id="compra-desconto" className="campo" valor={desconto} onMudar={setDesconto} />
@@ -991,10 +1024,13 @@ const FormCompra: React.FC<{ pedido: PedidoCompra; onClose: () => void }> = ({ p
           {p.itens.map((i) => (
             <div key={i.id} className="grid grid-cols-1 items-end gap-2 sm:grid-cols-[minmax(0,1fr)_10rem_10rem]">
               <span className="text-slate-700">
-                {i.descricao} <span className="text-slate-500">× {i.quantidade}</span>
+                {i.descricao}{' '}
+                <span className="text-slate-500">
+                  × {i.tipo === 'licenca' ? `${i.quantidade} ${i.quantidade === 1 ? 'assento' : 'assentos'} (1ª cobrança)` : i.quantidade}
+                </span>
               </span>
               <span>
-                <label htmlFor={`compra-val-${i.id}`} className="texto-aux">Unitário</label>
+                <label htmlFor={`compra-val-${i.id}`} className="texto-aux">{i.tipo === 'licenca' ? 'Por assento' : 'Unitário'}</label>
                 <CampoPreco id={`compra-val-${i.id}`} valor={valores[i.id]} onMudar={(v) => setValores({ ...valores, [i.id]: v })} />
               </span>
               <span>
@@ -1125,6 +1161,16 @@ const FormNf: React.FC<{ pedido: PedidoCompra; onClose: (sucesso?: string) => vo
   );
 };
 
+/** 23/12: dados de uma licença no recebimento */
+interface LicencaRecebimento extends DadosLicencaItem {
+  /** Licença nova com preço por assento */
+  valorAssento?: number;
+  /** Licença nova com valor fechado, ou o novo valor da existente com valor fechado */
+  valorTotal?: number;
+  renovacao: string;
+  atribuir: boolean;
+}
+
 interface LinhaRecebimento {
   chave: string;
   itemId: string;
@@ -1137,6 +1183,20 @@ interface LinhaRecebimento {
   marca: string;
   modelo: string;
   nome: string;
+}
+
+/** 23/12: o que o recebimento faz com cada licença (resumo antes de confirmar) */
+function efeitoLicenca(
+  x: { item: PedidoCompra['itens'][number]; licenca?: { nome: string; assentosTotais: number }; dados: LicencaRecebimento; qtd: number; valorFinal?: number | null },
+  nomeDestino?: string
+): string {
+  if (!x.qtd) return `"${x.item.descricao}": nenhum assento nesta entrega`;
+  const c = x.dados.cobranca;
+  const valor = x.valorFinal ? ` · ${brl(x.valorFinal)}${sufixoCobranca(c)}` : '';
+  const assento = x.dados.atribuir && nomeDestino ? ` · 1 assento para ${nomeDestino}` : '';
+  if (x.licenca) return `+${plural(x.qtd, 'assento')} em ${x.licenca.nome} (agora ${x.licenca.assentosTotais + x.qtd})${valor}${assento}`;
+  if (c === 'unico') return `Cria a licença "${x.item.descricao}" com ${plural(x.qtd, 'assento')} · pagamento único (sem custo recorrente)${assento}`;
+  return `Cria a licença "${x.item.descricao}" com ${plural(x.qtd, 'assento')} · ${c ? ROTULO_COBRANCA[c] : 'cobrança a informar'}${valor}${x.dados.renovacao ? ` · renova em ${formatDate(x.dados.renovacao)}` : ''}${assento}`;
 }
 
 /** Campos de configuração conferidos por item: computador e celular completos; monitor só a tela */
@@ -1285,6 +1345,48 @@ const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: (sucesso?: stri
   // Seção 14: acessório sem item de estoque vira item novo (marcado por padrão)
   const [criarEstoque, setCriarEstoque] = useState<string[]>(() => outros.filter((i) => i.tipo === 'acessorio' && !i.estoqueItemId).map((i) => i.id));
 
+  // 23/12 · Licenças: existente soma assentos (valor por assento automático; fechado pede o novo valor),
+  // nova é criada com cobrança, valor e renovação; pedido antigo sem cobrança informa aqui
+  const licItens = p.itens.filter((i) => i.tipo === 'licenca');
+  const destino = employees.find((e) => e.id === p.colaboradorDestinoId && e.status !== 'desligado');
+  const [dadosLic, setDadosLic] = useState<Record<string, LicencaRecebimento>>(() =>
+    Object.fromEntries(
+      licItens.map((i) => {
+        const l = licenses.find((x) => x.id === i.licencaId);
+        const d = dadosLicencaDoItem(i, l);
+        const qtd = faltam(i);
+        return [
+          i.id,
+          {
+            ...d,
+            valorAssento: i.valorUnitario,
+            valorTotal: l ? licencaDepois(l, qtd, i.valorUnitario).sugerido : i.valorUnitario ? Math.round(i.valorUnitario * qtd * 100) / 100 : undefined,
+            renovacao: renovacaoSugerida(p.vencimento, d.cobranca),
+            atribuir: !!destino && !l?.colaboradoresIds.includes(destino.id),
+          },
+        ];
+      })
+    )
+  );
+  const mudarLic = (itemId: string, mud: Partial<LicencaRecebimento>) => {
+    setErro('');
+    setDadosLic((x) => {
+      const atual = { ...x[itemId], ...mud };
+      // Trocou a cobrança: a renovação sugerida acompanha (1º vencimento + 1 período)
+      if (mud.cobranca !== undefined) atual.renovacao = renovacaoSugerida(p.vencimento, mud.cobranca);
+      return { ...x, [itemId]: atual };
+    });
+  };
+  /** O que cada licença vira depois desta entrega (texto do resumo e o que vai para o banco) */
+  const planoLic = licItens.map((i) => {
+    const l = licenses.find((x) => x.id === i.licencaId);
+    const d = dadosLic[i.id];
+    const qtd = qtdEntrega[i.id] ?? 0;
+    const dep = l ? licencaDepois(l, qtd, i.valorUnitario) : null;
+    const novaTotal = !l && d.cobranca && d.cobranca !== 'unico' ? (d.precoAssento ? (d.valorAssento != null ? Math.round(d.valorAssento * qtd * 100) / 100 : undefined) : d.valorTotal) : undefined;
+    return { item: i, licenca: l, dados: d, qtd, depois: dep, valorFinal: l ? (dep?.automatico ? dep.valor : d.valorTotal) : novaTotal };
+  });
+
   // Sugestões por item: garantia (ativo igual ou 12 meses) e sistema operacional (pela marca)
   const doItem = equipamentos.map((i) => {
     const ls = linhasEntrega.filter((l) => l.itemId === i.id);
@@ -1335,9 +1437,7 @@ const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: (sucesso?: stri
             ? `Cria "${i.descricao}"${i.marca ? ` (${[i.marca, i.modelo].filter(Boolean).join(' ')})` : ''} no estoque com ${plural(qtdEntrega[i.id] ?? 0, 'unidade')}`
             : `"${i.descricao}": sem item de estoque ligado (nada muda no estoque)`
         : i.tipo === 'licenca'
-          ? i.licencaId
-            ? `+${plural(qtdEntrega[i.id] ?? 0, 'assento')} em ${licenses.find((l) => l.id === i.licencaId)?.nome || i.descricao}`
-            : `"${i.descricao}": licença nova — cadastre em Softwares e licenças`
+          ? efeitoLicenca(planoLic.find((x) => x.item.id === i.id)!, destino?.nome)
           : `"${i.descricao}": serviço (nada entra no inventário)`
     ),
   ];
@@ -1371,8 +1471,20 @@ const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: (sucesso?: stri
     }
     exigir(faltas, !!unidadesEntrega && !dataCompra, 'data da compra', 'rec-data');
     exigir(faltas, !dataRecebimento, 'data do recebimento', 'rec-data-recebimento');
+    for (const x of planoLic.filter((y) => y.qtd > 0)) {
+      const nomeLic = x.licenca?.nome || x.item.descricao;
+      if (x.licenca) {
+        exigir(faltas, !x.depois?.automatico && !(x.dados.valorTotal && x.dados.valorTotal > 0), `novo valor de ${nomeLic}`, `rec-lic-total-${x.item.id}`);
+      } else {
+        exigir(faltas, !x.dados.cobranca, `cobrança de ${nomeLic}`, `rec-lic-cob-${x.item.id}`);
+        if (x.dados.cobranca && x.dados.cobranca !== 'unico') {
+          exigir(faltas, !(x.valorFinal && x.valorFinal > 0), `valor de ${nomeLic}`, x.dados.precoAssento ? `rec-lic-assento-${x.item.id}` : `rec-lic-total-${x.item.id}`);
+          exigir(faltas, !x.dados.renovacao, `renovação de ${nomeLic}`, `rec-lic-renova-${x.item.id}`);
+        }
+      }
+    }
     if (faltas.length) {
-      setErro(`Falta preencher — ${faltas.join('; ')}. Só mouse, teclado, fone e webcam podem ficar sem série.`);
+      setErro(`Falta preencher — ${faltas.join('; ')}.${unidadesEntrega ? ' Só mouse, teclado, fone e webcam podem ficar sem série.' : ''}`);
       if (foco.campo) {
         const alvo = document.getElementById(foco.campo);
         alvo?.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -1416,6 +1528,21 @@ const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: (sucesso?: stri
         };
       }),
       criarEstoque,
+      licencas: planoLic
+        .filter((x) => x.qtd > 0)
+        .map((x) => ({
+          itemId: x.item.id,
+          ...(x.licenca
+            ? { valorTotal: x.depois?.automatico ? undefined : x.dados.valorTotal }
+            : {
+                cobranca: x.dados.cobranca,
+                precoAssento: x.dados.precoAssento,
+                renovacaoAuto: x.dados.renovacaoAuto,
+                valorTotal: x.valorFinal ?? undefined,
+                renovacao: x.dados.cobranca === 'unico' ? undefined : x.dados.renovacao || undefined,
+              }),
+          atribuir: x.dados.atribuir && destino ? destino.id : undefined,
+        })),
       itensRecebimento: p.itens.map((i) => ({
         itemId: i.id,
         quantidade: qtdEntrega[i.id] ?? 0,
@@ -1431,10 +1558,12 @@ const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: (sucesso?: stri
       // Achado 22/12: diz quais patrimônios (etiquetas) foram criados
       const tags = linhasEntrega.map((l) => l.tag.trim()).filter(Boolean);
       const etiquetas = tags.length ? ` Patrimônios: ${tags.join(', ')}.` : '';
+      const lics = planoLic.filter((x) => x.qtd > 0).length;
+      const textoLic = lics ? ` ${lics === 1 ? 'A licença foi atualizada' : 'As licenças foram atualizadas'} em Softwares e licenças (link no recebimento do pedido).` : '';
       onClose(
         completo
-          ? `Recebimento de ${p.codigo} registrado: ${plural(unidadesEntrega, 'equipamento criado', 'equipamentos criados')} e pedido Recebido.${etiquetas}`
-          : `Recebimento parcial de ${p.codigo} registrado. O pedido continua aberto esperando o restante.${etiquetas}`
+          ? `Recebimento de ${p.codigo} registrado: ${unidadesEntrega || !lics ? `${plural(unidadesEntrega, 'equipamento criado', 'equipamentos criados')} e ` : ''}pedido Recebido.${etiquetas}${textoLic}`
+          : `Recebimento parcial de ${p.codigo} registrado. O pedido continua aberto esperando o restante.${etiquetas}${textoLic}`
       );
     }
   };
@@ -1529,6 +1658,96 @@ const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: (sucesso?: stri
           </div>
           <p className="ajuda">Acompanhamento: Compras e quem pediu veem o recebimento no pedido; o colaborador que recebe um equipamento vê a custódia na ficha dele.</p>
         </section>
+        {planoLic.length > 0 && (
+          <section className="cartao space-y-3 p-4" aria-label="Licenças">
+            <h3 className="secao-titulo">Licenças</h3>
+            <p className="ajuda">Ao registrar, a licença existente ganha os assentos e a nova é criada em Softwares e licenças, ligada a este pedido.</p>
+            {planoLic.map((x) => {
+              const i = x.item;
+              const d = x.dados;
+              const sufixo = sufixoCobranca(d.cobranca);
+              return (
+                <fieldset key={i.id} className="space-y-2 rounded-md border border-slate-200 p-3">
+                  <legend className="px-1 font-semibold text-slate-900">
+                    {x.licenca ? `${x.licenca.nome} (licença existente)` : `${i.descricao} (licença nova)`}
+                  </legend>
+                  {x.licenca ? (
+                    <>
+                      <p className="text-slate-700">
+                        Hoje {plural(x.licenca.assentosTotais, 'assento')}
+                        {x.licenca.valorMensal > 0 ? ` · ${brl(x.licenca.valorMensal)}${sufixo}` : ''} → depois {plural(x.licenca.assentosTotais + x.qtd, 'assento')}
+                        {x.depois?.automatico && x.depois.valor ? ` · ${brl(x.depois.valor)}${sufixo} (preço por assento)` : ''}
+                      </p>
+                      {x.depois && !x.depois.automatico && (
+                        <div className="sm:w-72">
+                          <label htmlFor={`rec-lic-total-${i.id}`} className="rotulo">Novo valor da licença{sufixo} *</label>
+                          <CampoMoeda id={`rec-lic-total-${i.id}`} className="campo" valor={d.valorTotal} onMudar={(v) => mudarLic(i.id, { valorTotal: v })} />
+                          <p className="ajuda">Valor fechado do plano: confira na fatura do fornecedor. Sugestão: o atual + os assentos novos pelo preço da compra.</p>
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                      <div>
+                        <label htmlFor={`rec-lic-cob-${i.id}`} className="rotulo">Cobrança *</label>
+                        <select
+                          id={`rec-lic-cob-${i.id}`}
+                          value={d.cobranca || ''}
+                          onChange={(e) => mudarLic(i.id, { cobranca: (e.target.value || undefined) as CobrancaLicenca | undefined })}
+                          className="campo"
+                        >
+                          {!d.cobranca && <option value="">Escolha…</option>}
+                          {(Object.keys(ROTULO_COBRANCA) as CobrancaLicenca[]).map((c) => (
+                            <option key={c} value={c}>
+                              {ROTULO_COBRANCA[c]}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      {d.cobranca && d.cobranca !== 'unico' && (
+                        <>
+                          <div>
+                            <label htmlFor={`rec-lic-preco-${i.id}`} className="rotulo">Tipo de preço</label>
+                            <select id={`rec-lic-preco-${i.id}`} value={d.precoAssento ? 'assento' : 'fechado'} onChange={(e) => mudarLic(i.id, { precoAssento: e.target.value === 'assento' })} className="campo">
+                              <option value="assento">Por assento</option>
+                              <option value="fechado">Valor fechado do plano</option>
+                            </select>
+                          </div>
+                          {d.precoAssento ? (
+                            <div>
+                              <label htmlFor={`rec-lic-assento-${i.id}`} className="rotulo">Valor por assento{sufixo} *</label>
+                              <CampoMoeda id={`rec-lic-assento-${i.id}`} className="campo" valor={d.valorAssento} onMudar={(v) => mudarLic(i.id, { valorAssento: v })} />
+                              {x.valorFinal ? <p className="ajuda">Total: {brl(x.valorFinal)}{sufixo}</p> : null}
+                            </div>
+                          ) : (
+                            <div>
+                              <label htmlFor={`rec-lic-total-${i.id}`} className="rotulo">Valor do plano{sufixo} *</label>
+                              <CampoMoeda id={`rec-lic-total-${i.id}`} className="campo" valor={d.valorTotal} onMudar={(v) => mudarLic(i.id, { valorTotal: v })} />
+                            </div>
+                          )}
+                          <div>
+                            <label htmlFor={`rec-lic-renova-${i.id}`} className="rotulo">Renovação *</label>
+                            <input id={`rec-lic-renova-${i.id}`} type="date" value={d.renovacao} onChange={(e) => mudarLic(i.id, { renovacao: e.target.value })} className="campo" />
+                            <p className="ajuda">1º vencimento{p.vencimento ? ` (${formatDate(p.vencimento)})` : ''} + 1 {d.cobranca === 'anual' ? 'ano' : 'mês'}.</p>
+                          </div>
+                          <label className="inline-flex items-center gap-2 text-slate-700 lg:col-span-4">
+                            <input type="checkbox" checked={d.renovacaoAuto} onChange={(e) => mudarLic(i.id, { renovacaoAuto: e.target.checked })} /> Renovação automática
+                          </label>
+                        </>
+                      )}
+                      {d.cobranca === 'unico' && <p className="ajuda sm:col-span-3">Pagamento único: a licença entra sem custo recorrente; o custo fica no gasto deste pedido.</p>}
+                    </div>
+                  )}
+                  {destino && !x.licenca?.colaboradoresIds.includes(destino.id) && (
+                    <label className="inline-flex items-center gap-2 text-slate-700">
+                      <input type="checkbox" checked={d.atribuir} onChange={(e) => mudarLic(i.id, { atribuir: e.target.checked })} /> Dar 1 assento a {destino.nome} (para quem é o pedido)
+                    </label>
+                  )}
+                </fieldset>
+              );
+            })}
+          </section>
+        )}
         {totalUnidades > 0 && (
           <>
             <section className="cartao space-y-3 p-4">
@@ -1800,6 +2019,21 @@ const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: (sucesso?: stri
   );
 };
 
+/** 23/12: quem aprova vê que a licença se repete (por mês ou por ano), não só a 1ª cobrança */
+const CustoRecorrenteItem: React.FC<{ item: PedidoCompra['itens'][number]; unitario: number }> = ({ item: i, unitario }) => {
+  const c = i.licencaCobranca;
+  if (c === 'unico') return <p className="texto-aux">Pagamento único: sem custo recorrente.</p>;
+  const r = custoRecorrente(c, unitario * i.quantidade);
+  if (!c) return <p className="texto-aux">Cobrança da licença ainda não informada (mensal, anual ou único): é pedida no recebimento.</p>;
+  if (!r) return null;
+  return (
+    <p className="texto-aux">
+      Custo recorrente: <span className="num font-semibold text-slate-900">{brl(r.porPeriodo)}{sufixoCobranca(c)}</span>
+      {c === 'mensal' ? <> · <span className="num">{brl(r.em12Meses)}</span> em 12 meses</> : ' (renova todo ano)'}
+    </p>
+  );
+};
+
 /** Registrar a aprovação: resumo com item/opção/total, troca de opção e aprovador válido */
 const FormAprovacao: React.FC<{ pedido: PedidoCompra; impacto: ReturnType<typeof impactoNoOrcamento> | null; onClose: () => void }> = ({ pedido: p, impacto, onClose }) => {
   const { pessoasAprovacao, registrarAprovacao } = useCompras();
@@ -1876,6 +2110,7 @@ const FormAprovacao: React.FC<{ pedido: PedidoCompra; impacto: ReturnType<typeof
               ) : (
                 <p className="texto-aux">Sem opções cotadas{i.valorUnitario ? ` · estimado ${brl(i.valorUnitario * i.quantidade)}` : ''}.</p>
               )}
+              {i.tipo === 'licenca' && <CustoRecorrenteItem item={i} unitario={opcoesDoItem(p, i.id).find((x) => x.id === escolhidas[i.id])?.valor || i.valorUnitario || 0} />}
             </div>
           ))}
           <p className="border-t border-slate-200 pt-2 text-right">

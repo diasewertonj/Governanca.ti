@@ -7,8 +7,6 @@
  * mensagem de erro ou null. Modo demonstração: dados de exemplo só em memória.
  */
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { formaCobrancaDe } from '../utils/financeiro.ts';
-import { formatCurrency } from '../utils/formatters.ts';
 import { useApp } from './AppContext.tsx';
 import { chamadoEncerrado } from '../utils/atendimento.ts';
 import { useRecursos } from './RecursosContext.tsx';
@@ -799,8 +797,34 @@ export const ComprasProvider: React.FC<{ children: React.ReactNode }> = ({ child
         } else if (i.tipo === 'acessorio' && i.estoqueItemId && estoque.some((e) => e.id === i.estoqueItemId)) {
           await movimentarEstoque({ itemId: i.estoqueItemId, tipo: 'entrada', quantidade: entregaDe(i), motivo: `Recebido do pedido ${p.codigo}` });
         } else if (i.tipo === 'licenca' && i.licencaId) {
+          // 23/12: assentos e valor (por assento: automático; fechado: o informado), como no banco
           const l = licenses.find((x) => x.id === i.licencaId);
-          if (l) app.updateLicense(l.id, { assentosTotais: l.assentosTotais + entregaDe(i) });
+          const dl = d.licencas?.find((x) => x.itemId === i.id);
+          if (l) {
+            const assentosTotais = l.assentosTotais + entregaDe(i);
+            const porAssento = l.pagamento?.precoPorAssento && l.pagamento.valorAssento != null;
+            app.updateLicense(l.id, {
+              assentosTotais,
+              valorMensal: porAssento ? Math.round(l.pagamento!.valorAssento! * assentosTotais * 100) / 100 : (dl?.valorTotal ?? l.valorMensal),
+            });
+          }
+        } else if (i.tipo === 'licenca' && entregaDe(i) > 0) {
+          const dl = d.licencas?.find((x) => x.itemId === i.id);
+          const unico = dl?.cobranca === 'unico';
+          app.addLicense({
+            nome: i.descricao,
+            fornecedor: fornecedores.find((f) => f.id === p.fornecedorId)?.nome || p.lojaCompra || '',
+            fornecedorId: p.fornecedorId,
+            chaveContrato: '',
+            assentosTotais: entregaDe(i),
+            colaboradoresIds: dl?.atribuir ? [dl.atribuir] : [],
+            dataRenovacao: unico ? '' : dl?.renovacao || '',
+            valorMensal: unico ? 0 : dl?.valorTotal || 0,
+            tipoCobranca: dl?.cobranca === 'anual' ? 'anual' : 'mensal',
+            formaCobranca: unico ? 'sem_custo' : 'propria',
+            categoriaDespesa: 'software',
+            observacoes: `Comprada no pedido ${p.codigo}`,
+          });
         }
       }
       const itensAtualizados = p.itens.map((i) => ({
@@ -822,20 +846,7 @@ export const ComprasProvider: React.FC<{ children: React.ReactNode }> = ({ child
     } else {
       await Promise.all([recarregarCompras(), app.refreshSupabaseData(), recarregarRecursos()]);
     }
-    // Licença com cobrança própria: mais assentos mudam o valor mensal, que só a T.I. sabe
-    // (o preço pode ter mudado). Fica um lembrete com o valor pelo mesmo preço por assento.
-    for (const i of p.itens.filter((x) => x.tipo === 'licenca' && x.licencaId)) {
-      const l = licenses.find((x) => x.id === i.licencaId);
-      if (!l || l.valorMensal <= 0 || formaCobrancaDe(l, app.contratos) !== 'propria' || l.assentosTotais <= 0) continue;
-      const novoTotal = l.assentosTotais + i.quantidade;
-      const sugerido = Math.round((l.valorMensal / l.assentosTotais) * novoTotal * 100) / 100;
-      await app.criarLembrete({
-        titulo: `Atualizar o valor de ${l.nome}: +${i.quantidade} assento(s) do pedido ${p.codigo}`,
-        descricao: `Eram ${l.assentosTotais} assentos a ${formatCurrency(l.valorMensal)}/mês; agora são ${novoTotal}. Pelo mesmo preço por assento, o novo valor seria ${formatCurrency(sugerido)}/mês. Confira na fatura e ajuste em Softwares › ${l.nome} › Editar software.`,
-        venceEm: hoje(),
-        licencaId: l.id,
-      });
-    }
+    // 23/12: o valor da licença já é atualizado no recebimento (antes ficava um lembrete para ajustar à mão)
     return null;
   };
 
