@@ -80,7 +80,8 @@ async function aprovarERegistrar(browser: Browser, titulo: string, pedidoId: str
   await ficha.getByRole('button', { name: 'Registrar compra', exact: true }).click();
   await expect(c.getByText('1º vencimento *'), 'com licença o vencimento é o 1º vencimento').toBeVisible();
   await expect(c.locator('#compra-frete'), 'pedido só de software não tem frete').toHaveCount(0);
-  await expect(c.locator('#compra-loja')).not.toHaveAttribute('placeholder', /Kabum/);
+  // Com fornecedor cadastrado o campo Loja nem aparece; sem ele, o exemplo não é de loja de equipamento
+  await expect(c.locator('#compra-loja[placeholder*="Kabum"]')).toHaveCount(0);
   await c.locator('#compra-data').fill(hojeSP);
   await c.locator('#compra-venc').fill(VENC);
   await c.getByLabel('Forma de pagamento').selectOption({ label: 'PIX' });
