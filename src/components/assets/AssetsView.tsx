@@ -592,9 +592,11 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares'; abaInicial?
             {abaCat ? `Cadastre ${abaCat.exemplos} e indique o local (sala, rack, recepção).` : 'Confira a busca e os filtros.'}
           </Vazio>
         ) : (
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+          /* 23/12: colunas (alvenaria) em vez de grade — um cartão longo, como o "Uso geral",
+             esticava a linha inteira e deixava vazio nos vizinhos */
+          <div className="columns-1 gap-3 md:columns-2 xl:columns-3">
             {grupos.map((g) => (
-              <section key={g.chave} className="cartao space-y-2 p-3" aria-label={`Local ${g.local}`}>
+              <section key={g.chave} className="cartao mb-3 space-y-2 break-inside-avoid p-3" aria-label={`Local ${g.local}`}>
                 <div className="flex items-center gap-2.5">
                   <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-white" style={{ background: COR_VISAO[visao] }} aria-hidden="true">
                     {React.createElement(ICONE_VISAO[visao], { className: 'h-4 w-4' })}

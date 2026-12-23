@@ -81,7 +81,14 @@ export const Janela: React.FC<{
               <h2 id={idTitulo} className="janela-titulo line-clamp-2 break-words">
                 {titulo}
               </h2>
-              {subtitulo && <p className="texto-aux line-clamp-2 break-words">{subtitulo}</p>}
+              {/* 23/12: subtítulo igual ao nível anterior do caminho (ex.: "Dar baixa" da ficha) não se
+                  repete: some quando o caminho aparece e, no celular (sem caminho), vai inteiro */}
+              {subtitulo &&
+                (temAnterior && subtitulo === nav.niveis[nav.indice - 1]?.rotulo ? (
+                  <p className="texto-aux break-words sm:hidden">{subtitulo}</p>
+                ) : (
+                  <p className="texto-aux line-clamp-2 break-words">{subtitulo}</p>
+                ))}
             </div>
           </div>
           {/* Decisão do dono: fechar sempre no canto de cima; as ações sempre numa linha própria,
