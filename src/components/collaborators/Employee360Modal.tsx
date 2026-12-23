@@ -595,14 +595,19 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
   const avisoTermo = pendencia && podeGerarTermo && (
     <div role="status" className="flex flex-wrap items-start justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900">
       <div className="min-w-0 space-y-0.5">
-        <p className="font-semibold">Termo desatualizado</p>
+        {/* 23/12: "desatualizado" só quando existe termo vigente; quem nunca teve termo vê "Sem termo de entrega" */}
+        <p className="font-semibold">{vigente ? 'Termo desatualizado' : 'Sem termo de entrega'}</p>
         <p>
           {resumoPendenciaTermo(pendencia)}
-          {vigente ? ` (termo vigente ${vigente.codigo})` : ' (a pessoa ainda não tem termo de entrega)'}.
+          {vigente ? ` (termo vigente ${vigente.codigo})` : ''}.
         </p>
         {pendencia.semTermo.length > 0 && <p>Sem termo: {pendencia.semTermo.map((a) => `${a.tag} · ${a.nome}`).join(', ')}.</p>}
         {pendencia.devolvidos.length > 0 && <p>Já devolvidos: {pendencia.devolvidos.map((d) => d.descricao).join(', ')}.</p>}
-        <p className="text-amber-800">Não bloqueia nada: o termo novo substitui o anterior, que fica no histórico.</p>
+        <p className="text-amber-800">
+          {vigente
+            ? 'Não bloqueia nada: o termo novo substitui o anterior, que fica no histórico.'
+            : 'Não bloqueia nada: use "Gerar termo de entrega" no topo da ficha.'}
+        </p>
       </div>
       {/* "Gerar termo atualizado" fica só nas ações do topo da ficha (não repetir aqui) */}
       {pendencia.devolvidos.length > 0 && (
