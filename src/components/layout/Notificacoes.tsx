@@ -114,12 +114,8 @@ export const PopupsNotificacoes: React.FC<{ onNavigate?: (v: string) => void }> 
             <Bell className="ico mt-0.5 shrink-0 text-blue-600" aria-hidden="true" />
             <div className="min-w-0 flex-1">
               <p className="break-words font-semibold text-slate-900">{n.titulo}</p>
-              {/* Sem cortar no meio da linha: até 3 linhas, o texto inteiro fica no título ao passar o mouse */}
-              {n.texto && (
-                <p className="texto-aux line-clamp-3 break-words" title={n.texto}>
-                  {n.texto}
-                </p>
-              )}
+              {/* 23/12: texto inteiro, quebrando linha (o "…" escondia quem está sem termo) */}
+              {n.texto && <p className="texto-aux break-words">{n.texto}</p>}
               {n.acao && (
                 <button
                   type="button"
