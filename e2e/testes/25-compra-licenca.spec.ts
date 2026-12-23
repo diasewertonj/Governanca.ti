@@ -176,7 +176,8 @@ test('licença nova: cotada com cobrança mensal por assento e criada sozinha no
 
   await expect
     .poll(async () => {
-      const r = await banco.from('licencas_software').select('nome, assentos_totais, valor_mensal, tipo_cobranca, forma_cobranca, preco_por_assento, data_renovacao, colaboradores_ids, status').eq('id', await licencaDoPedido(pedidoId));
+      // Pela função licencas_visiveis, como a tela (a tabela direta só entrega parte das colunas)
+      const r = await banco.rpc('licencas_visiveis').select('nome, assentos_totais, valor_mensal, tipo_cobranca, forma_cobranca, preco_por_assento, data_renovacao, colaboradores_ids, status').eq('id', await licencaDoPedido(pedidoId));
       return r.error ? r.error.message : r.data;
     })
     .toEqual([{ nome, assentos_totais: 2, valor_mensal: 90, tipo_cobranca: 'mensal', forma_cobranca: 'propria', preco_por_assento: true, data_renovacao: RENOVA, colaboradores_ids: ['e2e-colab'], status: 'ativa' }]);
@@ -274,7 +275,7 @@ test('licença nova com valor fechado do plano: R$ 3.000/ano com 5 assentos é R
   await registrarRecebimento(s, rec);
   await expect
     .poll(async () => {
-      const r = await banco.from('licencas_software').select('assentos_totais, valor_mensal, tipo_cobranca, preco_por_assento').eq('id', await licencaDoPedido(pedidoId));
+      const r = await banco.rpc('licencas_visiveis').select('assentos_totais, valor_mensal, tipo_cobranca, preco_por_assento').eq('id', await licencaDoPedido(pedidoId));
       return r.error ? r.error.message : r.data;
     })
     .toEqual([{ assentos_totais: 5, valor_mensal: 3000, tipo_cobranca: 'anual', preco_por_assento: false }]);
