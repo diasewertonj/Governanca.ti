@@ -927,7 +927,22 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
       {enviandoManutencao && isTI && podeEnviarParaManutencao(asset) && (
         <FormManutencao asset={asset} modo="abrir" chamadoInicial={manutencaoDoChamado} onClose={() => setEnviandoManutencao(false)} />
       )}
-      {dandoBaixa && <FormBaixa asset={asset} onClose={() => setDandoBaixa(false)} />}
+      {dandoBaixa && (
+        <FormBaixa
+          asset={asset}
+          onClose={() => setDandoBaixa(false)}
+          // 23/12: baixa travada pela custódia → mesma devolução da ficha, já com "estoque" escolhido
+          onRegistrarDevolucao={
+            usoGeral
+              ? undefined
+              : () => {
+                  setDandoBaixa(false);
+                  setSelectedNewUser('estoque');
+                  abrirTransferencia();
+                }
+          }
+        />
+      )}
       {contratoAberto && <ContratoPorId id={contratoAberto} onClose={() => setContratoAberto(null)} />}
     </>
   );
