@@ -100,7 +100,8 @@ export const RhInicioView: React.FC<{ onNavigate: (view: string) => void }> = ({
                     onClick={() => setSelectedTicketIdForDetail(t.id)}
                     className="cartao w-full text-left p-3 hover:border-blue-300 transition-colors flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4"
                   >
-                    <span className={`selo self-start ${t.tipo === 'onboarding' ? 'selo-info' : 'selo-atencao'}`}>
+                    {/* 23/12: mesma largura nos dois selos (em "em": acompanha o tamanho da letra) */}
+                    <span className={`selo self-start sm:self-center shrink-0 justify-center min-w-[9em] ${t.tipo === 'onboarding' ? 'selo-info' : 'selo-atencao'}`}>
                       {t.tipo === 'onboarding' ? 'Admissão' : 'Desligamento'}
                     </span>
                     <span className="flex-1 min-w-0">
