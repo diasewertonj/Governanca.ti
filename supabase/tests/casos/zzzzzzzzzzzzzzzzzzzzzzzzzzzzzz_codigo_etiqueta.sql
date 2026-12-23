@@ -175,13 +175,13 @@ select harness.rodar('codigo_etiqueta', 'CE09 código igual ao patrimônio ou à
     perform harness.espera($s$select 1 from public.ativos where id = 'etq-a2' and codigo_etiqueta = 'NB-002'$s$, 1);
   end $x$$q$);
 
-select harness.rodar('codigo_etiqueta', 'CE10 código igual à tag de um item do imobilizado é recusado no equipamento, com a tag e a descrição', 'ok', null, null,
+select harness.rodar('codigo_etiqueta', 'CE10 código igual à tag de um item do imobilizado é recusado no equipamento; a T.I. (que não vê o imobilizado) recebe só a mensagem genérica', 'ok', null, null,
   $q$do $x$ declare v jsonb; e text; begin
     v := harness.cliente('profissional');
     e := v ->> 'empresa_id';
     perform harness.etq_pessoa(e, 'etq-ti', 'ti_suporte', '00000000-0000-0000-0000-0000000000c1');
     insert into public.locais (id, empresa_id, nome) values ('etq-l1', e, 'Copa');
-    insert into public.imobilizados (empresa_id, tag, descricao, tipo, local_id) values (e, 'IMB-0005', 'Geladeira', 'maquinas', 'etq-l1');
+    insert into public.imobilizados (empresa_id, tag, descricao, tipo, local_id, codigo_etiqueta) values (e, 'IMB-0005', 'Geladeira', 'maquinas', 'etq-l1', 'GEL-1');
     perform harness.etq_ativo(e, 'etq-a1', 'NB-01');
     perform harness.como('00000000-0000-0000-0000-0000000000c1');
     set local role authenticated;
@@ -189,6 +189,115 @@ select harness.rodar('codigo_etiqueta', 'CE10 código igual à tag de um item do
       update public.ativos set codigo_etiqueta = 'imb-0005' where id = 'etq-a1';
       raise exception 'aceitou a tag do imobilizado';
     exception when unique_violation then
+      if sqlerrm <>'Este código já está em uso em outro item da empresa.' then raise exception 'mensagem mostra item que a T.I. não vê: %', sqlerrm; end if;
+    end;
+    -- o mesmo vale para o código da etiqueta do item do imobilizado
+    begin
+      update public.ativos set codigo_etiqueta = 'gel-1' where id = 'etq-a1';
+      raise exception 'aceitou o código do imobilizado';
+    exception when unique_violation then
+      if sqlerrm like '%IMB-0005%' or sqlerrm like '%Geladeira%' then raise exception 'mensagem mostra item que a T.I. não vê: %', sqlerrm; end if;
+    end;
+  end $x$$q$);
+
+-- 23/12 · Mensagem só diz qual item quando quem grava vê esse item (20270140000000)
+select harness.rodar('codigo_etiqueta', 'CE11 o dono da conta (vê o imobilizado) recebe a tag e a descrição do item do imobilizado', 'ok', null, null,
+  $q$do $x$ declare v jsonb; e text; begin
+    v := harness.cliente('profissional');
+    e := v ->> 'empresa_id';
+    insert into public.locais (id, empresa_id, nome) values ('etq-l1', e, 'Copa');
+    insert into public.imobilizados (empresa_id, tag, descricao, tipo, local_id) values (e, 'IMB-0005', 'Geladeira', 'maquinas', 'etq-l1');
+    perform harness.etq_ativo(e, 'etq-a1', 'NB-01');
+    perform harness.como('00000000-0000-0000-0000-000000000091');
+    set local role authenticated;
+    if not public.pode_imobilizado() then raise exception 'o dono deveria ver o imobilizado'; end if;
+    begin
+      update public.ativos set codigo_etiqueta = 'imb-0005' where id = 'etq-a1';
+      raise exception 'aceitou a tag do imobilizado';
+    exception when unique_violation then
       if sqlerrm not like '%o patrimônio de IMB-0005 · Geladeira%' then raise exception 'mensagem sem o item: %', sqlerrm; end if;
+    end;
+  end $x$$q$);
+
+select harness.rodar('codigo_etiqueta', 'CE12 Compras: equipamento que não vê → mensagem genérica; equipamento que está com ela → tag e nome', 'ok', null, null,
+  $q$do $x$ declare v jsonb; e text; l text; begin
+    v := harness.cliente('profissional');
+    e := v ->> 'empresa_id';
+    perform harness.etq_pessoa(e, 'etq-compras', 'compras', '00000000-0000-0000-0000-0000000000c3');
+    perform harness.etq_ativo(e, 'etq-a1', 'NB-01', 'GRF-300');
+    perform harness.etq_ativo(e, 'etq-a2', 'NB-02', null, 'etq-compras');
+    perform harness.como('00000000-0000-0000-0000-0000000000c3');
+    set local role authenticated;
+    perform harness.espera($s$select 1 from public.ativos_visiveis() where id = 'etq-a1'$s$, 0);
+    l := public.criar_local('Sala 5');
+    insert into public.imobilizados (tag, descricao, tipo, local_id) values ('IMB-0001', 'Mesa', 'moveis', l);
+    -- tag, série e código da etiqueta de um equipamento que Compras não vê
+    begin
+      update public.imobilizados set codigo_etiqueta = 'nb-01' where tag = 'IMB-0001';
+      raise exception 'aceitou o patrimônio de equipamento';
+    exception when unique_violation then
+      if sqlerrm <> 'Este código já está em uso em outro item da empresa.' then raise exception 'mensagem mostra equipamento que Compras não vê: %', sqlerrm; end if;
+    end;
+    begin
+      update public.imobilizados set codigo_etiqueta = 'sn-etq-a1' where tag = 'IMB-0001';
+      raise exception 'aceitou a série de equipamento';
+    exception when unique_violation then
+      if sqlerrm <> 'Este código já está em uso em outro item da empresa.' then raise exception 'mensagem mostra equipamento que Compras não vê: %', sqlerrm; end if;
+    end;
+    begin
+      update public.imobilizados set codigo_etiqueta = 'grf-300' where tag = 'IMB-0001';
+      raise exception 'aceitou o código de equipamento';
+    exception when unique_violation then
+      if sqlerrm <> 'Este código já está em uso em outro item da empresa.' then raise exception 'mensagem mostra equipamento que Compras não vê: %', sqlerrm; end if;
+    end;
+    -- o equipamento que está com ela, ela vê: a mensagem diz qual
+    begin
+      update public.imobilizados set codigo_etiqueta = 'NB-02' where tag = 'IMB-0001';
+      raise exception 'aceitou o patrimônio do equipamento dela';
+    exception when unique_violation then
+      if sqlerrm not like '%o patrimônio de NB-02 · Notebook NB-02%' then raise exception 'mensagem sem o item que ela vê: %', sqlerrm; end if;
+    end;
+  end $x$$q$);
+
+select harness.rodar('codigo_etiqueta', 'CE13 com um item visível e outro não, a mensagem fala só do visível', 'ok', null, null,
+  $q$do $x$ declare v jsonb; e text; begin
+    v := harness.cliente('profissional');
+    e := v ->> 'empresa_id';
+    perform harness.etq_pessoa(e, 'etq-ti', 'ti_suporte', '00000000-0000-0000-0000-0000000000c1');
+    insert into public.locais (id, empresa_id, nome) values ('etq-l1', e, 'Copa');
+    insert into public.imobilizados (empresa_id, tag, descricao, tipo, local_id) values (e, 'DUP-77', 'Geladeira', 'maquinas', 'etq-l1');
+    perform harness.etq_ativo(e, 'etq-a1', 'NB-01');
+    perform harness.etq_ativo(e, 'etq-a2', 'DUP-77');
+    perform harness.como('00000000-0000-0000-0000-0000000000c1');
+    set local role authenticated;
+    begin
+      update public.ativos set codigo_etiqueta = 'dup-77' where id = 'etq-a1';
+      raise exception 'aceitou código repetido';
+    exception when unique_violation then
+      if sqlerrm not like '%o patrimônio de DUP-77 · Notebook DUP-77%' or sqlerrm like '%Geladeira%' then raise exception 'mensagem inesperada: %', sqlerrm; end if;
+    end;
+  end $x$$q$);
+
+select harness.rodar('codigo_etiqueta', 'CE14 isolamento: patrimônio/série de item de outra empresa não recusa nem aparece na mensagem', 'ok', null, null,
+  $q$do $x$ declare v jsonb; e text; begin
+    v := harness.cliente('profissional');
+    e := v ->> 'empresa_id';
+    perform harness.etq_ativo('emp-0001', 'etq-outra2', 'OUT-77');
+    perform set_config('request.jwt.claims', '', true);
+    insert into public.locais (id, empresa_id, nome) values ('etq-l9', 'emp-0001', 'Copa outra');
+    insert into public.imobilizados (empresa_id, tag, descricao, tipo, local_id) values ('emp-0001', 'IMB-OUT-1', 'Cofre da outra', 'maquinas', 'etq-l9');
+    perform harness.etq_ativo(e, 'etq-a1', 'NB-01');
+    perform harness.etq_ativo(e, 'etq-a2', 'NB-02');
+    perform harness.como('00000000-0000-0000-0000-000000000091');
+    set local role authenticated;
+    update public.ativos set codigo_etiqueta = 'out-77' where id = 'etq-a1';
+    update public.ativos set codigo_etiqueta = 'imb-out-1' where id = 'etq-a2';
+    perform harness.espera($s$select 1 from public.ativos where codigo_etiqueta in ('OUT-77', 'IMB-OUT-1')$s$, 2);
+    -- recusa dentro da própria empresa só fala do item dela
+    begin
+      update public.ativos set codigo_etiqueta = 'sn-etq-a1' where id = 'etq-a2';
+      raise exception 'aceitou a série de outro equipamento';
+    exception when unique_violation then
+      if sqlerrm not like '%NB-01%' or sqlerrm like '%OUT-77%' or sqlerrm like '%Cofre%' then raise exception 'mensagem inesperada: %', sqlerrm; end if;
     end;
   end $x$$q$);

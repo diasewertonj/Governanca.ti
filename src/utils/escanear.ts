@@ -82,7 +82,8 @@ export interface ItemComCodigo {
 /**
  * Outro item da empresa (que o perfil vê) que este código da etiqueta abriria no lugar do certo:
  * o patrimônio, a série ou o código da etiqueta dele já é este código. O banco confere de novo
- * (conferir_codigo_etiqueta), com a mesma regra, nas duas tabelas.
+ * (conferir_codigo_etiqueta), com a mesma regra, nas duas tabelas; item que o perfil não vê volta
+ * do banco só com MENSAGEM_CODIGO_EM_USO. Passe aqui só as listas que o perfil leu do banco.
  */
 export function itemComCodigo(
   codigo: string,
@@ -107,8 +108,18 @@ export function itemComCodigo(
   return undefined;
 }
 
-/** "Este código já é o patrimônio de #PAT-1042 · Notebook Dell." (mesma ideia da mensagem do banco) */
-export function mensagemCodigoRepetido(o: ItemComCodigo): string {
+/**
+ * Item que o perfil não vê (ou de outra empresa): a tela e o banco dizem só isto, sem tag nem nome
+ * (20270140000000_codigo_etiqueta_mensagem.sql). Risco zero: nada de dado fora da visão do perfil.
+ */
+export const MENSAGEM_CODIGO_EM_USO = 'Este código já está em uso em outro item da empresa.';
+
+/**
+ * "Este código já é o patrimônio de #PAT-1042 · Notebook Dell." (mesma ideia da mensagem do banco).
+ * Só recebe item das listas que o perfil já leu do banco (RLS / ativos_visiveis); sem item, a genérica.
+ */
+export function mensagemCodigoRepetido(o: ItemComCodigo | undefined): string {
+  if (!o || !o.tag) return MENSAGEM_CODIGO_EM_USO;
   return `Este código já é o ${o.campo} de ${o.tag}${o.nome ? ` · ${o.nome}` : ''}.`;
 }
 

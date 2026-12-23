@@ -134,6 +134,17 @@ test('T.I.: acha por patrimônio, série, QR do Nexus e bipador; vincula código
   expect(tagDeOutro?.message).toContain(`o patrimônio de ${n1.tag} · ${n1.nome}`);
   const { error: serieDeOutro } = await (await clienteDe('suporte')).from('ativos').update({ codigo_etiqueta: n1.serie } as never).eq('id', n2.id);
   expect(serieDeOutro?.message).toContain(`o número de série de ${n1.tag}`);
+  // ...e quem não vê o outro item recebe só a mensagem genérica, sem tag nem nome (risco zero)
+  const bCompras = await clienteDe('compras');
+  const { data: local, error: erroLocal } = await bCompras.rpc('criar_local', { p_nome: `Sala Escanear ${marca}`, p_unidade: null } as never);
+  expect(erroLocal, 'Compras cria o local').toBeNull();
+  const imob = { tag: `E2E-IMB-${marca}`, descricao: `Mesa Escanear ${marca}`, tipo: 'moveis', local_id: String(local) };
+  const { error: imobComTagDeEquip } = await bCompras.from('imobilizados').insert({ ...imob, codigo_etiqueta: n1.tag } as never);
+  expect(imobComTagDeEquip?.message).toBe('Este código já está em uso em outro item da empresa.');
+  const { error: erroImob } = await bCompras.from('imobilizados').insert(imob as never);
+  expect(erroImob, 'Compras cadastra o item do imobilizado').toBeNull();
+  const { error: tagDoImob } = await (await clienteDe('suporte')).from('ativos').update({ codigo_etiqueta: imob.tag } as never).eq('id', n2.id);
+  expect(tagDoImob?.message).toBe('Este código já está em uso em outro item da empresa.');
 
   // 8) bipador com código desconhecido: a folha abre em "Código não encontrado"
   await bipar(page, `NAOEXISTE${marca}`);
