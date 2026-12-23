@@ -6,6 +6,7 @@
 import type { CategoriaDespesa, Fatura, Orcamento, PedidoCompra, StatusPedido, TipoItemPedido, FormaAprovacao } from '../types/index.ts';
 import { ROTULO_CATEGORIA, brl } from './financeiro.ts';
 import { pctDoOrcamento } from './gestaoFinanceira.ts';
+import { totalDoItem } from './licencaPedido.ts';
 
 export const MESES_CURTOS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const centavos = (v: number) => Math.round(v * 100) / 100;
@@ -282,7 +283,8 @@ export function valorDoPedido(p: Pick<PedidoCompra, 'valorFinal' | 'cotacoes' | 
   const geral = p.cotacoes.find((c) => c.vencedora && !c.itemId);
   if (geral) return geral.valor;
   // Seção 14: por item, a opção escolhida (valor unitário), o estimado do item ou, sem nenhum dos dois, a opção mais barata
-  return centavos(p.itens.reduce((s, i) => s + i.quantidade * (unitarioDoItem(p, i) || 0), 0));
+  // 23/12: licença com valor fechado entra pelo valor do plano (sem × assentos)
+  return centavos(p.itens.reduce((s, i) => s + totalDoItem(i, unitarioDoItem(p, i)), 0));
 }
 
 /** Unitário do item para o valor do pedido: a opção escolhida, o estimado ou a opção mais barata */

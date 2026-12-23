@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { camposLicencaNova, custoRecorrente, dadosLicencaDoItem, licencaComMesmoNome, licencaDepois, renovacaoSugerida, valorPorAssento } from './licencaPedido.ts';
+import {
+  camposLicencaNova,
+  custoRecorrente,
+  dadosLicencaDoItem,
+  fatorDoItem,
+  licencaComMesmoNome,
+  licencaDepois,
+  nomeLicencaIgual,
+  renovacaoSugerida,
+  rotuloValorLicenca,
+  totalDoItem,
+  valorPorAssento,
+} from './licencaPedido.ts';
 
 const lic = (nome: string, extra: Record<string, unknown> = {}) => ({ id: nome, nome, status: 'ativa' as const, ...extra });
 
@@ -52,9 +64,9 @@ describe('licencaDepois e valorPorAssento', () => {
     expect(licencaDepois(l, 2)).toEqual({ assentos: 6, valor: 150, automatico: true });
     expect(valorPorAssento(l)).toBe(25);
   });
-  it('valor fechado: pede o novo valor e sugere o atual + os novos pelo preço cotado', () => {
+  it('valor fechado: pede o novo valor e sugere o atual + o acréscimo da compra', () => {
     const l = { valorMensal: 40, assentosTotais: 4, formaCobranca: 'propria' as const };
-    expect(licencaDepois(l, 2, 10)).toEqual({ assentos: 6, valor: null, automatico: false, sugerido: 60 });
+    expect(licencaDepois(l, 2, 20)).toEqual({ assentos: 6, valor: null, automatico: false, sugerido: 60 });
     expect(valorPorAssento(l)).toBe(10);
   });
   it('pelo contrato ou sem custo: só os assentos', () => {
@@ -68,5 +80,32 @@ describe('custoRecorrente', () => {
     expect(custoRecorrente('anual', 1200)).toEqual({ porPeriodo: 1200, em12Meses: 1200 });
     expect(custoRecorrente('unico', 500)).toBeNull();
     expect(custoRecorrente(undefined, 500)).toBeNull();
+  });
+});
+
+describe('valor fechado do plano (não multiplica pelos assentos)', () => {
+  const fechado = { tipo: 'licenca' as const, quantidade: 5, licencaCobranca: 'anual' as const, licencaPrecoAssento: false };
+  it('R$ 3.000/ano com 5 assentos é R$ 3.000, não R$ 15.000', () => {
+    expect(fatorDoItem(fechado)).toBe(1);
+    expect(totalDoItem(fechado, 3000)).toBe(3000);
+  });
+  it('por assento, pagamento único e equipamento multiplicam', () => {
+    expect(totalDoItem({ ...fechado, licencaPrecoAssento: true }, 30)).toBe(150);
+    expect(totalDoItem({ ...fechado, licencaCobranca: 'unico' }, 100)).toBe(500);
+    expect(totalDoItem({ tipo: 'equipamento', quantidade: 2 }, 1200)).toBe(2400);
+  });
+  it('rótulos: por assento, do plano (nova), acréscimo no plano (existente), por licença (único)', () => {
+    expect(rotuloValorLicenca({ licencaCobranca: 'mensal', licencaPrecoAssento: true })).toBe('Valor por assento/mês');
+    expect(rotuloValorLicenca({ licencaCobranca: 'anual', licencaPrecoAssento: false })).toBe('Valor do plano/ano');
+    expect(rotuloValorLicenca({ licencaCobranca: 'anual', licencaPrecoAssento: false }, 'Preço')).toBe('Preço do plano/ano');
+    expect(rotuloValorLicenca({ licencaCobranca: 'mensal', licencaPrecoAssento: false, licencaId: 'l1' })).toBe('Acréscimo no plano/mês');
+    expect(rotuloValorLicenca({ licencaCobranca: 'unico' })).toBe('Valor por licença (pagamento único)');
+  });
+});
+
+describe('nomeLicencaIgual (pré-seleciona a existente)', () => {
+  it('igual sem acento/maiúsculas/parênteses; prefixo não conta', () => {
+    expect(nomeLicencaIgual('Adobe Acrobat Pro', 'adobe acrobat pro (assento anual)')).toBe(true);
+    expect(nomeLicencaIgual('Adobe Acrobat Pro', 'Adobe Acrobat Pro DC')).toBe(false);
   });
 });

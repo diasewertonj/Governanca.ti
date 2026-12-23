@@ -5,6 +5,7 @@
 import type { PedidoCompra } from '../../types/index.ts';
 import { opcaoEscolhida, unitarioDoItem, valorDoPedido } from '../../utils/compras.ts';
 import { brl } from '../../utils/financeiro.ts';
+import { totalDoItem } from '../../utils/licencaPedido.ts';
 
 export function tabelaPedido(
   p: PedidoCompra,
@@ -20,7 +21,7 @@ export function tabelaPedido(
       i.descricao,
       [i.marca, i.modelo, i.especificacao].filter(Boolean).join(' · '),
       i.quantidade,
-      ...(comValores ? [unit ? brl(unit) : '—', unit ? brl(unit * i.quantidade) : '—'] : []),
+      ...(comValores ? [unit ? brl(unit) : '—', unit ? brl(totalDoItem(i, unit)) : '—'] : []),
       onde,
     ];
   });

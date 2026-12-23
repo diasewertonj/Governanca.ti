@@ -12,6 +12,7 @@ import { abrirMenu, clienteDe, entrar, salvarCotacao, type Perfil } from '../apo
 
 const marca = Date.now();
 const reais = (v: number) => new RegExp(`R\\$\\s?${v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace(/\./g, '\\.')}`);
+const periodo = (v: number, suf: string) => new RegExp(reais(v).source + suf);
 
 // Datas no fuso de São Paulo: compra hoje, 1º vencimento dia 10 do mês que vem, renovação 1 mês depois
 const hojeSP = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
@@ -60,12 +61,14 @@ async function pedirSoftware(browser: Browser, titulo: string, nome: string, ass
   return data!.id as string;
 }
 
-/** Gestor aprova e Compras registra a compra com o 1º vencimento (sem frete). */
-async function aprovarERegistrar(browser: Browser, titulo: string, pedidoId: string) {
+/** Gestor aprova (vendo a licença e o custo recorrente) e Compras registra a compra com o 1º vencimento (sem frete). */
+async function aprovarERegistrar(browser: Browser, titulo: string, pedidoId: string, v: { recorrente: RegExp; rotulo: RegExp; totalCompra: number }) {
   const banco = await clienteDe('admin');
   const gestor = await sessao(browser, 'gestor');
   const fichaG = await abrirPedido(gestor.page, titulo);
-  await expect(fichaG.getByText(/Custo recorrente/).first(), 'quem aprova vê o custo recorrente').toBeVisible();
+  // Gestor vê como a licença é cobrada (antes via "Licença nova · cobrança a definir") e o custo que se repete
+  await expect(fichaG.getByText(v.rotulo).first(), 'gestor vê a licença e a cobrança').toBeVisible();
+  await expect(fichaG.getByText(/Custo recorrente/).first(), 'quem aprova vê o custo recorrente').toContainText(v.recorrente);
   await fichaG.getByRole('button', { name: 'Aprovar', exact: true }).click();
   await gestor.page.getByRole('alertdialog').getByRole('button', { name: 'Aprovar', exact: true }).click();
   await expect.poll(async () => (await banco.from('pedidos_compra').select('status').eq('id', pedidoId).single()).data?.status).toBe('aprovado');
@@ -81,6 +84,7 @@ async function aprovarERegistrar(browser: Browser, titulo: string, pedidoId: str
   await c.locator('#compra-data').fill(hojeSP);
   await c.locator('#compra-venc').fill(VENC);
   await c.getByLabel('Forma de pagamento').selectOption({ label: 'PIX' });
+  await expect(c.getByRole('button', { name: /^Registrar compra \(/ }), `total da compra ${v.totalCompra}`).toHaveText(reais(v.totalCompra));
   await c.getByRole('button', { name: /^Registrar compra \(/ }).click();
   const conf = c.getByRole('alertdialog');
   if (await conf.waitFor({ timeout: 3_000 }).then(() => true, () => false)) await conf.getByRole('button', { name: 'Registrar compra', exact: true }).click();
@@ -149,7 +153,7 @@ test('licença nova: cotada com cobrança mensal por assento e criada sozinha no
     .poll(async () => (await banco.from('pedido_itens').select('licenca_cobranca, licenca_preco_assento, licenca_renovacao_auto').eq('pedido_id', pedidoId).single()).data)
     .toEqual({ licenca_cobranca: 'mensal', licenca_preco_assento: true, licenca_renovacao_auto: true });
 
-  await aprovarERegistrar(browser, titulo, pedidoId);
+  await aprovarERegistrar(browser, titulo, pedidoId, { rotulo: /Licença nova · Mensal · preço por assento/, recorrente: periodo(90, '/mês'), totalCompra: 90 });
 
   // T.I. recebe: cobrança e renovação já vêm da cotação; 1 assento para quem pediu (marcado)
   const { ficha, rec } = await abrirRecebimento(s, titulo);
@@ -157,12 +161,15 @@ test('licença nova: cotada com cobrança mensal por assento e criada sozinha no
   await expect(rec.getByLabel('Renovação *'), 'renovação = 1º vencimento + 1 mês').toHaveValue(RENOVA);
   await expect(rec.getByText(reais(90)).first(), 'total = 2 × R$ 45').toBeVisible();
   await expect(rec.getByLabel(/^Dar 1 assento a/)).toBeChecked();
+  await expect(rec.getByLabel('Assentos ativados agora'), 'recebimento de software fala em ativação').toBeVisible();
+  await expect(rec.getByLabel('Data da ativação *')).toBeVisible();
   await registrarRecebimento(s, rec);
 
   await expect
     .poll(async () => (await banco.from('licencas_software').select('nome, assentos_totais, valor_mensal, tipo_cobranca, forma_cobranca, preco_por_assento, data_renovacao, colaboradores_ids, status').eq('pedido_id', pedidoId).maybeSingle()).data)
     .toEqual({ nome, assentos_totais: 2, valor_mensal: 90, tipo_cobranca: 'mensal', forma_cobranca: 'propria', preco_por_assento: true, data_renovacao: RENOVA, colaboradores_ids: ['e2e-colab'], status: 'ativa' });
-  // Pedido de origem ligado e o link para a ficha da licença
+  // Pedido de origem ligado: "Licença nova → criada" (não "existente") e o link para a ficha da licença
+  await expect(ficha.getByText(/Licença nova → criada/)).toBeVisible();
   await ficha.getByRole('button', { name: 'Abrir a licença' }).first().click();
   await expect(s.getByRole('dialog').filter({ hasText: nome }).last()).toBeVisible();
   await sup.ctx.close();
@@ -183,24 +190,24 @@ test('licença existente com valor fechado: sugestão pelo nome, soma assentos e
   expect(cad, 'licença existente cadastrada').toBeNull();
   const pedidoId = await pedirSoftware(browser, titulo, `${nome} (assento mensal)`, 2);
 
-  // T.I. cota: o sistema sugere a licença existente pelo nome
+  // T.I. cota: nome igual ao de uma licença cadastrada já vem com a existente escolhida
   const sup = await sessao(browser, 'suporte');
   const s = sup.page;
   await abrirPedido(s, titulo);
   await s.getByRole('button', { name: 'Editar cotação' }).first().click();
-  await s.getByRole('button', { name: 'Usar a licença existente (+2 assentos)' }).click();
-  await expect(s.getByLabel('Licença', { exact: true })).toHaveValue(licId);
+  await expect(s.getByLabel('Licença', { exact: true }), 'nome igual: existente pré-selecionada').toHaveValue(licId);
   await expect(s.getByText(/o novo valor é informado no recebimento/), 'valor fechado: avisa que o valor vem no recebimento').toBeVisible();
-  await s.getByLabel('Valor por assento/mês').fill('50');
+  // Valor fechado: o item é o acréscimo no plano (não o preço por assento × assentos)
+  await s.getByLabel('Acréscimo no plano/mês').first().fill('100');
   await s.getByRole('button', { name: 'Adicionar opção sem link' }).first().click();
   await s.getByLabel('Loja/fornecedor').selectOption({ label: 'Dell Computadores do Brasil' });
-  await s.getByLabel('Preço por assento/mês').fill('50');
+  await expect(s.getByLabel('Acréscimo no plano/mês').last(), 'a opção nasce com o valor do item').toHaveValue(/100/);
   await salvarCotacao(s);
   await expect.poll(async () => (await banco.from('pedido_itens').select('licenca_id').eq('pedido_id', pedidoId).single()).data?.licenca_id).toBe(licId);
 
-  await aprovarERegistrar(browser, titulo, pedidoId);
+  await aprovarERegistrar(browser, titulo, pedidoId, { rotulo: /Licença existente \(soma assentos\) · Mensal · valor fechado do plano/, recorrente: periodo(100, '/mês'), totalCompra: 100 });
 
-  // T.I. recebe: hoje 4 → depois 6; o novo valor vem sugerido (200 + 2 × 50) e é corrigido para 280
+  // T.I. recebe: hoje 4 → depois 6; o novo valor vem sugerido (200 + acréscimo de 100) e é corrigido para 280
   const { rec } = await abrirRecebimento(s, titulo);
   await expect(rec.getByText(/Hoje 4 assentos/)).toBeVisible();
   const novoValor = rec.getByLabel(/^Novo valor da licença/);
@@ -215,4 +222,39 @@ test('licença existente com valor fechado: sugestão pelo nome, soma assentos e
   await sup.ctx.close();
 
   await conferirTelas(browser, nome, 280, '1 de 6');
+});
+
+test('licença nova com valor fechado do plano: R$ 3.000/ano com 5 assentos é R$ 3.000, não R$ 15.000', async ({ browser }) => {
+  test.setTimeout(360_000);
+  const titulo = `Plano fechado ${marca}`;
+  const nome = `Plano E2E ${marca}`;
+  const banco = await clienteDe('admin');
+  const pedidoId = await pedirSoftware(browser, titulo, nome, 5);
+
+  const sup = await sessao(browser, 'suporte');
+  const s = sup.page;
+  await abrirPedido(s, titulo);
+  await s.getByRole('button', { name: 'Editar cotação' }).first().click();
+  await s.getByLabel('Cobrança', { exact: true }).selectOption({ label: 'Anual' });
+  await s.getByLabel('Tipo de preço').selectOption('fechado');
+  await s.getByLabel('Valor do plano/ano').fill('3000');
+  await s.getByRole('button', { name: 'Adicionar opção sem link' }).first().click();
+  await s.getByLabel('Loja/fornecedor').selectOption({ label: 'Dell Computadores do Brasil' });
+  await expect(s.getByLabel('Preço do plano/ano'), 'opção com o rótulo do plano e o valor do item').toHaveValue(/3\.000/);
+  await salvarCotacao(s);
+  await expect
+    .poll(async () => (await banco.from('pedido_itens').select('licenca_cobranca, licenca_preco_assento').eq('pedido_id', pedidoId).single()).data)
+    .toEqual({ licenca_cobranca: 'anual', licenca_preco_assento: false });
+
+  // Gestor vê o plano anual e o custo de R$ 3.000/ano; a compra registra R$ 3.000
+  await aprovarERegistrar(browser, titulo, pedidoId, { rotulo: /Licença nova · Anual · valor fechado do plano/, recorrente: periodo(3000, '/ano'), totalCompra: 3000 });
+  await expect.poll(async () => (await banco.from('pedidos_compra').select('valor_final').eq('id', pedidoId).single()).data?.valor_final).toBe(3000);
+
+  const { rec } = await abrirRecebimento(s, titulo);
+  await expect(rec.getByLabel(/^Valor do plano/), 'recebimento sugere o valor do plano, sem multiplicar').toHaveValue(/3\.000/);
+  await registrarRecebimento(s, rec);
+  await expect
+    .poll(async () => (await banco.from('licencas_software').select('assentos_totais, valor_mensal, tipo_cobranca, preco_por_assento').eq('pedido_id', pedidoId).maybeSingle()).data)
+    .toEqual({ assentos_totais: 5, valor_mensal: 3000, tipo_cobranca: 'anual', preco_por_assento: false });
+  await sup.ctx.close();
 });

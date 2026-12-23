@@ -23,6 +23,9 @@ const normalizarNome = (s: string) =>
     .trim()
     .toLowerCase();
 
+/** Mesmo nome (sem acento, maiúsculas e o que está entre parênteses) */
+export const nomeLicencaIgual = (a: string, b: string) => normalizarNome(a).length >= 3 && normalizarNome(a) === normalizarNome(b);
+
 /** Licença já cadastrada com o mesmo nome (sem acento, maiúsculas e o que está entre parênteses) */
 export function licencaComMesmoNome<T extends Pick<SoftwareLicense, 'id' | 'nome' | 'status'>>(nome: string, licencas: T[]): T | undefined {
   const alvo = normalizarNome(nome);
@@ -88,19 +91,39 @@ export function renovacaoSugerida(primeiroVencimento: string | undefined, cobran
   return alvo.toISOString().slice(0, 10);
 }
 
-/** Licença existente depois do recebimento: assentos e valor (null = quem recebe informa) */
+type ItemValor = Pick<ItemPedido, 'tipo' | 'quantidade' | 'licencaPrecoAssento' | 'licencaCobranca'>;
+
+/** Licença com valor fechado: o valor do item é o do plano (não multiplica pelos assentos) */
+export const valorFechado = (i: Omit<ItemValor, 'quantidade'>) => i.tipo === 'licenca' && i.licencaPrecoAssento === false && i.licencaCobranca !== 'unico';
+
+/** Quantas vezes o valor unitário entra no total: assentos/unidades, ou 1 no valor fechado */
+export const fatorDoItem = (i: ItemValor) => (valorFechado(i) ? 1 : i.quantidade);
+
+/** Total do item: unitário × quantidade, ou o valor do plano (valor fechado) */
+export const totalDoItem = (i: ItemValor, unitario: number | undefined) => Math.round((unitario || 0) * fatorDoItem(i) * 100) / 100;
+
+/** Rótulo do valor do item de licença: por assento, do plano (nova), acréscimo no plano (existente) ou por licença (único) */
+export function rotuloValorLicenca(i: Pick<ItemPedido, 'licencaPrecoAssento' | 'licencaCobranca' | 'licencaId'>, palavra: 'Valor' | 'Preço' = 'Valor'): string {
+  const sufixo = sufixoCobranca(i.licencaCobranca);
+  if (i.licencaCobranca === 'unico') return `${palavra} por licença (pagamento único)`;
+  if (i.licencaPrecoAssento === false) return i.licencaId ? `Acréscimo no plano${sufixo}` : `${palavra} do plano${sufixo}`;
+  return `${palavra} por assento${sufixo}`;
+}
+
+/** Licença existente depois do recebimento: assentos e valor (null = quem recebe informa).
+ *  `totalCotado` = total do item (valor fechado: o acréscimo no plano; por assento: preço × assentos). */
 export function licencaDepois(
   l: Pick<SoftwareLicense, 'valorMensal' | 'assentosTotais' | 'formaCobranca' | 'pagamento'>,
   novos: number,
-  unitarioCotado?: number
+  totalCotado?: number
 ): { assentos: number; valor: number | null; automatico: boolean; sugerido?: number } {
   const assentos = l.assentosTotais + novos;
   if (l.formaCobranca && l.formaCobranca !== 'propria') return { assentos, valor: l.valorMensal, automatico: true };
   if (l.pagamento?.precoPorAssento && l.pagamento.valorAssento != null)
     return { assentos, valor: Math.round(l.pagamento.valorAssento * assentos * 100) / 100, automatico: true };
   if (!(l.valorMensal > 0)) return { assentos, valor: l.valorMensal, automatico: true };
-  // Valor fechado: sugere o atual + os assentos novos pelo preço cotado (quem recebe confere)
-  const sugerido = unitarioCotado ? Math.round((l.valorMensal + unitarioCotado * novos) * 100) / 100 : undefined;
+  // Valor fechado: sugere o atual + o que a compra acrescenta (quem recebe confere na fatura)
+  const sugerido = totalCotado ? Math.round((l.valorMensal + totalCotado) * 100) / 100 : undefined;
   return { assentos, valor: null, automatico: false, sugerido };
 }
 

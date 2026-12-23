@@ -10,6 +10,8 @@ describe('item do pedido de compra', () => {
     expect(opcoesTipoItem(true).some((o) => o.tipo === 'acessorio')).toBe(false);
     // 23/12: quem pede também pede software (a T.I. decide existente x nova na cotação)
     expect(opcoesTipoItem(true).find((o) => o.tipo === 'licenca')?.rotulo).toBe('Software / licença');
+    // e fica no topo da lista (não no fim de "Outros")
+    expect(opcoesTipoItem(true)[0].tipo).toBe('licenca');
   });
   it('lê o tipo da descrição e monta a descrição', () => {
     const i = { tipo: 'equipamento' as const, descricao: 'Kit teclado + mouse Logitech MK120', categoriaAtivo: 'periferico' as const };

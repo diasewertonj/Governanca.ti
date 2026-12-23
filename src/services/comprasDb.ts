@@ -303,8 +303,9 @@ const linhaItem = (pedidoId: string, i: ItemPedido, comLicenca = true) => ({
   ...(comLicenca
     ? {
         licenca_cobranca: i.tipo === 'licenca' ? i.licencaCobranca || null : null,
-        licenca_preco_assento: i.tipo === 'licenca' ? (i.licencaPrecoAssento ?? null) : null,
-        licenca_renovacao_auto: i.tipo === 'licenca' ? (i.licencaRenovacaoAuto ?? null) : null,
+        // Com a cobrança escolhida, vale o padrão que a tela mostra (por assento, renova sozinha)
+        licenca_preco_assento: i.tipo === 'licenca' ? (i.licencaPrecoAssento ?? (i.licencaCobranca ? true : null)) : null,
+        licenca_renovacao_auto: i.tipo === 'licenca' ? (i.licencaRenovacaoAuto ?? (i.licencaCobranca ? true : null)) : null,
       }
     : {}),
   id: i.id,
@@ -503,7 +504,8 @@ export interface DadosCompra {
   /** Seção 16: compra fora do cadastro */
   loja?: string;
   link?: string;
-  itens: { id: string; valorUnitario: number }[];
+  /** 23/12: pedido antigo sem cobrança da licença informa aqui */
+  itens: { id: string; valorUnitario: number; licencaCobranca?: CobrancaLicenca; licencaPrecoAssento?: boolean }[];
   frete?: number;
   desconto?: number;
   parcelas?: number;
@@ -525,7 +527,12 @@ export async function registrarCompraDb(id: string, d: DadosCompra): Promise<str
         motivo_troca: d.motivoTroca || '',
         loja: d.loja || '',
         link: d.link || '',
-        itens: d.itens.map((i) => ({ id: i.id, valor_unitario: i.valorUnitario })),
+        itens: d.itens.map((i) => ({
+          id: i.id,
+          valor_unitario: i.valorUnitario,
+          ...(i.licencaCobranca ? { licenca_cobranca: i.licencaCobranca } : {}),
+          ...(i.licencaPrecoAssento != null ? { licenca_preco_assento: i.licencaPrecoAssento } : {}),
+        })),
         frete: d.frete || 0,
         desconto: d.desconto || 0,
         parcelas: d.parcelas || 1,

@@ -16,6 +16,11 @@
 --    · atribui 1 assento a quem está em "Para quem" (quando pedido);
 --    · antes de mudar o valor da existente, gera as faturas previstas pendentes:
 --      a do mês corrente fica com o valor antigo (o gasto do pedido cobre os assentos novos).
+-- 6) Valor fechado do plano: o item de licença entra pelo valor do plano (sem × assentos)
+--    no registro da compra e no recebimento; pedido antigo informa a cobrança na compra.
+-- 7) Assentos somados à licença existente: a compra paga o 1º período deles; as faturas
+--    da licença até o mês do vencimento da compra ficam com o valor anterior.
+-- 8) pedidos_visiveis devolve a cobrança da licença do item (gestor/RH/colaborador).
 -- 5) Achado B: a geração automática não cria fatura da licença nova nos meses já
 --    cobertos pela compra (antes do 1º vencimento + 1 período) — sem 1º mês em dobro.
 -- Reexecutável; não apaga dados.
@@ -39,6 +44,84 @@ end $$;
 alter table public.licencas_software
   add column if not exists pedido_id text references public.pedidos_compra (id) on delete set null;
 create index if not exists idx_licencas_pedido on public.licencas_software (pedido_id);
+-- Assentos somados por um pedido: a compra paga o 1º período dos assentos novos, então
+-- as faturas da licença com competência antes de valor_novo_desde ficam com o valor anterior
+-- (sem cobrar os assentos novos duas vezes no mesmo mês).
+alter table public.licencas_software
+  add column if not exists valor_anterior   numeric,
+  add column if not exists valor_novo_desde date;
+
+-- 2b) Quem vê o pedido pela função (gestor, RH, colaborador) vê também como a licença é cobrada
+-- Base: 20270136000000_achados_usuario_compras.sql (mesmas colunas e regras de valor; o item
+-- ganha licenca_id, licenca_cobranca, licenca_preco_assento, licenca_renovacao_auto e quantidade_recebida).
+create or replace function public.pedidos_visiveis()
+returns table (
+  id text, codigo text, titulo text, justificativa text, categoria text, area text, status text, tipo_pedido text,
+  solicitante_id text, solicitante_nome text, gestor_id text, gestor_nome text, aprovado_gestor_por text, aprovado_gestor_em timestamptz,
+  aprovador_id text, aprovador_nome text, aprovacao_forma text, aprovacao_obs text, aprovado_por text, aprovado_em timestamptz,
+  loja_compra text, link_compra text,
+  colaborador_destino_id text, destino_nome text, chamado_id text, processo_item_id text,
+  necessario_em date, motivo text, criado_em timestamptz, atualizado_em timestamptz, itens jsonb, eventos jsonb,
+  cotacao_reaberta boolean, editavel_solicitante boolean
+)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select p.id, p.codigo, p.titulo, p.justificativa, p.categoria, p.area, p.status, p.tipo_pedido,
+         p.solicitante_id, s.nome, p.gestor_id, g.nome, p.aprovado_gestor_por, p.aprovado_gestor_em,
+         p.aprovador_id, p.aprovador_nome, p.aprovacao_forma, p.aprovacao_obs, p.aprovado_por, p.aprovado_em,
+         p.loja_compra, p.link_compra,
+         p.colaborador_destino_id, d.nome, p.chamado_id, p.processo_item_id,
+         p.necessario_em, p.motivo, p.criado_em, p.atualizado_em,
+         coalesce((select jsonb_agg(jsonb_build_object(
+                     'id', i.id, 'tipo', i.tipo, 'descricao', i.descricao, 'categoria_ativo', i.categoria_ativo,
+                     'especificacao', i.especificacao, 'quantidade', i.quantidade, 'marca', i.marca, 'modelo', i.modelo,
+                     'link', i.link, 'imagem_url', i.imagem_url,
+                     'licenca_id', i.licenca_id, 'licenca_cobranca', i.licenca_cobranca,
+                     'licenca_preco_assento', i.licenca_preco_assento, 'licenca_renovacao_auto', i.licenca_renovacao_auto,
+                     'quantidade_recebida', i.quantidade_recebida,
+                     'valor_referencia', case when p.solicitante_id = public.meu_colaborador_id()
+                                                or p.gestor_id = public.meu_colaborador_id() then i.valor_referencia end,
+                     'valor_unitario', case when p.gestor_id = public.meu_colaborador_id() then i.valor_unitario end,
+                     'opcoes', coalesce((select jsonb_agg(jsonb_build_object(
+                                 'id', o.id, 'item_id', o.item_id, 'link', o.link, 'loja', o.loja, 'marca', o.marca,
+                                 'modelo', o.modelo, 'descricao', o.descricao, 'imagem_url', o.imagem_url, 'vencedora', o.vencedora,
+                                 'fornecedor_id', o.fornecedor_id, 'fornecedor_nome', f.nome, 'criado_por', o.criado_por,
+                                 'valor', case when o.criado_por = public.meu_colaborador_id()
+                                                 or p.gestor_id = public.meu_colaborador_id() then o.valor end) order by o.criado_em)
+                                from public.pedido_cotacoes o
+                                left join public.fornecedores f on f.id = o.fornecedor_id
+                               where o.item_id = i.id
+                                 and (o.criado_por = p.solicitante_id or o.vencedora
+                                      or p.gestor_id = public.meu_colaborador_id())), '[]'::jsonb))
+                     order by i.ordem)
+                     from public.pedido_itens i where i.pedido_id = p.id), '[]'::jsonb),
+         coalesce((select jsonb_agg(jsonb_build_object('de', e.de, 'para', e.para, 'motivo', e.motivo, 'por', e.por, 'campo', e.campo,
+                                                       'por_nome', (select c.nome from public.colaboradores c where c.id = e.por), 'em', e.em) order by e.em)
+                     from public.pedido_eventos e where e.pedido_id = p.id), '[]'::jsonb),
+         p.cotacao_reaberta,
+         p.solicitante_id = public.meu_colaborador_id() and public.pedido_editavel_solicitante(p.id)
+    from public.pedidos_compra p
+    left join public.colaboradores s on s.id = p.solicitante_id
+    left join public.colaboradores g on g.id = p.gestor_id
+    left join public.colaboradores d on d.id = p.colaborador_destino_id
+   where public.posso_ver_pedido(p.id)
+   order by p.criado_em desc;
+$$;
+revoke all on function public.pedidos_visiveis() from public, anon;
+grant execute on function public.pedidos_visiveis() to authenticated;
+
+-- 2c) Valor do item de licença: por assento = preço × assentos; valor fechado = o valor do plano
+create or replace function public.fator_item_pedido(p_tipo text, p_quantidade integer, p_preco_assento boolean, p_cobranca text)
+returns integer
+language sql
+immutable
+set search_path = ''
+as $$
+  select case when p_tipo = 'licenca' and p_preco_assento is false and coalesce(p_cobranca, '') <> 'unico' then 1 else p_quantidade end;
+$$;
 
 -- 3) Achado D: licença e estoque do item são da empresa do pedido --------------------
 create or replace function public.validar_vinculos_item_pedido()
@@ -159,6 +242,12 @@ begin
                               and ((f.status <> 'cancelada' and f.origem_geracao <> 'adicional') or f.origem_geracao = 'automatica'));
       v_valor := case when coalesce(r.moeda, 'BRL') <> 'BRL' and r.valor_moeda is not null and (v_cambio ->> r.moeda) is not null
                       then round(r.valor_moeda * (v_cambio ->> r.moeda)::numeric, 2) else r.valor_mensal end;
+      -- 23/12: assentos somados por um pedido — antes de valor_novo_desde vale o valor anterior
+      -- (a compra já pagou o 1º período dos assentos novos)
+      if r.valor_novo_desde is not null and v_comp < r.valor_novo_desde and r.valor_anterior is not null
+         and coalesce(r.moeda, 'BRL') = 'BRL' then
+        v_valor := r.valor_anterior;
+      end if;
       v_venc := greatest(public.dia_no_mes(v_comp, r.dia_vencimento), v_hoje);
       begin
         insert into public.faturas (licenca_id, competencia, valor, vencimento, status, origem_geracao, moeda, valor_moeda, forma_pagamento)
@@ -261,6 +350,7 @@ declare
   v_novos  integer;
   v_novo_valor numeric;
   v_dep    text;
+  v_desde  date;
 begin
   -- Fase 13.1 (multiempresa): a checagem de empresa roda quando já estiver no banco
   if to_regprocedure('public.exigir_mesma_empresa(regclass,text)') is not null then
@@ -577,13 +667,24 @@ begin
             raise exception 'Valor da licença inválido em "%"', v_i.descricao using errcode = '23514';
           end if;
         end if;
-        -- Mês corrente: a fatura prevista fica com o valor antigo (o gasto do pedido cobre os assentos novos)
         if v_novo_valor is distinct from v_l.valor_mensal then
+          -- As previstas pendentes são geradas antes, com o valor antigo
           perform public.gerar_faturas_previstas_empresa(null);
+          -- A compra paga o 1º período dos assentos novos (fatura que vence em v_p.vencimento):
+          -- as faturas da licença até o mês desse vencimento ficam com o valor anterior
+          v_desde := (date_trunc('month', coalesce(v_p.vencimento, (now() at time zone 'America/Sao_Paulo')::date)) + interval '1 month')::date;
+          update public.licencas_software
+             set assentos_totais = v_novos, valor_mensal = v_novo_valor,
+                 valor_anterior = v_l.valor_mensal, valor_novo_desde = v_desde
+           where id = v_l.id;
+          -- O gatilho de valor (20270133) atualiza as previstas futuras; as cobertas pela compra voltam ao valor anterior
+          update public.faturas f
+             set valor = v_l.valor_mensal
+           where f.licenca_id = v_l.id and f.origem_geracao = 'automatica' and f.status = 'a_pagar'
+             and f.competencia < v_desde and coalesce(f.moeda, 'BRL') = 'BRL';
+        else
+          update public.licencas_software set assentos_totais = v_novos where id = v_l.id;
         end if;
-        update public.licencas_software
-           set assentos_totais = v_novos, valor_mensal = v_novo_valor
-         where id = v_l.id;
         v_lic_id := v_l.id;
         v_cob := coalesce(v_cob, case when coalesce(v_l.forma_cobranca, 'propria') <> 'propria' then null else coalesce(v_l.tipo_cobranca, 'mensal') end);
         v_por_assento := coalesce(v_por_assento, v_l.preco_por_assento);
@@ -594,7 +695,8 @@ begin
         end if;
         v_por_assento := coalesce(v_por_assento, true);
         if v_cob <> 'unico' then
-          v_total_lic := coalesce(v_total_lic, round(v_unit_lic * v_qtd_entrega, 2));
+          -- Por assento: preço × assentos; valor fechado: o valor do plano (não multiplica)
+          v_total_lic := coalesce(v_total_lic, case when v_por_assento then round(v_unit_lic * v_qtd_entrega, 2) else v_unit_lic end);
           if v_total_lic is null or v_total_lic <= 0 then
             raise exception 'Informe o valor de "%"', v_i.descricao using errcode = '23514';
           end if;
@@ -685,3 +787,164 @@ end;
 $$;
 revoke all on function public.receber_pedido(text, jsonb) from public, anon;
 grant execute on function public.receber_pedido(text, jsonb) to authenticated;
+
+-- 6) Registro da compra: item de licença com valor fechado entra pelo valor do plano (sem × assentos)
+--    e licença nova sem cobrança recebe a cobrança aqui (pedido antigo) ou é recusada.
+-- Base: 20270136000000_achados_usuario_compras.sql (cópia fiel, mudando só o valor por item e a cobrança).
+create or replace function public.registrar_compra_pedido(p_pedido text, p_dados jsonb)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_p          public.pedidos_compra%rowtype;
+  v_item       jsonb;
+  v_subtotal   numeric;
+  v_total      numeric;
+  v_frete      numeric := 0;
+  v_desconto   numeric := 0;
+  v_parcelas   integer := 1;
+  v_base       numeric;
+  v_valor      numeric;
+  v_venc_i     date;
+  v_i          integer;
+  v_data       date := nullif(p_dados ->> 'data_compra', '')::date;
+  v_venc       date := nullif(p_dados ->> 'vencimento', '')::date;
+  v_fornecedor text;
+  v_loja       text := nullif(btrim(coalesce(p_dados ->> 'loja', '')), '');
+  v_link       text := nullif(btrim(coalesce(p_dados ->> 'link', '')), '');
+  v_motivo     text := nullif(btrim(coalesce(p_dados ->> 'motivo_troca', '')), '');
+  v_chave      text := nullif(regexp_replace(coalesce(p_dados ->> 'nf_chave', ''), '\D', '', 'g'), '');
+  v_arquivo    text := nullif(p_dados ->> 'nf_arquivo', '');
+  v_fatura     text;
+  v_fatura_i   text;
+  v_trocou     boolean;
+begin
+  -- 13.1: registro de outra empresa é recusado
+  perform public.exigir_mesma_empresa('public.pedidos_compra', p_pedido);
+  if coalesce(public.meu_papel(), '') not in ('ti_admin', 'compras') then
+    raise exception 'Só Compras (ou o administrador da T.I.) registra a compra' using errcode = '42501';
+  end if;
+  select * into v_p from public.pedidos_compra where id = p_pedido for update;
+  if not found then
+    raise exception 'Pedido não encontrado' using errcode = '23514';
+  end if;
+  if v_p.status <> 'aprovado' then
+    raise exception 'Só um pedido aprovado pode ser registrado como comprado' using errcode = '23514';
+  end if;
+  if v_data is null or v_venc is null then
+    raise exception 'Informe a data da compra e o vencimento' using errcode = '23514';
+  end if;
+  if v_data > (now() at time zone 'America/Sao_Paulo')::date then
+    raise exception 'A data da compra não pode ser futura' using errcode = '23514';
+  end if;
+  if v_venc < v_data then
+    raise exception 'O vencimento não pode ser antes da data da compra' using errcode = '23514';
+  end if;
+  v_fornecedor := coalesce(nullif(p_dados ->> 'fornecedor_id', ''), case when v_loja is null then v_p.fornecedor_id end);
+  if v_fornecedor is null and v_loja is null then
+    raise exception 'Informe o fornecedor ou a loja da compra' using errcode = '23514';
+  end if;
+  if v_link is not null and v_link !~* '^https?://' then
+    raise exception 'O link da compra precisa começar com https://' using errcode = '23514';
+  end if;
+  v_trocou := exists (select 1 from public.pedido_cotacoes where pedido_id = p_pedido and vencedora and fornecedor_id is not null)
+              and not exists (select 1 from public.pedido_cotacoes where pedido_id = p_pedido and vencedora and fornecedor_id = v_fornecedor);
+  if v_trocou and coalesce(length(v_motivo), 0) < 5 then
+    raise exception 'Explique por que a compra foi feita em outro fornecedor' using errcode = '23514';
+  end if;
+  if v_chave is not null and v_chave !~ '^[0-9]{44}$' then
+    raise exception 'A chave da NF-e tem 44 dígitos' using errcode = '23514';
+  end if;
+  if v_arquivo is not null and not public.arquivo_do_pedido(v_arquivo, p_pedido) then
+    raise exception 'Arquivo da NF inválido' using errcode = '23514';
+  end if;
+  -- Frete, desconto e parcelas (ausentes = 0, 0 e 1, como antes)
+  begin
+    v_frete := coalesce(nullif(btrim(coalesce(p_dados ->> 'frete', '')), '')::numeric, 0);
+    v_desconto := coalesce(nullif(btrim(coalesce(p_dados ->> 'desconto', '')), '')::numeric, 0);
+  exception when others then
+    raise exception 'Frete ou desconto inválido' using errcode = '23514';
+  end;
+  if v_frete < 0 or v_desconto < 0 then
+    raise exception 'Frete e desconto não podem ser negativos' using errcode = '23514';
+  end if;
+  if nullif(btrim(coalesce(p_dados ->> 'parcelas', '')), '') is not null then
+    if btrim(p_dados ->> 'parcelas') !~ '^[0-9]+$' then
+      raise exception 'Informe o número de parcelas (de 1 a 60)' using errcode = '23514';
+    end if;
+    v_parcelas := btrim(p_dados ->> 'parcelas')::integer;
+  end if;
+  if v_parcelas < 1 or v_parcelas > 60 then
+    raise exception 'Informe o número de parcelas (de 1 a 60)' using errcode = '23514';
+  end if;
+
+  perform set_config('app.operacao_pedido', 'sim', true);
+  for v_item in select value from jsonb_array_elements(coalesce(p_dados -> 'itens', '[]'::jsonb)) loop
+    if coalesce(v_item ->> 'licenca_cobranca', '') <> '' and v_item ->> 'licenca_cobranca' not in ('mensal', 'anual', 'unico') then
+      raise exception 'Cobrança da licença inválida' using errcode = '23514';
+    end if;
+    update public.pedido_itens
+       set valor_unitario = nullif(v_item ->> 'valor_unitario', '')::numeric,
+           -- Pedido antigo: a cobrança da licença é informada no registro da compra
+           licenca_cobranca = case when tipo = 'licenca' then coalesce(nullif(v_item ->> 'licenca_cobranca', ''), licenca_cobranca) else licenca_cobranca end,
+           licenca_preco_assento = case when tipo = 'licenca' and nullif(v_item ->> 'licenca_preco_assento', '') is not null
+                                        then (v_item ->> 'licenca_preco_assento')::boolean else licenca_preco_assento end
+     where id = v_item ->> 'id' and pedido_id = p_pedido;
+  end loop;
+  if exists (select 1 from public.pedido_itens where pedido_id = p_pedido and coalesce(valor_unitario, 0) <= 0) then
+    raise exception 'Informe o valor pago de cada item (maior que zero)' using errcode = '23514';
+  end if;
+  if exists (select 1 from public.pedido_itens where pedido_id = p_pedido and tipo = 'licenca' and licenca_id is null and licenca_cobranca is null) then
+    raise exception 'Informe como a licença nova é cobrada (mensal, anual ou pagamento único)' using errcode = '23514';
+  end if;
+  select coalesce(sum(public.fator_item_pedido(tipo, quantidade, licenca_preco_assento, licenca_cobranca) * valor_unitario), 0)
+    into v_subtotal from public.pedido_itens where pedido_id = p_pedido;
+  if v_subtotal <= 0 then
+    raise exception 'Informe o valor pago de cada item' using errcode = '23514';
+  end if;
+  if v_desconto > v_subtotal + v_frete then
+    raise exception 'O desconto não pode ser maior que os itens mais o frete' using errcode = '23514';
+  end if;
+  v_total := round(v_subtotal + v_frete - v_desconto, 2);
+
+  -- N faturas mensais a partir do vencimento informado; o resto dos centavos
+  -- fica na última, para a soma fechar exatamente no total. Com parcelas, a
+  -- competência de cada fatura é o mês do vencimento dela; à vista (1x),
+  -- continua o mês da compra, como antes.
+  v_base := trunc(v_total / v_parcelas, 2);
+  for v_i in 1 .. v_parcelas loop
+    v_fatura_i := gen_random_uuid()::text;
+    if v_i = 1 then
+      v_fatura := v_fatura_i;
+    end if;
+    v_valor := case when v_i < v_parcelas then v_base else v_total - v_base * (v_parcelas - 1) end;
+    v_venc_i := (v_venc + make_interval(months => v_i - 1))::date;
+    insert into public.faturas (id, pedido_id, competencia, valor, vencimento, status, numero_documento, forma_pagamento,
+                                arquivo_caminho, observacoes)
+    values (v_fatura_i, p_pedido,
+            case when v_parcelas > 1 then date_trunc('month', v_venc_i)::date
+                 else date_trunc('month', v_data)::date end,
+            v_valor, v_venc_i, 'a_pagar',
+            nullif(btrim(coalesce(p_dados ->> 'numero_nf', '')), ''), nullif(p_dados ->> 'forma_pagamento', ''),
+            v_arquivo,
+            'Pedido de compra ' || v_p.codigo
+              || case when v_parcelas > 1 then ' · parcela ' || v_i || '/' || v_parcelas else '' end
+              || coalesce(' · ' || v_loja, ''));
+  end loop;
+
+  update public.pedidos_compra
+     set status = 'comprado', fornecedor_id = v_fornecedor, loja_compra = v_loja, link_compra = v_link,
+         data_compra = v_data, vencimento = v_venc,
+         numero_nf = nullif(btrim(coalesce(p_dados ->> 'numero_nf', '')), ''), nf_chave = v_chave, nf_arquivo = v_arquivo,
+         fornecedor_troca_motivo = case when v_trocou then v_motivo end,
+         forma_pagamento = nullif(p_dados ->> 'forma_pagamento', ''), valor_final = v_total, fatura_id = v_fatura,
+         compra_frete = v_frete, compra_desconto = v_desconto, compra_parcelas = v_parcelas
+   where id = p_pedido;
+  perform set_config('app.operacao_pedido', '', true);
+  return v_fatura;
+end;
+$$;
+revoke all on function public.registrar_compra_pedido(text, jsonb) from public, anon;
+grant execute on function public.registrar_compra_pedido(text, jsonb) to authenticated;

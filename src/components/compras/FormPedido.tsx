@@ -14,6 +14,7 @@ import { useCompras } from '../../context/ComprasContext.tsx';
 import type { CategoriaDespesa, CotacaoPedido, ItemPedido, PedidoCompra } from '../../types/index.ts';
 import { ROTULO_CATEGORIA, brl } from '../../utils/financeiro.ts';
 import { setorDeQuemPede, unitarioDoItem } from '../../utils/compras.ts';
+import { sufixoCobranca, totalDoItem } from '../../utils/licencaPedido.ts';
 import { validarArquivo } from '../../services/supabaseDb.ts';
 import { Janela } from '../ui/Janela.tsx';
 import { CampoMoeda } from '../ui/Campos.tsx';
@@ -86,7 +87,10 @@ export const FormPedido: React.FC<{
   ).sort((a, b) => a.nome.localeCompare(b.nome));
   const admissoes = escolheQualquer ? tickets.filter((t) => t.tipo === 'onboarding' && t.status !== 'resolvido' && t.status !== 'cancelado') : [];
   // Estimado pela opção recomendada quando houver (senão o unitário estimado do item)
-  const estimado = p.itens.reduce((s, i) => s + i.quantidade * (unitarioDoItem(p, i) || 0), 0);
+  const estimado = p.itens.reduce((s, i) => s + totalDoItem(i, unitarioDoItem(p, i)), 0);
+  // 23/12: só licenças do mesmo período: o estimado mostra "/mês" ou "/ano"; períodos misturados avisam
+  const periodos = new Set(p.itens.map((i) => (i.tipo === 'licenca' ? i.licencaCobranca || 'mensal' : 'unico')));
+  const sufixoEstimado = periodos.size === 1 && p.itens.every((i) => i.tipo === 'licenca') ? sufixoCobranca([...periodos][0] as 'mensal' | 'anual' | 'unico') : '';
 
   // 23/12: pedido só de software — a categoria do gasto passa sozinha de Hardware para Software
   const soLicencas = p.itens.length > 0 && p.itens.every((i) => i.tipo === 'licenca');
@@ -256,7 +260,12 @@ export const FormPedido: React.FC<{
           <section className="cartao space-y-3 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <TituloSecao icone={ListChecks}>Itens ({p.itens.length})</TituloSecao>
-              {!simples && <span className="texto-aux">Estimado: <span className="num font-semibold text-slate-900">{brl(estimado)}</span></span>}
+              {!simples && (
+                <span className="texto-aux">
+                  Estimado: <span className="num font-semibold text-slate-900">{brl(estimado)}{sufixoEstimado}</span>
+                  {periodos.size > 1 && ' (1ª cobrança; períodos diferentes)'}
+                </span>
+              )}
             </div>
             <ItensDoPedido pedido={p} setP={setPItens} simples={!!simples} id={id} anexar={anexar} enviandoArquivo={enviandoArquivo} novoItem={(n) => ({ ...itemVazio(n), ...(p.tipoPedido === 'outros' ? { tipo: 'servico' as const, categoriaAtivo: undefined } : {}) })} />
           </section>

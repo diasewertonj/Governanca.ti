@@ -38,13 +38,14 @@ export function opcoesTipoItem(simples: boolean): OpcaoTipoItem[] {
       .map((t) => ({ valor: `eq:${c}:${t}`, rotulo: t, grupo: GRUPO_CAT[c], tipo: 'equipamento' as const, categoria: c, tipoEquip: t })),
     { valor: `eq:${c}:`, rotulo: `Outro (${GRUPO_CAT[c].toLowerCase()})`, grupo: GRUPO_CAT[c], tipo: 'equipamento' as const, categoria: c },
   ]);
+  // 23/12: quem pede (RH, gestor, colaborador) também pede software; a T.I. decide existente x nova na cotação.
+  // Fica no topo da lista (grupo próprio), não no fim de "Outros".
+  const software: OpcaoTipoItem[] = [{ valor: 'licenca', rotulo: 'Software / licença', grupo: 'Software', tipo: 'licenca' as const }];
   const outros: OpcaoTipoItem[] = [
     ...(simples ? [] : [{ valor: 'acessorio', rotulo: 'Acessório do estoque (por quantidade)', grupo: 'Outros', tipo: 'acessorio' as const }]),
-    // 23/12: quem pede (RH, gestor, colaborador) também pede software; a T.I. decide existente x nova na cotação
-    { valor: 'licenca', rotulo: 'Software / licença', grupo: 'Outros', tipo: 'licenca' as const },
     { valor: 'servico', rotulo: 'Serviço', grupo: 'Outros', tipo: 'servico' },
   ];
-  return [...equip, ...outros];
+  return [...software, ...equip, ...outros];
 }
 
 /** Tipo do equipamento lido da descrição ("Mouse Logitech M90" → "Mouse") */

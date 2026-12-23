@@ -8,6 +8,7 @@
  */
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useApp } from './AppContext.tsx';
+import { totalDoItem } from '../utils/licencaPedido.ts';
 import { chamadoEncerrado } from '../utils/atendimento.ts';
 import { useRecursos } from './RecursosContext.tsx';
 import { isSupabaseConfigured } from '../services/supabase.ts';
@@ -667,7 +668,7 @@ export const ComprasProvider: React.FC<{ children: React.ReactNode }> = ({ child
     if (d.nfChave && !/^\d{44}$/.test(d.nfChave)) return 'A chave da NF-e tem 44 dígitos.';
     const valores = new Map(d.itens.map((i) => [i.id, i.valorUnitario]));
     const itens = p.itens.map((i) => ({ ...i, valorUnitario: valores.get(i.id) ?? i.valorUnitario }));
-    const subtotal = Math.round(itens.reduce((s, i) => s + i.quantidade * (i.valorUnitario || 0), 0) * 100) / 100;
+    const subtotal = Math.round(itens.reduce((s, i) => s + totalDoItem(i, i.valorUnitario), 0) * 100) / 100;
     const frete = d.frete || 0;
     const desconto = d.desconto || 0;
     const parcelas = Math.max(1, Math.floor(d.parcelas || 1));

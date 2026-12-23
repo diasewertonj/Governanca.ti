@@ -7,15 +7,19 @@ insert into public.fornecedores (id, nome) values ('cl-forn', 'Revenda de softwa
 insert into public.licencas_software (id, nome, fornecedor, data_renovacao, assentos_totais, valor_mensal, forma_cobranca,
                                       tipo_cobranca, preco_por_assento, valor_assento, dia_vencimento, colaboradores_ids) values
   ('cl-assento', 'Por assento', 'MS', '2027-01-10', 4, 100, 'propria', 'mensal', true, 25, 10, '[]'),
-  ('cl-fechada', 'Fechada', 'MS', '2027-01-28', 4, 40, 'propria', 'mensal', false, null, 28, '[]');
+  ('cl-fechada', 'Fechada', 'MS', '2027-01-28', 4, 40, 'propria', 'mensal', false, null, 28, '[]'),
+  ('cl-l9', 'Doze assentos', 'MS', '2027-01-10', 10, 125, 'propria', 'mensal', true, 12.5, 10, '[]');
 
 insert into public.pedidos_compra (id, titulo, categoria, area, solicitante_id) values
   ('cl-pa', 'Assentos por assento', 'software', 'TI', 'emp-sup'),
   ('cl-pf', 'Assentos valor fechado', 'software', 'TI', 'emp-sup'),
-  ('cl-pn', 'Licença nova mensal', 'software', 'TI', 'emp-sup'),
+  ('cl-pn', 'Licença nova mensal', 'software', 'TI', 'emp-colab'),
   ('cl-po', 'Pedido antigo sem cobrança', 'software', 'TI', 'emp-sup'),
   ('cl-pd', 'Rascunho', 'software', 'TI', 'emp-sup'),
-  ('cl-px', 'Com licença de outra empresa', 'software', 'TI', 'emp-sup');
+  ('cl-px', 'Com licença de outra empresa', 'software', 'TI', 'emp-sup'),
+  ('cl-p9', 'Mais 2 assentos (vence 10/01)', 'software', 'TI', 'emp-sup'),
+  ('cl-pv', 'Plano fechado anual', 'software', 'TI', 'emp-sup'),
+  ('cl-pw', 'Antigo aprovado sem cobrança', 'software', 'TI', 'emp-sup');
 update public.pedidos_compra set colaborador_destino_id = 'emp-colab' where id = 'cl-pn';
 insert into public.pedido_itens (id, pedido_id, tipo, descricao, quantidade, valor_unitario, ordem, licenca_id,
                                  licenca_cobranca, licenca_preco_assento, licenca_renovacao_auto) values
@@ -24,11 +28,20 @@ insert into public.pedido_itens (id, pedido_id, tipo, descricao, quantidade, val
   ('cl-in', 'cl-pn', 'licenca', 'Figma Professional', 3, 30, 1, null, 'mensal', true, true),
   ('cl-io', 'cl-po', 'licenca', 'Adobe Acrobat Pro (assento anual)', 2, 600, 1, null, null, null, null),
   ('cl-is', 'cl-po', 'servico', 'Instalação', 1, 50, 2, null, null, null, null),
-  ('cl-id', 'cl-pd', 'licenca', 'Rascunho', 1, 10, 1, null, null, null, null);
+  ('cl-id', 'cl-pd', 'licenca', 'Rascunho', 1, 10, 1, null, null, null, null),
+  ('cl-i9', 'cl-p9', 'licenca', 'Doze assentos', 2, 12.5, 1, 'cl-l9', 'mensal', true, true),
+  ('cl-iv', 'cl-pv', 'licenca', 'Plano fechado', 5, 3000, 1, null, 'anual', false, true),
+  ('cl-iw', 'cl-pw', 'licenca', 'Antigo sem cobrança', 3, 20, 1, null, null, null, null);
 select set_config('app.operacao_pedido', 'sim', false);
 update public.pedidos_compra
    set status = 'comprado', fornecedor_id = 'cl-forn', data_compra = '2026-12-01', vencimento = '2026-12-10', numero_nf = 'NF-55'
  where id in ('cl-pa', 'cl-pf', 'cl-pn', 'cl-po', 'cl-px');
+update public.pedidos_compra
+   set status = 'comprado', fornecedor_id = 'cl-forn', data_compra = '2026-12-15', vencimento = '2027-01-10'
+ where id = 'cl-p9';
+set session_replication_role = replica;
+update public.pedidos_compra set status = 'aprovado' where id in ('cl-pv', 'cl-pw');
+set session_replication_role = origin;
 select set_config('app.operacao_pedido', '', false);
 -- Licença de OUTRA empresa (achado D); com 2 empresas, o que segue diz a empresa
 insert into public.empresas (id, conta_id, nome) select 'emp-cl9', conta_id, 'Empresa licença' from public.empresas where id = 'emp-0001';
@@ -52,18 +65,68 @@ select harness.rodar('compra_licenca', 'CL1 existente por assento: soma assentos
   end $x$$q$);
 select harness.rodar('compra_licenca', 'CL2 existente valor fechado: sem o novo valor é recusado', 'erro: Informe o novo valor de "Fechada" com os 6 assentos', :'sup', 'authenticated',
   $q$select public.receber_pedido('cl-pf')$q$);
-select harness.rodar('compra_licenca', 'CL3 existente valor fechado: grava o novo valor; o mês corrente fica com o valor antigo', 'ok', :'sup', 'authenticated',
+select harness.rodar('compra_licenca', 'CL3 existente valor fechado: grava o novo valor; até o mês do vencimento da compra fica o valor antigo', 'ok', :'sup', 'authenticated',
   $q$do $x$
   declare v_mes date := date_trunc('month', (now() at time zone 'America/Sao_Paulo'))::date;
   begin
     perform public.receber_pedido('cl-pf', '{"licencas":[{"item_id":"cl-if","valor_total":60}]}');
-    perform harness.espera($s$select 1 from public.licencas_software where id = 'cl-fechada' and assentos_totais = 6 and valor_mensal = 60$s$, 1);
-    if not exists (select 1 from public.faturas where licenca_id = 'cl-fechada' and competencia = v_mes and valor = 40 and origem_geracao = 'automatica') then
+    -- compra vence 10/12/2026: o valor novo vale a partir de janeiro
+    perform harness.espera($s$select 1 from public.licencas_software where id = 'cl-fechada' and assentos_totais = 6 and valor_mensal = 60
+                               and valor_anterior = 40 and valor_novo_desde = '2027-01-01'$s$, 1);
+    if v_mes < '2027-01-01' and not exists (select 1 from public.faturas where licenca_id = 'cl-fechada' and competencia = v_mes and valor = 40 and origem_geracao = 'automatica') then
       raise exception 'a fatura do mês corrente devia ficar com o valor antigo (40)';
     end if;
-    if exists (select 1 from public.faturas where licenca_id = 'cl-fechada' and competencia > v_mes and valor <> 60) then
-      raise exception 'as faturas dos próximos meses deviam ter o valor novo (60)';
+    if exists (select 1 from public.faturas where licenca_id = 'cl-fechada' and competencia < '2027-01-01' and valor <> 40)
+       or exists (select 1 from public.faturas where licenca_id = 'cl-fechada' and competencia >= '2027-01-01' and valor <> 60) then
+      raise exception 'antes de janeiro 40, a partir de janeiro 60';
     end if;
+  end $x$$q$);
+select harness.rodar('compra_licenca', 'CL14 sem cobrar 2 vezes: compra de 2 assentos que vence 10/01 + fatura de janeiro da licença fica com o valor antigo', 'ok', :'admin', 'authenticated',
+  $q$do $x$ begin
+    -- Janeiro já previsto (125 = 10 assentos) antes do recebimento
+    perform public.gerar_faturas_previstas('2026-12-23');
+    perform public.receber_pedido('cl-p9');
+    perform harness.espera($s$select 1 from public.licencas_software where id = 'cl-l9' and assentos_totais = 12 and valor_mensal = 150 and valor_novo_desde = '2027-02-01'$s$, 1);
+    -- A compra (R$ 25, vence 10/01) paga os 2 assentos de janeiro: a fatura de janeiro da licença continua 125
+    perform harness.espera($s$select 1 from public.faturas where licenca_id = 'cl-l9' and competencia = '2027-01-01' and valor = 125 and status <> 'cancelada'$s$, 1);
+    -- Fevereiro em diante: 12 assentos (150)
+    perform public.gerar_faturas_previstas('2027-01-20');
+    perform harness.espera($s$select 1 from public.faturas where licenca_id = 'cl-l9' and competencia = '2027-02-01' and valor = 150 and status <> 'cancelada'$s$, 1);
+  end $x$$q$);
+select harness.rodar('compra_licenca', 'CL15 sem cobrar 2 vezes: janeiro gerado só depois do recebimento também sai com o valor antigo', 'ok', :'admin', 'authenticated',
+  $q$do $x$ begin
+    perform public.receber_pedido('cl-p9');
+    perform public.gerar_faturas_previstas('2026-12-23');
+    perform harness.espera($s$select 1 from public.faturas where licenca_id = 'cl-l9' and competencia = '2027-01-01' and valor = 125 and status <> 'cancelada'$s$, 1);
+  end $x$$q$);
+
+-- Valor fechado do plano (não multiplica pelos assentos) ------------------------------------------------
+select harness.rodar('compra_licenca', 'CL16 valor fechado: compra de 5 assentos a R$ 3.000/ano gera gasto de 3.000 (não 15.000) e licença de 3.000', 'ok', :'admin', 'authenticated',
+  $q$do $x$ begin
+    perform public.registrar_compra_pedido('cl-pv', '{"data_compra":"2026-12-01","vencimento":"2026-12-10","fornecedor_id":"cl-forn","itens":[{"id":"cl-iv","valor_unitario":3000}]}');
+    perform harness.espera($s$select 1 from public.pedidos_compra where id = 'cl-pv' and status = 'comprado' and valor_final = 3000$s$, 1);
+    perform harness.espera($s$select 1 from public.faturas where pedido_id = 'cl-pv' and valor = 3000$s$, 1);
+    perform public.receber_pedido('cl-pv');
+    perform harness.espera($s$select 1 from public.licencas_software where pedido_id = 'cl-pv' and assentos_totais = 5 and valor_mensal = 3000
+                               and tipo_cobranca = 'anual' and not preco_por_assento and valor_assento is null$s$, 1);
+  end $x$$q$);
+
+-- Pedido antigo: cobrança no registro da compra --------------------------------------------------------
+select harness.rodar('compra_licenca', 'CL17 registro da compra: licença nova sem cobrança é recusada', 'erro: Informe como a licença nova é cobrada (mensal, anual ou pagamento único)', :'admin', 'authenticated',
+  $q$select public.registrar_compra_pedido('cl-pw', '{"data_compra":"2026-12-01","vencimento":"2026-12-10","fornecedor_id":"cl-forn","itens":[{"id":"cl-iw","valor_unitario":20}]}')$q$);
+select harness.rodar('compra_licenca', 'CL18 registro da compra: a cobrança informada vai para o item (por assento: 3 × 20)', 'ok', :'admin', 'authenticated',
+  $q$do $x$ begin
+    perform public.registrar_compra_pedido('cl-pw', '{"data_compra":"2026-12-01","vencimento":"2026-12-10","fornecedor_id":"cl-forn","itens":[{"id":"cl-iw","valor_unitario":20,"licenca_cobranca":"mensal","licenca_preco_assento":true}]}');
+    perform harness.espera($s$select 1 from public.pedido_itens where id = 'cl-iw' and licenca_cobranca = 'mensal' and licenca_preco_assento$s$, 1);
+    perform harness.espera($s$select 1 from public.pedidos_compra where id = 'cl-pw' and valor_final = 60$s$, 1);
+  end $x$$q$);
+
+-- Quem pediu (e o gestor) vê a cobrança da licença pela função ------------------------------------------
+select harness.rodar('compra_licenca', 'CL19 pedidos_visiveis devolve a cobrança e a licença do item', 'ok', :'colab', 'authenticated',
+  $q$do $x$ begin
+    perform harness.espera($s$select 1 from public.pedidos_visiveis() v, jsonb_array_elements(v.itens) i
+                               where v.id = 'cl-pn' and i ->> 'licenca_cobranca' = 'mensal' and (i ->> 'licenca_preco_assento')::boolean
+                                 and (i ->> 'licenca_renovacao_auto')::boolean and i ? 'licenca_id'$s$, 1);
   end $x$$q$);
 
 -- Licença nova --------------------------------------------------------------------------------------

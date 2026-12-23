@@ -204,6 +204,8 @@ export interface Asset {
 export interface SoftwareLicense {
   id: string;
   nome: string;
+  /** 23/12: pedido de compra que criou a licença */
+  pedidoId?: string;
   fornecedor: string;
   chaveContrato: string;
   assentosTotais: number;
