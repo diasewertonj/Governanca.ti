@@ -177,8 +177,9 @@ const MENSAGEM_DA_REGRA: Record<string, string> = {
   // 09/12: Imobilizado e locais
   uq_imobilizados_tag: 'Essa tag já está em uso em outro item do imobilizado',
   // 23/12: código da etiqueta de gráfica
-  uq_ativos_codigo_etiqueta: 'Este código de etiqueta já está em outro item desta empresa',
-  uq_imobilizados_codigo_etiqueta: 'Este código de etiqueta já está em outro item desta empresa',
+  // (genérica, sem dizer qual item: o perfil pode não ver o outro item)
+  uq_ativos_codigo_etiqueta: 'Este código já está em uso em outro item da empresa.',
+  uq_imobilizados_codigo_etiqueta: 'Este código já está em uso em outro item da empresa.',
   uq_locais_nome: 'Já existe um local com esse nome nesta unidade',
   imobilizados_chave_acesso_check: 'A chave de acesso da NF-e tem 44 números',
   imobilizados_vida_util_anos_check: 'A vida útil vai de 1 a 100 anos',

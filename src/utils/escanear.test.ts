@@ -1,6 +1,7 @@
 // 23/12 · Escanear etiqueta: resolução do código lido e bipador na busca do topo
 import { describe, expect, it } from 'vitest';
-import { casaBusca, decidirEnterBusca, idDoLinkNexus, itemComCodigo, mensagemCodigoRepetido, normalizarCodigo, pareceBipador, resolverCodigo } from './escanear.ts';
+import { MENSAGEM_CODIGO_EM_USO, casaBusca, decidirEnterBusca, idDoLinkNexus, itemComCodigo, mensagemCodigoRepetido, normalizarCodigo, pareceBipador, resolverCodigo } from './escanear.ts';
+import { mensagemDeErro } from '../services/supabaseDb.ts';
 
 const ativos = [
   { id: 'ast-1', tag: '#PAT-0001', serialNumber: 'CN0849', codigoEtiqueta: 'ONK-000731' },
@@ -85,6 +86,31 @@ describe('itemComCodigo', () => {
   it('mensagem diz qual item', () => {
     expect(mensagemCodigoRepetido({ tipo: 'ativo', id: 'x', tag: 'NB-003', nome: 'Notebook Dell', campo: 'patrimônio' })).toBe('Este código já é o patrimônio de NB-003 · Notebook Dell.');
     expect(mensagemCodigoRepetido({ tipo: 'imobilizado', id: 'y', tag: 'IMB-1', campo: 'código da etiqueta' })).toBe('Este código já é o código da etiqueta de IMB-1.');
+  });
+  it('item que o perfil não vê (fora das listas que ele leu) não aparece: a tela não diz qual, fica a genérica do banco', () => {
+    // T.I. sem o imobilizado: a tag do item do imobilizado não é achada na tela
+    expect(itemComCodigo('IMB-0001', ativos, [])).toBeUndefined();
+    // Compras só com o equipamento que está com ela: o de outra pessoa não é achado
+    expect(itemComCodigo('#PAT-0001', [ativos[1]], imobilizados)).toBeUndefined();
+    expect(mensagemCodigoRepetido(undefined)).toBe(MENSAGEM_CODIGO_EM_USO);
+    expect(MENSAGEM_CODIGO_EM_USO).toBe('Este código já está em uso em outro item da empresa.');
+  });
+  it('a mensagem genérica não leva tag nem nome', () => {
+    expect(mensagemCodigoRepetido({ tipo: 'imobilizado', id: 'y', tag: '', nome: 'Geladeira', campo: 'patrimônio' })).toBe(MENSAGEM_CODIGO_EM_USO);
+  });
+});
+
+describe('mensagem do banco ao gravar o código (o que chega na tela)', () => {
+  it('genérica do banco passa como está; a com o item (só quando o perfil vê) também', () => {
+    expect(mensagemDeErro({ code: '23505', message: MENSAGEM_CODIGO_EM_USO })).toBe(MENSAGEM_CODIGO_EM_USO);
+    const detalhe = 'Este código de etiqueta já está em outro item: é o patrimônio de NB-01 · Notebook';
+    expect(mensagemDeErro({ code: '23505', message: detalhe })).toBe(detalhe);
+  });
+  it('corrida no índice único vira a genérica (o texto técnico do Postgres não aparece)', () => {
+    for (const indice of ['uq_ativos_codigo_etiqueta', 'uq_imobilizados_codigo_etiqueta']) {
+      const msg = mensagemDeErro({ code: '23505', message: `duplicate key value violates unique constraint "${indice}"` });
+      expect(msg).toBe(MENSAGEM_CODIGO_EM_USO);
+    }
   });
 });
 
