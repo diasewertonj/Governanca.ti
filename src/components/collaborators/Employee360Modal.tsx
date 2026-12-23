@@ -756,11 +756,12 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
               <DadoLinha rotulo={`Equipe que lidera${equipe.length ? ` (${equipe.length})` : ''}`}>
                 {equipe.length ? (
                   <span className="flex flex-wrap gap-x-1">
+                    {/* 23/12: nome e vírgula no mesmo item (o espaço da linha ficava antes da vírgula) */}
                     {equipe.map((e, i) => (
-                      <React.Fragment key={e.id}>
+                      <span key={e.id}>
                         {nomePessoa(e.id, e.nome)}
                         {i < equipe.length - 1 && <span aria-hidden="true">,</span>}
-                      </React.Fragment>
+                      </span>
                     ))}
                   </span>
                 ) : (
@@ -782,13 +783,13 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
                 {currentAssets.length ? (
                   <span className="flex flex-wrap gap-x-1">
                     {currentAssets.map((a, i) => (
-                      <React.Fragment key={a.id}>
+                      <span key={a.id}>
                         {/* 22/12 (reteste): ícones só na coluna do rótulo, iguais em todas as linhas */}
                         <button type="button" onClick={() => handleOpenAsset(a.id)} className="link text-left">
                           {a.tag} · {a.nome}
                         </button>
                         {i < currentAssets.length - 1 && <span aria-hidden="true">,</span>}
-                      </React.Fragment>
+                      </span>
                     ))}
                   </span>
                 ) : (
@@ -808,14 +809,14 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
                 {assignedLicenses.length ? (
                   <span className="flex flex-wrap gap-x-1">
                     {assignedLicenses.map((l, i) => (
-                      <React.Fragment key={l.id}>
+                      <span key={l.id}>
                         {podeAbrirSoftware ? (
                           <button type="button" onClick={() => setSelectedSoftwareIdFor360(l.id)} className="link text-left">{l.nome}</button>
                         ) : (
-                          <span>{l.nome}</span>
+                          l.nome
                         )}
                         {i < assignedLicenses.length - 1 && <span aria-hidden="true">,</span>}
-                      </React.Fragment>
+                      </span>
                     ))}
                   </span>
                 ) : (
