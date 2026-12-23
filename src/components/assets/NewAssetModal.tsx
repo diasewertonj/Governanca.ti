@@ -10,7 +10,7 @@ import { Abas } from '../ui/Abas.tsx';
 import { RodapeEtapas } from '../ui/RodapeEtapas.tsx';
 import { CampoMascara, CampoMoeda, CampoSugestoes } from '../ui/Campos.tsx';
 import { ComboLocal } from '../imobilizado/ComboLocal.tsx';
-import { itemComCodigo, normalizarCodigo } from '../../utils/escanear.ts';
+import { itemComCodigo, mensagemCodigoRepetido, normalizarCodigo } from '../../utils/escanear.ts';
 import { useLocais } from '../../hooks/useImobilizado.ts';
 import { confirmarMovimento } from '../ui/dialogo.tsx';
 import { confirmarDescarte } from '../comum/BarraAlteracoes.tsx';
@@ -538,7 +538,7 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
     if (outroCodigo) {
       setAba('ident');
       setDupCodigo(true);
-      return setErroSalvar(`Este código de etiqueta já está em outro equipamento (${outroCodigo.tag}).`);
+      return setErroSalvar(mensagemCodigoRepetido(outroCodigo));
     }
     setDupTag(false);
     setDupSerie(false);

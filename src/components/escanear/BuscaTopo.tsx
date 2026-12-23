@@ -8,7 +8,7 @@
  *   e manda Enter — mesmo sem achar, a folha abre (para vincular). Senão, segue a busca por texto.
  */
 import React, { lazy, Suspense, useId, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import { Armchair, Laptop, ScanLine, Search, UserRound, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import { casaBusca, decidirEnterBusca, pareceBipador, resolverCodigo } from '../../utils/escanear.ts';
@@ -32,6 +32,15 @@ export const BuscaTopo: React.FC = () => {
   const [imobilizado, setImobilizado] = useState<{ fichaId?: string; novoComCodigo?: string } | null>(null);
   const [instantes, setInstantes] = useState<number[]>([]);
   const caixa = useRef<HTMLDivElement>(null);
+  // Celular: o campo já existe (escondido), então o autoFocus não dispara; mostra na hora e foca
+  // ainda no toque (o teclado do iPhone só abre com o foco dentro do gesto)
+  const abrirNoCelular = () => {
+    flushSync(() => {
+      setAbertaCelular(true);
+      setFocado(true);
+    });
+    document.getElementById('busca-topo')?.focus();
+  };
   const idLista = useId();
   const { ativos, imobilizados } = useEscaneaveis(focado || !!leitor);
   const vePessoas = currentRole === 'ti_admin' || currentRole === 'ti_suporte' || currentRole === 'rh';
@@ -126,7 +135,7 @@ export const BuscaTopo: React.FC = () => {
     <>
       {/* Celular: ícones; a busca abre por cima do cabeçalho */}
       <div className={`items-center sm:hidden ${abertaCelular ? 'hidden' : 'flex'}`}>
-        <button type="button" className="btn-icone p-2" aria-label="Buscar" title="Buscar" onClick={() => { setAbertaCelular(true); setFocado(true); }}>
+        <button type="button" className="btn-icone p-2" aria-label="Buscar" title="Buscar" onClick={abrirNoCelular}>
           <Search className="ico-lg" aria-hidden="true" />
         </button>
         <button type="button" className="btn-icone p-2" aria-label="Escanear etiqueta" title="Escanear etiqueta" onClick={() => abrirLeitor()}>
@@ -171,7 +180,6 @@ export const BuscaTopo: React.FC = () => {
             autoComplete="off"
             spellCheck={false}
             enterKeyHint="search"
-            autoFocus={abertaCelular}
             className="campo campo-sm pr-10 pl-8"
           />
           <button

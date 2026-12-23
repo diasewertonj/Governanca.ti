@@ -1,6 +1,6 @@
 // 23/12 · Escanear etiqueta: resolução do código lido e bipador na busca do topo
 import { describe, expect, it } from 'vitest';
-import { casaBusca, decidirEnterBusca, idDoLinkNexus, itemComCodigo, normalizarCodigo, pareceBipador, resolverCodigo } from './escanear.ts';
+import { casaBusca, decidirEnterBusca, idDoLinkNexus, itemComCodigo, mensagemCodigoRepetido, normalizarCodigo, pareceBipador, resolverCodigo } from './escanear.ts';
 
 const ativos = [
   { id: 'ast-1', tag: '#PAT-0001', serialNumber: 'CN0849', codigoEtiqueta: 'ONK-000731' },
@@ -68,12 +68,23 @@ describe('resolverCodigo', () => {
 });
 
 describe('itemComCodigo', () => {
-  it('acha outro item com o mesmo código e ignora o próprio', () => {
+  it('acha outro item com o mesmo código da etiqueta e ignora o próprio', () => {
     expect(itemComCodigo('onk 000731', ativos, imobilizados)).toBeUndefined();
-    expect(itemComCodigo('ONK-000731', ativos, imobilizados)?.tag).toBe('#PAT-0001');
+    expect(itemComCodigo('ONK-000731', ativos, imobilizados)).toMatchObject({ tipo: 'ativo', id: 'ast-1', tag: '#PAT-0001', campo: 'código da etiqueta' });
     expect(itemComCodigo('ONK-000731', ativos, imobilizados, { tipo: 'ativo', id: 'ast-1' })).toBeUndefined();
-    expect(itemComCodigo('cx9', ativos, imobilizados)).toEqual({ tipo: 'imobilizado', id: 'imb-1', tag: 'IMB-0001' });
+    expect(itemComCodigo('cx9', ativos, imobilizados)).toMatchObject({ tipo: 'imobilizado', id: 'imb-1', tag: 'IMB-0001', campo: 'código da etiqueta' });
     expect(itemComCodigo('', ativos, imobilizados)).toBeUndefined();
+  });
+  it('recusa o patrimônio (com ou sem #) e a série de OUTRO item; o do próprio item passa', () => {
+    expect(itemComCodigo('nb-0157', ativos, imobilizados, { tipo: 'ativo', id: 'ast-2' })).toMatchObject({ id: 'ast-3', campo: 'patrimônio' });
+    expect(itemComCodigo('#PAT-0001', ativos, imobilizados, { tipo: 'ativo', id: 'ast-2' })).toMatchObject({ id: 'ast-1', campo: 'patrimônio' });
+    expect(itemComCodigo('cn0849', ativos, imobilizados, { tipo: 'ativo', id: 'ast-2' })).toMatchObject({ id: 'ast-1', campo: 'número de série' });
+    expect(itemComCodigo('imb-0002', ativos, imobilizados, { tipo: 'ativo', id: 'ast-2' })).toMatchObject({ tipo: 'imobilizado', id: 'imb-2', campo: 'patrimônio' });
+    expect(itemComCodigo('NB-0142', ativos, imobilizados, { tipo: 'ativo', id: 'ast-2' })).toBeUndefined();
+  });
+  it('mensagem diz qual item', () => {
+    expect(mensagemCodigoRepetido({ tipo: 'ativo', id: 'x', tag: 'NB-003', nome: 'Notebook Dell', campo: 'patrimônio' })).toBe('Este código já é o patrimônio de NB-003 · Notebook Dell.');
+    expect(mensagemCodigoRepetido({ tipo: 'imobilizado', id: 'y', tag: 'IMB-1', campo: 'código da etiqueta' })).toBe('Este código já é o código da etiqueta de IMB-1.');
   });
 });
 

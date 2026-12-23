@@ -128,13 +128,30 @@ test('T.I.: acha por patrimônio, série, QR do Nexus e bipador; vincula código
 
   // 7) o mesmo código não vai para outro equipamento
   const { error: repetido } = await (await clienteDe('suporte')).from('ativos').update({ codigo_etiqueta: normal } as never).eq('id', n2.id);
-  expect(repetido?.message).toMatch(/já está em outro item/);
+  expect(repetido?.message).toMatch(/já está em outro item: é o código da etiqueta de E2E-ESC-A-/);
+  // ...nem o patrimônio ou a série de OUTRO equipamento vira código da etiqueta (a leitura abriria o outro)
+  const { error: tagDeOutro } = await (await clienteDe('suporte')).from('ativos').update({ codigo_etiqueta: n1.tag } as never).eq('id', n2.id);
+  expect(tagDeOutro?.message).toContain(`o patrimônio de ${n1.tag} · ${n1.nome}`);
+  const { error: serieDeOutro } = await (await clienteDe('suporte')).from('ativos').update({ codigo_etiqueta: n1.serie } as never).eq('id', n2.id);
+  expect(serieDeOutro?.message).toContain(`o número de série de ${n1.tag}`);
 
   // 8) bipador com código desconhecido: a folha abre em "Código não encontrado"
   await bipar(page, `NAOEXISTE${marca}`);
   await expect(leitor(page).getByText('Código não encontrado')).toBeVisible();
-  await expect(leitor(page).getByRole('button', { name: 'Cadastrar equipamento com este código' }).or(leitor(page).getByRole('button', { name: 'Cadastrar novo com este código' }))).toBeVisible();
-  await leitor(page).getByRole('button', { name: 'Fechar leitor' }).click();
+  // Exatamente dois botões para quem edita: Vincular e Cadastrar novo
+  await expect(leitor(page).getByRole('button', { name: 'Vincular a um equipamento' })).toBeVisible();
+  await expect(leitor(page).getByRole('button', { name: /^Cadastrar/ })).toHaveCount(1);
+  await leitor(page).getByRole('button', { name: 'Cadastrar novo com este código' }).click();
+  // O administrador da T.I. que é responsável pela conta cadastra nos dois: escolha curta; senão abre o cadastro
+  const escolha = leitor(page).getByRole('group', { name: 'Cadastrar novo com este código' });
+  const cadastro = page.getByRole('dialog', { name: /Novo ativo/ }).or(page.getByText('Novo ativo patrimonial de T.I.'));
+  await expect(escolha.or(cadastro).first()).toBeVisible();
+  if (await escolha.isVisible()) await escolha.getByRole('button', { name: 'Equipamento de T.I.' }).click();
+  await expect(page.locator('#ativo-codigo-etiqueta')).toHaveValue(`NAOEXISTE${marca}`);
+  await page.getByRole('button', { name: 'Cancelar' }).click();
+  const descartar = page.getByRole('alertdialog').getByRole('button', { name: 'Descartar e continuar' });
+  if (await descartar.waitFor({ state: 'visible', timeout: 1_500 }).then(() => true, () => false)) await descartar.click();
+  await expect(page.locator('#ativo-codigo-etiqueta')).toHaveCount(0);
   await expect(leitor(page)).toBeHidden();
 });
 

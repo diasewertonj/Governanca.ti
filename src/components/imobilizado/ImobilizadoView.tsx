@@ -5,7 +5,7 @@
  * Cadastro em 2 passos (item; nota fiscal opcional), em lote com tags seguidas.
  */
 import React, { useMemo, useState } from 'react';
-import { itemComCodigo, normalizarCodigo } from '../../utils/escanear.ts';
+import { itemComCodigo, mensagemCodigoRepetido, normalizarCodigo } from '../../utils/escanear.ts';
 import { IconeDado } from '../ui/iconesDado.ts';
 import { AlertTriangle, Armchair, FileSpreadsheet, Hash, Plus, Printer, Undo2 } from 'lucide-react';
 import { EtiquetaImobilizadoModal } from '../assets/QrCodeLabelModal.tsx';
@@ -374,7 +374,7 @@ const FormImobilizado: React.FC<{
     if (!r.localId) return 'Escolha ou crie o local.';
     if (!item && qtd > 1 && r.codigoEtiqueta.trim()) return 'O código da etiqueta vale para 1 item: cadastre com quantidade 1.';
     const outro = itemComCodigo(r.codigoEtiqueta, [], itens, item ? { tipo: 'imobilizado', id: item.id } : undefined);
-    if (outro) return `Este código de etiqueta já está em outro item (${outro.tag}).`;
+    if (outro) return mensagemCodigoRepetido(outro);
     return null;
   };
   const validarPasso2 = () => {

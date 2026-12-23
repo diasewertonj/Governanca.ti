@@ -12,8 +12,8 @@
  */
 import type { Asset, Imobilizado } from '../types/index.ts';
 
-export type AtivoEscaneavel = Pick<Asset, 'id' | 'tag' | 'serialNumber'> & Partial<Pick<Asset, 'codigoEtiqueta'>>;
-export type ImobilizadoEscaneavel = Pick<Imobilizado, 'id' | 'tag'> & Partial<Pick<Imobilizado, 'codigoEtiqueta'>>;
+export type AtivoEscaneavel = Pick<Asset, 'id' | 'tag' | 'serialNumber'> & Partial<Pick<Asset, 'codigoEtiqueta' | 'nome'>>;
+export type ImobilizadoEscaneavel = Pick<Imobilizado, 'id' | 'tag'> & Partial<Pick<Imobilizado, 'codigoEtiqueta' | 'descricao'>>;
 
 export type MotivoAchado = 'link' | 'tag' | 'serie' | 'tag_imobilizado' | 'etiqueta';
 export interface Achado {
@@ -70,19 +70,46 @@ export const ROTULO_MOTIVO: Record<MotivoAchado, string> = {
   etiqueta: 'Código da etiqueta',
 };
 
-/** Outro item da empresa (que o perfil vê) já com este código da etiqueta; o banco confere de novo */
+export type CampoRepetido = 'patrimônio' | 'número de série' | 'código da etiqueta';
+export interface ItemComCodigo {
+  tipo: 'ativo' | 'imobilizado';
+  id: string;
+  tag: string;
+  nome?: string;
+  campo: CampoRepetido;
+}
+
+/**
+ * Outro item da empresa (que o perfil vê) que este código da etiqueta abriria no lugar do certo:
+ * o patrimônio, a série ou o código da etiqueta dele já é este código. O banco confere de novo
+ * (conferir_codigo_etiqueta), com a mesma regra, nas duas tabelas.
+ */
 export function itemComCodigo(
   codigo: string,
   ativos: AtivoEscaneavel[],
   imobilizados: ImobilizadoEscaneavel[],
   ignorar?: { tipo: 'ativo' | 'imobilizado'; id: string }
-): { tipo: 'ativo' | 'imobilizado'; id: string; tag: string } | undefined {
+): ItemComCodigo | undefined {
   const n = normalizarCodigo(codigo);
-  if (!n) return undefined;
-  const a = ativos.find((x) => normalizarCodigo(x.codigoEtiqueta) === n && !(ignorar?.tipo === 'ativo' && ignorar.id === x.id));
-  if (a) return { tipo: 'ativo', id: a.id, tag: a.tag };
-  const i = imobilizados.find((x) => normalizarCodigo(x.codigoEtiqueta) === n && !(ignorar?.tipo === 'imobilizado' && ignorar.id === x.id));
-  return i ? { tipo: 'imobilizado', id: i.id, tag: i.tag } : undefined;
+  const t = chaveTag(codigo);
+  if (!n || !t) return undefined;
+  for (const a of ativos) {
+    if (ignorar?.tipo === 'ativo' && ignorar.id === a.id) continue;
+    const campo: CampoRepetido | undefined =
+      chaveTag(a.tag) === t ? 'patrimônio' : a.serialNumber && normalizarCodigo(a.serialNumber) === n ? 'número de série' : a.codigoEtiqueta && normalizarCodigo(a.codigoEtiqueta) === n ? 'código da etiqueta' : undefined;
+    if (campo) return { tipo: 'ativo', id: a.id, tag: a.tag, nome: a.nome, campo };
+  }
+  for (const i of imobilizados) {
+    if (ignorar?.tipo === 'imobilizado' && ignorar.id === i.id) continue;
+    const campo: CampoRepetido | undefined = chaveTag(i.tag) === t ? 'patrimônio' : i.codigoEtiqueta && normalizarCodigo(i.codigoEtiqueta) === n ? 'código da etiqueta' : undefined;
+    if (campo) return { tipo: 'imobilizado', id: i.id, tag: i.tag, nome: i.descricao, campo };
+  }
+  return undefined;
+}
+
+/** "Este código já é o patrimônio de #PAT-1042 · Notebook Dell." (mesma ideia da mensagem do banco) */
+export function mensagemCodigoRepetido(o: ItemComCodigo): string {
+  return `Este código já é o ${o.campo} de ${o.tag}${o.nome ? ` · ${o.nome}` : ''}.`;
 }
 
 // -----------------------------------------------------------------------------

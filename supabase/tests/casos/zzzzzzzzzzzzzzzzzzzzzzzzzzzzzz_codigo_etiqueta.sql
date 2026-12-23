@@ -148,3 +148,47 @@ select harness.rodar('codigo_etiqueta', 'CE08 T.I. não grava código no imobili
     set local role authenticated;
     insert into public.imobilizados (tag, descricao, tipo, local_id, codigo_etiqueta) values ('IMB-0009', 'Micro-ondas', 'maquinas', 'etq-l1', 'MO-1');
   end $x$$q$);
+
+select harness.rodar('codigo_etiqueta', 'CE09 código igual ao patrimônio ou à série de OUTRO equipamento é recusado, dizendo qual; o do próprio item passa', 'ok', null, null,
+  $q$do $x$ declare v jsonb; e text; begin
+    v := harness.cliente('profissional');
+    e := v ->> 'empresa_id';
+    perform harness.etq_pessoa(e, 'etq-ti', 'ti_admin', '00000000-0000-0000-0000-0000000000c1');
+    perform harness.etq_ativo(e, 'etq-a2', 'NB-002');
+    perform harness.etq_ativo(e, 'etq-a3', '#NB-003');
+    perform harness.como('00000000-0000-0000-0000-0000000000c1');
+    set local role authenticated;
+    begin
+      update public.ativos set codigo_etiqueta = 'nb-003' where id = 'etq-a2';
+      raise exception 'aceitou o patrimônio de outro equipamento';
+    exception when unique_violation then
+      if sqlerrm not like '%o patrimônio de #NB-003 · Notebook #NB-003%' then raise exception 'mensagem sem o item: %', sqlerrm; end if;
+    end;
+    begin
+      update public.ativos set codigo_etiqueta = 'sn-etq-a3' where id = 'etq-a2';
+      raise exception 'aceitou a série de outro equipamento';
+    exception when unique_violation then
+      if sqlerrm not like '%o número de série de #NB-003%' then raise exception 'mensagem sem a série: %', sqlerrm; end if;
+    end;
+    -- o próprio patrimônio como código não abre outro item
+    update public.ativos set codigo_etiqueta = 'NB-002' where id = 'etq-a2';
+    perform harness.espera($s$select 1 from public.ativos where id = 'etq-a2' and codigo_etiqueta = 'NB-002'$s$, 1);
+  end $x$$q$);
+
+select harness.rodar('codigo_etiqueta', 'CE10 código igual à tag de um item do imobilizado é recusado no equipamento, com a tag e a descrição', 'ok', null, null,
+  $q$do $x$ declare v jsonb; e text; begin
+    v := harness.cliente('profissional');
+    e := v ->> 'empresa_id';
+    perform harness.etq_pessoa(e, 'etq-ti', 'ti_suporte', '00000000-0000-0000-0000-0000000000c1');
+    insert into public.locais (id, empresa_id, nome) values ('etq-l1', e, 'Copa');
+    insert into public.imobilizados (empresa_id, tag, descricao, tipo, local_id) values (e, 'IMB-0005', 'Geladeira', 'maquinas', 'etq-l1');
+    perform harness.etq_ativo(e, 'etq-a1', 'NB-01');
+    perform harness.como('00000000-0000-0000-0000-0000000000c1');
+    set local role authenticated;
+    begin
+      update public.ativos set codigo_etiqueta = 'imb-0005' where id = 'etq-a1';
+      raise exception 'aceitou a tag do imobilizado';
+    exception when unique_violation then
+      if sqlerrm not like '%o patrimônio de IMB-0005 · Geladeira%' then raise exception 'mensagem sem o item: %', sqlerrm; end if;
+    end;
+  end $x$$q$);
