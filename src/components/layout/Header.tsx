@@ -7,6 +7,7 @@ import { termosParaVoceAssinar } from '../../utils/termos.ts';
 import { comAba, TITULO_VISTA, type Vista } from '../../utils/navegacao.ts';
 import { SeletorTema } from '../ui/Tela.tsx';
 import { SinoNotificacoes } from './Notificacoes.tsx';
+import { BuscaTopo } from '../escanear/BuscaTopo.tsx';
 import { arvoreEmpresas } from '../../utils/empresas.ts';
 import type { EmpresaDoLogin } from '../../services/empresasDb.ts';
 import { plural } from '../../utils/formatters.ts';
@@ -246,6 +247,11 @@ export const Header: React.FC<HeaderProps> = ({ currentView, onAbrirMenu, menuAb
         <h1 className="sr-only">{titulo}</h1>
         {/* 07/12: a data do dia fica no topo (saiu da barra do Início) */}
         <span className="hidden whitespace-nowrap text-sm text-slate-500 md:inline">{dataHoje}</span>
+      </div>
+
+      {/* 23/12: busca do topo com "Escanear etiqueta" (computador: campo; celular: ícones) */}
+      <div className="flex shrink-0 items-center justify-end sm:min-w-0 sm:flex-1 sm:justify-center sm:px-2">
+        <BuscaTopo />
       </div>
 
       <div className="flex shrink-0 items-center gap-1">

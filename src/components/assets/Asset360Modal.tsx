@@ -300,7 +300,7 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
   const operadoraLinha = linhaVinculada?.contratoId
     ? fornecedores.find((f) => f.id === contratos.find((c) => c.id === linhaVinculada.contratoId)?.fornecedorId)?.nome
     : undefined;
-  const temIdentificacao = Boolean(nomeMaquina || serviceTag || imei || mac || conservacao || patrimonioAntigo || linhaVinculada);
+  const temIdentificacao = Boolean(nomeMaquina || serviceTag || imei || mac || conservacao || patrimonioAntigo || linhaVinculada || asset.codigoEtiqueta);
   // Tipo vai no subtítulo do cabeçalho e o MAC é identificador: nenhum dos dois repete nas especificações
   const especificacoes = resumoEspecificacoes(asset.customFields, settings.camposPersonalizados).filter(
     (i) =>
@@ -505,6 +505,11 @@ export const Asset360Modal: React.FC<Asset360ModalProps> = ({ assetId, manutenca
                 {patrimonioAntigo && (
                   <Dado rotulo="Patrimônio antigo">
                     <span className="font-mono break-all">{patrimonioAntigo}</span>
+                  </Dado>
+                )}
+                {asset.codigoEtiqueta && (
+                  <Dado rotulo="Código da etiqueta">
+                    <span className="font-mono break-all">{asset.codigoEtiqueta}</span>
                   </Dado>
                 )}
               </dl>

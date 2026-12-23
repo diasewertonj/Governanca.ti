@@ -1,4 +1,4 @@
-﻿// Volume: carga extra (500 equipamentos, 200 pessoas, 1.000 chamados) e tempo das telas principais.
+// Volume: carga extra (500 equipamentos, 200 pessoas, 1.000 chamados) e tempo das telas principais.
 // Os dados extras entram direto no banco LOCAL e são apagados no fim.
 import { execFileSync } from 'node:child_process';
 import { expect, test } from '@playwright/test';
@@ -37,7 +37,7 @@ test('volume: listas, busca e Início seguem rápidos com 500 equipamentos, 200 
     };
     await medir('Hardware (lista)', /^Equipamentos/, 'Inventário', () => expect(page.getByText('VOL-0001').first()).toBeVisible({ timeout: 30_000 }));
     const tb = Date.now();
-    await page.getByPlaceholder(/Buscar patrimônio/).fill('VOL-0420');
+    await page.locator('#inventario-busca').fill('VOL-0420');
     await expect(page.getByText('VOL-0420').first()).toBeVisible({ timeout: 15_000 });
     tempos['Hardware (busca)'] = Date.now() - tb;
     await medir('Colaboradores (lista)', /^Colaboradores/, 'Pessoas', () => expect(page.getByText('Pessoa Volume 1', { exact: false }).first()).toBeVisible({ timeout: 30_000 }));

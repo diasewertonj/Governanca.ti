@@ -204,6 +204,13 @@ export const PERFIS: SecaoPerfil[] = [
     ],
     rotinas: [
       {
+        titulo: 'Escanear etiqueta',
+        passos: [
+          'Toque no ícone de escanear na busca do topo e aponte a câmera para o QR ou o código de barras (ou use Digitar o código). Leitor USB: clique na busca, leia a etiqueta e pronto.',
+          'Achou: Abrir ficha. Etiqueta de gráfica que o Nexus não conhece: Vincular a um equipamento ou Cadastrar novo com este código.',
+        ],
+      },
+      {
         titulo: 'Atender um chamado',
         passos: [
           'Em Chamados, abra o chamado e use Assumir.',

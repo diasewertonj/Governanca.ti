@@ -183,6 +183,8 @@ export interface Asset {
   unidadeId?: string;
   /** 09/12: local da lista compartilhada (o nome continua em localizacaoFisica). Ausente = coluna ainda não existe */
   localId?: string;
+  /** 23/12: código impresso por gráfica (QR ou barras), normalizado. Ausente = vazio ou coluna ainda não existe */
+  codigoEtiqueta?: string;
   status: AssetStatus;
   dataEntregaAtual?: string;
   fiscal: FiscalData;
@@ -1165,6 +1167,8 @@ export interface Imobilizado {
   vidaUtilAnos: number;
   /** Itens cadastrados juntos (mesma NF) */
   loteId?: string;
+  /** 23/12: código impresso por gráfica (QR ou barras), normalizado */
+  codigoEtiqueta?: string;
   baixa?: BaixaImobilizado;
   criadoPor?: string;
   criadoEm: string;

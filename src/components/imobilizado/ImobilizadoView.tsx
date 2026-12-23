@@ -5,6 +5,7 @@
  * Cadastro em 2 passos (item; nota fiscal opcional), em lote com tags seguidas.
  */
 import React, { useMemo, useState } from 'react';
+import { itemComCodigo, mensagemCodigoRepetido, normalizarCodigo } from '../../utils/escanear.ts';
 import { IconeDado } from '../ui/iconesDado.ts';
 import { AlertTriangle, Armchair, FileSpreadsheet, Hash, Plus, Printer, Undo2 } from 'lucide-react';
 import { EtiquetaImobilizadoModal } from '../assets/QrCodeLabelModal.tsx';
@@ -12,7 +13,7 @@ import { useApp } from '../../context/AppContext.tsx';
 import { isSupabaseConfigured } from '../../services/supabase.ts';
 import { enviarArquivoImobilizadoDb, linkTemporarioDb, mensagemDeErro } from '../../services/supabaseDb.ts';
 import { alterarImobilizadoDb, baixarImobilizadoDb, cadastrarImobilizadoDb, linhaImobilizado, salvarPadraoTagImobilizadoDb } from '../../services/imobilizadoDb.ts';
-import { useImobilizado, useLocais } from '../../hooks/useImobilizado.ts';
+import { avisarImobilizadoAlterado, useImobilizado, useLocais } from '../../hooks/useImobilizado.ts';
 import type { BaixaImobilizado, DestinoBaixa, EstadoImobilizado, Imobilizado, LocalFisico, MotivoBaixa, SituacaoImobilizado, TipoImobilizado } from '../../types/index.ts';
 import {
   COR_ESTADO,
@@ -60,7 +61,7 @@ const ItemLado: React.FC<{ ativo: boolean; onClick: () => void; n: number; child
 
 export const ImobilizadoView: React.FC = () => {
   const { departments } = useApp();
-  const { itens, padrao, setPadrao, aplicar, erro } = useImobilizado();
+  const { itens, padrao, setPadrao, erro } = useImobilizado();
   const locaisApi = useLocais();
   const { locais } = locaisApi;
   const [filtro, setFiltro] = useState<Filtro>({ tipo: 'todos' });
@@ -84,7 +85,7 @@ export const ImobilizadoView: React.FC = () => {
       .filter((i) => filtro.tipo !== 'sem_nf' || semNf(i))
       .filter((i) => filtro.tipo !== 'ruim' || i.estado === 'ruim')
       .filter((i) => !tipo || i.tipo === tipo)
-      .filter((i) => !t || `${i.tag} ${i.descricao} ${i.fabricante || ''} ${i.numeroNf || ''}`.toLowerCase().includes(t));
+      .filter((i) => !t || `${i.tag} ${i.descricao} ${i.fabricante || ''} ${i.numeroNf || ''} ${i.codigoEtiqueta || ''}`.toLowerCase().includes(t));
   }, [todos, filtro, tipo, busca]);
 
   const porLocal = useMemo(() => {
@@ -272,14 +273,14 @@ export const ImobilizadoView: React.FC = () => {
           locaisApi={locaisApi}
           onFechar={() => setCadastro(null)}
           onSalvo={(novos) => {
-            aplicar(novos);
+            avisarImobilizadoAlterado(novos);
             setCadastro(null);
             if (novos.length === 1) setFichaId(novos[0].id);
           }}
         />
       )}
       {fichaItem && !cadastro && (
-        <FichaImobilizado item={fichaItem} nomeLocal={nomeLocal(fichaItem.localId)} nomeSetor={nomeSetor(fichaItem.setorId)} onFechar={() => setFichaId(null)} onEditar={() => setCadastro(fichaItem)} onAlterado={(i) => aplicar([i])} />
+        <FichaImobilizado item={fichaItem} nomeLocal={nomeLocal(fichaItem.localId)} nomeSetor={nomeSetor(fichaItem.setorId)} onFechar={() => setFichaId(null)} onEditar={() => setCadastro(fichaItem)} onAlterado={(i) => avisarImobilizadoAlterado([i])} />
       )}
       {padraoAberto && (
         <PadraoTag
@@ -318,6 +319,8 @@ type Rascunho = {
   anexoCaminho?: string;
   anexoNome?: string;
   vidaUtilAnos: number;
+  /** 23/12: código impresso por gráfica (só para 1 item) */
+  codigoEtiqueta: string;
 };
 
 const FormImobilizado: React.FC<{
@@ -327,7 +330,9 @@ const FormImobilizado: React.FC<{
   locaisApi: ReturnType<typeof useLocais>;
   onFechar: () => void;
   onSalvo: (itens: Imobilizado[]) => void;
-}> = ({ item, itens, padrao, locaisApi, onFechar, onSalvo }) => {
+  /** 23/12: cadastro aberto pelo leitor ("Cadastrar novo com este código") */
+  codigoInicial?: string;
+}> = ({ item, itens, padrao, locaisApi, onFechar, onSalvo, codigoInicial }) => {
   const { departments, fornecedores } = useApp();
   const [passo, setPasso] = useState<1 | 2>(1);
   const [r, setR] = useState<Rascunho>(() => ({
@@ -350,6 +355,7 @@ const FormImobilizado: React.FC<{
     anexoCaminho: item?.anexoCaminho,
     anexoNome: item?.anexoNome,
     vidaUtilAnos: item?.vidaUtilAnos || VIDA_UTIL_IMOBILIZADO,
+    codigoEtiqueta: item?.codigoEtiqueta || codigoInicial || '',
   }));
   const [foto, setFoto] = useState<File | null>(null);
   const [anexo, setAnexo] = useState<File | null>(null);
@@ -366,6 +372,9 @@ const FormImobilizado: React.FC<{
   const validarPasso1 = () => {
     if (!r.descricao.trim()) return 'Informe a descrição do item.';
     if (!r.localId) return 'Escolha ou crie o local.';
+    if (!item && qtd > 1 && r.codigoEtiqueta.trim()) return 'O código da etiqueta vale para 1 item: cadastre com quantidade 1.';
+    const outro = itemComCodigo(r.codigoEtiqueta, [], itens, item ? { tipo: 'imobilizado', id: item.id } : undefined);
+    if (outro) return mensagemCodigoRepetido(outro);
     return null;
   };
   const validarPasso2 = () => {
@@ -421,6 +430,8 @@ const FormImobilizado: React.FC<{
         situacao: item?.situacao === 'baixado' ? undefined : r.situacao,
         observacao: r.observacao.trim() || undefined,
         fotos,
+        // 23/12: '' limpa o código que existia; sem código e sem antes, nem vai ao banco
+        codigoEtiqueta: normalizarCodigo(r.codigoEtiqueta) || (item?.codigoEtiqueta ? '' : undefined),
         ...nf,
       };
       if (item) {
@@ -494,6 +505,13 @@ const FormImobilizado: React.FC<{
                 <label htmlFor="imb-fabricante" className="rotulo"><IconeDado rotulo="Fabricante" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Fabricante</label>
                 <CampoSugestoes id="imb-fabricante" value={r.fabricante} onChange={(v) => mudar('fabricante', v)} sugestoes={fabricantes} className="campo" />
               </div>
+              {(item || qtd === 1) && (
+                <div>
+                  <label htmlFor="imb-codigo-etiqueta" className="rotulo"><IconeDado rotulo="Código da etiqueta" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Código da etiqueta</label>
+                  <input id="imb-codigo-etiqueta" value={r.codigoEtiqueta} onChange={(e) => mudar('codigoEtiqueta', e.target.value)} className="campo font-mono" maxLength={120} autoComplete="off" />
+                  <p className="ajuda">Código impresso por gráfica, se houver</p>
+                </div>
+              )}
               {!item && (
                 <div>
                   <label htmlFor="imb-qtd" className="rotulo"><IconeDado rotulo="Quantidade" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Quantidade</label>
@@ -725,6 +743,7 @@ const FichaImobilizado: React.FC<{
           {(
             [
               ['Etiqueta (patrimônio)', <span key="t" className="font-mono">{i.tag}</span>],
+              ['Código da etiqueta', i.codigoEtiqueta ? <span key="c" className="font-mono break-all">{i.codigoEtiqueta}</span> : ''],
               ['Cadastrado em', cadastro],
               ['Local', nomeLocal],
               ['Setor', nomeSetor],
@@ -900,5 +919,60 @@ const PadraoTag: React.FC<{ atual: RegraTag; onFechar: () => void; onSalvo: (p: 
         <p className="ajuda">Exemplo: {exemploTag(p)}</p>
       </div>
     </Janela>
+  );
+};
+
+/**
+ * 23/12 · Escanear etiqueta: a ficha (ou o cadastro com o código lido) do imobilizado aberta de
+ * qualquer tela, por cima dela, sem trocar de tela. Gravar avisa a lista e o leitor.
+ */
+export const ImobilizadoAvulso: React.FC<{ fichaId?: string; novoComCodigo?: string; onFechar: () => void }> = ({ fichaId: fichaInicial, novoComCodigo, onFechar }) => {
+  const { departments } = useApp();
+  const { itens, padrao } = useImobilizado();
+  const locaisApi = useLocais();
+  const [fichaId, setFichaId] = useState<string | undefined>(fichaInicial);
+  const [cadastro, setCadastro] = useState<Imobilizado | 'novo' | null>(novoComCodigo !== undefined ? 'novo' : null);
+  const item = (itens || []).find((i) => i.id === fichaId);
+  const nomeLocal = (id?: string) => nomeDoLocal(locaisApi.locais.find((l) => l.id === id));
+  if (itens === null) {
+    return (
+      <Janela titulo="Imobilizado" icone={<Armchair />} onFechar={onFechar} tamanho="p">
+        <Carregando />
+      </Janela>
+    );
+  }
+  if (cadastro) {
+    return (
+      <FormImobilizado
+        item={cadastro === 'novo' ? undefined : cadastro}
+        itens={itens}
+        padrao={padrao}
+        locaisApi={locaisApi}
+        codigoInicial={cadastro === 'novo' ? novoComCodigo : undefined}
+        onFechar={() => (cadastro === 'novo' ? onFechar() : setCadastro(null))}
+        onSalvo={(novos) => {
+          avisarImobilizadoAlterado(novos);
+          setCadastro(null);
+          setFichaId(novos[0]?.id);
+        }}
+      />
+    );
+  }
+  if (!item) {
+    return (
+      <Janela titulo="Imobilizado" icone={<Armchair />} onFechar={onFechar} tamanho="p">
+        <p className="texto-aux">Item não encontrado nesta empresa.</p>
+      </Janela>
+    );
+  }
+  return (
+    <FichaImobilizado
+      item={item}
+      nomeLocal={nomeLocal(item.localId)}
+      nomeSetor={departments.find((d) => d.id === item.setorId)?.nome || ''}
+      onFechar={onFechar}
+      onEditar={() => setCadastro(item)}
+      onAlterado={(i) => avisarImobilizadoAlterado([i])}
+    />
   );
 };

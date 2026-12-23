@@ -157,6 +157,7 @@ export const AssetsView: React.FC<{ modo?: 'hardware' | 'softwares'; abaInicial?
       asset.tag.toLowerCase().includes(termo) ||
       asset.marca.toLowerCase().includes(termo) ||
       asset.serialNumber.toLowerCase().includes(termo) ||
+      (asset.codigoEtiqueta || '').toLowerCase().includes(termo) ||
       ondeFica(asset, unidades).toLowerCase().includes(termo) ||
       (termo.length >= 3 && (employees.find((e) => e.id === asset.custodianteId)?.nome || '').toLowerCase().includes(termo)) ||
       (serviceTag !== '' && serviceTag.includes(termo)) ||

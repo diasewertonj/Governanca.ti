@@ -25,6 +25,11 @@ let demoLocais = [...DEMO_LOCAIS];
 let demoItens = [...DEMO_IMOBILIZADO];
 let demoPadrao: RegraTag = PADRAO_TAG_IMOBILIZADO;
 
+/** 23/12: avisa todas as telas abertas (lista, ficha avulsa, leitor) que itens foram gravados */
+export const EVENTO_IMOBILIZADO_ALTERADO = 'nexus:imobilizado-alterado';
+export const avisarImobilizadoAlterado = (itens: Imobilizado[]) =>
+  window.dispatchEvent(new CustomEvent<Imobilizado[]>(EVENTO_IMOBILIZADO_ALTERADO, { detail: itens }));
+
 export function useLocais() {
   const [locais, setLocais] = useState<LocalFisico[]>(demo ? demoLocais : []);
   const [unidades, setUnidades] = useState<{ id: string; nome: string }[]>(demo ? [{ id: 'uni-1', nome: 'Matriz' }] : []);
@@ -105,6 +110,13 @@ export function useImobilizado() {
       return lista;
     });
   }, []);
+
+  // 23/12: item gravado em outra janela (ficha aberta pelo leitor, cadastro com o código lido)
+  useEffect(() => {
+    const ouvir = (e: Event) => aplicar((e as CustomEvent<Imobilizado[]>).detail || []);
+    window.addEventListener(EVENTO_IMOBILIZADO_ALTERADO, ouvir);
+    return () => window.removeEventListener(EVENTO_IMOBILIZADO_ALTERADO, ouvir);
+  }, [aplicar]);
 
   const setPadrao = useCallback((p: RegraTag) => {
     if (demo) demoPadrao = p;
