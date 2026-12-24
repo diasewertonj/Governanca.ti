@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   MENSAGEM_TROCOU_EMPRESA,
+  comCabecalhoDaTela,
   comEmpresaDaTela,
   conferirEmpresa,
   criarFetchDaTela,
@@ -41,6 +42,17 @@ describe('empresa da tela', () => {
     expect(comEmpresaDaTela(rest('ativos'), 'POST', '{}', null).corpo).toBe('{}');
   });
 
+  it('manda o cabeçalho da aba só para o banco, fora a troca de empresa e a plataforma', () => {
+    const cab = (u: string) => new Headers(comCabecalhoDaTela(u, { apikey: 'k' }, 'emp-a')).get('x-nexus-empresa');
+    expect(cab(rest('ativos'))).toBe('emp-a');
+    expect(cab(rest('rpc/solicitar_compra'))).toBe('emp-a');
+    expect(cab(rest('rpc/trocar_empresa'))).toBeNull();
+    expect(cab(rest('rpc/plataforma_contas'))).toBeNull();
+    expect(cab(`${URL_BANCO}/auth/v1/token`)).toBeNull();
+    expect(cab(`${URL_BANCO}/functions/v1/criar-acesso-nexus`)).toBeNull();
+    expect(JSON.parse(comEmpresaDaTela(`${URL_BANCO}/functions/v1/iniciar-uso-real`, 'POST', '{"confirmacao":"X"}', 'emp-a').corpo as string).empresa_id).toBe('emp-a');
+  });
+
   it('separa gravação de leitura', () => {
     expect(ehGravacao(rest('ativos?id=eq.1'), 'DELETE')).toBe(true);
     expect(ehGravacao(rest('rpc/solicitar_compra'), 'POST')).toBe(true);
@@ -74,6 +86,7 @@ describe('empresa da tela', () => {
     const base = banco(() => 'emp-a');
     await criarFetchDaTela(URL_BANCO, base)(rest('ativos'), { method: 'POST', body: '{"tag":"1"}' });
     expect(JSON.parse(base.mock.calls[1][1]!.body as string).empresa_id).toBe('emp-a');
+    expect(new Headers(base.mock.calls[1][1]!.headers).get('x-nexus-empresa')).toBe('emp-a');
   });
 
   it('troca no meio do caminho: a recusa do banco vira a mesma mensagem', async () => {

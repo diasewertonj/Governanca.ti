@@ -6,12 +6,15 @@
  * chamadas ao Supabase:
  * - todo insert/upsert leva o `empresa_id` da tela (o banco recusa a divergência);
  * - antes de qualquer gravação (inclusive PATCH, DELETE, funções, arquivos) a
- *   empresa do banco é conferida com a da tela; se mudou, nada é enviado.
+ *   empresa do banco é conferida com a da tela; se mudou, nada é enviado;
+ * - cada requisição ao banco leva o cabeçalho x-nexus-empresa, que o próprio banco
+ *   confere na gravação (sem intervalo entre a conferência e a escrita).
  */
 
 export const MENSAGEM_TROCOU_EMPRESA = 'Você trocou de empresa em outra aba. Recarregue esta página para continuar.';
 export const CODIGO_TROCOU_EMPRESA = 'NXEMP';
 const CANAL = 'nexus-empresa';
+export const CABECALHO_EMPRESA = 'x-nexus-empresa';
 
 let tela: string | null = null;
 let divergiu = false;
@@ -108,11 +111,26 @@ export function ehGravacao(url: string, metodo: string): boolean {
   return !!funcao && FUNCOES_QUE_GRAVAM.has(funcao[1]);
 }
 
+/**
+ * O cabeçalho vai só para o banco (/rest/v1): auth e edge functions têm lista fechada
+ * de cabeçalhos no CORS. Fica de fora a troca de empresa e o painel da plataforma,
+ * que não dependem da empresa da aba.
+ */
+export function comCabecalhoDaTela(url: string, cabecalhos: HeadersInit | undefined, empresa: string | null): HeadersInit | undefined {
+  const caminho = new URL(url).pathname;
+  if (!empresa || !caminho.includes('/rest/v1/') || /\/rpc\/(trocar_empresa|plataforma_[^/]*)$/.test(caminho)) return cabecalhos;
+  const h = new Headers(cabecalhos);
+  h.set(CABECALHO_EMPRESA, empresa);
+  return h;
+}
+
 /** Põe o empresa_id da tela em cada linha de um insert/upsert (e na lista `columns` do PostgREST) */
 export function comEmpresaDaTela(url: string, metodo: string, corpo: unknown, empresa: string | null): { url: string; corpo: unknown } {
   const igual = { url, corpo };
   if (!empresa || metodo.toUpperCase() !== 'POST' || typeof corpo !== 'string') return igual;
   const u = new URL(url);
+  // A edge function repassa esta empresa no cabeçalho ao chamar o banco
+  if (u.pathname.endsWith('/functions/v1/iniciar-uso-real')) return { url, corpo: JSON.stringify({ ...JSON.parse(corpo), empresa_id: empresa }) };
   const tabela = u.pathname.match(/\/rest\/v1\/([^/]+)$/)?.[1];
   if (!tabela || !TABELAS_POR_EMPRESA.has(tabela)) return igual;
   const dados = JSON.parse(corpo) as Record<string, unknown> | Record<string, unknown>[];
@@ -146,11 +164,14 @@ export function criarFetchDaTela(baseUrl: string, base: typeof fetch = (...a) =>
   return async (input, init) => {
     const url = input instanceof Request ? input.url : String(input);
     const metodo = init?.method || (input instanceof Request ? input.method : 'GET');
-    if (!tela || !ehGravacao(url, metodo)) return base(input, init);
     const empresa = tela;
+    if (!empresa) return base(input, init);
+    const headers = comCabecalhoDaTela(url, init?.headers, empresa);
+    const comCabecalho = headers === init?.headers ? init : { ...init, headers };
+    if (!ehGravacao(url, metodo)) return base(input, comCabecalho);
     if (!(await bancoAindaNaTela(init?.headers))) return recusa();
     const novo = comEmpresaDaTela(url, metodo, init?.body, empresa);
-    const resposta = await base(novo.url === url ? input : novo.url, novo.corpo === init?.body ? init : { ...init, body: novo.corpo as string });
+    const resposta = await base(novo.url === url ? input : novo.url, novo.corpo === init?.body ? comCabecalho : { ...comCabecalho, body: novo.corpo as string });
     // A troca pode ter acontecido entre a conferência e a gravação: o banco recusou, explicamos o motivo
     if (!resposta.ok && !(await bancoAindaNaTela(init?.headers))) return recusa();
     return resposta;
