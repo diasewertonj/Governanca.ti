@@ -81,12 +81,28 @@ select harness.rodar('dono_intocavel', 'DI08 administrador não apaga outro admi
     delete from public.colaboradores where id = 'up-adm3';
   end $x$$q$);
 
-select harness.rodar('dono_intocavel', 'DI09 o responsável troca o próprio e-mail', 'ok', null, null,
+select harness.rodar('dono_intocavel', 'DI09 o responsável troca o e-mail de um administrador', 'ok', null, null,
+  $q$do $x$ declare v jsonb; begin
+    v := harness.cliente('profissional');
+    perform harness.admin3(v ->> 'empresa_id');
+    perform harness.como('00000000-0000-0000-0000-000000000091');
+    update public.colaboradores set email = 'adm3.novo@cliente.test' where id = 'up-adm3';
+    perform harness.espera($s$select 1 from public.colaboradores where id = 'up-adm3' and email = 'adm3.novo@cliente.test'$s$, 1);
+  end $x$$q$);
+
+-- Regra de antes (guard_colaborador_status): e-mail de quem já tem login não se troca pelo cadastro,
+-- nem pela própria pessoa. A guarda nova não pode ser o que barra aqui.
+select harness.rodar('dono_intocavel', 'DI11 o próprio e-mail com login segue a regra antiga',
+  'erro: esperado', null, null,
   $q$do $x$ declare v jsonb; begin
     v := harness.cliente('profissional');
     perform harness.como('00000000-0000-0000-0000-000000000091');
-    update public.colaboradores set email = 'dono.novo@cliente.test' where id = v ->> 'colaborador_id';
-    perform harness.espera(format($s$select 1 from public.colaboradores where id = %L and email = 'dono.novo@cliente.test'$s$, v ->> 'colaborador_id'), 1);
+    begin
+      update public.colaboradores set email = 'dono.novo@cliente.test' where id = v ->> 'colaborador_id';
+    exception when insufficient_privilege then
+      if sqlerrm like 'Esta pessoa já tem login%' then raise exception 'esperado'; end if;
+      raise;
+    end;
   end $x$$q$);
 
 select harness.rodar('dono_intocavel', 'DI10 uso real do responsável mantém o segundo responsável e o externo, com os logins', 'ok', null, null,
