@@ -359,8 +359,8 @@ export const SettingsView: React.FC<{ abaInicial?: string }> = ({ abaInicial }) 
                           onChange={(e) => setDominiosTexto(e.target.value)}
                           placeholder="suaempresa.com.br, suaempresa.com"
                           className="campo"
-                          disabled={padraoEmail === 'nenhum'}
                         />
+                        <p className="texto-aux mt-1">Login novo só com e-mail destes domínios.</p>
                         {padraoEmail !== 'nenhum' && !dominiosLista.length && dominioSugerido && (
                           <button type="button" onClick={() => setDominiosTexto(dominioSugerido)} className="link mt-1 text-sm">
                             Usar {dominioSugerido}

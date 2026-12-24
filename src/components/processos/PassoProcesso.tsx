@@ -44,6 +44,7 @@ import { NewAssetModal } from '../assets/NewAssetModal.tsx';
 import { FormItemProcesso } from './FormItemProcesso.tsx';
 import { usePassoProcesso, type ResultadoLogin } from './usePassoProcesso.ts';
 import { EscolhaEquipamento } from './EscolhaEquipamento.tsx';
+import { AvisoSemDominio } from '../ui/AvisoSemDominio.tsx';
 import { ativosParaPeca, ehKit, pecasDoPasso } from '../../utils/perifericos.ts';
 import { comSetorDeQuemRecebe, setorDeQuemRecebe } from '../../utils/novoAtivoProcesso.ts';
 
@@ -810,7 +811,7 @@ export const PassoProcesso: React.FC<Props> = ({ item, itensProcesso = [], ticke
                     if (!r) return null;
                     if ('erro' in r) return r.erro;
                     onLogin(r);
-                    return null;
+                    return ('aviso' in r && r.aviso) || null;
                   })
                 }
                 className="btn btn-sm btn-secundario"
@@ -819,7 +820,12 @@ export const PassoProcesso: React.FC<Props> = ({ item, itensProcesso = [], ticke
               </button>
             </>
           );
-        return botao('Criar acesso', <KeyRound />);
+        return (
+          <>
+            {botao('Criar acesso', <KeyRound />)}
+            <AvisoSemDominio />
+          </>
+        );
       case 'termo':
         return (
           <>

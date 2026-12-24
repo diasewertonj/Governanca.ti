@@ -12,6 +12,7 @@ import { usePassoProcesso, type ResultadoLogin } from './usePassoProcesso.ts';
 import { licencaAtiva } from '../../utils/licencas.ts';
 import { ehKit, pecasDoPasso } from '../../utils/perifericos.ts';
 import { EscolhaEquipamento } from './EscolhaEquipamento.tsx';
+import { AvisoSemDominio } from '../ui/AvisoSemDominio.tsx';
 import { ROTULO_DESTINO, destinoPedePessoa, destinosDoPasso } from '../../utils/processos.ts';
 import { plural } from '../../utils/formatters.ts';
 
@@ -230,7 +231,7 @@ export const FormItemProcesso: React.FC<Props> = ({ item, ticket, onFechar, onLo
     const r = await acessoNexus(colabId, 'criar', ticket.id);
     setGravando(false);
     // "Já tem acesso": a tela passa a oferecer concluir ou redefinir, sem trocar a senha sozinha
-    if ('erro' in r) return /já tem acesso/i.test(r.erro) ? undefined : setErro(r.erro);
+    if ('erro' in r) return r.codigo === 'ja_tem_acesso' ? undefined : setErro(r.erro);
     setSenha(r);
     // Registra o passo; a senha continua na tela até a pessoa fechar
     const falha = await registrarItemProcesso(item.id, 'feito', `Login criado para ${r.email}`, {});
@@ -245,7 +246,10 @@ export const FormItemProcesso: React.FC<Props> = ({ item, ticket, onFechar, onLo
     setGravando(false);
     if (!r) return;
     if ('erro' in r) return setErro(r.erro);
-    if ('senha' in r) setSenha(r);
+    if ('senha' in r) {
+      setSenha(r);
+      if (r.aviso) setErro(r.aviso);
+    }
   };
 
   const obsObrigatoria =
@@ -599,6 +603,7 @@ export const FormItemProcesso: React.FC<Props> = ({ item, ticket, onFechar, onLo
                 Cria o login de {colab?.nome || 'colaborador'} ({colab?.email || 'e-mail do cadastro'}) com senha provisória.
                 Não depende de e-mail.
               </p>
+              <AvisoSemDominio />
               <button type="button" disabled={gravando || !colabId} onClick={() => void criarAcesso()} className="btn btn-sm btn-primario">
                 <KeyRound aria-hidden="true" /> Criar acesso
               </button>

@@ -34,6 +34,7 @@ import { iconeDoAtivo } from '../ui/iconeEquipamento.ts';
 import { Abas, type ItemAba } from '../ui/Abas.tsx';
 import { ArtigosVinculados } from '../materiais/ArtigosVinculados.tsx';
 import { Vazio } from '../ui/Tela.tsx';
+import { AvisoSemDominio } from '../ui/AvisoSemDominio.tsx';
 
 interface Employee360ModalProps {
   employeeId: string;
@@ -901,6 +902,7 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
                 Login: <span className="break-all text-slate-900">{employee.email}</span>
                 {loginDeFora && ' (da empresa de origem)'}
               </p>
+              {employee.temLogin === false && !loginDeFora && employee.status !== 'desligado' && <AvisoSemDominio />}
               {(marcaPessoa?.ehDono || marcaPessoa?.origem || (marcaPessoa?.empresas ?? 0) > 1) && (
                 <p className="flex flex-wrap gap-1">
                   {marcaPessoa?.ehDono && <span className="selo selo-info">Dono</span>}

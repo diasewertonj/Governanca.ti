@@ -24,7 +24,7 @@
 // CADASTRO_SAL (sal do resumo do IP).
 // =============================================================================
 import { createClient } from 'npm:@supabase/supabase-js@2.119.0';
-import { criarLoginDaFicha } from '../_shared/login.ts';
+import { criarLoginDaFicha, definirSenhaProvisoria } from '../_shared/login.ts';
 
 const ORIGENS = (Deno.env.get('ORIGENS_PERMITIDAS') ||
   'https://governanca-ti-psi.vercel.app,http://localhost:3000,http://localhost:3010')
@@ -144,8 +144,8 @@ Deno.serve(async (req) => {
     const senha = gerarSenha();
     const metadados = { full_name: pessoa.nome, precisa_trocar_senha: true };
     if (pessoa.auth_user_id) {
-      const { error } = await admin.auth.admin.updateUserById(pessoa.auth_user_id, { password: senha, user_metadata: metadados });
-      if (error) return responder(500, { erro: `Não foi possível gerar nova senha: ${error.message}` });
+      const trocada = await definirSenhaProvisoria(admin, pessoa.auth_user_id, senha, metadados);
+      if ('erro' in trocada) return responder(500, { erro: trocada.erro });
     } else {
       const criado = await criarLoginDaFicha(admin, pessoa.id, { email: pessoa.email, password: senha, user_metadata: metadados });
       if (!criado.ok) return responder(criado.status, { codigo: criado.codigo, erro: criado.erro });
@@ -208,7 +208,13 @@ Deno.serve(async (req) => {
   }
   // O convite é a ação autorizada: liga o login convidado à ficha criada agora
   const { error: erroLigar } = await admin.rpc('ligar_login_colaborador', { p_colaborador: colaboradorId, p_uid: convite.user?.id });
-  const { error: erroAdmin } = erroLigar ? { error: erroLigar } : await admin.rpc('registrar_admin_conta', { p_colaborador: colaboradorId });
+  if (erroLigar) {
+    // Sem ligação não fica nada para trás: nem o login convidado nem a conta
+    if (convite.user?.id) await admin.auth.admin.deleteUser(convite.user.id);
+    await admin.rpc('cancelar_cadastro_site', { p_conta: contaId, p_motivo: `Login não ligado: ${erroLigar.message}` });
+    return responder(500, { erro: 'Não foi possível concluir o cadastro agora. Tente de novo em instantes.' });
+  }
+  const { error: erroAdmin } = await admin.rpc('registrar_admin_conta', { p_colaborador: colaboradorId });
   if (erroAdmin) {
     console.error('acesso do cadastro', erroAdmin);
     return responder(500, { erro: 'Conta criada, mas o acesso ficou incompleto. Nossa equipe vai falar com você.' });

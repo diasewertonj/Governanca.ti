@@ -177,6 +177,7 @@ import { editarPedidoProcessoDb } from '../services/pedidoRhDb.ts';
 import { prazosEfetivos, type PrazosSla } from '../utils/sla.ts';
 import { dataDoLembrete, formatDate, isoLocal, plural } from '../utils/formatters.ts';
 import { ACESSO_ENCERRADO, SEM_PERFIL, guardarMotivoLogin } from '../utils/mensagensLogin.ts';
+import { SENHA_PROVISORIA_VENCIDA, situacaoSenha } from '../utils/senhaProvisoria.ts';
 import { dataLimiteCancelamento } from '../utils/financeiro.ts';
 import { contratoQuePagaLicenca, resumoVinculos, temVinculos, vinculosDoFornecedor } from '../utils/contratos.ts';
 import { erroDuplicadoAtivo } from '../utils/patrimonio.ts';
@@ -395,7 +396,7 @@ interface AppContextType {
     colaboradorId: string,
     acao: 'criar' | 'redefinir',
     chamadoId?: string
-  ) => Promise<{ email: string; senha: string } | { erro: string }>;
+  ) => Promise<{ email: string; senha: string } | { erro: string; codigo?: string }>;
   salvarCatalogo: (itens: CatalogoItem[], novosIds: string[]) => Promise<boolean>;
   criarLembrete: (
     l: Pick<Lembrete, 'titulo' | 'descricao' | 'venceEm' | 'chamadoId' | 'colaboradorId' | 'ativoId' | 'contratoId' | 'licencaId'>
@@ -814,6 +815,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
       if (ativo && st) setSettings(st);
     });
 
+    // Senha provisória: trocar antes de entrar; vencida, sai com o aviso (o banco já não libera nada)
+    const barrarProvisoria = (u: Parameters<typeof situacaoSenha>[0]) => {
+      const situacao = situacaoSenha(u);
+      if (situacao === 'ok') return false;
+      if (situacao === 'trocar') {
+        setTipoLinkSenha('primeiro_acesso');
+        setPrecisaDefinirSenha(true);
+      } else {
+        setPrecisaDefinirSenha(false);
+        setAuthError(SENHA_PROVISORIA_VENCIDA);
+        guardarMotivoLogin(SENHA_PROVISORIA_VENCIDA);
+        // fora do callback (recomendação da supabase-js)
+        setTimeout(() => void signOutSupabase(), 0);
+      }
+      setAuthLoading(false);
+      return true;
+    };
+
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
@@ -837,12 +856,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
       const u = session.user;
 
       // Fase 6: login criado pela T.I. com senha provisória -> trocar antes de entrar
-      if (u.user_metadata?.precisa_trocar_senha === true) {
-        setTipoLinkSenha('primeiro_acesso');
-        setPrecisaDefinirSenha(true);
-        setAuthLoading(false);
-        return;
-      }
+      if (barrarProvisoria(u)) return;
       const authUser: SupabaseAuthUser = {
         id: u.id,
         email: u.email || '',
@@ -854,6 +868,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
       // Chamadas ao Supabase fora do callback (recomendação da supabase-js
       // para evitar travamento dentro do onAuthStateChange)
       setTimeout(async () => {
+        // A sessão guardada no navegador pode ser anterior a uma redefinição: pergunta ao servidor
+        const atual = await supabase!.auth.getUser().catch(() => null);
+        if (!ativo) return;
+        if (atual?.error?.status === 403) return void signOutSupabase();
+        if (atual?.data.user && barrarProvisoria(atual.data.user)) return;
         // Só dono da plataforma (sem empresa): entra direto no painel, sem carregar dados de empresa (evita 403)
         try {
           const [dono, deLogin] = await Promise.all([souPlataformaDb(), minhasEmpresas()]);
@@ -3068,11 +3087,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
       return { email: r.email, senha: r.senha };
     } catch (err) {
       const erro = mensagemDeErro(err);
+      const codigo = (err as { codigo?: string }).codigo;
       // A1-01: o servidor diz que já há login (a lista ainda não sabia): a tela passa a mostrar isso
-      if (acao === 'criar' && /já tem acesso/i.test(erro)) {
+      if (acao === 'criar' && codigo === 'ja_tem_acesso') {
         setEmployees((prev) => prev.map((e) => (e.id === colaboradorId && !e.temLogin ? { ...e, temLogin: true } : e)));
       }
-      return { erro };
+      return { erro, codigo };
     }
   };
 

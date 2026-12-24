@@ -27,7 +27,7 @@ export interface OpcoesRegistro {
 }
 
 export type ResultadoLogin =
-  | { email: string; senha: string; redefinida?: boolean }
+  | { email: string; senha: string; redefinida?: boolean; aviso?: string }
   | { demo: true }
   | { jaTemAcesso: true }
   | { erro: string };
@@ -175,7 +175,7 @@ export function usePassoProcesso(ticket: Ticket) {
       return { demo: true };
     }
     const r = await acessoNexus(colaboradorId, 'criar', ticket.id);
-    if ('erro' in r) return /já tem acesso/i.test(r.erro) ? { jaTemAcesso: true } : r;
+    if ('erro' in r) return r.codigo === 'ja_tem_acesso' ? { jaTemAcesso: true } : r;
     // A senha aparece mesmo que o registro do passo falhe (a pessoa marca depois)
     if (passo) await registrarItemProcesso(passo.id, 'feito', `Login criado para ${r.email}`, {});
     return r;
@@ -193,10 +193,12 @@ export function usePassoProcesso(ticket: Ticket) {
     if (!sim) return null;
     const r = await acessoNexus(colaboradorId, 'redefinir', ticket.id);
     if ('erro' in r) return r;
-    if (item.status === 'pendente') {
-      await registrarItemProcesso(item.id, 'feito', `Acesso já existia; nova senha provisória gerada para ${r.email}`, {});
-    }
-    return { ...r, redefinida: true };
+    const falha =
+      item.status === 'pendente'
+        ? await registrarItemProcesso(item.id, 'feito', `Acesso já existia; nova senha provisória gerada para ${r.email}`, {})
+        : null;
+    // A senha já mudou: aparece na tela mesmo que o passo não tenha sido registrado
+    return { ...r, redefinida: true, aviso: falha ? `Senha gerada, passo não registrado: ${falha}` : undefined };
   };
 
   return { registrar, criarLogin, redefinirSenha };

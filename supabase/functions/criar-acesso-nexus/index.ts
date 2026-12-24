@@ -4,7 +4,8 @@
 // Cria o login do colaborador no Nexus com SENHA PROVISÓRIA (ou gera uma nova),
 // sem depender de envio de e-mail. A senha volta UMA vez para a TI repassar e
 // não é guardada em lugar nenhum; no primeiro login a pessoa é obrigada a
-// trocá-la (user_metadata.precisa_trocar_senha).
+// trocá-la (app_metadata.precisa_trocar_senha; o banco não libera nada antes disso e a senha
+// provisória vence em 72 h). Redefinir encerra as sessões abertas e fica registrado na trilha.
 //
 // Segurança:
 // - exige login (JWT) de quem chama e confere no banco que é ti_admin/ti_suporte;
@@ -21,7 +22,7 @@
 // Corpo: { "colaborador_id": "emp-...", "acao": "criar" | "redefinir", "chamado_id"?: "tkt-..." }
 // =============================================================================
 import { createClient } from 'npm:@supabase/supabase-js@2.119.0';
-import { JA_TEM_ACESSO, criarLoginDaFicha } from '../_shared/login.ts';
+import { JA_TEM_ACESSO, criarLoginDaFicha, definirSenhaProvisoria } from '../_shared/login.ts';
 
 const ORIGENS = (Deno.env.get('ORIGENS_PERMITIDAS') ||
   'https://governanca-ti-psi.vercel.app,http://localhost:3000,http://localhost:3010')
@@ -110,7 +111,22 @@ Deno.serve(async (req) => {
   if (erroMotivo) return responder(500, { erro: 'Não foi possível conferir a permissão. Tente de novo.' });
   if (motivo) return responder(403, { erro: String(motivo) });
 
+  // O chamado vai para a trilha: só um que quem chamou enxerga e que é da empresa da ficha
+  if (corpo.chamado_id) {
+    const { data: chamado } = await comoUsuario.from('chamados').select('id, empresa_id').eq('id', corpo.chamado_id).maybeSingle();
+    if (!chamado || chamado.empresa_id !== colab.empresa_id) return responder(400, { erro: 'Chamado inválido' });
+  }
+
   const admin = createClient(url, servico, { auth: { persistSession: false, autoRefreshToken: false } });
+  const registrarNaTrilha = (quem: 'criado' | 'alterado', evento: string, email: string) =>
+    admin.from('cadastro_eventos').insert({
+      empresa_id: colab.empresa_id,
+      entidade: 'acesso_nexus',
+      registro: colab.id,
+      acao: quem,
+      depois: { evento, email, chamado_id: corpo.chamado_id ?? null },
+      por: quemChamou ?? null,
+    });
   const senha = gerarSenha();
   const metadados = { full_name: colab.nome, precisa_trocar_senha: true };
   let loginId: string | null = colab.auth_user_id ?? null;
@@ -126,15 +142,17 @@ Deno.serve(async (req) => {
     const criado = await criarLoginDaFicha(admin, colab.id, { email: colab.email, password: senha, user_metadata: metadados });
     if (!criado.ok) return responder(criado.status, { codigo: criado.codigo, erro: criado.erro });
     loginId = criado.uid;
+    const { error: erroTrilha } = await registrarNaTrilha('criado', 'acesso_criado', email);
+    if (erroTrilha) console.error('trilha do acesso', erroTrilha);
   } else {
     if (!colab.auth_user_id) return responder(409, { erro: 'Este colaborador ainda não tem acesso. Use "Criar acesso".' });
-    const { data: atualizado, error } = await admin.auth.admin.updateUserById(colab.auth_user_id, {
-      password: senha,
-      user_metadata: metadados,
-    });
-    if (error) return responder(500, { erro: `Não foi possível gerar nova senha: ${error.message}` });
+    // Toda redefinição fica na trilha, com ou sem chamado; sem conseguir registrar, não troca
+    const { error: erroTrilha } = await registrarNaTrilha('alterado', 'senha_redefinida', email);
+    if (erroTrilha) return responder(500, { erro: 'Não foi possível registrar a redefinição. Tente de novo.' });
+    const trocada = await definirSenhaProvisoria(admin, colab.auth_user_id, senha, metadados);
+    if ('erro' in trocada) return responder(500, { erro: trocada.erro });
     // O login pode ter um e-mail diferente do da ficha: a tela mostra o que vale para entrar
-    email = atualizado.user?.email || email;
+    email = trocada.email || email;
   }
 
   // Fase 13.1: vínculo do login com a empresa do cadastro (o banco também o cria ao ligar o
