@@ -87,8 +87,11 @@ select harness.rodar('multiempresa', 'ME11 empresa 1 não lê nada da 2', 'ok', 
   end $x$$q$);
 select harness.rodar('multiempresa', 'ME12 colaborador da 2 vê o próprio equipamento', 'ok', :'colab2', 'authenticated',
   $q$select harness.espera($s$select 1 from public.ativos_visiveis() where id = 'ast-21'$s$, 1)$q$);
-select harness.rodar('multiempresa', 'ME13 listas do servidor mostram só a empresa atual', 'ok', :'admin2', 'authenticated',
+select harness.rodar('multiempresa', 'ME13 listas do servidor mostram só a empresa atual', 'ok', :'admin2', null,
   $q$do $x$ begin
+    -- A5-01: a prévia do uso real é só do responsável pela conta
+    insert into public.conta_admins (conta_id, auth_user_id) values ('conta-0002', '00000000-0000-0000-0000-000000000021');
+    set local role authenticated;
     perform harness.espera($s$select 1 from public.pessoas_para_aprovacao()$s$, 1); -- só quem pode aprovar (admin da empresa 2)
     perform harness.espera($s$select 1 from public.previa_uso_real() where item = 'Equipamentos' and quantidade = 1$s$, 1);
     perform harness.espera($s$select 1 from public.premissas_financeiras_ler()$s$, 1);

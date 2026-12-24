@@ -2,7 +2,7 @@
 -- 1) limpar_base e iniciar_uso_real: só o responsável; preservam responsáveis e prestadores externos.
 -- 2) Nenhum login de responsável, da plataforma ou com vínculo em outra empresa é apagado.
 -- 3) DELETE em colaboradores: nunca o responsável; os demais, só quem está acima.
--- 4) Só o responsável troca o próprio e-mail de cadastro.
+-- 4) E-mail de cadastro: só a própria pessoa ou quem está acima troca.
 
 -- Quem nenhuma limpeza apaga: responsável pela conta e perfil externo (acesso vindo de fora)
 create or replace function public.preservar_na_limpeza(p_colaborador text)
@@ -52,8 +52,8 @@ create trigger trg_guardar_exclusao_colaborador
   before delete on public.colaboradores
   for each row execute function public.guardar_exclusao_colaborador();
 
--- E-mail do responsável: trocar o e-mail religa o login do cadastro (trg_vincular_colaborador_auth),
--- então só o próprio responsável (ou o sistema) troca
+-- E-mail: trocar religa (ou zera) o login do cadastro (trg_vincular_colaborador_auth), então só a
+-- própria pessoa, quem está acima dela ou o sistema trocam
 create or replace function public.guardar_email_do_responsavel()
 returns trigger
 language plpgsql
@@ -62,16 +62,14 @@ set search_path = ''
 as $$
 declare
   v_claims jsonb := auth.jwt();
-  v_dono   uuid;
 begin
   if v_claims is null or coalesce(v_claims ->> 'role', '') = 'service_role' then
     return new;
   end if;
-  if lower(new.email) is distinct from lower(old.email) then
-    v_dono := public.login_da_pessoa(old.id);
-    if public.eh_dono_da_empresa(v_dono, old.empresa_id) and v_dono is distinct from auth.uid() then
-      raise exception 'O e-mail do responsável pela conta não é alterado por outra pessoa.' using errcode = '42501';
-    end if;
+  if lower(new.email) is distinct from lower(old.email)
+     and public.login_da_pessoa(old.id) is distinct from auth.uid()
+     and public.nivel_do_cadastro(old.id) >= public.meu_nivel() then
+    raise exception 'Só quem está acima desta pessoa troca o e-mail dela.' using errcode = '42501';
   end if;
   return new;
 end;
@@ -92,8 +90,8 @@ security definer
 set search_path = ''
 as $function$
 begin
-  if coalesce(public.meu_papel(), '') <> 'ti_admin' then
-    raise exception 'Apenas o administrador da T.I. inicia o uso real.' using errcode = '42501';
+  if coalesce(public.meu_papel(), '') <> 'ti_admin' or public.meu_nivel() < 5 then
+    raise exception 'Apenas o responsável pela conta inicia o uso real.' using errcode = '42501';
   end if;
   return query
     select 'sai', 'Colaboradores (menos você)', (select count(*) from public.colaboradores c where c.empresa_id = (select public.empresa_atual()) and c.id is distinct from public.meu_colaborador_id() and not public.preservar_na_limpeza(c.id))
