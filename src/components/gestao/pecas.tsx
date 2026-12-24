@@ -8,6 +8,7 @@ import { CheckCircle2, XCircle, type LucideIcon } from 'lucide-react';
 import { COR_ALERTA as ALERTA, assuntoDe } from '../ui/CartaoInfo.tsx';
 import { useApp } from '../../context/AppContext.tsx';
 import type { FichaAberta } from '../../utils/fichas.ts';
+import type { AnualSemFatura } from '../../utils/gestaoFinanceira.ts';
 
 /** 0,93 → "93%"; sem valor → "—" */
 export const pct = (v?: number) => (v === undefined ? '—' : `${Math.round(v * 100)}%`);
@@ -70,6 +71,26 @@ export const LinkFicha: React.FC<{ ficha?: FichaAberta; children: React.ReactNod
     </button>
   ) : (
     <span className={className}>{children}</span>
+  );
+};
+
+/** Anual sem fatura na renovação que passou (ou sem data): uma linha por item, que abre a ficha */
+export const AvisosAnuais: React.FC<{ avisos: AnualSemFatura[] }> = ({ avisos }) => {
+  const { currentRole } = useApp();
+  if (!avisos.length) return null;
+  return (
+    <ul className="space-y-0.5 rounded-lg border p-2 texto-aux" style={{ background: 'var(--atencao-fundo)', borderColor: 'var(--atencao-borda)', color: 'var(--atencao-texto)' }} aria-label="Cobranças anuais a conferir">
+      {avisos.map((a) => (
+        <li key={`${a.origem}-${a.id}`}>
+          {/* Compras não abre licença nem contrato */}
+          <LinkFicha className="" ficha={currentRole === 'compras' ? undefined : { tipo: a.origem === 'licenca' ? 'software' : 'contrato', id: a.id }}>
+            {a.mes
+              ? `Renovação anual de ${a.nome} (${a.mes.slice(5, 7)}/${a.mes.slice(0, 4)}) sem fatura lançada — lance a fatura ou confira a data de renovação`
+              : `${a.nome}: licença anual sem data de renovação — não haverá fatura automática`}
+          </LinkFicha>
+        </li>
+      ))}
+    </ul>
   );
 };
 

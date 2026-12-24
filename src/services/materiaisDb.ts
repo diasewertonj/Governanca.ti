@@ -221,7 +221,10 @@ export async function enviarImagem(arquivo: File): Promise<{ caminho: string; ur
   const nome = arquivo.name.replace(/[^a-zA-Z0-9._-]/g, '_');
   // Padrão do bucket: <empresa>/materiais/... (a policy restritiva espera
   // o id da empresa na primeira pasta; materiais/<empresa> só passava na demo)
-  const caminho = `${empresa}/materiais/${crypto.randomUUID()}-${nome}`;
+  // A pasta do login permite ver a imagem antes de o material existir
+  const user = (await db.auth.getUser()).data.user;
+  if (!user) throw new Error('Entre de novo para enviar a imagem.');
+  const caminho = `${empresa}/materiais/${user.id}/${crypto.randomUUID()}-${nome}`;
   semErro(await (db.storage.from(BUCKET).upload(caminho, arquivo, { contentType: arquivo.type, upsert: false }) as unknown as PromiseLike<Resposta<unknown>>));
   const [url] = Object.values(await resolverImagens({ type: 'doc', content: [{ type: 'image', attrs: { caminho } }] }));
   return { caminho, url: url ?? '' };

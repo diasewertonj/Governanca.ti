@@ -6846,6 +6846,18 @@ export type Database = {
         Args: { p_dados?: Json; p_pedido: string }
         Returns: number
       }
+      recorrente_cobranca: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          anual: boolean
+          id: string
+          inicio_cobranca: string
+          mes_cobranca: number
+          origem: string
+          valor_anterior: number
+          valor_novo_desde: string
+        }[]
+      }
       recorrente_resumo: {
         Args: Record<PropertyKey, never>
         Returns: {

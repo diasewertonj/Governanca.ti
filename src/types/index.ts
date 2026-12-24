@@ -208,6 +208,9 @@ export interface SoftwareLicense {
   nome: string;
   /** 23/12: pedido de compra que criou a licença */
   pedidoId?: string;
+  /** Assentos somados por pedido: antes de `valorNovoDesde` a fatura sai pelo valor anterior */
+  valorAnterior?: number;
+  valorNovoDesde?: string;
   fornecedor: string;
   chaveContrato: string;
   assentosTotais: number;

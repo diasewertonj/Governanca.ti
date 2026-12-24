@@ -14,7 +14,7 @@ import { SEM_SETOR, csvLancamentos, custoPorSetor, lancamentosDaLinha, orcamento
 import { listarRateios, salvarRateioDe } from '../../services/financeiroDb.ts';
 import { supabase } from '../../services/supabase.ts';
 import { areaDoOrcamento, useGestao } from './useGestao.ts';
-import { AvisoFeedback, LinkFicha, Numero, pct, useFeedbackExportacao } from './pecas.tsx';
+import { AvisoFeedback, AvisosAnuais, LinkFicha, Numero, pct, useFeedbackExportacao } from './pecas.tsx';
 import { imprimirTabela } from '../../utils/imprimirTabela.ts';
 import { CopiarOrcamento, FormOrcamento } from '../compras/OrcamentoView.tsx';
 import { copiarOrcamentos } from '../../utils/compras.ts';
@@ -223,6 +223,7 @@ const AcompanhamentoOrcamento: React.FC<{ abas: React.ReactNode }> = ({ abas }) 
       />
       {erro && <p role="alert" className="erro">{erro}</p>}
       <AvisoFeedback feedback={feedback} />
+      {ano === ANO_ATUAL && <AvisosAnuais avisos={g.avisosAnuais} />}
       <div className="grade-numeros">
         <Numero rotulo="Orçado" valor={brl(total.previsto)} />
         <Numero rotulo="Comprometido" valor={brl(total.comprometido)} detalhe="pedido aprovado sem nota" />

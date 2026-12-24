@@ -434,10 +434,11 @@ const Conversa: React.FC<{
   isTI: boolean;
   encerrado: boolean;
   meuId?: string;
-  enviar: (ticketId: string, texto: string, interna: boolean) => void;
+  enviar: (ticketId: string, texto: string, interna: boolean) => Promise<boolean | null>;
 }> = ({ ticket, isTI, encerrado, meuId, enviar }) => {
   const [texto, setTexto] = useState('');
   const [interna, setInterna] = useState(false);
+  const [enviando, setEnviando] = useState(false);
   return (
     <div className="space-y-3">
       <ConversaChamado ticket={ticket} podeVerNotas={isTI} meuId={meuId} abaInicial="conversa" />
@@ -447,9 +448,13 @@ const Conversa: React.FC<{
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            if (!texto.trim()) return;
-            enviar(ticket.id, texto.trim(), interna);
-            setTexto('');
+            if (!texto.trim() || enviando) return;
+            setEnviando(true);
+            // Só limpa depois de gravar: na falha, o texto continua no campo
+            void enviar(ticket.id, texto.trim(), interna).then((gravou) => {
+              if (gravou) setTexto('');
+              setEnviando(false);
+            });
           }}
           className="space-y-2 border-t border-slate-200 pt-3"
         >
@@ -465,10 +470,10 @@ const Conversa: React.FC<{
               </label>
             )}
           </div>
-          <textarea id={`processo-msg-${ticket.id}`} rows={2} value={texto} onChange={(e) => setTexto(e.target.value)} className="campo" placeholder="Mensagem…" />
+          <textarea id={`processo-msg-${ticket.id}`} rows={2} value={texto} readOnly={enviando} onChange={(e) => setTexto(e.target.value)} className="campo" placeholder="Mensagem…" />
           <div className="flex justify-end">
-            <button type="submit" disabled={!texto.trim()} className="btn btn-sm btn-secundario">
-              <Send aria-hidden="true" /> {interna ? 'Salvar nota' : 'Enviar'}
+            <button type="submit" disabled={!texto.trim() || enviando} className="btn btn-sm btn-secundario">
+              <Send aria-hidden="true" /> {enviando ? 'Enviando…' : interna ? 'Salvar nota' : 'Enviar'}
             </button>
           </div>
         </form>
