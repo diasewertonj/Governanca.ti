@@ -114,5 +114,6 @@ select harness.rodar('arquivos', 'MT7 não envia imagem para a pasta de outro lo
 -- Limpeza
 delete from public.materiais_apoio where id like 'mat-arq-%';
 delete from public.chamado_mensagens where id like 'm-arq-%';
+delete from public.chamado_eventos where chamado_id like 'tkt-arq-%';
 delete from public.chamados where id like 'tkt-arq-%';
 delete from storage.objects where name like '%/arq-%';
