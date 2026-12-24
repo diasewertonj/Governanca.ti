@@ -14,10 +14,10 @@ import { baixarExcel, brl, brlOuTraco, paraExcelAbas } from '../../utils/finance
 import { formatDate, plural } from '../../utils/formatters.ts';
 import { ROTULO_AQUISICOES_RECENTES, ROTULO_GRUPO_DEPRECIACAO, textoForaDoValorAtual } from '../../utils/patrimonio.ts';
 import { ROTULO_MOTIVO_BAIXA } from '../../utils/cicloVida.ts';
-import { DEFINICOES_CUSTO_PESSOA, LIMITE_CAPITALIZACAO_PADRAO, linhasGeradasDaProjecao, type Lancamento } from '../../utils/gestaoFinanceira.ts';
+import { DEFINICOES_CUSTO_PESSOA, LIMITE_CAPITALIZACAO_PADRAO, gastosAvulsos, linhasGeradasDaProjecao } from '../../utils/gestaoFinanceira.ts';
 import { custoMedioPorPessoa, projecaoAnoSeguinte, valorDoInventario, type GrupoValor } from '../../utils/custosTi.ts';
 import { useGestao } from '../gestao/useGestao.ts';
-import { AvisoFeedback, LinkFicha, Numero, pct, useFeedbackExportacao } from '../gestao/pecas.tsx';
+import { AvisoFeedback, AvisosAnuais, LinkFicha, Numero, pct, useFeedbackExportacao } from '../gestao/pecas.tsx';
 export { VisaoFinanceiraView, VisaoFinanceiraView as VisaoGeralCustosView } from './VisaoFinanceiraView.tsx';
 import { confirmar } from '../ui/dialogo.tsx';
 import { Janela } from '../ui/Janela.tsx';
@@ -32,7 +32,7 @@ const ANO_ATUAL = new Date().getFullYear();
 // -----------------------------------------------------------------------------
 export const ProjecaoCustosView: React.FC<{ abas?: React.ReactNode }> = ({ abas }) => {
   const { assets, faturas, currentRole } = useApp();
-  const { orcamentos, salvarOrcamentos } = useCompras();
+  const { orcamentos, pedidos, salvarOrcamentos } = useCompras();
   const g = useGestao(ANO_ATUAL);
   const gAnterior = useGestao(ANO_ATUAL - 1);
   const isAdmin = currentRole === 'ti_admin';
@@ -50,15 +50,12 @@ export const ProjecaoCustosView: React.FC<{ abas?: React.ReactNode }> = ({ abas 
   const atual = g.fechamento;
   const base = Math.max(atual.fechamento, atual.orcado, 1);
 
-  // Ano seguinte: avulsos = gastos sem contrato, licença ou linha e que não são equipamento
+  // Ano seguinte: avulsos = gastos sem contrato, licença ou linha, que não são equipamento
+  // nem a compra de uma assinatura que já está no recorrente
   const avulsos = useMemo(() => {
-    const deLinha = new Set(faturas.filter((f) => f.linhaId).map((f) => f.id));
-    const de = (ls: Lancamento[], ano: number) =>
-      ls
-        .filter((l) => l.situacao !== 'comprometido' && !l.origem?.contrato && !l.origem?.licenca && !(l.origem?.fatura && deLinha.has(l.origem.fatura)) && l.categoria !== 'hardware')
-        .map((l) => ({ mes: `${ano}-${String(l.mes + 1).padStart(2, '0')}`, valor: l.valor }));
-    return [...de(gAnterior.lancamentos, ANO_ATUAL - 1), ...de(g.lancamentos, ANO_ATUAL)];
-  }, [faturas, g.lancamentos, gAnterior.lancamentos]);
+    const d = { pedidos, recorrentes: g.recorrentesProj, faturasDeLinha: new Set(faturas.filter((f) => f.linhaId).map((f) => f.id)) };
+    return [...gastosAvulsos(gAnterior.lancamentos, ANO_ATUAL - 1, d), ...gastosAvulsos(g.lancamentos, ANO_ATUAL, d)];
+  }, [faturas, pedidos, g.recorrentesProj, g.lancamentos, gAnterior.lancamentos]);
   const seguinte = projecaoAnoSeguinte({
     ano: proximo,
     recorrentes: g.recorrentesProj,
@@ -148,6 +145,7 @@ export const ProjecaoCustosView: React.FC<{ abas?: React.ReactNode }> = ({ abas 
             ? ' As trocas somadas são as do detalhe abaixo (equipamento que chega ao tempo de troca até dezembro).'
             : ' Nenhum equipamento chega ao tempo de troca até dezembro: trocas somam R$ 0,00.'}
         </p>
+        <AvisosAnuais avisos={g.avisosAnuais} />
         {atual.detalhe.length > 0 && (
           <ul className="space-y-1">
             {[...atual.detalhe.reduce((m, d) => {
