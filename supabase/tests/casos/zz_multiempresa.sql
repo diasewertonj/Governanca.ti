@@ -238,11 +238,11 @@ select harness.rodar('multiempresa', 'ME47 contatos do site: administrador de em
   end $x$$q$);
 select harness.rodar('multiempresa', 'ME48 empresa 2 envia e lê imagem de material na própria pasta', 'ok', :'admin2', 'authenticated',
   $q$do $x$ begin
-    insert into storage.objects (bucket_id, name) values ('documentos', 'emp-0002/materiais/img-1.png');
-    perform harness.espera($s$select 1 from storage.objects where name = 'emp-0002/materiais/img-1.png'$s$, 1);
+    insert into storage.objects (bucket_id, name) values ('documentos', 'emp-0002/materiais/00000000-0000-0000-0000-000000000021/img-1.png');
+    perform harness.espera($s$select 1 from storage.objects where name = 'emp-0002/materiais/00000000-0000-0000-0000-000000000021/img-1.png'$s$, 1);
   end $x$$q$);
 select harness.rodar('multiempresa', 'ME49 empresa 2 não envia imagem de material para a pasta da 1', 'bloqueado', :'admin2', 'authenticated',
-  $q$insert into storage.objects (bucket_id, name) values ('documentos', 'emp-0001/materiais/img-2.png')$q$);
+  $q$insert into storage.objects (bucket_id, name) values ('documentos', 'emp-0001/materiais/00000000-0000-0000-0000-000000000021/img-2.png')$q$);
 select harness.rodar('multiempresa', 'ME50 caminho antigo materiais/<empresa> não passa fora da demo', 'bloqueado', :'admin2', 'authenticated',
   $q$insert into storage.objects (bucket_id, name) values ('documentos', 'materiais/emp-0002/img-3.png')$q$);
 select harness.rodar('multiempresa', 'ME51 colaborador da 2 lê imagem de material da própria empresa, não a da 1', 'ok', :'admin2', null,
