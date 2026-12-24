@@ -2,6 +2,7 @@
 -- 1) limpar_base e iniciar_uso_real: só o responsável; preservam responsáveis e prestadores externos.
 -- 2) Nenhum login de responsável, da plataforma ou com vínculo em outra empresa é apagado.
 -- 3) DELETE em colaboradores: nunca o responsável; os demais, só quem está acima.
+-- 4) Só o responsável troca o próprio e-mail de cadastro.
 
 -- Quem nenhuma limpeza apaga: responsável pela conta e perfil externo (acesso vindo de fora)
 create or replace function public.preservar_na_limpeza(p_colaborador text)
@@ -50,6 +51,37 @@ drop trigger if exists trg_guardar_exclusao_colaborador on public.colaboradores;
 create trigger trg_guardar_exclusao_colaborador
   before delete on public.colaboradores
   for each row execute function public.guardar_exclusao_colaborador();
+
+-- E-mail do responsável: trocar o e-mail religa o login do cadastro (trg_vincular_colaborador_auth),
+-- então só o próprio responsável (ou o sistema) troca
+create or replace function public.guardar_email_do_responsavel()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_claims jsonb := auth.jwt();
+  v_dono   uuid;
+begin
+  if v_claims is null or coalesce(v_claims ->> 'role', '') = 'service_role' then
+    return new;
+  end if;
+  if lower(new.email) is distinct from lower(old.email) then
+    v_dono := public.login_da_pessoa(old.id);
+    if public.eh_dono_da_empresa(v_dono, old.empresa_id) and v_dono is distinct from auth.uid() then
+      raise exception 'O e-mail do responsável pela conta não é alterado por outra pessoa.' using errcode = '42501';
+    end if;
+  end if;
+  return new;
+end;
+$$;
+revoke all on function public.guardar_email_do_responsavel() from public, anon, authenticated;
+
+drop trigger if exists trg_guardar_email_do_responsavel on public.colaboradores;
+create trigger trg_guardar_email_do_responsavel
+  before update of email on public.colaboradores
+  for each row execute function public.guardar_email_do_responsavel();
 
 -- previa_uso_real: igual à de 20261217000200; as pessoas preservadas não entram no que "sai" ---
 create or replace function public.previa_uso_real()
