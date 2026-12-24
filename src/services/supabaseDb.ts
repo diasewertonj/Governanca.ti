@@ -2625,13 +2625,15 @@ export async function acessoNexusDb(colaboradorId: string, acao: 'criar' | 'rede
   if (error) {
     // A função devolve { erro } com a explicação; o supabase-js a coloca em error.context
     let mensagem = error.message;
+    let codigo: string | undefined;
     try {
       const corpo = await (error as { context?: Response }).context?.json();
       if (corpo?.erro) mensagem = corpo.erro;
+      codigo = corpo?.codigo;
     } catch {
       // mantém a mensagem padrão
     }
-    throw new DbError(mensagem, 'validacao');
+    throw Object.assign(new DbError(mensagem, 'validacao'), { codigo });
   }
   return data as { email: string; senha: string; acao: string };
 }

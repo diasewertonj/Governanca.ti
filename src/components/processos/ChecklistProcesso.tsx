@@ -94,7 +94,7 @@ export const ChecklistProcesso: React.FC<{ ticket: Ticket }> = ({ ticket }) => {
   const [abertoId, setAbertoId] = useState<string | null>(null);
   const [mensagem, setMensagem] = useState<{ ok: boolean; texto: string } | null>(null);
   const [concluindo, setConcluindo] = useState(false);
-  const [senha, setSenha] = useState<{ email: string; senha: string } | null>(null);
+  const [senha, setSenha] = useState<{ email: string; senha: string; redefinida?: boolean } | null>(null);
 
   useRegistrarPendencias(
     `checklist-${ticket.id}`,
@@ -307,7 +307,7 @@ export const ChecklistProcesso: React.FC<{ ticket: Ticket }> = ({ ticket }) => {
         ))}
       </div>
       {prog.total > 0 && mostrarTermo && <TermoProcesso ticket={ticket} podeEditar={isTI} />}
-      {senha && <JanelaSenha email={senha.email} senha={senha.senha} onFechar={() => setSenha(null)} />}
+      {senha && <JanelaSenha {...senha} onFechar={() => setSenha(null)} />}
 
       {rascunho && (
         <Montagem rascunho={rascunho} setRascunho={setRascunho} ehOnb={ehOnb} existentes={itens.length} />
@@ -367,13 +367,13 @@ export const ChecklistProcesso: React.FC<{ ticket: Ticket }> = ({ ticket }) => {
 
 // -----------------------------------------------------------------------------
 /** Senha provisória do login criado no cadastro (aparece uma vez, para copiar) */
-const JanelaSenha: React.FC<{ email: string; senha: string; onFechar: () => void }> = ({ email, senha, onFechar }) => {
+const JanelaSenha: React.FC<{ email: string; senha: string; redefinida?: boolean; onFechar: () => void }> = ({ email, senha, redefinida, onFechar }) => {
   const [copiada, setCopiada] = useState(false);
   return (
     <Janela
       tamanho="p"
       icone={<KeyRound className="ico" />}
-      titulo="Login criado"
+      titulo={redefinida ? 'Senha redefinida' : 'Login criado'}
       subtitulo="O passo Acesso ao Nexus foi concluído"
       onFechar={onFechar}
       idTitulo="janela-senha"

@@ -40,6 +40,9 @@ async function criarLogin(email: string, nome: string) {
   const adm = createClient(amb.apiUrl, amb.serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
   const { error } = await adm.auth.admin.createUser({ email, password: SENHA, email_confirm: true, user_metadata: { full_name: nome } });
   expect(error, `login de ${email}`).toBeNull();
+  // O banco não liga login pelo e-mail: liga à ficha como a função de servidor faz
+  psql(`select public.ligar_login_colaborador(c.id, u.id) from public.colaboradores c
+    join auth.users u on lower(u.email) = lower(c.email) where lower(c.email) = lower(${q(email)}) and c.auth_user_id is null limit 1`);
 }
 async function clienteCom(email: string): Promise<SupabaseClient> {
   const c = createClient(amb.apiUrl, amb.anonKey, { auth: { persistSession: false, autoRefreshToken: false } });

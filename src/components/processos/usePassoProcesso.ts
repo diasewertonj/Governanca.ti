@@ -6,6 +6,7 @@
  */
 import { useApp } from '../../context/AppContext.tsx';
 import { useRecursos } from '../../context/RecursosContext.tsx';
+import { confirmar } from '../ui/dialogo.tsx';
 import { isSupabaseConfigured } from '../../services/supabase.ts';
 import type { DadosRegistroItem } from '../../services/supabaseDb.ts';
 import type { ProcessoItem, StatusItemProcesso, Ticket } from '../../types/index.ts';
@@ -25,7 +26,11 @@ export interface OpcoesRegistro {
   colaboradorId?: string;
 }
 
-export type ResultadoLogin = { email: string; senha: string } | { demo: true } | { erro: string };
+export type ResultadoLogin =
+  | { email: string; senha: string; redefinida?: boolean; aviso?: string }
+  | { demo: true }
+  | { jaTemAcesso: true }
+  | { erro: string };
 
 export function usePassoProcesso(ticket: Ticket) {
   const { registrarItemProcesso, allocateLicense, revokeLicense, licenses, acessoNexus, processoItens, recursos } = useApp();
@@ -159,6 +164,8 @@ export function usePassoProcesso(ticket: Ticket) {
   /**
    * Login no Nexus com senha provisória. Marca o passo "Acesso ao Nexus" (se houver)
    * como feito. Na demonstração (sem banco) não cria login: só avisa e registra.
+   * A1-01: quem já tem login NÃO tem a senha trocada; o passo fica pendente, com
+   * "Concluir passo (já tem acesso)" e, à parte, "Redefinir senha".
    */
   const criarLogin = async (colaboradorId: string): Promise<ResultadoLogin> => {
     const passo = processoItens.find((i) => i.chamadoId === ticket.id && i.tipo === 'acesso_nexus' && i.status === 'pendente');
@@ -167,13 +174,32 @@ export function usePassoProcesso(ticket: Ticket) {
       if (passo) await registrarItemProcesso(passo.id, 'feito', 'Modo demonstração: login não criado (sem banco)', { colaborador_id: colaboradorId });
       return { demo: true };
     }
-    let r = await acessoNexus(colaboradorId, 'criar', ticket.id);
-    if ('erro' in r && /já tem acesso|já existe/i.test(r.erro)) r = await acessoNexus(colaboradorId, 'redefinir', ticket.id);
-    if ('erro' in r) return r;
+    const r = await acessoNexus(colaboradorId, 'criar', ticket.id);
+    if ('erro' in r) return r.codigo === 'ja_tem_acesso' ? { jaTemAcesso: true } : r;
     // A senha aparece mesmo que o registro do passo falhe (a pessoa marca depois)
     if (passo) await registrarItemProcesso(passo.id, 'feito', `Login criado para ${r.email}`, {});
     return r;
   };
 
-  return { registrar, criarLogin };
+  /** Ação separada e confirmada: troca a senha de quem já tem login e conclui o passo */
+  const redefinirSenha = async (item: ProcessoItem, colaboradorId: string, nome: string): Promise<ResultadoLogin | null> => {
+    if (!isSupabaseConfigured) return { demo: true };
+    const sim = await confirmar({
+      titulo: `Redefinir a senha de ${nome}?`,
+      mensagem: 'A senha atual deixa de valer. A senha provisória aparece na tela uma vez só.',
+      confirmar: 'Redefinir senha',
+      perigo: true,
+    });
+    if (!sim) return null;
+    const r = await acessoNexus(colaboradorId, 'redefinir', ticket.id);
+    if ('erro' in r) return r;
+    const falha =
+      item.status === 'pendente'
+        ? await registrarItemProcesso(item.id, 'feito', `Acesso já existia; nova senha provisória gerada para ${r.email}`, {})
+        : null;
+    // A senha já mudou: aparece na tela mesmo que o passo não tenha sido registrado
+    return { ...r, redefinida: true, aviso: falha ? `Senha gerada, passo não registrado: ${falha}` : undefined };
+  };
+
+  return { registrar, criarLogin, redefinirSenha };
 }

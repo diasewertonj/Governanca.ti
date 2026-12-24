@@ -8,7 +8,8 @@ export const LOGIN_SUBTITULO = 'Use seu e-mail e a senha que a T.I. enviou.';
 /** Pessoa desligada (login bloqueado ou cadastro desligado) */
 export const ACESSO_ENCERRADO = 'Seu acesso foi encerrado. Fale com o RH ou a T.I. da empresa.';
 /** Login existe, mas nenhum cadastro de pessoa ativo tem este e-mail */
-export const SEM_PERFIL = 'Seu login ainda não tem um perfil liberado no sistema. Peça à T.I. da empresa para cadastrar seu e-mail.';
+export const SEM_PERFIL =
+  'Seu login ainda não foi liberado. Peça à T.I. da empresa para criar o seu acesso (Pessoas e acessos › Criar acesso).';
 
 /**
  * 22/12: o motivo de o login não continuar (acesso encerrado, sem perfil, conta suspensa)

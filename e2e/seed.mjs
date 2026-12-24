@@ -146,6 +146,11 @@ export async function semear() {
     const { data, error } = await admin.auth.admin.createUser({ email: p.email, password: senha, email_confirm: true, user_metadata: { full_name: p.nome } });
     if (error) throw new Error(`Login de ${p.email}: ${error.message}`);
     usuarios[p.chave] = { email: p.email, senha, uid: data.user.id, colaboradorId: p.id || null, nome: p.nome };
+    // O banco não liga login pelo e-mail: liga à ficha como a função de servidor faz
+    if (p.id) {
+      const { error: erroLigar } = await admin.rpc('ligar_login_colaborador', { p_colaborador: p.id, p_uid: data.user.id });
+      if (erroLigar) throw new Error(`Ligar o login de ${p.email}: ${erroLigar.message}`);
+    }
   }
   // Dono da plataforma, responsável pela conta e acesso da Marta à Filial Norte
   psql(

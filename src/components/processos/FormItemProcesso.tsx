@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Copy, KeyRound, Plus, UserPlus } from 'lucide-react';
+import { Check, Copy, KeyRound, Plus, UserPlus } from 'lucide-react';
 import { IconeDado } from '../ui/iconesDado.ts';
 import { useApp } from '../../context/AppContext.tsx';
 import { useRecursos } from '../../context/RecursosContext.tsx';
@@ -12,6 +12,7 @@ import { usePassoProcesso, type ResultadoLogin } from './usePassoProcesso.ts';
 import { licencaAtiva } from '../../utils/licencas.ts';
 import { ehKit, pecasDoPasso } from '../../utils/perifericos.ts';
 import { EscolhaEquipamento } from './EscolhaEquipamento.tsx';
+import { AvisoSemDominio } from '../ui/AvisoSemDominio.tsx';
 import { ROTULO_DESTINO, destinoPedePessoa, destinosDoPasso } from '../../utils/processos.ts';
 import { plural } from '../../utils/formatters.ts';
 
@@ -35,7 +36,7 @@ interface Props {
 export const FormItemProcesso: React.FC<Props> = ({ item, ticket, onFechar, onLogin }) => {
   // Mesmo registro da linha do passo: assento/estoque antes de marcar, com
   // estorno se o passo não gravar, e a trava de dependência do desligamento.
-  const { registrar: registrarPasso, criarLogin } = usePassoProcesso(ticket);
+  const { registrar: registrarPasso, criarLogin, redefinirSenha } = usePassoProcesso(ticket);
   const { employees, assets, licenses, recursos, currentRole, registrarItemProcesso, acessoNexus } = useApp();
 
   const ob = ticket.onboarding;
@@ -74,7 +75,6 @@ export const FormItemProcesso: React.FC<Props> = ({ item, ticket, onFechar, onLo
   const [aviso, setAviso] = useState<string | null>(null);
   const [gravando, setGravando] = useState(false);
   const [senha, setSenha] = useState<{ email: string; senha: string } | null>(null);
-  const [podeRedefinir, setPodeRedefinir] = useState(false);
 
   const ativosLivres = assets.filter((a) => a.status === 'disponivel' && !a.custodianteId && !a.usoGeral);
   // Lote 1 (L3): licença inativa sai das listas de atribuição
@@ -224,25 +224,32 @@ export const FormItemProcesso: React.FC<Props> = ({ item, ticket, onFechar, onLo
     if (await registrar('feito', 'Cadastro criado a partir do pedido do RH', id)) await loginAutomatico(id);
   };
 
-  const gerarAcesso = async (acao: 'criar' | 'redefinir') => {
+  const criarAcesso = async () => {
     if (!colabId) return setErro('Faça primeiro o passo "Cadastrar colaborador".');
     setErro(null);
     setGravando(true);
-    const r = await acessoNexus(colabId, acao, ticket.id);
+    const r = await acessoNexus(colabId, 'criar', ticket.id);
     setGravando(false);
-    if ('erro' in r) {
-      setPodeRedefinir(/já tem acesso|já existe/i.test(r.erro));
-      return setErro(r.erro);
-    }
+    // "Já tem acesso": a tela passa a oferecer concluir ou redefinir, sem trocar a senha sozinha
+    if ('erro' in r) return r.codigo === 'ja_tem_acesso' ? undefined : setErro(r.erro);
     setSenha(r);
     // Registra o passo; a senha continua na tela até a pessoa fechar
-    const falha = await registrarItemProcesso(
-      item.id,
-      'feito',
-      acao === 'criar' ? `Login criado para ${r.email}` : `Nova senha provisória gerada para ${r.email}`,
-      {}
-    );
+    const falha = await registrarItemProcesso(item.id, 'feito', `Login criado para ${r.email}`, {});
     if (falha) setErro(falha);
+  };
+
+  const redefinir = async () => {
+    if (!colabId) return;
+    setErro(null);
+    setGravando(true);
+    const r = await redefinirSenha(item, colabId, colab?.nome || 'esta pessoa');
+    setGravando(false);
+    if (!r) return;
+    if ('erro' in r) return setErro(r.erro);
+    if ('senha' in r) {
+      setSenha(r);
+      if (r.aviso) setErro(r.aviso);
+    }
   };
 
   const obsObrigatoria =
@@ -575,32 +582,31 @@ export const FormItemProcesso: React.FC<Props> = ({ item, ticket, onFechar, onLo
                 Entregue por um canal seguro (pessoalmente ou mensagem direta). No primeiro login o sistema pede uma senha nova.
               </p>
             </div>
+          ) : colab?.temLogin ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="selo selo-ok">Já tem login</span>
+              <button
+                type="button"
+                disabled={gravando}
+                onClick={() => void registrar('feito', 'Acesso já existia (senha não alterada)')}
+                className="btn btn-sm btn-primario"
+              >
+                <Check aria-hidden="true" /> Concluir passo (já tem acesso)
+              </button>
+              <button type="button" disabled={gravando} onClick={() => void redefinir()} className="btn btn-sm btn-secundario">
+                <KeyRound aria-hidden="true" /> Redefinir senha
+              </button>
+            </div>
           ) : (
             <>
               <p className="texto-aux">
                 Cria o login de {colab?.nome || 'colaborador'} ({colab?.email || 'e-mail do cadastro'}) com senha provisória.
                 Não depende de e-mail.
               </p>
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  disabled={gravando || !colabId}
-                  onClick={() => gerarAcesso('criar')}
-                  className="btn btn-sm btn-primario"
-                >
-                  <KeyRound aria-hidden="true" /> Criar acesso
-                </button>
-                {podeRedefinir && (
-                  <button
-                    type="button"
-                    disabled={gravando}
-                    onClick={() => gerarAcesso('redefinir')}
-                    className="btn btn-sm btn-secundario"
-                  >
-                    Gerar nova senha provisória
-                  </button>
-                )}
-              </div>
+              <AvisoSemDominio />
+              <button type="button" disabled={gravando || !colabId} onClick={() => void criarAcesso()} className="btn btn-sm btn-primario">
+                <KeyRound aria-hidden="true" /> Criar acesso
+              </button>
             </>
           )}
         </div>
@@ -651,19 +657,22 @@ export const FormItemProcesso: React.FC<Props> = ({ item, ticket, onFechar, onLo
             >
               Não se aplica
             </button>
-            <button
-              type="button"
-              onClick={() =>
-                registrar(
-                  'feito',
-                  pedeDestino && destinoPedePessoa(destino) ? `${ROTULO_DESTINO[destino as DestinoRecurso]}: ${nomeDe(destinoColab)}` : undefined
-                )
-              }
-              disabled={gravando}
-              className="btn btn-sm btn-primario"
-            >
-              {gravando ? 'Registrando...' : 'Registrar'}
-            </button>
+            {/* Acesso de quem já tem login: o botão de concluir é o "já tem acesso", acima */}
+            {!(item.tipo === 'acesso_nexus' && colab?.temLogin) && (
+              <button
+                type="button"
+                onClick={() =>
+                  registrar(
+                    'feito',
+                    pedeDestino && destinoPedePessoa(destino) ? `${ROTULO_DESTINO[destino as DestinoRecurso]}: ${nomeDe(destinoColab)}` : undefined
+                  )
+                }
+                disabled={gravando}
+                className="btn btn-sm btn-primario"
+              >
+                {gravando ? 'Registrando...' : 'Registrar'}
+              </button>
+            )}
           </>
         )}
       </div>
