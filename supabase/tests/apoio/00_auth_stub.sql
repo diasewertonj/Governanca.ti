@@ -2,10 +2,14 @@
 create role anon nologin;
 create role authenticated nologin;
 create role service_role nologin bypassrls;
+create role authenticator noinherit nologin;
 create schema auth;
 grant usage on schema auth to anon, authenticated, service_role;
 create table auth.users (id uuid primary key, email text, raw_app_meta_data jsonb, created_at timestamptz default now(),
-  last_sign_in_at timestamptz, email_confirmed_at timestamptz, banned_until timestamptz);
+  last_sign_in_at timestamptz, email_confirmed_at timestamptz, banned_until timestamptz,
+  encrypted_password text, raw_user_meta_data jsonb);
+create table auth.sessions (id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade);
 create function auth.jwt() returns jsonb language sql stable as $$
   select coalesce(nullif(current_setting('request.jwt.claim', true), ''),
                   nullif(current_setting('request.jwt.claims', true), ''))::jsonb $$;

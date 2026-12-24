@@ -25,8 +25,9 @@ begin
   return public.cadastrar_conta_site('Outra Conta', 'resp@outra.test', 'Outra SA', null, null, 'hash-acesso', 'profissional', 14, '1.0');
 end $f$;
 
-select harness.rodar('acesso_login', 'AL01 o Auth não liga mais cadastros (sem gatilho em auth.users)', 'ok', null, null,
-  $q$select harness.espera($s$select 1 from pg_trigger t where t.tgrelid = 'auth.users'::regclass and not t.tgisinternal$s$, 0)$q$);
+select harness.rodar('acesso_login', 'AL01 o Auth não liga mais cadastros (em auth.users, só o gatilho da troca de senha)', 'ok', null, null,
+  $q$select harness.espera($s$select 1 from pg_trigger t where t.tgrelid = 'auth.users'::regclass and not t.tgisinternal
+     and t.tgname <> 'trg_senha_trocada'$s$, 0)$q$);
 
 select harness.rodar('acesso_login', 'AL02 login criado fora da T.I. não é ligado nem ganha perfil', 'ok', null, null,
   format($q$do $x$ begin
@@ -61,6 +62,7 @@ select harness.rodar('acesso_login', 'AL05 trocar o e-mail da ficha solta o logi
     update public.colaboradores set email = 'alheio@x.test' where id = 'al-muda';
     perform harness.espera($s$select 1 from public.colaboradores where id = 'al-muda' and auth_user_id is null$s$, 1);
     perform harness.espera($s$select 1 from public.vinculos where auth_user_id = %2$L$s$, 0);
+    perform harness.espera($s$select 1 from public.vinculos where auth_user_id = %1$L$s$, 0);
   end $x$$q$, :'u1', :'u2'));
 
 select harness.rodar('acesso_login', 'AL06 a função de servidor liga só a ficha pedida; o mesmo e-mail em outra conta não trava', 'ok', null, null,
@@ -124,3 +126,118 @@ select harness.rodar('acesso_login', 'AL12 cadastro de conta nova: a função li
     perform harness.espera(format($s$select 1 from public.conta_admins where conta_id = %%L and auth_user_id = %1$L$s$, v ->> 'conta_id'), 1);
     perform harness.espera($s$select 1 from public.vinculos where auth_user_id = %1$L and papel = 'ti_admin'$s$, 1);
   end $x$$q$, :'u1'));
+
+\set adm1 '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}'
+
+select harness.rodar('acesso_login', 'AL13 ficha que é o acesso de outra pessoa não troca de dono',
+  'erro: Esta ficha é o acesso de outra pessoa vindo de outra empresa da conta. Retire esse acesso na empresa principal antes.', null, null,
+  format($q$do $x$ declare v jsonb; begin
+    v := harness.outra_conta();
+    perform harness.ficha('al-origem', 'origem@x.test');
+    perform harness.ficha('al-destino', 'destino@x.test', v ->> 'empresa_id');
+    insert into auth.users (id, email) values (%1$L, 'origem@x.test'), (%2$L, 'destino@x.test');
+    perform public.ligar_login_colaborador('al-origem', %1$L);
+    insert into public.vinculos (auth_user_id, empresa_id, papel, colaborador_id)
+    values (%1$L, v ->> 'empresa_id', 'colaborador', 'al-destino');
+    perform public.ligar_login_colaborador('al-destino', %2$L);
+  end $x$$q$, :'u1', :'u2'));
+
+select harness.rodar('acesso_login', 'AL14 login de responsável por conta não é ligado a ficha',
+  'erro: Este e-mail já é o login de outra pessoa no Nexus.', null, null,
+  format($q$do $x$ begin
+    perform harness.ficha('al-resp', 'resp.solto@x.test');
+    insert into auth.users (id, email) values (%1$L, 'resp.solto@x.test');
+    insert into public.conta_admins (conta_id, auth_user_id)
+    select e.conta_id, %1$L from public.empresas e where e.id = 'emp-0001';
+    perform public.ligar_login_colaborador('al-resp', %1$L);
+  end $x$$q$, :'u1'));
+
+-- Administrador de T.I. com senha provisória (p_validade = prazo a partir de agora)
+create function harness.provisoria(p_uid uuid, p_validade interval) returns void
+language plpgsql as $f$
+begin
+  perform harness.ficha('al-prov', 'prov@x.test', 'emp-0001', 'ti_admin');
+  insert into auth.users (id, email, encrypted_password) values (p_uid, 'prov@x.test', 'hash-provisorio');
+  perform public.ligar_login_colaborador('al-prov', p_uid);
+  update auth.users set raw_app_meta_data =
+    jsonb_build_object('precisa_trocar_senha', true, 'senha_provisoria_ate', now() + p_validade) where id = p_uid;
+end $f$;
+
+select harness.rodar('acesso_login', 'AL15 com a troca pendente nada lê nem grava; trocada a senha, libera', 'ok', null, null,
+  format($q$do $x$ begin
+    perform harness.provisoria(%1$L, interval '72 hours');
+    perform set_config('request.jwt.claims', %2$L, true);
+    set local role authenticated;
+    if public.meu_papel() is not null or public.empresa_atual() is not null or public.meu_colaborador_id() is not null then
+      raise exception 'liberado com senha provisória';
+    end if;
+    perform harness.espera($s$select 1 from public.colaboradores$s$, 0);
+    perform harness.espera($s$select 1 from public.vinculos$s$, 0);
+    perform harness.afeta($s$update public.colaboradores set telefone = 'x'$s$, 0);
+    begin
+      perform public.conferir_acesso_liberado();
+      raise exception 'pre-request liberou';
+    exception when insufficient_privilege then null;
+    end;
+    reset role;
+    update auth.users set encrypted_password = 'hash-novo' where id = %1$L;
+    set local role authenticated;
+    perform public.conferir_acesso_liberado();
+    if public.meu_papel() is distinct from 'ti_admin' then raise exception 'não liberou depois da troca'; end if;
+    reset role;
+    perform harness.espera($s$select 1 from auth.users where id = %1$L and raw_app_meta_data ->> 'precisa_trocar_senha' = 'false'
+      and not raw_app_meta_data ? 'senha_provisoria_ate'$s$, 1);
+  end $x$$q$, :'u1', :'adm1'));
+
+select harness.rodar('acesso_login', 'AL16 senha provisória vencida segue bloqueada mesmo trocando a senha', 'ok', null, null,
+  format($q$do $x$ begin
+    perform harness.provisoria(%1$L, interval '-1 minute');
+    update auth.users set encrypted_password = 'hash-novo' where id = %1$L;
+    perform set_config('request.jwt.claims', %2$L, true);
+    set local role authenticated;
+    if public.meu_papel() is not null then raise exception 'vencida liberou'; end if;
+    perform harness.espera($s$select 1 from public.colaboradores$s$, 0);
+    reset role;
+  end $x$$q$, :'u1', :'adm1'));
+
+select harness.rodar('acesso_login', 'AL17 encerrar sessões derruba também o token já emitido', 'ok', null, null,
+  format($q$do $x$ begin
+    perform harness.ficha('al-sessao', 'sessao@x.test', 'emp-0001', 'ti_admin');
+    insert into auth.users (id, email) values (%1$L, 'sessao@x.test');
+    perform public.ligar_login_colaborador('al-sessao', %1$L);
+    insert into auth.sessions (id, user_id) values ('00000000-0000-0000-0000-0000000000f1', %1$L);
+    perform set_config('request.jwt.claims', %2$L, true);
+    if public.meu_papel() is distinct from 'ti_admin' then raise exception 'sessão válida recusada'; end if;
+    set local role service_role;
+    perform public.encerrar_sessoes(%1$L);
+    reset role;
+    perform harness.espera($s$select 1 from auth.sessions where user_id = %1$L$s$, 0);
+    if public.meu_papel() is not null then raise exception 'sessão encerrada segue valendo'; end if;
+  end $x$$q$, :'u1',
+    '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated","session_id":"00000000-0000-0000-0000-0000000000f1"}'));
+
+select harness.rodar('acesso_login', 'AL18 só a função de servidor encerra sessões', 'bloqueado',
+  '{"sub":"00000000-0000-0000-0000-000000000001","role":"authenticated"}', 'authenticated',
+  format($q$select public.encerrar_sessoes(%L)$q$, :'u1'));
+
+select harness.rodar('acesso_login', 'AL19 login novo só com e-mail de um domínio da empresa', 'ok', null, null,
+  $q$do $x$ begin
+    perform harness.ficha('al-dentro', 'dentro@empresa.test');
+    perform harness.ficha('al-fora', 'fora@empresa.test.outro.test');
+    update public.configuracoes_empresa set dominios_email = '{}' where empresa_id = 'emp-0001';
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+    if public.motivo_sem_senha('al-fora', 'criar') is not null then raise exception 'sem domínio deveria liberar'; end if;
+    perform set_config('request.jwt.claims', '', true);
+    update public.configuracoes_empresa set dominios_email = array['@Empresa.test'] where empresa_id = 'emp-0001';
+    perform harness.espera($s$select 1 from public.configuracoes_empresa where empresa_id = 'emp-0001'$s$, 1);
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+    if public.motivo_sem_senha('al-dentro', 'criar') is not null then raise exception 'recusou o domínio certo'; end if;
+    if public.motivo_sem_senha('al-fora', 'criar') is distinct from 'Use um e-mail do domínio da empresa: @empresa.test' then
+      raise exception 'aceitou domínio de fora: %', public.motivo_sem_senha('al-fora', 'criar');
+    end if;
+    if public.motivo_sem_senha('al-fora', 'redefinir') is not null then raise exception 'redefinir não muda'; end if;
+  end $x$$q$);
+
+select harness.rodar('acesso_login', 'AL20 pre-request registrado na API de dados', 'ok', null, null,
+  $q$select harness.espera($s$select 1 from pg_db_role_setting s, unnest(s.setconfig) c
+     where s.setrole = 'authenticator'::regrole and c = 'pgrst.db_pre_request=public.conferir_acesso_liberado'$s$, 1)$q$);
