@@ -2,7 +2,7 @@
 // Edge Function: iniciar-uso-real (Seção 28)
 // -----------------------------------------------------------------------------
 // Vira a base de teste para uso real:
-//   1. confere que quem chama é o administrador da T.I.;
+//   1. confere que quem chama é o responsável pela conta;
 //   2. roda public.iniciar_uso_real COMO QUEM CHAMOU (a função do banco confere o papel
 //      e a confirmação pelo nome da empresa; se recusar, nada mais acontece);
 //   3. remove os logins das pessoas que saíram (o do admin fica);
@@ -67,8 +67,9 @@ Deno.serve(async (req) => {
   if (!autorizacao) return responder(401, { erro: 'Login necessário' });
 
   const comoUsuario = createClient(url, anon, { global: { headers: { Authorization: autorizacao } } });
-  const { data: papel, error: erroPapel } = await comoUsuario.rpc('meu_papel');
-  if (erroPapel || String(papel) !== 'ti_admin') return responder(403, { erro: 'Apenas o administrador da T.I. inicia o uso real' });
+  // Nível 5 = responsável pela conta (o banco confere de novo dentro de iniciar_uso_real)
+  const { data: nivel, error: erroNivel } = await comoUsuario.rpc('meu_nivel');
+  if (erroNivel || Number(nivel) !== 5) return responder(403, { erro: 'Apenas o responsável pela conta inicia o uso real' });
 
   let corpo: { confirmacao?: string; apagar_estrutura?: boolean };
   try {
