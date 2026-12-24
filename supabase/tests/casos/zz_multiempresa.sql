@@ -245,9 +245,16 @@ select harness.rodar('multiempresa', 'ME49 empresa 2 não envia imagem de materi
   $q$insert into storage.objects (bucket_id, name) values ('documentos', 'emp-0001/materiais/img-2.png')$q$);
 select harness.rodar('multiempresa', 'ME50 caminho antigo materiais/<empresa> não passa fora da demo', 'bloqueado', :'admin2', 'authenticated',
   $q$insert into storage.objects (bucket_id, name) values ('documentos', 'materiais/emp-0002/img-3.png')$q$);
-select harness.rodar('multiempresa', 'ME51 colaborador da 2 lê imagem de material da própria empresa, não a da 1', 'ok', :'colab2', 'authenticated',
+select harness.rodar('multiempresa', 'ME51 colaborador da 2 lê imagem de material da própria empresa, não a da 1', 'ok', :'admin2', null,
   $q$do $x$ begin
-    insert into storage.objects (bucket_id, name) values ('documentos', 'emp-0002/materiais/00000000-0000-0000-0000-000000000022/img-1.png');
-    perform harness.espera($s$select 1 from storage.objects where name = 'emp-0002/materiais/00000000-0000-0000-0000-000000000022/img-1.png'$s$, 1);
+    insert into storage.objects (bucket_id, name) values
+      ('documentos', 'emp-0002/materiais/00000000-0000-0000-0000-000000000021/img-1.png'),
+      ('documentos', 'emp-0001/materiais/00000000-0000-0000-0000-000000000001/img-2.png');
+    insert into public.materiais_apoio (empresa_id, titulo, categoria, autor_id, publicado, audiencia, conteudo) values
+      ('emp-0002', 'Da 2', 'Geral', '00000000-0000-0000-0000-000000000021', true, 'empresa',
+       '{"type":"doc","content":[{"type":"image","attrs":{"caminho":"emp-0002/materiais/00000000-0000-0000-0000-000000000021/img-1.png"}}]}');
+    execute 'set local role authenticated';
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000022","email":"colab@y.test","role":"authenticated"}', true);
+    perform harness.espera($s$select 1 from storage.objects where name = 'emp-0002/materiais/00000000-0000-0000-0000-000000000021/img-1.png'$s$, 1);
     perform harness.espera($s$select 1 from storage.objects where name like 'emp-0001/materiais/%'$s$, 0);
   end $x$$q$);

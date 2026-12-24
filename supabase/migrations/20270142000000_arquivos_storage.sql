@@ -13,9 +13,18 @@
 --
 -- As conferências valem para o que chega pela API (authenticated/anon); os
 -- gatilhos são SECURITY INVOKER, como em 20270131000000.
--- Reexecutável; não apaga dados. Ordem: publicar o front e depois rodar este SQL
--- (o front novo funciona sem ele; o antigo continua enviando depois dele).
+-- Reexecutável; não apaga dados. Ordem obrigatória: publicar o front e só depois
+-- rodar este SQL (o envio de imagem do front antigo deixa de ser aceito).
 -- ==============================================================================
+
+-- Funções usadas só pelas políticas ficam fora do schema exposto pela API
+create schema if not exists interno;
+revoke all on schema interno from public, anon;
+grant usage on schema interno to authenticated;
+
+-- Procura do arquivo dentro dos anexos
+create index if not exists idx_chamados_anexos on public.chamados using gin (anexos jsonb_path_ops);
+create index if not exists idx_mensagens_anexos on public.chamado_mensagens using gin (anexos jsonb_path_ops);
 
 -- ------------------------------------------------------------------------------
 -- 1. Anexo do chamado: só caminho da própria pasta (usuarios/<login>/...)
@@ -78,9 +87,12 @@ create or replace trigger trg_conferir_anexos_mensagem
 -- ------------------------------------------------------------------------------
 -- Segunda trava, para o que foi gravado antes do gatilho: o arquivo não pode ser
 -- da pasta de outra pessoa da empresa. Vale a pasta do solicitante (ou do autor
--- da mensagem) e, no anexo do chamado, a da T.I. (abertura em nome de alguém).
+-- da mensagem) e, no anexo do chamado, a da T.I. (abertura em nome de alguém),
+-- desde que o arquivo seja citado uma única vez em chamados e mensagens (cada
+-- envio gera um nome novo: segunda citação é cópia do caminho).
+-- A contagem é SECURITY DEFINER para enxergar também o que o leitor não vê.
 -- Login que já não tem acesso à empresa não derruba o anexo antigo.
-create or replace function public.anexo_enviado_por_quem_pode(p_nome text, p_dono text, p_aceita_ti boolean)
+create or replace function interno.anexo_enviado_por_quem_pode(p_nome text, p_dono text, p_aceita_ti boolean)
 returns boolean
 language sql
 stable
@@ -94,15 +106,20 @@ as $$
      where v.auth_user_id::text = (public.pastas_documento(p_nome))[2]
        and v.empresa_id = public.empresa_atual()
        and v.colaborador_id is distinct from p_dono
-       and not (p_aceita_ti and coalesce(c.role, v.papel) in ('ti_admin', 'ti_suporte'))
+       and not (p_aceita_ti
+                and coalesce(c.role, v.papel) in ('ti_admin', 'ti_suporte')
+                and (select count(*) from public.chamados x
+                      where x.anexos @> jsonb_build_array(jsonb_build_object('caminho', p_nome)))
+                  + (select count(*) from public.chamado_mensagens y
+                      where y.anexos @> jsonb_build_array(jsonb_build_object('caminho', p_nome))) = 1)
   )
 $$;
-revoke all on function public.anexo_enviado_por_quem_pode(text, text, boolean) from public, anon;
-grant execute on function public.anexo_enviado_por_quem_pode(text, text, boolean) to authenticated;
+revoke all on function interno.anexo_enviado_por_quem_pode(text, text, boolean) from public, anon;
+grant execute on function interno.anexo_enviado_por_quem_pode(text, text, boolean) to authenticated;
 
 -- SECURITY INVOKER de propósito: a RLS de chamados e de mensagens decide quem vê.
 -- A nota interna fica de fora (a T.I. já lê todos os arquivos da empresa).
-create or replace function public.anexo_chamado_visivel(p_nome text)
+create or replace function interno.anexo_chamado_visivel(p_nome text)
 returns boolean
 language sql
 stable
@@ -112,15 +129,15 @@ as $$
   select exists (
            select 1 from public.chamados c
             where c.anexos @> jsonb_build_array(jsonb_build_object('caminho', p_nome))
-              and public.anexo_enviado_por_quem_pode(p_nome, c.solicitante_id, true))
+              and interno.anexo_enviado_por_quem_pode(p_nome, c.solicitante_id, true))
       or exists (
            select 1 from public.chamado_mensagens m
             where not m.eh_nota_interna
               and m.anexos @> jsonb_build_array(jsonb_build_object('caminho', p_nome))
-              and public.anexo_enviado_por_quem_pode(p_nome, m.autor_id, false))
+              and interno.anexo_enviado_por_quem_pode(p_nome, m.autor_id, false))
 $$;
-revoke all on function public.anexo_chamado_visivel(text) from public, anon;
-grant execute on function public.anexo_chamado_visivel(text) to authenticated;
+revoke all on function interno.anexo_chamado_visivel(text) from public, anon;
+grant execute on function interno.anexo_chamado_visivel(text) to authenticated;
 
 drop policy if exists documentos_ler_chamado on storage.objects;
 create policy documentos_ler_chamado on storage.objects for select to authenticated
@@ -128,14 +145,14 @@ create policy documentos_ler_chamado on storage.objects for select to authentica
          and public.meu_papel() is not null
          and (public.pastas_documento(name))[1] = 'usuarios'
          and public.documento_da_empresa(name)
-         and public.anexo_chamado_visivel(name));
+         and interno.anexo_chamado_visivel(name));
 
 -- ------------------------------------------------------------------------------
 -- 3. Imagem do material: só a de material que a pessoa vê (ou enviada por ela)
 -- ------------------------------------------------------------------------------
 -- SECURITY INVOKER: a RLS de materiais_apoio decide (rascunho só autor/T.I.;
 -- publicado conforme a audiência; outra empresa, nunca).
-create or replace function public.imagem_material_visivel(p_nome text)
+create or replace function interno.imagem_material_visivel(p_nome text)
 returns boolean
 language sql
 stable
@@ -146,8 +163,8 @@ as $$
     select 1 from public.materiais_apoio m
      where jsonb_path_exists(m.conteudo, '$.**.caminho ? (@ == $c)', jsonb_build_object('c', p_nome)))
 $$;
-revoke all on function public.imagem_material_visivel(text) from public, anon;
-grant execute on function public.imagem_material_visivel(text) to authenticated;
+revoke all on function interno.imagem_material_visivel(text) from public, anon;
+grant execute on function interno.imagem_material_visivel(text) to authenticated;
 
 -- Novo padrão: <empresa>/materiais/<login>/<arquivo>. Quem enviou vê a imagem
 -- antes de salvar o material. A T.I. continua lendo tudo por documentos_ler.
@@ -157,19 +174,27 @@ create policy documentos_ler_materiais on storage.objects for select to authenti
          and public.meu_papel() is not null
          and (public.pastas_documento(name))[1] = 'materiais'
          and ((public.pastas_documento(name))[2] = auth.uid()::text
-              or owner = auth.uid()
-              or public.imagem_material_visivel(name)));
+              or owner_id = auth.uid()::text
+              or interno.imagem_material_visivel(name)));
 
--- Envio: na própria pasta (ou solto em materiais/, o caminho do front anterior);
--- nunca na pasta de outro login
+-- Envio: só direto na própria pasta
 drop policy if exists documentos_enviar_materiais on storage.objects;
 create policy documentos_enviar_materiais on storage.objects for insert to authenticated
   with check (bucket_id = 'documentos'
               and public.meu_papel() is not null
               and (public.pastas_documento(name))[1] = 'materiais'
-              and (cardinality(public.pastas_documento(name)) = 1
-                   or (cardinality(public.pastas_documento(name)) = 2
-                       and (public.pastas_documento(name))[2] = auth.uid()::text)));
+              and cardinality(public.pastas_documento(name)) = 2
+              and (public.pastas_documento(name))[2] = auth.uid()::text);
+
+-- Exclusão: só imagem sem uso, da própria pasta ou enviada por quem apaga
+-- (a T.I. continua por documentos_excluir)
+drop policy if exists documentos_excluir_materiais on storage.objects;
+create policy documentos_excluir_materiais on storage.objects for delete to authenticated
+  using (bucket_id = 'documentos'
+         and public.meu_papel() is not null
+         and (public.pastas_documento(name))[1] = 'materiais'
+         and ((public.pastas_documento(name))[2] = auth.uid()::text or owner_id = auth.uid()::text)
+         and not public.imagem_material_em_uso(name));
 
 -- Quem não é da T.I. só põe no material imagem que já pode ler (a própria, ou de
 -- um material que vê): senão bastaria citar o caminho num rascunho para lê-la.

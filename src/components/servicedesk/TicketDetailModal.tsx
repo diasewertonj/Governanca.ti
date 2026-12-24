@@ -322,7 +322,8 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
     if (gravou) {
       setTextos((t) => ({ ...t, [caixa]: '' }));
       setAnexosNovos((a) => ({ ...a, [caixa]: [] }));
-    } else {
+    } else if (gravou === false) {
+      // Sem confirmação (null) os arquivos ficam: a mensagem pode ter sido gravada
       await removerArquivosDb(enviados.flatMap((x) => (x.caminho ? [x.caminho] : []))).catch(() => undefined);
     }
     setEnviando(null);

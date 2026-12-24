@@ -434,7 +434,7 @@ const Conversa: React.FC<{
   isTI: boolean;
   encerrado: boolean;
   meuId?: string;
-  enviar: (ticketId: string, texto: string, interna: boolean) => Promise<boolean>;
+  enviar: (ticketId: string, texto: string, interna: boolean) => Promise<boolean | null>;
 }> = ({ ticket, isTI, encerrado, meuId, enviar }) => {
   const [texto, setTexto] = useState('');
   const [interna, setInterna] = useState(false);

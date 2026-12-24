@@ -1903,6 +1903,13 @@ export async function insertTicketMessageDb(chamadoId: string, msg: TicketMessag
   await checar(supabase.from('chamado_mensagens').insert(linhaMensagem(chamadoId, msg)));
 }
 
+/** A mensagem chegou ao banco? (para quando a gravação deu certo e a resposta se perdeu) */
+export async function mensagemGravadaDb(id: string): Promise<boolean> {
+  if (!supabase) return false;
+  const data = await checar(supabase.from('chamado_mensagens').select('id').eq('id', id).maybeSingle());
+  return Boolean(data);
+}
+
 // ---------------------------------------------------------------------------
 // 6. Termos
 // ---------------------------------------------------------------------------
