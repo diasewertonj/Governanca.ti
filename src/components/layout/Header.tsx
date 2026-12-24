@@ -11,6 +11,7 @@ import { BuscaTopo } from '../escanear/BuscaTopo.tsx';
 import { arvoreEmpresas } from '../../utils/empresas.ts';
 import type { EmpresaDoLogin } from '../../services/empresasDb.ts';
 import { plural } from '../../utils/formatters.ts';
+import { trocouEmOutraAba } from '../../services/empresaDaTela.ts';
 
 interface HeaderProps {
   currentView: string;
@@ -87,7 +88,7 @@ const SeletorEmpresa: React.FC<{ onNavigate?: (view: string) => void; alinhado?:
 
   const escolher = async (id: string) => {
     setAberto(false);
-    if (id === atual?.id) return;
+    if (id === atual?.id && !trocouEmOutraAba()) return;
     setTrocando(id);
     const ok = await trocarEmpresa(id);
     if (!ok) setTrocando(null);

@@ -12,7 +12,8 @@
 // nº 1, os arquivos antigos, que ficavam sem pasta de empresa).
 // A chave service_role só existe aqui no servidor do Supabase.
 //
-// Corpo: { "confirmacao": "Nome da empresa", "apagar_estrutura"?: boolean }
+// Corpo: { "confirmacao": "Nome da empresa", "apagar_estrutura"?: boolean, "empresa_id"?: string }
+// empresa_id é a empresa mostrada na aba: vai no cabeçalho x-nexus-empresa e o banco recusa se divergir.
 // =============================================================================
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2.119.0';
 
@@ -71,15 +72,20 @@ Deno.serve(async (req) => {
   const { data: nivel, error: erroNivel } = await comoUsuario.rpc('meu_nivel');
   if (erroNivel || Number(nivel) !== 5) return responder(403, { erro: 'Apenas o responsável pela conta inicia o uso real' });
 
-  let corpo: { confirmacao?: string; apagar_estrutura?: boolean };
+  let corpo: { confirmacao?: string; apagar_estrutura?: boolean; empresa_id?: string };
   try {
     corpo = await req.json();
   } catch {
     return responder(400, { erro: 'Corpo inválido' });
   }
 
-  // 1) Banco, como quem chamou: se a confirmação ou o papel não baterem, para aqui
-  const { data: resultado, error: erroBanco } = await comoUsuario.rpc('iniciar_uso_real', {
+  if (corpo.empresa_id !== undefined && !/^emp-\d{4,}$/.test(String(corpo.empresa_id))) return responder(400, { erro: 'Empresa inválida' });
+
+  // 1) Banco, como quem chamou: se a confirmação, o papel ou a empresa da aba não baterem, para aqui
+  const daAba = corpo.empresa_id
+    ? createClient(url, anon, { global: { headers: { Authorization: autorizacao, 'x-nexus-empresa': String(corpo.empresa_id) } } })
+    : comoUsuario;
+  const { data: resultado, error: erroBanco } = await daAba.rpc('iniciar_uso_real', {
     p_confirmacao: corpo.confirmacao || '',
     p_apagar_estrutura: !!corpo.apagar_estrutura,
   });
