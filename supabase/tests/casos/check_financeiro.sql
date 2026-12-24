@@ -157,9 +157,11 @@ insert into public.contratos (id, fornecedor_id, tipo, descricao, inicio, valor,
   values ('ct-ckf-an', 'for-ckf1', 'outro', 'Contrato anual', '2026-03-10', 1200, 'anual');
 select harness.rodar('check_financeiro', 'F36b resumo informa a cobranca anual e o mes dela', 'ok', :'compras', 'authenticated',
   $q$do $x$ begin
-    perform harness.espera($s$select 1 from public.recorrente_resumo() where id = 'ct-ckf-an' and anual and mes_cobranca = 3 and mensal = 100 and inicio_cobranca is null$s$, 1);
-    perform harness.espera($s$select 1 from public.recorrente_resumo() where id = 'ct-ckf1' and not anual and mes_cobranca is null$s$, 1);
+    perform harness.espera($s$select 1 from public.recorrente_cobranca() where id = 'ct-ckf-an' and anual and mes_cobranca = 3 and inicio_cobranca is null$s$, 1);
+    perform harness.espera($s$select 1 from public.recorrente_cobranca() where id = 'ct-ckf1' and not anual and mes_cobranca is null$s$, 1);
   end $x$$q$);
+select harness.rodar('check_financeiro', 'F36c colaborador nao chama recorrente_cobranca', 'bloqueado', :'colab', 'authenticated',
+  $q$select * from public.recorrente_cobranca()$q$);
 delete from public.contratos where id = 'ct-ckf-an';
 -- Licença "própria" coberta por contrato vigente de outro tipo: recorrente uma vez só (no contrato)
 update public.licencas_software set forma_cobranca = 'propria' where id = 'lic-1';

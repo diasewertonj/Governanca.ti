@@ -6846,19 +6846,26 @@ export type Database = {
         Args: { p_dados?: Json; p_pedido: string }
         Returns: number
       }
-      recorrente_resumo: {
+      recorrente_cobranca: {
         Args: Record<PropertyKey, never>
         Returns: {
           anual: boolean
+          id: string
+          inicio_cobranca: string
+          mes_cobranca: number
+          origem: string
+        }[]
+      }
+      recorrente_resumo: {
+        Args: Record<PropertyKey, never>
+        Returns: {
           categoria_despesa: string
           centro_custo: string
           departamento_id: string
           fim: string
           fornecedor_id: string
           id: string
-          inicio_cobranca: string
           mensal: number
-          mes_cobranca: number
           nome: string
           origem: string
           reajuste_mes: number
