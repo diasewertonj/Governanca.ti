@@ -314,7 +314,7 @@ interface AppContextType {
     texto: string,
     ehNotaInterna: boolean,
     anexos?: TicketAttachment[]
-  ) => void;
+  ) => Promise<boolean>;
   salvarAlteracoesChamado: (ticketId: string, mudancas: AlteracoesChamado) => void;
   // Fase 10: atendimento documentado (devolvem o erro em texto ou null)
   resolverChamado: (ticketId: string, dados: DadosResolucao) => Promise<string | null>;
@@ -2274,8 +2274,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
     texto: string,
     ehNotaInterna: boolean,
     anexos?: TicketAttachment[]
-  ) => {
-    if (!currentUser) return;
+  ): Promise<boolean> => {
+    if (!currentUser) return Promise.resolve(false);
     const now = new Date().toISOString();
     const newMessage = {
       id: novoId('msg'),
@@ -2309,13 +2309,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
           : tkt
       )
     );
+    // Reteste 23/12 (H): o histórico relia antes de o banco gravar a volta de "aguardando
+    // solicitante"; depois de gravada a mensagem, toca a data para o histórico reler
+    const gravacao = insertTicketMessageDb(ticketId, newMessage).then((r) => {
+      setTickets((prev) => prev.map((tkt) => (tkt.id === ticketId ? { ...tkt, dataAtualizacao: new Date().toISOString() } : tkt)));
+      return r;
+    });
     persistir(
-      // Reteste 23/12 (H): o histórico relia antes de o banco gravar a volta de "aguardando
-      // solicitante"; depois de gravada a mensagem, toca a data para o histórico reler
-      insertTicketMessageDb(ticketId, newMessage).then((r) => {
-        setTickets((prev) => prev.map((tkt) => (tkt.id === ticketId ? { ...tkt, dataAtualizacao: new Date().toISOString() } : tkt)));
-        return r;
-      }),
+      gravacao,
       () =>
         setTickets((prev) =>
           prev.map((tkt) =>
@@ -2323,6 +2324,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
           )
         ),
       'Não foi possível enviar a mensagem'
+    );
+    // Quem chama só limpa o campo se gravou
+    return gravacao.then(
+      () => true,
+      () => false
     );
   };
 
