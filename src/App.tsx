@@ -7,6 +7,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { DialogoHost } from './components/ui/dialogo.tsx';
 import { LogoNexus } from './landing/Landing.tsx';
 import { NavegacaoProvider } from './components/ui/navegacao.tsx';
+import { AvisoTrocaEmpresa } from './components/layout/AvisoTrocaEmpresa.tsx';
 import { AppProvider, useApp } from './context/AppContext.tsx';
 import { RecursosProvider } from './context/RecursosContext.tsx';
 import { ComprasProvider, useCompras } from './context/ComprasContext.tsx';
@@ -466,6 +467,8 @@ export default function App() {
     setEmpresaVersao((v) => v + 1);
   }, []);
   return (
+    <>
+    <AvisoTrocaEmpresa />
     <AppProvider key={empresaVersao} aoTrocarEmpresa={aoTrocarEmpresa}>
       <RecursosProvider>
         <ComprasProvider>
@@ -477,5 +480,6 @@ export default function App() {
         </ComprasProvider>
       </RecursosProvider>
     </AppProvider>
+    </>
   );
 }

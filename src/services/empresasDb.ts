@@ -4,6 +4,7 @@
  * conferem vínculo e permissão; o app só mostra e chama.
  */
 import { supabase } from './supabase.ts';
+import { fixarEmpresaDaTela } from './empresaDaTela.ts';
 import { DbError } from './supabaseDb.ts';
 import type { UserRole } from '../types/index.ts';
 import { agruparEquipe, type AcessosDaPessoaNaConta, type LinhaEquipe } from '../utils/equipe.ts';
@@ -81,7 +82,10 @@ export async function minhasEmpresas(): Promise<EmpresaDoLogin[]> {
     if (!funcaoAusente(error)) console.warn('Empresas do login não lidas:', error.message);
     return [];
   }
-  return ((data as { id: string; nome: string; papel: UserRole; atual: boolean }[]) || []).map((e) => ({ ...e, principal: principais.has(e.id) }));
+  const lista = (data as { id: string; nome: string; papel: UserRole; atual: boolean }[]) || [];
+  // A5-02: a primeira leitura diz qual empresa esta aba mostra; releituras conferem
+  fixarEmpresaDaTela(lista.find((e) => e.atual)?.id);
+  return lista.map((e) => ({ ...e, principal: principais.has(e.id) }));
 }
 
 /** Administrador da conta (vê Administração › Empresas e concede acesso a outras empresas) */

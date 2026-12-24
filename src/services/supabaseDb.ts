@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from './supabase.ts';
+import { empresaDaTela } from './empresaDaTela.ts';
 import { diaLocal, isoLocal } from '../utils/formatters.ts';
 import { lerTudo } from './lerTudo.ts';
 import type { Json, Tables, TablesInsert } from '../types/database.types.ts';
@@ -2097,7 +2098,7 @@ export async function saveSettingsDb(st: CompanySettings) {
         ...((st.baseConfiguracaoInicial !== undefined
           ? { configuracao_inicial_base: st.baseConfiguracaoInicial ? json(st.baseConfiguracaoInicial) : null }
           : {}) as Record<string, unknown>),
-        // Fase 13.1: uma linha por empresa (empresa_id vem do banco)
+        // Fase 13.1: uma linha por empresa (empresa_id da tela, posto em empresaDaTela.ts)
       } as TablesInsert<'configuracoes_empresa'>, { onConflict: 'empresa_id' })
       .select('id')
   );
@@ -2150,6 +2151,8 @@ export function esquecerEmpresaAtual() {
 }
 async function pastaDaEmpresa(): Promise<string> {
   if (!supabase) return '';
+  const daTela = empresaDaTela();
+  if (daTela) return daTela;
   if (!pastaEmpresa) {
     const cliente = supabase;
     pastaEmpresa = (async () => {

@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from '../types/database.types.ts';
+import { criarFetchDaTela, soltarEmpresaDaTela } from './empresaDaTela.ts';
 
 // Variáveis de ambiente configuráveis na Vercel ou localmente
 const rawUrl = (import.meta.env.VITE_SUPABASE_URL || '').trim().replace(/^["']|["']$/g, '');
@@ -46,8 +47,18 @@ export const supabase = isSupabaseConfigured
         autoRefreshToken: true,
         detectSessionInUrl: true,
       },
+      // A5-02: toda gravação confere (e leva) a empresa que esta aba mostra
+      global: { fetch: criarFetchDaTela(supabaseUrl) },
     })
   : null;
+
+// Saiu da conta ou entrou outro login: a empresa da tela deixa de valer
+let loginDaTela: string | null = null;
+supabase?.auth.onAuthStateChange((_evento, sessao) => {
+  const id = sessao?.user.id ?? null;
+  if (loginDaTela && loginDaTela !== id) soltarEmpresaDaTela();
+  loginDaTela = id;
+});
 
 /**
  * Interface padronizada de usuário autenticado via Supabase

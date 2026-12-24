@@ -5,6 +5,7 @@
 // =============================================================================
 import { supabase, isSupabaseConfigured } from './supabase';
 import { caminhosDeImagem, extrairVinculos, textoDoConteudo, type AudienciaMaterial, type NoDoc, type TipoVinculo } from '../utils/materiaisConteudo.ts';
+import { empresaDaTela } from './empresaDaTela.ts';
 
 export interface MaterialResumo {
   id: string;
@@ -138,6 +139,8 @@ export async function podeEditar(id: string): Promise<boolean> {
 }
 
 async function empresaDoLogin(): Promise<string> {
+  const daTela = empresaDaTela();
+  if (daTela) return daTela;
   const db = cliente();
   return String(semErro(await (db.rpc('empresa_atual', {}) as unknown as Promise<Resposta<string>>)));
 }

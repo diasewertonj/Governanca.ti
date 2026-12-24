@@ -145,6 +145,7 @@ import {
   estornarBaixaDb,
   esquecerEmpresaAtual,
 } from '../services/supabaseDb.ts';
+import { trocouNestaAba } from '../services/empresaDaTela.ts';
 import { minhasEmpresas, souAdminConta, trocarEmpresaDb, type EmpresaDoLogin } from '../services/empresasDb.ts';
 import { avisoDaConta, minhaConta, souPlataforma as souPlataformaDb, type MinhaConta } from '../services/plataformaDb.ts';
 import { CATALOGO_PADRAO } from '../utils/processos.ts';
@@ -1118,6 +1119,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
     if (!(await podeDescartarPendencias())) return false;
     try {
       await trocarEmpresaDb(empresaId);
+      trocouNestaAba(empresaId);
     } catch (err) {
       setDbErro(`Não foi possível trocar de empresa: ${mensagemDeErro(err)}`);
       return false;
@@ -1143,7 +1145,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
     op.catch((err) => {
       console.error(contexto, err);
       desfazer();
-      setDbErro(`${contexto}: ${mensagemDeErro(err)}. A alteração foi desfeita.`);
+      setDbErro(`${contexto}: ${mensagemDeErro(err).replace(/\.$/, '')}. A alteração foi desfeita.`);
     });
   };
 
