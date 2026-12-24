@@ -14,11 +14,14 @@
 // - o papel de acesso continua sendo o do cadastro (protegido pelo trigger de
 //   guarda: só ti_admin define papéis de gestão);
 // - registra o evento na trilha de auditoria do processo;
-// - Fase 13.1: cria o vínculo (login × empresa do cadastro × papel).
+// - Fase 13.1: cria o vínculo (login × empresa do cadastro × papel);
+// - é aqui (e em cadastrar-conta) que o login é ligado à ficha: o banco não liga pelo e-mail;
+// - "criar" nunca troca a senha de quem já tem acesso (responde codigo "ja_tem_acesso").
 //
 // Corpo: { "colaborador_id": "emp-...", "acao": "criar" | "redefinir", "chamado_id"?: "tkt-..." }
 // =============================================================================
 import { createClient } from 'npm:@supabase/supabase-js@2.119.0';
+import { JA_TEM_ACESSO, criarLoginDaFicha } from '../_shared/login.ts';
 
 const ORIGENS = (Deno.env.get('ORIGENS_PERMITIDAS') ||
   'https://governanca-ti-psi.vercel.app,http://localhost:3000,http://localhost:3010')
@@ -94,6 +97,10 @@ Deno.serve(async (req) => {
   if (erroColab || !colab) return responder(404, { erro: 'Colaborador não encontrado' });
   if (colab.status === 'desligado') return responder(409, { erro: 'Colaborador desligado não recebe acesso' });
 
+  if (acao === 'criar' && colab.auth_user_id) {
+    return responder(409, { codigo: 'ja_tem_acesso', erro: JA_TEM_ACESSO });
+  }
+
   // 08/12: hierarquia e senha protegida (dono, quem entra em mais de uma empresa, perfil igual ou acima).
   // A regra mora no banco; sem ela (SQL não aplicado), não libera nada.
   const { data: motivo, error: erroMotivo } = await comoUsuario.rpc('motivo_sem_senha', {
@@ -108,37 +115,26 @@ Deno.serve(async (req) => {
   const metadados = { full_name: colab.nome, precisa_trocar_senha: true };
   let loginId: string | null = colab.auth_user_id ?? null;
 
+  let email: string = colab.email;
+
   if (acao === 'criar') {
-    if (colab.auth_user_id) {
-      return responder(409, { erro: 'Este colaborador já tem acesso. Use "Gerar nova senha provisória".' });
-    }
     // Fase 13.4: o plano da conta limita os usuários com login (mensagem clara antes de criar)
     const { error: erroLimite } = await comoUsuario.rpc('conferir_limite', { p_recurso: 'usuarios' });
     if (erroLimite && !/PGRST202|42883|Could not find the function/i.test(`${erroLimite.code} ${erroLimite.message}`)) {
       return responder(409, { erro: erroLimite.message });
     }
-    const { data: criado, error } = await admin.auth.admin.createUser({
-      email: colab.email,
-      password: senha,
-      email_confirm: true,
-      user_metadata: metadados,
-    });
-    if (error) {
-      const jaExiste = /already|registered|exists/i.test(error.message);
-      return responder(jaExiste ? 409 : 500, {
-        erro: jaExiste
-          ? 'Já existe um login com este e-mail. Use "Gerar nova senha provisória".'
-          : `Não foi possível criar o acesso: ${error.message}`,
-      });
-    }
-    loginId = criado.user?.id ?? null;
+    const criado = await criarLoginDaFicha(admin, colab.id, { email: colab.email, password: senha, user_metadata: metadados });
+    if (!criado.ok) return responder(criado.status, { codigo: criado.codigo, erro: criado.erro });
+    loginId = criado.uid;
   } else {
     if (!colab.auth_user_id) return responder(409, { erro: 'Este colaborador ainda não tem acesso. Use "Criar acesso".' });
-    const { error } = await admin.auth.admin.updateUserById(colab.auth_user_id, {
+    const { data: atualizado, error } = await admin.auth.admin.updateUserById(colab.auth_user_id, {
       password: senha,
       user_metadata: metadados,
     });
     if (error) return responder(500, { erro: `Não foi possível gerar nova senha: ${error.message}` });
+    // O login pode ter um e-mail diferente do da ficha: a tela mostra o que vale para entrar
+    email = atualizado.user?.email || email;
   }
 
   // Fase 13.1: vínculo do login com a empresa do cadastro (o banco também o cria ao ligar o
@@ -158,10 +154,10 @@ Deno.serve(async (req) => {
       empresa_id: colab.empresa_id,
       chamado_id: corpo.chamado_id,
       acao: acao === 'criar' ? 'acesso_nexus_criado' : 'acesso_nexus_senha_redefinida',
-      detalhe: { colaborador_id: colab.id, email: colab.email },
+      detalhe: { colaborador_id: colab.id, email },
       por: quemChamou ?? null,
     });
   }
 
-  return responder(200, { email: colab.email, senha, acao });
+  return responder(200, { email, senha, acao });
 });

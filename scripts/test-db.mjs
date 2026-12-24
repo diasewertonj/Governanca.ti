@@ -75,6 +75,7 @@ try {
   for (const m of migrations) psql(ler(`supabase/migrations/${m}`), `${m} (2ª execução)`);
   console.log(`> ${migrations.length} migrations aplicadas e reaplicadas sem erro`);
 
+  psql(ler('supabase/tests/apoio/04_ligacao_como_ti.sql'), 'ligação de login nos cenários antigos');
   for (const c of casos) psql(ler(`supabase/tests/casos/${c}`), c);
 
   const resumo = psql(
