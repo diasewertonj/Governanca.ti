@@ -146,7 +146,7 @@ import {
   estornarBaixaDb,
   esquecerEmpresaAtual,
 } from '../services/supabaseDb.ts';
-import { trocouNestaAba } from '../services/empresaDaTela.ts';
+import { trocouEmOutraAba, trocouNestaAba } from '../services/empresaDaTela.ts';
 import { minhasEmpresas, souAdminConta, trocarEmpresaDb, type EmpresaDoLogin } from '../services/empresasDb.ts';
 import { avisoDaConta, minhaConta, souPlataforma as souPlataformaDb, type MinhaConta } from '../services/plataformaDb.ts';
 import { CATALOGO_PADRAO } from '../utils/processos.ts';
@@ -1116,7 +1116,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
   const podeDescartarPendencias = () => confirmarDescarte(itensPendentes);
 
   const trocarEmpresa = async (empresaId: string) => {
-    if (empresas.find((e) => e.atual)?.id === empresaId) return true;
+    // A aba que ficou para trás pode retomar a empresa que ela mostra
+    if (!trocouEmOutraAba() && empresas.find((e) => e.atual)?.id === empresaId) return true;
     if (!(await podeDescartarPendencias())) return false;
     try {
       await trocarEmpresaDb(empresaId);

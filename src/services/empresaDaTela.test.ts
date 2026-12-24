@@ -10,6 +10,7 @@ import {
   fixarEmpresaDaTela,
   soltarEmpresaDaTela,
   trocouEmOutraAba,
+  trocouNestaAba,
 } from './empresaDaTela.ts';
 
 const URL_BANCO = 'https://x.supabase.co';
@@ -70,6 +71,45 @@ describe('empresa da tela', () => {
     vi.fn(async (url: RequestInfo | URL, _init?: RequestInit) =>
       String(url).endsWith('/rpc/empresa_atual') ? new Response(JSON.stringify(atual())) : new Response('{}', { status })
     );
+
+  it('a troca feita nesta aba vira a da tela e é avisada às outras', () => {
+    const enviadas: string[] = [];
+    vi.stubGlobal('window', {});
+    vi.stubGlobal(
+      'BroadcastChannel',
+      class {
+        onmessage: ((e: MessageEvent) => void) | null = null;
+        postMessage(m: string) {
+          enviadas.push(m);
+        }
+      }
+    );
+    fixarEmpresaDaTela('emp-a');
+    conferirEmpresa('emp-b');
+    trocouNestaAba('emp-b');
+    expect(empresaDaTela()).toBe('emp-b');
+    expect(trocouEmOutraAba()).toBe(false);
+    expect(enviadas).toEqual(['emp-b']);
+    vi.unstubAllGlobals();
+  });
+
+  it('upload: o FormData vai intacto e sem o cabeçalho da aba', async () => {
+    fixarEmpresaDaTela('emp-a');
+    const base = banco(() => 'emp-a');
+    const corpo = new FormData();
+    await criarFetchDaTela(URL_BANCO, base)(`${URL_BANCO}/storage/v1/object/documentos/emp-a/x.pdf`, { method: 'POST', body: corpo, headers: { apikey: 'k' } });
+    expect(base.mock.calls[1][1]!.body).toBe(corpo);
+    expect(new Headers(base.mock.calls[1][1]!.headers).get('x-nexus-empresa')).toBeNull();
+  });
+
+  it('criar-acesso-nexus segue com o corpo inalterado; corpo que não é JSON também', async () => {
+    fixarEmpresaDaTela('emp-a');
+    const base = banco(() => 'emp-a');
+    await criarFetchDaTela(URL_BANCO, base)(`${URL_BANCO}/functions/v1/criar-acesso-nexus`, { method: 'POST', body: '{"colaborador_id":"1"}' });
+    expect(base.mock.calls[1][1]!.body).toBe('{"colaborador_id":"1"}');
+    expect(comEmpresaDaTela(rest('ativos'), 'POST', 'a;b', 'emp-a').corpo).toBe('a;b');
+    expect(comEmpresaDaTela(`${URL_BANCO}/functions/v1/iniciar-uso-real`, 'POST', 'x', 'emp-a').corpo).toBe('x');
+  });
 
   it('recusa sem enviar quando o banco está em outra empresa, com a mensagem clara', async () => {
     fixarEmpresaDaTela('emp-a');

@@ -79,6 +79,8 @@ Deno.serve(async (req) => {
     return responder(400, { erro: 'Corpo inválido' });
   }
 
+  if (corpo.empresa_id !== undefined && !/^emp-\d{4,}$/.test(String(corpo.empresa_id))) return responder(400, { erro: 'Empresa inválida' });
+
   // 1) Banco, como quem chamou: se a confirmação, o papel ou a empresa da aba não baterem, para aqui
   const daAba = corpo.empresa_id
     ? createClient(url, anon, { global: { headers: { Authorization: autorizacao, 'x-nexus-empresa': String(corpo.empresa_id) } } })

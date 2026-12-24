@@ -11,7 +11,7 @@
  *   confere na gravação (sem intervalo entre a conferência e a escrita).
  */
 
-export const MENSAGEM_TROCOU_EMPRESA = 'Você trocou de empresa em outra aba. Recarregue esta página para continuar.';
+export const MENSAGEM_TROCOU_EMPRESA = 'A empresa ativa deste login mudou (em outra aba ou por um administrador). Recarregue esta página para continuar.';
 export const CODIGO_TROCOU_EMPRESA = 'NXEMP';
 const CANAL = 'nexus-empresa';
 export const CABECALHO_EMPRESA = 'x-nexus-empresa';
@@ -93,7 +93,7 @@ const TABELAS_POR_EMPRESA = new Set([
 
 /** Funções só de leitura, ou que não dependem da empresa atual (troca e painel da plataforma) */
 const RPC_LIVRE =
-  /^(plataforma_.*|trocar_empresa|empresa_atual|minhas_empresas|minha_.*|meu_.*|sou_.*|pode_.*|listar_.*|previa_.*|.*_visiveis|.*_resumo|.*_ler|acessos_da_pessoa|equipe_da_conta|exportar_dados_conta|pedidos_solicitados|pessoas_para_aprovacao|unidades_para_locais|ativos_contabeis|custos_area_gestor|fornecedor_publico|empresas_principais|usuarios_da_empresa|monitor_painel|monitor_painel_conta|monitor_ampliado|monitor_ficha)$/;
+  /^(plataforma_.*|trocar_empresa|empresa_atual|minha_.*|meu_.*|minhas_.*|meus_.*|sou_.*|pode_.*|listar_.*|previa_.*|.*_visiveis|.*_resumo|.*_ler|acessos_da_pessoa|equipe_da_conta|exportar_dados_conta|pedidos_solicitados|pessoas_para_aprovacao|unidades_para_locais|ativos_contabeis|custos_area_gestor|fornecedor_publico|empresas_principais|usuarios_da_empresa|monitor_painel|monitor_painel_conta|monitor_ampliado|monitor_ficha)$/;
 
 const FUNCOES_QUE_GRAVAM = new Set(['criar-acesso-nexus', 'iniciar-uso-real']);
 
@@ -129,11 +129,17 @@ export function comEmpresaDaTela(url: string, metodo: string, corpo: unknown, em
   const igual = { url, corpo };
   if (!empresa || metodo.toUpperCase() !== 'POST' || typeof corpo !== 'string') return igual;
   const u = new URL(url);
-  // A edge function repassa esta empresa no cabeçalho ao chamar o banco
-  if (u.pathname.endsWith('/functions/v1/iniciar-uso-real')) return { url, corpo: JSON.stringify({ ...JSON.parse(corpo), empresa_id: empresa }) };
+  // A edge function repassa a empresa no cabeçalho ao chamar o banco
+  const usoReal = u.pathname.endsWith('/functions/v1/iniciar-uso-real');
   const tabela = u.pathname.match(/\/rest\/v1\/([^/]+)$/)?.[1];
-  if (!tabela || !TABELAS_POR_EMPRESA.has(tabela)) return igual;
-  const dados = JSON.parse(corpo) as Record<string, unknown> | Record<string, unknown>[];
+  if (!usoReal && (!tabela || !TABELAS_POR_EMPRESA.has(tabela))) return igual;
+  let dados: Record<string, unknown> | Record<string, unknown>[];
+  try {
+    dados = JSON.parse(corpo);
+  } catch {
+    return igual; // corpo que não é JSON segue como veio
+  }
+  if (usoReal) return { url, corpo: JSON.stringify({ ...dados, empresa_id: empresa }) };
   const por = (l: Record<string, unknown>) => ({ ...l, empresa_id: empresa });
   const colunas = u.searchParams.get('columns');
   if (colunas && !colunas.split(',').includes('"empresa_id"')) u.searchParams.set('columns', `${colunas},"empresa_id"`);
