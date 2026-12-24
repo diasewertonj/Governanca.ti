@@ -8,6 +8,8 @@ import {
   orcamentoDeGestao,
   recorrenteRestante,
   recorrentesParaProjecao,
+  recorrentesDoResumo,
+  anuaisSemFatura,
   type ComponenteFechamento,
 } from './gestaoFinanceira.ts';
 import { projecaoAnoSeguinte } from './custosTi.ts';
@@ -55,10 +57,38 @@ function cenario(d: {
 describe('A3-01 · cobrança anual', () => {
   const lancada: Fatura = { id: 'f1', status: 'a_pagar', competencia: '2026-01-01', valor: 12000, licencaId: 'lic' };
 
-  it.each(['2027-01-15', '2027-05-10'])('12.000 lançada em janeiro (renovação %s) fecha em 12.000, não 23.000', (dataRenovacao) => {
-    const r = cenario({ agora: new Date(2026, 0, 15), licenca: { valorMensal: 12000, tipoCobranca: 'anual', dataRenovacao }, faturas: [lancada] });
+  it('12.000 lançada no mês da renovação (janeiro) fecha em 12.000, não 23.000', () => {
+    const r = cenario({ agora: new Date(2026, 0, 15), licenca: { valorMensal: 12000, tipoCobranca: 'anual', dataRenovacao: '2027-01-15' }, faturas: [lancada] });
     expect(r.fechamento).toBe(12000);
     expect(r.porLinha).toBe(12000);
+  });
+
+  it('fatura em janeiro e renovação em maio: o banco ainda cobra maio (24.000)', () => {
+    const r = cenario({ agora: new Date(2026, 0, 15), licenca: { valorMensal: 12000, tipoCobranca: 'anual', dataRenovacao: '2027-05-10' }, faturas: [lancada] });
+    expect(r.fechamento).toBe(24000);
+  });
+
+  it.each([
+    ['2027-12-10', '2026-01-01', '2026-12'],
+    ['2027-05-10', '2025-07-01', '2026-05'],
+  ])('renovação %s com fatura em %s continua prevista em %s', (dataRenovacao, competencia, mes) => {
+    const r = cenario({ agora: new Date(2026, 0, 15), licenca: { valorMensal: 12000, tipoCobranca: 'anual', dataRenovacao }, faturas: [{ ...lancada, competencia }] });
+    expect(r.restante.map((x) => [x.mes, x.valor])).toEqual([[mes, 12000]]);
+  });
+
+  it('anual sem data de renovação: a fatura do ano cobre', () => {
+    const r = cenario({ agora: new Date(2026, 2, 15), licenca: { valorMensal: 12000, tipoCobranca: 'anual', dataRenovacao: '' }, faturas: [{ ...lancada, competencia: '2026-02-01' }] });
+    expect(r.restante).toEqual([]);
+  });
+
+  it('automática cancelada de propósito não volta na projeção', () => {
+    const r = cenario({
+      agora: new Date(2026, 0, 15),
+      licenca: { valorMensal: 12000, tipoCobranca: 'anual', dataRenovacao: '2026-05-10' },
+      faturas: [{ ...lancada, competencia: '2026-05-01', status: 'cancelada', origemGeracao: 'automatica' }],
+    });
+    expect(r.restante).toEqual([]);
+    expect(r.fechamento).toBe(0);
   });
 
   it('contrato anual lançado em janeiro também fecha em 12.000', () => {
@@ -127,5 +157,55 @@ describe('A3-02 · licença nova comprada por pedido', () => {
       faturasDeLinha: new Set(),
     });
     expect(r).toEqual([{ mes: '2026-03', valor: 100 }]);
+  });
+});
+
+describe('assentos somados a licença existente', () => {
+  const lic = { id: 'lic', valorMensal: 150, tipoCobranca: 'mensal' as const, dataRenovacao: '2027-01-10', valorAnterior: 125, valorNovoDesde: '2026-03-01' };
+  const linhas = [{ origem: 'licenca' as const, id: 'lic', nome: 'Software', categoria: 'software' as const, mensal: 150 }];
+  const meses = (moeda?: string) =>
+    recorrenteRestante({ recorrentes: recorrentesParaProjecao(linhas, { licencas: [{ ...lic, moeda }], contratos: [] }), faturas: [], reajustePadraoPct: 0 }, 2026, new Date(2026, 0, 15)).map((x) => x.valor);
+
+  it('antes de valorNovoDesde vale o valor anterior (só em reais, como no banco)', () => {
+    expect(meses().slice(0, 4)).toEqual([125, 125, 150, 150]);
+    expect(meses('USD')[0]).toBe(150);
+  });
+});
+
+describe('Compras: resumo do banco → recorrentes', () => {
+  const linhas = [{ origem: 'licenca' as const, id: 'lic', nome: 'Software', categoria: 'software' as const, mensal: 1000 }];
+  const previsto = (x: object, ano = 2026) =>
+    recorrenteRestante(
+      { recorrentes: recorrentesDoResumo(linhas, [{ origem: 'licenca', id: 'lic', renova: true, ...x }]), faturas: [], reajustePadraoPct: 0 },
+      ano,
+      new Date(2026, 0, 15)
+    ).map((r) => [r.mes, r.valor]);
+
+  it('anual comprada por pedido: nada no ano da compra, 12.000 na renovação', () => {
+    const resumo = { anual: true, mesCobranca: 4, inicio: '2027-04' };
+    expect(previsto(resumo)).toEqual([]);
+    expect(previsto(resumo, 2027)).toEqual([['2027-04', 12000]]);
+  });
+
+  it('leva o valor anterior dos assentos somados; sem o SQL novo, segue mensal', () => {
+    expect(previsto({ valorAnterior: 800, valorNovoDesde: '2026-02' }).slice(0, 2)).toEqual([['2026-01', 800], ['2026-02', 1000]]);
+    expect(previsto({})).toHaveLength(12);
+  });
+});
+
+describe('avisos de anual sem fatura', () => {
+  const base = { origem: 'licenca' as const, id: 'lic', nome: 'Software', categoria: 'software' as const, mensal: 1000, renova: true, anual: true };
+  const agora = new Date(2026, 5, 15);
+  const fatura = { status: 'a_pagar', competencia: '2026-03-01', licencaId: 'lic' };
+
+  it('renovação passada sem fatura avisa; com fatura, futura ou paga no pedido, não', () => {
+    expect(anuaisSemFatura({ recorrentes: [{ ...base, mesCobranca: 3 }], faturas: [] }, agora)).toEqual([{ origem: 'licenca', id: 'lic', nome: 'Software', mes: '2026-03' }]);
+    expect(anuaisSemFatura({ recorrentes: [{ ...base, mesCobranca: 3 }], faturas: [fatura] }, agora)).toEqual([]);
+    expect(anuaisSemFatura({ recorrentes: [{ ...base, mesCobranca: 9 }], faturas: [] }, agora)).toEqual([]);
+    expect(anuaisSemFatura({ recorrentes: [{ ...base, mesCobranca: 3, inicio: '2027-03' }], faturas: [] }, agora)).toEqual([]);
+  });
+
+  it('sem data de renovação avisa sempre', () => {
+    expect(anuaisSemFatura({ recorrentes: [base], faturas: [fatura] }, agora)).toEqual([{ origem: 'licenca', id: 'lic', nome: 'Software' }]);
   });
 });

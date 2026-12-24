@@ -162,6 +162,31 @@ select harness.rodar('check_financeiro', 'F36b resumo informa a cobranca anual e
   end $x$$q$);
 select harness.rodar('check_financeiro', 'F36c colaborador nao chama recorrente_cobranca', 'bloqueado', :'colab', 'authenticated',
   $q$select * from public.recorrente_cobranca()$q$);
+-- Licença anual criada por pedido: o mês e a 1ª cobrança do resumo são os que o banco fatura
+insert into public.pedidos_compra (id, titulo, categoria, area, solicitante_id) values ('ckf-ped', 'Anual CKF', 'software', 'TI', 'emp-sup');
+select set_config('app.operacao_pedido', 'sim', false);
+update public.pedidos_compra set status = 'comprado', fornecedor_id = 'for-ckf1', data_compra = '2026-12-01', vencimento = '2026-12-10' where id = 'ckf-ped';
+select set_config('app.operacao_pedido', '', false);
+insert into public.licencas_software (id, nome, fornecedor, data_renovacao, assentos_totais, valor_mensal, forma_cobranca, tipo_cobranca, dia_vencimento, pedido_id, valor_anterior, valor_novo_desde)
+  values ('ckf-lic-an', 'Anual do pedido', 'CKF', '2027-12-10', 1, 1200, 'propria', 'anual', 10, 'ckf-ped', 900, '2027-01-01');
+select harness.rodar('check_financeiro', 'F36d licenca anual de pedido: mes, 1a cobranca igual a 1a fatura gerada e valor anterior', 'ok', :'compras', 'authenticated',
+  $q$do $x$ begin
+    perform harness.espera($s$select 1 from public.recorrente_cobranca() where origem = 'licenca' and id = 'ckf-lic-an' and anual and mes_cobranca = 12
+                               and inicio_cobranca = '2027-12-01' and valor_anterior = 900 and valor_novo_desde = '2027-01-01'$s$, 1);
+    perform public.gerar_faturas_previstas('2026-12-05');
+    perform harness.espera($s$select 1 from public.faturas where licenca_id = 'ckf-lic-an'$s$, 0);
+    perform public.gerar_faturas_previstas('2027-11-20');
+    perform harness.espera($s$select 1 from public.faturas f join public.recorrente_cobranca() r on r.id = f.licenca_id and r.inicio_cobranca = f.competencia
+                               where f.licenca_id = 'ckf-lic-an'$s$, 1);
+    perform harness.espera($s$select 1 from public.faturas where licenca_id = 'ckf-lic-an'$s$, 1);
+  end $x$$q$);
+delete from public.faturas where licenca_id = 'ckf-lic-an';
+delete from public.licenca_eventos where licenca_id = 'ckf-lic-an';
+delete from public.licencas_software where id = 'ckf-lic-an';
+select set_config('app.operacao_pedido', 'sim', false);
+delete from public.pedido_eventos where pedido_id = 'ckf-ped';
+delete from public.pedidos_compra where id = 'ckf-ped';
+select set_config('app.operacao_pedido', '', false);
 delete from public.contratos where id = 'ct-ckf-an';
 -- Licença "própria" coberta por contrato vigente de outro tipo: recorrente uma vez só (no contrato)
 update public.licencas_software set forma_cobranca = 'propria' where id = 'lic-1';

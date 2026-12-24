@@ -251,3 +251,21 @@ select harness.rodar('multiempresa', 'ME51 colaborador da 2 lê imagem de materi
     perform harness.espera($s$select 1 from storage.objects where name = 'emp-0002/materiais/img-1.png'$s$, 1);
     perform harness.espera($s$select 1 from storage.objects where name like 'emp-0001/materiais/%'$s$, 0);
   end $x$$q$);
+
+-- Custos: Compras da empresa 2 não recebe o resumo de cobrança da empresa 1 (20270144)
+select harness.rodar('multiempresa', 'ME-CUSTOS Compras de outra empresa não vê licenças nem contratos da 1', 'ok', null, null,
+  $q$do $x$ declare v_ids text[]; begin
+    v_ids := array(select id from public.licencas_software where empresa_id = 'emp-0001'
+                   union all select id from public.contratos where empresa_id = 'emp-0001');
+    if cardinality(v_ids) = 0 then raise exception 'sem dados da empresa 1 para comparar'; end if;
+    perform set_config('app.empresa', 'emp-0002', true);
+    update public.colaboradores set role = 'compras' where id = 'e2-admin';
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000021","email":"admin@y.test","role":"authenticated"}', true);
+    set local role authenticated;
+    if public.meu_papel() is distinct from 'compras' or public.empresa_atual() is distinct from 'emp-0002' then
+      raise exception 'o teste devia rodar como Compras da empresa 2'; end if;
+    if exists (select 1 from public.recorrente_cobranca() where id = any (v_ids))
+       or exists (select 1 from public.recorrente_resumo() where id = any (v_ids)) then
+      raise exception 'viu licença ou contrato da empresa 1';
+    end if;
+  end $x$$q$);

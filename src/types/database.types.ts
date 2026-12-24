@@ -6854,6 +6854,8 @@ export type Database = {
           inicio_cobranca: string
           mes_cobranca: number
           origem: string
+          valor_anterior: number
+          valor_novo_desde: string
         }[]
       }
       recorrente_resumo: {

@@ -17,7 +17,7 @@ import { ROTULO_MOTIVO_BAIXA } from '../../utils/cicloVida.ts';
 import { DEFINICOES_CUSTO_PESSOA, LIMITE_CAPITALIZACAO_PADRAO, gastosAvulsos, linhasGeradasDaProjecao } from '../../utils/gestaoFinanceira.ts';
 import { custoMedioPorPessoa, projecaoAnoSeguinte, valorDoInventario, type GrupoValor } from '../../utils/custosTi.ts';
 import { useGestao } from '../gestao/useGestao.ts';
-import { AvisoFeedback, LinkFicha, Numero, pct, useFeedbackExportacao } from '../gestao/pecas.tsx';
+import { AvisoFeedback, AvisosAnuais, LinkFicha, Numero, pct, useFeedbackExportacao } from '../gestao/pecas.tsx';
 export { VisaoFinanceiraView, VisaoFinanceiraView as VisaoGeralCustosView } from './VisaoFinanceiraView.tsx';
 import { confirmar } from '../ui/dialogo.tsx';
 import { Janela } from '../ui/Janela.tsx';
@@ -145,6 +145,7 @@ export const ProjecaoCustosView: React.FC<{ abas?: React.ReactNode }> = ({ abas 
             ? ' As trocas somadas são as do detalhe abaixo (equipamento que chega ao tempo de troca até dezembro).'
             : ' Nenhum equipamento chega ao tempo de troca até dezembro: trocas somam R$ 0,00.'}
         </p>
+        <AvisosAnuais avisos={g.avisosAnuais} />
         {atual.detalhe.length > 0 && (
           <ul className="space-y-1">
             {[...atual.detalhe.reduce((m, d) => {

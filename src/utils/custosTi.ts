@@ -100,6 +100,8 @@ export interface RecorrenteAno {
   anual?: boolean;
   mesCobranca?: number;
   inicio?: string;
+  valorAnterior?: number;
+  valorNovoDesde?: string;
 }
 
 const baixaVigente = (a: Pick<Asset, 'baixas'>) => (a.baixas || []).find((b) => !b.estornadaEm);
