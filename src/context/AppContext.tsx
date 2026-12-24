@@ -3067,7 +3067,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
       setEmployees((prev) => prev.map((e) => (e.id === colaboradorId && !e.temLogin ? { ...e, temLogin: true } : e)));
       return { email: r.email, senha: r.senha };
     } catch (err) {
-      return { erro: mensagemDeErro(err) };
+      const erro = mensagemDeErro(err);
+      // A1-01: o servidor diz que já há login (a lista ainda não sabia): a tela passa a mostrar isso
+      if (acao === 'criar' && /já tem acesso/i.test(erro)) {
+        setEmployees((prev) => prev.map((e) => (e.id === colaboradorId && !e.temLogin ? { ...e, temLogin: true } : e)));
+      }
+      return { erro };
     }
   };
 

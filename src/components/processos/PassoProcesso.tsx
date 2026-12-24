@@ -107,7 +107,7 @@ interface Props {
 export const PassoProcesso: React.FC<Props> = ({ item, itensProcesso = [], ticket, podeEditar, aberto, onAbrir, onFechar, onLogin }) => {
   const { employees, assets, licenses, recursos, terms, currentRole, removerItemProcesso, setSelectedTermForPrint, desfazerItemProcesso, corrigirItemProcesso, abrirManutencao } = useApp();
   const { estoque, linhas, movimentos, recarregarRecursos } = useRecursos();
-  const { registrar, criarLogin } = usePassoProcesso(ticket);
+  const { registrar, criarLogin, redefinirSenha } = usePassoProcesso(ticket);
 
   const ob = ticket.onboarding;
   const off = ticket.offboarding;
@@ -793,6 +793,32 @@ export const PassoProcesso: React.FC<Props> = ({ item, itensProcesso = [], ticke
           </>
         );
       case 'acesso_nexus':
+        // A1-01: quem já tem login não tem a senha trocada; concluir e redefinir são ações separadas
+        if (colab?.temLogin)
+          return (
+            <>
+              <span className="selo selo-ok">Já tem login</span>
+              {botao('Concluir passo (já tem acesso)', <Check />, () =>
+                void executar(() => registrar(item, 'feito', { observacao: 'Acesso já existia (senha não alterada)' }))
+              )}
+              <button
+                type="button"
+                disabled={gravando}
+                onClick={() =>
+                  void executar(async () => {
+                    const r = await redefinirSenha(item, colab.id, colab.nome);
+                    if (!r) return null;
+                    if ('erro' in r) return r.erro;
+                    onLogin(r);
+                    return null;
+                  })
+                }
+                className="btn btn-sm btn-secundario"
+              >
+                <KeyRound aria-hidden="true" /> Redefinir senha
+              </button>
+            </>
+          );
         return botao('Criar acesso', <KeyRound />);
       case 'termo':
         return (
