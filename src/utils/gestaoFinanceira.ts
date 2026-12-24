@@ -6,7 +6,8 @@
  * Planejamento, Exportações e gestor leem daqui (o motor de projeção da tela,
  * em utils/custosTi, delega para cá; não há segundo motor invisível).
  */
-import type { Asset, CategoriaDespesa, GrupoDepreciacao, VidaUtil } from '../types/index.ts';
+import type { Asset, CategoriaDespesa, GrupoDepreciacao, ItemPedido, VidaUtil } from '../types/index.ts';
+import { totalDoItem } from './licencaPedido.ts';
 import { anosDeVida, depreciacao, grupoDoAtivo, somarMeses } from './patrimonio.ts';
 
 /** Rótulo único de gasto/equipamento sem setor (nunca "Geral", "Sem área" etc.) */
@@ -185,6 +186,12 @@ export interface ItemRecorrente {
   reajustePct?: number;
   /** Mês do reajuste (1–12); sem mês, no aniversário do mês corrente */
   reajusteMes?: number;
+  /** Cobrança anual: pesa uma vez por ano, pelo valor cheio (mensal × 12) */
+  anual?: boolean;
+  /** Mês (1–12) da cobrança anual: renovação da licença ou aniversário do contrato */
+  mesCobranca?: number;
+  /** AAAA-MM da 1ª cobrança própria: antes disso o período já foi pago no pedido de compra */
+  inicio?: string;
 }
 
 const mesDe = (ano: number, mes0: number) => `${ano}-${String(mes0 + 1).padStart(2, '0')}`;
@@ -193,21 +200,30 @@ const idxMes = (aaaamm: string) => Number(aaaamm.slice(0, 4)) * 12 + Number(aaaa
 
 /**
  * Valor do recorrente num mês do ano seguinte (motor da tela de Projeção):
- * UM reajuste (fator) sobre o mensal de hoje, parando depois do fim da
- * vigência quando não renova. É a mesma conta da simulação e do
- * "Gerar orçamento" — gerar nunca cobra mês fora da vigência.
+ * UM reajuste (fator) sobre o valor de hoje, parando depois do fim da
+ * vigência quando não renova. Cobrança anual cai inteira no mês da cobrança
+ * (sem data: janeiro). É a mesma conta da simulação e do "Gerar orçamento" —
+ * gerar nunca cobra mês fora da vigência nem período já pago no pedido.
  */
-export function valorRecorrenteNoMes(r: Pick<ItemRecorrente, 'mensal' | 'fim' | 'renova'>, mes: string, fatorReajuste = 1): number {
+export function valorRecorrenteNoMes(r: Pick<ItemRecorrente, 'mensal' | 'fim' | 'renova' | 'anual' | 'mesCobranca' | 'inicio'>, mes: string, fatorReajuste = 1): number {
   if (!(r.mensal > 0)) return 0;
   if (r.fim && !r.renova && mes > r.fim.slice(0, 7)) return 0;
-  return c(r.mensal * fatorReajuste);
+  if (r.inicio && mes < r.inicio) return 0;
+  if (r.anual && Number(mes.slice(5, 7)) !== (r.mesCobranca || 1)) return 0;
+  return c(valorDaCobranca(r) * fatorReajuste);
 }
+
+/** Valor de cada cobrança: o mensal, ou o ano inteiro na cobrança anual */
+const valorDaCobranca = (r: Pick<ItemRecorrente, 'mensal' | 'anual'>) => (r.anual ? c(r.mensal * 12) : r.mensal);
 
 /**
  * Recorrente que ainda falta lançar no ano (a parte "que falta" do fechamento
  * estimado). Ano passado: nada. Ano corrente: o mês corrente (se ainda não
  * faturado) e os meses seguintes até dezembro. Ano futuro: os 12 meses.
- * Competência que já tem fatura (a pagar ou paga) não conta de novo.
+ * Cada cobrança conta uma vez só: competência que já tem fatura (a pagar ou
+ * paga; gasto adicional não cobre) não volta; a cobrança anual entra só no
+ * mês dela, pelo valor cheio, e uma fatura cobre o ciclo; o período pago no
+ * pedido de compra (antes de `inicio`) não é projetado.
  * Reajuste: no mês de reajuste do contrato (ou no aniversário do mês
  * corrente, sem mês cadastrado), uma vez por ano, pelo índice do item ou
  * pela premissa padrão.
@@ -215,7 +231,7 @@ export function valorRecorrenteNoMes(r: Pick<ItemRecorrente, 'mensal' | 'fim' | 
 export function recorrenteRestante<R extends ItemRecorrente>(
   dados: {
     recorrentes: R[];
-    faturas: { status: string; competencia: string; contratoId?: string; licencaId?: string }[];
+    faturas: { status: string; competencia: string; contratoId?: string; licencaId?: string; origemGeracao?: string }[];
     reajustePadraoPct?: number;
     /** Contratos com itens: licença faturada no contrato não volta como "que falta" */
     contratos?: { id: string; itens?: { licencaId?: string }[] }[];
@@ -232,13 +248,20 @@ export function recorrenteRestante<R extends ItemRecorrente>(
     dados.faturas.some(
       (f) =>
         f.status !== 'cancelada' &&
-        f.competencia.startsWith(mes) &&
+        f.origemGeracao !== 'adicional' &&
+        (r.anual ? cobreAnual(f.competencia, mes) : f.competencia.startsWith(mes)) &&
         (r.origem === 'contrato'
           ? f.contratoId === r.id
           : r.origem === 'licenca'
             ? f.licencaId === r.id || (!!f.contratoId && contratosDaLicenca(r.id).has(f.contratoId))
             : false)
     );
+  // Fatura anual cobre o ano dela e, lançada antes, a renovação nos meses seguintes
+  // (até 10: a do ciclo passado lançada com um mês de atraso não cobre o próximo)
+  function cobreAnual(competencia: string, mes: string) {
+    const depois = idxMes(mes) - idxMes(competencia);
+    return competencia.slice(0, 4) === mes.slice(0, 4) || (depois >= 0 && depois <= 10);
+  }
   const out: { recorrente: R; mes: string; valor: number }[] = [];
   const primeiro = ano === anoAtual ? agora.getMonth() : 0;
   dados.recorrentes.forEach((r) => {
@@ -247,6 +270,9 @@ export function recorrenteRestante<R extends ItemRecorrente>(
     for (let m = primeiro; m < 12; m++) {
       const mes = mesDe(ano, m);
       if (r.fim && mes > r.fim.slice(0, 7) && !r.renova) continue;
+      if (r.inicio && mes < r.inicio) continue;
+      // Anual sem data de cobrança: uma vez, no primeiro mês da janela
+      if (r.anual && m !== (r.mesCobranca ? r.mesCobranca - 1 : primeiro)) continue;
       if (faturado(r, mes)) continue;
       // Quantos reajustes já caíram depois do mês corrente até este mês
       const mesReajuste = r.reajusteMes && r.reajusteMes >= 1 && r.reajusteMes <= 12 ? r.reajusteMes - 1 : agora.getMonth();
@@ -255,7 +281,7 @@ export function recorrenteRestante<R extends ItemRecorrente>(
         const quando = mesDe(a, mesReajuste);
         if (idxMes(quando) > idxMes(mesCorrente) && idxMes(quando) <= idxMes(mes)) reajustes++;
       }
-      out.push({ recorrente: r, mes, valor: c(r.mensal * Math.pow(1 + pct, reajustes)) });
+      out.push({ recorrente: r, mes, valor: c(valorDaCobranca(r) * Math.pow(1 + pct, reajustes)) });
     }
   });
   return out.sort((a, b) => a.mes.localeCompare(b.mes));
@@ -504,28 +530,74 @@ export function custoEquiparPessoa(ativos: { custodianteId?: string; status: str
 }
 /**
  * Ponte cadastro → recorrentes do fechamento/simulação: o mesmo custo
- * recorrente da tela Custos do período, com fim de vigência, renovação e
- * mês de reajuste de cada origem.
+ * recorrente da tela Custos do período, com fim de vigência, renovação,
+ * mês de reajuste, cobrança anual e, na licença comprada por pedido, o mês
+ * em que a cobrança própria começa (a mesma regra do banco).
  */
 export function recorrentesParaProjecao(
   linhas: { origem: 'licenca' | 'contrato' | 'linha'; id: string; nome: string; categoria: CategoriaDespesa; mensal: number }[],
   dados: {
-    licencas: { id: string; dataRenovacao?: string; renovacaoAutomatica?: boolean }[];
-    contratos: { id: string; fim?: string; reajusteMes?: number; renovacaoAutomatica?: boolean }[];
+    licencas: { id: string; dataRenovacao?: string; renovacaoAutomatica?: boolean; tipoCobranca?: 'mensal' | 'anual'; pedidoId?: string }[];
+    contratos: { id: string; inicio?: string; fim?: string; periodicidade?: string; reajusteMes?: number; renovacaoAutomatica?: boolean }[];
+    pedidos?: { id: string; vencimento?: string }[];
   }
 ): ItemRecorrente[] {
   return linhas.map((l) => {
     if (l.origem === 'contrato') {
       const ct = dados.contratos.find((x) => x.id === l.id);
-      return { ...l, fim: ct?.fim, renova: !ct?.fim || !!ct?.renovacaoAutomatica, reajusteMes: ct?.reajusteMes || undefined };
+      const anual = ct?.periodicidade === 'anual';
+      return { ...l, fim: ct?.fim, renova: !ct?.fim || !!ct?.renovacaoAutomatica, reajusteMes: ct?.reajusteMes || undefined, anual, mesCobranca: anual ? mesDoAno(ct?.inicio) : undefined };
     }
     if (l.origem === 'licenca') {
       const lic = dados.licencas.find((x) => x.id === l.id);
       // Licença: renova por padrão (assinatura); só para quando a renovação automática foi desligada
-      return { ...l, fim: lic?.dataRenovacao, renova: lic?.renovacaoAutomatica !== false };
+      const anual = lic?.tipoCobranca === 'anual';
+      const vencimento = lic?.pedidoId ? dados.pedidos?.find((p) => p.id === lic.pedidoId)?.vencimento : undefined;
+      // 1º período pago no pedido: a cobrança própria começa no 1º vencimento + 1 período
+      const paga = vencimento ? idxMes(vencimento) + (anual ? 12 : 1) : undefined;
+      return {
+        ...l,
+        fim: lic?.dataRenovacao,
+        renova: lic?.renovacaoAutomatica !== false,
+        anual,
+        mesCobranca: anual ? mesDoAno(lic?.dataRenovacao) : undefined,
+        inicio: paga === undefined ? undefined : mesDe(Math.floor(paga / 12), paga % 12),
+      };
     }
     return { ...l, renova: true };
   });
+}
+
+/** Mês (1–12) de uma data AAAA-MM-DD; sem data, indefinido */
+const mesDoAno = (data?: string) => Number(data?.slice(5, 7)) || undefined;
+
+/**
+ * Base dos "avulsos" do ano seguinte: gasto que não vem de contrato, licença ou
+ * linha, sem equipamento nem comprometido. A compra de assinatura que já está no
+ * recorrente (item de licença mensal/anual do pedido) sai da conta; em pedido
+ * misto, sai só a parte dela.
+ */
+export function gastosAvulsos(
+  lancamentos: Lancamento[],
+  ano: number,
+  d: { pedidos: { id: string; itens: ItemPedido[] }[]; recorrentes: { origem: string; id: string }[]; faturasDeLinha: Set<string> }
+): { mes: string; valor: number }[] {
+  const recorrentes = new Set(d.recorrentes.filter((r) => r.origem === 'licenca').map((r) => r.id));
+  const fatiaAvulsa = (pedidoId?: string) => {
+    const itens = pedidoId ? d.pedidos.find((p) => p.id === pedidoId)?.itens || [] : [];
+    let total = 0;
+    let assinatura = 0;
+    itens.forEach((i) => {
+      const v = totalDoItem(i, i.valorUnitario);
+      total += v;
+      if (i.tipo === 'licenca' && i.licencaCobranca !== 'unico' && i.licencaId && recorrentes.has(i.licencaId)) assinatura += v;
+    });
+    return total > 0 ? 1 - assinatura / total : 1;
+  };
+  return lancamentos
+    .filter((l) => l.situacao !== 'comprometido' && !l.origem?.contrato && !l.origem?.licenca && !(l.origem?.fatura && d.faturasDeLinha.has(l.origem.fatura)) && l.categoria !== 'hardware')
+    .map((l) => ({ mes: mesDe(ano, l.mes), valor: c(l.valor * fatiaAvulsa(l.origem?.pedido)) }))
+    .filter((g) => g.valor !== 0);
 }
 
 // -----------------------------------------------------------------------------

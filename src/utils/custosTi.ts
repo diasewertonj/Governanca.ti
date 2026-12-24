@@ -96,6 +96,10 @@ export interface RecorrenteAno {
   /** Fim da vigência; sem renovação, para de contar depois dele */
   fim?: string;
   renova?: boolean;
+  /** Cobrança anual, mês dela e 1ª cobrança própria (ver ItemRecorrente) */
+  anual?: boolean;
+  mesCobranca?: number;
+  inicio?: string;
 }
 
 const baixaVigente = (a: Pick<Asset, 'baixas'>) => (a.baixas || []).find((b) => !b.estornadaEm);
@@ -171,7 +175,7 @@ export function projecaoAnoSeguinte(d: {
   const novasPessoas = c(Math.max(0, Number(d.contratacoes) || 0) * Math.max(0, Number(d.custoPorPessoa) || 0));
   const lista = meses.map((mes) => {
     // Mesma conta do "Gerar orçamento": um reajuste, parando no fim sem renovação
-    const recorrente = c(d.recorrentes.reduce((s, r) => s + valorRecorrenteNoMes({ mensal: r.mensal, fim: r.fim, renova: r.renova !== false }, mes, fator), 0));
+    const recorrente = c(d.recorrentes.reduce((s, r) => s + valorRecorrenteNoMes({ ...r, renova: r.renova !== false }, mes, fator), 0));
     const investimento = c(itensReposicao.filter((r) => r.mes === mes).reduce((s, r) => s + r.valor, 0) + novasPessoas / 12);
     const avulsos = tendencia.mediaMensal;
     return { mes, investimento, recorrente, avulsos, total: c(investimento + recorrente + avulsos) };

@@ -108,13 +108,14 @@ export function useGestao(ano: number, regimeOuAgora: Regime | Date = new Date()
       doResumo
         ? recorrentes.map((r) => {
             const x = doResumo.find((d) => d.origem === r.origem && d.id === r.id);
-            return { ...r, fim: x?.fim, renova: x?.renova !== false, reajusteMes: x?.reajusteMes || undefined };
+            return { ...r, fim: x?.fim, renova: x?.renova !== false, reajusteMes: x?.reajusteMes || undefined, anual: x?.anual, mesCobranca: x?.mesCobranca, inicio: x?.inicio };
           })
         : recorrentesParaProjecao(recorrentes, {
-            licencas: licenses.map((l) => ({ id: l.id, dataRenovacao: l.dataRenovacao, renovacaoAutomatica: l.pagamento?.renovacaoAutomatica })),
-            contratos: contratos.map((c) => ({ id: c.id, fim: c.fim, reajusteMes: c.reajusteMes, renovacaoAutomatica: c.pagamento?.renovacaoAutomatica })),
+            licencas: licenses.map((l) => ({ id: l.id, dataRenovacao: l.dataRenovacao, renovacaoAutomatica: l.pagamento?.renovacaoAutomatica, tipoCobranca: l.tipoCobranca, pedidoId: l.pedidoId })),
+            contratos: contratos.map((c) => ({ id: c.id, inicio: c.inicio, fim: c.fim, periodicidade: c.periodicidade, reajusteMes: c.reajusteMes, renovacaoAutomatica: c.pagamento?.renovacaoAutomatica })),
+            pedidos,
           }),
-    [doResumo, recorrentes, licenses, contratos]
+    [doResumo, recorrentes, licenses, contratos, pedidos]
   );
 
   const pedidosEmAberto = useMemo(() => pedidos.filter((p) => comprometidoNoOrcamento(p, faturas)), [pedidos, faturas]);

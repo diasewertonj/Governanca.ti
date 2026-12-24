@@ -6849,13 +6849,16 @@ export type Database = {
       recorrente_resumo: {
         Args: Record<PropertyKey, never>
         Returns: {
+          anual: boolean
           categoria_despesa: string
           centro_custo: string
           departamento_id: string
           fim: string
           fornecedor_id: string
           id: string
+          inicio_cobranca: string
           mensal: number
+          mes_cobranca: number
           nome: string
           origem: string
           reajuste_mes: number

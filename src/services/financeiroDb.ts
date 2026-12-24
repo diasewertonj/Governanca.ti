@@ -179,6 +179,10 @@ export interface RecorrenteResumo {
   fim?: string;
   renova: boolean;
   reajusteMes?: number;
+  /** Cobrança anual, mês dela e AAAA-MM da 1ª cobrança própria (licença comprada por pedido) */
+  anual?: boolean;
+  mesCobranca?: number;
+  inicio?: string;
   /** Entra no custo mensal de hoje (vigente / cobrança própria); os demais servem só para classificar faturas */
   recorrente: boolean;
 }
@@ -200,6 +204,9 @@ export async function recorrenteResumo(): Promise<RecorrenteResumo[] | null> {
         fim: txt(r.fim),
         renova: r.renova !== false,
         reajusteMes: num(r.reajuste_mes),
+        anual: r.anual === true,
+        mesCobranca: num(r.mes_cobranca),
+        inicio: txt(r.inicio_cobranca)?.slice(0, 7),
         recorrente: r.recorrente !== false,
       }))
     : null;
