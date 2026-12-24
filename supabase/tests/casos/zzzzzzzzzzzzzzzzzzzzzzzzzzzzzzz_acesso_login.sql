@@ -1,6 +1,6 @@
 -- A5-03 e A5-04: o vínculo login x cadastro só nasce por ação autorizada (função de servidor).
 -- Roda por último e tira os gatilhos de teste (apoio/04_ligacao_como_ti.sql): daqui em diante o
--- banco é o de produção. Cada cenário é desfeito no fim.
+-- banco é o de produção. Cada cenário é desfeito no fim, e os gatilhos voltam na última linha.
 drop trigger trg_harness_ligar_login on auth.users;
 drop trigger trg_w_harness_ligar on public.colaboradores;
 
@@ -241,3 +241,9 @@ select harness.rodar('acesso_login', 'AL19 login novo só com e-mail de um domí
 select harness.rodar('acesso_login', 'AL20 pre-request registrado na API de dados', 'ok', null, null,
   $q$select harness.espera($s$select 1 from pg_db_role_setting s, unnest(s.setconfig) c
      where s.setrole = 'authenticator'::regrole and c = 'pgrst.db_pre_request=public.conferir_acesso_liberado'$s$, 1)$q$);
+
+-- Devolve os gatilhos de teste aos casos que rodam depois deste (mesmos de apoio/04_ligacao_como_ti.sql)
+create trigger trg_harness_ligar_login after insert on auth.users
+  for each row execute function harness.ligar_login_novo();
+create trigger trg_w_harness_ligar before insert on public.colaboradores
+  for each row execute function harness.ligar_ficha_nova();

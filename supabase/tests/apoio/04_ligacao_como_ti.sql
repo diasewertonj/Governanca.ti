@@ -3,9 +3,8 @@
 -- não liga mais pelo e-mail. Estes gatilhos fazem o papel da função nos cenários antigos e são
 -- REMOVIDOS no começo de casos/zzz...z_acesso_login.sql, que testa o banco como ele é.
 --
--- Ordem: os casos rodam em ordem alfabética do nome. Todo caso que conta com a ligação automática
--- precisa ordenar ANTES do acesso_login; o que ordenar depois liga o login com
--- ligar_login_colaborador, como em produção.
+-- Ordem: os casos rodam em ordem alfabética do nome. O acesso_login tira os gatilhos no começo e os
+-- recria no fim, então os casos antes e depois dele contam com a ligação automática.
 create or replace function harness.ligar_login_novo()
 returns trigger
 language plpgsql
