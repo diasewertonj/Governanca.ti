@@ -86,6 +86,7 @@ import {
   fetchEventosChamadoDb,
   fetchEventosStatusDb,
   insertTicketMessageDb,
+  mensagemGravadaDb,
   fetchTermsFromDb,
   insertTermDb,
   updateTermDb,
@@ -145,6 +146,7 @@ import {
   estornarBaixaDb,
   esquecerEmpresaAtual,
 } from '../services/supabaseDb.ts';
+import { trocouEmOutraAba, trocouNestaAba } from '../services/empresaDaTela.ts';
 import { minhasEmpresas, souAdminConta, trocarEmpresaDb, type EmpresaDoLogin } from '../services/empresasDb.ts';
 import { avisoDaConta, minhaConta, souPlataforma as souPlataformaDb, type MinhaConta } from '../services/plataformaDb.ts';
 import { CATALOGO_PADRAO } from '../utils/processos.ts';
@@ -315,7 +317,7 @@ interface AppContextType {
     texto: string,
     ehNotaInterna: boolean,
     anexos?: TicketAttachment[]
-  ) => void;
+  ) => Promise<boolean | null>;
   salvarAlteracoesChamado: (ticketId: string, mudancas: AlteracoesChamado) => void;
   // Fase 10: atendimento documentado (devolvem o erro em texto ou null)
   resolverChamado: (ticketId: string, dados: DadosResolucao) => Promise<string | null>;
@@ -1133,10 +1135,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
   const podeDescartarPendencias = () => confirmarDescarte(itensPendentes);
 
   const trocarEmpresa = async (empresaId: string) => {
-    if (empresas.find((e) => e.atual)?.id === empresaId) return true;
+    // A aba que ficou para trás pode retomar a empresa que ela mostra
+    if (!trocouEmOutraAba() && empresas.find((e) => e.atual)?.id === empresaId) return true;
     if (!(await podeDescartarPendencias())) return false;
     try {
       await trocarEmpresaDb(empresaId);
+      trocouNestaAba(empresaId);
     } catch (err) {
       setDbErro(`Não foi possível trocar de empresa: ${mensagemDeErro(err)}`);
       return false;
@@ -1162,7 +1166,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
     op.catch((err) => {
       console.error(contexto, err);
       desfazer();
-      setDbErro(`${contexto}: ${mensagemDeErro(err)}. A alteração foi desfeita.`);
+      setDbErro(`${contexto}: ${mensagemDeErro(err).replace(/\.$/, '')}. A alteração foi desfeita.`);
     });
   };
 
@@ -2288,16 +2292,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
     }
   };
 
+  const enviosSemConfirmacao = useRef(new Map<string, string>());
+
   const addTicketMessage = (
     ticketId: string,
     texto: string,
     ehNotaInterna: boolean,
     anexos?: TicketAttachment[]
-  ) => {
-    if (!currentUser) return;
+  ): Promise<boolean | null> => {
+    if (!currentUser) return Promise.resolve(false);
     const now = new Date().toISOString();
+    // Reenvio do que ficou sem confirmação usa o mesmo id: o banco não duplica
+    const chaveEnvio = JSON.stringify([ticketId, ehNotaInterna, texto, anexos?.map((a) => [a.nome, a.tamanho])]);
     const newMessage = {
-      id: novoId('msg'),
+      id: enviosSemConfirmacao.current.get(chaveEnvio) || novoId('msg'),
       autorId: currentUser.id,
       autorNome: currentUser.nome,
       autorRole: currentRole,
@@ -2314,7 +2322,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
           ? {
               ...tkt,
               dataAtualizacao: now,
-              mensagens: [...tkt.mensagens, newMessage],
+              mensagens: [...tkt.mensagens.filter((m) => m.id !== newMessage.id), newMessage],
               // Fase 10 C1: resposta pública da T.I. conta como 1ª resposta
               // (Lote 1: a mensagem de quem abriu o chamado não conta, mesmo sendo da T.I.)
               primeiraRespostaEm:
@@ -2328,13 +2336,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
           : tkt
       )
     );
-    persistir(
-      // Reteste 23/12 (H): o histórico relia antes de o banco gravar a volta de "aguardando
-      // solicitante"; depois de gravada a mensagem, toca a data para o histórico reler
-      insertTicketMessageDb(ticketId, newMessage).then((r) => {
+    // Reteste 23/12 (H): o histórico relia antes de o banco gravar a volta de "aguardando
+    // solicitante"; depois de gravada a mensagem, toca a data para o histórico reler
+    // true gravou · false não gravou · null não deu para conferir
+    let situacao: boolean | null = true;
+    const gravacao = insertTicketMessageDb(ticketId, newMessage)
+      .catch(async (err) => {
+        // O banco pode ter gravado e a resposta se perdido: confere antes de desfazer
+        situacao = await mensagemGravadaDb(newMessage.id).catch(() => null);
+        if (situacao !== true) throw err;
+      })
+      .then(() => {
+        enviosSemConfirmacao.current.delete(chaveEnvio);
         setTickets((prev) => prev.map((tkt) => (tkt.id === ticketId ? { ...tkt, dataAtualizacao: new Date().toISOString() } : tkt)));
-        return r;
-      }),
+      });
+    persistir(
+      gravacao,
       () =>
         setTickets((prev) =>
           prev.map((tkt) =>
@@ -2342,6 +2359,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
           )
         ),
       'Não foi possível enviar a mensagem'
+    );
+    // Quem chama só limpa o campo se gravou
+    return gravacao.then(
+      () => true,
+      () => {
+        if (situacao === null) enviosSemConfirmacao.current.set(chaveEnvio, newMessage.id);
+        return situacao;
+      }
     );
   };
 

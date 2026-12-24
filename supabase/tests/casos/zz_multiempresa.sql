@@ -87,8 +87,11 @@ select harness.rodar('multiempresa', 'ME11 empresa 1 não lê nada da 2', 'ok', 
   end $x$$q$);
 select harness.rodar('multiempresa', 'ME12 colaborador da 2 vê o próprio equipamento', 'ok', :'colab2', 'authenticated',
   $q$select harness.espera($s$select 1 from public.ativos_visiveis() where id = 'ast-21'$s$, 1)$q$);
-select harness.rodar('multiempresa', 'ME13 listas do servidor mostram só a empresa atual', 'ok', :'admin2', 'authenticated',
+select harness.rodar('multiempresa', 'ME13 listas do servidor mostram só a empresa atual', 'ok', :'admin2', null,
   $q$do $x$ begin
+    -- A5-01: a prévia do uso real é só do responsável pela conta
+    insert into public.conta_admins (conta_id, auth_user_id) values ('conta-0002', '00000000-0000-0000-0000-000000000021');
+    set local role authenticated;
     perform harness.espera($s$select 1 from public.pessoas_para_aprovacao()$s$, 1); -- só quem pode aprovar (admin da empresa 2)
     perform harness.espera($s$select 1 from public.previa_uso_real() where item = 'Equipamentos' and quantidade = 1$s$, 1);
     perform harness.espera($s$select 1 from public.premissas_financeiras_ler()$s$, 1);
@@ -148,6 +151,8 @@ select harness.rodar('multiempresa', 'ME33 iniciar uso real na 2 não toca a 1',
   $q$do $x$ declare v jsonb; n1 bigint; n2 bigint; begin
     select count(*) into n1 from public.colaboradores where empresa_id = 'emp-0001';
     select count(*) into n2 from public.ativos where empresa_id = 'emp-0001';
+    -- A5-01: a virada é só do responsável pela conta
+    insert into public.conta_admins (conta_id, auth_user_id) values ('conta-0002', '00000000-0000-0000-0000-000000000021');
     v := public.iniciar_uso_real('Dois', true);
     if v ->> 'empresa' <> 'emp-0002' or jsonb_array_length(v -> 'logins') <> 1 then raise exception 'retorno: %', v; end if;
     perform harness.espera($s$select 1 from public.colaboradores where empresa_id = 'emp-0002'$s$, 1);
@@ -238,16 +243,41 @@ select harness.rodar('multiempresa', 'ME47 contatos do site: administrador de em
   end $x$$q$);
 select harness.rodar('multiempresa', 'ME48 empresa 2 envia e lê imagem de material na própria pasta', 'ok', :'admin2', 'authenticated',
   $q$do $x$ begin
-    insert into storage.objects (bucket_id, name) values ('documentos', 'emp-0002/materiais/img-1.png');
-    perform harness.espera($s$select 1 from storage.objects where name = 'emp-0002/materiais/img-1.png'$s$, 1);
+    insert into storage.objects (bucket_id, name) values ('documentos', 'emp-0002/materiais/00000000-0000-0000-0000-000000000021/img-1.png');
+    perform harness.espera($s$select 1 from storage.objects where name = 'emp-0002/materiais/00000000-0000-0000-0000-000000000021/img-1.png'$s$, 1);
   end $x$$q$);
 select harness.rodar('multiempresa', 'ME49 empresa 2 não envia imagem de material para a pasta da 1', 'bloqueado', :'admin2', 'authenticated',
-  $q$insert into storage.objects (bucket_id, name) values ('documentos', 'emp-0001/materiais/img-2.png')$q$);
+  $q$insert into storage.objects (bucket_id, name) values ('documentos', 'emp-0001/materiais/00000000-0000-0000-0000-000000000021/img-2.png')$q$);
 select harness.rodar('multiempresa', 'ME50 caminho antigo materiais/<empresa> não passa fora da demo', 'bloqueado', :'admin2', 'authenticated',
   $q$insert into storage.objects (bucket_id, name) values ('documentos', 'materiais/emp-0002/img-3.png')$q$);
-select harness.rodar('multiempresa', 'ME51 colaborador da 2 lê imagem de material da própria empresa, não a da 1', 'ok', :'colab2', 'authenticated',
+select harness.rodar('multiempresa', 'ME51 colaborador da 2 lê imagem de material da própria empresa, não a da 1', 'ok', :'admin2', null,
   $q$do $x$ begin
-    insert into storage.objects (bucket_id, name) values ('documentos', 'emp-0002/materiais/img-1.png');
-    perform harness.espera($s$select 1 from storage.objects where name = 'emp-0002/materiais/img-1.png'$s$, 1);
+    insert into storage.objects (bucket_id, name) values
+      ('documentos', 'emp-0002/materiais/00000000-0000-0000-0000-000000000021/img-1.png'),
+      ('documentos', 'emp-0001/materiais/00000000-0000-0000-0000-000000000001/img-2.png');
+    insert into public.materiais_apoio (empresa_id, titulo, categoria, autor_id, publicado, audiencia, conteudo) values
+      ('emp-0002', 'Da 2', 'Geral', '00000000-0000-0000-0000-000000000021', true, 'empresa',
+       '{"type":"doc","content":[{"type":"image","attrs":{"caminho":"emp-0002/materiais/00000000-0000-0000-0000-000000000021/img-1.png"}}]}');
+    execute 'set local role authenticated';
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000022","email":"colab@y.test","role":"authenticated"}', true);
+    perform harness.espera($s$select 1 from storage.objects where name = 'emp-0002/materiais/00000000-0000-0000-0000-000000000021/img-1.png'$s$, 1);
     perform harness.espera($s$select 1 from storage.objects where name like 'emp-0001/materiais/%'$s$, 0);
+  end $x$$q$);
+
+-- Custos: Compras da empresa 2 não recebe o resumo de cobrança da empresa 1 (20270144)
+select harness.rodar('multiempresa', 'ME-CUSTOS Compras de outra empresa não vê licenças nem contratos da 1', 'ok', null, null,
+  $q$do $x$ declare v_ids text[]; begin
+    v_ids := array(select id from public.licencas_software where empresa_id = 'emp-0001'
+                   union all select id from public.contratos where empresa_id = 'emp-0001');
+    if cardinality(v_ids) = 0 then raise exception 'sem dados da empresa 1 para comparar'; end if;
+    perform set_config('app.empresa', 'emp-0002', true);
+    update public.colaboradores set role = 'compras' where id = 'e2-admin';
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000021","email":"admin@y.test","role":"authenticated"}', true);
+    set local role authenticated;
+    if public.meu_papel() is distinct from 'compras' or public.empresa_atual() is distinct from 'emp-0002' then
+      raise exception 'o teste devia rodar como Compras da empresa 2'; end if;
+    if exists (select 1 from public.recorrente_cobranca() where id = any (v_ids))
+       or exists (select 1 from public.recorrente_resumo() where id = any (v_ids)) then
+      raise exception 'viu licença ou contrato da empresa 1';
+    end if;
   end $x$$q$);

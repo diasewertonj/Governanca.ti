@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from './supabase.ts';
+import { empresaDaTela } from './empresaDaTela.ts';
 import { diaLocal, isoLocal } from '../utils/formatters.ts';
 import { lerTudo } from './lerTudo.ts';
 import type { Json, Tables, TablesInsert } from '../types/database.types.ts';
@@ -945,6 +946,8 @@ export async function fetchLicensesFromDb(): Promise<SoftwareLicense[] | null> {
     fornecedorId: l.fornecedor_id || undefined,
     // 23/12: pedido de compra que criou a licença (migration 20270139)
     pedidoId: (l as { pedido_id?: string | null }).pedido_id || undefined,
+    valorAnterior: (l as { valor_anterior?: number | null }).valor_anterior ?? undefined,
+    valorNovoDesde: (l as { valor_novo_desde?: string | null }).valor_novo_desde || undefined,
     status: (l.status === 'inativa' ? 'inativa' : 'ativa') as 'ativa' | 'inativa',
     inativadaEm: l.inativada_em || undefined,
     inativadaPor: l.inativada_por || undefined,
@@ -1903,6 +1906,13 @@ export async function insertTicketMessageDb(chamadoId: string, msg: TicketMessag
   await checar(supabase.from('chamado_mensagens').insert(linhaMensagem(chamadoId, msg)));
 }
 
+/** A mensagem chegou ao banco? (para quando a gravação deu certo e a resposta se perdeu) */
+export async function mensagemGravadaDb(id: string): Promise<boolean> {
+  if (!supabase) return false;
+  const data = await checar(supabase.from('chamado_mensagens').select('id').eq('id', id).maybeSingle());
+  return Boolean(data);
+}
+
 // ---------------------------------------------------------------------------
 // 6. Termos
 // ---------------------------------------------------------------------------
@@ -2097,7 +2107,7 @@ export async function saveSettingsDb(st: CompanySettings) {
         ...((st.baseConfiguracaoInicial !== undefined
           ? { configuracao_inicial_base: st.baseConfiguracaoInicial ? json(st.baseConfiguracaoInicial) : null }
           : {}) as Record<string, unknown>),
-        // Fase 13.1: uma linha por empresa (empresa_id vem do banco)
+        // Fase 13.1: uma linha por empresa (empresa_id da tela, posto em empresaDaTela.ts)
       } as TablesInsert<'configuracoes_empresa'>, { onConflict: 'empresa_id' })
       .select('id')
   );
@@ -2150,6 +2160,8 @@ export function esquecerEmpresaAtual() {
 }
 async function pastaDaEmpresa(): Promise<string> {
   if (!supabase) return '';
+  const daTela = empresaDaTela();
+  if (daTela) return daTela;
   if (!pastaEmpresa) {
     const cliente = supabase;
     pastaEmpresa = (async () => {

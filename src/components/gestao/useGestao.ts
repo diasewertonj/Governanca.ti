@@ -25,6 +25,8 @@ import {
   orcamentoDeGestao,
   orcamentoPorMes,
   pctDoOrcamento,
+  anuaisSemFatura,
+  recorrentesDoResumo,
   recorrentesParaProjecao,
   recorrenteRestante,
   reposicoesNoPeriodo,
@@ -106,15 +108,13 @@ export function useGestao(ano: number, regimeOuAgora: Regime | Date = new Date()
   const recorrentesProj: ItemRecorrente[] = useMemo(
     () =>
       doResumo
-        ? recorrentes.map((r) => {
-            const x = doResumo.find((d) => d.origem === r.origem && d.id === r.id);
-            return { ...r, fim: x?.fim, renova: x?.renova !== false, reajusteMes: x?.reajusteMes || undefined };
-          })
+        ? recorrentesDoResumo(recorrentes, doResumo)
         : recorrentesParaProjecao(recorrentes, {
-            licencas: licenses.map((l) => ({ id: l.id, dataRenovacao: l.dataRenovacao, renovacaoAutomatica: l.pagamento?.renovacaoAutomatica })),
-            contratos: contratos.map((c) => ({ id: c.id, fim: c.fim, reajusteMes: c.reajusteMes, renovacaoAutomatica: c.pagamento?.renovacaoAutomatica })),
+            licencas: licenses.map((l) => ({ id: l.id, dataRenovacao: l.dataRenovacao, renovacaoAutomatica: l.pagamento?.renovacaoAutomatica, tipoCobranca: l.tipoCobranca, pedidoId: l.pedidoId, valorAnterior: l.valorAnterior, valorNovoDesde: l.valorNovoDesde, moeda: l.pagamento?.moeda })),
+            contratos: contratos.map((c) => ({ id: c.id, inicio: c.inicio, fim: c.fim, periodicidade: c.periodicidade, reajusteMes: c.reajusteMes, renovacaoAutomatica: c.pagamento?.renovacaoAutomatica })),
+            pedidos,
           }),
-    [doResumo, recorrentes, licenses, contratos]
+    [doResumo, recorrentes, licenses, contratos, pedidos]
   );
 
   const pedidosEmAberto = useMemo(() => pedidos.filter((p) => comprometidoNoOrcamento(p, faturas)), [pedidos, faturas]);
@@ -192,6 +192,12 @@ export function useGestao(ano: number, regimeOuAgora: Regime | Date = new Date()
     return out;
   }, [recorrentes, recorrentesProj, faturas, assets, ano, anoAtual, mesAtual, mapa, departments, premissas, vida, limite, contratos]);
 
+  /** Anuais sem fatura na renovação que passou (ou sem data): a tela avisa */
+  const avisosAnuais = useMemo(
+    () => anuaisSemFatura({ recorrentes: recorrentesProj, faturas, contratos }, new Date(anoAtual, mesAtual, 15)),
+    [recorrentesProj, faturas, contratos, anoAtual, mesAtual]
+  );
+
   const orcamentoDoAno = useMemo(() => orcamentos.filter((o) => o.ano === ano), [orcamentos, ano]);
   const orcado = useMemo(() => orcamentoDoAno.reduce((t, o) => t + (Number(o.valorAnual) || 0), 0), [orcamentoDoAno]);
   /** Orçamento mês a mês pelos meses cadastrados (fallback anual÷12 documentado na util) */
@@ -229,6 +235,7 @@ export function useGestao(ano: number, regimeOuAgora: Regime | Date = new Date()
     vida,
     recorrentes,
     recorrentesProj,
+    avisosAnuais,
     lancamentos,
     linhasGestao,
     orcamentoDoAno,

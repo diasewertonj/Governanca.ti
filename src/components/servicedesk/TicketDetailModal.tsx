@@ -87,6 +87,7 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
     currentRole,
     processoItens,
     addTicketMessage,
+    supabaseUser,
     salvarAlteracoesChamado,
     concluirOffboarding,
     licenses,
@@ -307,7 +308,8 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
     const enviados: TicketAttachment[] = [];
     for (const arq of arquivos) {
       try {
-        enviados.push(await enviarAnexoDb(arq, currentUser?.id));
+        // A pasta do Storage é a do login, não a do colaborador
+        enviados.push(await enviarAnexoDb(arq, supabaseUser?.id));
       } catch (err) {
         setErroArquivo(`Não foi possível enviar "${arq.name}": ${mensagemDeErro(err)}.`);
         await removerArquivosDb(enviados.flatMap((x) => (x.caminho ? [x.caminho] : []))).catch(() => undefined);
@@ -315,9 +317,15 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
         return;
       }
     }
-    addTicketMessage(ticket.id, texto || (enviados.length === 1 ? 'Anexo' : 'Anexos'), caixa === 'passo', enviados.length ? enviados : undefined);
-    setTextos((t) => ({ ...t, [caixa]: '' }));
-    setAnexosNovos((a) => ({ ...a, [caixa]: [] }));
+    // Só limpa depois de gravar: na falha, texto e arquivos continuam na caixa
+    const gravou = await addTicketMessage(ticket.id, texto || (enviados.length === 1 ? 'Anexo' : 'Anexos'), caixa === 'passo', enviados.length ? enviados : undefined);
+    if (gravou) {
+      setTextos((t) => ({ ...t, [caixa]: '' }));
+      setAnexosNovos((a) => ({ ...a, [caixa]: [] }));
+    } else if (gravou === false) {
+      // Sem confirmação (null) os arquivos ficam: a mensagem pode ter sido gravada
+      await removerArquivosDb(enviados.flatMap((x) => (x.caminho ? [x.caminho] : []))).catch(() => undefined);
+    }
     setEnviando(null);
   };
 
@@ -561,6 +569,7 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
           id={id}
           rows={3}
           value={textos[tipo]}
+          readOnly={enviando === tipo}
           onChange={(e) => setTextos((t) => ({ ...t, [tipo]: e.target.value }))}
           placeholder={interna ? 'O que foi verificado, testado ou feito…' : 'Escreva uma resposta…'}
           className="campo"

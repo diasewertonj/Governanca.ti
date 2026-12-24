@@ -100,9 +100,9 @@ const GRUPO_DEMO: GrupoNav<Aba> = {
 };
 
 export const SettingsView: React.FC<{ abaInicial?: string }> = ({ abaInicial }) => {
-  const { settings, updateSettings, isSupabaseConnected, currentRole } = useApp();
-  // Seção 64: sem banco, restaurar os dados de exemplo; com banco, o admin da T.I. vê Iniciar uso real
-  const mostraDemo = !isSupabaseConnected || currentRole === 'ti_admin';
+  const { settings, updateSettings, isSupabaseConnected, currentRole, souAdminDaConta } = useApp();
+  // Seção 64: sem banco, restaurar os dados de exemplo; com banco, só o responsável pela conta vê Iniciar uso real
+  const mostraDemo = !isSupabaseConnected || (currentRole === 'ti_admin' && souAdminDaConta);
   const GRUPOS = mostraDemo ? [...GRUPOS_BASE, GRUPO_DEMO] : GRUPOS_BASE;
   const abasValidas = ABAS.filter((a) => a !== 'demonstracao' || mostraDemo);
 

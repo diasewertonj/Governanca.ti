@@ -1,5 +1,5 @@
 /**
- * Seção 28 · Iniciar uso real (só o administrador, só com o Supabase).
+ * Seção 28 · Iniciar uso real (só o responsável pela conta, só com o Supabase).
  * Prévia do que sai e do que fica → confirmação pelo nome da empresa → virada pela função
  * do servidor "iniciar-uso-real" (banco + logins + arquivos de teste). Depois recarrega.
  */
@@ -60,7 +60,7 @@ export const IniciarUsoReal: React.FC = () => {
         <div>
           <h4 className="secao-titulo text-red-900">Iniciar uso real</h4>
           <p className="mt-0.5 text-red-700">
-            Apaga os dados de teste (pessoas, equipamentos, softwares, contratos, faturas, chamados, logins e arquivos) e mantém você, os dados da empresa, os modelos de termo,
+            Apaga os dados de teste (pessoas, equipamentos, softwares, contratos, faturas, chamados, logins e arquivos) e mantém você, os responsáveis pela conta, os acessos externos, os dados da empresa, os modelos de termo,
             os prazos e o catálogo de processos. Antes de apagar, mostra o que sai e o que fica.
           </p>
         </div>

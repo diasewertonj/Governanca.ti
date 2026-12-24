@@ -2,7 +2,7 @@
 // Edge Function: iniciar-uso-real (Seção 28)
 // -----------------------------------------------------------------------------
 // Vira a base de teste para uso real:
-//   1. confere que quem chama é o administrador da T.I.;
+//   1. confere que quem chama é o responsável pela conta;
 //   2. roda public.iniciar_uso_real COMO QUEM CHAMOU (a função do banco confere o papel
 //      e a confirmação pelo nome da empresa; se recusar, nada mais acontece);
 //   3. remove os logins das pessoas que saíram (o do admin fica);
@@ -12,7 +12,8 @@
 // nº 1, os arquivos antigos, que ficavam sem pasta de empresa).
 // A chave service_role só existe aqui no servidor do Supabase.
 //
-// Corpo: { "confirmacao": "Nome da empresa", "apagar_estrutura"?: boolean }
+// Corpo: { "confirmacao": "Nome da empresa", "apagar_estrutura"?: boolean, "empresa_id"?: string }
+// empresa_id é a empresa mostrada na aba: vai no cabeçalho x-nexus-empresa e o banco recusa se divergir.
 // =============================================================================
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2.119.0';
 
@@ -67,18 +68,24 @@ Deno.serve(async (req) => {
   if (!autorizacao) return responder(401, { erro: 'Login necessário' });
 
   const comoUsuario = createClient(url, anon, { global: { headers: { Authorization: autorizacao } } });
-  const { data: papel, error: erroPapel } = await comoUsuario.rpc('meu_papel');
-  if (erroPapel || String(papel) !== 'ti_admin') return responder(403, { erro: 'Apenas o administrador da T.I. inicia o uso real' });
+  // Nível 5 = responsável pela conta (o banco confere de novo dentro de iniciar_uso_real)
+  const { data: nivel, error: erroNivel } = await comoUsuario.rpc('meu_nivel');
+  if (erroNivel || Number(nivel) !== 5) return responder(403, { erro: 'Apenas o responsável pela conta inicia o uso real' });
 
-  let corpo: { confirmacao?: string; apagar_estrutura?: boolean };
+  let corpo: { confirmacao?: string; apagar_estrutura?: boolean; empresa_id?: string };
   try {
     corpo = await req.json();
   } catch {
     return responder(400, { erro: 'Corpo inválido' });
   }
 
-  // 1) Banco, como quem chamou: se a confirmação ou o papel não baterem, para aqui
-  const { data: resultado, error: erroBanco } = await comoUsuario.rpc('iniciar_uso_real', {
+  if (corpo.empresa_id !== undefined && !/^emp-\d{4,}$/.test(String(corpo.empresa_id))) return responder(400, { erro: 'Empresa inválida' });
+
+  // 1) Banco, como quem chamou: se a confirmação, o papel ou a empresa da aba não baterem, para aqui
+  const daAba = corpo.empresa_id
+    ? createClient(url, anon, { global: { headers: { Authorization: autorizacao, 'x-nexus-empresa': String(corpo.empresa_id) } } })
+    : comoUsuario;
+  const { data: resultado, error: erroBanco } = await daAba.rpc('iniciar_uso_real', {
     p_confirmacao: corpo.confirmacao || '',
     p_apagar_estrutura: !!corpo.apagar_estrutura,
   });

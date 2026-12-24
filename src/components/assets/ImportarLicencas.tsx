@@ -52,8 +52,10 @@ export const ImportarLicencas: React.FC<{ onFechar: () => void }> = ({ onFechar 
 
   const mudar = (i: number, m: Partial<Linha>) => setLinhas((ls) => (ls ? ls.map((l, j) => (j === i ? { ...l, ...m } : l)) : ls));
   const escolhidas = (linhas || []).filter((l) => l.incluir);
-  // Cobrança própria exige a data de renovação (regra do banco)
-  const faltaData = escolhidas.filter((l) => !l.gratuito && !l.renovacao && !l.existente);
+  // Cobrança própria exige a data de renovação (regra do banco); a anual já cadastrada sem ela também,
+  // senão nunca gera fatura
+  const exigeData = (l: Linha) => !l.gratuito && (!l.existente || (l.cobranca === 'anual' && (l.existente.formaCobranca || 'propria') === 'propria'));
+  const faltaData = escolhidas.filter((l) => !l.renovacao && exigeData(l));
 
   const fornecedorDe = async (nome: string | undefined, cache: Map<string, string>): Promise<{ id?: string; nome: string }> => {
     const alvo = nome || '';
@@ -203,7 +205,7 @@ export const ImportarLicencas: React.FC<{ onFechar: () => void }> = ({ onFechar 
                     <th>Software</th>
                     <th className="num">Assentos</th>
                     <th>Cobrança</th>
-                    <th>Renovação</th>
+                    <th>Renovação *</th>
                     <th>Valor mensal (total)</th>
                   </tr>
                 </thead>
@@ -239,7 +241,7 @@ export const ImportarLicencas: React.FC<{ onFechar: () => void }> = ({ onFechar 
                             type="date"
                             value={l.renovacao || ''}
                             onChange={(e) => mudar(i, { renovacao: e.target.value || undefined })}
-                            className={`campo campo-sm ${!l.renovacao && !l.existente && l.incluir ? 'border-red-400' : ''}`}
+                            className={`campo campo-sm ${!l.renovacao && exigeData(l) && l.incluir ? 'border-red-400' : ''}`}
                             aria-label={`Renovação de ${l.nome}`}
                           />
                         )}

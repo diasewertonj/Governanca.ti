@@ -179,13 +179,31 @@ export interface RecorrenteResumo {
   fim?: string;
   renova: boolean;
   reajusteMes?: number;
+  /** Cobrança anual, mês dela e AAAA-MM da 1ª cobrança própria (licença comprada por pedido) */
+  anual?: boolean;
+  mesCobranca?: number;
+  inicio?: string;
+  /** Assentos somados por pedido: valor anterior até AAAA-MM `valorNovoDesde` */
+  valorAnterior?: number;
+  valorNovoDesde?: string;
   /** Entra no custo mensal de hoje (vigente / cobrança própria); os demais servem só para classificar faturas */
   recorrente: boolean;
 }
 
 export async function recorrenteResumo(): Promise<RecorrenteResumo[] | null> {
   if (!supabase) return null;
-  const d = await ler(bd().rpc('recorrente_resumo'));
+  // recorrente_cobranca (20270144): sem ela no banco, a conta segue sem anual/início
+  const [d, cobranca] = await Promise.all([ler(bd().rpc('recorrente_resumo')), ler(bd().rpc('recorrente_cobranca'))]);
+  const cobrancaDe = (origem: string, id: string) => {
+    const x = ((cobranca || []) as Linha[]).find((c) => c.origem === origem && c.id === id);
+    return {
+      anual: x?.anual === true,
+      mesCobranca: num(x?.mes_cobranca),
+      inicio: txt(x?.inicio_cobranca)?.slice(0, 7),
+      valorAnterior: num(x?.valor_anterior),
+      valorNovoDesde: txt(x?.valor_novo_desde)?.slice(0, 7),
+    };
+  };
   return d
     ? (d as Linha[]).map((r) => ({
         origem: r.origem as RecorrenteResumo['origem'],
@@ -200,6 +218,7 @@ export async function recorrenteResumo(): Promise<RecorrenteResumo[] | null> {
         fim: txt(r.fim),
         renova: r.renova !== false,
         reajusteMes: num(r.reajuste_mes),
+        ...cobrancaDe(String(r.origem), String(r.id)),
         recorrente: r.recorrente !== false,
       }))
     : null;
