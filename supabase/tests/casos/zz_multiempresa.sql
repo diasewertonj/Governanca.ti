@@ -87,8 +87,11 @@ select harness.rodar('multiempresa', 'ME11 empresa 1 não lê nada da 2', 'ok', 
   end $x$$q$);
 select harness.rodar('multiempresa', 'ME12 colaborador da 2 vê o próprio equipamento', 'ok', :'colab2', 'authenticated',
   $q$select harness.espera($s$select 1 from public.ativos_visiveis() where id = 'ast-21'$s$, 1)$q$);
-select harness.rodar('multiempresa', 'ME13 listas do servidor mostram só a empresa atual', 'ok', :'admin2', 'authenticated',
+select harness.rodar('multiempresa', 'ME13 listas do servidor mostram só a empresa atual', 'ok', :'admin2', null,
   $q$do $x$ begin
+    -- A5-01: a prévia do uso real é só do responsável pela conta
+    insert into public.conta_admins (conta_id, auth_user_id) values ('conta-0002', '00000000-0000-0000-0000-000000000021');
+    set local role authenticated;
     perform harness.espera($s$select 1 from public.pessoas_para_aprovacao()$s$, 1); -- só quem pode aprovar (admin da empresa 2)
     perform harness.espera($s$select 1 from public.previa_uso_real() where item = 'Equipamentos' and quantidade = 1$s$, 1);
     perform harness.espera($s$select 1 from public.premissas_financeiras_ler()$s$, 1);
@@ -148,6 +151,8 @@ select harness.rodar('multiempresa', 'ME33 iniciar uso real na 2 não toca a 1',
   $q$do $x$ declare v jsonb; n1 bigint; n2 bigint; begin
     select count(*) into n1 from public.colaboradores where empresa_id = 'emp-0001';
     select count(*) into n2 from public.ativos where empresa_id = 'emp-0001';
+    -- A5-01: a virada é só do responsável pela conta
+    insert into public.conta_admins (conta_id, auth_user_id) values ('conta-0002', '00000000-0000-0000-0000-000000000021');
     v := public.iniciar_uso_real('Dois', true);
     if v ->> 'empresa' <> 'emp-0002' or jsonb_array_length(v -> 'logins') <> 1 then raise exception 'retorno: %', v; end if;
     perform harness.espera($s$select 1 from public.colaboradores where empresa_id = 'emp-0002'$s$, 1);
