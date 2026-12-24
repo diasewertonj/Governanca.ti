@@ -148,6 +148,8 @@ select harness.rodar('multiempresa', 'ME33 iniciar uso real na 2 não toca a 1',
   $q$do $x$ declare v jsonb; n1 bigint; n2 bigint; begin
     select count(*) into n1 from public.colaboradores where empresa_id = 'emp-0001';
     select count(*) into n2 from public.ativos where empresa_id = 'emp-0001';
+    -- A5-01: a virada é só do responsável pela conta
+    insert into public.conta_admins (conta_id, auth_user_id) values ('conta-0002', '00000000-0000-0000-0000-000000000021');
     v := public.iniciar_uso_real('Dois', true);
     if v ->> 'empresa' <> 'emp-0002' or jsonb_array_length(v -> 'logins') <> 1 then raise exception 'retorno: %', v; end if;
     perform harness.espera($s$select 1 from public.colaboradores where empresa_id = 'emp-0002'$s$, 1);
