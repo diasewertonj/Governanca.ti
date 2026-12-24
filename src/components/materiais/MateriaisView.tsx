@@ -228,7 +228,7 @@ const VisualizarMaterial: React.FC<VisualizarProps> = ({ material, podeEditar: e
   };
 
   return (
-    <div className="flex h-[calc(100vh-7rem)] flex-col gap-4 p-6">
+    <div className="flex h-[calc(100vh-7rem)] flex-col gap-4 p-3 sm:p-6">
       <div className="flex items-center justify-between">
         <button type="button" onClick={onVoltar} className="text-sm text-slate-500 hover:text-slate-800">← Materiais de apoio</button>
         <div className="flex gap-2">
@@ -245,8 +245,8 @@ const VisualizarMaterial: React.FC<VisualizarProps> = ({ material, podeEditar: e
         </div>
       </div>
 
-      <div className="flex min-h-0 flex-1 gap-4">
-        <article ref={artigoRef} className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto rounded-lg border border-slate-200 bg-white p-10">
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto lg:flex-row lg:overflow-y-visible">
+        <article ref={artigoRef} className="min-w-0 shrink-0 overflow-x-hidden rounded-lg border border-slate-200 bg-white p-4 sm:p-6 lg:flex-1 lg:shrink lg:overflow-y-auto lg:p-10">
           <div className="mb-1 text-xs uppercase tracking-wide text-slate-500">
             {material.categoria}
             {!material.publicado ? ' · Rascunho' : material.audiencia === 'ti' ? ` · ${ROTULO_AUDIENCIA.ti}` : ''}
@@ -258,7 +258,7 @@ const VisualizarMaterial: React.FC<VisualizarProps> = ({ material, podeEditar: e
           </div>
         </article>
 
-        <aside className="w-72 shrink-0 overflow-x-hidden overflow-y-auto rounded-lg border border-slate-200 bg-white p-4">
+        <aside className="w-full shrink-0 overflow-x-hidden rounded-lg lg:w-72 lg:overflow-y-auto border border-slate-200 bg-white p-4">
           <div className="mb-3 text-xs uppercase tracking-wide text-slate-500">Vinculado a</div>
           {vinculos.length === 0 && <p className="text-sm text-slate-400">Nenhum vínculo.</p>}
           <ul className="space-y-3">
