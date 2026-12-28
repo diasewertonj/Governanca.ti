@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { concluirContratoNaHora, importacaoDeExistente, pagamentoComTotal, valorDoAssentoNoTotal } from './licencaValores.ts';
+import { concluirContratoNaHora, importacaoDeExistente, pagamentoComTotal, valorDoAssentoNoTotal, valorMoedaNoAjuste } from './licencaValores.ts';
 import { licencaDepois } from './licencaPedido.ts';
 
 const porAssento = { precoPorAssento: true, valorAssento: 100 };
@@ -104,5 +104,15 @@ describe('"Criar contrato agora" (A2-10)', () => {
     const d = { ...base(), provisoria: false };
     expect(await concluirContratoNaHora(d)).toBe('sem_mudanca');
     expect(d.passarAoContrato).not.toHaveBeenCalled();
+  });
+});
+
+describe('valor na moeda no ajuste de assentos', () => {
+  const dolar = { precoPorAssento: true, valorAssento: 100, moeda: 'USD' as const, valorMoeda: 200 };
+
+  it('por assento acompanha; valor fechado não muda sozinho; em reais não há', () => {
+    expect(valorMoedaNoAjuste(dolar, 10, 12)).toBe(240);
+    expect(valorMoedaNoAjuste({ ...dolar, precoPorAssento: false }, 10, 12)).toBe(200);
+    expect(valorMoedaNoAjuste({ precoPorAssento: true }, 10, 12)).toBeUndefined();
   });
 });

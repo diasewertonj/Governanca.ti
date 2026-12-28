@@ -102,7 +102,7 @@ export const ImportarLicencas: React.FC<{ onFechar: () => void }> = ({ onFechar 
         if (novo.semAjuste) {
           falhas.push(`${l.nome} (assentos e valor não alterados): só o administrador da T.I. ajusta o total de assentos.`);
         } else if (novo.assentos !== e.assentosTotais) {
-          const recusa = await ajustarAssentosLicenca(e.id, novo.assentos, propria ? (novo.valor ?? e.valorMensal) : undefined, `Importação do ${l.fabricante === 'Microsoft' ? 'Microsoft 365' : 'Google Admin'}`);
+          const recusa = await ajustarAssentosLicenca(e.id, novo.assentos, propria ? (novo.valor ?? e.valorMensal) : undefined, `Importação do ${l.fabricante === 'Microsoft' ? 'Microsoft 365' : 'Google Admin'}`, novo.valorMoeda);
           if (recusa) {
             falhas.push(`${l.nome} (assentos e valor não alterados): ${recusa}`);
             // Sem o ajuste, o valor do arquivo (do total novo) não vale para o total antigo

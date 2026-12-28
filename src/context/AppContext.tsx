@@ -164,7 +164,7 @@ import {
 import { notaDaManutencao } from '../utils/vinculos.ts';
 import type { AguardandoMotivo, AtribuicaoLicenca, DadosResolucao, EventoChamado, EventoLicenca, MotivoCancelamento } from '../types/index.ts';
 import { erroAjusteAssentos, quantidadeContratadaDaLicenca } from '../utils/licencas.ts';
-import { pagamentoComTotal } from '../utils/licencaValores.ts';
+import { pagamentoComTotal, valorMoedaNoAjuste } from '../utils/licencaValores.ts';
 import { formaCobrancaDe } from '../utils/financeiro.ts';
 import {
   aguardandoSolicitante,
@@ -428,7 +428,8 @@ interface AppContextType {
   cadastrarLicenca: (license: Omit<SoftwareLicense, 'id' | 'assentosAlocados'>) => Promise<Resultado<SoftwareLicense>>;
   editarLicenca: (id: string, updates: Partial<SoftwareLicense>) => Promise<string | null>;
   /** Único caminho para mudar o total de assentos (ti_admin e compras; motivo obrigatório; grava histórico) */
-  ajustarAssentosLicenca: (id: string, total: number, valorMensal: number | undefined, motivo: string) => Promise<string | null>;
+  /** valorMoeda: licença em outra moeda (senão o banco acompanha os assentos no preço por assento) */
+  ajustarAssentosLicenca: (id: string, total: number, valorMensal: number | undefined, motivo: string, valorMoeda?: number) => Promise<string | null>;
   /** Histórico de capacidade e valor da licença (mais recente primeiro) */
   eventosDaLicenca: (id: string) => Promise<EventoLicenca[]>;
   mudarSituacaoLicenca: (id: string, ativa: boolean, motivo?: string) => Promise<string | null>;
@@ -1955,7 +1956,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
     return null;
   };
 
-  const ajustarAssentosLicenca: AppContextType['ajustarAssentosLicenca'] = async (id, total, valorMensal, motivo) => {
+  const ajustarAssentosLicenca: AppContextType['ajustarAssentosLicenca'] = async (id, total, valorMensal, motivo, valorMoeda) => {
     const antes = licenses.find((l) => l.id === id);
     if (!antes) return 'Licença não encontrada.';
     const forma = formaCobrancaDe(antes, contratos);
@@ -1971,14 +1972,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
     if (total === antes.assentosTotais && (valorMensal == null || valorMensal === antes.valorMensal)) return 'Nada mudou: o total e o valor são os mesmos.';
     // O banco só grava o valor junto com a mudança de assentos; trocar só o preço é na edição do software
     if (total === antes.assentosTotais) return 'O total de assentos não mudou. Para trocar só o preço do plano, use Editar software.';
+    const acompanhado = forma === 'propria' ? valorMoedaNoAjuste(antes.pagamento, antes.assentosTotais, total) : undefined;
     const depois: SoftwareLicense = {
       ...antes,
       assentosTotais: total,
       valorMensal: forma === 'propria' && valorMensal != null ? valorMensal : antes.valorMensal,
       pagamento: forma === 'propria' && valorMensal != null ? pagamentoComTotal(antes.pagamento, valorMensal, total) : antes.pagamento,
     };
+    if (acompanhado !== undefined && depois.pagamento) depois.pagamento = { ...depois.pagamento, valorMoeda: valorMoeda ?? acompanhado };
     const erro = await confirmarNoBanco(() => ajustarAssentosLicencaDb(id, total, valorMensal, motivo), 'Ajustar assentos');
     if (erro) return erro;
+    // O ajuste não recebe o valor na moeda: o que foi informado diferente do calculado é gravado em seguida
+    if (acompanhado !== undefined && valorMoeda !== undefined && valorMoeda !== acompanhado) {
+      const noBanco = { ...depois, pagamento: { ...depois.pagamento!, valorMoeda: acompanhado } };
+      const falhaMoeda = await confirmarNoBanco(() => updateLicenseDb(noBanco, depois), 'Salvar o valor na moeda');
+      if (falhaMoeda) {
+        setLicenses((prev) => trocar(prev, noBanco));
+        return `Os assentos foram ajustados, mas o valor na moeda não foi gravado (edite o software): ${falhaMoeda}`;
+      }
+    }
     if (!isSupabaseConfigured) {
       const valorMudou = depois.valorMensal !== antes.valorMensal;
       setEventosLicencaDemo((prev) => [

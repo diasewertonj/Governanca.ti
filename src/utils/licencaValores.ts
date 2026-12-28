@@ -17,6 +17,16 @@ export function pagamentoComTotal(pagamento: SoftwareLicense['pagamento'], total
   return pagamento?.precoPorAssento && valorAssento !== undefined ? { ...pagamento, valorAssento } : pagamento;
 }
 
+/**
+ * Valor na moeda depois de mudar o total de assentos (o banco faz a mesma conta): por assento
+ * acompanha os assentos; valor fechado não muda sozinho. Em reais, não há.
+ */
+export function valorMoedaNoAjuste(pagamento: SoftwareLicense['pagamento'], antes: number, total: number): number | undefined {
+  if (!pagamento?.moeda || pagamento.moeda === 'BRL') return undefined;
+  const { precoPorAssento, valorMoeda } = pagamento;
+  return precoPorAssento && valorMoeda != null && antes > 0 && total > 0 ? centavos((valorMoeda / antes) * total) : valorMoeda;
+}
+
 export interface GravacaoImportada {
   /** Total de assentos que a licença passa a ter */
   assentos: number;
@@ -58,11 +68,7 @@ export function importacaoDeExistente(
     };
   if (p?.precoPorAssento && p.valorAssento != null) {
     if (assentos === atuais) return nada;
-    return {
-      ...nada,
-      valor: centavos(p.valorAssento * assentos),
-      valorMoeda: estrangeira && p.valorMoeda != null && atuais > 0 ? centavos((p.valorMoeda / atuais) * assentos) : undefined,
-    };
+    return { ...nada, valor: centavos(p.valorAssento * assentos), valorMoeda: valorMoedaNoAjuste(p, atuais, assentos) };
   }
   // Valor fechado com mais assentos: o preço do plano muda e precisa ser informado (como no recebimento)
   return assentos > atuais && licenca.valorMensal > 0 ? { ...nada, falta: 'valor' } : nada;

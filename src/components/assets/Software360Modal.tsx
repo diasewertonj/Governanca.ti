@@ -6,7 +6,7 @@ import { CampoMoeda } from '../ui/Campos.tsx';
 import { CampoData } from '../ui/CampoData.tsx';
 import { FaturasSecao } from '../financeiro/FaturasSecao.tsx';
 import { chamadosDoSoftware } from '../../utils/vinculos.ts';
-import { pagamentoComTotal, valorDoAssentoNoTotal } from '../../utils/licencaValores.ts';
+import { pagamentoComTotal, valorDoAssentoNoTotal, valorMoedaNoAjuste } from '../../utils/licencaValores.ts';
 import { ChamadosVinculados } from '../servicedesk/ChamadosVinculados.tsx';
 import { contratoQuePagaLicenca, nomeContrato } from '../../utils/contratos.ts';
 import { ROTULO_FORMA_COBRANCA, ROTULO_FORMA_PAGAMENTO, custoMensalPorAssento, dataLimiteCancelamento, fonteCustoLicenca } from '../../utils/financeiro.ts';
@@ -140,6 +140,8 @@ export const Software360Modal: React.FC<Software360ModalProps> = ({ softwareId, 
   const [motivoAjuste, setMotivoAjuste] = useState('');
   const [novoValor, setNovoValor] = useState<number | undefined>(undefined);
   const [erroAjuste, setErroAjuste] = useState<string | null>(null);
+  // Valor fechado em outra moeda: o valor na moeda é informado no ajuste
+  const [novoValorMoeda, setNovoValorMoeda] = useState<number | undefined>(undefined);
   const [salvandoAjuste, setSalvandoAjuste] = useState(false);
   const [eventos, setEventos] = useState<EventoLicenca[]>([]);
   // 17/12: renovar com escolha de data (+1/+12 meses), valor e observação
@@ -362,6 +364,7 @@ export const Software360Modal: React.FC<Software360ModalProps> = ({ softwareId, 
   const abrirAjuste = () => {
     setNewTotalSeats(license.assentosTotais);
     setNovoValor(license.valorMensal ?? 0);
+    setNovoValorMoeda(license.pagamento?.valorMoeda);
     setMotivoAjuste('');
     setErroAjuste(null);
     setIsEditingSeats(true);
@@ -375,6 +378,8 @@ export const Software360Modal: React.FC<Software360ModalProps> = ({ softwareId, 
   // O valor guardado é do período da cobrança (mensal ou anual): mostrar sempre a unidade
   const sufixoPeriodo = license.tipoCobranca === 'anual' ? '/ano' : '/mês';
   const difAssentos = newTotalSeats - license.assentosTotais;
+  const moedaLic = license.pagamento?.moeda && license.pagamento.moeda !== 'BRL' ? license.pagamento.moeda : null;
+  const simboloMoeda = moedaLic === 'USD' ? 'US$' : '€';
   const difValor = formaCobranca === 'propria' ? Math.round(((novoValor ?? 0) - (license.valorMensal || 0)) * 100) / 100 : 0;
   const mudarTotalAjuste = (v: number) => {
     setNewTotalSeats(v);
@@ -386,7 +391,12 @@ export const Software360Modal: React.FC<Software360ModalProps> = ({ softwareId, 
     setErroAjuste(null);
     setSalvandoAjuste(true);
     const valor = formaCobranca === 'propria' ? novoValor : undefined;
-    const falha = await ajustarAssentosLicenca(license.id, newTotalSeats, valor, motivoAjuste);
+    const pedeMoeda = formaCobranca === 'propria' && !!moedaLic && !porAssentoLic;
+    if (pedeMoeda && novoValorMoeda === undefined) {
+      setSalvandoAjuste(false);
+      return setErroAjuste(`Informe o valor em ${moedaLic}: é ele que gera as faturas.`);
+    }
+    const falha = await ajustarAssentosLicenca(license.id, newTotalSeats, valor, motivoAjuste, pedeMoeda ? novoValorMoeda : undefined);
     setSalvandoAjuste(false);
     if (falha) return setErroAjuste(falha);
     setIsEditingSeats(false);
@@ -716,6 +726,12 @@ export const Software360Modal: React.FC<Software360ModalProps> = ({ softwareId, 
                             {Number.isFinite(newTotalSeats) ? newTotalSeats : 0} × {formatCurrency(valorDoAssento)} = <strong>{formatCurrency(novoValor ?? 0)}</strong>
                             {sufixoPeriodo}
                           </p>
+                          {moedaLic && (
+                            <p className="font-mono text-slate-900">
+                              Na moeda: {simboloMoeda} {(valorMoedaNoAjuste(license.pagamento, license.assentosTotais, newTotalSeats) ?? 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                              {sufixoPeriodo}
+                            </p>
+                          )}
                           <p className="ajuda">Preço por assento: o valor acompanha os assentos. Para mudar o preço do assento, edite o software.</p>
                         </>
                       ) : (
@@ -725,6 +741,14 @@ export const Software360Modal: React.FC<Software360ModalProps> = ({ softwareId, 
                           </label>
                           <CampoMoeda id={`valor-assentos-${license.id}`} valor={novoValor} onMudar={setNovoValor} className="campo campo-sm w-40 font-mono" />
                           <p className="ajuda">Valor fechado: não muda com os assentos. Altere só se o preço do plano mudou.</p>
+                          {moedaLic && (
+                            <div className="mt-2">
+                              <label htmlFor={`moeda-assentos-${license.id}`} className="rotulo">
+                                Valor em {moedaLic} ({sufixoPeriodo === '/ano' ? 'por ano' : 'por mês'}) *
+                              </label>
+                              <CampoMoeda id={`moeda-assentos-${license.id}`} simbolo={simboloMoeda} valor={novoValorMoeda} onMudar={setNovoValorMoeda} className="campo campo-sm w-40 font-mono" />
+                            </div>
+                          )}
                         </>
                       )}
                     </div>
