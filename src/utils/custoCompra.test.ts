@@ -1,0 +1,51 @@
+import { describe, expect, it } from 'vitest';
+import type { ItemPedido } from '../types/index.ts';
+import { custoDosItens, dividirEmPecas } from './custoCompra.ts';
+import { licencaDepois, totalCompradoDoItem } from './licencaPedido.ts';
+
+const item = (x: Partial<ItemPedido> & Pick<ItemPedido, 'id'>): ItemPedido => ({ tipo: 'equipamento', descricao: x.id, quantidade: 1, ordem: 1, ...x });
+const soma = (v: number[]) => Math.round(v.reduce((s, x) => s + x, 0) * 100) / 100;
+
+describe('valor de cada patrimônio (A3-03 e A3-10)', () => {
+  it('10 kits de 200: 20 peças de 100', () => {
+    const c = custoDosItens({ itens: [item({ id: 'kit', quantidade: 10, valorUnitario: 200 })] });
+    const pecas = dividirEmPecas(c.kit, 20);
+    expect(pecas).toEqual(Array(20).fill(100));
+    expect(soma(pecas)).toBe(2000);
+  });
+  it('gasto de 6.100 (6.000 + frete 100) fica 6.100 no inventário', () => {
+    const c = custoDosItens({ itens: [item({ id: 'nb', quantidade: 5, valorUnitario: 1200 })], compraFrete: 100 });
+    expect(dividirEmPecas(c.nb, 5)).toEqual(Array(5).fill(1220));
+  });
+  it('frete só no que é físico, desconto em tudo, soma fecha no total', () => {
+    const c = custoDosItens({
+      itens: [item({ id: 'nb', quantidade: 3, valorUnitario: 1000 }), item({ id: 'srv', tipo: 'servico', valorUnitario: 1000 })],
+      compraFrete: 100,
+      compraDesconto: 41,
+    });
+    expect(c.nb).toBeGreaterThan(3000);
+    expect(c.srv).toBeLessThan(1000);
+    expect(soma(Object.values(c))).toBe(4059);
+    expect(soma(dividirEmPecas(c.nb, 3))).toBe(c.nb);
+  });
+  it('desconto do tamanho do total não deixa valor negativo', () => {
+    const c = custoDosItens({ itens: [item({ id: 'a', valorUnitario: 10 }), item({ id: 's', tipo: 'servico', valorUnitario: 90 })], compraFrete: 50, compraDesconto: 150 });
+    expect(c).toEqual({ a: 0, s: 0 });
+  });
+});
+
+describe('total do item (A3-08) e segunda entrega (A3-04 / A3-R1)', () => {
+  it('100 em 3 unidades continua 100', () => {
+    const i = item({ id: 'x', quantidade: 3, valorUnitario: 33.33, valorTotalPago: 100 });
+    expect(totalCompradoDoItem(i, 33.33)).toBe(100);
+    expect(custoDosItens({ itens: [i] }).x).toBe(100);
+    expect(dividirEmPecas(100, 3)).toEqual([33.34, 33.33, 33.33]);
+    // Outro unitário (estimativa, opção): vale a conta normal
+    expect(totalCompradoDoItem(i, 40)).toBe(120);
+  });
+  const plano = { valorMensal: 1000, assentosTotais: 5, formaCobranca: 'propria' as const };
+  it('1ª entrega sugere 1.300; as seguintes mantêm o atual', () => {
+    expect(licencaDepois(plano, 3, 300).sugerido).toBe(1300);
+    expect(licencaDepois({ ...plano, valorMensal: 1300 }, 2, 300, true).sugerido).toBe(1300);
+  });
+});

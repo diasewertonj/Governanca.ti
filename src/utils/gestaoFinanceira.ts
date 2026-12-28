@@ -7,7 +7,7 @@
  * em utils/custosTi, delega para cá; não há segundo motor invisível).
  */
 import type { Asset, CategoriaDespesa, GrupoDepreciacao, ItemPedido, VidaUtil } from '../types/index.ts';
-import { totalDoItem } from './licencaPedido.ts';
+import { totalCompradoDoItem } from './licencaPedido.ts';
 import { anosDeVida, depreciacao, grupoDoAtivo, somarMeses } from './patrimonio.ts';
 
 /** Rótulo único de gasto/equipamento sem setor (nunca "Geral", "Sem área" etc.) */
@@ -659,7 +659,7 @@ export function gastosAvulsos(
     let total = 0;
     let assinatura = 0;
     itens.forEach((i) => {
-      const v = totalDoItem(i, i.valorUnitario);
+      const v = totalCompradoDoItem(i, i.valorUnitario);
       total += v;
       if (i.tipo === 'licenca' && i.licencaCobranca !== 'unico' && i.licencaId && recorrentes.has(i.licencaId)) assinatura += v;
     });

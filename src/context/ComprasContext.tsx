@@ -8,7 +8,7 @@
  */
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useApp } from './AppContext.tsx';
-import { totalDoItem } from '../utils/licencaPedido.ts';
+import { totalCompradoDoItem } from '../utils/licencaPedido.ts';
 import { chamadoEncerrado } from '../utils/atendimento.ts';
 import { useRecursos } from './RecursosContext.tsx';
 import { isSupabaseConfigured } from '../services/supabase.ts';
@@ -27,6 +27,7 @@ import {
   mudarStatusPedidoDb,
   receberPedidoDb,
   registrarCompraDb,
+  estornarCompraDb,
   salvarOrcamentosDb,
   salvarPedidoDb,
   solicitarCompraDb,
@@ -61,6 +62,8 @@ interface ComprasContextType {
   solicitarCompra: (p: PedidoCompra) => Promise<{ item?: PedidoCompra; erro?: string }>;
   mudarStatusPedido: (id: string, acao: AcaoPedido, motivo?: string) => Promise<string | null>;
   registrarCompra: (id: string, dados: DadosCompra) => Promise<string | null>;
+  /** A3-06: desfaz a compra ainda sem recebimento; o pedido volta para Aprovado ou é cancelado */
+  estornarCompra: (id: string, motivo: string, destino: 'aprovado' | 'cancelado') => Promise<string | null>;
   receberPedido: (id: string, dados: DadosRecebimento) => Promise<string | null>;
   anexarCotacao: (pedidoId: string, arquivo: File) => Promise<{ caminho?: string; erro?: string }>;
   recarregarCompras: () => Promise<void>;
@@ -446,7 +449,6 @@ export const ComprasProvider: React.FC<{ children: React.ReactNode }> = ({ child
     for (const i of p.itens) {
       if (!i.descricao.trim()) return 'Preencha a descrição de cada item.';
       if (!Number.isInteger(i.quantidade) || i.quantidade < 1) return `Quantidade inválida em "${i.descricao}".`;
-      if (i.tipo === 'acessorio' && !i.estoqueItemId && !p.semValores) return `Escolha o acessório do estoque em "${i.descricao}".`;
     }
     // Seção 14: opções por item (até 10, nenhuma obrigatória); cada uma com loja, fornecedor ou link (regra do banco)
     for (const i of p.itens) {
@@ -667,8 +669,9 @@ export const ComprasProvider: React.FC<{ children: React.ReactNode }> = ({ child
     if (trocou && (d.motivoTroca || '').trim().length < 5) return 'Explique por que a compra foi feita em outro fornecedor.';
     if (d.nfChave && !/^\d{44}$/.test(d.nfChave)) return 'A chave da NF-e tem 44 dígitos.';
     const valores = new Map(d.itens.map((i) => [i.id, i.valorUnitario]));
-    const itens = p.itens.map((i) => ({ ...i, valorUnitario: valores.get(i.id) ?? i.valorUnitario }));
-    const subtotal = Math.round(itens.reduce((s, i) => s + totalDoItem(i, i.valorUnitario), 0) * 100) / 100;
+    const totais = new Map(d.itens.map((i) => [i.id, i.valorTotal]));
+    const itens = p.itens.map((i) => ({ ...i, valorUnitario: valores.get(i.id) ?? i.valorUnitario, valorTotalPago: totais.get(i.id) }));
+    const subtotal = Math.round(itens.reduce((s, i) => s + totalCompradoDoItem(i, i.valorUnitario), 0) * 100) / 100;
     const frete = d.frete || 0;
     const desconto = d.desconto || 0;
     const parcelas = Math.max(1, Math.floor(d.parcelas || 1));
@@ -720,6 +723,45 @@ export const ComprasProvider: React.FC<{ children: React.ReactNode }> = ({ child
     } else {
       await Promise.all([recarregarCompras(), app.refreshSupabaseData()]);
     }
+    return null;
+  };
+
+  const estornarCompra: ComprasContextType['estornarCompra'] = async (id, motivo, destino) => {
+    if (!(isCompras || isAdmin)) return 'Só Compras (ou o administrador da T.I.) desfaz a compra.';
+    const p = pedidosTodos.find((x) => x.id === id);
+    if (!p || p.status !== 'comprado' || p.itens.some((i) => (i.quantidadeRecebida ?? 0) > 0)) return 'Só uma compra registrada e ainda não recebida pode ser desfeita.';
+    if (motivo.trim().length < 5) return 'Explique por que a compra está sendo desfeita.';
+    const erro = await noBanco(() => estornarCompraDb(id, motivo.trim(), destino));
+    if (erro) return erro;
+    if (!demo) {
+      await Promise.all([recarregarCompras(), app.refreshSupabaseData()]);
+      return null;
+    }
+    app.faturas.filter((f) => f.pedidoId === id && f.status === 'a_pagar').forEach((f) => app.alterarFatura(f.id, { status: 'cancelada' }));
+    mudarLocal(
+      id,
+      destino,
+      {
+        itens: p.itens.map((i) => ({ ...i, valorUnitario: opcaoEscolhida(p, i.id)?.valor || i.valorUnitario, valorTotalPago: undefined, divergencia: undefined })),
+        motivo: destino === 'cancelado' ? motivo.trim() : undefined,
+        fornecedorId: p.cotacoes.find((c) => c.vencedora && c.fornecedorId)?.fornecedorId || undefined,
+        valorFinal: undefined,
+        faturaId: undefined,
+        lojaCompra: undefined,
+        linkCompra: undefined,
+        numeroNf: undefined,
+        nfChave: undefined,
+        nfArquivo: undefined,
+        fornecedorTrocaMotivo: undefined,
+        dataCompra: undefined,
+        vencimento: undefined,
+        formaPagamento: undefined,
+        compraFrete: undefined,
+        compraDesconto: undefined,
+        compraParcelas: undefined,
+      },
+      `Compra desfeita: ${motivo.trim()}`
+    );
     return null;
   };
 
@@ -877,6 +919,7 @@ export const ComprasProvider: React.FC<{ children: React.ReactNode }> = ({ child
         solicitarCompra,
         mudarStatusPedido,
         registrarCompra,
+        estornarCompra,
         receberPedido,
         anexarCotacao,
         recarregarCompras,

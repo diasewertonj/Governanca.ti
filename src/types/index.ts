@@ -1004,6 +1004,8 @@ export interface ItemPedido {
   quantidade: number;
   /** Estimado até a compra; depois, o valor pago (RH e gestor não recebem) */
   valorUnitario?: number;
+  /** Total pago do item quando o unitário arredondado não fecha (100 em 3 unidades) */
+  valorTotalPago?: number;
   ordem: number;
   /** Seção 14: link do produto, valor que quem pediu viu (só ele e a equipe veem) e imagem */
   link?: string;

@@ -5,6 +5,7 @@
  * Quem pediu vê sem valores; o gestor de quem pediu vê os valores para aprovar.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { custoDosItens, dividirEmPecas } from '../../utils/custoCompra.ts';
 import { Ban, Check, ExternalLink, PackageCheck, Paperclip, Pencil, Printer, Send, ShoppingCart, Undo2, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import { useCompras } from '../../context/ComprasContext.tsx';
@@ -20,6 +21,7 @@ import {
   rotuloValorLicenca,
   sufixoCobranca,
   totalDoItem,
+  totalCompradoDoItem,
   valorFechado,
   type DadosLicencaItem,
 } from '../../utils/licencaPedido.ts';
@@ -106,6 +108,9 @@ const hoje = () => {
 };
 const dataHora = (iso?: string) => (iso ? new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—');
 
+/** A3-06: de Comprado só se volta desfazendo a compra */
+const compraDesfeita = (e: PedidoCompra['eventos'][number]) => e.de === 'comprado' && (e.para === 'aprovado' || e.para === 'cancelado');
+
 export const FichaPedido: React.FC<{ pedidoId: string; onClose: () => void }> = ({ pedidoId, onClose }) => {
   const { currentRole, currentUser, employees, fornecedores, assets, licenses, tickets, faturas, abrirFicha, setSelectedTicketIdForDetail, settings } = useApp();
   const { pedidos, mudarStatusPedido, equipeCompras, registrarAprovacao, recarregarCompras, enviarMensagem } = useCompras();
@@ -131,6 +136,7 @@ export const FichaPedido: React.FC<{ pedidoId: string; onClose: () => void }> = 
   const [corrigindoNf, setCorrigindoNf] = useState(false);
   const [comprando, setComprando] = useState(false);
   const [recebendo, setRecebendo] = useState(false);
+  const [desfazendo, setDesfazendo] = useState(false);
   const [registrando, setRegistrando] = useState(false);
   const [painelAlterado, setPainelAlterado] = useState(false);
   const [editandoCotacao, setEditandoCotacao] = useState(false);
@@ -275,7 +281,7 @@ export const FichaPedido: React.FC<{ pedidoId: string; onClose: () => void }> = 
       const c = cotacaoConcluidaEm(p);
       return c ? { em: c.em, por: nome(c.por, c.porNome) } : null;
     }
-    const e = [...p.eventos].reverse().find((x) => !x.campo && (x.para === s || (s === 'em_cotacao' && x.para === 'aguardando')));
+    const e = [...p.eventos].reverse().find((x) => !x.campo && !compraDesfeita(x) && (x.para === s || (s === 'em_cotacao' && x.para === 'aguardando')));
     // Recebido: vale a data informada da entrega (só o dia; o banco grava meio-dia, que não é horário real)
     if (s === 'recebido' && p.recebidoEm) return { em: p.recebidoEm, por: e ? nome(e.por, e.porNome) : nome(p.recebidoPor), soData: true };
     return e ? { em: e.em, por: nome(e.por, e.porNome) } : null;
@@ -588,7 +594,7 @@ export const FichaPedido: React.FC<{ pedidoId: string; onClose: () => void }> = 
                             )}
                             {!p.semValores && (
                               <td data-label="Total" className="num">
-                                {unit != null ? `${brl(totalDoItem(i, unit))}${i.tipo === 'licenca' ? sufixoCobranca(i.licencaCobranca) : ''}` : '—'}
+                                {unit != null ? `${brl(totalCompradoDoItem(i, unit))}${i.tipo === 'licenca' ? sufixoCobranca(i.licencaCobranca) : ''}` : '—'}
                               </td>
                             )}
                           </tr>
@@ -652,9 +658,16 @@ export const FichaPedido: React.FC<{ pedidoId: string; onClose: () => void }> = 
                     <h3 className="secao-titulo">Compra</h3>
                     {/* Achados 21/44: a NF chega depois (ou veio errada): Compras anexa/corrige aqui */}
                     {(ehCompras || isAdmin) && (
-                      <button type="button" onClick={() => setCorrigindoNf(true)} className="btn btn-sm btn-secundario">
-                        <Paperclip /> {p.nfArquivo || p.numeroNf || p.nfChave ? 'Corrigir NF' : 'Anexar NF'}
-                      </button>
+                      <span className="flex flex-wrap gap-2">
+                        <button type="button" onClick={() => setCorrigindoNf(true)} className="btn btn-sm btn-secundario">
+                          <Paperclip /> {p.nfArquivo || p.numeroNf || p.nfChave ? 'Corrigir NF' : 'Anexar NF'}
+                        </button>
+                        {p.status === 'comprado' && p.itens.every((i) => !i.quantidadeRecebida) && (
+                          <button type="button" onClick={() => setDesfazendo(true)} className="btn btn-sm btn-secundario">
+                            <Undo2 /> Desfazer compra
+                          </button>
+                        )}
+                      </span>
                     )}
                   </div>
                   <dl className="grade-dados">
@@ -801,7 +814,9 @@ export const FichaPedido: React.FC<{ pedidoId: string; onClose: () => void }> = 
                           {dataHora(e.em)} · {nome(e.por, e.porNome)}
                         </span>
                         <span className="font-semibold">
-                          {e.campo === 'item'
+                          {compraDesfeita(e)
+                            ? 'Compra desfeita'
+                            : e.campo === 'item'
                             ? 'Item alterado'
                             : e.campo === 'cotacao'
                             ? 'Cotação concluída'
@@ -829,9 +844,80 @@ export const FichaPedido: React.FC<{ pedidoId: string; onClose: () => void }> = 
       {editandoPedido && <FormPedido inicial={p} simples onClose={() => setEditandoPedido(false)} />}
       {corrigindoNf && <FormNf pedido={p} onClose={(msg) => { setCorrigindoNf(false); if (msg) setSucesso(msg); }} />}
       {comprando && <FormCompra pedido={p} onClose={() => setComprando(false)} />}
+      {desfazendo && <FormEstorno pedido={p} onClose={(msg) => { setDesfazendo(false); if (msg) setSucesso(msg); }} />}
       {recebendo && <FormRecebimento pedido={p} onClose={(msg) => { setRecebendo(false); if (msg) setSucesso(msg); }} />}
       {registrando && <FormAprovacao pedido={p} impacto={impacto} onClose={() => setRegistrando(false)} />}
     </>
+  );
+};
+
+/** A3-06: compra registrada errada ou que não vai acontecer (antes do recebimento) */
+const FormEstorno: React.FC<{ pedido: PedidoCompra; onClose: (sucesso?: string) => void }> = ({ pedido: p, onClose }) => {
+  const { estornarCompra } = useCompras();
+  const [destino, setDestino] = useState<'aprovado' | 'cancelado'>('aprovado');
+  const [motivo, setMotivo] = useState('');
+  const [erro, setErro] = useState('');
+  const [salvando, setSalvando] = useState(false);
+  const salvar = async () => {
+    if (motivo.trim().length < 5) return setErro('Explique por que a compra está sendo desfeita.');
+    setSalvando(true);
+    const r = await estornarCompra(p.id, motivo, destino);
+    setSalvando(false);
+    if (r) setErro(r);
+    else onClose(`Compra de ${p.codigo} desfeita: o gasto foi cancelado e o pedido ${destino === 'aprovado' ? 'voltou para Aprovado' : 'foi cancelado'}.`);
+  };
+  return (
+    <Janela
+      titulo="Desfazer compra"
+      subtitulo={`${p.codigo} · ${p.titulo}`}
+      tamanho="m"
+      onFechar={() => onClose()}
+      rodape={
+        <>
+          <button type="button" onClick={() => onClose()} className="btn btn-secundario">
+            <X /> Voltar
+          </button>
+          <button type="button" disabled={salvando} onClick={salvar} className="btn btn-primario">
+            <Undo2 /> {salvando ? 'Desfazendo…' : 'Desfazer compra'}
+          </button>
+        </>
+      }
+    >
+      <div className="space-y-3">
+        <p className="text-slate-700">Os gastos desta compra são cancelados (ficam no histórico) e os dados da compra e da NF saem do pedido.</p>
+        <fieldset className="space-y-1">
+          <legend className="rotulo">O que acontece com o pedido</legend>
+          {(
+            [
+              ['aprovado', 'Volta para Aprovado, para registrar a compra de novo'],
+              ['cancelado', 'É cancelado (não vai ser comprado)'],
+            ] as const
+          ).map(([valor, rotulo]) => (
+            <label key={valor} className="flex items-center gap-2 text-slate-700">
+              <input type="radio" name="estorno-destino" checked={destino === valor} onChange={() => setDestino(valor)} /> {rotulo}
+            </label>
+          ))}
+        </fieldset>
+        <div>
+          <label htmlFor="estorno-motivo" className="rotulo">Motivo *</label>
+          <input
+            id="estorno-motivo"
+            value={motivo}
+            onChange={(e) => {
+              setMotivo(e.target.value);
+              setErro('');
+            }}
+            placeholder="Ex.: valor digitado errado; o fornecedor cancelou"
+            className="campo"
+          />
+        </div>
+        {erro && (
+          <p role="alert" className="erro">
+            {erro}
+          </p>
+        )}
+      </div>
+    </Janela>
   );
 };
 
@@ -882,6 +968,8 @@ const FormCompra: React.FC<{ pedido: PedidoCompra; onClose: () => void }> = ({ p
     setValoresBase(v);
     setErro('');
   };
+  // A3-08: total digitado no "Total do item" (vale mesmo quando o unitário arredondado não fecha)
+  const [totais, setTotais] = useState<Record<string, number | undefined>>({});
   const [tentou, setTentou] = useState(false);
   const [frete, setFrete] = useState<number | undefined>();
   const [desconto, setDesconto] = useState<number | undefined>();
@@ -894,7 +982,8 @@ const FormCompra: React.FC<{ pedido: PedidoCompra; onClose: () => void }> = ({ p
   );
   const itemComCobranca = (i: PedidoCompra['itens'][number]) =>
     i.tipo === 'licenca' ? { ...i, licencaCobranca: cobLic[i.id]?.cobranca, licencaPrecoAssento: cobLic[i.id]?.precoAssento } : i;
-  const subtotal = p.itens.reduce((s, i) => s + totalDoItem(itemComCobranca(i), valores[i.id]), 0);
+  const totalItem = (i: PedidoCompra['itens'][number]) => totais[i.id] ?? totalDoItem(itemComCobranca(i), valores[i.id]);
+  const subtotal = Math.round(p.itens.reduce((s, i) => s + totalItem(i), 0) * 100) / 100;
   const total = totalDaCompra(subtotal, frete, desconto);
   // 23/12: com licença, o vencimento da fatura é o 1º vencimento dela; só software/serviço não tem frete
   const temLicenca = p.itens.some((i) => i.tipo === 'licenca');
@@ -925,7 +1014,7 @@ const FormCompra: React.FC<{ pedido: PedidoCompra; onClose: () => void }> = ({ p
       // Achado 22/12: sem "não dá para desfazer… pode ser cancelado" (texto contraditório)
       mensagem: `Gera o gasto de ${brl(total)} em ${CAMINHO_GASTOS} (vence em ${formatDate(vencimento)}) e o pedido passa para Comprado, com os valores fixos.${
         nfArquivo || numeroNf.trim() ? '' : ' A NF pode ser anexada depois, na ficha do pedido.'
-      } Para corrigir um valor depois, cancele o gasto em ${CAMINHO_GASTOS}.`,
+      } Se algo estiver errado, dá para usar "Desfazer compra" na ficha, antes do recebimento.`,
       confirmar: 'Registrar compra',
     });
     if (!ok) return;
@@ -944,6 +1033,7 @@ const FormCompra: React.FC<{ pedido: PedidoCompra; onClose: () => void }> = ({ p
       itens: p.itens.map((i) => ({
         id: i.id,
         valorUnitario: valores[i.id] || 0,
+        ...(totais[i.id] != null && totais[i.id] !== totalDoItem(itemComCobranca(i), valores[i.id]) ? { valorTotal: totais[i.id] } : {}),
         // Pedido antigo: a cobrança informada aqui vai para o item
         ...(i.tipo === 'licenca' && !i.licencaCobranca && cobLic[i.id]?.cobranca
           ? { licencaCobranca: cobLic[i.id].cobranca, licencaPrecoAssento: cobLic[i.id].precoAssento }
@@ -1109,15 +1199,25 @@ const FormCompra: React.FC<{ pedido: PedidoCompra; onClose: () => void }> = ({ p
                   </span>
                   <span>
                     <label htmlFor={`compra-val-${i.id}`} className="texto-aux">{i.tipo === 'licenca' ? rotuloValorLicenca(i) : 'Unitário'}</label>
-                    <CampoPreco id={`compra-val-${i.id}`} valor={valores[i.id]} onMudar={(v) => setValores({ ...valores, [i.id]: v })} />
+                    <CampoPreco
+                      id={`compra-val-${i.id}`}
+                      valor={valores[i.id]}
+                      onMudar={(v) => {
+                        setValores({ ...valores, [i.id]: v });
+                        setTotais({ ...totais, [i.id]: undefined });
+                      }}
+                    />
                   </span>
                   <span>
                     <label htmlFor={`compra-total-${i.id}`} className="texto-aux">Total do item{sufixo}</label>
                     <CampoMoeda
                       id={`compra-total-${i.id}`}
                       className="campo campo-sm"
-                      valor={valores[i.id] != null ? totalDoItem(i, valores[i.id]) : undefined}
-                      onMudar={(v) => setValores({ ...valores, [i.id]: v != null ? Math.round((v / fator) * 100) / 100 : undefined })}
+                      valor={valores[i.id] != null ? totalItem(orig) : undefined}
+                      onMudar={(v) => {
+                        setValores({ ...valores, [i.id]: v != null ? Math.round((v / fator) * 100) / 100 : undefined });
+                        setTotais({ ...totais, [i.id]: v });
+                      }}
                     />
                   </span>
                 </div>
@@ -1129,7 +1229,10 @@ const FormCompra: React.FC<{ pedido: PedidoCompra; onClose: () => void }> = ({ p
                       <select
                         id={`compra-cob-${i.id}`}
                         value={cobLic[i.id]?.cobranca || ''}
-                        onChange={(e) => setCobLic({ ...cobLic, [i.id]: { ...cobLic[i.id], cobranca: (e.target.value || undefined) as CobrancaLicenca | undefined } })}
+                        onChange={(e) => {
+                          setCobLic({ ...cobLic, [i.id]: { ...cobLic[i.id], cobranca: (e.target.value || undefined) as CobrancaLicenca | undefined } });
+                          setTotais({ ...totais, [i.id]: undefined });
+                        }}
                         className="campo campo-sm"
                       >
                         {!cobLic[i.id]?.cobranca && <option value="">Escolha…</option>}
@@ -1146,7 +1249,10 @@ const FormCompra: React.FC<{ pedido: PedidoCompra; onClose: () => void }> = ({ p
                         <select
                           id={`compra-preco-${i.id}`}
                           value={cobLic[i.id]?.precoAssento === false ? 'fechado' : 'assento'}
-                          onChange={(e) => setCobLic({ ...cobLic, [i.id]: { ...cobLic[i.id], precoAssento: e.target.value === 'assento' } })}
+                          onChange={(e) => {
+                            setCobLic({ ...cobLic, [i.id]: { ...cobLic[i.id], precoAssento: e.target.value === 'assento' } });
+                            setTotais({ ...totais, [i.id]: undefined });
+                          }}
                           className="campo campo-sm"
                         >
                           <option value="assento">Por assento</option>
@@ -1452,7 +1558,13 @@ const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: (sucesso?: stri
   );
   const [garantiaManual, setGarantiaManual] = useState<Record<string, string>>({});
   const [soManual, setSoManual] = useState<Record<string, string>>({});
-  const [valores, setValores] = useState<Record<string, number | undefined>>(() => Object.fromEntries(equipamentos.map((i) => [i.id, i.valorUnitario])));
+  // A3-03/A3-10: sem valor digitado, cada peça leva a sua parte do custo do item (frete e desconto rateados)
+  const [valores, setValores] = useState<Record<string, number | undefined>>({});
+  const custos = custoDosItens(p);
+  const pecasPorUnidade = (i: PedidoCompra['itens'][number]) => (i.quantidade ? patrimoniosDoItem(i) / i.quantidade : 1);
+  /** Valor da n-ésima peça desta entrega (as já recebidas ficaram com as primeiras partes) */
+  const valorDaPeca = (i: PedidoCompra['itens'][number], n: number) =>
+    custos[i.id] > 0 ? dividirEmPecas(custos[i.id], patrimoniosDoItem(i))[(i.quantidadeRecebida ?? 0) * pecasPorUnidade(i) + n] : undefined;
 
   const [erro, setErro] = useState('');
   const [tentou, setTentou] = useState(false);
@@ -1466,6 +1578,8 @@ const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: (sucesso?: stri
   const licItens = p.itens.filter((i) => i.tipo === 'licenca');
   const soLicencasRec = licItens.length > 0 && licItens.length === p.itens.length;
   const destino =employees.find((e) => e.id === p.colaboradorDestinoId && e.status !== 'desligado');
+  // A3-04/A3-R1: licença criada por este pedido, ou item que já teve entrega: o valor do plano já inclui a compra
+  const acrescimoNoPlano = (i: PedidoCompra['itens'][number], l: { pedidoId?: string }) => l.pedidoId === p.id || (i.quantidadeRecebida ?? 0) > 0;
   const [dadosLic, setDadosLic] = useState<Record<string, LicencaRecebimento>>(() =>
     Object.fromEntries(
       licItens.map((i) => {
@@ -1479,7 +1593,7 @@ const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: (sucesso?: stri
             valorAssento: i.valorUnitario,
             // Existente com valor fechado: atual + o acréscimo da compra; nova com valor fechado: o valor do plano
             valorTotal: l
-              ? licencaDepois(l, qtd, totalDoItem({ ...i, quantidade: qtd }, i.valorUnitario)).sugerido
+              ? licencaDepois(l, qtd, totalDoItem({ ...i, quantidade: qtd }, i.valorUnitario), acrescimoNoPlano(i, l)).sugerido
               : i.valorUnitario
                 ? totalDoItem({ ...i, quantidade: qtd, licencaCobranca: d.cobranca, licencaPrecoAssento: d.precoAssento }, i.valorUnitario)
                 : undefined,
@@ -1504,8 +1618,10 @@ const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: (sucesso?: stri
     const l = licenses.find((x) => x.id === i.licencaId);
     const d = dadosLic[i.id];
     const qtd = qtdEntrega[i.id] ?? 0;
-    const dep = l ? licencaDepois(l, qtd, totalDoItem({ ...i, quantidade: qtd }, i.valorUnitario)) : null;
-    const novaTotal = !l && d.cobranca && d.cobranca !== 'unico' ? (d.precoAssento ? (d.valorAssento != null ? Math.round(d.valorAssento * qtd * 100) / 100 : undefined) : d.valorTotal) : undefined;
+    const dep = l ? licencaDepois(l, qtd, totalDoItem({ ...i, quantidade: qtd }, i.valorUnitario), acrescimoNoPlano(i, l)) : null;
+    // A3-08: todos os assentos pelo preço da compra = o total pago do item (100 em 3, não 99,99)
+    const porAssento = d.valorAssento == null ? undefined : qtd === i.quantidade ? totalCompradoDoItem({ ...i, licencaPrecoAssento: true }, d.valorAssento) : Math.round(d.valorAssento * qtd * 100) / 100;
+    const novaTotal = !l && d.cobranca && d.cobranca !== 'unico' ? (d.precoAssento ? porAssento : d.valorTotal) : undefined;
     return { item: i, licenca: l, dados: d, qtd, depois: dep, valorFinal: l ? (dep?.automatico ? dep.valor : d.valorTotal) : novaTotal };
   });
 
@@ -1645,7 +1761,7 @@ const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: (sucesso?: stri
           customFields: customFieldsDaConfig(config[l.itemId] || {}),
           dataGarantia: d?.garantia || undefined,
           sistemaOperacional: d?.temSo ? d.so.trim() || undefined : undefined,
-          valorCompra: valores[l.itemId],
+          valorCompra: valores[l.itemId] ?? (d ? valorDaPeca(d.item, d.linhas.indexOf(l)) : undefined),
           colaboradorId: l.colaboradorId || undefined,
         };
       }),
@@ -1813,7 +1929,10 @@ const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: (sucesso?: stri
                         <div className="sm:w-72">
                           <label htmlFor={`rec-lic-total-${i.id}`} className="rotulo">Novo valor da licença{sufixo} *</label>
                           <CampoMoeda id={`rec-lic-total-${i.id}`} className="campo" valor={d.valorTotal} onMudar={(v) => mudarLic(i.id, { valorTotal: v })} />
-                          <p className="ajuda">Valor fechado do plano: confira na fatura do fornecedor. Sugestão: o atual + os assentos novos pelo preço da compra.</p>
+                          <p className="ajuda">
+                            Valor fechado do plano: confira na fatura do fornecedor.{' '}
+                            {acrescimoNoPlano(i, x.licenca) ? 'O valor atual já inclui esta compra: mantenha, a não ser que o plano tenha mudado.' : 'Sugestão: o atual + os assentos novos pelo preço da compra.'}
+                          </p>
                         </div>
                       )}
                     </>
@@ -1988,10 +2107,18 @@ const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: (sucesso?: stri
                   )}
                 </div>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_10rem] sm:items-center">
-                  <label htmlFor={`rec-val-${d.item.id}`} className="text-slate-700">
-                    Valor pago por unidade
-                  </label>
-                  <CampoMoeda id={`rec-val-${d.item.id}`} className="campo campo-sm" valor={valores[d.item.id]} onMudar={(v) => setValores({ ...valores, [d.item.id]: v })} />
+                  <span>
+                    <label htmlFor={`rec-val-${d.item.id}`} className="text-slate-700">
+                      Valor pago por {pecasPorUnidade(d.item) > 1 ? 'peça' : 'unidade'}
+                    </label>
+                    {valores[d.item.id] === undefined && custos[d.item.id] > 0 && (pecasPorUnidade(d.item) > 1 || !!p.compraFrete || !!p.compraDesconto || d.item.valorTotalPago != null) && (
+                      <span className="ajuda block">
+                        Item: {brl(custos[d.item.id])}
+                        {p.compraFrete || p.compraDesconto ? ' já com frete/desconto rateados' : ''}, dividido por {patrimoniosDoItem(d.item)} {pecasPorUnidade(d.item) > 1 ? 'peças' : 'unidades'}. Sobra de centavos vai nas primeiras.
+                      </span>
+                    )}
+                  </span>
+                  <CampoMoeda id={`rec-val-${d.item.id}`} className="campo campo-sm" valor={valores[d.item.id] ?? valorDaPeca(d.item, 0)} onMudar={(v) => setValores({ ...valores, [d.item.id]: v })} />
                 </div>
                 <fieldset className="space-y-2">
                   <legend className="rotulo">Cada unidade</legend>
