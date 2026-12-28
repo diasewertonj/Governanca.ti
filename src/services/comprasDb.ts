@@ -124,6 +124,7 @@ const deItem = (r: Linha): ItemPedido => ({
   licencaRenovacaoAuto: r.licenca_renovacao_auto == null ? undefined : !!r.licenca_renovacao_auto,
   quantidade: Number(r.quantidade) || 1,
   valorUnitario: num(r.valor_unitario),
+  valorTotalPago: num(r.valor_total_pago),
   ordem: Number(r.ordem) || 0,
   link: txt(r.link),
   valorReferencia: num(r.valor_referencia),
@@ -493,6 +494,12 @@ export async function corrigirNfPedidoDb(id: string, d: { numeroNf?: string; nfC
   );
 }
 
+/** A3-06: desfaz a compra ainda sem recebimento (cancela o gasto) */
+export async function estornarCompraDb(id: string, motivo: string, destino: 'aprovado' | 'cancelado') {
+  if (!supabase) return;
+  await checar(bd().rpc('estornar_compra_pedido', { p_pedido: id, p_motivo: motivo, p_destino: destino }));
+}
+
 export interface DadosCompra {
   fornecedorId: string;
   numeroNf?: string;
@@ -507,7 +514,7 @@ export interface DadosCompra {
   loja?: string;
   link?: string;
   /** 23/12: pedido antigo sem cobrança da licença informa aqui */
-  itens: { id: string; valorUnitario: number; licencaCobranca?: CobrancaLicenca; licencaPrecoAssento?: boolean }[];
+  itens: { id: string; valorUnitario: number; /** Só quando o unitário arredondado não fecha no total */ valorTotal?: number; licencaCobranca?: CobrancaLicenca; licencaPrecoAssento?: boolean }[];
   frete?: number;
   desconto?: number;
   parcelas?: number;
@@ -532,6 +539,7 @@ export async function registrarCompraDb(id: string, d: DadosCompra): Promise<str
         itens: d.itens.map((i) => ({
           id: i.id,
           valor_unitario: i.valorUnitario,
+          ...(i.valorTotal != null ? { valor_total: i.valorTotal } : {}),
           ...(i.licencaCobranca ? { licenca_cobranca: i.licencaCobranca } : {}),
           ...(i.licencaPrecoAssento != null ? { licenca_preco_assento: i.licencaPrecoAssento } : {}),
         })),
