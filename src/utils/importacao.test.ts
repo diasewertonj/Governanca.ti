@@ -287,6 +287,13 @@ describe('Lote 2 · importar equipamentos: tag, duplicado, custódia e uso geral
     expect(nb.fiscal).toMatchObject({ valorCompra: 4500, dataAquisicao: '2026-01-10', dataGarantia: '2027-01-10' });
   });
 
+  it('linha sem data de compra não ganha data nem garantia inventadas, e a prévia avisa (A2-01)', () => {
+    const monitor = plano.linhas[1];
+    expect(monitor.dados!.fiscal).toMatchObject({ valorCompra: 899.9, dataAquisicao: '', dataGarantia: '' });
+    expect(monitor.aviso).toContain('Sem data de compra');
+    expect(plano.linhas[0].aviso || '').not.toContain('Sem data de compra');
+  });
+
   it('estoque, uso geral e categoria inferida do tipo', () => {
     const monitor = plano.linhas[1].dados!;
     expect(monitor).toMatchObject({ status: 'disponivel', localizacaoFisica: 'Estoque de T.I.' });
