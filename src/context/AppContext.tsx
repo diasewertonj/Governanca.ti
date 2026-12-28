@@ -1,5 +1,7 @@
 import React, { createContext, useCallback, useContext, useRef, useState, useEffect } from 'react';
 import { confirmarDescarte } from '../components/comum/BarraAlteracoes.tsx';
+import { avisar as avisarUsuario } from '../components/ui/dialogo.tsx';
+import { buscarEAbrirChamado, comAvulsos, comChamado } from '../utils/abrirChamado.ts';
 import {
   AnexoAtivo,
   CategoriaAnexoAtivo,
@@ -74,6 +76,7 @@ import {
   liberarAssentoDb,
   limparAgendaItemDb,
   fetchTicketsFromDb,
+  fetchTicketPorIdDb,
   insertTicketDb,
   updateTicketDb,
   resolverChamadoDb,
@@ -666,6 +669,32 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
     return null;
   };
 
+  const [dbErro, setDbErroBruto] = useState<string | null>(null);
+  // Sessão vencida: qualquer "Não foi possível …: <motivo>" vira a mensagem única e clara
+  const setDbErro = (m: string | null) => setDbErroBruto(m && /Sua sessão venceu/.test(m) ? MSG_SESSAO_VENCIDA : m);
+
+  // A4-12: chamados abertos pelo id (fora da janela carregada) continuam na lista depois de recarregar
+  const chamadosAvulsos = useRef(new Set<string>());
+  // Carga dos chamados: devolve como atualizar a lista (null = não leu, fica como está)
+  const carregarChamados = async (): Promise<((antes: Ticket[]) => Ticket[]) | null> => {
+    let semConversas = false;
+    const lista = await fetchTicketsFromDb(() => {
+      semConversas = true;
+    });
+    if (!lista) return null;
+    const faltam = [...chamadosAvulsos.current].filter((id) => !lista.some((t) => t.id === id));
+    const avulsos = await Promise.all(faltam.map((id) => fetchTicketPorIdDb(id).catch(() => null)));
+    const todos = [...lista, ...avulsos.filter((t): t is Ticket => Boolean(t))];
+    // Aberto pelo id DURANTE esta carga não está em `todos`: vem da lista que está na tela
+    if (!semConversas) return (antes) => comAvulsos(todos, antes, chamadosAvulsos.current);
+    setDbErro('Não foi possível carregar as conversas dos chamados. Atualize a página.');
+    // Mantém as conversas que já estavam na tela
+    return (antes) => {
+      const conversas = new Map(antes.map((t) => [t.id, t.mensagens]));
+      return comAvulsos(todos, antes, chamadosAvulsos.current).map((t) => ({ ...t, mensagens: conversas.get(t.id) ?? t.mensagens }));
+    };
+  };
+
   // Limpa todo o estado de negócio (logout, sessão expirada)
   const limparEstado = () => {
     // Demonstração: sair só encerra a sessão. Os dados de exemplo são a única cópia (ficam no
@@ -681,6 +710,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
     setContaAtual(null);
     setAssets([]);
     setLicenses([]);
+    chamadosAvulsos.current.clear();
     setTickets([]);
     setTerms([]);
     setAtribuicoesLicenca([]);
@@ -715,7 +745,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
             fetchEmployeesFromDb(),
             fetchAssetsFromDb(),
             fetchLicensesFromDb(),
-            fetchTicketsFromDb(),
+            carregarChamados(),
             fetchTermsFromDb(),
             fetchSettingsFromDb(),
           ]),
@@ -990,10 +1020,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
   };
   const fecharProcesso = () => setProcessoAberto(null);
   const abrirChamado = abrirOuFechar('chamado');
+  const abrirDetalhe = (t: Ticket) =>
+    t.tipo === 'onboarding' || t.tipo === 'offboarding' ? abrirProcesso(t.id) : abrirChamado(t.id);
   const setSelectedTicketIdForDetail = (id: string | null) => {
-    const t = id ? tickets.find((x) => x.id === id) : undefined;
-    if (t && (t.tipo === 'onboarding' || t.tipo === 'offboarding')) return abrirProcesso(t.id);
-    abrirChamado(id);
+    if (!id) return abrirChamado(id);
+    const t = tickets.find((x) => x.id === id);
+    if (t) return abrirDetalhe(t);
+    if (!isSupabaseConfigured) return abrirChamado(id);
+    void buscarEAbrirChamado(id, {
+      buscar: fetchTicketPorIdDb,
+      abrir: (achado) => {
+        chamadosAvulsos.current.add(achado.id);
+        setTickets((prev) => comChamado(prev, achado));
+        abrirDetalhe(achado);
+      },
+      avisar: (mensagem) => void avisarUsuario({ titulo: 'Chamado', mensagem }),
+      mensagemDeErro,
+    });
   };
   const [softwareModalOpen, setSoftwareModalOpen] = useState<boolean>(false);
   const [softwareToEdit, setSoftwareToEdit] = useState<SoftwareLicense | null>(null);
@@ -1134,9 +1177,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
   // A tela muda na hora (otimista); se o banco recusar, a mudança é desfeita
   // e o motivo aparece no aviso de erro.
   // ---------------------------------------------------------------------------
-  const [dbErro, setDbErroBruto] = useState<string | null>(null);
-  // Sessão vencida: qualquer "Não foi possível …: <motivo>" vira a mensagem única e clara
-  const setDbErro = (m: string | null) => setDbErroBruto(m && /Sua sessão venceu/.test(m) ? MSG_SESSAO_VENCIDA : m);
 
   // ---------------------------------------------------------------------------
   // Fase 5: alterações não salvas registradas pelas telas (origem -> itens).
@@ -2837,7 +2877,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
       fetchRecursosFromDb(),
       fetchAssetsFromDb(),
       fetchLicensesFromDb(),
-      fetchTicketsFromDb(),
+      carregarChamados(),
       fetchLembretesFromDb(),
       fetchTermsFromDb(),
     ]);

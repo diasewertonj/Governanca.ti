@@ -12,6 +12,7 @@ import {
   gerarChaveMonitorDb,
   lerFichaDb,
   lerPainelMonitorDb,
+  passarFichaDb,
   removerSilencioDb,
   salvarConfigMonitorDb,
   silenciarDb,
@@ -207,6 +208,26 @@ export function useMonitoramento(ativo = true) {
     }));
   }, []);
 
+  /** "Nome repetido": a ficha da máquina gêmea passa para esta */
+  const passarFicha = useCallback(async (dispositivoId: string) => {
+    if (!demo) {
+      await passarFichaDb(dispositivoId);
+      return recarregar();
+    }
+    mudarDemo((p) => {
+      const nova = p.dispositivos.find((d) => d.id === dispositivoId);
+      const gemea = p.dispositivos.find((d) => d.id !== dispositivoId && d.ativoId && d.nome === nova?.nome);
+      if (!nova || !gemea) return p;
+      return {
+        ...p,
+        dispositivos: p.dispositivos.map((d) =>
+          d.id === nova.id ? { ...d, ativoId: gemea.ativoId } : d.id === gemea.id ? { ...d, ativoId: undefined } : d
+        ),
+        alertas: p.alertas.map((a) => (a.dispositivoId === nova.id && a.tipo === 'nome_repetido' ? { ...a, status: 'fechado', fechadoEm: new Date().toISOString() } : a)),
+      };
+    });
+  }, []);
+
   /** Ficha criada com os dados do agente: liga ao dispositivo (o "sem ficha" fecha) */
   const vincularFichaNova = useCallback(async (dispositivoId: string, ativoId: string) => {
     if (!demo) {
@@ -297,6 +318,7 @@ export function useMonitoramento(ativo = true) {
     trocarVigilancia,
     arquivar,
     vincular,
+    passarFicha,
     salvarConfig,
     gerarChave,
   };
