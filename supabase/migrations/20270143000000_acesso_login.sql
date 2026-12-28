@@ -5,10 +5,35 @@
 -- todo cadastro sem login, de qualquer conta. Agora quem liga é só a função de servidor
 -- (criar-acesso-nexus e cadastrar-conta, com a chave de serviço), e apenas na ficha pedida.
 -- Junto com este SQL, publique as funções criar-acesso-nexus e cadastrar-conta.
+--
+-- ATENÇÃO, scripts e cargas: quem cria login direto em auth.users precisa ligá-lo à ficha com
+--   select public.ligar_login_colaborador('<id da ficha>', '<uid do login>');
+-- O banco não liga mais pelo e-mail.
+--
+-- TABELA NOVA em migration posterior: termine a migration com  select public.aplicar_senha_em_dia();
+--
+-- EMERGÊNCIA (ninguém consegue usar o sistema por causa deste bloqueio). No SQL Editor:
+--   create or replace function public.acesso_bloqueado() returns boolean
+--     language sql stable security definer set search_path = '' as $$ select false $$;
+--   Isso desliga TODA a exigência de troca da senha provisória: reaplique este arquivo depois.
+--   Se a API de dados continuar recusando tudo, tire também o pre-request:
+--   alter role authenticator reset pgrst.db_pre_request;
+--   notify pgrst, 'reload config';
 
 -- 1) O Auth deixa de ligar cadastros ----------------------------------------------------------
-drop trigger if exists trg_vincular_auth_colaborador on auth.users;
-drop function if exists public.vincular_auth_colaborador();
+--    O gatilho trg_vincular_auth_colaborador está em auth.users, tabela do Supabase (dono:
+--    supabase_auth_admin). Em vez de removê-lo, a função dele passa a não fazer nada.
+create or replace function public.vincular_auth_colaborador()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  return new;
+end;
+$$;
+revoke all on function public.vincular_auth_colaborador() from public, anon, authenticated;
 
 -- 2) O cadastro também não busca login pelo e-mail. Trocar o e-mail da ficha solta o login que
 --    ficou com o e-mail antigo, mas nunca pega o login de outra pessoa. O vínculo antigo sai
@@ -112,6 +137,22 @@ $$;
 revoke all on function public.ligar_login_colaborador(text, uuid) from public, anon, authenticated;
 grant execute on function public.ligar_login_colaborador(text, uuid) to service_role;
 
+-- Antes de apagar o login de um cadastro que falhou: ele não pode ser de mais ninguém
+create or replace function public.login_novo_do_cadastro(p_uid uuid, p_colaborador text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select not exists (select 1 from public.plataforma_admins p where p.auth_user_id = p_uid)
+     and not exists (select 1 from public.conta_admins a where a.auth_user_id = p_uid)
+     and not exists (select 1 from public.colaboradores c where c.auth_user_id = p_uid and c.id <> p_colaborador)
+     and not exists (select 1 from public.vinculos v where v.auth_user_id = p_uid and v.colaborador_id is distinct from p_colaborador)
+$$;
+revoke all on function public.login_novo_do_cadastro(uuid, text) from public, anon, authenticated;
+grant execute on function public.login_novo_do_cadastro(uuid, text) to service_role;
+
 -- 5) Vínculo sempre igual ao cadastro, também quando quem muda o login é outro gatilho ----------
 --    "after update of auth_user_id" não dispara quando é o BEFORE (item 2) que solta o login:
 --    o WHEN compara a linha final.
@@ -163,8 +204,7 @@ begin
 end;
 $$;
 revoke all on function public.senha_trocada() from public, anon, authenticated;
-drop trigger if exists trg_senha_trocada on auth.users;
-create trigger trg_senha_trocada before update on auth.users
+create or replace trigger trg_senha_trocada before update on auth.users
   for each row when (old.encrypted_password is distinct from new.encrypted_password)
   execute function public.senha_trocada();
 
@@ -186,6 +226,41 @@ as $$
 $$;
 revoke all on function public.encerrar_sessoes(uuid) from public, anon, authenticated;
 grant execute on function public.encerrar_sessoes(uuid) to service_role;
+
+-- Provisória vencida não pode deixar a pessoa sem saída: de hora em hora a senha vira aleatória,
+-- o aviso sai e as sessões caem. "Esqueci minha senha" e "Nova senha" voltam a funcionar.
+create or replace function public.expirar_senhas_provisorias()
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_ids uuid[];
+begin
+  with vencidas as (
+    update auth.users u
+       set encrypted_password = extensions.crypt(gen_random_uuid()::text || gen_random_uuid()::text, extensions.gen_salt('bf', 10)),
+           raw_app_meta_data = (u.raw_app_meta_data - 'senha_provisoria_ate')
+             || '{"precisa_trocar_senha": false, "provisoria_vencida": true}'::jsonb
+     where u.raw_app_meta_data ->> 'precisa_trocar_senha' = 'true'
+       and (u.raw_app_meta_data ->> 'senha_provisoria_ate')::timestamptz <= now()
+    returning u.id)
+  select coalesce(array_agg(id), '{}') into v_ids from vencidas;
+  delete from auth.sessions where user_id = any (v_ids);
+  return cardinality(v_ids);
+end;
+$$;
+revoke all on function public.expirar_senhas_provisorias() from public, anon, authenticated, service_role;
+
+do $$
+begin
+  if exists (select 1 from pg_extension where extname = 'pg_cron') then
+    execute $c$select cron.schedule('expirar-senhas-provisorias', '7 * * * *', 'select public.expirar_senhas_provisorias()')$c$;
+  else
+    raise notice 'pg_cron desligado: senha provisória vencida segue bloqueada até alguém rodar expirar_senhas_provisorias()';
+  end if;
+end $$;
 
 -- 7) Bloqueado = sem empresa, sem papel (a partir das definições mais recentes) -----------------
 create or replace function public.empresa_atual()
@@ -244,22 +319,6 @@ end;
 $$;
 grant execute on function public.empresa_atual() to anon, authenticated, service_role;
 
-create or replace function public.meu_papel()
-returns text
-language sql
-stable
-security definer
-set search_path = ''
-as $$
-  select case when v.colaborador_id is null then v.papel else c.role end
-    from public.vinculos v
-    left join public.colaboradores c on c.id = v.colaborador_id
-   where v.auth_user_id = auth.uid()
-     and v.empresa_id = public.empresa_atual()
-     and (v.colaborador_id is null or c.status <> 'desligado')
-     and not public.acesso_bloqueado()
-$$;
-
 create or replace function public.sou_plataforma()
 returns boolean
 language sql
@@ -290,10 +349,37 @@ $$;
 revoke all on function public.conferir_acesso_liberado() from public;
 grant execute on function public.conferir_acesso_liberado() to anon, authenticated, service_role;
 
+-- Autoteste ANTES de registrar: um erro aqui derrubaria a API inteira. Só então o pre-request
+-- entra (ALTER ROLE ... SET mexe apenas neste parâmetro; os demais do authenticator ficam).
 do $$
 declare
-  v_atual text;
+  v_claims text := current_setting('request.jwt.claims', true);
+  v_atual  text;
+  v_recusou boolean := false;
+  v_eu     text := current_user; -- volta a ele (e não ao usuário da conexão) depois de testar os papéis
 begin
+  perform set_config('request.jwt.claims', '', true);
+  set local role anon;
+  perform public.conferir_acesso_liberado();
+  set local role service_role;
+  perform public.conferir_acesso_liberado();
+  set local role authenticated;
+  perform set_config('request.jwt.claims',
+    '{"sub":"00000000-0000-0000-0000-00000000dead","session_id":"00000000-0000-0000-0000-00000000dead","role":"authenticated"}', true);
+  begin
+    perform public.conferir_acesso_liberado();
+  exception when insufficient_privilege then
+    if sqlerrm not like 'Troque a senha provisória%' then
+      raise;
+    end if;
+    v_recusou := true;
+  end;
+  execute format('set local role %I', v_eu);
+  perform set_config('request.jwt.claims', coalesce(v_claims, ''), true);
+  if not v_recusou then
+    raise exception 'Autoteste: sessão inexistente foi aceita; o pre-request não foi registrado.';
+  end if;
+
   if not exists (select 1 from pg_roles where rolname = 'authenticator') then
     return;
   end if;
@@ -308,8 +394,13 @@ begin
 end $$;
 notify pgrst, 'reload config';
 
--- 8b) Storage e Realtime não passam pelo pre-request: regra restritiva nas tabelas e nos arquivos
-do $$
+-- 8b) Storage e Realtime não passam pelo pre-request: regra restritiva nas tabelas e nos arquivos.
+--     Toda tabela criada depois precisa dela: a migration que a cria chama esta função no fim.
+create or replace function public.aplicar_senha_em_dia()
+returns void
+language plpgsql
+set search_path = ''
+as $$
 declare
   t record;
 begin
@@ -318,13 +409,15 @@ begin
       from pg_class c join pg_namespace n on n.oid = c.relnamespace
      where c.relkind in ('r', 'p') and c.relrowsecurity
        and (n.nspname = 'public' or (n.nspname = 'storage' and c.relname = 'objects'))
+       and not exists (select 1 from pg_policy p where p.polrelid = c.oid and p.polname = 'senha_em_dia')
   loop
-    execute format('drop policy if exists senha_em_dia on %I.%I', t.esquema, t.tabela);
     execute format('create policy senha_em_dia on %I.%I as restrictive for all to authenticated '
                    || 'using ((select not public.acesso_bloqueado())) with check ((select not public.acesso_bloqueado()))',
                    t.esquema, t.tabela);
   end loop;
-end $$;
+end;
+$$;
+revoke all on function public.aplicar_senha_em_dia() from public, anon, authenticated, service_role;
 
 -- 9) Login novo só com e-mail de um domínio da empresa (quando há domínio configurado) -----------
 --    A partir da definição de 20270107000000. O painel da plataforma e o teste grátis não passam
@@ -380,3 +473,6 @@ end;
 $$;
 revoke execute on function public.motivo_sem_senha(text, text) from public, anon;
 grant execute on function public.motivo_sem_senha(text, text) to authenticated;
+
+-- 10) No fim, com todas as tabelas já criadas
+select public.aplicar_senha_em_dia();

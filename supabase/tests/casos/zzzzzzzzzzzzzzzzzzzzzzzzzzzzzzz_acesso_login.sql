@@ -25,9 +25,13 @@ begin
   return public.cadastrar_conta_site('Outra Conta', 'resp@outra.test', 'Outra SA', null, null, 'hash-acesso', 'profissional', 14, '1.0');
 end $f$;
 
-select harness.rodar('acesso_login', 'AL01 o Auth não liga mais cadastros (em auth.users, só o gatilho da troca de senha)', 'ok', null, null,
-  $q$select harness.espera($s$select 1 from pg_trigger t where t.tgrelid = 'auth.users'::regclass and not t.tgisinternal
-     and t.tgname <> 'trg_senha_trocada'$s$, 0)$q$);
+select harness.rodar('acesso_login', 'AL01 o Auth não liga mais cadastros (o gatilho antigo ficou vazio)', 'ok', null, null,
+  $q$do $x$ begin
+    perform harness.espera($s$select 1 from pg_trigger t where t.tgrelid = 'auth.users'::regclass and not t.tgisinternal
+       and t.tgname not in ('trg_senha_trocada', 'trg_vincular_auth_colaborador')$s$, 0);
+    perform harness.espera($s$select 1 from pg_proc where oid = 'public.vincular_auth_colaborador()'::regprocedure
+       and prosrc ilike '%colaboradores%'$s$, 0);
+  end $x$$q$);
 
 select harness.rodar('acesso_login', 'AL02 login criado fora da T.I. não é ligado nem ganha perfil', 'ok', null, null,
   format($q$do $x$ begin
@@ -241,6 +245,50 @@ select harness.rodar('acesso_login', 'AL19 login novo só com e-mail de um domí
 select harness.rodar('acesso_login', 'AL20 pre-request registrado na API de dados', 'ok', null, null,
   $q$select harness.espera($s$select 1 from pg_db_role_setting s, unnest(s.setconfig) c
      where s.setrole = 'authenticator'::regrole and c = 'pgrst.db_pre_request=public.conferir_acesso_liberado'$s$, 1)$q$);
+
+select harness.rodar('acesso_login', 'AL21 pre-request não atrapalha quem não tem login', 'ok', null, 'anon',
+  $q$select public.conferir_acesso_liberado()$q$);
+select harness.rodar('acesso_login', 'AL22 pre-request não atrapalha a função de servidor', 'ok', null, 'service_role',
+  $q$select public.conferir_acesso_liberado()$q$);
+
+select harness.rodar('acesso_login', 'AL23 provisória vencida: senha trocada por aleatória, aviso sai e sessões caem', 'ok', null, null,
+  format($q$do $x$ begin
+    perform harness.provisoria(%1$L, interval '-1 minute');
+    insert into auth.sessions (user_id) values (%1$L);
+    if public.expirar_senhas_provisorias() <> 1 then raise exception 'não expirou'; end if;
+    perform harness.espera($s$select 1 from auth.users where id = %1$L and encrypted_password like '$2%%'
+      and raw_app_meta_data ->> 'precisa_trocar_senha' = 'false' and raw_app_meta_data ->> 'provisoria_vencida' = 'true'$s$, 1);
+    perform harness.espera($s$select 1 from auth.sessions where user_id = %1$L$s$, 0);
+  end $x$$q$, :'u1'));
+
+select harness.rodar('acesso_login', 'AL24 provisória no prazo não é mexida', 'ok', null, null,
+  format($q$do $x$ begin
+    perform harness.provisoria(%1$L, interval '1 hour');
+    perform public.expirar_senhas_provisorias();
+    perform harness.espera($s$select 1 from auth.users where id = %1$L and encrypted_password = 'hash-provisorio'
+      and raw_app_meta_data ->> 'precisa_trocar_senha' = 'true'$s$, 1);
+  end $x$$q$, :'u1'));
+
+select harness.rodar('acesso_login', 'AL25 tabela nova recebe a regra senha_em_dia pela função', 'ok', null, null,
+  $q$do $x$ begin
+    create table public.al_nova (id int);
+    alter table public.al_nova enable row level security;
+    perform public.aplicar_senha_em_dia();
+    perform harness.espera($s$select 1 from pg_policy where polrelid = 'public.al_nova'::regclass and polname = 'senha_em_dia'$s$, 1);
+  end $x$$q$);
+
+select harness.rodar('acesso_login', 'AL26 desfazer cadastro não considera novo o login de outra pessoa', 'ok', null, null,
+  format($q$do $x$ begin
+    perform harness.ficha('al-dona', 'dona@x.test');
+    perform harness.ficha('al-nova', 'nova@x.test');
+    insert into auth.users (id, email) values (%1$L, 'dona@x.test'), (%2$L, 'nova@x.test');
+    perform public.ligar_login_colaborador('al-dona', %1$L);
+    if public.login_novo_do_cadastro(%1$L, 'al-nova') then raise exception 'login de outra ficha passou'; end if;
+    if not public.login_novo_do_cadastro(%2$L, 'al-nova') then raise exception 'login solto foi recusado'; end if;
+    insert into public.conta_admins (conta_id, auth_user_id)
+    select e.conta_id, %2$L from public.empresas e where e.id = 'emp-0001';
+    if public.login_novo_do_cadastro(%2$L, 'al-nova') then raise exception 'responsável passou'; end if;
+  end $x$$q$, :'u1', :'u2'));
 
 -- Devolve os gatilhos de teste aos casos que rodam depois deste (mesmos de apoio/04_ligacao_como_ti.sql)
 create trigger trg_harness_ligar_login after insert on auth.users

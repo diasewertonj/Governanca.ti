@@ -72,6 +72,16 @@ try {
   for (const m of antesDosDados) psql(ler(`supabase/migrations/${m}`), m);
   psql(ler('supabase/tests/apoio/03_dados_teste.sql'), 'dados de teste');
   for (const m of depoisDosDados) psql(ler(`supabase/migrations/${m}`), m);
+  // Conferido na 1ª passada (como em produção; na 2ª a função de 20270143 cobriria o esquecimento):
+  // toda tabela com RLS tem a regra senha_em_dia
+  const semRegra = psql(
+    `select n.nspname || '.' || c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where c.relkind in ('r', 'p') and c.relrowsecurity
+        and (n.nspname = 'public' or (n.nspname = 'storage' and c.relname = 'objects'))
+        and not exists (select 1 from pg_policy p where p.polrelid = c.oid and p.polname = 'senha_em_dia' and not p.polpermissive)`,
+    'conferência da regra senha_em_dia'
+  ).trim();
+  if (semRegra) throw new Error(`Tabelas sem a regra senha_em_dia (termine a migration com select public.aplicar_senha_em_dia();):\n${semRegra}`);
   for (const m of migrations) psql(ler(`supabase/migrations/${m}`), `${m} (2ª execução)`);
   console.log(`> ${migrations.length} migrations aplicadas e reaplicadas sem erro`);
 
