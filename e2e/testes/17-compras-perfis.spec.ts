@@ -291,3 +291,32 @@ test('compra: pedido devolvido para ajuste não pode ser aprovado antes da nova 
     .toMatchObject({ status: 'aprovado', aprovador_id: 'e2e-gestor', cotacao_reaberta: false });
   await gestor.ctx.close();
 });
+
+// A3-05: acessório "Novo no estoque" (sem item ligado) pode ser cotado pela T.I.
+test('acessório novo no estoque é cotado sem ligar a um item', async ({ browser }) => {
+  const titulo = `Acessório novo ${Date.now()}`;
+  const colab = await sessao(browser, 'colaborador');
+  await colab.page.getByRole('button', { name: 'Novo pedido de compra' }).first().click();
+  const form = colab.page.getByRole('dialog', { name: 'Novo pedido de compra' });
+  await form.getByLabel('O que precisa ser comprado *').fill(titulo);
+  await form.getByLabel(/Para que é/).fill('Suporte para o monitor da estação nova.');
+  await form.getByLabel(/^Setor/).selectOption({ label: 'Comercial' });
+  await form.getByLabel('Descrição', { exact: true }).first().fill('Suporte articulado de monitor');
+  await form.getByRole('button', { name: 'Enviar pedido' }).click();
+  await expect(form).toBeHidden();
+  await colab.ctx.close();
+
+  const banco = await clienteDe('admin');
+  const { data: pedido } = await banco.from('pedidos_compra').select('id').eq('titulo', titulo).single();
+  const { error } = await banco.from('pedido_itens').update({ tipo: 'acessorio', categoria_ativo: null }).eq('pedido_id', pedido!.id);
+  expect(error).toBeNull();
+
+  const sup = await sessao(browser, 'suporte');
+  await abrirPedido(sup.page, titulo);
+  await cotarPedido(sup.page, '80');
+  const { data: opcoes } = await banco.from('pedido_cotacoes').select('valor').eq('pedido_id', pedido!.id);
+  expect(opcoes).toHaveLength(1);
+  const { data: itens } = await banco.from('pedido_itens').select('tipo, estoque_item_id').eq('pedido_id', pedido!.id);
+  expect(itens).toEqual([{ tipo: 'acessorio', estoque_item_id: null }]);
+  await sup.ctx.close();
+});

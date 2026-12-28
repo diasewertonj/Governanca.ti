@@ -164,7 +164,7 @@ export const FaturasSecao: React.FC<FaturasSecaoProps> = ({ alvo, periodicidade 
 
   const cancelar = async (f: Fatura) => {
     // A3-06: compra registrada errada se desfaz pelo pedido (cancelar só o gasto o deixa como comprado)
-    const compra = pedidosCompra.find((p) => p.id === f.pedidoId && p.status === 'comprado' && p.itens.every((i) => !i.quantidadeRecebida));
+    const compra = pedidosCompra.find((p) => p.id === f.pedidoId && p.status === 'comprado' && !p.recebidoEm && p.itens.every((i) => !i.quantidadeRecebida));
     const ok = await confirmar({
       titulo: `Cancelar o gasto de ${rotuloCompetencia(f.competencia)}?`,
       mensagem: `Ele sai dos totais e fica no histórico como cancelado. Não dá para desfazer: lance outro se precisar.${

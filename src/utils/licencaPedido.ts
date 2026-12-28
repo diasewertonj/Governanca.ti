@@ -106,6 +106,19 @@ export const totalDoItem = (i: ItemValor, unitario: number | undefined) => Math.
 export const totalCompradoDoItem = (i: ItemValor & Pick<ItemPedido, 'valorUnitario' | 'valorTotalPago'>, unitario: number | undefined) =>
   i.valorTotalPago != null && unitario === i.valorUnitario ? i.valorTotalPago : totalDoItem(i, unitario);
 
+/** Licença por assento criada por este pedido, agora com todos os assentos comprados: vale o total
+ *  pago (100 em 3, não 99,99) — a mesma regra do receber_pedido. Fora disso, undefined. */
+export function totalFechadoDaLicenca(
+  pedidoId: string,
+  i: Pick<ItemPedido, 'quantidade' | 'valorUnitario' | 'valorTotalPago'>,
+  l: Pick<SoftwareLicense, 'pedidoId' | 'assentosTotais' | 'pagamento'>,
+  novos: number
+): number | undefined {
+  return l.pedidoId === pedidoId && l.pagamento?.precoPorAssento && l.pagamento.valorAssento === i.valorUnitario && l.assentosTotais + novos === i.quantidade
+    ? i.valorTotalPago
+    : undefined;
+}
+
 /** Rótulo do valor do item de licença: por assento, do plano (nova), acréscimo no plano (existente) ou por licença (único) */
 export function rotuloValorLicenca(i: Pick<ItemPedido, 'licencaPrecoAssento' | 'licencaCobranca' | 'licencaId'>, palavra: 'Valor' | 'Preço' = 'Valor'): string {
   const sufixo = sufixoCobranca(i.licencaCobranca);

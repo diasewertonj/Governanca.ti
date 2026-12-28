@@ -22,6 +22,7 @@ import {
   sufixoCobranca,
   totalDoItem,
   totalCompradoDoItem,
+  totalFechadoDaLicenca,
   valorFechado,
   type DadosLicencaItem,
 } from '../../utils/licencaPedido.ts';
@@ -662,7 +663,7 @@ export const FichaPedido: React.FC<{ pedidoId: string; onClose: () => void }> = 
                         <button type="button" onClick={() => setCorrigindoNf(true)} className="btn btn-sm btn-secundario">
                           <Paperclip /> {p.nfArquivo || p.numeroNf || p.nfChave ? 'Corrigir NF' : 'Anexar NF'}
                         </button>
-                        {p.status === 'comprado' && p.itens.every((i) => !i.quantidadeRecebida) && (
+                        {p.status === 'comprado' && !p.recebidoEm && p.itens.every((i) => !i.quantidadeRecebida) && (
                           <button type="button" onClick={() => setDesfazendo(true)} className="btn btn-sm btn-secundario">
                             <Undo2 /> Desfazer compra
                           </button>
@@ -854,6 +855,9 @@ export const FichaPedido: React.FC<{ pedidoId: string; onClose: () => void }> = 
 /** A3-06: compra registrada errada ou que não vai acontecer (antes do recebimento) */
 const FormEstorno: React.FC<{ pedido: PedidoCompra; onClose: (sucesso?: string) => void }> = ({ pedido: p, onClose }) => {
   const { estornarCompra } = useCompras();
+  const { faturas } = useApp();
+  // Parcela paga impede (o banco recusa): avisa antes
+  const temPaga = faturas.some((f) => f.pedidoId === p.id && f.status === 'paga');
   const [destino, setDestino] = useState<'aprovado' | 'cancelado'>('aprovado');
   const [motivo, setMotivo] = useState('');
   const [erro, setErro] = useState('');
@@ -877,14 +881,19 @@ const FormEstorno: React.FC<{ pedido: PedidoCompra; onClose: (sucesso?: string) 
           <button type="button" onClick={() => onClose()} className="btn btn-secundario">
             <X /> Voltar
           </button>
-          <button type="button" disabled={salvando} onClick={salvar} className="btn btn-primario">
-            <Undo2 /> {salvando ? 'Desfazendo…' : 'Desfazer compra'}
+          <button type="button" disabled={salvando || temPaga} onClick={salvar} className={`btn ${destino === 'cancelado' ? 'btn-perigo-cheio' : 'btn-primario'}`}>
+            <Undo2 /> {salvando ? 'Desfazendo…' : destino === 'cancelado' ? 'Desfazer e cancelar pedido' : 'Desfazer compra'}
           </button>
         </>
       }
     >
       <div className="space-y-3">
         <p className="text-slate-700">Os gastos desta compra são cancelados (ficam no histórico) e os dados da compra e da NF saem do pedido.</p>
+        {temPaga && (
+          <p role="alert" className="erro">
+            Há parcela deste pedido marcada como paga: a T.I. precisa reabrir o pagamento antes de desfazer a compra.
+          </p>
+        )}
         <fieldset className="space-y-1">
           <legend className="rotulo">O que acontece com o pedido</legend>
           {(
@@ -902,6 +911,7 @@ const FormEstorno: React.FC<{ pedido: PedidoCompra; onClose: (sucesso?: string) 
           <label htmlFor="estorno-motivo" className="rotulo">Motivo *</label>
           <input
             id="estorno-motivo"
+            maxLength={300}
             value={motivo}
             onChange={(e) => {
               setMotivo(e.target.value);
@@ -1564,7 +1574,7 @@ const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: (sucesso?: stri
   const pecasPorUnidade = (i: PedidoCompra['itens'][number]) => (i.quantidade ? patrimoniosDoItem(i) / i.quantidade : 1);
   /** Valor da n-ésima peça desta entrega (as já recebidas ficaram com as primeiras partes) */
   const valorDaPeca = (i: PedidoCompra['itens'][number], n: number) =>
-    custos[i.id] > 0 ? dividirEmPecas(custos[i.id], patrimoniosDoItem(i))[(i.quantidadeRecebida ?? 0) * pecasPorUnidade(i) + n] : undefined;
+    custos[i.id] != null ? dividirEmPecas(custos[i.id], patrimoniosDoItem(i))[(i.quantidadeRecebida ?? 0) * pecasPorUnidade(i) + n] : undefined;
 
   const [erro, setErro] = useState('');
   const [tentou, setTentou] = useState(false);
@@ -1622,7 +1632,9 @@ const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: (sucesso?: stri
     // A3-08: todos os assentos pelo preço da compra = o total pago do item (100 em 3, não 99,99)
     const porAssento = d.valorAssento == null ? undefined : qtd === i.quantidade ? totalCompradoDoItem({ ...i, licencaPrecoAssento: true }, d.valorAssento) : Math.round(d.valorAssento * qtd * 100) / 100;
     const novaTotal = !l && d.cobranca && d.cobranca !== 'unico' ? (d.precoAssento ? porAssento : d.valorTotal) : undefined;
-    return { item: i, licenca: l, dados: d, qtd, depois: dep, valorFinal: l ? (dep?.automatico ? dep.valor : d.valorTotal) : novaTotal };
+    // Licença por assento criada por este pedido: completando os assentos, vale o total pago
+    const fechado = l ? totalFechadoDaLicenca(p.id, i, l, qtd) : undefined;
+    return { item: i, licenca: l, dados: d, qtd, depois: dep && fechado != null ? { ...dep, valor: fechado } : dep, valorFinal: l ? (dep?.automatico ? (fechado ?? dep.valor) : d.valorTotal) : novaTotal };
   });
 
   // Sugestões por item: garantia (ativo igual ou 12 meses) e sistema operacional (pela marca)

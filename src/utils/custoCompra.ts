@@ -10,10 +10,11 @@ import { totalCompradoDoItem } from './licencaPedido.ts';
 function ratear(total: number, pesos: number[]): number[] {
   const soma = pesos.reduce((s, p) => s + p, 0);
   if (!total || !soma) return pesos.map(() => 0);
-  const exatas = pesos.map((p) => (total * p) / soma);
-  const partes = exatas.map(Math.floor);
+  // Contas inteiras, iguais às do banco (ratear_centavos)
+  const produtos = pesos.map((p) => BigInt(total) * BigInt(p));
+  const partes = produtos.map((x) => Number(x / BigInt(soma)));
   let sobra = total - partes.reduce((s, p) => s + p, 0);
-  const ordem = exatas.map((x, n) => ({ n, resto: x - partes[n] })).sort((a, b) => b.resto - a.resto || a.n - b.n);
+  const ordem = produtos.map((x, n) => ({ n, resto: Number(x % BigInt(soma)) })).sort((a, b) => b.resto - a.resto || a.n - b.n);
   for (const { n } of ordem) {
     if (sobra <= 0) break;
     partes[n] += 1;

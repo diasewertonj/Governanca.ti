@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ItemPedido } from '../types/index.ts';
 import { custoDosItens, dividirEmPecas } from './custoCompra.ts';
-import { licencaDepois, totalCompradoDoItem } from './licencaPedido.ts';
+import { licencaDepois, totalCompradoDoItem, totalFechadoDaLicenca } from './licencaPedido.ts';
 
 const item = (x: Partial<ItemPedido> & Pick<ItemPedido, 'id'>): ItemPedido => ({ tipo: 'equipamento', descricao: x.id, quantidade: 1, ordem: 1, ...x });
 const soma = (v: number[]) => Math.round(v.reduce((s, x) => s + x, 0) * 100) / 100;
@@ -28,6 +28,10 @@ describe('valor de cada patrimônio (A3-03 e A3-10)', () => {
     expect(soma(Object.values(c))).toBe(4059);
     expect(soma(dividirEmPecas(c.nb, 3))).toBe(c.nb);
   });
+  it('frete 50 e desconto 30 sobre 2.002,55: 1.011,28 + 1.011,27 (igual ao banco)', () => {
+    const c = custoDosItens({ itens: [item({ id: 'nb', quantidade: 2, valorUnitario: 1001.28, valorTotalPago: 2002.55 })], compraFrete: 50, compraDesconto: 30 });
+    expect(dividirEmPecas(c.nb, 2)).toEqual([1011.28, 1011.27]);
+  });
   it('desconto do tamanho do total não deixa valor negativo', () => {
     const c = custoDosItens({ itens: [item({ id: 'a', valorUnitario: 10 }), item({ id: 's', tipo: 'servico', valorUnitario: 90 })], compraFrete: 50, compraDesconto: 150 });
     expect(c).toEqual({ a: 0, s: 0 });
@@ -42,6 +46,13 @@ describe('total do item (A3-08) e segunda entrega (A3-04 / A3-R1)', () => {
     expect(dividirEmPecas(100, 3)).toEqual([33.34, 33.33, 33.33]);
     // Outro unitário (estimativa, opção): vale a conta normal
     expect(totalCompradoDoItem(i, 40)).toBe(120);
+  });
+  it('licença por assento do pedido: completando 3 de 3, vale o total pago', () => {
+    const i = { quantidade: 3, valorUnitario: 33.33, valorTotalPago: 100 };
+    const l = { pedidoId: 'p', assentosTotais: 2, pagamento: { precoPorAssento: true, valorAssento: 33.33 } };
+    expect(totalFechadoDaLicenca('p', i, l, 1)).toBe(100);
+    expect(totalFechadoDaLicenca('outro', i, l, 1)).toBeUndefined();
+    expect(totalFechadoDaLicenca('p', i, { ...l, assentosTotais: 1 }, 1)).toBeUndefined();
   });
   const plano = { valorMensal: 1000, assentosTotais: 5, formaCobranca: 'propria' as const };
   it('1ª entrega sugere 1.300; as seguintes mantêm o atual', () => {
