@@ -10,6 +10,7 @@ import {
   relatorioContabil,
   resumoDepreciacao,
   semNf,
+  semValor,
 } from './imobilizado.ts';
 import { menuDoPapel, vistasDoPapel } from './navegacao.ts';
 import { vistaPermitida } from './permissoes.ts';
@@ -29,6 +30,14 @@ const item = (x: Partial<Imobilizado>): Imobilizado => ({
 });
 
 describe('Imobilizado · depreciação e tags', () => {
+  it('com valor e sem número da nota também é sem NF, como na T.I. (A2-08), mas deprecia', () => {
+    const i = item({ valorUnitario: 1200, dataCompra: '2025-01-10' });
+    expect(semNf(i)).toBe(true);
+    expect(semValor(i)).toBe(false);
+    expect(semNf({ ...i, numeroNf: '55' })).toBe(false);
+    expect(depreciacaoImobilizado(i, '2026-01-10').acumulada).toBe(120);
+  });
+
   it('sem valor = sem NF, não deprecia', () => {
     const i = item({});
     expect(semNf(i)).toBe(true);
@@ -74,7 +83,7 @@ describe('Relatório contábil', () => {
   const bens = [
     ...bensDeTi([ti]),
     ...bensDoImobilizado([
-      item({ id: 'i1', valorUnitario: 1200, dataCompra: '2026-03-05' }),
+      item({ id: 'i1', valorUnitario: 1200, dataCompra: '2026-03-05', numeroNf: '123' }),
       item({ id: 'i2', tag: 'IMB-0002', tipo: 'maquinas' }),
       item({ id: 'i3', tag: 'IMB-0003', valorUnitario: 1200, dataCompra: '2020-03-01', situacao: 'baixado', baixa: { data: '2026-03-20', motivo: 'defeito', destino: 'venda', valorVenda: 100 } }),
     ]),

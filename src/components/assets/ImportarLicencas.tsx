@@ -9,6 +9,9 @@ import { Upload } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import type { SoftwareLicense } from '../../types/index.ts';
 import { chaveNome, lerGoogle, lerMicrosoft, type LicencaImportada } from '../../utils/importarLicencas.ts';
+import { importacaoDeExistente, pagamentoComTotal } from '../../utils/licencaValores.ts';
+import { formaCobrancaDe } from '../../utils/financeiro.ts';
+import { PODE_AJUSTAR_ASSENTOS } from '../../utils/licencas.ts';
 import { Janela } from '../ui/Janela.tsx';
 import { CampoMoeda } from '../ui/Campos.tsx';
 
@@ -16,10 +19,14 @@ interface Linha extends LicencaImportada {
   incluir: boolean;
   existente?: SoftwareLicense;
   valor?: number;
+  /** Licença já cadastrada em outra moeda */
+  valorMoeda?: number;
 }
 
+const SIMBOLO = { BRL: 'R$', USD: 'US$', EUR: '€' } as const;
+
 export const ImportarLicencas: React.FC<{ onFechar: () => void }> = ({ onFechar }) => {
-  const { licenses, fornecedores, cadastrarLicenca, editarLicenca, cadastrarFornecedor } = useApp();
+  const { licenses, contratos, fornecedores, cadastrarLicenca, editarLicenca, ajustarAssentosLicenca, cadastrarFornecedor, currentRole } = useApp();
   const [fonte, setFonte] = useState<'microsoft' | 'google'>('microsoft');
   const [texto, setTexto] = useState('');
   const [linhas, setLinhas] = useState<Linha[] | null>(null);
@@ -57,6 +64,11 @@ export const ImportarLicencas: React.FC<{ onFechar: () => void }> = ({ onFechar 
   const exigeData = (l: Linha) => !l.gratuito && (!l.existente || (l.cobranca === 'anual' && (l.existente.formaCobranca || 'propria') === 'propria'));
   const faltaData = escolhidas.filter((l) => !l.renovacao && exigeData(l));
 
+  const ehAdmin = PODE_AJUSTAR_ASSENTOS.includes(currentRole);
+  const planoDe = (l: Linha, podeAjustar = ehAdmin) =>
+    importacaoDeExistente(l.existente!, { propria: formaCobrancaDe(l.existente!, contratos) === 'propria', podeAjustar }, l);
+  const faltaValor = escolhidas.filter((l) => l.existente && !l.gratuito && planoDe(l).falta);
+
   const fornecedorDe = async (nome: string | undefined, cache: Map<string, string>): Promise<{ id?: string; nome: string }> => {
     const alvo = nome || '';
     if (!alvo) return { nome: '' };
@@ -84,12 +96,33 @@ export const ImportarLicencas: React.FC<{ onFechar: () => void }> = ({ onFechar 
       const obs = `Importado do ${l.fabricante === 'Microsoft' ? 'Microsoft 365' : 'Google Admin'} em ${new Date().toLocaleDateString('pt-BR')}: ${l.detalhe}.`;
       if (l.existente) {
         const e = l.existente;
+        const propria = formaCobrancaDe(e, contratos) === 'propria';
+        let novo = planoDe(l);
+        // O total de assentos só muda pelo ajuste (só o administrador, com histórico)
+        if (novo.semAjuste) {
+          falhas.push(`${l.nome} (assentos e valor não alterados): só o administrador da T.I. ajusta o total de assentos.`);
+        } else if (novo.assentos !== e.assentosTotais) {
+          const recusa = await ajustarAssentosLicenca(e.id, novo.assentos, propria ? (novo.valor ?? e.valorMensal) : undefined, `Importação do ${l.fabricante === 'Microsoft' ? 'Microsoft 365' : 'Google Admin'}`, novo.valorMoeda);
+          if (recusa) {
+            falhas.push(`${l.nome} (assentos e valor não alterados): ${recusa}`);
+            // Sem o ajuste, o valor do arquivo (do total novo) não vale para o total antigo
+            novo = planoDe(l, false);
+          }
+        }
         const falha = await editarLicenca(e.id, {
-          assentosTotais: Math.max(l.assentos, e.assentosAlocados),
-          tipoCobranca: l.cobranca,
+          assentosTotais: novo.assentos,
+          ...(novo.cobranca ? { tipoCobranca: novo.cobranca } : {}),
           fabricante: e.fabricante || l.fabricante,
           ...(l.renovacao ? { dataRenovacao: l.renovacao } : {}),
-          ...(l.valor !== undefined ? { valorMensal: l.valor } : {}),
+          ...(novo.valor !== undefined
+            ? {
+                valorMensal: novo.valor,
+                pagamento: e.pagamento && {
+                  ...pagamentoComTotal(e.pagamento, novo.valor, novo.assentos)!,
+                  ...(novo.valorMoeda !== undefined ? { valorMoeda: novo.valorMoeda } : {}),
+                },
+              }
+            : {}),
           ...(!e.fornecedorId && forn.id ? { fornecedorId: forn.id, fornecedor: forn.nome } : {}),
           observacoes: [e.observacoes, obs].filter(Boolean).join('\n'),
         });
@@ -138,7 +171,7 @@ export const ImportarLicencas: React.FC<{ onFechar: () => void }> = ({ onFechar 
             <button type="button" onClick={onFechar} className="btn btn-secundario">
               Cancelar
             </button>
-            <button type="button" disabled={!escolhidas.length || faltaData.length > 0 || gravando} onClick={importar} className="btn btn-primario">
+            <button type="button" disabled={!escolhidas.length || faltaData.length > 0 || faltaValor.length > 0 || gravando} onClick={importar} className="btn btn-primario">
               {gravando ? 'Importando…' : `Importar ${escolhidas.length || ''}`.trim()}
             </button>
           </>
@@ -206,7 +239,7 @@ export const ImportarLicencas: React.FC<{ onFechar: () => void }> = ({ onFechar 
                     <th className="num">Assentos</th>
                     <th>Cobrança</th>
                     <th>Renovação *</th>
-                    <th>Valor mensal (total)</th>
+                    <th>Valor do plano</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -246,8 +279,37 @@ export const ImportarLicencas: React.FC<{ onFechar: () => void }> = ({ onFechar 
                           />
                         )}
                       </td>
-                      <td data-label="Valor mensal">
-                        {l.gratuito ? '—' : <CampoMoeda id={`imp-valor-${i}`} valor={l.valor} onMudar={(v) => mudar(i, { valor: v })} className="campo campo-sm" />}
+                      <td data-label="Valor do plano">
+                        {l.gratuito ? (
+                          '—'
+                        ) : l.existente && formaCobrancaDe(l.existente, contratos) !== 'propria' ? (
+                          <span className="texto-aux">{formaCobrancaDe(l.existente, contratos) === 'contrato' ? 'No contrato' : 'Sem custo'}</span>
+                        ) : l.existente && planoDe(l).semAjuste ? (
+                          <span className="texto-aux">Assentos e valor desta licença só mudam pelo administrador da T.I.</span>
+                        ) : (
+                          <>
+                            <CampoMoeda
+                              id={`imp-valor-${i}`}
+                              valor={l.valor}
+                              onMudar={(v) => mudar(i, { valor: v })}
+                              className={`campo campo-sm ${l.incluir && l.existente && planoDe(l).falta === 'valor' ? 'border-red-400' : ''}`}
+                            />
+                            <span className="block texto-aux">{l.cobranca === 'anual' ? 'por ano' : 'por mês'}</span>
+                            {l.existente?.pagamento?.moeda && l.existente.pagamento.moeda !== 'BRL' && (
+                              <>
+                                <CampoMoeda
+                                  id={`imp-moeda-${i}`}
+                                  aria-label={`Valor em ${l.existente.pagamento.moeda} de ${l.nome}`}
+                                  simbolo={SIMBOLO[l.existente.pagamento.moeda]}
+                                  valor={l.valorMoeda}
+                                  onMudar={(v) => mudar(i, { valorMoeda: v })}
+                                  className={`campo campo-sm ${l.incluir && planoDe(l).falta === 'valorMoeda' ? 'border-red-400' : ''}`}
+                                />
+                                <span className="block texto-aux">na moeda da cobrança</span>
+                              </>
+                            )}
+                          </>
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -256,7 +318,12 @@ export const ImportarLicencas: React.FC<{ onFechar: () => void }> = ({ onFechar 
             </div>
           )}
           {faltaData.length > 0 && <p className="erro">Informe a data de renovação de: {faltaData.map((l) => l.nome).join(', ')} (o Google não envia essa data).</p>}
-          {linhas && <p className="texto-aux">O valor é opcional agora: sem ele o software entra com R$ 0 e você completa depois. Fornecedor novo é cadastrado só com o nome.</p>}
+          {faltaValor.length > 0 && (
+            <p className="erro">
+              Informe o valor de: {faltaValor.map((l) => l.nome).join(', ')} (mais assentos num plano de valor fechado, ou cobrança em outra moeda).
+            </p>
+          )}
+          {linhas && <p className="texto-aux">No software novo o valor é opcional (entra com R$ 0). No já cadastrado, sem valor ficam o preço e a cobrança atuais. Fornecedor novo é cadastrado só com o nome.</p>}
           {erro && (
             <p role="alert" className="erro">
               {erro}

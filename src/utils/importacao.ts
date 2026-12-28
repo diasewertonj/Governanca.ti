@@ -589,7 +589,8 @@ export function planejarEquipamentos(
     if (aquisicao === null) return erro(`data de aquisição inválida: "${campo(l, ...APELIDOS_EQUIPAMENTO.aquisicao)}" (use DD/MM/AAAA)`);
     const garantia = dataDaPlanilha(campo(l, ...APELIDOS_EQUIPAMENTO.garantia));
     if (garantia === null) return erro(`data de garantia inválida: "${campo(l, ...APELIDOS_EQUIPAMENTO.garantia)}" (use DD/MM/AAAA)`);
-    const dataAquisicao = aquisicao || hoje;
+    // Sem data na planilha, fica em branco (como no cadastro manual): não entra no valor contábil
+    const dataAquisicao = aquisicao || '';
 
     const tagPedida = campo(l, ...APELIDOS_EQUIPAMENTO.patrimonio);
     const tag = tagPedida || (padrao ? tagsPeloPadrao(pool, padrao, tipo, 1)[0] : proximaTag(pool));
@@ -610,10 +611,13 @@ export function planejarEquipamentos(
       [CHAVE_PROPRIEDADE]: 'Próprio',
       ...(temNomeMaquina(categoria, tipo, nome) ? { [CHAVE.nomeMaquina]: tag } : {}),
     };
-    const aviso = custodiante
-      ? avisoSegundoAtivo({ id: '', categoria, nome, customFields }, custodiante.id, [...atual.assets, ...planejados]) ||
-        undefined
-      : undefined;
+    const aviso =
+      [
+        !dataAquisicao && 'Sem data de compra: fica fora do valor contábil até ser informada.',
+        custodiante && avisoSegundoAtivo({ id: '', categoria, nome, customFields }, custodiante.id, [...atual.assets, ...planejados]),
+      ]
+        .filter(Boolean)
+        .join(' ') || undefined;
     planejados.push({
       id: `linha-${l.numero}`,
       categoria,
