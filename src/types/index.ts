@@ -1004,6 +1004,10 @@ export interface ItemPedido {
   quantidade: number;
   /** Estimado até a compra; depois, o valor pago (RH e gestor não recebem) */
   valorUnitario?: number;
+  /** Total pago do item quando o unitário arredondado não fecha (100 em 3 unidades) */
+  valorTotalPago?: number;
+  /** Unitário que valia antes da compra (o "Desfazer compra" devolve); só a demonstração usa na tela */
+  valorUnitarioAntesCompra?: number;
   ordem: number;
   /** Seção 14: link do produto, valor que quem pediu viu (só ele e a equipe veem) e imagem */
   link?: string;
@@ -1100,6 +1104,8 @@ export interface PedidoCompra {
   processoItemId?: string;
   necessarioEm?: string;
   fornecedorId?: string;
+  /** Fornecedor antes da compra ('' = nenhum); só a demonstração usa na tela */
+  fornecedorAntesCompra?: string;
   numeroNf?: string;
   dataCompra?: string;
   vencimento?: string;
