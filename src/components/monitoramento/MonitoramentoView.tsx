@@ -27,6 +27,7 @@ import {
   Settings,
   SquareTerminal,
   Ticket as IconeChamado,
+  Unlink,
   UserX,
   X,
 } from 'lucide-react';
@@ -144,7 +145,7 @@ const Ponto: React.FC<{ online: boolean | null }> = ({ online }) => (
 
 export const MonitoramentoView: React.FC<{ abaInicial?: string }> = ({ abaInicial }) => {
   const { assets, employees, departments, currentRole, setSelectedAssetIdFor360, setSelectedTicketIdForDetail, trocarEmpresa } = useApp();
-  const { painelConta: painel, erro, virarChamado, fecharAlerta, silenciar, removerSilencio, vincular, vincularFichaNova, arquivar } = useMonitoramento();
+  const { painelConta: painel, erro, virarChamado, fecharAlerta, silenciar, removerSilencio, vincular, passarFicha, vincularFichaNova, arquivar } = useMonitoramento();
   const { locais } = useLocais();
   const inicio = deAbaInicial(abaInicial);
   const [aba, setAba] = useState<Aba>(inicio.aba);
@@ -159,6 +160,7 @@ export const MonitoramentoView: React.FC<{ abaInicial?: string }> = ({ abaInicia
   const [criando, setCriando] = useState<DispositivoMonitor | null>(null);
   const [silenciando, setSilenciando] = useState<{ alvo: string; f: (ate: Date, motivo: string) => Promise<unknown> } | null>(null);
   const [escolha, setEscolha] = useState<Record<string, string>>({});
+  const [trocando, setTrocando] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [menuLista, setMenuLista] = useState(false);
   const admin = currentRole === 'ti_admin';
@@ -288,6 +290,52 @@ export const MonitoramentoView: React.FC<{ abaInicial?: string }> = ({ abaInicia
     .filter((a) => !dispositivosAtivos(painel.dispositivos).some((d) => d.ativoId === a.id) && a.status !== 'descartado' && ['hardware', 'rede', 'impressao', 'audiovisual'].includes(a.categoria))
     .sort((a, b) => a.tag.localeCompare(b.tag));
 
+  // Corrigir ligação errada (ti_admin): trocar de equipamento, desvincular ou passar a ficha da máquina gêmea
+  const soAdminDecide = <p className="texto-aux">Só o administrador da T.I. decide qual máquina fica com a ficha</p>;
+  const escolherEquipamento = (d: DispositivoMonitor, rotulo: string) => candidatos.length === 0 ? (
+    <span className="texto-aux">Nenhum equipamento livre: cadastre em Inventário ou desvincule a outra máquina</span>
+  ) : (
+    <select value={escolha[d.id] || ''} onChange={(e) => setEscolha({ ...escolha, [d.id]: e.target.value })} className="campo campo-sm w-auto min-w-0 max-w-[14rem]" aria-label={`${rotulo} para ${d.nome}`}>
+      <option value="">{rotulo}…</option>
+      {candidatos.map((a) => (
+        <option key={a.id} value={a.id}>
+          {a.tag} · {a.nome}
+        </option>
+      ))}
+    </select>
+  );
+  const trocarFicha = async (d: DispositivoMonitor) => {
+    const novo = candidatos.find((a) => a.id === escolha[d.id]);
+    if (!novo) return;
+    const ok = await confirmar({
+      titulo: 'Trocar o equipamento?',
+      mensagem: `${d.nome} sai de ${info(d).tag || 'sua ficha atual'} e passa para ${novo.tag} · ${novo.nome}. Os alertas e os chamados abertos do monitoramento acompanham.`,
+      confirmar: 'Trocar',
+    });
+    if (!ok) return;
+    void executar(d.id, async () => {
+      await vincular(d.id, novo.id);
+      setTrocando(null);
+      setEscolha((e) => ({ ...e, [d.id]: '' }));
+    });
+  };
+  const desvincular = async (d: DispositivoMonitor) => {
+    const ok = await confirmar({
+      titulo: 'Desvincular a máquina?',
+      mensagem: `${d.nome} fica sem ficha e ${info(d).tag || 'o equipamento'} volta a poder ser ligado a outra máquina. O Nexus não liga sozinho de novo.`,
+      confirmar: 'Desvincular',
+    });
+    if (ok) void executar(d.id, () => vincular(d.id, null));
+  };
+  const receberFicha = async (a: AlertaMonitor, d: DispositivoMonitor) => {
+    const ok = await confirmar({
+      titulo: 'Passar a ficha para esta máquina?',
+      mensagem: `${a.detalhe || ''} Confirmando, a ficha passa para ${d.nome} e a outra máquina fica sem ficha.`,
+      confirmar: 'Passar a ficha',
+    });
+    if (ok) void executar(d.id, () => passarFicha(d.id));
+  };
+
   const criarComDados = (d: DispositivoMonitor) => setCriando(d);
   const aoCriar = async (d: DispositivoMonitor, ativoId: string) => {
     try {
@@ -326,6 +374,7 @@ export const MonitoramentoView: React.FC<{ abaInicial?: string }> = ({ abaInicia
     const silencio = silencioDe(d);
     const dados = dadosDaMaquina(d);
     const abertos = alertasDe(d);
+    const repetido = painel.alertas.find((a) => a.dispositivoId === d.id && a.tipo === 'nome_repetido' && a.status !== 'fechado');
     return (
       <Janela
         tamanho="ficha"
@@ -426,9 +475,32 @@ export const MonitoramentoView: React.FC<{ abaInicial?: string }> = ({ abaInicia
               <ArchiveRestore /> Desarquivar registro
             </button>
           ) : d.ativoId ? (
-            <button type="button" onClick={() => setSelectedAssetIdFor360(d.ativoId!)} className="btn btn-sm btn-primario">
-              <Monitor /> Abrir ficha completa
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="button" onClick={() => setSelectedAssetIdFor360(d.ativoId!)} className="btn btn-sm btn-primario">
+                <Monitor /> Abrir ficha completa
+              </button>
+              {admin &&
+                (trocando === d.id ? (
+                  <>
+                    {escolherEquipamento(d, 'Novo equipamento')}
+                    <button type="button" disabled={!escolha[d.id] || ocupado === d.id} onClick={() => void trocarFicha(d)} className="btn btn-sm btn-secundario">
+                      <Link2 /> Trocar
+                    </button>
+                    <button type="button" onClick={() => setTrocando(null)} className="btn btn-sm btn-discreto">
+                      Cancelar
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button type="button" onClick={() => setTrocando(d.id)} className="btn btn-sm btn-secundario">
+                      <Link2 /> Trocar equipamento
+                    </button>
+                    <button type="button" disabled={ocupado === d.id} onClick={() => void desvincular(d)} className="btn btn-sm btn-discreto">
+                      <Unlink /> Desvincular
+                    </button>
+                  </>
+                ))}
+            </div>
           ) : (
             <>
               <p className="flex items-center gap-2 text-sm font-medium text-slate-900">
@@ -438,23 +510,26 @@ export const MonitoramentoView: React.FC<{ abaInicial?: string }> = ({ abaInicia
                 </span>
               </p>
               <div className="flex flex-wrap items-center gap-2">
-                <button type="button" onClick={() => criarComDados(d)} className="btn btn-sm btn-primario">
-                  <FilePlus2 /> Criar equipamento com esses dados
-                </button>
+                {repetido ? (
+                  admin ? (
+                    <button type="button" disabled={ocupado === d.id} onClick={() => void receberFicha(repetido, d)} className="btn btn-sm btn-primario">
+                      <Link2 /> Passar a ficha para esta máquina
+                    </button>
+                  ) : (
+                    soAdminDecide
+                  )
+                ) : (
+                  <button type="button" onClick={() => criarComDados(d)} className="btn btn-sm btn-primario">
+                    <FilePlus2 /> Criar equipamento com esses dados
+                  </button>
+                )}
                 <button type="button" disabled={ocupado === d.id} onClick={() => void arquivarRegistro(d, true)} className="btn btn-sm btn-secundario" title="Registro órfão (ex.: agente reinstalado): sai da lista, dos contadores e dos alertas; o histórico fica">
                   <Archive /> Arquivar registro
                 </button>
                 {admin && (
                   <>
                     <span className="texto-aux text-xs">ou</span>
-                    <select value={escolha[d.id] || ''} onChange={(e) => setEscolha({ ...escolha, [d.id]: e.target.value })} className="campo campo-sm w-auto min-w-0 max-w-[14rem]" aria-label={`Equipamento existente para ${d.nome}`}>
-                      <option value="">Vincular a um existente…</option>
-                      {candidatos.map((a) => (
-                        <option key={a.id} value={a.id}>
-                          {a.tag} · {a.nome}
-                        </option>
-                      ))}
-                    </select>
+                    {escolherEquipamento(d, 'Vincular a um existente')}
                     <button
                       type="button"
                       disabled={!escolha[d.id] || ocupado === d.id}
@@ -711,9 +786,20 @@ export const MonitoramentoView: React.FC<{ abaInicial?: string }> = ({ abaInicia
               ) : (
                 d && (
                   <>
-                    <button type="button" onClick={() => criarComDados(d)} className={`btn btn-sm ${dadosDaMaquina(d).completos ? 'btn-primario' : 'btn-secundario'}`}>
-                      <FilePlus2 /> Criar equipamento
-                    </button>
+                    {/* Nome repetido: criar outra ficha duplicaria o equipamento; o caminho é passar a que existe */}
+                    {a.tipo === 'nome_repetido' ? (
+                      admin ? (
+                        <button type="button" disabled={ocupado === d.id} onClick={() => void receberFicha(a, d)} className="btn btn-sm btn-primario">
+                          <Link2 /> Passar a ficha para esta máquina
+                        </button>
+                      ) : (
+                        soAdminDecide
+                      )
+                    ) : (
+                      <button type="button" onClick={() => criarComDados(d)} className={`btn btn-sm ${dadosDaMaquina(d).completos ? 'btn-primario' : 'btn-secundario'}`}>
+                        <FilePlus2 /> Criar equipamento
+                      </button>
+                    )}
                     {podeArquivar(d) && (
                       <button type="button" disabled={ocupado === d.id} onClick={() => void arquivarRegistro(d, true)} className="btn btn-sm btn-secundario" title="Registro órfão: sai da lista, dos contadores e dos alertas; o histórico fica">
                         <Archive /> Arquivar registro
