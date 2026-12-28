@@ -26,7 +26,7 @@
 // =============================================================================
 import { createClient } from 'npm:@supabase/supabase-js@2.119.0';
 import { criarLoginDaFicha, definirSenhaProvisoria } from '../_shared/login.ts';
-import { cabecalhosDeIp, ipDe } from '../_shared/ip.ts';
+import { cabecalhosDeIp, ipDaBorda } from '../_shared/ip.ts';
 import { desfazerCadastro, respostaDoErro, TETO_DE_CADASTROS } from './regras.ts';
 
 const ORIGENS = (Deno.env.get('ORIGENS_PERMITIDAS') ||
@@ -185,7 +185,7 @@ Deno.serve(async (req) => {
     return responder(503, { erro: 'Cadastro indisponível no momento. Fale conosco pelo formulário.' });
   }
   console.log('cadastrar-conta: cabeçalhos de origem', cabecalhosDeIp(req.headers));
-  const ip = ipDe(req.headers);
+  const ip = ipDaBorda(req.headers);
   if (!ip) return responder(400, { erro: 'Não foi possível identificar a origem do pedido. Fale conosco pelo formulário.' });
   const ipHash = await resumo(`${sal}|${ip}`);
   const emailHash = await resumo(`${sal}|email|${email}`);

@@ -71,6 +71,7 @@ declare
   v_conta text;
   v_emp   text;
   v_admin text;
+  v_id    bigint;
 begin
   -- o mesmo e-mail em duas chamadas simultâneas: uma espera a outra e encontra o cadastro feito
   perform pg_advisory_xact_lock(hashtext(lower(btrim(coalesce(p_email, '')))));
@@ -90,7 +91,8 @@ begin
        where s.ip_hash = p_ip_hash and s.criado_em > now() - interval '24 hours') >= 3 then
     raise exception 'Muitos cadastros a partir deste endereço. Tente de novo amanhã ou fale conosco pelo formulário.' using errcode = '54000';
   end if;
-  insert into public.cadastros_site (ip_hash, email) values (p_ip_hash, lower(btrim(coalesce(p_email, ''))));
+  insert into public.cadastros_site (ip_hash, email) values (p_ip_hash, lower(btrim(coalesce(p_email, ''))))
+    returning id into v_id;
   perform public.exigir_email_livre(p_email);
   v_conta := public.nova_conta(p_empresa, p_plano, true, p_dias, 'site', p_nome, p_email, p_telefone, p_cnpj);
   update public.contas set origem_comercial = 'site' where id = v_conta;
@@ -98,8 +100,7 @@ begin
   v_emp := public.criar_empresa_inicial(v_conta, p_empresa, p_cnpj);
   perform public.sugerir_dominio_empresa(v_emp, p_email);
   v_admin := public.preparar_admin_empresa(v_emp, p_nome, p_email);
-  update public.cadastros_site set conta_id = v_conta
-   where id = (select max(id) from public.cadastros_site where ip_hash = p_ip_hash);
+  update public.cadastros_site set conta_id = v_conta where id = v_id;
   return jsonb_build_object('conta_id', v_conta, 'empresa_id', v_emp, 'colaborador_id', v_admin);
 end;
 $$;

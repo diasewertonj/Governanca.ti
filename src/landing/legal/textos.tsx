@@ -180,7 +180,7 @@ export function secoes(doc: DocLegal, f: Fornecedor | null): Secao[] {
       {
         titulo: '6. Por quanto tempo guardamos',
         corpo: [
-          'Contatos do site: até 2 anos depois do último contato. Registro das tentativas de cadastro do teste grátis: 2 dias.Contas de teste sem assinatura: até 90 dias depois do fim do teste. Contas canceladas: 90 dias depois do cancelamento, depois excluídas. Registros de acesso: 6 meses (Marco Civil). Dados fiscais e de pagamento: 5 anos, pela lei.',
+          'Contatos do site: até 2 anos depois do último contato. Registro das tentativas de cadastro do teste grátis: 2 dias. Contas de teste sem assinatura: até 90 dias depois do fim do teste. Contas canceladas: 90 dias depois do cancelamento, depois excluídas. Registros de acesso: 6 meses (Marco Civil). Dados fiscais e de pagamento: 5 anos, pela lei.',
         ],
       },
       {

@@ -12,7 +12,7 @@
 // - se a conferência do limite falhar (ex.: SQL não rodado), recusa (503): nunca libera sem limite.
 // =============================================================================
 import { createClient } from 'npm:@supabase/supabase-js@2.119.0';
-import { cabecalhosDeIp, ipDe } from '../_shared/ip.ts';
+import { cabecalhosDeIp, ipDe, ipOuBalde } from '../_shared/ip.ts';
 
 const LIMITE_BYTES = 2_000_000;
 const json = (status: number, corpo: unknown, extra: Record<string, string> = {}) =>
@@ -22,7 +22,7 @@ const muitos = (segundos: unknown, erro: string) => {
   return json(429, { erro }, { 'Retry-After': String(s) });
 };
 
-// Loga uma vez por instância quais cabeçalhos de origem chegam (sem endereço nenhum)
+// Uma vez por instância: registra os cabeçalhos se o da borda não vier (sem endereço nenhum)
 let origemRegistrada = false;
 
 /** Lê o corpo em partes e para ao passar do limite (null = grande demais) */
@@ -58,12 +58,12 @@ Deno.serve(async (req) => {
   if (!url || !servico) return json(500, { erro: 'Função sem configuração' });
   const admin = createClient(url, servico, { auth: { persistSession: false, autoRefreshToken: false } });
 
-  const ip = ipDe(req.headers);
-  if (!ip || !origemRegistrada) {
+  // Nunca recusa por falta de endereço; só registra o que chegou se faltar o da borda
+  const ip = ipOuBalde(req.headers);
+  if (!ipDe(req.headers) && !origemRegistrada) {
     origemRegistrada = true;
     console.log('monitor-receber: cabeçalhos de origem', cabecalhosDeIp(req.headers));
   }
-  if (!ip) return json(400, { erro: 'Origem do pedido não identificada' });
   const chave = req.headers.get('x-conector-chave')?.trim() || '';
 
   // Chave errada conta para o bloqueio do IP

@@ -1,13 +1,17 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ipDe } from '../../supabase/functions/_shared/ip.ts';
+import { ipDaBorda, ipOuBalde } from '../../supabase/functions/_shared/ip.ts';
 import type { AdminDeLogin } from '../../supabase/functions/_shared/apagarLogin.ts';
 import { desfazerCadastro, respostaDoErro } from '../../supabase/functions/cadastrar-conta/regras.ts';
 
 describe('cadastro pelo site', () => {
-  it('só aceita o endereço que a borda informa (cf-connecting-ip)', () => {
-    expect(ipDe(new Headers({ 'x-forwarded-for': '1.1.1.1', 'cf-connecting-ip': '9.9.9.9' }))).toBe('9.9.9.9');
-    expect(ipDe(new Headers({ 'x-forwarded-for': '1.1.1.1', 'x-real-ip': '8.8.8.8' }))).toBeNull();
-    expect(ipDe(new Headers())).toBeNull();
+  it('usa cf-connecting-ip, depois x-real-ip, e nunca x-forwarded-for', () => {
+    const todos = new Headers({ 'x-forwarded-for': '1.1.1.1', 'x-real-ip': '8.8.8.8', 'cf-connecting-ip': '9.9.9.9' });
+    expect(ipDaBorda(todos)).toBe('9.9.9.9');
+    expect(ipDaBorda(new Headers({ 'x-forwarded-for': '1.1.1.1', 'x-real-ip': ' 8.8.8.8 ' }))).toBe('8.8.8.8');
+    expect(ipDaBorda(new Headers({ 'x-forwarded-for': '1.1.1.1' }))).toBeNull();
+    // o monitoramento nunca recusa: sem endereço, um balde só
+    expect(ipOuBalde(new Headers({ 'x-forwarded-for': '1.1.1.1' }))).toBe('desconhecido');
+    expect(ipOuBalde(todos)).toBe('9.9.9.9');
   });
 
   it('só libera o e-mail se o login convidado não ficou vivo', async () => {
