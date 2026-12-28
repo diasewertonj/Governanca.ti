@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from '../types/database.types.ts';
 import { criarFetchDaTela, soltarEmpresaDaTela } from './empresaDaTela.ts';
+import { comAvisoDeSessao } from '../utils/senhaProvisoria.ts';
 
 // Variáveis de ambiente configuráveis na Vercel ou localmente
 const rawUrl = (import.meta.env.VITE_SUPABASE_URL || '').trim().replace(/^["']|["']$/g, '');
@@ -48,7 +49,8 @@ export const supabase = isSupabaseConfigured
         detectSessionInUrl: true,
       },
       // A5-02: toda gravação confere (e leva) a empresa que esta aba mostra
-      global: { fetch: criarFetchDaTela(supabaseUrl) },
+      // Senha redefinida ou sessão encerrada: a recusa do banco é tratada num lugar só
+      global: { fetch: comAvisoDeSessao(criarFetchDaTela(supabaseUrl)) },
     })
   : null;
 
@@ -109,29 +111,6 @@ export async function signInWithPasswordSupabase(email: string, password: string
 }
 
 /**
- * Cadastra um novo usuário com e-mail e senha no Supabase Auth
- */
-export async function signUpWithPasswordSupabase(email: string, password: string, nome?: string) {
-  if (!supabase) {
-    return {
-      error: 'Supabase não configurado.',
-    };
-  }
-
-  const { data, error } = await supabase.auth.signUp({
-    email,
-    password,
-    options: {
-      data: {
-        full_name: nome,
-      },
-    },
-  });
-
-  return { data, error: error?.message };
-}
-
-/**
  * Envia o e-mail de redefinição de senha. A resposta é sempre a mesma para não
  * revelar se o e-mail existe (o Supabase também não revela).
  */
@@ -154,6 +133,8 @@ export async function solicitarRecuperacaoSenhaSupabase(email: string) {
 export async function definirSenhaSupabase(senha: string) {
   if (!supabase) return { error: 'Supabase não configurado.' };
   const { error } = await supabase.auth.updateUser({ password: senha, data: { precisa_trocar_senha: false } });
+  // O aviso em app_metadata é tirado pelo banco: renova a sessão para a tela enxergar
+  if (!error) await supabase.auth.refreshSession();
   return { error: error?.message };
 }
 

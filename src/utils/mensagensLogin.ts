@@ -8,7 +8,8 @@ export const LOGIN_SUBTITULO = 'Use seu e-mail e a senha que a T.I. enviou.';
 /** Pessoa desligada (login bloqueado ou cadastro desligado) */
 export const ACESSO_ENCERRADO = 'Seu acesso foi encerrado. Fale com o RH ou a T.I. da empresa.';
 /** Login existe, mas nenhum cadastro de pessoa ativo tem este e-mail */
-export const SEM_PERFIL = 'Seu login ainda não tem um perfil liberado no sistema. Peça à T.I. da empresa para cadastrar seu e-mail.';
+export const SEM_PERFIL =
+  'Seu login ainda não foi liberado. Peça à T.I. da empresa para criar o seu acesso (Pessoas e acessos › Criar acesso).';
 
 /**
  * 22/12: o motivo de o login não continuar (acesso encerrado, sem perfil, conta suspensa)
@@ -36,7 +37,7 @@ export function lerMotivoLogin(apagar = true): string {
 
 /** Erro do Supabase Auth em português, sem texto técnico */
 export function erroDeLogin(erro: string): string {
-  if (/invalid login|invalid credentials|invalid/i.test(erro)) return 'E-mail ou senha incorretos.';
+  if (/invalid login|invalid credentials|invalid/i.test(erro)) return 'E-mail ou senha incorretos. Se era a senha provisória, ela vence em 72 h: peça outra à T.I. ou use "Esqueci minha senha".';
   if (/banned|user is banned|bloquead/i.test(erro)) return ACESSO_ENCERRADO;
   if (/email not confirmed/i.test(erro)) return 'Confirme seu e-mail pelo link que enviamos antes de entrar.';
   if (/rate limit|too many/i.test(erro)) return 'Muitas tentativas seguidas. Espere alguns minutos e tente de novo.';
