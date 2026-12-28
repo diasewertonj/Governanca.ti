@@ -348,8 +348,7 @@ select harness.rodar('cancelar-desligamento', 'D21 cancelar admissão de quem j�
     perform harness.espera($s$select 1 from public.colaboradores where id = 'emp-cd-novo' and status = 'ativo'$s$, 1);
   end $x$$q$);
 
-select harness.rodar('cancelar-desligamento', 'D22 suporte não inativa um administrador ligado à admissão',
-  'erro: Só o dono da conta desliga ou reativa um administrador.', :'sup', null,
+select harness.rodar('cancelar-desligamento', 'D22 suporte não inativa um administrador ligado à admissão', 'ok', :'sup', null,
   $q$do $x$ begin
     perform harness.cd_admissao();
     perform set_config('request.jwt.claims', '', true);
@@ -357,7 +356,14 @@ select harness.rodar('cancelar-desligamento', 'D22 suporte não inativa um admin
     perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000003","email":"sup@x.test","role":"authenticated"}', true);
     set local role authenticated;
     perform public.cancelar_processo('tkt-cd-adm', 'engano', 'Desistiu', true);
-    perform public.desfazer_item_processo('i-cd-log', 'Inativar administrador', '{"inativar":"true"}');
+    begin
+      perform public.desfazer_item_processo('i-cd-log', 'Inativar administrador', '{"inativar":"true"}');
+      raise exception 'inativou o administrador';
+    exception when insufficient_privilege then
+      if sqlerrm <> 'Só o dono da conta desliga ou reativa um administrador.' then raise; end if;
+    end;
+    reset role;
+    perform harness.espera($s$select 1 from public.colaboradores where id = 'emp-cd-novo' and status = 'ativo'$s$, 1);
   end $x$$q$);
 
 select harness.rodar('cancelar-desligamento', 'D23 "já ajustei" e "inativar" não valem em processo aberto', 'ok', :'sup', null,
