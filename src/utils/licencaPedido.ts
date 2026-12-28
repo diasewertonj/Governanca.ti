@@ -102,6 +102,29 @@ export const fatorDoItem = (i: ItemValor) => (valorFechado(i) ? 1 : i.quantidade
 /** Total do item: unitário × quantidade, ou o valor do plano (valor fechado) */
 export const totalDoItem = (i: ItemValor, unitario: number | undefined) => Math.round((unitario || 0) * fatorDoItem(i) * 100) / 100;
 
+/** Total do item já comprado: o total fechado gravado (100 em 3 unidades) enquanto o unitário é o da compra */
+export const totalCompradoDoItem = (i: ItemValor & Pick<ItemPedido, 'valorUnitario' | 'valorTotalPago'>, unitario: number | undefined) =>
+  i.valorTotalPago != null && unitario === i.valorUnitario ? i.valorTotalPago : totalDoItem(i, unitario);
+
+/** Licença por assento comprada pelo preço dela: o total pago vale, sem perder centavos (100 em 3,
+ *  não 99,99) — a mesma regra do receber_pedido. Fora disso, undefined (preço × assentos). */
+export function totalFechadoDaLicenca(
+  pedidoId: string,
+  i: Pick<ItemPedido, 'quantidade' | 'quantidadeRecebida' | 'valorUnitario' | 'valorTotalPago'>,
+  l: Pick<SoftwareLicense, 'pedidoId' | 'assentosTotais' | 'valorMensal' | 'pagamento'>,
+  novos: number
+): number | undefined {
+  const preco = l.pagamento?.precoPorAssento ? l.pagamento.valorAssento : undefined;
+  if (preco == null || preco !== i.valorUnitario) return undefined;
+  if (l.pedidoId === pedidoId && i.valorTotalPago != null && l.assentosTotais + novos === i.quantidade) return i.valorTotalPago;
+  if (Math.abs(l.valorMensal - preco * l.assentosTotais) > 0.005 * l.assentosTotais + 1e-9) return undefined;
+  // Valor anterior + a parte desta entrega no total do item
+  const total = Math.round((i.valorTotalPago ?? preco * i.quantidade) * 100);
+  const ja = i.quantidadeRecebida ?? 0;
+  const parte = Math.round((total * (ja + novos)) / i.quantidade) - Math.round((total * ja) / i.quantidade);
+  return (Math.round(l.valorMensal * 100) + parte) / 100;
+}
+
 /** Rótulo do valor do item de licença: por assento, do plano (nova), acréscimo no plano (existente) ou por licença (único) */
 export function rotuloValorLicenca(i: Pick<ItemPedido, 'licencaPrecoAssento' | 'licencaCobranca' | 'licencaId'>, palavra: 'Valor' | 'Preço' = 'Valor'): string {
   const sufixo = sufixoCobranca(i.licencaCobranca);
@@ -111,11 +134,13 @@ export function rotuloValorLicenca(i: Pick<ItemPedido, 'licencaPrecoAssento' | '
 }
 
 /** Licença existente depois do recebimento: assentos e valor (null = quem recebe informa).
- *  `totalCotado` = total do item (valor fechado: o acréscimo no plano; por assento: preço × assentos). */
+ *  `totalCotado` = total do item (valor fechado: o acréscimo no plano; por assento: preço × assentos).
+ *  `jaNoPlano` = o acréscimo já entrou (licença criada por este pedido ou entrega anterior): não soma de novo. */
 export function licencaDepois(
   l: Pick<SoftwareLicense, 'valorMensal' | 'assentosTotais' | 'formaCobranca' | 'pagamento'>,
   novos: number,
-  totalCotado?: number
+  totalCotado?: number,
+  jaNoPlano = false
 ): { assentos: number; valor: number | null; automatico: boolean; sugerido?: number } {
   const assentos = l.assentosTotais + novos;
   if (l.formaCobranca && l.formaCobranca !== 'propria') return { assentos, valor: l.valorMensal, automatico: true };
@@ -123,7 +148,7 @@ export function licencaDepois(
     return { assentos, valor: Math.round(l.pagamento.valorAssento * assentos * 100) / 100, automatico: true };
   if (!(l.valorMensal > 0)) return { assentos, valor: l.valorMensal, automatico: true };
   // Valor fechado: sugere o atual + o que a compra acrescenta (quem recebe confere na fatura)
-  const sugerido = totalCotado ? Math.round((l.valorMensal + totalCotado) * 100) / 100 : undefined;
+  const sugerido = jaNoPlano ? l.valorMensal : totalCotado ? Math.round((l.valorMensal + totalCotado) * 100) / 100 : undefined;
   return { assentos, valor: null, automatico: false, sugerido };
 }
 

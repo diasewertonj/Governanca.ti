@@ -27,6 +27,7 @@ import {
   normalizar,
   sugestaoDoRh,
 } from '../../utils/processos.ts';
+import { REVERSAO_SO_REGISTRA, acaoDeReversao, saidaDoImpasse } from '../../utils/reversao.ts';
 import { NomePessoa } from '../servicedesk/NomeFicha.tsx';
 import { assentosLivres, licencaDaConta } from '../../utils/admissao.ts';
 import { licencaAtiva } from '../../utils/licencas.ts';
@@ -219,6 +220,13 @@ export const PassoProcesso: React.FC<Props> = ({ item, itensProcesso = [], ticke
 
   const pendente = item.status === 'pendente';
   const editavel = podeEditar && pendente;
+  // A1-02: processo cancelado — a T.I. reverte o que já tinha sido feito
+  const cancelado = ticket.status === 'cancelado';
+  const podeReverter = cancelado && item.status === 'feito' && item.tipo !== 'termo' && (currentRole === 'ti_admin' || currentRole === 'ti_suporte');
+
+  // O Nexus não deixou reverter: oferece a saída (inativar a pessoa ou fechar o que a ficha já resolveu)
+  const [saida, setSaida] = useState<'inativar' | 'ajustado' | null>(null);
+  const inativa = saida === 'inativar';
 
   const executar = async (fn: () => Promise<string | null | undefined>) => {
     setErro(null);
@@ -502,9 +510,23 @@ export const PassoProcesso: React.FC<Props> = ({ item, itensProcesso = [], ticke
     executar(async () => {
       if (item.status === 'feito' && termoAssinado && (item.tipo === 'acessorio' || (item.tipo === 'equipamento' && termoTemPeca))) {
         await avisar({ titulo: 'Termo já assinado', mensagem: `O termo ${termo?.codigo} já foi assinado com este item. Faça a devolução pela ficha ${item.tipo === 'equipamento' ? 'do equipamento' : 'da pessoa'}.` });
+        if (cancelado) setSaida('ajustado');
         return null;
       }
-      const motivo = await pedirTexto({ titulo: `Desfazer "${item.titulo}"?`, mensagem: efeitoDesfazer(), rotulo: 'Motivo', minimo: 5, confirmar: 'Desfazer' });
+      const acao = acaoDeReversao(item, employees.find((e) => e.id === item.destinoColaboradorId)?.nome, recursos.find((r) => r.id === item.recursoId)?.tipo === 'acessorio');
+      const motivo = await pedirTexto(
+        cancelado
+          ? {
+              titulo: `Reverter "${item.titulo}"?`,
+              mensagem: REVERSAO_SO_REGISTRA.has(item.tipo)
+                ? `Antes de confirmar: ${acao}. O Nexus não faz isso sozinho; aqui fica registrado que foi revertido.`
+                : efeitoDesfazer(),
+              rotulo: 'O que foi feito',
+              minimo: 5,
+              confirmar: 'Reverter',
+            }
+          : { titulo: `Desfazer "${item.titulo}"?`, mensagem: efeitoDesfazer(), rotulo: 'Motivo', minimo: 5, confirmar: 'Desfazer' }
+      );
       if (!motivo) return null;
       let liberar: string | undefined;
       if (item.status === 'feito' && item.tipo === 'conta' && licencaConta && colabId && licencaConta.colaboradoresIds.includes(colabId)) {
@@ -517,7 +539,32 @@ export const PassoProcesso: React.FC<Props> = ({ item, itensProcesso = [], ticke
         if (sim) liberar = licencaConta.id;
       }
       const falha = await desfazerItemProcesso(item.id, motivo, liberar ? { liberar_licenca_id: liberar } : {});
+      if (cancelado) setSaida(falha ? saidaDoImpasse(falha) : null);
       if (!falha && ['acessorio', 'entregar_linha', 'liberar_linha'].includes(item.tipo)) await recarregarRecursos();
+      return falha;
+    });
+  const sairDoImpasse = () =>
+    executar(async () => {
+      const motivo = await pedirTexto(
+        inativa
+          ? {
+              titulo: `Inativar o cadastro de ${colab?.nome || 'esta pessoa'}?`,
+              mensagem: 'A pessoa fica como desligada e perde o acesso ao Nexus. Use só se o cadastro foi criado por esta admissão.',
+              rotulo: 'Motivo',
+              minimo: 5,
+              confirmar: 'Inativar cadastro',
+            }
+          : {
+              titulo: `Já ajustou "${item.titulo}" pela ficha?`,
+              mensagem: 'O passo é fechado como resolvido. O Nexus confere a situação e não muda o inventário.',
+              rotulo: 'O que foi feito',
+              minimo: 5,
+              confirmar: 'Já ajustei',
+            }
+      );
+      if (!motivo) return null;
+      const falha = await desfazerItemProcesso(item.id, motivo, inativa ? { inativar: 'true' } : { ja_ajustado: 'true' });
+      if (!falha) setSaida(null);
       return falha;
     });
   const corrigirLogin = () =>
@@ -897,6 +944,12 @@ export const PassoProcesso: React.FC<Props> = ({ item, itensProcesso = [], ticke
             </span>
           )}
           {pendente && item.lembreteEm && item.observacao && <span className="texto-aux block">“{item.observacao}”</span>}
+          {cancelado && pendente && item.observacao?.startsWith('Desfeito: ') && (
+            <span className="texto-aux block">Revertido: {item.observacao.slice('Desfeito: '.length)}</span>
+          )}
+          {cancelado && pendente && /^(Ajustado pela ficha|Não devolvido|Já estava com a pessoa|Mantido)\b/.test(item.observacao || '') && (
+            <span className="texto-aux block">{item.observacao}</span>
+          )}
           {editavel && pecasSemEstoque.length > 0 && (
             <span className="texto-aux block text-amber-700">
               Não há {tipoSemEstoque} disponível no estoque: cadastre aqui ou abra um pedido de compra.
@@ -917,6 +970,26 @@ export const PassoProcesso: React.FC<Props> = ({ item, itensProcesso = [], ticke
                 { rotulo: 'Remover passo', icone: <Trash2 />, perigo: true, onClick: remover },
               ]}
             />
+          </div>
+        )}
+        {podeReverter && (
+          <div className="flex flex-wrap items-center justify-end gap-2 sm:self-center">
+            {saida && (
+              <button type="button" disabled={gravando} onClick={sairDoImpasse} className="btn btn-sm btn-secundario">
+                {inativa ? 'Inativar cadastro' : 'Já ajustei pela ficha'}
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={gravando}
+              onClick={desfazer}
+              title="Reverter o que este passo fez"
+              aria-label={`Reverter o passo ${item.titulo}`}
+              className="btn btn-sm btn-secundario"
+            >
+              <RotateCcw />
+              Reverter
+            </button>
           </div>
         )}
         {podeEditar && !pendente && (

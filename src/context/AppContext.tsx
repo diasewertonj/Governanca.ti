@@ -177,6 +177,7 @@ import {
   podeCancelar,
   podeEditarMeuChamado,
 } from '../utils/atendimento.ts';
+import { acaoDeReversao, notaMantido, type DadosDesfazer } from '../utils/reversao.ts';
 import { rhPodeCancelar } from '../utils/pedidoRh.ts';
 import { editarPedidoProcessoDb } from '../services/pedidoRhDb.ts';
 import { prazosEfetivos, type PrazosSla } from '../utils/sla.ts';
@@ -382,7 +383,7 @@ interface AppContextType {
     dados: DadosRegistroItem
   ) => Promise<string | null>;
   /** Desfaz um passo já registrado: reverte o efeito no inventário e o passo volta a pendente */
-  desfazerItemProcesso: (itemId: string, motivo: string, dados?: { liberar_licenca_id?: string }) => Promise<string | null>;
+  desfazerItemProcesso: (itemId: string, motivo: string, dados?: DadosDesfazer) => Promise<string | null>;
   /** Corrige sem desfazer: login/e-mail (conta, grupo) e observação do passo */
   corrigirItemProcesso: (itemId: string, identificador?: string, observacao?: string) => Promise<string | null>;
   concluirProcesso: (chamadoId: string) => Promise<string | null>;
@@ -2645,17 +2646,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
         local,
         'Cancelar processo'
       );
-      if (!erro && feitos.length) {
+      if (!erro) {
         if (isProduction) {
+          // o banco cria o lembrete da reversão e cancela os agendamentos dos passos
           const lidos = await fetchLembretesFromDb();
           if (lidos) setLembretes(lidos);
-        } else {
+        } else if (feitos.length) {
           setLembretes((prev) => [
             {
               id: novoId('lem'),
               titulo: `Reverter passos do processo cancelado — ${chamado.codigo}`,
-              descricao: `Processo cancelado com passos já feitos. Reverter: ${feitos.map((i) => i.titulo).join('; ')}. Motivo: ${(detalhe || '').trim()}`,
-              venceEm: isoLocal(new Date(Date.now() + 2 * 86400000)),
+              descricao: `Processo cancelado com passos já feitos. Reverter: ${feitos.map((i) => `${i.titulo} (${acaoDeReversao(i, employees.find((e) => e.id === i.destinoColaboradorId)?.nome, recursos.find((r) => r.id === i.recursoId)?.tipo === 'acessorio')})${notaMantido(i.tipo)}`).join('; ')}. Motivo: ${(detalhe || '').trim()}`,
+              venceEm: isoLocal(new Date()),
               status: 'aberto',
               chamadoId: ticketId,
               colaboradorId: chamado.colaboradorId,
@@ -2933,10 +2935,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
     return true;
   };
 
-  const desfazerItemProcesso = async (itemId: string, motivo: string, dados: { liberar_licenca_id?: string } = {}): Promise<string | null> => {
+  const desfazerItemProcesso = async (itemId: string, motivo: string, dados: DadosDesfazer = {}): Promise<string | null> => {
     if (!isProduction) return 'Disponível só com o banco conectado.';
     try {
       await desfazerItemProcessoDb(itemId, motivo, dados);
+      if (dados.inativar) {
+        const chamadoId = processoItens.find((i) => i.id === itemId)?.chamadoId;
+        const pessoaId = tickets.find((t) => t.id === chamadoId)?.colaboradorId;
+        setEmployees((prev) => prev.map((e) => (e.id === pessoaId ? { ...e, status: 'desligado' } : e)));
+      }
       await recarregarProcesso();
       return null;
     } catch (err) {

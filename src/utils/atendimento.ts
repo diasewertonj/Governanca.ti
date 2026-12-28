@@ -107,15 +107,12 @@ export function erroCancelamento(
 }
 
 /**
- * Passos já feitos que mudaram cadastro, acesso ou inventário: para cancelar o
- * processo, a T.I. declara que vai revertê-los (vira lembrete). Mesma lista do banco.
+ * Passos já feitos: para cancelar o processo, a T.I. declara que vai revertê-los (vira
+ * lembrete). A1-02: todo passo feito conta, inclusive e-mail, arquivos e tarefas como
+ * "Bloquear acessos"; só o "termo" de processos antigos fica fora. Mesma regra do banco.
  */
-const TIPOS_A_REVERTER = new Set([
-  'cadastro', 'conta', 'grupo_email', 'equipamento', 'acessorio', 'licenca', 'acesso_nexus',
-  'encerrar_recurso', 'devolver_equipamento', 'liberar_licenca', 'entregar_linha', 'liberar_linha',
-]);
 export const passosAReverter = <T extends { tipo: string; status: string; titulo: string }>(itens: T[]) =>
-  itens.filter((i) => i.status === 'feito' && TIPOS_A_REVERTER.has(i.tipo));
+  itens.filter((i) => i.status === 'feito' && i.tipo !== 'termo');
 
 const ehTI = (papel: UserRole) => papel === 'ti_admin' || papel === 'ti_suporte';
 
