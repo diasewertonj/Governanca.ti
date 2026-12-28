@@ -104,6 +104,9 @@ select harness.rodar('monitor_vinculo', 'MV08 chamado manual do mesmo equipament
     perform harness.mon_ativo(e, 'mv-a1', 'hardware', 'Desktop', null);
     perform harness.mon_ativo(e, 'mv-a2', 'hardware', 'Desktop', null);
     perform harness.mon_disp(e, 'mv-d', 'mv-a1', true);
+    -- o histórico do chamado pega a empresa de quem está logado
+    perform harness.como('00000000-0000-0000-0000-000000000091');
+    perform set_config('app.empresa', e, true);
     insert into public.chamados (id, codigo, titulo, descricao, tipo, categoria, prioridade, status, solicitante_id, solicitante_nome,
       solicitante_email, solicitante_cargo, solicitante_setor_nome, ativo_id, empresa_id)
     select v.i, '', 't', 'd', 'suporte', 'c', 'media', v.s, eu, 'Dono', 'dono@cliente.test', 'C', 'TI', 'mv-a1', e
@@ -136,7 +139,10 @@ select harness.rodar('monitor_vinculo', 'MV10 equipamento descartado é recusado
   $q$do $x$ declare e text; begin
     e := harness.mon_cenario();
     perform harness.mon_ativo(e, 'mv-a1', 'hardware', 'Desktop', null);
+    -- prepara o "já baixado" sem passar pelo fluxo de baixa
+    set local session_replication_role = replica;
     update public.ativos set status = 'descartado' where id = 'mv-a1';
+    set local session_replication_role = origin;
     perform harness.mon_disp(e, 'mv-d', null, true);
     perform harness.como('00000000-0000-0000-0000-000000000091');
     perform set_config('app.empresa', e, true);
