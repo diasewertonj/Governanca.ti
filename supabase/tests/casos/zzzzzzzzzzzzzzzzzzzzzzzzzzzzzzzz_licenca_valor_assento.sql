@@ -42,6 +42,9 @@ insert into public.pedido_itens (id, pedido_id, tipo, descricao, quantidade, val
 select set_config('app.operacao_pedido', 'sim', true);
 update public.pedidos_compra set status = 'comprado', fornecedor_id = 'va-forn', data_compra = current_date, vencimento = current_date + 10, numero_nf = 'NF-VA' where id = 'va-pc';
 select set_config('app.operacao_pedido', '', true);
+-- Câmbio das premissas (quem grava é o dono do banco: a tabela não aceita escrita direta)
+update public.configuracoes_empresa set premissas_financeiras = jsonb_set(coalesce(premissas_financeiras, '{}'::jsonb), '{cambio}', '{"USD": 6}'::jsonb)
+ where empresa_id = 'emp-0001';
 commit;
 
 select harness.rodar('valor_assento', 'V3 renovar e receber +3 assentos: total = preço novo x assentos', 'ok', :'admin', 'authenticated',
@@ -56,8 +59,6 @@ select harness.rodar('valor_assento', 'V4 por assento em moeda estrangeira: asse
   $q$do $d$
   declare v numeric;
   begin
-    update public.configuracoes_empresa set premissas_financeiras = jsonb_set(coalesce(premissas_financeiras, '{}'::jsonb), '{cambio}', '{"USD": 6}'::jsonb)
-     where empresa_id = public.empresa_atual();
     insert into public.licencas_software (id, nome, fornecedor, assentos_totais, valor_mensal, forma_cobranca, tipo_cobranca, preco_por_assento, valor_assento, moeda, valor_moeda, data_renovacao, dia_vencimento, empresa_id)
     values ('lic-va-m', 'Assento em dólar', 'MS', 10, 1000, 'propria', 'mensal', true, 100, 'USD', 200, current_date + 400, 1, public.empresa_atual());
     update public.licencas_software set valor_mensal = 1200, valor_moeda = 240 where id = 'lic-va-m';
