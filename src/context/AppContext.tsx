@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useRef, useState, useEffect } from 'react';
 import { confirmarDescarte } from '../components/comum/BarraAlteracoes.tsx';
 import { avisar as avisarUsuario } from '../components/ui/dialogo.tsx';
-import { buscarEAbrirChamado, comChamado } from '../utils/abrirChamado.ts';
+import { buscarEAbrirChamado, comAvulsos, comChamado } from '../utils/abrirChamado.ts';
 import {
   AnexoAtivo,
   CategoriaAnexoAtivo,
@@ -684,12 +684,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
     const faltam = [...chamadosAvulsos.current].filter((id) => !lista.some((t) => t.id === id));
     const avulsos = await Promise.all(faltam.map((id) => fetchTicketPorIdDb(id).catch(() => null)));
     const todos = [...lista, ...avulsos.filter((t): t is Ticket => Boolean(t))];
-    if (!semConversas) return () => todos;
+    // Aberto pelo id DURANTE esta carga não está em `todos`: vem da lista que está na tela
+    if (!semConversas) return (antes) => comAvulsos(todos, antes, chamadosAvulsos.current);
     setDbErro('Não foi possível carregar as conversas dos chamados. Atualize a página.');
     // Mantém as conversas que já estavam na tela
     return (antes) => {
       const conversas = new Map(antes.map((t) => [t.id, t.mensagens]));
-      return todos.map((t) => ({ ...t, mensagens: conversas.get(t.id) ?? t.mensagens }));
+      return comAvulsos(todos, antes, chamadosAvulsos.current).map((t) => ({ ...t, mensagens: conversas.get(t.id) ?? t.mensagens }));
     };
   };
 

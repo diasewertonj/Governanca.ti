@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { buscarEAbrirChamado, comChamado } from './abrirChamado.ts';
+import { buscarEAbrirChamado, comAvulsos, comChamado } from './abrirChamado.ts';
 
 const acoes = (achado: { id: string } | null) => ({
   buscar: vi.fn().mockResolvedValue(achado),
@@ -28,6 +28,13 @@ describe('buscarEAbrirChamado (A4-12)', () => {
     a.buscar.mockRejectedValue(new Error('x'));
     await buscarEAbrirChamado('velho', a);
     expect(a.avisar).toHaveBeenCalledWith('Não foi possível abrir o chamado: sem rede');
+  });
+
+  it('chamado aberto pelo id durante a carga não some quando a carga termina', () => {
+    const avulsos = new Set(['velho']);
+    const antes = [{ id: 'a' }, { id: 'velho' }, { id: 'apagado' }];
+    expect(comAvulsos([{ id: 'a' }], antes, avulsos).map((c) => c.id)).toEqual(['a', 'velho']);
+    expect(comAvulsos([{ id: 'a' }, { id: 'velho' }], antes, avulsos).map((c) => c.id)).toEqual(['a', 'velho']);
   });
 
   it('comChamado não duplica', () => {

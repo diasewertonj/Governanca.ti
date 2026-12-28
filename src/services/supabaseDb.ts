@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from './supabase.ts';
 import { empresaDaTela } from './empresaDaTela.ts';
 import { diaLocal, isoLocal } from '../utils/formatters.ts';
-import { lerTudo } from './lerTudo.ts';
+import { lerTudo, MAX_PAGINAS, TAMANHO_PAGINA } from './lerTudo.ts';
 import type { Json, Tables, TablesInsert } from '../types/database.types.ts';
 import {
   AnexoAtivo,
@@ -1703,38 +1703,46 @@ export async function fetchTicketsFromDb(aoFalharConversas?: () => void): Promis
   // A4-10: TODOS os chamados não encerrados (um chamado antigo aberto não sai da fila)
   // mais os encerrados mais recentes (Fase 4, MED-07: não carregar o histórico inteiro).
   const sb = supabase;
-  // Encerrados primeiro, abertos por último: quem for reaberto no meio da carga não some
-  const encerrados = await sb
+  // Corte: criação do 500º encerrado mais recente (null = cabem todos)
+  const marco = await sb
     .from('chamados')
-    .select('*')
+    .select('data_criacao')
     .in('status', ['resolvido', 'cancelado'])
     .order('data_criacao', { ascending: false })
-    .limit(LIMITE_CHAMADOS);
-  // Em ordem ascendente: chamado novo entra no fim e não desloca as páginas já lidas
-  const abertos = await lerTudo(() =>
-    sb.from('chamados').select('*').not('status', 'in', '(resolvido,cancelado)').order('data_criacao', { ascending: true }).order('id')
-  );
-  const error = abertos.error || encerrados.error;
-  if (error) {
-    console.error('Erro ao buscar chamados do Supabase:', error);
+    .range(LIMITE_CHAMADOS - 1, LIMITE_CHAMADOS - 1);
+  if (marco.error) {
+    console.error('Erro ao buscar chamados do Supabase:', marco.error);
     return null;
   }
-  // Repetido nas duas leituras (reaberto no meio): vale a dos abertos, que é a mais nova
-  const data = [...new Map([...(encerrados.data || []), ...(abertos.data || [])].map((c) => [c.id, c])).values()].sort(
-    (a, b) => Date.parse(b.data_criacao) - Date.parse(a.data_criacao)
-  );
+  const corte = marco.data?.[0]?.data_criacao ?? null;
 
-  // Mensagens: as da janela dos encerrados (todas, se a janela não encheu) e, fora
-  // dela, só as dos chamados abertos mais antigos
-  const fechados = encerrados.data || [];
-  const corte = fechados.length >= LIMITE_CHAMADOS ? fechados[fechados.length - 1].data_criacao : null;
+  // UMA leitura só (abertos + encerrados da janela), paginada pelo último item lido e
+  // não por posição: chamado encerrado, reaberto ou criado no meio não desloca nada.
+  const data: Tables<'chamados'>[] = [];
+  for (let pagina = 0; ; pagina++) {
+    let q = sb.from('chamados').select('*');
+    if (corte) q = q.or(`status.not.in.(resolvido,cancelado),data_criacao.gte."${corte}"`);
+    const ultimo = data[data.length - 1];
+    if (ultimo) q = q.or(`data_criacao.gt."${ultimo.data_criacao}",and(data_criacao.eq."${ultimo.data_criacao}",id.gt."${ultimo.id}")`);
+    const lida = await q.order('data_criacao', { ascending: true }).order('id').limit(TAMANHO_PAGINA);
+    if (lida.error || pagina >= MAX_PAGINAS) {
+      console.error('Erro ao buscar chamados do Supabase:', lida.error);
+      return null;
+    }
+    data.push(...(lida.data || []));
+    if ((lida.data || []).length < TAMANHO_PAGINA) break;
+  }
+  data.reverse();
+
+  // Mensagens: as da janela (todas, se ela não encheu) e, fora dela, só as dos
+  // chamados abertos mais antigos
   const lerMensagens = (ids?: string[]) =>
     lerTudo(() => {
       let q = sb.from('chamado_mensagens').select('*');
       if (corte) q = ids ? q.in('chamado_id', ids).lt('data_envio', corte) : q.gte('data_envio', corte);
       return q.order('data_envio', { ascending: true }).order('id');
     });
-  const antigos = corte ? (abertos.data || []).filter((c) => Date.parse(c.data_criacao) < Date.parse(corte)).map((c) => c.id) : [];
+  const antigos = corte ? data.filter((c) => Date.parse(c.data_criacao) < Date.parse(corte)).map((c) => c.id) : [];
   // Os antigos vêm antes (mensagens anteriores ao corte): a ordem da conversa se mantém
   const blocos: (string[] | undefined)[] = [];
   for (let i = 0; i < antigos.length; i += 100) blocos.push(antigos.slice(i, i + 100));

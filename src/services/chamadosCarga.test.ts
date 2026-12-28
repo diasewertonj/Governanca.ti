@@ -5,6 +5,25 @@ type Linha = Record<string, unknown>;
 const banco: Record<string, Linha[]> = { chamados: [], chamado_mensagens: [] };
 
 const falhas: Record<string, boolean> = {};
+/** Chamado depois de cada leitura paginada de chamados (para mexer no banco no meio da carga) */
+let depoisDaPagina: (() => void) | undefined;
+
+/** Separa por vírgula fora de parênteses e aspas */
+const partes = (s: string) => s.match(/(?:"[^"]*"|\((?:"[^"]*"|[^()"])*\)|[^,("]+)+/g) ?? [];
+/** Um termo do filtro `or` do PostgREST: and(...), col.op.valor ou col.not.in.(a,b) */
+function termo(t: string): (l: Linha) => boolean {
+  if (t.startsWith('and(')) {
+    const todos = partes(t.slice(4, -1)).map(termo);
+    return (l) => todos.every((f) => f(l));
+  }
+  const [c, op, ...resto] = t.split('.');
+  if (op === 'not') return (l) => !resto.join('.').slice(4, -1).split(',').includes(String(l[c]));
+  const v = resto.join('.').replace(/"/g, '');
+  if (op === 'eq') return (l) => String(l[c]) === v;
+  if (op === 'gt') return (l) => String(l[c]) > v;
+  if (op === 'gte') return (l) => String(l[c]) >= v;
+  throw new Error(`operador não imitado: ${op}`);
+}
 
 /** Imita o PostgREST no que a carga usa (filtros, ordem, limite, páginas e o teto de 1.000 linhas) */
 function consulta(tabela: string) {
@@ -22,6 +41,11 @@ function consulta(tabela: string) {
     limit: (n: number) => ((limite = n), q),
     range: (de: number, ate: number) => ((faixa = [de, ate]), q),
     eq: (c: string, v: unknown) => (filtros.push((l) => l[c] === v), q),
+    or: (s: string) => {
+      const algum = partes(s).map(termo);
+      filtros.push((l) => algum.some((f) => f(l)));
+      return q;
+    },
     maybeSingle: () => Promise.resolve({ data: banco[tabela].find((l) => filtros.every((f) => f(l))) ?? null, error: null }),
     then: (ok: (r: { data: Linha[] | null; error: { message: string } | null }) => unknown) => {
       if (falhas[tabela]) return Promise.resolve(ok({ data: null, error: { message: 'sem rede' } }));
@@ -34,7 +58,9 @@ function consulta(tabela: string) {
           }
           return 0;
         });
-      return Promise.resolve(ok({ data: linhas.slice(faixa[0], faixa[1] + 1).slice(0, Math.min(limite, 1000)), error: null }));
+      const data = linhas.slice(faixa[0], faixa[1] + 1).slice(0, Math.min(limite, 1000));
+      if (tabela === 'chamados' && limite === 1000) depoisDaPagina?.();
+      return Promise.resolve(ok({ data, error: null }));
     },
   };
   return q;
@@ -53,6 +79,22 @@ describe('fetchTicketsFromDb (A4-10)', () => {
     banco.chamados = [];
     banco.chamado_mensagens = [];
     falhas.chamado_mensagens = false;
+    depoisDaPagina = undefined;
+  });
+
+  it('chamado encerrado no meio da carga não desloca a página: nenhum é pulado nem repetido', async () => {
+    banco.chamados = [
+      // Datas repetidas em pares: o desempate por id vale na virada da página
+      ...Array.from({ length: 1100 }, (_, i) => chamado(`a${String(i).padStart(4, '0')}`, i >> 1, 'aberto')),
+      ...Array.from({ length: LIMITE_CHAMADOS }, (_, i) => chamado(`f${i}`, 2000 + i, 'resolvido')),
+    ];
+    depoisDaPagina = () => {
+      banco.chamados[0].status = 'resolvido';
+      depoisDaPagina = undefined;
+    };
+    const ids = (await fetchTicketsFromDb())!.map((t) => t.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids).toHaveLength(1100 + LIMITE_CHAMADOS);
   });
 
   it('pelo id: traz o chamado com a conversa; o que não existe (ou o RLS esconde) volta null', async () => {
