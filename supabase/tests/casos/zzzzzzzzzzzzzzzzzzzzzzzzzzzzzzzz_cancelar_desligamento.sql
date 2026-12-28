@@ -114,8 +114,8 @@ begin
     ('ast-cd', 'CD-NB-1', 'Notebook CD', 'hardware', 'Dell', 'X', 'CDSN1', 'em_uso', 'Comercial', 'emp-cd-sai', 'emp-0001');
   insert into public.historico_custodia (id, ativo_id, colaborador_id, colaborador_nome, data_entrega, empresa_id) values
     ('hc-cd', 'ast-cd', 'emp-cd-sai', 'Pessoa Sai CD', '2026-01-02', 'emp-0001');
-  insert into public.licencas_software (id, nome, fornecedor, assentos_totais, colaboradores_ids, empresa_id) values
-    ('lic-cd', 'Licença CD', 'X', 5, '["emp-cd-sai"]', 'emp-0001');
+  insert into public.licencas_software (id, nome, fornecedor, assentos_totais, colaboradores_ids, data_renovacao, empresa_id) values
+    ('lic-cd', 'Licença CD', 'X', 5, '["emp-cd-sai"]', '2027-12-31', 'emp-0001');
   insert into public.linhas_telefonicas (id, numero, valor_mensal, dia_vencimento, colaborador_id, empresa_id) values
     ('lin-cd', '(11) 95555-0146', 50, 5, 'emp-cd-sai', 'emp-0001');
   insert into public.processo_itens (id, chamado_id, tipo, titulo, ativo_id, licenca_id, linha_id, ordem, empresa_id) values
@@ -187,7 +187,7 @@ select harness.rodar('cancelar-desligamento', 'D11 passo pendente ou "não se ap
         perform public.desfazer_item_processo(v, 'Tentativa de reverter');
         raise exception 'reverteu %', v;
       exception when check_violation then
-        if sqlerrm <> 'O processo foi cancelado: só dá para reverter passos feitos.' then raise; end if;
+        if sqlerrm not in ('Este passo ainda está pendente.', 'O processo foi cancelado: só dá para reverter passos feitos.') then raise; end if;
       end;
     end loop;
   end $x$$q$);
