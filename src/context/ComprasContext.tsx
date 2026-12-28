@@ -42,6 +42,7 @@ import {
 import type { Employee, EventoPedido, FormaAprovacao, MensagemPedido, Orcamento, PedidoCompra, StatusPedido } from '../types/index.ts';
 import { distribuirMensal, opcaoEscolhida, vezDoPedido } from '../utils/compras.ts';
 import { patrimoniosDoItem } from '../utils/itemPedido.ts';
+import { valorMoedaNoAjuste } from '../utils/licencaValores.ts';
 
 export type AcaoPedido = 'enviar' | 'devolver' | 'aprovar' | 'recusar' | 'cancelar';
 
@@ -854,8 +855,11 @@ export const ComprasProvider: React.FC<{ children: React.ReactNode }> = ({ child
           if (l) {
             const assentosTotais = l.assentosTotais + entregaDe(i);
             const porAssento = l.pagamento?.precoPorAssento && l.pagamento.valorAssento != null;
+            // Outra moeda por assento: o valor na moeda acompanha os assentos (gatilho de 20270148)
+            const valorMoeda = valorMoedaNoAjuste(l.pagamento, l.assentosTotais, assentosTotais);
             app.updateLicense(l.id, {
               assentosTotais,
+              ...(valorMoeda !== undefined ? { pagamento: { ...l.pagamento, valorMoeda } } : {}),
               valorMensal: porAssento ? (totalFechadoDaLicenca(p.id, i, l, entregaDe(i)) ?? Math.round(l.pagamento!.valorAssento! * assentosTotais * 100) / 100) : (dl?.valorTotal ?? l.valorMensal),
             });
           }
