@@ -22,7 +22,6 @@ insert into public.pedido_itens (id, pedido_id, tipo, descricao, quantidade, val
 insert into public.colaboradores (id, matricula, nome, email, cargo, setor_id, status, role, data_admissao)
   values ('cv-emp-compras', 'CV81', 'Compras CV', 'cv-compras@x.test', 'Comprador', 'dep-1', 'ativo', 'compras', '2026-01-01');
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-000000000081', 'cv-compras@x.test');
-insert into public.empresas (id, conta_id, nome) select 'emp-cv9', conta_id, 'Empresa valores' from public.empresas where id = 'emp-0001';
 insert into public.pedidos_compra (id, titulo, categoria, area, solicitante_id) values
   ('cv-pb', 'Sem opção, estimado 50', 'software', 'TI', 'emp-sup'),
   ('cv-pn', 'Frete e desconto', 'hardware', 'TI', 'emp-sup'),
@@ -45,6 +44,8 @@ update public.pedido_itens set valor_total_pago = 100 where id = 'cv-il';
 -- Gestor de quem pediu é o colaborador: vê o total fechado; no outro pedido ele só pediu
 update public.pedidos_compra set gestor_id = 'emp-colab' where id = 'cv-pl';
 update public.pedidos_compra set solicitante_id = 'emp-colab', gestor_id = null where id = 'cv-pn';
+-- A outra empresa entra por último: com 2 empresas, gravação sem empresa definida falha
+insert into public.empresas (id, conta_id, nome) select 'emp-cv9', conta_id, 'Empresa valores' from public.empresas where id = 'emp-0001';
 insert into public.pedidos_compra (id, empresa_id, codigo, titulo, categoria, area, status, solicitante_id)
   values ('cv-p9', 'emp-cv9', 'PC-CV-9', 'De outra empresa', 'software', 'TI', 'comprado', 'emp-sup');
 update public.pedidos_compra set status = 'aprovado', fornecedor_id = 'cv-forn' where id = 'cv-pt';
