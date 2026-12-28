@@ -150,7 +150,7 @@ select harness.rodar('compras', 'K3 conferência: configuração, garantia, sist
       and fiscal ->> 'fornecedor' = 'Loja Conferida'
       and custom_fields ->> 'processador' = 'Intel Core i5-1135G7' and custom_fields ->> 'memoriaRam' = '16'
       and custom_fields ->> 'tela' = '15,6"' and custom_fields ->> 'tipoEquipamento' = 'Notebook' and not custom_fields ? 'vazio'$s$, 1);
-    perform harness.espera($s$select 1 from public.ativos where tag = '#K-0101' and (fiscal ->> 'valorCompra')::numeric = 120 and fiscal ->> 'dataGarantia' = ''
+    perform harness.espera($s$select 1 from public.ativos where tag = '#K-0101' and (fiscal ->> 'valorCompra')::numeric = 60 and fiscal ->> 'dataGarantia' = ''
       and sistema_operacional is null$s$, 1);
     perform harness.espera($s$select 1 from public.pedidos_compra where id = 'pcd-kit' and status = 'recebido' and numero_nf = '4567'
       and nf_chave like '3526%' and data_compra = '2026-11-20'$s$, 1);

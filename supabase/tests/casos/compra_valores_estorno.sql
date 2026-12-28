@@ -108,7 +108,7 @@ select harness.rodar('compra_valores', 'CV7 suporte da T.I. não desfaz compra',
   $q$select public.estornar_compra_pedido('cv-pk', 'não deveria')$q$);
 select harness.rodar('compra_valores', 'CV8 colaborador não desfaz compra', 'bloqueado', :'colab', 'authenticated',
   $q$select public.estornar_compra_pedido('cv-pk', 'não deveria')$q$);
-select harness.rodar('compra_valores', 'CV9 desfazer pede o motivo', 'erro: Explique por que a compra está sendo desfeita', :'admin', 'authenticated',
+select harness.rodar('compra_valores', 'CV9 desfazer pede o motivo', 'erro: Explique por que a compra está sendo desfeita (de 5 a 300 caracteres)', :'admin', 'authenticated',
   $q$select public.estornar_compra_pedido('cv-pk', 'x')$q$);
 select harness.rodar('compra_valores', 'CV10 depois de receber, a compra não é desfeita', 'erro: Já houve recebimento neste pedido: a compra não pode ser desfeita', :'admin', 'authenticated',
   $q$do $x$ begin
