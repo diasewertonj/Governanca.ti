@@ -183,7 +183,7 @@ import { editarPedidoProcessoDb } from '../services/pedidoRhDb.ts';
 import { prazosEfetivos, type PrazosSla } from '../utils/sla.ts';
 import { dataDoLembrete, formatDate, isoLocal, plural } from '../utils/formatters.ts';
 import { ACESSO_ENCERRADO, SEM_PERFIL, guardarMotivoLogin } from '../utils/mensagensLogin.ts';
-import { SENHA_PROVISORIA_VENCIDA, SESSAO_BARRADA, ouvirSessaoBarrada, situacaoSenha } from '../utils/senhaProvisoria.ts';
+import { SENHA_PROVISORIA_VENCIDA, SESSAO_BARRADA, ouvirSessaoBarrada, sessaoEncerrada, situacaoSenha } from '../utils/senhaProvisoria.ts';
 import { dataLimiteCancelamento } from '../utils/financeiro.ts';
 import { contratoQuePagaLicenca, resumoVinculos, temVinculos, vinculosDoFornecedor } from '../utils/contratos.ts';
 import { erroDuplicadoAtivo } from '../utils/patrimonio.ts';
@@ -882,6 +882,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
       });
     });
 
+    // Voltou para a aba: confere se a sessão ainda existe (a tela pode estar só com dados já lidos)
+    let conferindo = false;
+    const conferirAoVoltar = async () => {
+      if (conferindo || tipoLinkAuth || document.visibilityState !== 'visible') return;
+      conferindo = true;
+      const { data } = await supabase!.auth.getSession();
+      const erro = data.session ? (await supabase!.auth.getUser().catch(() => null))?.error : null;
+      if (ativo && erro && sessaoEncerrada(erro)) {
+        const motivo = erro.code === 'user_banned' ? ACESSO_ENCERRADO : SESSAO_BARRADA;
+        setAuthError(motivo);
+        guardarMotivoLogin(motivo);
+        await signOutSupabase();
+      }
+      conferindo = false;
+    };
+    document.addEventListener('visibilitychange', conferirAoVoltar);
+    window.addEventListener('focus', conferirAoVoltar);
+
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
@@ -923,7 +941,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
         // Sessão encerrada no servidor: o supabase-js devolve AuthSessionMissingError (status 400) e
         // apaga a sessão; sem parar aqui a tela seguia como visitante e dizia "login não liberado"
         const erroSessao = atual?.error;
-        if (erroSessao && (erroSessao.name === 'AuthSessionMissingError' || erroSessao.status === 401 || erroSessao.status === 403)) {
+        if (erroSessao && sessaoEncerrada(erroSessao)) {
           const motivo = erroSessao.code === 'user_banned' ? ACESSO_ENCERRADO : SESSAO_BARRADA;
           setAuthError(motivo);
           guardarMotivoLogin(motivo);
@@ -981,6 +999,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
     return () => {
       ativo = false;
       pararDeOuvir();
+      document.removeEventListener('visibilitychange', conferirAoVoltar);
+      window.removeEventListener('focus', conferirAoVoltar);
       subscription.unsubscribe();
     };
     // Assinatura única do listener de sessão. limparEstado/loadDataFromSupabase/

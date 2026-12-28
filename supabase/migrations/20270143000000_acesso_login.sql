@@ -1,5 +1,8 @@
+set local lock_timeout = '3s';
 -- Acesso ao Nexus: o vínculo login x cadastro só nasce por ação autorizada (A5-03 e A5-04).
 -- Sem DROP de dados, reexecutável.
+-- A linha acima limita a espera por trava. Rode o arquivo inteiro de uma vez (SQL Editor): se
+-- der "lock timeout", NADA é aplicado; é só rodar de novo.
 --
 -- Antes, qualquer login criado (ou com o e-mail trocado) no Auth era ligado pelo e-mail a
 -- todo cadastro sem login, de qualquer conta. Agora quem liga é só a função de servidor
@@ -196,7 +199,8 @@ set search_path = ''
 as $$
 begin
   if old.raw_app_meta_data ->> 'precisa_trocar_senha' = 'true'
-     and coalesce((old.raw_app_meta_data ->> 'senha_provisoria_ate')::timestamptz > now(), true) then
+     and coalesce(case when old.raw_app_meta_data ->> 'senha_provisoria_ate' ~ '^\d{4}-\d{2}-\d{2}'
+                         then (old.raw_app_meta_data ->> 'senha_provisoria_ate')::timestamptz end > now(), true) then
     new.raw_app_meta_data :=
       (coalesce(new.raw_app_meta_data, '{}'::jsonb) - 'senha_provisoria_ate') || '{"precisa_trocar_senha": false}'::jsonb;
   end if;
@@ -209,11 +213,12 @@ create or replace trigger trg_senha_trocada before update on auth.users
   execute function public.senha_trocada();
 
 -- Quem já estava com a troca pendente (aviso antigo, só em user_metadata) entra na regra nova
-update auth.users
-   set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb)
+update auth.users u
+   set raw_app_meta_data = coalesce(u.raw_app_meta_data, '{}'::jsonb)
        || jsonb_build_object('precisa_trocar_senha', true, 'senha_provisoria_ate', now() + interval '72 hours')
- where raw_user_meta_data ->> 'precisa_trocar_senha' = 'true'
-   and not coalesce(raw_app_meta_data, '{}'::jsonb) ? 'precisa_trocar_senha';
+ where u.raw_user_meta_data ->> 'precisa_trocar_senha' = 'true'
+   and not coalesce(u.raw_app_meta_data, '{}'::jsonb) ? 'precisa_trocar_senha'
+   and not exists (select 1 from public.plataforma_admins p where p.auth_user_id = u.id);
 
 -- Encerrar as sessões ao redefinir a senha (só a função de servidor)
 create or replace function public.encerrar_sessoes(p_uid uuid)
@@ -227,7 +232,7 @@ $$;
 revoke all on function public.encerrar_sessoes(uuid) from public, anon, authenticated;
 grant execute on function public.encerrar_sessoes(uuid) to service_role;
 
--- Provisória vencida não pode deixar a pessoa sem saída: de hora em hora a senha vira aleatória,
+-- Provisória vencida não pode deixar a pessoa sem saída: a cada 10 minutos a senha vira aleatória,
 -- o aviso sai e as sessões caem. "Esqueci minha senha" e "Nova senha" voltam a funcionar.
 create or replace function public.expirar_senhas_provisorias()
 returns integer
@@ -244,7 +249,9 @@ begin
            raw_app_meta_data = (u.raw_app_meta_data - 'senha_provisoria_ate')
              || '{"precisa_trocar_senha": false, "provisoria_vencida": true}'::jsonb
      where u.raw_app_meta_data ->> 'precisa_trocar_senha' = 'true'
-       and (u.raw_app_meta_data ->> 'senha_provisoria_ate')::timestamptz <= now()
+       and case when u.raw_app_meta_data ->> 'senha_provisoria_ate' ~ '^\d{4}-\d{2}-\d{2}'
+                         then (u.raw_app_meta_data ->> 'senha_provisoria_ate')::timestamptz end <= now()
+       and not exists (select 1 from public.plataforma_admins p where p.auth_user_id = u.id)
     returning u.id)
   select coalesce(array_agg(id), '{}') into v_ids from vencidas;
   delete from auth.sessions where user_id = any (v_ids);
@@ -256,7 +263,7 @@ revoke all on function public.expirar_senhas_provisorias() from public, anon, au
 do $$
 begin
   if exists (select 1 from pg_extension where extname = 'pg_cron') then
-    execute $c$select cron.schedule('expirar-senhas-provisorias', '7 * * * *', 'select public.expirar_senhas_provisorias()')$c$;
+    execute $c$select cron.schedule('expirar-senhas-provisorias', '*/10 * * * *', 'select public.expirar_senhas_provisorias()')$c$;
   else
     raise notice 'pg_cron desligado: senha provisória vencida segue bloqueada até alguém rodar expirar_senhas_provisorias()';
   end if;
@@ -357,7 +364,22 @@ declare
   v_atual  text;
   v_recusou boolean := false;
   v_eu     text := current_user; -- volta a ele (e não ao usuário da conexão) depois de testar os papéis
+  v_sid    uuid;
+  v_uid    uuid;
 begin
+  -- Caminho normal: a sessão real de um login sem troca pendente tem de passar. Sem sessão, segue.
+  select s.id, s.user_id into v_sid, v_uid
+    from auth.sessions s join auth.users u on u.id = s.user_id
+   where coalesce(u.raw_app_meta_data ->> 'precisa_trocar_senha', '') <> 'true'
+   limit 1;
+  if v_sid is not null then
+    perform set_config('request.jwt.claims',
+      jsonb_build_object('sub', v_uid, 'session_id', v_sid, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    perform public.conferir_acesso_liberado();
+    execute format('set local role %I', v_eu);
+  end if;
+
   perform set_config('request.jwt.claims', '', true);
   set local role anon;
   perform public.conferir_acesso_liberado();

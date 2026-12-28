@@ -3,13 +3,17 @@
  * servidor altera. Quem garante é o banco; aqui é só o que a tela mostra.
  */
 export const SENHA_PROVISORIA_VENCIDA =
-  'Sua senha provisória venceu. Peça outra à T.I. ou, em até uma hora, use "Esqueci minha senha".';
+  'Sua senha provisória venceu. Peça outra à T.I. ou, daqui a alguns minutos, use "Esqueci minha senha".';
 
 /** O banco recusou a sessão no meio do uso (senha redefinida ou sessão encerrada) */
 export const SESSAO_BARRADA = 'Seu acesso foi redefinido ou a sessão foi encerrada. Entre de novo com a senha atual.';
 
 export const ehRecusaDeSessao = (corpo: { code?: unknown; message?: unknown } | null | undefined) =>
   corpo?.code === '42501' && typeof corpo.message === 'string' && corpo.message.startsWith('Troque a senha provisória');
+
+/** Erro do getUser que significa sessão encerrada no servidor (falha de rede não conta) */
+export const sessaoEncerrada = (erro: { name?: string; status?: number } | null | undefined) =>
+  !!erro && (erro.name === 'AuthSessionMissingError' || erro.status === 401 || erro.status === 403);
 
 const ouvintes = new Set<() => void>();
 export function ouvirSessaoBarrada(f: () => void) {

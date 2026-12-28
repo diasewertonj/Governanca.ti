@@ -221,7 +221,7 @@ Deno.serve(async (req) => {
   }
   const { error: erroAdmin } = await admin.rpc('registrar_admin_conta', { p_colaborador: colaboradorId });
   if (erroAdmin) {
-    console.error('acesso do cadastro', erroAdmin);
+    console.error('acesso do cadastro', erroAdmin.code, erroAdmin.message);
     return responder(500, { erro: 'Conta criada, mas o acesso ficou incompleto. Nossa equipe vai falar com você.' });
   }
   return responder(200, { ok: true, email });

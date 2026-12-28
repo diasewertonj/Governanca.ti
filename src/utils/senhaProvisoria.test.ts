@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { comAvisoDeSessao, ouvirSessaoBarrada, situacaoSenha } from './senhaProvisoria.ts';
+import { comAvisoDeSessao, ouvirSessaoBarrada, sessaoEncerrada, situacaoSenha } from './senhaProvisoria.ts';
 
 const agora = Date.parse('2026-12-24T12:00:00Z');
 
@@ -33,5 +33,15 @@ describe('sessão recusada pelo banco no meio do uso', () => {
   it('avisa só na recusa da senha provisória, não em qualquer 42501', async () => {
     expect(await chamar(403, { code: '42501', message: 'Troque a senha provisória ou entre de novo para continuar.' })).toBe(1);
     expect(await chamar(403, { code: '42501', message: 'permission denied for table x' })).toBe(0);
+  });
+});
+
+describe('sessão encerrada ao voltar para a aba', () => {
+  it('só a recusa do servidor tira da tela; falha de rede não', () => {
+    expect(sessaoEncerrada({ name: 'AuthSessionMissingError', status: 400 })).toBe(true);
+    expect(sessaoEncerrada({ status: 403 })).toBe(true);
+    expect(sessaoEncerrada({ name: 'AuthRetryableFetchError', status: 0 })).toBe(false);
+    expect(sessaoEncerrada({ status: 500 })).toBe(false);
+    expect(sessaoEncerrada(null)).toBe(false);
   });
 });
