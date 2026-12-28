@@ -284,6 +284,8 @@ export async function salvarConfigMonitorDb(meshUrl: string, r: RegrasMonitor, a
 export const gerarChaveMonitorDb = () => rpc<string>('monitor_gerar_chave');
 export const vincularDispositivoDb = (dispositivoId: string, ativoId: string | null) =>
   rpc<void>('monitor_vincular', { p_dispositivo: dispositivoId, p_ativo: ativoId });
+/** "Nome repetido": a ficha sai da máquina gêmea (calculada no banco) e entra nesta, de uma vez (ti_admin) */
+export const passarFichaDb = (dispositivoId: string) => rpc<void>('monitor_passar_ficha', { p_dispositivo: dispositivoId });
 /** "Criar equipamento com esses dados": liga a ficha recém-criada ao dispositivo (ti_admin e ti_suporte) */
 export const vincularFichaNovaDb = (dispositivoId: string, ativoId: string) =>
   rpc<void>('monitor_vincular_ficha_nova', { p_dispositivo: dispositivoId, p_ativo: ativoId });

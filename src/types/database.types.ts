@@ -6441,6 +6441,10 @@ export type Database = {
         Args: { p_ativo: string }
         Returns: string
       }
+      monitor_passar_ficha: {
+        Args: { p_dispositivo: string }
+        Returns: undefined
+      }
       monitor_vincular: {
         Args: { p_ativo: string; p_dispositivo: string }
         Returns: undefined
