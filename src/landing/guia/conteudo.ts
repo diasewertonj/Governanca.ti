@@ -160,7 +160,7 @@ export const PRIMEIROS_PASSOS: { titulo: string; texto: string }[] = [
   { titulo: 'Crie a conta', texto: 'Em "Teste grátis", no site. Quem cria a conta é o responsável por ela e entra como administrador da T.I. As boas-vindas do primeiro acesso guiam os passos seguintes; pular não perde nada — elas voltam no próximo acesso.' },
   { titulo: 'Confira a empresa, os setores e a tag', texto: 'Empresa e configurações › Dados e logo (a busca do CNPJ corrige a razão social, com a sua confirmação); depois Setores e Patrimônio (tag). A empresa já nasce com setores padrão.' },
   { titulo: 'Importe ou cadastre as pessoas', texto: 'Colaboradores › Importar planilha (CSV ou Excel, com modelo para baixar e prévia antes de gravar) ou Novo colaborador, um a um.' },
-  { titulo: 'Dê perfil e acesso à equipe', texto: 'Pessoas e acessos › Acesso e perfis: escolha o perfil de T.I., RH e Compras e use "Criar acesso" para cada um entrar.' },
+  { titulo: 'Dê perfil e acesso à equipe', texto: 'Pessoas e acessos › Acesso e perfis: escolha o perfil de T.I., RH e Compras e use "Criar acesso" para cada um entrar (e-mail de um domínio da empresa, quando configurado). A senha provisória vale 72 horas e é trocada no primeiro acesso; venceu, a T.I. gera outra. Para entrar com o Google pela primeira vez, o acesso também precisa ter sido criado antes, com o mesmo e-mail.' },
   { titulo: 'Importe ou cadastre os equipamentos', texto: 'Equipamentos › Importar planilha (CSV ou Excel, com modelo e prévia; duplicado pula e é listado) ou Novo equipamento. Depois imprima as etiquetas com QR Code, uma ou em lote.' },
   { titulo: 'Cadastre o que a T.I. paga', texto: 'Fornecedores, softwares (dá para importar do Microsoft 365 ou Google) e contratos: com eles as faturas são geradas sozinhas.' },
   { titulo: 'Entregue os equipamentos com termo', texto: 'Na ficha do colaborador: Entregar equipamento e gerar o termo. A pessoa assina em Meu perfil.' },
@@ -317,7 +317,7 @@ export const PERFIS: SecaoPerfil[] = [
       'Pedidos de compra: pedir um item',
       'Custos do meu setor: só para quem é gestor de equipe',
     ],
-    primeiros: ['Entre com o acesso recebido e troque a senha provisória.', 'Confira os seus equipamentos e assine o termo, se houver.'],
+    primeiros: ['Entre com o acesso que a T.I. criou e troque a senha provisória em até 72 horas. Pelo Google, só depois de a T.I. criar o acesso com o mesmo e-mail.', 'Confira os seus equipamentos e assine o termo, se houver.'],
     rotinas: [
       {
         titulo: 'Pedir ajuda',

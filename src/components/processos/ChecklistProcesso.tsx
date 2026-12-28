@@ -7,6 +7,7 @@ import { fetchEventosProcessoDb, mensagemDeErro } from '../../services/supabaseD
 import type { ProcessoEvento, ProcessoItemRascunho, Ticket, TipoItemProcesso } from '../../types/index.ts';
 import { formatDateTime, isoLocal, plural } from '../../utils/formatters.ts';
 import { avisoConclusaoAntecipada } from '../../utils/pedidoRh.ts';
+import { passosAReverter } from '../../utils/atendimento.ts';
 import {
   ACAO_DO_TIPO,
   ORDEM_ETAPAS,
@@ -94,7 +95,7 @@ export const ChecklistProcesso: React.FC<{ ticket: Ticket }> = ({ ticket }) => {
   const [abertoId, setAbertoId] = useState<string | null>(null);
   const [mensagem, setMensagem] = useState<{ ok: boolean; texto: string } | null>(null);
   const [concluindo, setConcluindo] = useState(false);
-  const [senha, setSenha] = useState<{ email: string; senha: string } | null>(null);
+  const [senha, setSenha] = useState<{ email: string; senha: string; redefinida?: boolean } | null>(null);
 
   useRegistrarPendencias(
     `checklist-${ticket.id}`,
@@ -277,6 +278,15 @@ export const ChecklistProcesso: React.FC<{ ticket: Ticket }> = ({ ticket }) => {
         )
       )}
 
+      {/* A1-02: cancelado com passos feitos — a T.I. reverte um a um */}
+      {isTI && ticket.status === 'cancelado' && itens.length > 0 && (
+        <p className={passosAReverter(itens).length ? 'selo selo-atencao whitespace-normal' : 'selo selo-ok whitespace-normal'}>
+          {passosAReverter(itens).length
+            ? `Processo cancelado: falta reverter ${plural(passosAReverter(itens).length, 'passo')}. Use "Reverter" em cada um; o que já foi resolvido na ficha fecha por "Já ajustei pela ficha".`
+            : 'Processo cancelado: nada pendente de reversão.'}
+        </p>
+      )}
+
       {/* Etapas empilhadas; cada passo com a ação na própria linha */}
       <div className="grid grid-cols-1 gap-y-4">
         {grupos.map((g) => (
@@ -307,7 +317,7 @@ export const ChecklistProcesso: React.FC<{ ticket: Ticket }> = ({ ticket }) => {
         ))}
       </div>
       {prog.total > 0 && mostrarTermo && <TermoProcesso ticket={ticket} podeEditar={isTI} />}
-      {senha && <JanelaSenha email={senha.email} senha={senha.senha} onFechar={() => setSenha(null)} />}
+      {senha && <JanelaSenha {...senha} onFechar={() => setSenha(null)} />}
 
       {rascunho && (
         <Montagem rascunho={rascunho} setRascunho={setRascunho} ehOnb={ehOnb} existentes={itens.length} />
@@ -367,13 +377,13 @@ export const ChecklistProcesso: React.FC<{ ticket: Ticket }> = ({ ticket }) => {
 
 // -----------------------------------------------------------------------------
 /** Senha provisória do login criado no cadastro (aparece uma vez, para copiar) */
-const JanelaSenha: React.FC<{ email: string; senha: string; onFechar: () => void }> = ({ email, senha, onFechar }) => {
+const JanelaSenha: React.FC<{ email: string; senha: string; redefinida?: boolean; onFechar: () => void }> = ({ email, senha, redefinida, onFechar }) => {
   const [copiada, setCopiada] = useState(false);
   return (
     <Janela
       tamanho="p"
       icone={<KeyRound className="ico" />}
-      titulo="Login criado"
+      titulo={redefinida ? 'Senha redefinida' : 'Login criado'}
       subtitulo="O passo Acesso ao Nexus foi concluído"
       onFechar={onFechar}
       idTitulo="janela-senha"

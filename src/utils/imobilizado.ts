@@ -1,6 +1,6 @@
 /**
  * 09/12 · Imobilizado (o que não é de T.I.), visão contábil dos equipamentos de T.I. e relatório contábil.
- * Depreciação linear mensal (a mesma conta dos equipamentos de T.I.); sem valor de compra = "sem NF", não deprecia.
+ * Depreciação linear mensal (a mesma conta dos equipamentos de T.I.); sem valor de compra não deprecia.
  */
 import type {
   AtivoContabil,
@@ -39,8 +39,11 @@ export const ROTULO_SITUACAO_IMOBILIZADO: Record<SituacaoImobilizado, string> = 
 
 export const VIDA_UTIL_IMOBILIZADO = 10;
 
-/** Sem valor de compra: "sem NF" (não deprecia) */
-export const semNf = (i: Pick<Imobilizado, 'valorUnitario'>) => !(Number(i.valorUnitario) > 0);
+/** Sem valor de compra: não soma e não deprecia */
+export const semValor = (i: Pick<Imobilizado, 'valorUnitario'>) => !(Number(i.valorUnitario) > 0);
+
+/** "Sem nota fiscal" (a mesma regra da T.I.): sem valor ou sem o número da nota */
+export const semNf = (i: Pick<Imobilizado, 'valorUnitario' | 'numeroNf'>) => semValor(i) || !i.numeroNf?.trim();
 
 /** Depreciação do item (linear mensal pela vida útil do próprio item; parada na data da baixa) */
 export function depreciacaoImobilizado(i: Imobilizado, ate: Date | string = new Date()): Depreciacao {

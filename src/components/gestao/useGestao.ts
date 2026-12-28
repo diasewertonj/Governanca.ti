@@ -110,7 +110,7 @@ export function useGestao(ano: number, regimeOuAgora: Regime | Date = new Date()
       doResumo
         ? recorrentesDoResumo(recorrentes, doResumo)
         : recorrentesParaProjecao(recorrentes, {
-            licencas: licenses.map((l) => ({ id: l.id, dataRenovacao: l.dataRenovacao, renovacaoAutomatica: l.pagamento?.renovacaoAutomatica, tipoCobranca: l.tipoCobranca, pedidoId: l.pedidoId, valorAnterior: l.valorAnterior, valorNovoDesde: l.valorNovoDesde, moeda: l.pagamento?.moeda })),
+            licencas: licenses.map((l) => ({ id: l.id, dataRenovacao: l.dataRenovacao, renovacaoAutomatica: l.pagamento?.renovacaoAutomatica, tipoCobranca: l.tipoCobranca, pedidoId: l.pedidoId, valorAnterior: l.valorAnterior, valorNovoDesde: l.valorNovoDesde, moeda: l.pagamento?.moeda, precoPorAssento: l.pagamento?.precoPorAssento, valorMensal: l.valorMensal })),
             contratos: contratos.map((c) => ({ id: c.id, inicio: c.inicio, fim: c.fim, periodicidade: c.periodicidade, reajusteMes: c.reajusteMes, renovacaoAutomatica: c.pagamento?.renovacaoAutomatica })),
             pedidos,
           }),

@@ -7,7 +7,7 @@
  * em utils/custosTi, delega para cá; não há segundo motor invisível).
  */
 import type { Asset, CategoriaDespesa, GrupoDepreciacao, ItemPedido, VidaUtil } from '../types/index.ts';
-import { totalDoItem } from './licencaPedido.ts';
+import { totalCompradoDoItem } from './licencaPedido.ts';
 import { anosDeVida, depreciacao, grupoDoAtivo, somarMeses } from './patrimonio.ts';
 
 /** Rótulo único de gasto/equipamento sem setor (nunca "Geral", "Sem área" etc.) */
@@ -582,7 +582,7 @@ export function custoEquiparPessoa(ativos: { custodianteId?: string; status: str
 export function recorrentesParaProjecao(
   linhas: { origem: 'licenca' | 'contrato' | 'linha'; id: string; nome: string; categoria: CategoriaDespesa; mensal: number }[],
   dados: {
-    licencas: { id: string; dataRenovacao?: string; renovacaoAutomatica?: boolean; tipoCobranca?: 'mensal' | 'anual'; pedidoId?: string; valorAnterior?: number; valorNovoDesde?: string; moeda?: string }[];
+    licencas: { id: string; dataRenovacao?: string; renovacaoAutomatica?: boolean; tipoCobranca?: 'mensal' | 'anual'; pedidoId?: string; valorAnterior?: number; valorNovoDesde?: string; moeda?: string; precoPorAssento?: boolean; valorMensal?: number }[];
     contratos: { id: string; inicio?: string; fim?: string; periodicidade?: string; reajusteMes?: number; renovacaoAutomatica?: boolean }[];
     pedidos?: { id: string; vencimento?: string }[];
   }
@@ -600,6 +600,11 @@ export function recorrentesParaProjecao(
       const vencimento = lic?.pedidoId ? dados.pedidos?.find((p) => p.id === lic.pedidoId)?.vencimento : undefined;
       // 1º período pago no pedido: a cobrança própria começa no 1º vencimento + 1 período
       const paga = vencimento ? idxMes(vencimento) + (anual ? 12 : 1) : undefined;
+      // Assentos somados por pedido, como no banco: em reais o valor anterior; em outra moeda por
+      // assento, a mesma proporção sobre a cobrança de hoje
+      const emReais = (lic?.moeda || 'BRL') === 'BRL';
+      const proporcional = !emReais && !!lic?.precoPorAssento && (lic.valorMensal || 0) > 0 && lic.valorAnterior != null;
+      const valorAnterior = emReais ? lic?.valorAnterior : proporcional ? c(((anual ? c(l.mensal * 12) : l.mensal) * lic!.valorAnterior!) / lic!.valorMensal!) : undefined;
       return {
         ...l,
         fim: lic?.dataRenovacao,
@@ -607,8 +612,7 @@ export function recorrentesParaProjecao(
         anual,
         mesCobranca: anual ? mesDoAno(lic?.dataRenovacao) : undefined,
         inicio: paga === undefined ? undefined : mesDe(Math.floor(paga / 12), paga % 12),
-        // Como no banco, só em reais
-        ...((lic?.moeda || 'BRL') === 'BRL' ? { valorAnterior: lic?.valorAnterior, valorNovoDesde: lic?.valorNovoDesde?.slice(0, 7) } : {}),
+        ...(emReais || proporcional ? { valorAnterior, valorNovoDesde: lic?.valorNovoDesde?.slice(0, 7) } : {}),
       };
     }
     return { ...l, renova: true };
@@ -659,7 +663,7 @@ export function gastosAvulsos(
     let total = 0;
     let assinatura = 0;
     itens.forEach((i) => {
-      const v = totalDoItem(i, i.valorUnitario);
+      const v = totalCompradoDoItem(i, i.valorUnitario);
       total += v;
       if (i.tipo === 'licenca' && i.licencaCobranca !== 'unico' && i.licencaId && recorrentes.has(i.licencaId)) assinatura += v;
     });

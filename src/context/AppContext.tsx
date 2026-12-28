@@ -1,5 +1,7 @@
 import React, { createContext, useCallback, useContext, useRef, useState, useEffect } from 'react';
 import { confirmarDescarte } from '../components/comum/BarraAlteracoes.tsx';
+import { avisar as avisarUsuario } from '../components/ui/dialogo.tsx';
+import { buscarEAbrirChamado, comAvulsos, comChamado } from '../utils/abrirChamado.ts';
 import {
   AnexoAtivo,
   CategoriaAnexoAtivo,
@@ -74,6 +76,7 @@ import {
   liberarAssentoDb,
   limparAgendaItemDb,
   fetchTicketsFromDb,
+  fetchTicketPorIdDb,
   insertTicketDb,
   updateTicketDb,
   resolverChamadoDb,
@@ -134,6 +137,7 @@ import {
   gerarFaturasPrevistasDb,
   insertFaturaDb,
   updateFaturaDb,
+  cancelarFaturasAutomaticasDb,
   deleteFaturaDb,
   situacaoContratoDb,
   renovarContratoDb,
@@ -163,6 +167,7 @@ import {
 import { notaDaManutencao } from '../utils/vinculos.ts';
 import type { AguardandoMotivo, AtribuicaoLicenca, DadosResolucao, EventoChamado, EventoLicenca, MotivoCancelamento } from '../types/index.ts';
 import { erroAjusteAssentos, quantidadeContratadaDaLicenca } from '../utils/licencas.ts';
+import { pagamentoComTotal, valorMoedaNoAjuste } from '../utils/licencaValores.ts';
 import { formaCobrancaDe } from '../utils/financeiro.ts';
 import {
   aguardandoSolicitante,
@@ -174,11 +179,13 @@ import {
   podeCancelar,
   podeEditarMeuChamado,
 } from '../utils/atendimento.ts';
+import { acaoDeReversao, notaMantido, type DadosDesfazer } from '../utils/reversao.ts';
 import { rhPodeCancelar } from '../utils/pedidoRh.ts';
 import { editarPedidoProcessoDb } from '../services/pedidoRhDb.ts';
 import { prazosEfetivos, type PrazosSla } from '../utils/sla.ts';
 import { dataDoLembrete, formatDate, isoLocal, plural } from '../utils/formatters.ts';
 import { ACESSO_ENCERRADO, SEM_PERFIL, guardarMotivoLogin } from '../utils/mensagensLogin.ts';
+import { SENHA_PROVISORIA_VENCIDA, SESSAO_BARRADA, ouvirSessaoBarrada, sessaoEncerrada, situacaoSenha } from '../utils/senhaProvisoria.ts';
 import { dataLimiteCancelamento } from '../utils/financeiro.ts';
 import { contratoQuePagaLicenca, resumoVinculos, temVinculos, vinculosDoFornecedor } from '../utils/contratos.ts';
 import { erroDuplicadoAtivo } from '../utils/patrimonio.ts';
@@ -378,7 +385,7 @@ interface AppContextType {
     dados: DadosRegistroItem
   ) => Promise<string | null>;
   /** Desfaz um passo já registrado: reverte o efeito no inventário e o passo volta a pendente */
-  desfazerItemProcesso: (itemId: string, motivo: string, dados?: { liberar_licenca_id?: string }) => Promise<string | null>;
+  desfazerItemProcesso: (itemId: string, motivo: string, dados?: DadosDesfazer) => Promise<string | null>;
   /** Corrige sem desfazer: login/e-mail (conta, grupo) e observação do passo */
   corrigirItemProcesso: (itemId: string, identificador?: string, observacao?: string) => Promise<string | null>;
   concluirProcesso: (chamadoId: string) => Promise<string | null>;
@@ -397,7 +404,7 @@ interface AppContextType {
     colaboradorId: string,
     acao: 'criar' | 'redefinir',
     chamadoId?: string
-  ) => Promise<{ email: string; senha: string } | { erro: string }>;
+  ) => Promise<{ email: string; senha: string } | { erro: string; codigo?: string }>;
   salvarCatalogo: (itens: CatalogoItem[], novosIds: string[]) => Promise<boolean>;
   criarLembrete: (
     l: Pick<Lembrete, 'titulo' | 'descricao' | 'venceEm' | 'chamadoId' | 'colaboradorId' | 'ativoId' | 'contratoId' | 'licencaId'>
@@ -426,7 +433,8 @@ interface AppContextType {
   cadastrarLicenca: (license: Omit<SoftwareLicense, 'id' | 'assentosAlocados'>) => Promise<Resultado<SoftwareLicense>>;
   editarLicenca: (id: string, updates: Partial<SoftwareLicense>) => Promise<string | null>;
   /** Único caminho para mudar o total de assentos (ti_admin e compras; motivo obrigatório; grava histórico) */
-  ajustarAssentosLicenca: (id: string, total: number, valorMensal: number | undefined, motivo: string) => Promise<string | null>;
+  /** valorMoeda: licença em outra moeda (senão o banco acompanha os assentos no preço por assento) */
+  ajustarAssentosLicenca: (id: string, total: number, valorMensal: number | undefined, motivo: string, valorMoeda?: number) => Promise<string | null>;
   /** Histórico de capacidade e valor da licença (mais recente primeiro) */
   eventosDaLicenca: (id: string) => Promise<EventoLicenca[]>;
   mudarSituacaoLicenca: (id: string, ativa: boolean, motivo?: string) => Promise<string | null>;
@@ -448,6 +456,8 @@ interface AppContextType {
   renovarContrato: (id: string, inicio: string, fim: string | undefined, valor: number, numero?: string) => Promise<Resultado<Contrato>>;
   desfazerPagamento: (faturaId: string, motivo: string) => Promise<string | null>;
   cancelarFatura: (faturaId: string) => Promise<string | null>;
+  /** "Criar contrato agora": cancela as faturas próprias geradas enquanto o contrato não era salvo */
+  cancelarFaturasDoCadastro: (licencaId: string, manter: string[]) => Promise<string | null>;
 
   erroLinkAuth: string | null;
   solicitarRecuperacaoSenha: (email: string) => Promise<{ success: boolean; error?: string }>;
@@ -665,6 +675,32 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
     return null;
   };
 
+  const [dbErro, setDbErroBruto] = useState<string | null>(null);
+  // Sessão vencida: qualquer "Não foi possível …: <motivo>" vira a mensagem única e clara
+  const setDbErro = (m: string | null) => setDbErroBruto(m && /Sua sessão venceu/.test(m) ? MSG_SESSAO_VENCIDA : m);
+
+  // A4-12: chamados abertos pelo id (fora da janela carregada) continuam na lista depois de recarregar
+  const chamadosAvulsos = useRef(new Set<string>());
+  // Carga dos chamados: devolve como atualizar a lista (null = não leu, fica como está)
+  const carregarChamados = async (): Promise<((antes: Ticket[]) => Ticket[]) | null> => {
+    let semConversas = false;
+    const lista = await fetchTicketsFromDb(() => {
+      semConversas = true;
+    });
+    if (!lista) return null;
+    const faltam = [...chamadosAvulsos.current].filter((id) => !lista.some((t) => t.id === id));
+    const avulsos = await Promise.all(faltam.map((id) => fetchTicketPorIdDb(id).catch(() => null)));
+    const todos = [...lista, ...avulsos.filter((t): t is Ticket => Boolean(t))];
+    // Aberto pelo id DURANTE esta carga não está em `todos`: vem da lista que está na tela
+    if (!semConversas) return (antes) => comAvulsos(todos, antes, chamadosAvulsos.current);
+    setDbErro('Não foi possível carregar as conversas dos chamados. Atualize a página.');
+    // Mantém as conversas que já estavam na tela
+    return (antes) => {
+      const conversas = new Map(antes.map((t) => [t.id, t.mensagens]));
+      return comAvulsos(todos, antes, chamadosAvulsos.current).map((t) => ({ ...t, mensagens: conversas.get(t.id) ?? t.mensagens }));
+    };
+  };
+
   // Limpa todo o estado de negócio (logout, sessão expirada)
   const limparEstado = () => {
     // Demonstração: sair só encerra a sessão. Os dados de exemplo são a única cópia (ficam no
@@ -680,6 +716,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
     setContaAtual(null);
     setAssets([]);
     setLicenses([]);
+    chamadosAvulsos.current.clear();
     setTickets([]);
     setTerms([]);
     setAtribuicoesLicenca([]);
@@ -714,7 +751,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
             fetchEmployeesFromDb(),
             fetchAssetsFromDb(),
             fetchLicensesFromDb(),
-            fetchTicketsFromDb(),
+            carregarChamados(),
             fetchTermsFromDb(),
             fetchSettingsFromDb(),
           ]),
@@ -816,6 +853,58 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
       if (ativo && st) setSettings(st);
     });
 
+    // Senha provisória: trocar antes de entrar; vencida, sai com o aviso (o banco já não libera nada)
+    const barrarProvisoria = (u: Parameters<typeof situacaoSenha>[0]) => {
+      const situacao = situacaoSenha(u);
+      if (situacao === 'ok') return false;
+      if (situacao === 'trocar') {
+        setTipoLinkSenha('primeiro_acesso');
+        setPrecisaDefinirSenha(true);
+      } else {
+        setPrecisaDefinirSenha(false);
+        setAuthError(SENHA_PROVISORIA_VENCIDA);
+        guardarMotivoLogin(SENHA_PROVISORIA_VENCIDA);
+        // fora do callback (recomendação da supabase-js)
+        setTimeout(() => void signOutSupabase(), 0);
+      }
+      setAuthLoading(false);
+      return true;
+    };
+
+    // O banco recusou a sessão no meio do uso: sai e mostra o motivo. No primeiro acesso (troca
+    // pendente) e nos links de e-mail a recusa é esperada e quem cuida é a tela de senha.
+    let saindo = false;
+    const pararDeOuvir = ouvirSessaoBarrada(() => {
+      if (saindo || tipoLinkAuth) return;
+      saindo = true;
+      void supabase!.auth.getSession().then(async ({ data }) => {
+        if (data.session && situacaoSenha(data.session.user) === 'ok') {
+          setAuthError(SESSAO_BARRADA);
+          guardarMotivoLogin(SESSAO_BARRADA);
+          await signOutSupabase();
+        }
+        saindo = false;
+      });
+    });
+
+    // Voltou para a aba: confere se a sessão ainda existe (a tela pode estar só com dados já lidos)
+    let conferindo = false;
+    const conferirAoVoltar = async () => {
+      if (conferindo || tipoLinkAuth || document.visibilityState !== 'visible') return;
+      conferindo = true;
+      const { data } = await supabase!.auth.getSession();
+      const erro = data.session ? (await supabase!.auth.getUser().catch(() => null))?.error : null;
+      if (ativo && erro && sessaoEncerrada(erro)) {
+        const motivo = erro.code === 'user_banned' ? ACESSO_ENCERRADO : SESSAO_BARRADA;
+        setAuthError(motivo);
+        guardarMotivoLogin(motivo);
+        await signOutSupabase();
+      }
+      conferindo = false;
+    };
+    document.addEventListener('visibilitychange', conferirAoVoltar);
+    window.addEventListener('focus', conferirAoVoltar);
+
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
@@ -839,12 +928,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
       const u = session.user;
 
       // Fase 6: login criado pela T.I. com senha provisória -> trocar antes de entrar
-      if (u.user_metadata?.precisa_trocar_senha === true) {
-        setTipoLinkSenha('primeiro_acesso');
-        setPrecisaDefinirSenha(true);
-        setAuthLoading(false);
-        return;
-      }
+      if (barrarProvisoria(u)) return;
       const authUser: SupabaseAuthUser = {
         id: u.id,
         email: u.email || '',
@@ -856,6 +940,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
       // Chamadas ao Supabase fora do callback (recomendação da supabase-js
       // para evitar travamento dentro do onAuthStateChange)
       setTimeout(async () => {
+        // A sessão guardada no navegador pode ser anterior a uma redefinição: pergunta ao servidor
+        const atual = await supabase!.auth.getUser().catch(() => null);
+        if (!ativo) return;
+        // Sessão encerrada no servidor: o supabase-js devolve AuthSessionMissingError (status 400) e
+        // apaga a sessão; sem parar aqui a tela seguia como visitante e dizia "login não liberado"
+        const erroSessao = atual?.error;
+        if (erroSessao && sessaoEncerrada(erroSessao)) {
+          const motivo = erroSessao.code === 'user_banned' ? ACESSO_ENCERRADO : SESSAO_BARRADA;
+          setAuthError(motivo);
+          guardarMotivoLogin(motivo);
+          setAuthLoading(false);
+          return void signOutSupabase();
+        }
+        if (atual?.data.user && barrarProvisoria(atual.data.user)) return;
         // Só dono da plataforma (sem empresa): entra direto no painel, sem carregar dados de empresa (evita 403)
         try {
           const [dono, deLogin] = await Promise.all([souPlataformaDb(), minhasEmpresas()]);
@@ -905,6 +1003,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
 
     return () => {
       ativo = false;
+      pararDeOuvir();
+      document.removeEventListener('visibilitychange', conferirAoVoltar);
+      window.removeEventListener('focus', conferirAoVoltar);
       subscription.unsubscribe();
     };
     // Assinatura única do listener de sessão. limparEstado/loadDataFromSupabase/
@@ -945,10 +1046,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
   };
   const fecharProcesso = () => setProcessoAberto(null);
   const abrirChamado = abrirOuFechar('chamado');
+  const abrirDetalhe = (t: Ticket) =>
+    t.tipo === 'onboarding' || t.tipo === 'offboarding' ? abrirProcesso(t.id) : abrirChamado(t.id);
   const setSelectedTicketIdForDetail = (id: string | null) => {
-    const t = id ? tickets.find((x) => x.id === id) : undefined;
-    if (t && (t.tipo === 'onboarding' || t.tipo === 'offboarding')) return abrirProcesso(t.id);
-    abrirChamado(id);
+    if (!id) return abrirChamado(id);
+    const t = tickets.find((x) => x.id === id);
+    if (t) return abrirDetalhe(t);
+    if (!isSupabaseConfigured) return abrirChamado(id);
+    void buscarEAbrirChamado(id, {
+      buscar: fetchTicketPorIdDb,
+      abrir: (achado) => {
+        chamadosAvulsos.current.add(achado.id);
+        setTickets((prev) => comChamado(prev, achado));
+        abrirDetalhe(achado);
+      },
+      avisar: (mensagem) => void avisarUsuario({ titulo: 'Chamado', mensagem }),
+      mensagemDeErro,
+    });
   };
   const [softwareModalOpen, setSoftwareModalOpen] = useState<boolean>(false);
   const [softwareToEdit, setSoftwareToEdit] = useState<SoftwareLicense | null>(null);
@@ -1089,9 +1203,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
   // A tela muda na hora (otimista); se o banco recusar, a mudança é desfeita
   // e o motivo aparece no aviso de erro.
   // ---------------------------------------------------------------------------
-  const [dbErro, setDbErroBruto] = useState<string | null>(null);
-  // Sessão vencida: qualquer "Não foi possível …: <motivo>" vira a mensagem única e clara
-  const setDbErro = (m: string | null) => setDbErroBruto(m && /Sua sessão venceu/.test(m) ? MSG_SESSAO_VENCIDA : m);
 
   // ---------------------------------------------------------------------------
   // Fase 5: alterações não salvas registradas pelas telas (origem -> itens).
@@ -1951,7 +2062,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
     return null;
   };
 
-  const ajustarAssentosLicenca: AppContextType['ajustarAssentosLicenca'] = async (id, total, valorMensal, motivo) => {
+  const ajustarAssentosLicenca: AppContextType['ajustarAssentosLicenca'] = async (id, total, valorMensal, motivo, valorMoeda) => {
     const antes = licenses.find((l) => l.id === id);
     if (!antes) return 'Licença não encontrada.';
     const forma = formaCobrancaDe(antes, contratos);
@@ -1967,13 +2078,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
     if (total === antes.assentosTotais && (valorMensal == null || valorMensal === antes.valorMensal)) return 'Nada mudou: o total e o valor são os mesmos.';
     // O banco só grava o valor junto com a mudança de assentos; trocar só o preço é na edição do software
     if (total === antes.assentosTotais) return 'O total de assentos não mudou. Para trocar só o preço do plano, use Editar software.';
+    const acompanhado = forma === 'propria' ? valorMoedaNoAjuste(antes.pagamento, antes.assentosTotais, total) : undefined;
     const depois: SoftwareLicense = {
       ...antes,
       assentosTotais: total,
       valorMensal: forma === 'propria' && valorMensal != null ? valorMensal : antes.valorMensal,
+      pagamento: forma === 'propria' && valorMensal != null ? pagamentoComTotal(antes.pagamento, valorMensal, total) : antes.pagamento,
     };
+    if (acompanhado !== undefined && depois.pagamento) depois.pagamento = { ...depois.pagamento, valorMoeda: valorMoeda ?? acompanhado };
     const erro = await confirmarNoBanco(() => ajustarAssentosLicencaDb(id, total, valorMensal, motivo), 'Ajustar assentos');
     if (erro) return erro;
+    // O ajuste não recebe o valor na moeda: o que foi informado diferente do calculado é gravado em seguida
+    if (acompanhado !== undefined && valorMoeda !== undefined && valorMoeda !== acompanhado) {
+      const noBanco = { ...depois, pagamento: { ...depois.pagamento!, valorMoeda: acompanhado } };
+      const falhaMoeda = await confirmarNoBanco(() => updateLicenseDb(noBanco, depois), 'Salvar o valor na moeda');
+      if (falhaMoeda) {
+        setLicenses((prev) => trocar(prev, noBanco));
+        return `Os assentos foram ajustados, mas o valor na moeda não foi gravado (edite o software): ${falhaMoeda}`;
+      }
+    }
     if (!isSupabaseConfigured) {
       const valorMudou = depois.valorMensal !== antes.valorMensal;
       setEventosLicencaDemo((prev) => [
@@ -2187,6 +2310,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
     const erro = await confirmarNoBanco(() => updateFaturaDb(antes, depois), 'Cancelar fatura');
     if (erro) return erro;
     setFaturas((prev) => trocar(prev, depois));
+    return null;
+  };
+
+  const cancelarFaturasDoCadastro: AppContextType['cancelarFaturasDoCadastro'] = async (licencaId, manter) => {
+    let ids: string[] = [];
+    const erro = await confirmarNoBanco(async () => {
+      ids = await cancelarFaturasAutomaticasDb(licencaId, manter);
+    }, 'Cancelar as faturas do software');
+    if (erro) return erro;
+    setFaturas((prev) => prev.map((f) => (ids.includes(f.id) ? { ...f, status: 'cancelada' } : f)));
     return null;
   };
 
@@ -2560,17 +2693,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
         local,
         'Cancelar processo'
       );
-      if (!erro && feitos.length) {
+      if (!erro) {
         if (isProduction) {
+          // o banco cria o lembrete da reversão e cancela os agendamentos dos passos
           const lidos = await fetchLembretesFromDb();
           if (lidos) setLembretes(lidos);
-        } else {
+        } else if (feitos.length) {
           setLembretes((prev) => [
             {
               id: novoId('lem'),
               titulo: `Reverter passos do processo cancelado — ${chamado.codigo}`,
-              descricao: `Processo cancelado com passos já feitos. Reverter: ${feitos.map((i) => i.titulo).join('; ')}. Motivo: ${(detalhe || '').trim()}`,
-              venceEm: isoLocal(new Date(Date.now() + 2 * 86400000)),
+              descricao: `Processo cancelado com passos já feitos. Reverter: ${feitos.map((i) => `${i.titulo} (${acaoDeReversao(i, employees.find((e) => e.id === i.destinoColaboradorId)?.nome, recursos.find((r) => r.id === i.recursoId)?.tipo === 'acessorio')})${notaMantido(i.tipo)}`).join('; ')}. Motivo: ${(detalhe || '').trim()}`,
+              venceEm: isoLocal(new Date()),
               status: 'aberto',
               chamadoId: ticketId,
               colaboradorId: chamado.colaboradorId,
@@ -2792,7 +2926,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
       fetchRecursosFromDb(),
       fetchAssetsFromDb(),
       fetchLicensesFromDb(),
-      fetchTicketsFromDb(),
+      carregarChamados(),
       fetchLembretesFromDb(),
       fetchTermsFromDb(),
     ]);
@@ -2848,10 +2982,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
     return true;
   };
 
-  const desfazerItemProcesso = async (itemId: string, motivo: string, dados: { liberar_licenca_id?: string } = {}): Promise<string | null> => {
+  const desfazerItemProcesso = async (itemId: string, motivo: string, dados: DadosDesfazer = {}): Promise<string | null> => {
     if (!isProduction) return 'Disponível só com o banco conectado.';
     try {
       await desfazerItemProcessoDb(itemId, motivo, dados);
+      if (dados.inativar) {
+        const chamadoId = processoItens.find((i) => i.id === itemId)?.chamadoId;
+        const pessoaId = tickets.find((t) => t.id === chamadoId)?.colaboradorId;
+        setEmployees((prev) => prev.map((e) => (e.id === pessoaId ? { ...e, status: 'desligado' } : e)));
+      }
       await recarregarProcesso();
       return null;
     } catch (err) {
@@ -3092,7 +3231,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
       setEmployees((prev) => prev.map((e) => (e.id === colaboradorId && !e.temLogin ? { ...e, temLogin: true } : e)));
       return { email: r.email, senha: r.senha };
     } catch (err) {
-      return { erro: mensagemDeErro(err) };
+      const erro = mensagemDeErro(err);
+      const codigo = (err as { codigo?: string }).codigo;
+      // A1-01: o servidor diz que já há login (a lista ainda não sabia): a tela passa a mostrar isso
+      if (acao === 'criar' && codigo === 'ja_tem_acesso') {
+        setEmployees((prev) => prev.map((e) => (e.id === colaboradorId && !e.temLogin ? { ...e, temLogin: true } : e)));
+      }
+      return { erro, codigo };
     }
   };
 
@@ -3438,6 +3583,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
         renovarContrato,
         desfazerPagamento,
         cancelarFatura,
+        cancelarFaturasDoCadastro,
         atribuicoesLicenca,
         alterarFatura,
         excluirFatura,

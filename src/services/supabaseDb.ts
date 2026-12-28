@@ -1,8 +1,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import type { DadosDesfazer } from '../utils/reversao.ts';
 import { supabase } from './supabase.ts';
 import { empresaDaTela } from './empresaDaTela.ts';
 import { diaLocal, isoLocal } from '../utils/formatters.ts';
-import { lerTudo } from './lerTudo.ts';
+import { lerTudo, MAX_PAGINAS, TAMANHO_PAGINA } from './lerTudo.ts';
 import type { Json, Tables, TablesInsert } from '../types/database.types.ts';
 import {
   AnexoAtivo,
@@ -145,7 +146,7 @@ export function camposAlterados(antes: Linha, depois: Linha): Linha {
 
 const SEM_PERMISSAO = 'Sem permissão para alterar este registro, ou ele não existe mais.';
 
-/** Quantos chamados recentes são carregados no login (os mais antigos ficam no banco) */
+/** Quantos chamados ENCERRADOS recentes são carregados (os abertos vêm todos; os mais antigos ficam no banco) */
 export const LIMITE_CHAMADOS = 500;
 
 async function atualizar(tabela: string, id: string, campos: Linha, chave = 'id') {
@@ -1630,6 +1631,32 @@ export async function insertFaturaDb(f: Fatura) {
   await checar(supabase.from('faturas').insert(linhaFatura(f)));
 }
 
+export async function idsFaturasDaLicencaDb(licencaId: string): Promise<string[]> {
+  if (!supabase) return [];
+  const data = await checar(supabase.from('faturas').select('id').eq('licenca_id', licencaId));
+  return (data || []).map((f) => f.id);
+}
+
+/**
+ * Cancela as faturas automáticas em aberto da licença, menos as de `manter` (as que já existiam
+ * antes de ela esperar pelo contrato). Devolve os ids cancelados.
+ */
+export async function cancelarFaturasAutomaticasDb(licencaId: string, manter: string[]): Promise<string[]> {
+  if (!supabase) return [];
+  const data = await checar(supabase.from('faturas').select('id').eq('licenca_id', licencaId).eq('origem_geracao', 'automatica').eq('status', 'a_pagar'));
+  const ids = (data || []).map((f) => f.id).filter((id) => !manter.includes(id));
+  if (ids.length === 0) return [];
+  const feitas = await checar(
+    supabase
+      .from('faturas')
+      .update({ status: 'cancelada', observacoes: 'Cancelada automaticamente: software passou a ser pago por contrato' })
+      .in('id', ids)
+      .select('id')
+  );
+  if ((feitas || []).length < ids.length) throw new DbError(SEM_PERMISSAO, '42501');
+  return ids;
+}
+
 export async function updateFaturaDb(antes: Fatura, depois: Fatura) {
   await atualizar('faturas', depois.id, camposAlterados(linhaFatura(antes), linhaFatura(depois)));
 }
@@ -1668,44 +1695,112 @@ export async function gravarArquivoDb(
 // ---------------------------------------------------------------------------
 // 5. Chamados e mensagens
 // ---------------------------------------------------------------------------
-export async function fetchTicketsFromDb(): Promise<Ticket[] | null> {
+const paraMensagem = (m: Tables<'chamado_mensagens'>): TicketMessage => ({
+  id: m.id,
+  autorId: m.autor_id,
+  autorNome: m.autor_nome,
+  autorRole: (m.autor_papel || 'colaborador') as UserRole,
+  texto: m.texto,
+  ehNotaInterna: Boolean(m.eh_nota_interna),
+  data: m.data_envio,
+  anexos: (m.anexos || []) as unknown as TicketAttachment[],
+});
+
+/**
+ * A4-12: um chamado pelo id (encerrado fora da janela carregada). O RLS decide quem vê:
+ * null = não existe ou sem acesso; falha de leitura lança erro.
+ */
+export async function fetchTicketPorIdDb(id: string): Promise<Ticket | null> {
   if (!supabase) return null;
-  // Fase 4 (MED-07): janela dos chamados mais recentes, e só as mensagens dessa
-  // janela (antes: todos os chamados e TODAS as mensagens a cada login).
-  const { data, error } = await supabase
+  const sb = supabase;
+  const { data, error } = await sb.from('chamados').select('*').eq('id', id).maybeSingle();
+  if (error) throw new DbError(error.message, error.code);
+  if (!data) return null;
+  const msgs = await lerTudo(() => sb.from('chamado_mensagens').select('*').eq('chamado_id', id).order('data_envio', { ascending: true }).order('id'));
+  if (msgs.error) throw new DbError(msgs.error.message, msgs.error.code || '');
+  return deChamado(data, (msgs.data || []).map(paraMensagem));
+}
+
+/**
+ * Chamados e conversas. `aoFalharConversas`: as conversas não puderam ser lidas (nem na
+ * segunda tentativa); os chamados voltam SEM mensagens (nunca uma parte delas).
+ */
+export async function fetchTicketsFromDb(aoFalharConversas?: () => void): Promise<Ticket[] | null> {
+  if (!supabase) return null;
+  // A4-10: TODOS os chamados não encerrados (um chamado antigo aberto não sai da fila)
+  // mais os encerrados mais recentes (Fase 4, MED-07: não carregar o histórico inteiro).
+  const sb = supabase;
+  // Corte: criação do 500º encerrado mais recente (null = cabem todos)
+  const marco = await sb
     .from('chamados')
-    .select('*')
+    .select('data_criacao')
+    .in('status', ['resolvido', 'cancelado'])
     .order('data_criacao', { ascending: false })
-    .limit(LIMITE_CHAMADOS);
-  if (error) {
-    console.error('Erro ao buscar chamados do Supabase:', error);
+    .range(LIMITE_CHAMADOS - 1, LIMITE_CHAMADOS - 1);
+  if (marco.error) {
+    console.error('Erro ao buscar chamados do Supabase:', marco.error);
     return null;
   }
+  const corte = marco.data?.[0]?.data_criacao ?? null;
 
-  const maisAntigo = data && data.length > 0 ? data[data.length - 1].data_criacao : null;
-  const sb = supabase;
-  const { data: msgsData, error: msgsError } = await lerTudo(() => {
-    const q = sb.from('chamado_mensagens').select('*');
-    return (maisAntigo ? q.gte('data_envio', maisAntigo) : q).order('data_envio', { ascending: true }).order('id');
-  });
-  if (msgsError) console.error('Erro ao buscar mensagens dos chamados:', msgsError);
+  // UMA leitura só (abertos + encerrados da janela), paginada pelo último item lido e
+  // não por posição: chamado encerrado, reaberto ou criado no meio não desloca nada.
+  const data: Tables<'chamados'>[] = [];
+  for (let pagina = 0; ; pagina++) {
+    let q = sb.from('chamados').select('*');
+    if (corte) q = q.or(`status.not.in.(resolvido,cancelado),data_criacao.gte."${corte}"`);
+    const ultimo = data[data.length - 1];
+    if (ultimo) q = q.or(`data_criacao.gt."${ultimo.data_criacao}",and(data_criacao.eq."${ultimo.data_criacao}",id.gt."${ultimo.id}")`);
+    const lida = await q.order('data_criacao', { ascending: true }).order('id').limit(TAMANHO_PAGINA);
+    if (lida.error || pagina >= MAX_PAGINAS) {
+      console.error('Erro ao buscar chamados do Supabase:', lida.error);
+      return null;
+    }
+    data.push(...(lida.data || []));
+    if ((lida.data || []).length < TAMANHO_PAGINA) break;
+  }
+  data.reverse();
+
+  // Mensagens: as da janela (todas, se ela não encheu) e, fora dela, só as dos
+  // chamados abertos mais antigos
+  const lerMensagens = (ids?: string[]) =>
+    lerTudo(() => {
+      let q = sb.from('chamado_mensagens').select('*');
+      if (corte) q = ids ? q.in('chamado_id', ids).lt('data_envio', corte) : q.gte('data_envio', corte);
+      return q.order('data_envio', { ascending: true }).order('id');
+    });
+  const antigos = corte ? data.filter((c) => Date.parse(c.data_criacao) < Date.parse(corte)).map((c) => c.id) : [];
+  // Os antigos vêm antes (mensagens anteriores ao corte): a ordem da conversa se mantém
+  const blocos: (string[] | undefined)[] = [];
+  for (let i = 0; i < antigos.length; i += 100) blocos.push(antigos.slice(i, i + 100));
+  blocos.push(undefined);
+  const lerConversas = async () => {
+    const leituras: Awaited<ReturnType<typeof lerMensagens>>[] = [];
+    for (let i = 0; i < blocos.length; i += 4) {
+      leituras.push(...(await Promise.all(blocos.slice(i, i + 4).map(lerMensagens))));
+      if (leituras.some((l) => l.error)) break;
+    }
+    return leituras;
+  };
+  let leituras = await lerConversas();
+  if (leituras.some((l) => l.error)) leituras = await lerConversas();
+  const msgsError = leituras.find((l) => l.error)?.error;
 
   const messagesByTicketId: Record<string, TicketMessage[]> = {};
-  (msgsData || []).forEach((m) => {
-    if (!messagesByTicketId[m.chamado_id]) messagesByTicketId[m.chamado_id] = [];
-    messagesByTicketId[m.chamado_id].push({
-      id: m.id,
-      autorId: m.autor_id,
-      autorNome: m.autor_nome,
-      autorRole: (m.autor_papel || 'colaborador') as UserRole,
-      texto: m.texto,
-      ehNotaInterna: Boolean(m.eh_nota_interna),
-      data: m.data_envio,
-      anexos: (m.anexos || []) as unknown as TicketAttachment[],
+  if (msgsError) {
+    console.error('Erro ao buscar mensagens dos chamados:', msgsError);
+    aoFalharConversas?.();
+  } else {
+    leituras.flatMap((l) => l.data || []).forEach((m) => {
+      (messagesByTicketId[m.chamado_id] ||= []).push(paraMensagem(m));
     });
-  });
+  }
 
-  return data ? data.map((t) => ({
+  return data.map((c) => deChamado(c, messagesByTicketId[c.id] || []));
+}
+
+function deChamado(t: Tables<'chamados'>, mensagens: TicketMessage[]): Ticket {
+  return {
     id: t.id,
     codigo: t.codigo,
     titulo: t.titulo,
@@ -1728,13 +1823,13 @@ export async function fetchTicketsFromDb(): Promise<Ticket[] | null> {
     onboarding: (t.onboarding || undefined) as unknown as OnboardingData | undefined,
     offboarding: (t.offboarding || undefined) as unknown as OffboardingData | undefined,
     anexos: (t.anexos || []) as unknown as TicketAttachment[],
-    mensagens: messagesByTicketId[t.id] || [],
+    mensagens,
     dataCriacao: t.data_criacao,
     dataAtualizacao: t.data_atualizacao,
     colaboradorId: t.colaborador_id || undefined,
     anotacoesProcesso: t.anotacoes_processo || undefined,
     ...camposAtendimento(t),
-  })) : [];
+  };
 }
 
 /** 21/12: a solução que falhou, guardada por reabrir_chamado() (jsonb) */
@@ -2425,7 +2520,7 @@ export async function registrarItemProcessoDb(
 }
 
 /** Desfaz um passo do checklist: o efeito no inventário é revertido e o passo fica pendente */
-export async function desfazerItemProcessoDb(itemId: string, motivo: string, dados: { liberar_licenca_id?: string } = {}) {
+export async function desfazerItemProcessoDb(itemId: string, motivo: string, dados: DadosDesfazer = {}) {
   if (!supabase) return null;
   return checar(supabase.rpc('desfazer_item_processo', { p_item: itemId, p_motivo: motivo, p_dados: json(dados) }));
 }
@@ -2625,13 +2720,15 @@ export async function acessoNexusDb(colaboradorId: string, acao: 'criar' | 'rede
   if (error) {
     // A função devolve { erro } com a explicação; o supabase-js a coloca em error.context
     let mensagem = error.message;
+    let codigo: string | undefined;
     try {
       const corpo = await (error as { context?: Response }).context?.json();
       if (corpo?.erro) mensagem = corpo.erro;
+      codigo = corpo?.codigo;
     } catch {
       // mantém a mensagem padrão
     }
-    throw new DbError(mensagem, 'validacao');
+    throw Object.assign(new DbError(mensagem, 'validacao'), { codigo });
   }
   return data as { email: string; senha: string; acao: string };
 }

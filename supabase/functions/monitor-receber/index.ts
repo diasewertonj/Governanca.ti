@@ -12,6 +12,7 @@
 // - se a conferência do limite falhar (ex.: SQL não rodado), recusa (503): nunca libera sem limite.
 // =============================================================================
 import { createClient } from 'npm:@supabase/supabase-js@2.119.0';
+import { cabecalhosDeIp, ipDe } from '../_shared/ip.ts';
 
 const LIMITE_BYTES = 2_000_000;
 const json = (status: number, corpo: unknown, extra: Record<string, string> = {}) =>
@@ -21,18 +22,8 @@ const muitos = (segundos: unknown, erro: string) => {
   return json(429, { erro }, { 'Retry-After': String(s) });
 };
 
-/**
- * IP de quem chamou. Preferência pelo cabeçalho que a borda (Cloudflare) sobrescreve e o cliente
- * não consegue forjar; o x-forwarded-for fica por último (o primeiro item pode vir do cliente).
- */
-function ipDe(req: Request): string {
-  const ip =
-    req.headers.get('cf-connecting-ip')?.trim() ||
-    req.headers.get('x-real-ip')?.trim() ||
-    req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-    '';
-  return ip.slice(0, 100) || 'desconhecido';
-}
+// Loga uma vez por instância quais cabeçalhos de origem chegam (sem endereço nenhum)
+let origemRegistrada = false;
 
 /** Lê o corpo em partes e para ao passar do limite (null = grande demais) */
 async function lerCorpo(req: Request): Promise<string | null> {
@@ -67,7 +58,12 @@ Deno.serve(async (req) => {
   if (!url || !servico) return json(500, { erro: 'Função sem configuração' });
   const admin = createClient(url, servico, { auth: { persistSession: false, autoRefreshToken: false } });
 
-  const ip = ipDe(req);
+  const ip = ipDe(req.headers);
+  if (!ip || !origemRegistrada) {
+    origemRegistrada = true;
+    console.log('monitor-receber: cabeçalhos de origem', cabecalhosDeIp(req.headers));
+  }
+  if (!ip) return json(400, { erro: 'Origem do pedido não identificada' });
   const chave = req.headers.get('x-conector-chave')?.trim() || '';
 
   // Chave errada conta para o bloqueio do IP

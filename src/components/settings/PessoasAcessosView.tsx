@@ -22,6 +22,7 @@ import { Busca, CabecalhoTela, Vazio } from '../ui/Tela.tsx';
 import { Janela } from '../ui/Janela.tsx';
 import { PermissoesPorEmpresa } from './PermissoesPorEmpresa.tsx';
 import { Numero } from '../gestao/pecas.tsx';
+import { AvisoSemDominio } from '../ui/AvisoSemDominio.tsx';
 import { COR_ASSUNTO, assuntoDe } from '../ui/CartaoInfo.tsx';
 
 const COR_ASSUNTO_TECNICO = assuntoDe('Técnico').cor;
@@ -240,6 +241,7 @@ export const PessoasAcessosView: React.FC = () => {
           </>
         }
       />
+      <AvisoSemDominio />
 
       {aviso && (
         <p role={aviso.erro ? 'alert' : 'status'} className={aviso.erro ? 'erro' : 'rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-emerald-800'}>

@@ -21,11 +21,13 @@
 //    - registra cada ação na trilha da plataforma (plataforma_eventos).
 //
 // A chave service_role só existe aqui no servidor do Supabase.
-// Variáveis opcionais: ORIGENS_PERMITIDAS, URL_APP (para onde o convite leva),
-// CADASTRO_SAL (sal do resumo do IP).
+// Variáveis: CADASTRO_SAL (obrigatória no teste grátis: sal dos resumos de IP e e-mail);
+// opcionais: ORIGENS_PERMITIDAS, URL_APP (para onde o convite leva).
 // =============================================================================
 import { createClient } from 'npm:@supabase/supabase-js@2.119.0';
-import { ipDe, respostaDoErro } from './regras.ts';
+import { criarLoginDaFicha, definirSenhaProvisoria } from '../_shared/login.ts';
+import { cabecalhosDeIp, ipDe } from '../_shared/ip.ts';
+import { desfazerCadastro, respostaDoErro, TETO_DE_CADASTROS } from './regras.ts';
 
 const ORIGENS = (Deno.env.get('ORIGENS_PERMITIDAS') ||
   'https://governanca-ti-psi.vercel.app,http://localhost:3000,http://localhost:3010')
@@ -145,16 +147,11 @@ Deno.serve(async (req) => {
     const senha = gerarSenha();
     const metadados = { full_name: pessoa.nome, precisa_trocar_senha: true };
     if (pessoa.auth_user_id) {
-      const { error } = await admin.auth.admin.updateUserById(pessoa.auth_user_id, { password: senha, user_metadata: metadados });
-      if (error) return responder(500, { erro: `Não foi possível gerar nova senha: ${error.message}` });
+      const trocada = await definirSenhaProvisoria(admin, pessoa.auth_user_id, senha, metadados);
+      if ('erro' in trocada) return responder(500, { erro: trocada.erro });
     } else {
-      const { error } = await admin.auth.admin.createUser({ email: pessoa.email, password: senha, email_confirm: true, user_metadata: metadados });
-      if (error) {
-        const jaExiste = /already|registered|exists/i.test(error.message);
-        return responder(jaExiste ? 409 : 500, {
-          erro: jaExiste ? 'Já existe um login com este e-mail.' : `Não foi possível criar o login: ${error.message}`,
-        });
-      }
+      const criado = await criarLoginDaFicha(admin, pessoa.id, { email: pessoa.email, password: senha, user_metadata: metadados });
+      if (!criado.ok) return responder(criado.status, { codigo: criado.codigo, erro: criado.erro });
     }
     // Login novo de administrador criado pelo painel: já administra a conta (nova senha não muda isso)
     if (!pessoa.auth_user_id) {
@@ -182,16 +179,25 @@ Deno.serve(async (req) => {
   }
   if (!termos) return responder(400, { erro: 'Aceite os Termos de uso e a Política de privacidade para continuar.' });
 
+  const sal = Deno.env.get('CADASTRO_SAL');
+  if (!sal) {
+    console.error('cadastrar-conta: falta o segredo CADASTRO_SAL; o teste grátis fica recusado até ele ser cadastrado');
+    return responder(503, { erro: 'Cadastro indisponível no momento. Fale conosco pelo formulário.' });
+  }
+  console.log('cadastrar-conta: cabeçalhos de origem', cabecalhosDeIp(req.headers));
   const ip = ipDe(req.headers);
-  const ipHash = await resumo(`${Deno.env.get('CADASTRO_SAL') || url}|${ip}`);
+  if (!ip) return responder(400, { erro: 'Não foi possível identificar a origem do pedido. Fale conosco pelo formulário.' });
+  const ipHash = await resumo(`${sal}|${ip}`);
+  const emailHash = await resumo(`${sal}|email|${email}`);
 
   // Chamada à parte: a tentativa fica contada mesmo que o cadastro falhe
-  const { error: erroTentativa } = await admin.rpc('registrar_tentativa_cadastro', { p_ip_hash: ipHash, p_email: email });
+  const { data: tentativa, error: erroTentativa } = await admin.rpc('registrar_tentativa_cadastro', { p_ip_hash: ipHash, p_email_hash: emailHash });
   if (erroTentativa) {
     const r = respostaDoErro(erroTentativa);
-    if (r.interno) console.error('registrar_tentativa_cadastro', erroTentativa);
+    if (r.interno) console.error('registrar_tentativa_cadastro', erroTentativa.code, erroTentativa.message);
     return responder(r.status, { erro: r.erro });
   }
+  if (tentativa !== 'ok') return responder(429, { erro: TETO_DE_CADASTROS });
 
   const { data: criado, error: erroCadastro } = await admin.rpc('cadastrar_conta_site', {
     p_nome: nome,
@@ -210,18 +216,29 @@ Deno.serve(async (req) => {
   const { conta_id: contaId, colaborador_id: colaboradorId } = criado as { conta_id: string; colaborador_id: string };
 
   // Convite: o link leva ao sistema, onde a pessoa define a senha
+  const inicio = Date.now();
   const { data: convite, error: erroConvite } = await admin.auth.admin.inviteUserByEmail(email, { redirectTo: URL_APP, data: { full_name: nome } });
+  const cancelar = (motivo: string, liberar = true) =>
+    admin.rpc('cancelar_cadastro_site', { p_conta: contaId, p_motivo: motivo, p_liberar: liberar });
   if (erroConvite) {
-    await admin.rpc('cancelar_cadastro_site', { p_conta: contaId, p_motivo: `Convite não enviado: ${erroConvite.message}` });
+    await cancelar(`Convite não enviado: ${erroConvite.message}`);
     return responder(500, { erro: 'Não foi possível enviar o e-mail de acesso agora. Tente de novo em instantes.' });
+  }
+  // Daqui em diante, falha desfaz o cadastro: só sai o login criado agora e, se ele não sair, o e-mail não é liberado
+  const desfazer = async (motivo: string) => {
+    await desfazerCadastro(admin, (liberar) => cancelar(motivo, liberar), convite.user?.id, colaboradorId, inicio);
+    return responder(500, { erro: 'Não foi possível concluir o cadastro agora. Tente de novo em instantes.' });
+  };
+  // O convite é a ação autorizada: liga o login convidado à ficha criada agora
+  const { error: erroLigar } = await admin.rpc('ligar_login_colaborador', { p_colaborador: colaboradorId, p_uid: convite.user?.id });
+  if (erroLigar) {
+    console.error('login do cadastro não ligado', erroLigar.message);
+    return desfazer(`Login não ligado: ${erroLigar.message}`);
   }
   const { error: erroAdmin } = await admin.rpc('registrar_admin_conta', { p_colaborador: colaboradorId });
   if (erroAdmin) {
-    console.error('registrar_admin_conta', erroAdmin);
-    // Acesso incompleto: sai o login recém-convidado e o e-mail fica livre para tentar de novo
-    if (convite.user?.id) await admin.auth.admin.deleteUser(convite.user.id);
-    await admin.rpc('cancelar_cadastro_site', { p_conta: contaId, p_motivo: `Acesso não concluído: ${erroAdmin.message}` });
-    return responder(500, { erro: 'Não foi possível concluir o cadastro agora. Tente de novo em instantes.' });
+    console.error('acesso do cadastro', erroAdmin.code, erroAdmin.message);
+    return desfazer(`Acesso não concluído: ${erroAdmin.message}`);
   }
   return responder(200, { ok: true, email });
 });

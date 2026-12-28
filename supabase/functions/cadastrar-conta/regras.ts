@@ -1,16 +1,22 @@
-// Regras do cadastro público sem Deno, para poderem ser testadas (A5-07 e A5-09).
+// Regras do cadastro público sem Deno, para poderem ser testadas (A5-05, A5-07 e A5-09).
+import { apagarLoginDoCadastro, type AdminDeLogin } from '../_shared/apagarLogin.ts';
+
+export const TETO_DE_CADASTROS = 'Muitos cadastros neste momento. Tente de novo mais tarde ou fale conosco pelo formulário.';
 
 /**
- * IP de quem chamou (mesma ordem do monitor-receber): primeiro o cabeçalho que a borda sobrescreve;
- * o x-forwarded-for fica por último porque o primeiro item pode vir do cliente.
+ * Desfaz um cadastro depois do convite. O login só sai pelo caminho seguro (nascido nesta operação);
+ * se não deu para conferir ou apagar, a conta é cancelada SEM liberar o e-mail.
  */
-export function ipDe(cabecalhos: Headers): string {
-  const ip =
-    cabecalhos.get('cf-connecting-ip')?.trim() ||
-    cabecalhos.get('x-real-ip')?.trim() ||
-    cabecalhos.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-    '';
-  return ip.slice(0, 100) || 'desconhecido';
+export async function desfazerCadastro(
+  admin: AdminDeLogin,
+  cancelar: (liberar: boolean) => PromiseLike<{ error: { message: string } | null }>,
+  uid: string | undefined,
+  colaboradorId: string,
+  inicio: number
+): Promise<void> {
+  const login = uid ? await apagarLoginDoCadastro(admin, uid, colaboradorId, inicio) : 'preservado';
+  const { error } = await cancelar(login !== 'falhou');
+  if (error) console.error('desfazer cadastro: conta não cancelada', error.message);
 }
 
 const GENERICA = 'Não foi possível concluir o cadastro agora. Tente de novo em instantes.';

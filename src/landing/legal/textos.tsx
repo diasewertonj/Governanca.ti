@@ -149,7 +149,7 @@ export function secoes(doc: DocLegal, f: Fornecedor | null): Secao[] {
         titulo: '2. Dados que coletamos',
         corpo: [
           'Formulário "Quero conhecer": nome, empresa, e-mail, telefone e a mensagem.',
-          'Cadastro do teste grátis: nome, e-mail de trabalho, empresa, CNPJ e telefone (opcionais), a versão dos termos aceita com data e hora, e um resumo irreversível (hash) do endereço IP, usado só para limitar cadastros em série.',
+          'Cadastro do teste grátis: nome, e-mail de trabalho, empresa, CNPJ e telefone (opcionais), a versão dos termos aceita com data e hora, e resumos irreversíveis (hash) do endereço IP e do e-mail, usados só para limitar cadastros em série (o registro das tentativas de cadastro guarda só esses resumos).',
           'Uso da conta: e-mail de login, data do último acesso, registros técnicos de acesso (logs) do servidor e da hospedagem, pedidos de assinatura e cancelamento e pagamentos registrados.',
         ],
       },
@@ -180,7 +180,7 @@ export function secoes(doc: DocLegal, f: Fornecedor | null): Secao[] {
       {
         titulo: '6. Por quanto tempo guardamos',
         corpo: [
-          'Contatos do site: até 2 anos depois do último contato. Contas de teste sem assinatura: até 90 dias depois do fim do teste. Contas canceladas: 90 dias depois do cancelamento, depois excluídas. Registros de acesso: 6 meses (Marco Civil). Dados fiscais e de pagamento: 5 anos, pela lei.',
+          'Contatos do site: até 2 anos depois do último contato. Registro das tentativas de cadastro do teste grátis: 2 dias.Contas de teste sem assinatura: até 90 dias depois do fim do teste. Contas canceladas: 90 dias depois do cancelamento, depois excluídas. Registros de acesso: 6 meses (Marco Civil). Dados fiscais e de pagamento: 5 anos, pela lei.',
         ],
       },
       {

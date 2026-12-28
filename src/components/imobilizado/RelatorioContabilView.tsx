@@ -203,7 +203,7 @@ export const RelatorioContabilView: React.FC = () => {
                       <td data-label="Tipo"><span className={`selo ${m.tipo === 'Entrada' ? 'selo-ok' : 'selo-neutro'}`}>{m.tipo}</span></td>
                       <td data-label="Data" className="num">{formatDate(m.data)}</td>
                       <td data-label="Bem"><span className="font-mono">{m.tag}</span> <span className="text-slate-600">{m.descricao}</span><span className="texto-aux block">{m.grupo}</span></td>
-                      <td data-label="Valor de compra" className="num">{m.valor ? brl(m.valor) : 'sem NF'}</td>
+                      <td data-label="Valor de compra" className="num">{m.valor ? brl(m.valor) : 'sem valor'}</td>
                       <td data-label="Motivo / destino">{m.motivo || ''}</td>
                       <td data-label="Contábil na baixa" className="num">{m.valorContabil != null ? brl(m.valorContabil) : ''}</td>
                       <td data-label="Venda" className="num">{m.venda != null ? brl(m.venda) : ''}</td>
@@ -240,7 +240,7 @@ export const RelatorioContabilView: React.FC = () => {
               </table>
             )}
           </section>
-          <p className="ajuda">Depreciação linear mensal pela vida útil de cada bem (T.I.: tabela da Receita; imobilizado: a vida útil do item). Bens sem nota fiscal entram na quantidade, sem valor.</p>
+          <p className="ajuda">Depreciação linear mensal pela vida útil de cada bem (T.I.: tabela da Receita; imobilizado: a vida útil do item). Bens sem valor de compra entram na quantidade, fora do valor. 'Sem nota fiscal' = sem valor ou sem o número da nota.</p>
         </>
       )}
     </div>

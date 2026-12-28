@@ -98,7 +98,7 @@ export const COLUNAS_ACESSORIO: Coluna<ItemEstoque>[] = [
   { chave: 'minimo', rotulo: 'Mínimo', nivel: 'basico', valor: (i) => i.minimo },
   { chave: 'status', rotulo: 'Situação', nivel: 'basico', valor: (i) => (i.ativo ? 'Ativo' : 'Desativado') },
   { chave: 'unitario', rotulo: 'Custo unitário (R$)', nivel: 'financeiro', financeira: true, valor: (i) => n(i.valorUnitario) },
-  { chave: 'total', rotulo: 'Custo total (R$)', nivel: 'financeiro', financeira: true, valor: (i) => (n(i.valorUnitario) ? i.quantidade * Number(i.valorUnitario) : undefined) },
+  { chave: 'total', rotulo: 'Custo total (R$)', nivel: 'financeiro', financeira: true, valor: (i) => (n(i.valorUnitario) ? Math.round(i.quantidade * Number(i.valorUnitario) * 100) / 100 : undefined) },
   { chave: 'local', rotulo: 'Localização', nivel: 'completo', valor: (i) => i.localizacao || '' },
   { chave: 'obs', rotulo: 'Observações', nivel: 'completo', valor: (i) => i.observacoes || '' },
 ];
