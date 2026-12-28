@@ -4,7 +4,7 @@
  * anotações fixas à direita; conversa e histórico em abas. Abre por Admissões e
  * desligamentos, pelo Precisa de atenção, pela ficha da pessoa ou por um lembrete.
  */
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, CalendarClock, CheckCircle2, FileCheck, Lock, Printer, Send, ShieldCheck, StickyNote, UserMinus, UserPlus, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import type { AguardandoMotivo, Ticket, TicketStatus } from '../../types/index.ts';
@@ -68,6 +68,8 @@ export const TelaProcesso: React.FC<{ chamadoId: string; onVoltar: () => void; e
   const isTI = currentRole === 'ti_admin' || currentRole === 'ti_suporte';
   const [cancelando, setCancelando] = useState(false);
   const [editandoPedido, setEditandoPedido] = useState(false);
+  // A1-02: o RH que não pode mais cancelar pede à T.I. pela conversa, já preenchida
+  const [pedidoNaConversa, setPedidoNaConversa] = useState(0);
 
   // Abre no topo da página (a lista podia estar rolada) e com o título do processo na aba
   const codigo = ticket?.codigo;
@@ -260,11 +262,16 @@ export const TelaProcesso: React.FC<{ chamadoId: string; onVoltar: () => void; e
         {!encerrado && !isTI && podeEditarPedido(ticket, currentRole) && (
           <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
             <span className="texto-aux flex-1">
-              {rhCancela ? 'Algo mudou? Altere o pedido ou cancele o processo.' : 'Algo mudou? Altere o pedido. Para cancelar, a T.I. já fez passos: peça pela conversa.'}
+              {rhCancela ? 'Algo mudou? Altere o pedido ou cancele o processo.' : 'Algo mudou? Altere o pedido. Para cancelar, a T.I. já fez passos.'}
             </span>
             <button type="button" onClick={() => setEditandoPedido(true)} className="btn btn-sm btn-secundario">
               Editar pedido
             </button>
+            {!rhCancela && currentRole === 'rh' && (
+              <button type="button" onClick={() => setPedidoNaConversa((n) => n + 1)} className="btn btn-sm btn-secundario">
+                Pedir cancelamento à T.I.
+              </button>
+            )}
             {rhCancela && (
               <button type="button" onClick={() => setCancelando(true)} className="btn btn-sm btn-perigo">
                 {ehOnb ? 'Cancelar admissão' : 'Cancelar desligamento'}
@@ -290,7 +297,7 @@ export const TelaProcesso: React.FC<{ chamadoId: string; onVoltar: () => void; e
         <div className="min-w-0 space-y-4">
           {usaChecklistLegado ? <ChecklistLegado ticket={ticket} isTI={isTI} concluir={concluirOffboarding} /> : <ChecklistProcesso ticket={ticket} />}
           <section className="cartao space-y-3 p-4">
-            <Conversa ticket={ticket} isTI={isTI} encerrado={encerrado} enviar={addTicketMessage} meuId={currentUser?.id} />
+            <Conversa ticket={ticket} isTI={isTI} encerrado={encerrado} enviar={addTicketMessage} meuId={currentUser?.id} pedirCancelamento={pedidoNaConversa} />
           </section>
           {trilha}
         </div>
@@ -435,8 +442,22 @@ const Conversa: React.FC<{
   encerrado: boolean;
   meuId?: string;
   enviar: (ticketId: string, texto: string, interna: boolean) => Promise<boolean | null>;
-}> = ({ ticket, isTI, encerrado, meuId, enviar }) => {
+  /** cada pedido (contador) preenche a mensagem e leva o cursor até ela */
+  pedirCancelamento?: number;
+}> = ({ ticket, isTI, encerrado, meuId, enviar, pedirCancelamento = 0 }) => {
   const [texto, setTexto] = useState('');
+  const campo = useRef<HTMLTextAreaElement>(null);
+  // ajuste durante o render (sem efeito); o efeito abaixo só leva o cursor
+  const [pedidoVisto, setPedidoVisto] = useState(0);
+  if (pedidoVisto !== pedirCancelamento) {
+    setPedidoVisto(pedirCancelamento);
+    if (!texto.startsWith('Pedido de cancelamento:')) setTexto(`Pedido de cancelamento: ${texto}`);
+  }
+  useEffect(() => {
+    if (!pedirCancelamento) return;
+    campo.current?.scrollIntoView({ block: 'center' });
+    campo.current?.focus();
+  }, [pedirCancelamento]);
   const [interna, setInterna] = useState(false);
   const [enviando, setEnviando] = useState(false);
   return (
@@ -470,7 +491,7 @@ const Conversa: React.FC<{
               </label>
             )}
           </div>
-          <textarea id={`processo-msg-${ticket.id}`} rows={2} value={texto} readOnly={enviando} onChange={(e) => setTexto(e.target.value)} className="campo" placeholder="Mensagem…" />
+          <textarea ref={campo} id={`processo-msg-${ticket.id}`} rows={2} value={texto} readOnly={enviando} onChange={(e) => setTexto(e.target.value)} className="campo" placeholder="Mensagem…" />
           <div className="flex justify-end">
             <button type="submit" disabled={!texto.trim() || enviando} className="btn btn-sm btn-secundario">
               <Send aria-hidden="true" /> {enviando ? 'Enviando…' : interna ? 'Salvar nota' : 'Enviar'}
