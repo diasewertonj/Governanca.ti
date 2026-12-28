@@ -291,7 +291,10 @@ export const MonitoramentoView: React.FC<{ abaInicial?: string }> = ({ abaInicia
     .sort((a, b) => a.tag.localeCompare(b.tag));
 
   // Corrigir ligação errada (ti_admin): trocar de equipamento, desvincular ou passar a ficha da máquina gêmea
-  const escolherEquipamento = (d: DispositivoMonitor, rotulo: string) => (
+  const soAdminDecide = <p className="texto-aux">Só o administrador da T.I. decide qual máquina fica com a ficha</p>;
+  const escolherEquipamento = (d: DispositivoMonitor, rotulo: string) => candidatos.length === 0 ? (
+    <span className="texto-aux">Nenhum equipamento livre: cadastre em Inventário ou desvincule a outra máquina</span>
+  ) : (
     <select value={escolha[d.id] || ''} onChange={(e) => setEscolha({ ...escolha, [d.id]: e.target.value })} className="campo campo-sm w-auto min-w-0 max-w-[14rem]" aria-label={`${rotulo} para ${d.nome}`}>
       <option value="">{rotulo}…</option>
       {candidatos.map((a) => (
@@ -371,6 +374,7 @@ export const MonitoramentoView: React.FC<{ abaInicial?: string }> = ({ abaInicia
     const silencio = silencioDe(d);
     const dados = dadosDaMaquina(d);
     const abertos = alertasDe(d);
+    const repetido = painel.alertas.find((a) => a.dispositivoId === d.id && a.tipo === 'nome_repetido' && a.status !== 'fechado');
     return (
       <Janela
         tamanho="ficha"
@@ -506,9 +510,19 @@ export const MonitoramentoView: React.FC<{ abaInicial?: string }> = ({ abaInicia
                 </span>
               </p>
               <div className="flex flex-wrap items-center gap-2">
-                <button type="button" onClick={() => criarComDados(d)} className="btn btn-sm btn-primario">
-                  <FilePlus2 /> Criar equipamento com esses dados
-                </button>
+                {repetido ? (
+                  admin ? (
+                    <button type="button" disabled={ocupado === d.id} onClick={() => void receberFicha(repetido, d)} className="btn btn-sm btn-primario">
+                      <Link2 /> Passar a ficha para esta máquina
+                    </button>
+                  ) : (
+                    soAdminDecide
+                  )
+                ) : (
+                  <button type="button" onClick={() => criarComDados(d)} className="btn btn-sm btn-primario">
+                    <FilePlus2 /> Criar equipamento com esses dados
+                  </button>
+                )}
                 <button type="button" disabled={ocupado === d.id} onClick={() => void arquivarRegistro(d, true)} className="btn btn-sm btn-secundario" title="Registro órfão (ex.: agente reinstalado): sai da lista, dos contadores e dos alertas; o histórico fica">
                   <Archive /> Arquivar registro
                 </button>
@@ -774,10 +788,12 @@ export const MonitoramentoView: React.FC<{ abaInicial?: string }> = ({ abaInicia
                   <>
                     {/* Nome repetido: criar outra ficha duplicaria o equipamento; o caminho é passar a que existe */}
                     {a.tipo === 'nome_repetido' ? (
-                      admin && (
+                      admin ? (
                         <button type="button" disabled={ocupado === d.id} onClick={() => void receberFicha(a, d)} className="btn btn-sm btn-primario">
                           <Link2 /> Passar a ficha para esta máquina
                         </button>
+                      ) : (
+                        soAdminDecide
                       )
                     ) : (
                       <button type="button" onClick={() => criarComDados(d)} className={`btn btn-sm ${dadosDaMaquina(d).completos ? 'btn-primario' : 'btn-secundario'}`}>

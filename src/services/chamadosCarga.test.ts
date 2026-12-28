@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 type Linha = Record<string, unknown>;
 const banco: Record<string, Linha[]> = { chamados: [], chamado_mensagens: [] };
 
+const falhas: Record<string, boolean> = {};
+
 /** Imita o PostgREST no que a carga usa (filtros, ordem, limite, páginas e o teto de 1.000 linhas) */
 function consulta(tabela: string) {
   const filtros: ((l: Linha) => boolean)[] = [];
@@ -19,7 +21,10 @@ function consulta(tabela: string) {
     order: (c: string, o?: { ascending: boolean }) => (ordens.push([c, o?.ascending ?? true]), q),
     limit: (n: number) => ((limite = n), q),
     range: (de: number, ate: number) => ((faixa = [de, ate]), q),
-    then: (ok: (r: { data: Linha[]; error: null }) => unknown) => {
+    eq: (c: string, v: unknown) => (filtros.push((l) => l[c] === v), q),
+    maybeSingle: () => Promise.resolve({ data: banco[tabela].find((l) => filtros.every((f) => f(l))) ?? null, error: null }),
+    then: (ok: (r: { data: Linha[] | null; error: { message: string } | null }) => unknown) => {
+      if (falhas[tabela]) return Promise.resolve(ok({ data: null, error: { message: 'sem rede' } }));
       const linhas = banco[tabela]
         .filter((l) => filtros.every((f) => f(l)))
         .sort((a, b) => {
@@ -37,7 +42,7 @@ function consulta(tabela: string) {
 
 vi.mock('./supabase.ts', () => ({ supabase: { from: consulta }, isSupabaseConfigured: true }));
 
-const { fetchTicketsFromDb, LIMITE_CHAMADOS } = await import('./supabaseDb.ts');
+const { fetchTicketsFromDb, fetchTicketPorIdDb, LIMITE_CHAMADOS } = await import('./supabaseDb.ts');
 
 const dia = (n: number) => new Date(Date.UTC(2025, 0, 1) + n * 3_600_000).toISOString();
 const chamado = (id: string, n: number, status: string) => ({ id, status, data_criacao: dia(n), data_atualizacao: dia(n), anexos: [] });
@@ -47,6 +52,23 @@ describe('fetchTicketsFromDb (A4-10)', () => {
   beforeEach(() => {
     banco.chamados = [];
     banco.chamado_mensagens = [];
+    falhas.chamado_mensagens = false;
+  });
+
+  it('pelo id: traz o chamado com a conversa; o que não existe (ou o RLS esconde) volta null', async () => {
+    banco.chamados = [chamado('velho', 1, 'resolvido')];
+    banco.chamado_mensagens = [mensagem('m1', 'velho', 2), mensagem('m2', 'outro', 3)];
+    expect((await fetchTicketPorIdDb('velho'))!.mensagens.map((m) => m.id)).toEqual(['m1']);
+    expect(await fetchTicketPorIdDb('nao-existe')).toBeNull();
+  });
+
+  it('falha nas conversas: avisa e devolve os chamados sem nenhuma mensagem', async () => {
+    banco.chamados = [chamado('a', 1, 'aberto')];
+    falhas.chamado_mensagens = true;
+    const aviso = vi.fn();
+    const lista = (await fetchTicketsFromDb(aviso))!;
+    expect(lista[0].mensagens).toEqual([]);
+    expect(aviso).toHaveBeenCalledOnce();
   });
 
   it('chamado antigo ainda aberto continua na lista depois de 500 mais novos, com as mensagens', async () => {

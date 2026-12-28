@@ -35,6 +35,9 @@ begin
     if not found then
       raise exception 'Equipamento não encontrado nesta empresa' using errcode = '23514';
     end if;
+    if v_a.categoria not in ('hardware', 'rede', 'impressao', 'audiovisual') then
+      raise exception 'Este tipo de item não é uma máquina monitorável' using errcode = '23514';
+    end if;
   end if;
   -- Nada muda: só registra que a T.I. decidiu (o vínculo automático não mexe mais)
   if v_d.ativo_id is not distinct from p_ativo then
@@ -121,12 +124,20 @@ begin
   update public.monitor_dispositivos
      set ativo_id = o.ativo_id, vigilancia = coalesce(vigilancia, o.vigilancia), vinculo_manual = true, atualizado_em = now()
    where id = n.id;
+  -- Silêncios vigentes da gêmea valem para esta máquina
+  insert into public.monitor_silencios (empresa_id, dispositivo_id, ate, motivo, criado_por)
+  select s.empresa_id, n.id, s.ate, s.motivo, s.criado_por
+    from public.monitor_silencios s
+   where s.dispositivo_id = o.id and s.ate > now();
   insert into public.monitor_eventos (empresa_id, dispositivo_id, tipo, detalhe)
   values (v_emp, n.id, 'vinculado', 'Ficha ' || coalesce(v_tag, '') || ' recebida de ' || v_velho),
          (v_emp, o.id, 'vinculado', 'Ficha ' || coalesce(v_tag, '') || ' passada para ' || v_novo);
   perform public.monitor_avaliar(v_emp, now());
 end;
 $$;
+
+-- A carga dos chamados lê as mensagens por data de envio, em páginas
+create index if not exists idx_mensagens_envio on public.chamado_mensagens (data_envio, id);
 
 do $$
 declare f text;

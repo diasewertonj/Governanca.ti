@@ -1668,27 +1668,59 @@ export async function gravarArquivoDb(
 // ---------------------------------------------------------------------------
 // 5. Chamados e mensagens
 // ---------------------------------------------------------------------------
-export async function fetchTicketsFromDb(): Promise<Ticket[] | null> {
+const paraMensagem = (m: Tables<'chamado_mensagens'>): TicketMessage => ({
+  id: m.id,
+  autorId: m.autor_id,
+  autorNome: m.autor_nome,
+  autorRole: (m.autor_papel || 'colaborador') as UserRole,
+  texto: m.texto,
+  ehNotaInterna: Boolean(m.eh_nota_interna),
+  data: m.data_envio,
+  anexos: (m.anexos || []) as unknown as TicketAttachment[],
+});
+
+/**
+ * A4-12: um chamado pelo id (encerrado fora da janela carregada). O RLS decide quem vê:
+ * null = não existe ou sem acesso; falha de leitura lança erro.
+ */
+export async function fetchTicketPorIdDb(id: string): Promise<Ticket | null> {
+  if (!supabase) return null;
+  const sb = supabase;
+  const { data, error } = await sb.from('chamados').select('*').eq('id', id).maybeSingle();
+  if (error) throw new DbError(error.message, error.code);
+  if (!data) return null;
+  const msgs = await lerTudo(() => sb.from('chamado_mensagens').select('*').eq('chamado_id', id).order('data_envio', { ascending: true }).order('id'));
+  if (msgs.error) throw new DbError(msgs.error.message, msgs.error.code || '');
+  return deChamado(data, (msgs.data || []).map(paraMensagem));
+}
+
+/**
+ * Chamados e conversas. `aoFalharConversas`: as conversas não puderam ser lidas (nem na
+ * segunda tentativa); os chamados voltam SEM mensagens (nunca uma parte delas).
+ */
+export async function fetchTicketsFromDb(aoFalharConversas?: () => void): Promise<Ticket[] | null> {
   if (!supabase) return null;
   // A4-10: TODOS os chamados não encerrados (um chamado antigo aberto não sai da fila)
   // mais os encerrados mais recentes (Fase 4, MED-07: não carregar o histórico inteiro).
   const sb = supabase;
-  const abertos = await lerTudo(() =>
-    sb.from('chamados').select('*').not('status', 'in', '(resolvido,cancelado)').order('data_criacao', { ascending: false }).order('id')
-  );
+  // Encerrados primeiro, abertos por último: quem for reaberto no meio da carga não some
   const encerrados = await sb
     .from('chamados')
     .select('*')
     .in('status', ['resolvido', 'cancelado'])
     .order('data_criacao', { ascending: false })
     .limit(LIMITE_CHAMADOS);
+  // Em ordem ascendente: chamado novo entra no fim e não desloca as páginas já lidas
+  const abertos = await lerTudo(() =>
+    sb.from('chamados').select('*').not('status', 'in', '(resolvido,cancelado)').order('data_criacao', { ascending: true }).order('id')
+  );
   const error = abertos.error || encerrados.error;
   if (error) {
     console.error('Erro ao buscar chamados do Supabase:', error);
     return null;
   }
-  // Um chamado encerrado entre as duas leituras viria repetido: vale a leitura mais nova
-  const data = [...new Map([...(abertos.data || []), ...(encerrados.data || [])].map((c) => [c.id, c])).values()].sort(
+  // Repetido nas duas leituras (reaberto no meio): vale a dos abertos, que é a mais nova
+  const data = [...new Map([...(encerrados.data || []), ...(abertos.data || [])].map((c) => [c.id, c])).values()].sort(
     (a, b) => Date.parse(b.data_criacao) - Date.parse(a.data_criacao)
   );
 
@@ -1703,30 +1735,37 @@ export async function fetchTicketsFromDb(): Promise<Ticket[] | null> {
       return q.order('data_envio', { ascending: true }).order('id');
     });
   const antigos = corte ? (abertos.data || []).filter((c) => Date.parse(c.data_criacao) < Date.parse(corte)).map((c) => c.id) : [];
-  const leituras = [];
   // Os antigos vêm antes (mensagens anteriores ao corte): a ordem da conversa se mantém
-  for (let i = 0; i < antigos.length; i += 100) leituras.push(await lerMensagens(antigos.slice(i, i + 100)));
-  leituras.push(await lerMensagens());
+  const blocos: (string[] | undefined)[] = [];
+  for (let i = 0; i < antigos.length; i += 100) blocos.push(antigos.slice(i, i + 100));
+  blocos.push(undefined);
+  const lerConversas = async () => {
+    const leituras: Awaited<ReturnType<typeof lerMensagens>>[] = [];
+    for (let i = 0; i < blocos.length; i += 4) {
+      leituras.push(...(await Promise.all(blocos.slice(i, i + 4).map(lerMensagens))));
+      if (leituras.some((l) => l.error)) break;
+    }
+    return leituras;
+  };
+  let leituras = await lerConversas();
+  if (leituras.some((l) => l.error)) leituras = await lerConversas();
   const msgsError = leituras.find((l) => l.error)?.error;
-  if (msgsError) console.error('Erro ao buscar mensagens dos chamados:', msgsError);
-  const msgsData = leituras.flatMap((l) => l.data || []);
 
   const messagesByTicketId: Record<string, TicketMessage[]> = {};
-  msgsData.forEach((m) => {
-    if (!messagesByTicketId[m.chamado_id]) messagesByTicketId[m.chamado_id] = [];
-    messagesByTicketId[m.chamado_id].push({
-      id: m.id,
-      autorId: m.autor_id,
-      autorNome: m.autor_nome,
-      autorRole: (m.autor_papel || 'colaborador') as UserRole,
-      texto: m.texto,
-      ehNotaInterna: Boolean(m.eh_nota_interna),
-      data: m.data_envio,
-      anexos: (m.anexos || []) as unknown as TicketAttachment[],
+  if (msgsError) {
+    console.error('Erro ao buscar mensagens dos chamados:', msgsError);
+    aoFalharConversas?.();
+  } else {
+    leituras.flatMap((l) => l.data || []).forEach((m) => {
+      (messagesByTicketId[m.chamado_id] ||= []).push(paraMensagem(m));
     });
-  });
+  }
 
-  return data.map((t) => ({
+  return data.map((c) => deChamado(c, messagesByTicketId[c.id] || []));
+}
+
+function deChamado(t: Tables<'chamados'>, mensagens: TicketMessage[]): Ticket {
+  return {
     id: t.id,
     codigo: t.codigo,
     titulo: t.titulo,
@@ -1749,13 +1788,13 @@ export async function fetchTicketsFromDb(): Promise<Ticket[] | null> {
     onboarding: (t.onboarding || undefined) as unknown as OnboardingData | undefined,
     offboarding: (t.offboarding || undefined) as unknown as OffboardingData | undefined,
     anexos: (t.anexos || []) as unknown as TicketAttachment[],
-    mensagens: messagesByTicketId[t.id] || [],
+    mensagens,
     dataCriacao: t.data_criacao,
     dataAtualizacao: t.data_atualizacao,
     colaboradorId: t.colaborador_id || undefined,
     anotacoesProcesso: t.anotacoes_processo || undefined,
     ...camposAtendimento(t),
-  }));
+  };
 }
 
 /** 21/12: a solução que falhou, guardada por reabrir_chamado() (jsonb) */
