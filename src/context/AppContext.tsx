@@ -2571,7 +2571,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
             {
               id: novoId('lem'),
               titulo: `Reverter passos do processo cancelado — ${chamado.codigo}`,
-              descricao: `Processo cancelado com passos já feitos. Reverter: ${feitos.map((i) => ` (${acaoDeReversao(i, employees.find((e) => e.id === i.destinoColaboradorId)?.nome, recursos.find((r) => r.id === i.recursoId)?.tipo === 'acessorio')})`).join('; ')}. Motivo: ${(detalhe || '').trim()}`,
+              descricao: `Processo cancelado com passos já feitos. Reverter: ${feitos.map((i) => `${i.titulo} (${acaoDeReversao(i, employees.find((e) => e.id === i.destinoColaboradorId)?.nome, recursos.find((r) => r.id === i.recursoId)?.tipo === 'acessorio')})`).join('; ')}. Motivo: ${(detalhe || '').trim()}`,
               venceEm: isoLocal(new Date()),
               status: 'aberto',
               chamadoId: ticketId,

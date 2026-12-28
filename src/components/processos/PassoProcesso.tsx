@@ -27,7 +27,7 @@ import {
   normalizar,
   sugestaoDoRh,
 } from '../../utils/processos.ts';
-import { REVERSAO_SO_REGISTRA, acaoDeReversao } from '../../utils/reversao.ts';
+import { REVERSAO_SO_REGISTRA, acaoDeReversao, saidaDoImpasse } from '../../utils/reversao.ts';
 import { NomePessoa } from '../servicedesk/NomeFicha.tsx';
 import { assentosLivres, licencaDaConta } from '../../utils/admissao.ts';
 import { licencaAtiva } from '../../utils/licencas.ts';
@@ -224,8 +224,8 @@ export const PassoProcesso: React.FC<Props> = ({ item, itensProcesso = [], ticke
   const podeReverter = cancelado && item.status === 'feito' && item.tipo !== 'termo' && (currentRole === 'ti_admin' || currentRole === 'ti_suporte');
 
   // O Nexus não deixou reverter: oferece a saída (inativar a pessoa ou fechar o que a ficha já resolveu)
-  const [travado, setTravado] = useState(false);
-  const inativa = item.tipo === 'cadastro' || item.tipo === 'acesso_nexus';
+  const [saida, setSaida] = useState<'inativar' | 'ajustado' | null>(null);
+  const inativa = saida === 'inativar';
 
   const executar = async (fn: () => Promise<string | null | undefined>) => {
     setErro(null);
@@ -509,7 +509,7 @@ export const PassoProcesso: React.FC<Props> = ({ item, itensProcesso = [], ticke
     executar(async () => {
       if (item.status === 'feito' && termoAssinado && (item.tipo === 'acessorio' || (item.tipo === 'equipamento' && termoTemPeca))) {
         await avisar({ titulo: 'Termo já assinado', mensagem: `O termo ${termo?.codigo} já foi assinado com este item. Faça a devolução pela ficha ${item.tipo === 'equipamento' ? 'do equipamento' : 'da pessoa'}.` });
-        if (cancelado) setTravado(true);
+        if (cancelado) setSaida('ajustado');
         return null;
       }
       const acao = acaoDeReversao(item, employees.find((e) => e.id === item.destinoColaboradorId)?.nome, recursos.find((r) => r.id === item.recursoId)?.tipo === 'acessorio');
@@ -538,7 +538,7 @@ export const PassoProcesso: React.FC<Props> = ({ item, itensProcesso = [], ticke
         if (sim) liberar = licencaConta.id;
       }
       const falha = await desfazerItemProcesso(item.id, motivo, liberar ? { liberar_licenca_id: liberar } : {});
-      if (cancelado) setTravado(!!falha);
+      if (cancelado) setSaida(falha ? saidaDoImpasse(falha) : null);
       if (!falha && ['acessorio', 'entregar_linha', 'liberar_linha'].includes(item.tipo)) await recarregarRecursos();
       return falha;
     });
@@ -563,7 +563,7 @@ export const PassoProcesso: React.FC<Props> = ({ item, itensProcesso = [], ticke
       );
       if (!motivo) return null;
       const falha = await desfazerItemProcesso(item.id, motivo, inativa ? { inativar: 'true' } : { ja_ajustado: 'true' });
-      if (!falha) setTravado(false);
+      if (!falha) setSaida(null);
       return falha;
     });
   const corrigirLogin = () =>
@@ -915,7 +915,9 @@ export const PassoProcesso: React.FC<Props> = ({ item, itensProcesso = [], ticke
           {cancelado && pendente && item.observacao?.startsWith('Desfeito: ') && (
             <span className="texto-aux block">Revertido: {item.observacao.slice('Desfeito: '.length)}</span>
           )}
-          {cancelado && pendente && item.observacao?.startsWith('Ajustado pela ficha: ') && <span className="texto-aux block">{item.observacao}</span>}
+          {cancelado && pendente && /^(Ajustado pela ficha|Não devolvido|Já estava com a pessoa|Mantido)\b/.test(item.observacao || '') && (
+            <span className="texto-aux block">{item.observacao}</span>
+          )}
           {editavel && pecasSemEstoque.length > 0 && (
             <span className="texto-aux block text-amber-700">
               Não há {tipoSemEstoque} disponível no estoque: cadastre aqui ou abra um pedido de compra.
@@ -940,7 +942,7 @@ export const PassoProcesso: React.FC<Props> = ({ item, itensProcesso = [], ticke
         )}
         {podeReverter && (
           <div className="flex flex-wrap items-center justify-end gap-2 sm:self-center">
-            {travado && (
+            {saida && (
               <button type="button" disabled={gravando} onClick={sairDoImpasse} className="btn btn-sm btn-secundario">
                 {inativa ? 'Inativar cadastro' : 'Já ajustei pela ficha'}
               </button>

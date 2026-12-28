@@ -102,6 +102,23 @@ begin
       using errcode = 'check_violation';
   end if;
 
+  -- Admissão ligada a quem já existia: cadastro e acesso são da pessoa, não deste processo
+  update public.processo_itens i
+     set status = 'pendente', observacao = 'Mantido: a pessoa já existia antes deste processo'
+   where i.chamado_id = p_chamado and i.status = 'feito' and v_c.tipo = 'onboarding'
+     and ((i.tipo = 'cadastro' and not exists (select 1 from public.cadastro_eventos e
+             where e.entidade = 'colaboradores' and e.registro = v_c.colaborador_id
+               and e.acao = 'criado' and e.em >= v_c.data_criacao))
+       or (i.tipo = 'acesso_nexus' and exists (select 1 from public.vinculos x
+             where x.colaborador_id = v_c.colaborador_id and x.empresa_id = v_c.empresa_id
+               and x.criado_em < v_c.data_criacao)));
+  -- o lembrete lista só o que de fato se reverte
+  select string_agg(i.titulo, '; ' order by i.ordem, i.titulo),
+         string_agg(i.titulo || ' (' || public.processo_acao_reversao(i.id) || ')', '; ' order by i.ordem, i.titulo)
+    into v_feitos, v_reverter
+    from public.processo_itens i
+   where i.chamado_id = p_chamado and i.status = 'feito' and i.tipo <> 'termo';
+
   perform set_config('app.via_funcao', '1', true);
   update public.chamados
      set status = 'cancelado',
@@ -167,6 +184,8 @@ declare
   v_inativar boolean := coalesce(p_dados ->> 'inativar', '') = 'true';
   v_bloqueio text;
   v_devolvido boolean := false;
+  v_criada_aqui boolean;  -- o cadastro nasceu nesta admissão
+  v_login_antes boolean;  -- o login nesta empresa é anterior ao processo
 begin
   -- 13.1: registro de outra empresa é recusado
   perform public.exigir_mesma_empresa('public.processo_itens', p_item);
@@ -189,6 +208,12 @@ begin
     raise exception 'Este passo ainda está pendente.' using errcode = '23514';
   end if;
   v_colab := v_chamado.colaborador_id;
+  v_criada_aqui := exists (select 1 from public.cadastro_eventos e
+                            where e.entidade = 'colaboradores' and e.registro = v_colab
+                              and e.acao = 'criado' and e.em >= v_chamado.data_criacao);
+  v_login_antes := exists (select 1 from public.vinculos x
+                            where x.colaborador_id = v_colab and x.empresa_id = v_chamado.empresa_id
+                              and x.criado_em < v_chamado.data_criacao);
 
   if (v_ajustado or v_inativar) and v_chamado.status <> 'cancelado' then
     raise exception 'Isso só vale em processo cancelado.' using errcode = '23514';
@@ -213,10 +238,13 @@ begin
                     and i.tipo not in ('cadastro', 'acesso_nexus', 'tarefa', 'termo', 'email', 'dados_drive')) then
         raise exception 'Reverta antes os passos de contas, equipamentos, acessórios, licenças e linhas.' using errcode = '23514';
       end if;
+      if v_chamado.tipo <> 'onboarding' or not v_criada_aqui then
+        raise exception 'Esta pessoa já existia antes desta admissão: o cadastro não é inativado por aqui. Se ela deve sair, abra um desligamento.' using errcode = '23514';
+      end if;
       update public.colaboradores set status = 'desligado' where id = v_colab and status <> 'desligado';
     end if;
     -- acesso ativo NESTA empresa: vínculo do login, cadastro não desligado e login não bloqueado
-    if v_item.tipo = 'acesso_nexus' and exists (
+    if v_item.tipo = 'acesso_nexus' and not v_login_antes and exists (
          select 1 from public.vinculos x
            join public.colaboradores c on c.id = x.colaborador_id
            join auth.users u on u.id = x.auth_user_id
@@ -225,7 +253,7 @@ begin
       raise exception 'O login no Nexus ainda está ativo: use "Inativar cadastro" (ou remova o acesso em Pessoas e acessos) e depois reverta.'
         using errcode = '23514';
     end if;
-    if v_item.tipo = 'cadastro'
+    if v_item.tipo = 'cadastro' and v_criada_aqui
        and exists (select 1 from public.colaboradores c where c.id = v_colab and c.status <> 'desligado') then
       raise exception 'O cadastro ainda está ativo: use "Inativar cadastro".' using errcode = '23514';
     end if;
@@ -252,6 +280,7 @@ begin
           v_bloqueio := 'Este item já mudou na ficha da pessoa depois deste processo: ajuste por lá.';
         end if;
       elsif v_item.tipo = 'devolver_equipamento' then
+        perform 1 from public.ativos where id = v_item.ativo_id for update;
         if exists (
              select 1 from public.historico_custodia h
               where h.ativo_id = v_item.ativo_id
@@ -266,6 +295,7 @@ begin
           v_bloqueio := 'O equipamento já foi entregue a outra pessoa ou mudou de situação: ajuste pela ficha do ativo.';
         end if;
       elsif v_item.tipo = 'liberar_licenca' then
+        perform 1 from public.licencas_software where id = v_item.licenca_id for update;
         if exists (select 1 from public.licenca_atribuicoes x
                     where x.licenca_id = v_item.licenca_id and x.colaborador_id = v_colab and x.inicio > v_item.concluido_em) then
           v_bloqueio := 'A licença desta pessoa mudou depois deste processo: ajuste pela ficha do software.';
@@ -308,6 +338,11 @@ begin
         if exists (select 1 from public.colaborador_recursos r where r.id = v_item.recurso_id and r.status = 'ativo') then
           raise exception 'O item ainda está ativo na ficha da pessoa: encerre por lá ou use "Reverter".' using errcode = '23514';
         end if;
+      elsif v_item.tipo = 'licenca' then
+        if exists (select 1 from public.licencas_software l
+                    where l.id = v_item.licenca_id and coalesce(l.colaboradores_ids, '[]'::jsonb) ? v_colab) then
+          raise exception 'A pessoa ainda ocupa o assento: use "Reverter".' using errcode = '23514';
+        end if;
       else
         raise exception 'Este passo se resolve pelo botão "Reverter".' using errcode = '23514';
       end if;
@@ -317,7 +352,10 @@ begin
   -- Já resolvido pela ficha: só fecha o passo, sem mexer no inventário
   if v_ajustado then
     update public.processo_itens
-       set status = 'pendente', observacao = 'Ajustado pela ficha: ' || v_motivo
+       set status = 'pendente',
+           observacao = case when v_bloqueio is not null then 'Não devolvido (' || v_bloqueio || '): '
+                             when v_devolvido then 'Já estava com a pessoa: '
+                             else 'Ajustado pela ficha: ' end || v_motivo
      where id = v_item.id;
   end if;
 

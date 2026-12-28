@@ -234,7 +234,7 @@ select harness.rodar('cancelar-desligamento', 'D13 o que passou por outra pessoa
     end loop;
     reset role;
     perform harness.espera($s$select 1 from public.ativos where id = 'ast-cd' and custodiante_id is null$s$, 1);
-    perform harness.espera($s$select 1 from public.processo_itens where chamado_id = 'tkt-cd' and observacao = 'Ajustado pela ficha: Resolvido na ficha'$s$, 3);
+    perform harness.espera($s$select 1 from public.processo_itens where chamado_id = 'tkt-cd' and observacao like 'Não devolvido (%): Resolvido na ficha'$s$, 3);
     perform harness.espera($s$select 1 from public.lembretes where chamado_id = 'tkt-cd' and status = 'feito'$s$, 1);
   end $x$$q$);
 
@@ -314,4 +314,90 @@ select harness.rodar('cancelar-desligamento', 'D19 cadastro ativo não se declar
     set local role authenticated;
     perform public.cancelar_processo('tkt-cd-adm', 'engano', 'Desistiu', true);
     perform public.desfazer_item_processo('i-cd-cad', 'Declarar inativo');
+  end $x$$q$);
+
+-- 2ª revisão do PR #230 ---------------------------------------------------------------------------
+-- Admissão aberta DEPOIS de a pessoa já existir (processo com data posterior ao cadastro e ao login)
+create or replace function harness.cd_ja_existia() returns void language plpgsql as $f$
+begin
+  perform harness.cd_admissao();
+  update public.chamados set data_criacao = now() + interval '1 hour' where id = 'tkt-cd-adm';
+end $f$;
+grant execute on all functions in schema harness to anon, authenticated, service_role;
+
+select harness.rodar('cancelar-desligamento', 'D20 quem já existia não é inativado pela admissão',
+  'erro: Esta pessoa já existia antes desta admissão: o cadastro não é inativado por aqui. Se ela deve sair, abra um desligamento.', :'sup', null,
+  $q$do $x$ begin
+    perform harness.cd_ja_existia();
+    set local role authenticated;
+    perform public.cancelar_processo('tkt-cd-adm', 'engano', 'Desistiu', true);
+    reset role;
+    update public.processo_itens set status = 'feito' where id = 'i-cd-log';
+    set local role authenticated;
+    perform public.desfazer_item_processo('i-cd-log', 'Inativar quem já existia', '{"inativar":"true"}');
+  end $x$$q$);
+
+select harness.rodar('cancelar-desligamento', 'D21 cancelar admissão de quem já existia: cadastro e acesso ficam "Mantido", sem lembrete', 'ok', :'sup', null,
+  $q$do $x$ begin
+    perform harness.cd_ja_existia();
+    set local role authenticated;
+    perform public.cancelar_processo('tkt-cd-adm', 'engano', 'Desistiu', true);
+    reset role;
+    perform harness.espera($s$select 1 from public.processo_itens where chamado_id = 'tkt-cd-adm' and status = 'pendente' and observacao like 'Mantido:%'$s$, 2);
+    perform harness.espera($s$select 1 from public.lembretes where chamado_id = 'tkt-cd-adm'$s$, 0);
+    perform harness.espera($s$select 1 from public.colaboradores where id = 'emp-cd-novo' and status = 'ativo'$s$, 1);
+  end $x$$q$);
+
+select harness.rodar('cancelar-desligamento', 'D22 suporte não inativa um administrador ligado à admissão',
+  'erro: Só o dono da conta desliga ou reativa um administrador.', :'sup', null,
+  $q$do $x$ begin
+    perform harness.cd_admissao();
+    perform set_config('request.jwt.claims', '', true);
+    update public.colaboradores set role = 'ti_admin' where id = 'emp-cd-novo';
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000003","email":"sup@x.test","role":"authenticated"}', true);
+    set local role authenticated;
+    perform public.cancelar_processo('tkt-cd-adm', 'engano', 'Desistiu', true);
+    perform public.desfazer_item_processo('i-cd-log', 'Inativar administrador', '{"inativar":"true"}');
+  end $x$$q$);
+
+select harness.rodar('cancelar-desligamento', 'D23 "já ajustei" e "inativar" não valem em processo aberto', 'ok', :'sup', null,
+  $q$do $x$ declare v jsonb; begin
+    perform harness.cd_base();
+    set local role authenticated;
+    perform public.registrar_item_processo('i-cd-blq', 'feito');
+    foreach v in array array['{"ja_ajustado":"true"}'::jsonb, '{"inativar":"true"}'::jsonb] loop
+      begin
+        perform public.desfazer_item_processo('i-cd-blq', 'Processo aberto', v);
+        raise exception 'aceitou %', v;
+      exception when check_violation then
+        if sqlerrm <> 'Isso só vale em processo cancelado.' then raise; end if;
+      end;
+    end loop;
+  end $x$$q$);
+
+select harness.rodar('cancelar-desligamento', 'D24 licença apagada: "já ajustei" conclui o lembrete', 'ok', :'sup', null,
+  $q$do $x$ begin
+    perform harness.cd_extra();
+    delete from public.processo_itens where id in ('i-cd-eqp', 'i-cd-lin');
+    set local role authenticated;
+    perform public.registrar_item_processo('i-cd-lic', 'feito');
+    perform public.cancelar_processo('tkt-cd', 'engano', 'Pessoa ficou', true);
+    reset role;
+    delete from public.licenca_atribuicoes where licenca_id = 'lic-cd';
+    delete from public.licencas_software where id = 'lic-cd';
+    set local role authenticated;
+    perform public.desfazer_item_processo('i-cd-lic', 'Licença encerrada', '{"ja_ajustado":"true"}');
+    reset role;
+    perform harness.espera($s$select 1 from public.lembretes where chamado_id = 'tkt-cd' and status = 'feito'$s$, 1);
+  end $x$$q$);
+
+select harness.rodar('cancelar-desligamento', 'D25 inativar com conta ainda feita é recusado',
+  'erro: Reverta antes os passos de contas, equipamentos, acessórios, licenças e linhas.', :'sup', null,
+  $q$do $x$ begin
+    perform harness.cd_admissao();
+    insert into public.processo_itens (id, chamado_id, tipo, titulo, status, ordem, empresa_id)
+      values ('i-cd-nova', 'tkt-cd-adm', 'conta', 'E-mail', 'feito', 3, 'emp-0001');
+    set local role authenticated;
+    perform public.cancelar_processo('tkt-cd-adm', 'engano', 'Desistiu', true);
+    perform public.desfazer_item_processo('i-cd-log', 'Cedo demais', '{"inativar":"true"}');
   end $x$$q$);

@@ -14,6 +14,13 @@ export interface DadosDesfazer {
 /** Passos que o Nexus não reverte sozinho: "Reverter" só registra que a T.I. desfez por fora */
 export const REVERSAO_SO_REGISTRA: ReadonlySet<string> = new Set(['cadastro', 'acesso_nexus', 'tarefa', 'email', 'dados_drive']);
 
+/** Só nestes erros do banco há saída: inativar a pessoa ou fechar o que a ficha já resolveu */
+export function saidaDoImpasse(erro: string): 'inativar' | 'ajustado' | null {
+  if (/O login no Nexus ainda está ativo|O cadastro ainda está ativo/.test(erro)) return 'inativar';
+  if (/ajuste (pela ficha|por lá)|pela ficha d[oa] |já está desligada|linha foi cancelada|licença não existe mais|foi assinado/.test(erro)) return 'ajustado';
+  return null;
+}
+
 export function acaoDeReversao(item: Item, pessoa?: string, acessorio = false): string {
   const quem = pessoa || 'outra pessoa';
   const d = item.destino;

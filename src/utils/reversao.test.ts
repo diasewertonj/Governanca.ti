@@ -1,11 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { passosAReverter } from './atendimento.ts';
-import { acaoDeReversao, REVERSAO_SO_REGISTRA } from './reversao.ts';
+import { acaoDeReversao, REVERSAO_SO_REGISTRA, saidaDoImpasse } from './reversao.ts';
 
 describe('A1-02: reversão do processo cancelado', () => {
   it('e-mail, arquivos e tarefas feitos entram na lista; termo e pendentes não', () => {
     const itens = (['tarefa', 'email', 'dados_drive', 'termo'] as const).map((tipo) => ({ tipo, status: 'feito', titulo: tipo }));
     expect(passosAReverter([...itens, { tipo: 'conta', status: 'pendente', titulo: 'x' }]).map((i) => i.tipo)).toEqual(['tarefa', 'email', 'dados_drive']);
+  });
+
+  it('só oferece saída nas mensagens do impasse', () => {
+    expect(saidaDoImpasse('O login no Nexus ainda está ativo: use "Inativar cadastro"')).toBe('inativar');
+    expect(saidaDoImpasse('O cadastro ainda está ativo: use "Inativar cadastro".')).toBe('inativar');
+    for (const m of ['Há outro processo desta pessoa depois deste: ajuste pela ficha.', 'A pessoa já está desligada: não há o que devolver a ela.', 'A licença não existe mais.'])
+      expect(saidaDoImpasse(m)).toBe('ajustado');
+    expect(saidaDoImpasse('Sem conexão')).toBeNull();
+    expect(saidaDoImpasse('Esta pessoa já existia antes desta admissão: o cadastro não é inativado por aqui.')).toBeNull();
   });
 
   it('diz o que desfazer', () => {
