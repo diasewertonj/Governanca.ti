@@ -38,6 +38,8 @@ import { CabecalhoTela, Busca, Vazio, Carregando } from '../ui/Tela.tsx';
 import { Janela } from '../ui/Janela.tsx';
 import { CampoMoeda, CampoSugestoes } from '../ui/Campos.tsx';
 import { confirmar } from '../ui/dialogo.tsx';
+import { confirmarDescarte } from '../comum/BarraAlteracoes.tsx';
+import { useRegistrarPendencias } from '../../hooks/usePendencias.ts';
 import { Numero } from '../gestao/pecas.tsx';
 import { ComboLocal, nomeDoLocal } from './ComboLocal.tsx';
 
@@ -366,6 +368,14 @@ const FormImobilizado: React.FC<{
   const [salvando, setSalvando] = useState(false);
   const mudar = <K extends keyof Rascunho>(k: K, v: Rascunho[K]) => setR((x) => ({ ...x, [k]: v }));
 
+  // Fechar com algo digitado pergunta antes de descartar
+  const [rascunhoInicial] = useState(() => JSON.stringify(r));
+  const itensPendentes = JSON.stringify(r) !== rascunhoInicial || foto || anexo ? [item ? `Edição de ${item.tag} não salva` : 'Item novo do imobilizado não cadastrado'] : [];
+  useRegistrarPendencias(item ? `imobilizado:${item.id}` : 'novo-imobilizado', itensPendentes);
+  const fechar = () => {
+    if (!salvando) void confirmarDescarte(itensPendentes).then((ok) => ok && onFechar());
+  };
+
   const qtd = item ? 1 : Math.max(1, Math.min(200, Math.floor(r.quantidade) || 1));
   const tags = item ? [item.tag] : proximasTagsImobilizado(itens, padrao, qtd);
   const fabricantes = useMemo(() => [...new Set(itens.map((i) => i.fabricante).filter(Boolean) as string[])].sort(), [itens]);
@@ -478,11 +488,11 @@ const FormImobilizado: React.FC<{
       titulo={item ? `Editar ${item.tag}` : 'Cadastrar no imobilizado'}
       subtitulo={passo === 1 ? 'Passo 1 de 2 · o item' : `Passo 2 de 2 · nota fiscal${qtd > 1 ? ` (vale para os ${qtd} itens)` : ''}`}
       icone={<Armchair />}
-      onFechar={onFechar}
+      onFechar={fechar}
       rodape={
         passo === 1 ? (
           <>
-            <button type="button" onClick={onFechar} className="btn btn-secundario">Cancelar</button>
+            <button type="button" onClick={fechar} className="btn btn-secundario">Cancelar</button>
             <span className="flex flex-wrap gap-2">
               <button type="button" disabled={salvando} onClick={() => void salvar(Boolean(item))} className="btn btn-secundario">
                 {item ? 'Salvar' : 'Salvar sem NF'}

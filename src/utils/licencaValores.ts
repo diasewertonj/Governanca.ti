@@ -17,22 +17,55 @@ export function pagamentoComTotal(pagamento: SoftwareLicense['pagamento'], total
   return pagamento?.precoPorAssento && valorAssento !== undefined ? { ...pagamento, valorAssento } : pagamento;
 }
 
+export interface GravacaoImportada {
+  /** Total de assentos que a licença passa a ter */
+  assentos: number;
+  /** Indefinidos = não mudam */
+  valor?: number;
+  valorMoeda?: number;
+  cobranca?: 'mensal' | 'anual';
+  /** O total mudou e não dá para ajustá-lo: nem assentos nem valor mudam */
+  semAjuste: boolean;
+  /** Preencher na prévia antes de importar */
+  falta: 'valor' | 'valorMoeda' | null;
+}
+
 /**
- * Importação sobre uma licença já cadastrada: total de assentos (nunca abaixo dos em uso) e o
- * valor do plano. Só a cobrança própria tem valor; por assento, o total acompanha os assentos.
- * `valor` indefinido = o valor não muda.
+ * O que a importação grava sobre uma licença já cadastrada. Os assentos nunca ficam abaixo dos em
+ * uso; só a cobrança própria tem valor; por assento, o total acompanha os assentos. Sem valor novo,
+ * a periodicidade (mensal/anual) continua a atual, para o valor não mudar de sentido.
  */
 export function importacaoDeExistente(
   licenca: Pick<SoftwareLicense, 'assentosTotais' | 'assentosAlocados' | 'valorMensal' | 'pagamento'>,
-  propria: boolean,
-  importado: { assentos: number; valor?: number }
-): { assentos: number; valor?: number } {
-  const assentos = Math.max(importado.assentos, licenca.assentosAlocados) || licenca.assentosTotais;
-  if (!propria) return { assentos };
-  if (importado.valor !== undefined) return { assentos, valor: importado.valor };
+  { propria, podeAjustar }: { propria: boolean; podeAjustar: boolean },
+  importado: { assentos: number; cobranca: 'mensal' | 'anual'; valor?: number; valorMoeda?: number }
+): GravacaoImportada {
+  const atuais = licenca.assentosTotais;
+  const assentos = Math.max(importado.assentos, licenca.assentosAlocados) || atuais;
+  if (assentos !== atuais && !podeAjustar) return { assentos: atuais, semAjuste: true, falta: null };
+  const nada = { assentos, semAjuste: false, falta: null };
+  if (!propria) return nada;
+
   const p = licenca.pagamento;
-  if (p?.precoPorAssento && p.valorAssento != null && assentos !== licenca.assentosTotais) return { assentos, valor: centavos(p.valorAssento * assentos) };
-  return { assentos };
+  const estrangeira = !!p?.moeda && p.moeda !== 'BRL';
+  if (importado.valor !== undefined)
+    return {
+      ...nada,
+      valor: importado.valor,
+      valorMoeda: estrangeira ? importado.valorMoeda : undefined,
+      cobranca: importado.cobranca,
+      falta: estrangeira && importado.valorMoeda === undefined ? 'valorMoeda' : null,
+    };
+  if (p?.precoPorAssento && p.valorAssento != null) {
+    if (assentos === atuais) return nada;
+    return {
+      ...nada,
+      valor: centavos(p.valorAssento * assentos),
+      valorMoeda: estrangeira && p.valorMoeda != null && atuais > 0 ? centavos((p.valorMoeda / atuais) * assentos) : undefined,
+    };
+  }
+  // Valor fechado com mais assentos: o preço do plano muda e precisa ser informado (como no recebimento)
+  return assentos > atuais && licenca.valorMensal > 0 ? { ...nada, falta: 'valor' } : nada;
 }
 
 /** O que a licença passa a ser quando o contrato que a paga é salvo: o valor fica no contrato */
@@ -43,3 +76,34 @@ export const PAGA_PELO_CONTRATO = {
   dataRenovacao: '',
   pagamento: undefined,
 } satisfies Partial<SoftwareLicense>;
+
+export type ResultadoContratoNaHora =
+  | 'sem_mudanca'
+  | 'contrato'
+  | 'nao_salvo'
+  | 'sem_o_software'
+  | { falha: 'software' | 'faturas'; mensagem: string };
+
+/**
+ * "Criar contrato agora", depois da janela do contrato: só o contrato salvo com o software tira o
+ * custo dele; aí as faturas próprias nascidas nesse meio-tempo são canceladas (senão o mês sai em dobro).
+ */
+export async function concluirContratoNaHora(d: {
+  /** O software foi gravado com cobrança própria à espera do contrato */
+  provisoria: boolean;
+  licencaId: string;
+  /** Itens do contrato salvo; null = o contrato não foi salvo */
+  itens: { licencaId?: string }[] | null;
+  passarAoContrato: () => Promise<string | null>;
+  cancelarFaturas: () => Promise<string | null>;
+}): Promise<ResultadoContratoNaHora> {
+  if (!d.provisoria) return 'sem_mudanca';
+  if (!d.itens) return 'nao_salvo';
+  if (!d.itens.some((i) => i.licencaId === d.licencaId)) return 'sem_o_software';
+  // Uma segunda tentativa antes de avisar
+  const tentar = async (f: () => Promise<string | null>) => ((await f()) ? f() : null);
+  const software = await tentar(d.passarAoContrato);
+  if (software) return { falha: 'software', mensagem: software };
+  const faturas = await tentar(d.cancelarFaturas);
+  return faturas ? { falha: 'faturas', mensagem: faturas } : 'contrato';
+}

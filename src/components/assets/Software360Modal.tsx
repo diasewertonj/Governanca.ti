@@ -143,7 +143,7 @@ export const Software360Modal: React.FC<Software360ModalProps> = ({ softwareId, 
   const [salvandoAjuste, setSalvandoAjuste] = useState(false);
   const [eventos, setEventos] = useState<EventoLicenca[]>([]);
   // 17/12: renovar com escolha de data (+1/+12 meses), valor e observação
-  const [renovacao, setRenovacao] = useState<{ data: string; valor: number | undefined; obs: string } | null>(null);
+  const [renovacao, setRenovacao] = useState<{ data: string; valor: number | undefined; valorMoeda?: number; obs: string } | null>(null);
   const [renovando, setRenovando] = useState(false);
 
   const license = licenses.find((l) => l.id === softwareId);
@@ -231,18 +231,27 @@ export const Software360Modal: React.FC<Software360ModalProps> = ({ softwareId, 
     setRenovacao({
       data: somarMeses(base, license.tipoCobranca === 'anual' ? 12 : 1),
       valor: license.valorMensal,
+      valorMoeda: license.pagamento?.valorMoeda,
       obs: '',
     });
   };
   const confirmarRenovacao = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!renovacao?.data) return;
+    const outraMoeda = !!license.pagamento?.moeda && license.pagamento.moeda !== 'BRL';
+    if (outraMoeda && renovacao.valorMoeda === undefined) return setFeedbackMsg({ text: `Informe o valor em ${license.pagamento?.moeda}: é ele que gera as faturas.`, type: 'error' });
     setRenovando(true);
     const falha = await editarLicenca(license.id, {
       dataRenovacao: renovacao.data,
       // Preço por assento acompanha o novo total (senão o ajuste de assentos volta ao preço velho)
       ...(renovacao.valor !== undefined
-        ? { valorMensal: renovacao.valor, pagamento: pagamentoComTotal(license.pagamento, renovacao.valor, license.assentosTotais) }
+        ? {
+            valorMensal: renovacao.valor,
+            pagamento: license.pagamento && {
+              ...pagamentoComTotal(license.pagamento, renovacao.valor, license.assentosTotais)!,
+              ...(outraMoeda ? { valorMoeda: renovacao.valorMoeda } : {}),
+            },
+          }
         : {}),
       ...(renovacao.obs.trim()
         ? { observacoes: [license.observacoes, `Renovação em ${formatDate(isoLocal(new Date()))}: ${renovacao.obs.trim()}`].filter(Boolean).join('\n') }
@@ -1112,6 +1121,21 @@ export const Software360Modal: React.FC<Software360ModalProps> = ({ softwareId, 
                 </p>
               )}
             </div>
+            {license.pagamento?.moeda && license.pagamento.moeda !== 'BRL' && (
+              <div>
+                <label htmlFor="ren-lic-moeda" className="rotulo">
+                  Valor em {license.pagamento.moeda} ({license.tipoCobranca === 'anual' ? 'por ano' : 'por mês'}) *
+                </label>
+                <CampoMoeda
+                  id="ren-lic-moeda"
+                  simbolo={license.pagamento.moeda === 'USD' ? 'US$' : '€'}
+                  valor={renovacao.valorMoeda}
+                  onMudar={(valorMoeda) => setRenovacao({ ...renovacao, valorMoeda })}
+                  className="campo w-full"
+                />
+                <p className="ajuda">As faturas usam este valor convertido pelo câmbio.</p>
+              </div>
+            )}
             <div>
               <label htmlFor="ren-lic-obs" className="rotulo">
                 Observação (opcional)

@@ -22,8 +22,8 @@ import {
 import { avisar, confirmar } from '../ui/dialogo.tsx';
 import { confirmarDescarte } from '../comum/BarraAlteracoes.tsx';
 import { useRegistrarPendencias } from '../../hooks/usePendencias.ts';
-import { PAGA_PELO_CONTRATO } from '../../utils/licencaValores.ts';
-import { enviarAnexoLicencaDb, mensagemDeErro, validarArquivo } from '../../services/supabaseDb.ts';
+import { PAGA_PELO_CONTRATO, concluirContratoNaHora } from '../../utils/licencaValores.ts';
+import { enviarAnexoLicencaDb, idsFaturasDaLicencaDb, mensagemDeErro, validarArquivo } from '../../services/supabaseDb.ts';
 import { CampoMoeda, CampoSugestoes } from '../ui/Campos.tsx';
 import { FABRICANTES } from '../../utils/especificacoes.ts';
 
@@ -58,6 +58,7 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
     cadastrarLicenca,
     editarLicenca,
     editarContrato,
+    cancelarFaturasDoCadastro,
     setSelectedSoftwareIdFor360,
     setSoftwareToEdit,
     fornecedores,
@@ -180,7 +181,7 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
   }
   // "Criar contrato agora": depois de gravar a licença, abre o contrato já preenchido
   const [contratoRascunho, setContratoRascunho] = useState<Partial<Contrato> | null>(null);
-  const [licencaGravada, setLicencaGravada] = useState<{ licenca: SoftwareLicense; provisoria: boolean } | null>(null);
+  const [licencaGravada, setLicencaGravada] = useState<{ licenca: SoftwareLicense; provisoria: boolean; faturasAntes: string[] } | null>(null);
   const itensDoContrato = useRef<Contrato['itens'] | null>(null);
   // Depois de um await, a função de editar precisa enxergar a licença recém-gravada
   const editarRef = useRef(editarLicenca);
@@ -326,6 +327,16 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
     };
 
     setSalvando(true);
+    // Faturas que já existiam: só as que nascerem até o contrato ser salvo podem ser canceladas
+    let faturasAntes: string[] = [];
+    if (provisoria && softwareToEdit) {
+      try {
+        faturasAntes = await idsFaturasDaLicencaDb(softwareToEdit.id);
+      } catch (err) {
+        setSalvando(false);
+        return setErrorMsg(`Não foi possível salvar: ${mensagemDeErro(err)}`);
+      }
+    }
     let licencaId = softwareToEdit?.id || '';
     if (isEditing && softwareToEdit) {
       const falha = await editarLicenca(softwareToEdit.id, dados);
@@ -368,7 +379,7 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
 
     if (escolha === 'novo_contrato') {
       // Vale também nos processos (onSalvo): o contrato abre antes de devolver a licença
-      setLicencaGravada({ licenca: gravada, provisoria });
+      setLicencaGravada({ licenca: gravada, provisoria, faturasAntes });
       setContratoRascunho({
         fornecedorId: fornecedorFinal,
         tipo: 'licenciamento',
@@ -400,13 +411,23 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
   const depoisDoContrato = async () => {
     if (!licencaGravada) return onClose();
     let { licenca } = licencaGravada;
-    const salvo = !!itensDoContrato.current?.some((i) => i.licencaId === licenca.id);
-    if (licencaGravada.provisoria && salvo) {
-      const falha = await editarRef.current(licenca.id, PAGA_PELO_CONTRATO);
-      if (falha) await avisar({ titulo: 'O contrato foi salvo, mas o software continua com cobrança própria', mensagem: `${falha}\n\nEdite o software e escolha "Por um contrato existente".` });
-      else licenca = { ...licenca, ...PAGA_PELO_CONTRATO };
-    } else if (licencaGravada.provisoria) {
-      await avisar({ titulo: 'Contrato não salvo para este software', mensagem: 'O software ficou com cobrança própria e o valor informado. Para passar ao contrato, edite o software.' });
+    const { id } = licenca;
+    const r = await concluirContratoNaHora({
+      provisoria: licencaGravada.provisoria,
+      licencaId: id,
+      itens: itensDoContrato.current,
+      passarAoContrato: () => editarRef.current(id, PAGA_PELO_CONTRATO),
+      cancelarFaturas: () => cancelarFaturasDoCadastro(id, licencaGravada.faturasAntes),
+    });
+    const comoPassar = 'Para passar ao contrato, edite o software e escolha "Por um contrato existente".';
+    const ficou = 'O software ficou com cobrança própria e o valor informado.';
+    if (r === 'contrato') licenca = { ...licenca, ...PAGA_PELO_CONTRATO };
+    else if (r === 'nao_salvo') await avisar({ titulo: 'Contrato não salvo', mensagem: `${ficou} Para passar ao contrato, edite o software.` });
+    else if (r === 'sem_o_software') await avisar({ titulo: 'O contrato foi salvo sem este software', mensagem: `${ficou} ${comoPassar}` });
+    else if (r !== 'sem_mudanca' && r.falha === 'software') await avisar({ titulo: 'O contrato foi salvo, mas o software continua com cobrança própria', mensagem: `${r.mensagem}\n\n${comoPassar}` });
+    else if (r !== 'sem_mudanca') {
+      licenca = { ...licenca, ...PAGA_PELO_CONTRATO };
+      await avisar({ titulo: 'Confira as faturas deste software', mensagem: `${r.mensagem}\n\nO software passou ao contrato, mas a fatura própria deste mês pode ter ficado em aberto: cancele-a para não contar em dobro.` });
     }
     concluir(licenca);
   };

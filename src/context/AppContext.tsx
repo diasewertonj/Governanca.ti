@@ -134,6 +134,7 @@ import {
   gerarFaturasPrevistasDb,
   insertFaturaDb,
   updateFaturaDb,
+  cancelarFaturasAutomaticasDb,
   deleteFaturaDb,
   situacaoContratoDb,
   renovarContratoDb,
@@ -449,6 +450,8 @@ interface AppContextType {
   renovarContrato: (id: string, inicio: string, fim: string | undefined, valor: number, numero?: string) => Promise<Resultado<Contrato>>;
   desfazerPagamento: (faturaId: string, motivo: string) => Promise<string | null>;
   cancelarFatura: (faturaId: string) => Promise<string | null>;
+  /** "Criar contrato agora": cancela as faturas próprias geradas enquanto o contrato não era salvo */
+  cancelarFaturasDoCadastro: (licencaId: string, manter: string[]) => Promise<string | null>;
 
   erroLinkAuth: string | null;
   solicitarRecuperacaoSenha: (email: string) => Promise<{ success: boolean; error?: string }>;
@@ -2192,6 +2195,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
     return null;
   };
 
+  const cancelarFaturasDoCadastro: AppContextType['cancelarFaturasDoCadastro'] = async (licencaId, manter) => {
+    let ids: string[] = [];
+    const erro = await confirmarNoBanco(async () => {
+      ids = await cancelarFaturasAutomaticasDb(licencaId, manter);
+    }, 'Cancelar as faturas do software');
+    if (erro) return erro;
+    setFaturas((prev) => prev.map((f) => (ids.includes(f.id) ? { ...f, status: 'cancelada' } : f)));
+    return null;
+  };
+
   const anexarArquivoRegistro = async (
     tabela: 'contratos' | 'faturas',
     id: string,
@@ -3440,6 +3453,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
         renovarContrato,
         desfazerPagamento,
         cancelarFatura,
+        cancelarFaturasDoCadastro,
         atribuicoesLicenca,
         alterarFatura,
         excluirFatura,

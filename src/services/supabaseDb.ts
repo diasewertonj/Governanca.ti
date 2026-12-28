@@ -1630,6 +1630,32 @@ export async function insertFaturaDb(f: Fatura) {
   await checar(supabase.from('faturas').insert(linhaFatura(f)));
 }
 
+export async function idsFaturasDaLicencaDb(licencaId: string): Promise<string[]> {
+  if (!supabase) return [];
+  const data = await checar(supabase.from('faturas').select('id').eq('licenca_id', licencaId));
+  return (data || []).map((f) => f.id);
+}
+
+/**
+ * Cancela as faturas automáticas em aberto da licença, menos as de `manter` (as que já existiam
+ * antes de ela esperar pelo contrato). Devolve os ids cancelados.
+ */
+export async function cancelarFaturasAutomaticasDb(licencaId: string, manter: string[]): Promise<string[]> {
+  if (!supabase) return [];
+  const data = await checar(supabase.from('faturas').select('id').eq('licenca_id', licencaId).eq('origem_geracao', 'automatica').eq('status', 'a_pagar'));
+  const ids = (data || []).map((f) => f.id).filter((id) => !manter.includes(id));
+  if (ids.length === 0) return [];
+  const feitas = await checar(
+    supabase
+      .from('faturas')
+      .update({ status: 'cancelada', observacoes: 'Cancelada automaticamente: software passou a ser pago por contrato' })
+      .in('id', ids)
+      .select('id')
+  );
+  if ((feitas || []).length < ids.length) throw new DbError(SEM_PERMISSAO, '42501');
+  return ids;
+}
+
 export async function updateFaturaDb(antes: Fatura, depois: Fatura) {
   await atualizar('faturas', depois.id, camposAlterados(linhaFatura(antes), linhaFatura(depois)));
 }
