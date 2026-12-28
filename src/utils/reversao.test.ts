@@ -11,7 +11,8 @@ describe('A1-02: reversão do processo cancelado', () => {
   it('diz o que desfazer', () => {
     expect(acaoDeReversao({ tipo: 'tarefa', titulo: 'Bloquear acessos' })).toMatch(/desbloquear/);
     expect(acaoDeReversao({ tipo: 'email', titulo: 'Caixa', destino: 'redirecionar' }, 'Clara')).toBe('tirar o encaminhamento para Clara');
-    expect(acaoDeReversao({ tipo: 'encerrar_recurso', titulo: 'Mouse' }, undefined, true)).toBe('entregar o acessório de novo');
+    expect(acaoDeReversao({ tipo: 'encerrar_recurso', titulo: 'Mouse' }, undefined, true)).toMatch(/^entregar o acessório de novo \(a observação da ficha/);
+    expect(acaoDeReversao({ tipo: 'tarefa', titulo: 'Bloquear acesso à VPN' })).toMatch(/desbloquear/);
     expect(REVERSAO_SO_REGISTRA.has('email')).toBe(true);
     expect(REVERSAO_SO_REGISTRA.has('devolver_equipamento')).toBe(false);
   });

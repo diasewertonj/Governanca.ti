@@ -282,7 +282,7 @@ export const ChecklistProcesso: React.FC<{ ticket: Ticket }> = ({ ticket }) => {
       {isTI && ticket.status === 'cancelado' && itens.length > 0 && (
         <p className={passosAReverter(itens).length ? 'selo selo-atencao whitespace-normal' : 'selo selo-ok whitespace-normal'}>
           {passosAReverter(itens).length
-            ? `Processo cancelado: falta reverter ${plural(passosAReverter(itens).length, 'passo')}. Use "Reverter" em cada um.`
+            ? `Processo cancelado: falta reverter ${plural(passosAReverter(itens).length, 'passo')}. Use "Reverter" em cada um; o que já foi resolvido na ficha fecha por "Já ajustei pela ficha".`
             : 'Processo cancelado: nada pendente de reversão.'}
         </p>
       )}

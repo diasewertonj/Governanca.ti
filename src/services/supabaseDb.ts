@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import type { DadosDesfazer } from '../utils/reversao.ts';
 import { supabase } from './supabase.ts';
 import { empresaDaTela } from './empresaDaTela.ts';
 import { diaLocal, isoLocal } from '../utils/formatters.ts';
@@ -2425,7 +2426,7 @@ export async function registrarItemProcessoDb(
 }
 
 /** Desfaz um passo do checklist: o efeito no inventário é revertido e o passo fica pendente */
-export async function desfazerItemProcessoDb(itemId: string, motivo: string, dados: { liberar_licenca_id?: string } = {}) {
+export async function desfazerItemProcessoDb(itemId: string, motivo: string, dados: DadosDesfazer = {}) {
   if (!supabase) return null;
   return checar(supabase.rpc('desfazer_item_processo', { p_item: itemId, p_motivo: motivo, p_dados: json(dados) }));
 }

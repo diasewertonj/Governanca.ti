@@ -4,6 +4,13 @@ import type { ProcessoItem } from '../types/index.ts';
 
 type Item = Pick<ProcessoItem, 'tipo' | 'titulo' | 'destino'>;
 
+/** p_dados de desfazer_item_processo; ja_ajustado e inativar só em processo cancelado */
+export interface DadosDesfazer {
+  liberar_licenca_id?: string;
+  ja_ajustado?: 'true';
+  inativar?: 'true';
+}
+
 /** Passos que o Nexus não reverte sozinho: "Reverter" só registra que a T.I. desfez por fora */
 export const REVERSAO_SO_REGISTRA: ReadonlySet<string> = new Set(['cadastro', 'acesso_nexus', 'tarefa', 'email', 'dados_drive']);
 
@@ -28,7 +35,7 @@ export function acaoDeReversao(item: Item, pessoa?: string, acessorio = false): 
     case 'entregar_linha':
       return 'recolher a linha';
     case 'tarefa':
-      return item.titulo.trim().toLowerCase() === 'bloquear acessos' ? 'desbloquear a entrada no Microsoft 365 / Google Workspace' : 'desfazer a tarefa';
+      return item.titulo.trim().toLowerCase().startsWith('bloquear acesso') ? 'desbloquear a entrada no Microsoft 365 / Google Workspace' : 'desfazer a tarefa';
     case 'email':
       if (d === 'redirecionar') return `tirar o encaminhamento para ${quem}`;
       if (d === 'compartilhada') return `voltar a caixa ao normal e tirar o acesso de ${quem}`;
@@ -40,12 +47,18 @@ export function acaoDeReversao(item: Item, pessoa?: string, acessorio = false): 
       if (d === 'transferir') return `devolver os arquivos e tirar o acesso de ${quem}`;
       if (d === 'excluir') return 'restaurar os arquivos excluídos';
       return 'conferir e devolver os arquivos à pessoa';
-    case 'encerrar_recurso':
-      if (acessorio) return 'entregar o acessório de novo';
-      if (d === 'suspender') return 'reativar a conta no sistema de origem';
-      if (d === 'excluir') return 'recriar ou restaurar a conta no sistema de origem';
-      if (d === 'transferir') return `devolver a conta e tirar o acesso de ${quem}`;
-      return 'conferir a conta no sistema de origem';
+    case 'encerrar_recurso': {
+      const acao = acessorio
+        ? 'entregar o acessório de novo'
+        : d === 'suspender'
+          ? 'reativar a conta no sistema de origem'
+          : d === 'excluir'
+            ? 'recriar ou restaurar a conta no sistema de origem'
+            : d === 'transferir'
+              ? `devolver a conta e tirar o acesso de ${quem}`
+              : 'conferir a conta no sistema de origem';
+      return `${acao} (a observação da ficha não volta: confira)`;
+    }
     case 'devolver_equipamento':
       return 'entregar o equipamento de volta à pessoa';
     case 'liberar_licenca':

@@ -5,8 +5,12 @@
 --    acessos"): o RH não cancela; a T.I. cancela com ciência.
 --  * O lembrete diz o que desfazer em cada passo e vence no mesmo dia.
 --  * Lembretes agendados dos passos (ex.: "excluir a caixa em X") são cancelados junto.
+--  * Termo/recibo não assinado do processo é cancelado.
 --  * No processo cancelado a T.I. reverte passo a passo (Desfazer); revertido o último,
---    o lembrete é concluído sozinho.
+--    o lembrete é concluído sozinho. Nada é devolvido por cima do que mudou depois; o passo
+--    que a ficha já resolveu fecha com p_dados.ja_ajustado, sem mexer no inventário.
+--  * "Acesso ao Nexus" e "cadastro" só revertem com o acesso/cadastro de fato inativos
+--    (p_dados.inativar marca a pessoa como desligada).
 
 -- O que precisa ser desfeito em um passo feito (mesmo texto de src/utils/reversao.ts)
 create or replace function public.processo_acao_reversao(p_item text)
@@ -24,7 +28,7 @@ as $$
     when 'licenca' then 'liberar o assento da licença'
     when 'acesso_nexus' then 'bloquear o login em Pessoas e acessos'
     when 'entregar_linha' then 'recolher a linha'
-    when 'tarefa' then case when lower(btrim(i.titulo)) = 'bloquear acessos'
+    when 'tarefa' then case when lower(btrim(i.titulo)) like 'bloquear acesso%'
                             then 'desbloquear a entrada no Microsoft 365 / Google Workspace'
                             else 'desfazer a tarefa' end
     when 'email' then case i.destino
@@ -38,12 +42,12 @@ as $$
       when 'transferir' then 'devolver os arquivos e tirar o acesso de ' || coalesce(d.nome, 'outra pessoa')
       when 'excluir' then 'restaurar os arquivos excluídos'
       else 'conferir e devolver os arquivos à pessoa' end
-    when 'encerrar_recurso' then case
+    when 'encerrar_recurso' then (case
       when r.tipo = 'acessorio' then 'entregar o acessório de novo'
       when i.destino = 'suspender' then 'reativar a conta no sistema de origem'
       when i.destino = 'excluir' then 'recriar ou restaurar a conta no sistema de origem'
       when i.destino = 'transferir' then 'devolver a conta e tirar o acesso de ' || coalesce(d.nome, 'outra pessoa')
-      else 'conferir a conta no sistema de origem' end
+      else 'conferir a conta no sistema de origem' end) || ' (a observação da ficha não volta: confira)'
     when 'devolver_equipamento' then 'entregar o equipamento de volta à pessoa'
     when 'liberar_licenca' then 'devolver a licença à pessoa'
     when 'liberar_linha' then 'devolver a linha à pessoa'
@@ -107,6 +111,12 @@ begin
    where id = p_chamado;
   perform set_config('app.via_funcao', '', true);
 
+  -- Termo/recibo ainda não assinado deixa de valer, e o lembrete de coletar assinatura também
+  perform public.cancelar_termos_nao_assinados(p_chamado, 'Processo cancelado: ' || btrim(p_detalhe));
+  update public.lembretes
+     set status = 'cancelado', observacao_conclusao = 'Processo cancelado'
+   where chamado_id = p_chamado and status = 'aberto' and titulo like 'Coletar assinatura do termo%';
+
   -- Agendamentos dos passos não valem mais (ex.: excluir a caixa em tal dia)
   update public.lembretes
      set status = 'cancelado', observacao_conclusao = 'Processo cancelado'
@@ -153,6 +163,10 @@ declare
   v_devol   int;
   v_ids     jsonb;
   v_id      text;
+  v_ajustado boolean := coalesce(p_dados ->> 'ja_ajustado', '') = 'true';
+  v_inativar boolean := coalesce(p_dados ->> 'inativar', '') = 'true';
+  v_bloqueio text;
+  v_devolvido boolean := false;
 begin
   -- 13.1: registro de outra empresa é recusado
   perform public.exigir_mesma_empresa('public.processo_itens', p_item);
@@ -176,23 +190,138 @@ begin
   end if;
   v_colab := v_chamado.colaborador_id;
 
+  if (v_ajustado or v_inativar) and v_chamado.status <> 'cancelado' then
+    raise exception 'Isso só vale em processo cancelado.' using errcode = '23514';
+  end if;
+
   -- A1-02: no processo cancelado só se reverte o que foi feito, sem passar por cima do que veio depois
   if v_chamado.status = 'cancelado' then
     if v_item.status <> 'feito' then
       raise exception 'O processo foi cancelado: só dá para reverter passos feitos.' using errcode = '23514';
     end if;
-    if v_item.tipo in ('encerrar_recurso', 'devolver_equipamento', 'liberar_licenca', 'liberar_linha')
-       and exists (select 1 from public.colaboradores c where c.id = v_colab and c.status = 'desligado') then
-      raise exception 'A pessoa já está desligada: não há o que devolver a ela.' using errcode = '23514';
+
+    -- Admissão cancelada: acesso e cadastro não se "declaram" revertidos
+    if v_inativar then
+      if v_item.tipo not in ('cadastro', 'acesso_nexus') then
+        raise exception 'Só os passos de cadastro e de acesso inativam a pessoa.' using errcode = '23514';
+      end if;
+      if v_colab = public.meu_colaborador_id() then
+        raise exception 'Você não pode inativar o seu próprio cadastro.' using errcode = '23514';
+      end if;
+      if exists (select 1 from public.processo_itens i
+                  where i.chamado_id = v_chamado.id and i.status = 'feito'
+                    and i.tipo not in ('cadastro', 'acesso_nexus', 'tarefa', 'termo', 'email', 'dados_drive')) then
+        raise exception 'Reverta antes os passos de contas, equipamentos, acessórios, licenças e linhas.' using errcode = '23514';
+      end if;
+      update public.colaboradores set status = 'desligado' where id = v_colab and status <> 'desligado';
     end if;
-    if v_item.tipo = 'encerrar_recurso'
-       and exists (select 1 from public.colaborador_recursos r
-                    where r.id = v_item.recurso_id and r.chamado_encerramento is distinct from v_chamado.id) then
-      raise exception 'Este item já mudou na ficha da pessoa depois deste processo: ajuste por lá.' using errcode = '23514';
+    -- acesso ativo NESTA empresa: vínculo do login, cadastro não desligado e login não bloqueado
+    if v_item.tipo = 'acesso_nexus' and exists (
+         select 1 from public.vinculos x
+           join public.colaboradores c on c.id = x.colaborador_id
+           join auth.users u on u.id = x.auth_user_id
+          where x.colaborador_id = v_colab and x.empresa_id = v_chamado.empresa_id
+            and c.status <> 'desligado' and (u.banned_until is null or u.banned_until <= now())) then
+      raise exception 'O login no Nexus ainda está ativo: use "Inativar cadastro" (ou remova o acesso em Pessoas e acessos) e depois reverta.'
+        using errcode = '23514';
+    end if;
+    if v_item.tipo = 'cadastro'
+       and exists (select 1 from public.colaboradores c where c.id = v_colab and c.status <> 'desligado') then
+      raise exception 'O cadastro ainda está ativo: use "Inativar cadastro".' using errcode = '23514';
+    end if;
+
+    -- trava a ficha antes de conferir (duas abas não revertem por cima uma da outra)
+    perform 1 from public.colaborador_recursos where id = v_item.recurso_id for update;
+
+    if v_item.tipo in ('encerrar_recurso', 'devolver_equipamento', 'liberar_licenca', 'liberar_linha') then
+      -- v_bloqueio: por que não dá para devolver; v_devolvido: a pessoa já recebeu de volta
+      if exists (select 1 from public.colaboradores c where c.id = v_colab and c.status = 'desligado') then
+        v_bloqueio := 'A pessoa já está desligada: não há o que devolver a ela.';
+      elsif exists (select 1 from public.chamados o
+                     where o.colaborador_id = v_colab and o.id <> v_chamado.id
+                       and o.tipo in ('onboarding', 'offboarding') and o.status <> 'cancelado'
+                       and o.data_criacao > v_chamado.data_criacao) then
+        v_bloqueio := 'Há outro processo desta pessoa depois deste: ajuste pela ficha.';
+      elsif v_item.tipo = 'encerrar_recurso' then
+        select * into v_rec from public.colaborador_recursos where id = v_item.recurso_id;
+        if not found then
+          v_bloqueio := 'Este item já mudou na ficha da pessoa depois deste processo: ajuste por lá.';
+        elsif v_rec.status = 'ativo' then
+          v_devolvido := true;
+        elsif v_rec.chamado_encerramento is distinct from v_chamado.id then
+          v_bloqueio := 'Este item já mudou na ficha da pessoa depois deste processo: ajuste por lá.';
+        end if;
+      elsif v_item.tipo = 'devolver_equipamento' then
+        if exists (
+             select 1 from public.historico_custodia h
+              where h.ativo_id = v_item.ativo_id
+                and (h.colaborador_id is distinct from v_colab
+                     or h.motivo_devolucao not like 'Devolução no desligamento ' || v_chamado.codigo || '%')
+                and h.data_entrega >= (select max(h2.data_devolucao) from public.historico_custodia h2
+                                        where h2.ativo_id = v_item.ativo_id and h2.colaborador_id = v_colab
+                                          and h2.motivo_devolucao like 'Devolução no desligamento ' || v_chamado.codigo || '%')) then
+          v_bloqueio := 'O equipamento passou por outra pessoa depois deste processo: ajuste pela ficha do ativo.';
+        elsif not exists (select 1 from public.ativos x where x.id = v_item.ativo_id
+                            and x.custodiante_id is null and x.status in ('disponivel', 'manutencao')) then
+          v_bloqueio := 'O equipamento já foi entregue a outra pessoa ou mudou de situação: ajuste pela ficha do ativo.';
+        end if;
+      elsif v_item.tipo = 'liberar_licenca' then
+        if exists (select 1 from public.licenca_atribuicoes x
+                    where x.licenca_id = v_item.licenca_id and x.colaborador_id = v_colab and x.inicio > v_item.concluido_em) then
+          v_bloqueio := 'A licença desta pessoa mudou depois deste processo: ajuste pela ficha do software.';
+        elsif not exists (select 1 from public.licencas_software l where l.id = v_item.licenca_id) then
+          v_bloqueio := 'A licença não existe mais.';
+        elsif exists (select 1 from public.licencas_software l
+                       where l.id = v_item.licenca_id and coalesce(l.colaboradores_ids, '[]'::jsonb) ? v_colab) then
+          v_devolvido := true;
+        end if;
+      else
+        select * into v_linha from public.linhas_telefonicas where id = v_item.linha_id for update;
+        if not found or v_linha.status = 'cancelada' then
+          v_bloqueio := 'A linha foi cancelada: reative pela ficha da linha.';
+        elsif exists (select 1 from public.linha_atribuicoes x
+                       where x.linha_id = v_item.linha_id and x.colaborador_id <> v_colab and x.inicio > v_item.concluido_em) then
+          v_bloqueio := 'A linha passou por outra pessoa depois deste processo: ajuste pela ficha da linha.';
+        elsif v_linha.colaborador_id = v_colab then
+          v_devolvido := true;
+        elsif v_linha.colaborador_id is not null then
+          v_bloqueio := 'A linha já está com outra pessoa: ajuste pela ficha da linha.';
+        end if;
+      end if;
+
+      if v_ajustado then
+        if v_bloqueio is null and not v_devolvido then
+          raise exception 'Este passo ainda pode ser revertido: use "Reverter".' using errcode = '23514';
+        end if;
+      elsif v_bloqueio is not null then
+        raise exception '%', v_bloqueio using errcode = '23514';
+      end if;
+    elsif v_ajustado then
+      if v_item.tipo = 'equipamento' then
+        if exists (select 1 from public.ativos x
+                    where x.custodiante_id = v_colab
+                      and x.id in (select y from jsonb_array_elements_text(
+                                     jsonb_build_array(v_item.ativo_id) || coalesce(v_item.ativos_extras, '[]'::jsonb)) y)) then
+          raise exception 'O equipamento ainda está com a pessoa: faça a devolução pela ficha do ativo.' using errcode = '23514';
+        end if;
+      elsif v_item.tipo in ('conta', 'grupo_email', 'acessorio') then
+        if exists (select 1 from public.colaborador_recursos r where r.id = v_item.recurso_id and r.status = 'ativo') then
+          raise exception 'O item ainda está ativo na ficha da pessoa: encerre por lá ou use "Reverter".' using errcode = '23514';
+        end if;
+      else
+        raise exception 'Este passo se resolve pelo botão "Reverter".' using errcode = '23514';
+      end if;
     end if;
   end if;
 
-  if v_item.status = 'feito' then
+  -- Já resolvido pela ficha: só fecha o passo, sem mexer no inventário
+  if v_ajustado then
+    update public.processo_itens
+       set status = 'pendente', observacao = 'Ajustado pela ficha: ' || v_motivo
+     where id = v_item.id;
+  end if;
+
+  if v_item.status = 'feito' and not v_ajustado then
     -- Admissão ----------------------------------------------------------------------------
     if v_item.tipo = 'cadastro' then
       if exists (select 1 from public.processo_itens i
@@ -343,7 +472,7 @@ begin
          destino = null,
          destino_colaborador_id = null,
          condicao = null
-   where id = v_item.id;
+   where id = v_item.id and not v_ajustado;
 
   -- Revertido o último passo do processo cancelado: o lembrete da reversão se conclui
   if v_chamado.status = 'cancelado'
