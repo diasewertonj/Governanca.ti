@@ -163,12 +163,13 @@ describe('A3-02 · licença nova comprada por pedido', () => {
 describe('assentos somados a licença existente', () => {
   const lic = { id: 'lic', valorMensal: 150, tipoCobranca: 'mensal' as const, dataRenovacao: '2027-01-10', valorAnterior: 125, valorNovoDesde: '2026-03-01' };
   const linhas = [{ origem: 'licenca' as const, id: 'lic', nome: 'Software', categoria: 'software' as const, mensal: 150 }];
-  const meses = (moeda?: string) =>
-    recorrenteRestante({ recorrentes: recorrentesParaProjecao(linhas, { licencas: [{ ...lic, moeda }], contratos: [] }), faturas: [], reajustePadraoPct: 0 }, 2026, new Date(2026, 0, 15)).map((x) => x.valor);
+  const meses = (moeda?: string, precoPorAssento?: boolean) =>
+    recorrenteRestante({ recorrentes: recorrentesParaProjecao(linhas, { licencas: [{ ...lic, moeda, precoPorAssento }], contratos: [] }), faturas: [], reajustePadraoPct: 0 }, 2026, new Date(2026, 0, 15)).map((x) => x.valor);
 
-  it('antes de valorNovoDesde vale o valor anterior (só em reais, como no banco)', () => {
+  it('antes de valorNovoDesde vale o valor anterior; em outra moeda, só no preço por assento', () => {
     expect(meses().slice(0, 4)).toEqual([125, 125, 150, 150]);
     expect(meses('USD')[0]).toBe(150);
+    expect(meses('USD', true).slice(0, 4)).toEqual([125, 125, 150, 150]);
   });
 });
 
