@@ -106,17 +106,23 @@ export const totalDoItem = (i: ItemValor, unitario: number | undefined) => Math.
 export const totalCompradoDoItem = (i: ItemValor & Pick<ItemPedido, 'valorUnitario' | 'valorTotalPago'>, unitario: number | undefined) =>
   i.valorTotalPago != null && unitario === i.valorUnitario ? i.valorTotalPago : totalDoItem(i, unitario);
 
-/** Licença por assento criada por este pedido, agora com todos os assentos comprados: vale o total
- *  pago (100 em 3, não 99,99) — a mesma regra do receber_pedido. Fora disso, undefined. */
+/** Licença por assento comprada pelo preço dela: o total pago vale, sem perder centavos (100 em 3,
+ *  não 99,99) — a mesma regra do receber_pedido. Fora disso, undefined (preço × assentos). */
 export function totalFechadoDaLicenca(
   pedidoId: string,
-  i: Pick<ItemPedido, 'quantidade' | 'valorUnitario' | 'valorTotalPago'>,
-  l: Pick<SoftwareLicense, 'pedidoId' | 'assentosTotais' | 'pagamento'>,
+  i: Pick<ItemPedido, 'quantidade' | 'quantidadeRecebida' | 'valorUnitario' | 'valorTotalPago'>,
+  l: Pick<SoftwareLicense, 'pedidoId' | 'assentosTotais' | 'valorMensal' | 'pagamento'>,
   novos: number
 ): number | undefined {
-  return l.pedidoId === pedidoId && l.pagamento?.precoPorAssento && l.pagamento.valorAssento === i.valorUnitario && l.assentosTotais + novos === i.quantidade
-    ? i.valorTotalPago
-    : undefined;
+  const preco = l.pagamento?.precoPorAssento ? l.pagamento.valorAssento : undefined;
+  if (preco == null || preco !== i.valorUnitario) return undefined;
+  if (l.pedidoId === pedidoId && i.valorTotalPago != null && l.assentosTotais + novos === i.quantidade) return i.valorTotalPago;
+  if (Math.abs(l.valorMensal - preco * l.assentosTotais) > 0.005 * l.assentosTotais + 1e-9) return undefined;
+  // Valor anterior + a parte desta entrega no total do item
+  const total = Math.round((i.valorTotalPago ?? preco * i.quantidade) * 100);
+  const ja = i.quantidadeRecebida ?? 0;
+  const parte = Math.round((total * (ja + novos)) / i.quantidade) - Math.round((total * ja) / i.quantidade);
+  return (Math.round(l.valorMensal * 100) + parte) / 100;
 }
 
 /** Rótulo do valor do item de licença: por assento, do plano (nova), acréscimo no plano (existente) ou por licença (único) */

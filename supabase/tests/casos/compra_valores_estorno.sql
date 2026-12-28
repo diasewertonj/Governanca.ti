@@ -9,7 +9,11 @@ insert into public.fornecedores (id, nome) values ('cv-forn', 'Revenda'), ('cv-f
 insert into public.licencas_software (id, nome, fornecedor, data_renovacao, assentos_totais, valor_mensal, forma_cobranca,
                                       tipo_cobranca, preco_por_assento, valor_assento, dia_vencimento, colaboradores_ids) values
   ('cv-plano', 'Plano fechado', 'MS', '2027-01-28', 5, 1000, 'propria', 'mensal', false, null, 28, '[]');
+insert into public.licencas_software (id, nome, fornecedor, data_renovacao, assentos_totais, valor_mensal, forma_cobranca,
+                                      tipo_cobranca, preco_por_assento, valor_assento, dia_vencimento, colaboradores_ids) values
+  ('cv-assento', 'Três assentos por 100', 'MS', '2027-01-28', 3, 100, 'propria', 'mensal', true, 33.33, 28, '[]');
 insert into public.pedidos_compra (id, titulo, categoria, area, solicitante_id) values
+  ('cv-pm', 'Mais três assentos', 'software', 'TI', 'emp-sup'),
   ('cv-pt', 'Três visitas por 100', 'software', 'TI', 'emp-sup'),
   ('cv-pk', 'Dez kits', 'hardware', 'TI', 'emp-sup'),
   ('cv-pf', 'Plano em duas entregas', 'software', 'TI', 'emp-sup'),
@@ -18,7 +22,8 @@ insert into public.pedido_itens (id, pedido_id, tipo, descricao, quantidade, val
 insert into public.pedido_itens (id, pedido_id, tipo, descricao, quantidade, valor_unitario, ordem, licenca_id, licenca_cobranca, licenca_preco_assento) values
   ('cv-it', 'cv-pt', 'servico', 'Visitas', 3, 40, 1, null, null, null),
   ('cv-ik', 'cv-pk', 'equipamento', 'Kit teclado e mouse', 10, 200, 1, null, null, null),
-  ('cv-if', 'cv-pf', 'licenca', 'Plano fechado', 5, 300, 1, 'cv-plano', 'mensal', false);
+  ('cv-if', 'cv-pf', 'licenca', 'Plano fechado', 5, 300, 1, 'cv-plano', 'mensal', false),
+  ('cv-im', 'cv-pm', 'licenca', 'Três assentos por 100', 3, 33.33, 1, 'cv-assento', 'mensal', true);
 insert into public.colaboradores (id, matricula, nome, email, cargo, setor_id, status, role, data_admissao)
   values ('cv-emp-compras', 'CV81', 'Compras CV', 'cv-compras@x.test', 'Comprador', 'dep-1', 'ativo', 'compras', '2026-01-01');
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-000000000081', 'cv-compras@x.test');
@@ -40,7 +45,8 @@ update public.pedidos_compra set status = 'comprado', data_compra = '2026-12-01'
 update public.pedidos_compra set status = 'comprado', data_compra = '2026-12-01', vencimento = '2026-12-10', compra_frete = 1.12 where id = 'cv-pa';
 update public.pedidos_compra set status = 'comprado', fornecedor_id = 'cv-forn', data_compra = '2026-12-01', vencimento = '2026-12-10' where id = 'cv-pl';
 update public.pedido_itens set valor_total_pago = 2002.55 where id = 'cv-in';
-update public.pedido_itens set valor_total_pago = 100 where id = 'cv-il';
+update public.pedido_itens set valor_total_pago = 100 where id in ('cv-il', 'cv-im');
+update public.pedidos_compra set status = 'comprado', fornecedor_id = 'cv-forn', data_compra = '2026-12-01', vencimento = '2026-12-10' where id = 'cv-pm';
 -- Gestor de quem pediu é o colaborador: vê o total fechado; no outro pedido ele só pediu
 update public.pedidos_compra set gestor_id = 'emp-colab' where id = 'cv-pl';
 update public.pedidos_compra set solicitante_id = 'emp-colab', gestor_id = null where id = 'cv-pn';
@@ -180,6 +186,14 @@ select harness.rodar('compra_valores', 'CV21 o gestor vê o total fechado do ite
   end $x$$q$);
 select harness.rodar('compra_valores', 'CV22 o custo dos itens não é chamado direto pelo usuário', 'bloqueado', :'admin', 'authenticated',
   $q$select * from public.custo_itens_pedido('cv-pn')$q$);
+
+select harness.rodar('compra_valores', 'CV23 licença existente por assento: 100 + 100 = 200 (não 199,98), inclusive em duas entregas', 'ok', :'admin', 'authenticated',
+  $q$do $x$ begin
+    perform public.receber_pedido('cv-pm', '{"itens_recebimento":[{"item_id":"cv-im","quantidade":2}]}');
+    perform harness.espera($s$select 1 from public.licencas_software where id = 'cv-assento' and assentos_totais = 5 and valor_mensal = 166.67$s$, 1);
+    perform public.receber_pedido('cv-pm', '{"itens_recebimento":[{"item_id":"cv-im","quantidade":1}]}');
+    perform harness.espera($s$select 1 from public.licencas_software where id = 'cv-assento' and assentos_totais = 6 and valor_mensal = 200$s$, 1);
+  end $x$$q$);
 
 -- Limpeza
 set session_replication_role = replica;

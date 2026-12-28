@@ -32,6 +32,20 @@ describe('valor de cada patrimônio (A3-03 e A3-10)', () => {
     const c = custoDosItens({ itens: [item({ id: 'nb', quantidade: 2, valorUnitario: 1001.28, valorTotalPago: 2002.55 })], compraFrete: 50, compraDesconto: 30 });
     expect(dividirEmPecas(c.nb, 2)).toEqual([1011.28, 1011.27]);
   });
+  it('notebook, cabo e licença com frete 50 e desconto 30', () => {
+    const c = custoDosItens({
+      itens: [
+        item({ id: 'nb', quantidade: 2, valorUnitario: 1000 }),
+        item({ id: 'cabo', tipo: 'acessorio', quantidade: 5, valorUnitario: 20 }),
+        item({ id: 'lic', tipo: 'licenca', quantidade: 3, valorUnitario: 100, licencaPrecoAssento: true }),
+      ],
+      compraFrete: 50,
+      compraDesconto: 30,
+    });
+    expect(c).toEqual({ nb: 2022.55, cabo: 101.12, lic: 296.33 });
+    expect(dividirEmPecas(c.nb, 2)).toEqual([1011.28, 1011.27]);
+    expect(c.cabo / 5).toBeCloseTo(20.224, 10);
+  });
   it('desconto do tamanho do total não deixa valor negativo', () => {
     const c = custoDosItens({ itens: [item({ id: 'a', valorUnitario: 10 }), item({ id: 's', tipo: 'servico', valorUnitario: 90 })], compraFrete: 50, compraDesconto: 150 });
     expect(c).toEqual({ a: 0, s: 0 });
@@ -48,11 +62,18 @@ describe('total do item (A3-08) e segunda entrega (A3-04 / A3-R1)', () => {
     expect(totalCompradoDoItem(i, 40)).toBe(120);
   });
   it('licença por assento do pedido: completando 3 de 3, vale o total pago', () => {
-    const i = { quantidade: 3, valorUnitario: 33.33, valorTotalPago: 100 };
-    const l = { pedidoId: 'p', assentosTotais: 2, pagamento: { precoPorAssento: true, valorAssento: 33.33 } };
+    const i = { quantidade: 3, quantidadeRecebida: 2, valorUnitario: 33.33, valorTotalPago: 100 };
+    const l = { pedidoId: 'p', assentosTotais: 2, valorMensal: 66.66, pagamento: { precoPorAssento: true, valorAssento: 33.33 } };
     expect(totalFechadoDaLicenca('p', i, l, 1)).toBe(100);
-    expect(totalFechadoDaLicenca('outro', i, l, 1)).toBeUndefined();
-    expect(totalFechadoDaLicenca('p', i, { ...l, assentosTotais: 1 }, 1)).toBeUndefined();
+  });
+  it('licença existente por assento: valor anterior + total pago (100 + 100 = 200, não 199,98)', () => {
+    const i = { quantidade: 3, valorUnitario: 33.33, valorTotalPago: 100 };
+    const l = { pedidoId: 'outro', assentosTotais: 3, valorMensal: 100, pagamento: { precoPorAssento: true, valorAssento: 33.33 } };
+    expect(totalFechadoDaLicenca('p', i, l, 3)).toBe(200);
+    expect(totalFechadoDaLicenca('p', i, l, 2)).toBe(166.67);
+    expect(totalFechadoDaLicenca('p', { ...i, quantidadeRecebida: 2 }, { ...l, assentosTotais: 5, valorMensal: 166.67 }, 1)).toBe(200);
+    // Outro preço na compra: segue preço da licença × assentos
+    expect(totalFechadoDaLicenca('p', { ...i, valorUnitario: 40 }, l, 3)).toBeUndefined();
   });
   const plano = { valorMensal: 1000, assentosTotais: 5, formaCobranca: 'propria' as const };
   it('1ª entrega sugere 1.300; as seguintes mantêm o atual', () => {

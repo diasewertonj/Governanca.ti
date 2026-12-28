@@ -14,7 +14,7 @@ alter table public.pedido_itens
   add column if not exists valor_unitario_antes_compra numeric;
 alter table public.pedidos_compra
   add column if not exists fornecedor_antes_compra text;
--- Custo médio do estoque sem arredondar (ex.: 101,12 ÷ 5 = 20,224); só alarga o tipo
+-- Custo unitário desta compra no estoque, sem arredondar (ex.: 101,12 ÷ 5 = 20,224); só alarga o tipo
 alter table public.estoque_itens alter column valor_unitario type numeric;
 
 create or replace function public.proteger_total_pago_item()
@@ -630,7 +630,7 @@ begin
         begin
           -- Sem valor informado: a parte desta peça no custo do item (sobra nas primeiras peças)
           v_valor := coalesce(nullif(btrim(coalesce(v_a ->> 'valor_compra', '')), '')::numeric,
-                              round((div(v_custo, v_pecas_total) + case when v_n - 1 < mod(v_custo, v_pecas_total) then 1 else 0 end) / 100, 2));
+                              round((div(v_custo, v_pecas_total) + case when v_n - 1 < mod(v_custo, v_pecas_total) then 1 else 0 end) / 100, 2), 0);
         exception when others then
           raise exception 'Valor pago inválido em "%"', v_nome using errcode = '23514';
         end;
@@ -751,10 +751,17 @@ begin
           if v_l.preco_por_assento and v_l.valor_assento is not null then
             -- Preço por assento: o total acompanha os assentos
             v_novo_valor := round(v_l.valor_assento * v_novos, 2);
-            -- Licença criada por este pedido, com todos os assentos comprados: o total pago (100, não 99,99)
-            if v_l.pedido_id = p_pedido and v_i.valor_total_pago is not null
-               and v_novos = v_i.quantidade and v_l.valor_assento = v_i.valor_unitario then
-              v_novo_valor := v_i.valor_total_pago;
+            -- Comprado pelo preço da licença: vale o total pago, sem perder centavos (100 em 3, não 99,99)
+            if v_l.valor_assento = v_i.valor_unitario then
+              if v_l.pedido_id = p_pedido and v_i.valor_total_pago is not null and v_novos = v_i.quantidade then
+                v_novo_valor := v_i.valor_total_pago;
+              elsif abs(coalesce(v_l.valor_mensal, 0) - v_l.valor_assento * v_l.assentos_totais) <= 0.005 * v_l.assentos_totais then
+                -- Valor anterior + a parte desta entrega no total do item
+                v_total_lic := coalesce(v_i.valor_total_pago, round(v_i.valor_unitario * v_i.quantidade, 2));
+                v_novo_valor := coalesce(v_l.valor_mensal, 0)
+                  + round(v_total_lic * (coalesce(v_i.quantidade_recebida, 0) + v_qtd_entrega) / v_i.quantidade, 2)
+                  - round(v_total_lic * coalesce(v_i.quantidade_recebida, 0) / v_i.quantidade, 2);
+              end if;
             end if;
           elsif v_total_lic is not null then
             v_novo_valor := v_total_lic;

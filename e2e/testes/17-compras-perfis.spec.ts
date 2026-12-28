@@ -308,12 +308,17 @@ test('acessório novo no estoque é cotado sem ligar a um item', async ({ browse
 
   const banco = await clienteDe('admin');
   const { data: pedido } = await banco.from('pedidos_compra').select('id').eq('titulo', titulo).single();
-  const { error } = await banco.from('pedido_itens').update({ tipo: 'acessorio', categoria_ativo: null }).eq('pedido_id', pedido!.id);
-  expect(error).toBeNull();
 
+  // A T.I. troca o tipo para acessório na própria ficha e cota
   const sup = await sessao(browser, 'suporte');
   await abrirPedido(sup.page, titulo);
-  await cotarPedido(sup.page, '80');
+  await sup.page.getByRole('button', { name: 'Editar cotação' }).first().click();
+  await sup.page.getByLabel('Tipo', { exact: true }).first().selectOption({ label: 'Acessório do estoque (por quantidade)' });
+  await sup.page.getByLabel('Valor unitário estimado').fill('80');
+  await sup.page.getByRole('button', { name: 'Adicionar opção sem link' }).first().click();
+  await sup.page.getByLabel('Loja/fornecedor').selectOption({ label: 'Dell Computadores do Brasil' });
+  await sup.page.getByLabel('Preço unitário').fill('80');
+  await salvarCotacao(sup.page);
   const { data: opcoes } = await banco.from('pedido_cotacoes').select('valor').eq('pedido_id', pedido!.id);
   expect(opcoes).toHaveLength(1);
   const { data: itens } = await banco.from('pedido_itens').select('tipo, estoque_item_id').eq('pedido_id', pedido!.id);
