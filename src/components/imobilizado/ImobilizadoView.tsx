@@ -28,6 +28,7 @@ import {
   proximasTagsImobilizado,
   resumoDepreciacao,
   semNf,
+  semValor,
 } from '../../utils/imobilizado.ts';
 import { ROTULO_DESTINO_BAIXA, ROTULO_MOTIVO_BAIXA } from '../../utils/cicloVida.ts';
 import { ROTULO_AQUISICOES_RECENTES, exemploTag, somarValorAtual, textoForaDoValorAtual, type RegraTag } from '../../utils/patrimonio.ts';
@@ -100,6 +101,7 @@ export const ImobilizadoView: React.FC = () => {
   const valorContabil = somaAtual.total;
   const detalheContabil = ['hoje, depreciação linear mensal', textoForaDoValorAtual(somaAtual.semValor, somaAtual.semData), somaAtual.aquisicoesRecentes ? ROTULO_AQUISICOES_RECENTES : ''].filter(Boolean).join(' · ');
   const nSemNf = ativos.filter(semNf).length;
+  const nSemValor = ativos.filter(semValor).length;
   const nRuim = ativos.filter((i) => i.estado === 'ruim').length;
   const nBaixados = todos.length - ativos.length;
   const fichaItem = todos.find((i) => i.id === fichaId);
@@ -109,7 +111,7 @@ export const ImobilizadoView: React.FC = () => {
       const d = depreciacaoImobilizado(i);
       return [
         i.tag, i.descricao, ROTULO_TIPO_IMOBILIZADO[i.tipo], i.fabricante, nomeLocal(i.localId), nomeSetor(i.setorId), ROTULO_ESTADO[i.estado], ROTULO_SITUACAO_IMOBILIZADO[i.situacao],
-        semNf(i) ? 'Sem NF' : i.valorUnitario, i.dataCompra ? formatDate(i.dataCompra) : '', i.fornecedorNome, i.numeroNf, i.chaveAcesso, i.garantiaAte ? formatDate(i.garantiaAte) : '',
+        semValor(i) ? 'Sem valor' : i.valorUnitario, i.dataCompra ? formatDate(i.dataCompra) : '', i.fornecedorNome, i.numeroNf, i.chaveAcesso, i.garantiaAte ? formatDate(i.garantiaAte) : '',
         i.vidaUtilAnos, d.semDados ? '' : d.acumulada, d.semDados ? '' : d.valorAtual,
         i.baixa ? formatDate(i.baixa.data) : '', i.baixa ? ROTULO_MOTIVO_BAIXA[i.baixa.motivo] : '', i.baixa ? ROTULO_DESTINO_BAIXA[i.baixa.destino] : '', i.baixa?.valorVenda, i.observacao,
       ];
@@ -148,7 +150,7 @@ export const ImobilizadoView: React.FC = () => {
 
       <div className="grade-numeros">
         <Numero rotulo="Itens vigentes (sem baixados)" icone={Armchair} valor={String(ativos.length)} detalhe={`${ativos.filter((i) => i.situacao === 'em_uso').length} em uso · ${ativos.filter((i) => i.situacao === 'guardado').length} guardados · ${nBaixados} baixados · ${todos.length} no total histórico`} onAbrir={() => setFiltro({ tipo: 'todos' })} />
-        <Numero rotulo="Valor de compra (vigentes)" valor={brl(valorCompra)} detalhe={nSemNf ? `${nSemNf} sem nota fiscal fora da soma` : 'todos com nota fiscal'} />
+        <Numero rotulo="Valor de compra (vigentes)" valor={brl(valorCompra)} detalhe={[nSemValor ? `${nSemValor} sem valor fora da soma` : '', nSemNf ? `${nSemNf} sem nota fiscal` : 'todos com nota fiscal'].filter(Boolean).join(' · ')} />
         <Numero rotulo="Valor contábil (vigentes)" valor={brl(valorContabil)} detalhe={detalheContabil} />
       </div>
 
@@ -253,7 +255,8 @@ export const ImobilizadoView: React.FC = () => {
                         </td>
                         <td data-label="Local">{nomeLocal(i.localId) || '—'}</td>
                         <td data-label="Valor contábil" className="num">
-                          {semNf(i) ? <span className="selo selo-atencao">sem NF</span> : depreciacaoImobilizado(i).semDados ? '—' : brl(contabil(i))}
+                          {!semValor(i) && semNf(i) && <span className="selo selo-atencao mr-1">sem NF</span>}
+                          {semValor(i) ? <span className="selo selo-atencao">sem valor</span> : depreciacaoImobilizado(i).semDados ? '—' : brl(contabil(i))}
                         </td>
                       </tr>
                     ))}
@@ -385,8 +388,15 @@ const FormImobilizado: React.FC<{
   };
 
   const salvar = async (comNf: boolean) => {
-    const e = validarPasso1() || (comNf ? validarPasso2() : null);
-    if (e) return setErro(e);
+    // Volta ao passo que tem o problema
+    const e1 = validarPasso1();
+    const e2 = !e1 && comNf ? validarPasso2() : null;
+    if (e1 || e2) {
+      setPasso(e1 ? 1 : 2);
+      return setErro(e1 || e2);
+    }
+    const nfDigitada = Boolean(r.valorUnitario || r.dataCompra || r.fornecedor.trim() || r.numeroNf.trim() || r.chaveAcesso.trim() || r.garantiaAte || anexo);
+    if (!comNf && nfDigitada && !(await confirmar({ titulo: 'Salvar sem a nota fiscal?', mensagem: 'O que foi digitado no passo da nota fiscal não será gravado.', confirmar: 'Salvar sem NF', cancelar: 'Voltar' }))) return;
     setSalvando(true);
     setErro(null);
     try {
@@ -394,7 +404,11 @@ const FormImobilizado: React.FC<{
       const fotos = foto ? [...r.fotos, await enviarArquivoImobilizadoDb(pasta, foto)] : r.fotos;
       const anexoCaminho = comNf && anexo ? await enviarArquivoImobilizadoDb(pasta, anexo) : r.anexoCaminho;
       const anexoNome = comNf && anexo ? anexo.name : r.anexoNome;
-      const fornecedorId = fornecedores.find((f) => f.nome.trim().toLowerCase() === r.fornecedor.trim().toLowerCase())?.id;
+      // Fornecedor não mexido na edição mantém o vínculo, mesmo que o cadastro dele tenha mudado de nome
+      const fornecedorId =
+        item?.fornecedorId && r.fornecedor === (item.fornecedorNome || fornecedores.find((f) => f.id === item.fornecedorId)?.nome || '')
+          ? item.fornecedorId
+          : fornecedores.find((f) => f.nome.trim().toLowerCase() === r.fornecedor.trim().toLowerCase())?.id;
       const nf = comNf
         ? {
             valorUnitario: r.valorUnitario || undefined,
@@ -470,7 +484,7 @@ const FormImobilizado: React.FC<{
           <>
             <button type="button" onClick={onFechar} className="btn btn-secundario">Cancelar</button>
             <span className="flex flex-wrap gap-2">
-              <button type="button" disabled={salvando} onClick={() => void salvar(false)} className="btn btn-secundario">
+              <button type="button" disabled={salvando} onClick={() => void salvar(Boolean(item))} className="btn btn-secundario">
                 {item ? 'Salvar' : 'Salvar sem NF'}
               </button>
               <button type="button" disabled={salvando} onClick={proximo} className="btn btn-primario">Próximo</button>
@@ -575,7 +589,7 @@ const FormImobilizado: React.FC<{
               <div>
                 <label htmlFor="imb-valor" className="rotulo"><IconeDado rotulo="Valor unitário" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Valor unitário</label>
                 <CampoMoeda id="imb-valor" valor={r.valorUnitario} onMudar={(v) => mudar('valorUnitario', v)} />
-                <p className="ajuda min-h-[1.25em]">Vazio ou zero = sem nota fiscal (não deprecia).</p>
+                <p className="ajuda min-h-[1.25em]">Vazio ou zero = sem valor (não deprecia).</p>
               </div>
               <div>
                 <label htmlFor="imb-data" className="rotulo"><IconeDado rotulo="Data da compra" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Data da compra</label>
@@ -617,7 +631,7 @@ const FormImobilizado: React.FC<{
                   </>
                 )
               ) : (
-                <>Sem valor: o item fica como “sem NF” e não deprecia.</>
+                <>Sem valor: o item não soma no valor nem deprecia.</>
               )}
             </p>
           </>
@@ -702,12 +716,13 @@ const FichaImobilizado: React.FC<{
           </div>
         )}
 
-        {semNf(i) ? (
+        {semNf(i) && (
           <p className="selo-atencao flex items-center gap-2 rounded-lg border p-2 text-sm">
-            <AlertTriangle className="ico-sm" aria-hidden="true" /> Sem nota fiscal: não entra no valor nem deprecia.
+            <AlertTriangle className="ico-sm" aria-hidden="true" /> {semValor(i) ? 'Sem nota fiscal e sem valor: não entra no valor nem deprecia.' : 'Sem nota fiscal: falta o número da nota.'}
             <button type="button" onClick={onEditar} className="link ml-auto">Informar NF</button>
           </p>
-        ) : (
+        )}
+        {!semValor(i) && (
           <section className="cartao space-y-3 p-4">
             <div className="grid gap-3 sm:grid-cols-3">
               <div>
@@ -749,7 +764,7 @@ const FichaImobilizado: React.FC<{
               ['Setor', nomeSetor],
               ['Estado', <span key="e" className="inline-flex items-center gap-1.5"><Ponto estado={i.estado} /> {ROTULO_ESTADO[i.estado]}</span>],
               ['Fabricante', i.fabricante],
-              ['Data da compra', !semNf(i) && i.dataCompra ? formatDate(i.dataCompra) : ''],
+              ['Data da compra', i.dataCompra ? formatDate(i.dataCompra) : ''],
               ['Nota fiscal', i.numeroNf],
               ['Fornecedor', i.fornecedorNome],
               ['Garantia até', i.garantiaAte ? formatDate(i.garantiaAte) : ''],
@@ -814,17 +829,34 @@ const MOTIVOS: MotivoBaixa[] = ['obsoleto', 'defeito', 'perda', 'roubo_furto', '
 const DESTINOS: DestinoBaixa[] = ['venda', 'doacao', 'descarte', 'reciclagem', 'nao_se_aplica'];
 
 const FormBaixaImobilizado: React.FC<{ item: Imobilizado; onFechar: () => void; onSalvo: (i: Imobilizado) => void }> = ({ item, onFechar, onSalvo }) => {
-  const [b, setB] = useState<BaixaImobilizado>({ data: isoLocal(new Date()).slice(0, 10), motivo: 'obsoleto', destino: 'descarte' });
+  // Motivo e destino começam vazios: quem dá a baixa escolhe
+  const [b, setB] = useState<Omit<BaixaImobilizado, 'motivo' | 'destino'> & { motivo: MotivoBaixa | ''; destino: DestinoBaixa | '' }>({
+    data: isoLocal(new Date()).slice(0, 10),
+    motivo: '',
+    destino: '',
+  });
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
   const salvar = async () => {
+    const { motivo, destino } = b;
     if (!b.data) return setErro('Informe a data da baixa.');
+    if (!motivo) return setErro('Escolha o motivo da baixa.');
+    if (!destino) return setErro('Escolha o destino do item.');
     if (item.dataCompra && b.data < item.dataCompra) return setErro('A baixa não pode ser antes da compra.');
     // 22/12 (achado 48): venda exige valor maior que zero (o banco recusa igual)
     if (b.destino === 'venda' && !(Number(b.valorVenda) > 0)) return setErro('Informe o valor de venda (maior que zero). Se não houve pagamento, use o destino "Doação".');
+    const ok = await confirmar({
+      titulo: `Dar baixa em ${item.tag}?`,
+      mensagem: `${ROTULO_MOTIVO_BAIXA[motivo]} · ${ROTULO_DESTINO_BAIXA[destino]}.\n\nO item sai dos vigentes e do valor do patrimônio.\n\nDá para desfazer na ficha: o item volta como guardado.`,
+      confirmar: 'Dar baixa',
+      cancelar: 'Voltar',
+      perigo: true,
+    });
+    if (!ok) return;
     setSalvando(true);
     try {
-      onSalvo(demo ? { ...item, situacao: 'baixado', baixa: { ...b, valorVenda: b.destino === 'venda' ? b.valorVenda : undefined } } : await baixarImobilizadoDb(item.id, b));
+      const baixa: BaixaImobilizado = { ...b, motivo, destino };
+      onSalvo(demo ? { ...item, situacao: 'baixado', baixa: { ...baixa, valorVenda: destino === 'venda' ? b.valorVenda : undefined } } : await baixarImobilizadoDb(item.id, baixa));
     } catch (e) {
       setErro(mensagemDeErro(e));
     } finally {
@@ -854,12 +886,14 @@ const FormBaixaImobilizado: React.FC<{ item: Imobilizado; onFechar: () => void; 
         <div>
           <label htmlFor="bx-motivo" className="rotulo"><IconeDado rotulo="Motivo" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Motivo *</label>
           <select id="bx-motivo" value={b.motivo} onChange={(e) => setB({ ...b, motivo: e.target.value as MotivoBaixa })} className="campo">
+            <option value="">Selecione...</option>
             {MOTIVOS.map((m) => <option key={m} value={m}>{ROTULO_MOTIVO_BAIXA[m]}</option>)}
           </select>
         </div>
         <div>
           <label htmlFor="bx-destino" className="rotulo"><IconeDado rotulo="Destino" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Destino *</label>
           <select id="bx-destino" value={b.destino} onChange={(e) => setB({ ...b, destino: e.target.value as DestinoBaixa })} className="campo">
+            <option value="">Selecione...</option>
             {DESTINOS.map((m) => <option key={m} value={m}>{ROTULO_DESTINO_BAIXA[m]}</option>)}
           </select>
         </div>
@@ -873,7 +907,7 @@ const FormBaixaImobilizado: React.FC<{ item: Imobilizado; onFechar: () => void; 
           <label htmlFor="bx-obs" className="rotulo"><IconeDado rotulo="Observação" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Observação</label>
           <textarea id="bx-obs" rows={2} value={b.observacao || ''} onChange={(e) => setB({ ...b, observacao: e.target.value })} className="campo" />
         </div>
-        {!semNf(item) && <p className="ajuda">Valor contábil na data da baixa: {brl(naBaixa)}.</p>}
+        {!semValor(item) && <p className="ajuda">Valor contábil na data da baixa: {brl(naBaixa)}.</p>}
       </div>
     </Janela>
   );
