@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from '../types/database.types.ts';
 import { criarFetchDaTela, soltarEmpresaDaTela } from './empresaDaTela.ts';
+import { comAvisoDeSessao } from '../utils/senhaProvisoria.ts';
 
 // Variáveis de ambiente configuráveis na Vercel ou localmente
 const rawUrl = (import.meta.env.VITE_SUPABASE_URL || '').trim().replace(/^["']|["']$/g, '');
@@ -48,7 +49,8 @@ export const supabase = isSupabaseConfigured
         detectSessionInUrl: true,
       },
       // A5-02: toda gravação confere (e leva) a empresa que esta aba mostra
-      global: { fetch: criarFetchDaTela(supabaseUrl) },
+      // Senha redefinida ou sessão encerrada: a recusa do banco é tratada num lugar só
+      global: { fetch: comAvisoDeSessao(criarFetchDaTela(supabaseUrl)) },
     })
   : null;
 

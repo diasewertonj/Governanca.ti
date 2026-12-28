@@ -3,6 +3,9 @@
 // A senha provisória vale 72 h e o aviso de troca fica em app_metadata (só o servidor altera);
 // quem garante a troca é o banco (migration 20270143000000).
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.119.0';
+import { apagarLoginDoCadastro } from './apagarLogin.ts';
+
+export { apagarLoginDoCadastro };
 
 export const JA_TEM_ACESSO = 'Este colaborador já tem acesso.';
 export const EMAIL_EM_USO =
@@ -13,6 +16,7 @@ const VALIDADE_PROVISORIA_MS = 72 * 60 * 60 * 1000;
 
 const avisoDeTroca = () => ({
   precisa_trocar_senha: true,
+  provisoria_vencida: false,
   senha_provisoria_ate: new Date(Date.now() + VALIDADE_PROVISORIA_MS).toISOString(),
 });
 
@@ -49,6 +53,7 @@ export async function criarLoginDaFicha(
   dados: { email: string; password: string; user_metadata: Record<string, unknown> }
 ): Promise<ResultadoNovoLogin> {
   const criar = () => admin.auth.admin.createUser({ ...dados, app_metadata: avisoDeTroca(), email_confirm: true });
+  let inicio = Date.now();
   let { data, error } = await criar();
 
   if (error && /already|registered|exists/i.test(error.message)) {
@@ -65,7 +70,11 @@ export async function criarLoginDaFicha(
     // Login solto (criado fora da T.I. ou sobra de cadastro antigo): não entra em lugar nenhum.
     // Sai e nasce de novo, para nenhuma senha, sessão ou identidade anterior continuar valendo.
     const { error: erroApagar } = await admin.auth.admin.deleteUser(login.uid);
-    if (erroApagar) return { ok: false, status: 409, codigo: 'email_em_uso', erro: EMAIL_EM_USO };
+    if (erroApagar) {
+      console.error('login solto não apagado', login.uid, erroApagar.message);
+      return { ok: false, status: 409, codigo: 'email_em_uso', erro: EMAIL_EM_USO };
+    }
+    inicio = Date.now();
     ({ data, error } = await criar());
   }
 
@@ -74,7 +83,7 @@ export async function criarLoginDaFicha(
   if (!uid) return falha('Não foi possível criar o acesso.');
   const { error: erroLigar } = await admin.rpc('ligar_login_colaborador', { p_colaborador: colaboradorId, p_uid: uid });
   if (erroLigar) {
-    await admin.auth.admin.deleteUser(uid); // não deixa login solto para trás
+    await apagarLoginDoCadastro(admin, uid, colaboradorId, inicio); // não deixa login solto para trás
     return { ok: false, status: 409, codigo: 'erro', erro: erroLigar.message };
   }
   return { ok: true, uid };

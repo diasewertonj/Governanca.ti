@@ -2,7 +2,35 @@
  * Senha provisória (criada pela T.I.): o aviso de troca e a validade ficam em app_metadata, que só o
  * servidor altera. Quem garante é o banco; aqui é só o que a tela mostra.
  */
-export const SENHA_PROVISORIA_VENCIDA = 'Sua senha provisória venceu. Peça à T.I. uma nova.';
+export const SENHA_PROVISORIA_VENCIDA =
+  'Sua senha provisória venceu. Peça outra à T.I. ou, em até uma hora, use "Esqueci minha senha".';
+
+/** O banco recusou a sessão no meio do uso (senha redefinida ou sessão encerrada) */
+export const SESSAO_BARRADA = 'Seu acesso foi redefinido ou a sessão foi encerrada. Entre de novo com a senha atual.';
+
+export const ehRecusaDeSessao = (corpo: { code?: unknown; message?: unknown } | null | undefined) =>
+  corpo?.code === '42501' && typeof corpo.message === 'string' && corpo.message.startsWith('Troque a senha provisória');
+
+const ouvintes = new Set<() => void>();
+export function ouvirSessaoBarrada(f: () => void) {
+  ouvintes.add(f);
+  return () => void ouvintes.delete(f);
+}
+
+/** Um só lugar por onde passam todas as respostas do banco: avisa quando a recusa é da sessão */
+export function comAvisoDeSessao(base: typeof fetch): typeof fetch {
+  return async (input, init) => {
+    const resposta = await base(input, init);
+    if (resposta.status === 401 || resposta.status === 403) {
+      const corpo = await resposta
+        .clone()
+        .json()
+        .catch(() => null);
+      if (ehRecusaDeSessao(corpo)) ouvintes.forEach((f) => f());
+    }
+    return resposta;
+  };
+}
 
 export type SituacaoSenha = 'ok' | 'trocar' | 'vencida';
 

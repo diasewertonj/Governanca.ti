@@ -37,7 +37,7 @@ export function lerMotivoLogin(apagar = true): string {
 
 /** Erro do Supabase Auth em português, sem texto técnico */
 export function erroDeLogin(erro: string): string {
-  if (/invalid login|invalid credentials|invalid/i.test(erro)) return 'E-mail ou senha incorretos.';
+  if (/invalid login|invalid credentials|invalid/i.test(erro)) return 'E-mail ou senha incorretos. Se era a senha provisória, ela vence em 72 h: peça outra à T.I. ou use "Esqueci minha senha".';
   if (/banned|user is banned|bloquead/i.test(erro)) return ACESSO_ENCERRADO;
   if (/email not confirmed/i.test(erro)) return 'Confirme seu e-mail pelo link que enviamos antes de entrar.';
   if (/rate limit|too many/i.test(erro)) return 'Muitas tentativas seguidas. Espere alguns minutos e tente de novo.';

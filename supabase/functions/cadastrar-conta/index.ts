@@ -24,7 +24,7 @@
 // CADASTRO_SAL (sal do resumo do IP).
 // =============================================================================
 import { createClient } from 'npm:@supabase/supabase-js@2.119.0';
-import { criarLoginDaFicha, definirSenhaProvisoria } from '../_shared/login.ts';
+import { apagarLoginDoCadastro, criarLoginDaFicha, definirSenhaProvisoria } from '../_shared/login.ts';
 
 const ORIGENS = (Deno.env.get('ORIGENS_PERMITIDAS') ||
   'https://governanca-ti-psi.vercel.app,http://localhost:3000,http://localhost:3010')
@@ -201,6 +201,7 @@ Deno.serve(async (req) => {
   const { conta_id: contaId, colaborador_id: colaboradorId } = criado as { conta_id: string; colaborador_id: string };
 
   // Convite: o link leva ao sistema, onde a pessoa define a senha
+  const inicio = Date.now();
   const { data: convite, error: erroConvite } = await admin.auth.admin.inviteUserByEmail(email, { redirectTo: URL_APP, data: { full_name: nome } });
   if (erroConvite) {
     await admin.rpc('cancelar_cadastro_site', { p_conta: contaId, p_motivo: `Convite não enviado: ${erroConvite.message}` });
@@ -209,9 +210,13 @@ Deno.serve(async (req) => {
   // O convite é a ação autorizada: liga o login convidado à ficha criada agora
   const { error: erroLigar } = await admin.rpc('ligar_login_colaborador', { p_colaborador: colaboradorId, p_uid: convite.user?.id });
   if (erroLigar) {
-    // Sem ligação não fica nada para trás: nem o login convidado nem a conta
-    if (convite.user?.id) await admin.auth.admin.deleteUser(convite.user.id);
-    await admin.rpc('cancelar_cadastro_site', { p_conta: contaId, p_motivo: `Login não ligado: ${erroLigar.message}` });
+    // Sem ligação não fica nada para trás: nem o login convidado agora nem a conta. Um login que já
+    // existia é preservado; se não deu para apagar o nosso, o cadastro fica (o e-mail não é liberado)
+    console.error('login do cadastro não ligado', erroLigar.message);
+    const desfeito = convite.user?.id ? await apagarLoginDoCadastro(admin, convite.user.id, colaboradorId, inicio) : 'preservado';
+    if (desfeito !== 'falhou') {
+      await admin.rpc('cancelar_cadastro_site', { p_conta: contaId, p_motivo: `Login não ligado: ${erroLigar.message}` });
+    }
     return responder(500, { erro: 'Não foi possível concluir o cadastro agora. Tente de novo em instantes.' });
   }
   const { error: erroAdmin } = await admin.rpc('registrar_admin_conta', { p_colaborador: colaboradorId });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { situacaoSenha } from './senhaProvisoria.ts';
+import { comAvisoDeSessao, ouvirSessaoBarrada, situacaoSenha } from './senhaProvisoria.ts';
 
 const agora = Date.parse('2026-12-24T12:00:00Z');
 
@@ -17,5 +17,21 @@ describe('senha provisória', () => {
   it('login antigo (só user_metadata) continua pedindo a troca; trocada, libera', () => {
     expect(situacaoSenha({ user_metadata: { precisa_trocar_senha: true } }, agora)).toBe('trocar');
     expect(situacaoSenha({ app_metadata: { precisa_trocar_senha: false }, user_metadata: { precisa_trocar_senha: true } }, agora)).toBe('ok');
+  });
+});
+
+describe('sessão recusada pelo banco no meio do uso', () => {
+  const chamar = async (status: number, corpo: unknown) => {
+    let avisos = 0;
+    const parar = ouvirSessaoBarrada(() => (avisos += 1));
+    const r = await comAvisoDeSessao(async () => new Response(JSON.stringify(corpo), { status }))('http://x/rest/v1/ativos');
+    parar();
+    expect(await r.json()).toEqual(corpo); // quem chamou ainda lê a resposta
+    return avisos;
+  };
+
+  it('avisa só na recusa da senha provisória, não em qualquer 42501', async () => {
+    expect(await chamar(403, { code: '42501', message: 'Troque a senha provisória ou entre de novo para continuar.' })).toBe(1);
+    expect(await chamar(403, { code: '42501', message: 'permission denied for table x' })).toBe(0);
   });
 });
