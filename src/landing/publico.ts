@@ -7,8 +7,8 @@ export const URL_BANCO = import.meta.env.VITE_SUPABASE_URL as string | undefined
 export const CHAVE_PUBLICA = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
 
 /** Versão dos Termos de uso, da Política de privacidade e do Acordo de tratamento (sobem juntas) */
-export const VERSAO_TERMOS = '1.0';
-export const VIGENTE_DESDE = '2026-12-03';
+export const VERSAO_TERMOS = '1.1';
+export const VIGENTE_DESDE = '2026-12-28';
 
 export interface PlanoSite {
   id: string;

@@ -81,6 +81,7 @@ import {
   mudarPlano,
   prorrogarTeste,
   resumoPlataforma,
+  alertaCadastro,
   salvarConta,
   salvarPlano,
   ROTULO_FORMA,
@@ -1770,6 +1771,12 @@ export const PlataformaView: React.FC = () => {
     return (contas || []).filter((c) => (filtro === 'todas' || c.situacao === filtro) && (!t || [c.nome, c.responsavel, c.email, c.id].some((x) => x?.toLowerCase().includes(t))));
   }, [contas, filtro, busca]);
 
+  // Teto de cadastros pelo site: sem o aviso (ou sem o SQL), o painel segue normal
+  const [tetoEm, setTetoEm] = useState<string | null>(null);
+  useEffect(() => {
+    alertaCadastro().then(setTetoEm, () => setTetoEm(null));
+  }, []);
+
   const clientes = (contas || []).filter((c) => c.origem !== 'interno').length;
   return (
     <div className="space-y-4">
@@ -1805,6 +1812,12 @@ export const PlataformaView: React.FC = () => {
         ]}
       />
       {erro && <p className="erro">{erro}</p>}
+      {tetoEm && (
+        <div role="alert" className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900">
+          <AlertTriangle className="ico-sm shrink-0" />
+          <span>Teste grátis: o limite de cadastros por hora foi atingido em {formatDateTime(tetoEm)} e novos pedidos foram recusados.</span>
+        </div>
+      )}
       {operadas.map((e) => (
         <div key={e.empresa_id} role="alert" className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900">
           <AlertTriangle className="ico-sm shrink-0" />

@@ -15,7 +15,8 @@ async function liberarCadastro(page: Page) {
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'POST, OPTIONS' };
   await page.route('**/functions/v1/cadastrar-conta', async (rota) => {
     if (rota.request().method() === 'OPTIONS') return rota.fulfill({ status: 204, headers: cors });
-    const resp = await rota.fetch();
+    // localmente não há a borda que envia cf-connecting-ip
+    const resp = await rota.fetch({ headers: { ...rota.request().headers(), 'cf-connecting-ip': '203.0.113.14' } });
     return rota.fulfill({ response: resp, headers: { ...resp.headers(), ...cors } });
   });
 }
@@ -44,7 +45,7 @@ test('landing: planos do banco, sob consulta sem preço e perguntas frequentes',
     await page.goto('/');
     await page.locator('footer').getByRole('link', { name: link, exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name: titulo })).toBeVisible();
-    await expect(page.getByText(/Versão 1\.0 · vigente desde 03\/12\/2026/)).toBeVisible();
+    await expect(page.getByText(/Versão 1\.1 · vigente desde 28\/12\/2026/)).toBeVisible();
   }
 });
 
@@ -79,5 +80,5 @@ test('cadastro do teste grátis exige o aceite e grava versão, data e hora', as
     `select a.versao || '|' || a.contexto || '|' || case when a.aceito_em > now() - interval '5 minutes' then 't' else 'f' end || '|' || c.termos_versao
        from public.aceites_termos a join public.contas c on c.id = a.conta_id where a.email = '${email}'`
   );
-  expect(gravado).toBe('1.0|cadastro_site|t|1.0');
+  expect(gravado).toBe('1.1|cadastro_site|t|1.1');
 });

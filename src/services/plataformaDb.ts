@@ -221,6 +221,9 @@ export interface ResumoPlataforma {
   }[];
 }
 
+/** Última vez, nas 24 h, em que o teto de cadastros pelo site recusou alguém */
+export const alertaCadastro = () => chamar<string | null>('plataforma_alerta_cadastro');
+
 export const resumoPlataforma = async (): Promise<ResumoPlataforma> => {
   const r = await chamar<ResumoPlataforma>('plataforma_resumo');
   const n = (x: unknown) => Number(x) || 0;
