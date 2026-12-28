@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useApp } from '../../context/AppContext.tsx';
 import { IconeDado } from '../ui/iconesDado.ts';
 import { CATALOGO_LICENCAS } from '../../data/catalogoLicencas.ts';
@@ -19,7 +19,10 @@ import {
   formaCobrancaDe,
   nomesParecidos,
 } from '../../utils/financeiro.ts';
-import { confirmar } from '../ui/dialogo.tsx';
+import { avisar, confirmar } from '../ui/dialogo.tsx';
+import { confirmarDescarte } from '../comum/BarraAlteracoes.tsx';
+import { useRegistrarPendencias } from '../../hooks/usePendencias.ts';
+import { PAGA_PELO_CONTRATO } from '../../utils/licencaValores.ts';
 import { enviarAnexoLicencaDb, mensagemDeErro, validarArquivo } from '../../services/supabaseDb.ts';
 import { CampoMoeda, CampoSugestoes } from '../ui/Campos.tsx';
 import { FABRICANTES } from '../../utils/especificacoes.ts';
@@ -177,7 +180,26 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
   }
   // "Criar contrato agora": depois de gravar a licença, abre o contrato já preenchido
   const [contratoRascunho, setContratoRascunho] = useState<Partial<Contrato> | null>(null);
-  const [licencaCriadaId, setLicencaCriadaId] = useState<string | null>(null);
+  const [licencaGravada, setLicencaGravada] = useState<{ licenca: SoftwareLicense; provisoria: boolean } | null>(null);
+  const itensDoContrato = useRef<Contrato['itens'] | null>(null);
+  // Depois de um await, a função de editar precisa enxergar a licença recém-gravada
+  const editarRef = useRef(editarLicenca);
+  editarRef.current = editarLicenca;
+
+  // Fechar com algo digitado pergunta antes de descartar
+  const valores = JSON.stringify([nome, fabricante, compradoDireto, chaveContrato, categoria, fornecedorId, escolha, contratoId, assentosTotais,
+    valorMensal, tipoCobranca, renovacaoManual, diaManual, porAssento, valorAssento, moeda, valorMoeda, formaPagamento, cartaoFinal, titular,
+    renovacaoAutomatica, avisoManual, centroCusto, responsavelId, tipoLicenciamento, urlPainel, observacoes]);
+  const [valoresIniciais] = useState(valores);
+  const itensPendentes =
+    !contratoRascunho && (valores !== valoresIniciais || arquivoAnexo)
+      ? [softwareToEdit ? `Edição de ${softwareToEdit.nome} não salva` : 'Software novo não cadastrado']
+      : [];
+  useRegistrarPendencias(softwareToEdit ? `software:${softwareToEdit.id}` : 'novo-software', itensPendentes);
+  const seDescartar = (depois: () => void) => {
+    if (!salvando) void confirmarDescarte(itensPendentes).then((ok) => ok && depois());
+  };
+  const fechar = () => seDescartar(onClose);
 
   const parecidos = nomesParecidos(nome, licenses, softwareToEdit?.id);
   const contratosDoFornecedor = contratos.filter(
@@ -261,6 +283,10 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
     setAbasComErro([]);
 
     const fornecedorFinal = escolha === 'contrato' && contratoEscolhido ? contratoEscolhido.fornecedorId : fornecedorId;
+    // "Criar contrato agora": até o contrato ser salvo, o valor fica na própria licença (senão se perde
+    // ao fechar a janela do contrato). Quem já era pago por contrato continua assim.
+    const provisoria = escolha === 'novo_contrato' && !(softwareToEdit && formaCobrancaDe(softwareToEdit, contratos) === 'contrato');
+    const comCusto = propria || provisoria;
     const dados = {
       nome: nome.trim(),
       fornecedor: fornecedores.find((f) => f.id === fornecedorFinal)?.nome || '',
@@ -269,13 +295,13 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
       compradoDireto,
       chaveContrato: chaveContrato.trim(),
       assentosTotais: Number(assentosTotais),
-      formaCobranca: (escolha === 'novo_contrato' ? 'contrato' : escolha) as FormaCobranca,
+      formaCobranca: (provisoria ? 'propria' : escolha === 'novo_contrato' ? 'contrato' : escolha) as FormaCobranca,
       // Fora da cobrança própria, custo e renovação vêm do contrato (ou não existem): guarda zerado
-      valorMensal: propria ? Number(valorTotal) || 0 : 0,
-      tipoCobranca: propria ? tipoCobranca : ('mensal' as const),
+      valorMensal: comCusto ? Number(valorTotal) || 0 : 0,
+      tipoCobranca: comCusto ? tipoCobranca : ('mensal' as const),
       diaVencimento: Math.min(31, Math.max(1, Number(diaVencimento) || 10)),
-      dataRenovacao: propria ? dataRenovacao : semCusto ? dataRenovacao : '',
-      pagamento: propria
+      dataRenovacao: provisoria ? dataRenovacao || renovacaoSugerida(tipoCobranca) : propria || semCusto ? dataRenovacao : '',
+      pagamento: comCusto
         ? {
             moeda,
             valorMoeda: moeda !== 'BRL' ? valorMoeda : undefined,
@@ -331,21 +357,18 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
     if (arquivoAnexo) {
       try {
         const caminho = await enviarAnexoLicencaDb(licencaId, arquivoAnexo);
-        await editarLicenca(licencaId, { anexoCaminho: caminho, anexoNome: arquivoAnexo.name });
+        await editarRef.current(licencaId, { anexoCaminho: caminho, anexoNome: arquivoAnexo.name });
       } catch (err) {
         setSalvando(false);
         return setErrorMsg(`Software salvo, mas o anexo não subiu: ${mensagemDeErro(err)}`);
       }
     }
     setSalvando(false);
-    if (onSalvo && !isEditing) {
-      onSalvo({ ...dados, id: licencaId, assentosAlocados: 0, colaboradoresIds: [] });
-      onClose();
-      return;
-    }
+    const gravada: SoftwareLicense = { ...dados, id: licencaId, assentosAlocados: emUso, colaboradoresIds: softwareToEdit?.colaboradoresIds || [] };
 
     if (escolha === 'novo_contrato') {
-      setLicencaCriadaId(licencaId);
+      // Vale também nos processos (onSalvo): o contrato abre antes de devolver a licença
+      setLicencaGravada({ licenca: gravada, provisoria });
       setContratoRascunho({
         fornecedorId: fornecedorFinal,
         tipo: 'licenciamento',
@@ -360,8 +383,32 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
       });
       return;
     }
+    concluir(gravada);
+  };
+
+  function concluir(licenca: SoftwareLicense) {
+    if (onSalvo && !isEditing) {
+      onSalvo(licenca);
+      onClose();
+      return;
+    }
     onClose();
-    setSelectedSoftwareIdFor360(licencaId);
+    setSelectedSoftwareIdFor360(licenca.id);
+  }
+
+  // Só o contrato salvo, com esta licença nos itens, tira o custo dela
+  const depoisDoContrato = async () => {
+    if (!licencaGravada) return onClose();
+    let { licenca } = licencaGravada;
+    const salvo = !!itensDoContrato.current?.some((i) => i.licencaId === licenca.id);
+    if (licencaGravada.provisoria && salvo) {
+      const falha = await editarRef.current(licenca.id, PAGA_PELO_CONTRATO);
+      if (falha) await avisar({ titulo: 'O contrato foi salvo, mas o software continua com cobrança própria', mensagem: `${falha}\n\nEdite o software e escolha "Por um contrato existente".` });
+      else licenca = { ...licenca, ...PAGA_PELO_CONTRATO };
+    } else if (licencaGravada.provisoria) {
+      await avisar({ titulo: 'Contrato não salvo para este software', mensagem: 'O software ficou com cobrança própria e o valor informado. Para passar ao contrato, edite o software.' });
+    }
+    concluir(licenca);
   };
 
   if (contratoRascunho) {
@@ -369,10 +416,10 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
       <ContratoFormModal
         contrato={null}
         inicial={contratoRascunho}
-        onClose={() => {
-          onClose();
-          if (licencaCriadaId) setSelectedSoftwareIdFor360(licencaCriadaId);
+        onSalvo={(itens) => {
+          itensDoContrato.current = itens;
         }}
+        onClose={() => void depoisDoContrato()}
       />
     );
   }
@@ -385,7 +432,7 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
         icone={<Key className="ico" />}
         titulo={isEditing ? `Editar ${softwareToEdit?.nome}` : 'Novo software / assinatura'}
         subtitulo="Identificação, acesso, cobrança e assentos"
-        onFechar={onClose}
+        onFechar={fechar}
         faixa={
           <Abas
             rotulo="Etapas do cadastro"
@@ -407,7 +454,7 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
             salvando={salvando}
             formId="form-software"
             rotuloFinal={escolha === 'novo_contrato' ? 'Cadastrar e criar contrato' : isEditing ? 'Salvar alterações' : 'Cadastrar'}
-            onCancelar={onClose}
+            onCancelar={fechar}
           />
         }
       >
@@ -456,11 +503,13 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
                           {l.status === 'inativa' && <span>(inativo — reative em vez de criar outro)</span>}
                           <button
                             type="button"
-                            onClick={() => {
-                              setSoftwareToEdit(null);
-                              onClose();
-                              setSelectedSoftwareIdFor360(l.id);
-                            }}
+                            onClick={() =>
+                              seDescartar(() => {
+                                setSoftwareToEdit(null);
+                                onClose();
+                                setSelectedSoftwareIdFor360(l.id);
+                              })
+                            }
                             className="link"
                           >
                             Abrir
@@ -600,7 +649,7 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
                     {escolha === 'sem_custo' && 'Gratuito: sem valor nem faturas.'}
                     {escolha === 'propria' && 'Cobrança própria: valor, renovação e faturas ficam no próprio software.'}
                     {escolha === 'contrato' && 'Faturado no contrato: o valor mora no contrato (não soma duas vezes); aqui ficam só os assentos.'}
-                    {escolha === 'novo_contrato' && 'Ao salvar, abre o contrato já preenchido com este software.'}
+                    {escolha === 'novo_contrato' && 'Ao salvar, abre o contrato já preenchido. Até o contrato ser salvo, o valor fica no próprio software.'}
                   </p>
                 </div>
                 {escolha === 'contrato' && (

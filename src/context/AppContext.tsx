@@ -163,6 +163,7 @@ import {
 import { notaDaManutencao } from '../utils/vinculos.ts';
 import type { AguardandoMotivo, AtribuicaoLicenca, DadosResolucao, EventoChamado, EventoLicenca, MotivoCancelamento } from '../types/index.ts';
 import { erroAjusteAssentos, quantidadeContratadaDaLicenca } from '../utils/licencas.ts';
+import { pagamentoComTotal } from '../utils/licencaValores.ts';
 import { formaCobrancaDe } from '../utils/financeiro.ts';
 import {
   aguardandoSolicitante,
@@ -1971,6 +1972,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
       ...antes,
       assentosTotais: total,
       valorMensal: forma === 'propria' && valorMensal != null ? valorMensal : antes.valorMensal,
+      pagamento: forma === 'propria' && valorMensal != null ? pagamentoComTotal(antes.pagamento, valorMensal, total) : antes.pagamento,
     };
     const erro = await confirmarNoBanco(() => ajustarAssentosLicencaDb(id, total, valorMensal, motivo), 'Ajustar assentos');
     if (erro) return erro;

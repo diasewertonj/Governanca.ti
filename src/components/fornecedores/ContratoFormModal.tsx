@@ -34,6 +34,8 @@ interface ContratoFormModalProps {
   contrato?: Contrato | null;
   /** Seção 6: contrato novo já preenchido (ex.: criado a partir do software) */
   inicial?: Partial<Contrato>;
+  /** Contrato novo gravado: os itens que entraram nele */
+  onSalvo?: (itens: ItemContrato[]) => void;
   onClose: () => void;
 }
 
@@ -54,7 +56,7 @@ const GRADE = 'grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4';
  * Fase 8 · Cadastro e edição do contrato (só a T.I.), em etapas. A ficha (resumo,
  * itens, linhas, faturas, anexos, histórico) fica em ContratoFicha. Excluir só para ti_admin.
  */
-export const ContratoFormModal: React.FC<ContratoFormModalProps> = ({ contrato: contratoProp, inicial, onClose }) => {
+export const ContratoFormModal: React.FC<ContratoFormModalProps> = ({ contrato: contratoProp, inicial, onSalvo, onClose }) => {
   const contrato = contratoProp || undefined;
   const base: Partial<Contrato> = contrato ?? inicial ?? {};
   const { fornecedores, faturas, contratos, licenses, employees, departments, currentRole, cadastrarContrato, editarContrato, excluirContrato, anexarArquivoContrato } =
@@ -275,6 +277,7 @@ export const ContratoFormModal: React.FC<ContratoFormModalProps> = ({ contrato: 
         return setErro(`Não foi possível cadastrar: ${falha || 'erro desconhecido'}`);
       }
       id = item.id;
+      onSalvo?.(dados.itens);
     }
     setSalvando(false);
     if (arquivo && id) void anexarArquivoContrato(id, arquivo);

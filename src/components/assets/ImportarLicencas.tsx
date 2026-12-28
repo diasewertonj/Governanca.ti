@@ -9,6 +9,8 @@ import { Upload } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import type { SoftwareLicense } from '../../types/index.ts';
 import { chaveNome, lerGoogle, lerMicrosoft, type LicencaImportada } from '../../utils/importarLicencas.ts';
+import { importacaoDeExistente, pagamentoComTotal } from '../../utils/licencaValores.ts';
+import { formaCobrancaDe } from '../../utils/financeiro.ts';
 import { Janela } from '../ui/Janela.tsx';
 import { CampoMoeda } from '../ui/Campos.tsx';
 
@@ -19,7 +21,7 @@ interface Linha extends LicencaImportada {
 }
 
 export const ImportarLicencas: React.FC<{ onFechar: () => void }> = ({ onFechar }) => {
-  const { licenses, fornecedores, cadastrarLicenca, editarLicenca, cadastrarFornecedor } = useApp();
+  const { licenses, contratos, fornecedores, cadastrarLicenca, editarLicenca, ajustarAssentosLicenca, cadastrarFornecedor } = useApp();
   const [fonte, setFonte] = useState<'microsoft' | 'google'>('microsoft');
   const [texto, setTexto] = useState('');
   const [linhas, setLinhas] = useState<Linha[] | null>(null);
@@ -84,12 +86,22 @@ export const ImportarLicencas: React.FC<{ onFechar: () => void }> = ({ onFechar 
       const obs = `Importado do ${l.fabricante === 'Microsoft' ? 'Microsoft 365' : 'Google Admin'} em ${new Date().toLocaleDateString('pt-BR')}: ${l.detalhe}.`;
       if (l.existente) {
         const e = l.existente;
+        const propria = formaCobrancaDe(e, contratos) === 'propria';
+        let novo = importacaoDeExistente(e, propria, l);
+        // O total de assentos só muda pelo ajuste (só o administrador, com histórico)
+        if (novo.assentos !== e.assentosTotais) {
+          const recusa = await ajustarAssentosLicenca(e.id, novo.assentos, propria ? (novo.valor ?? e.valorMensal) : undefined, `Importação do ${l.fabricante === 'Microsoft' ? 'Microsoft 365' : 'Google Admin'}`);
+          if (recusa) {
+            falhas.push(`${l.nome} (assentos não alterados): ${recusa}`);
+            novo = { assentos: e.assentosTotais, valor: propria ? l.valor : undefined };
+          }
+        }
         const falha = await editarLicenca(e.id, {
-          assentosTotais: Math.max(l.assentos, e.assentosAlocados),
+          assentosTotais: novo.assentos,
           tipoCobranca: l.cobranca,
           fabricante: e.fabricante || l.fabricante,
           ...(l.renovacao ? { dataRenovacao: l.renovacao } : {}),
-          ...(l.valor !== undefined ? { valorMensal: l.valor } : {}),
+          ...(novo.valor !== undefined ? { valorMensal: novo.valor, pagamento: pagamentoComTotal(e.pagamento, novo.valor, novo.assentos) } : {}),
           ...(!e.fornecedorId && forn.id ? { fornecedorId: forn.id, fornecedor: forn.nome } : {}),
           observacoes: [e.observacoes, obs].filter(Boolean).join('\n'),
         });
@@ -206,7 +218,7 @@ export const ImportarLicencas: React.FC<{ onFechar: () => void }> = ({ onFechar 
                     <th className="num">Assentos</th>
                     <th>Cobrança</th>
                     <th>Renovação *</th>
-                    <th>Valor mensal (total)</th>
+                    <th>Valor do plano</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -246,8 +258,17 @@ export const ImportarLicencas: React.FC<{ onFechar: () => void }> = ({ onFechar 
                           />
                         )}
                       </td>
-                      <td data-label="Valor mensal">
-                        {l.gratuito ? '—' : <CampoMoeda id={`imp-valor-${i}`} valor={l.valor} onMudar={(v) => mudar(i, { valor: v })} className="campo campo-sm" />}
+                      <td data-label="Valor do plano">
+                        {l.gratuito ? (
+                          '—'
+                        ) : l.existente && formaCobrancaDe(l.existente, contratos) !== 'propria' ? (
+                          <span className="texto-aux">{formaCobrancaDe(l.existente, contratos) === 'contrato' ? 'No contrato' : 'Sem custo'}</span>
+                        ) : (
+                          <>
+                            <CampoMoeda id={`imp-valor-${i}`} valor={l.valor} onMudar={(v) => mudar(i, { valor: v })} className="campo campo-sm" />
+                            <span className="block texto-aux">{l.cobranca === 'anual' ? 'por ano' : 'por mês'}</span>
+                          </>
+                        )}
                       </td>
                     </tr>
                   ))}

@@ -6,6 +6,7 @@ import { CampoMoeda } from '../ui/Campos.tsx';
 import { CampoData } from '../ui/CampoData.tsx';
 import { FaturasSecao } from '../financeiro/FaturasSecao.tsx';
 import { chamadosDoSoftware } from '../../utils/vinculos.ts';
+import { pagamentoComTotal, valorDoAssentoNoTotal } from '../../utils/licencaValores.ts';
 import { ChamadosVinculados } from '../servicedesk/ChamadosVinculados.tsx';
 import { contratoQuePagaLicenca, nomeContrato } from '../../utils/contratos.ts';
 import { ROTULO_FORMA_COBRANCA, ROTULO_FORMA_PAGAMENTO, custoMensalPorAssento, dataLimiteCancelamento, fonteCustoLicenca } from '../../utils/financeiro.ts';
@@ -239,7 +240,10 @@ export const Software360Modal: React.FC<Software360ModalProps> = ({ softwareId, 
     setRenovando(true);
     const falha = await editarLicenca(license.id, {
       dataRenovacao: renovacao.data,
-      ...(renovacao.valor !== undefined ? { valorMensal: renovacao.valor } : {}),
+      // Preço por assento acompanha o novo total (senão o ajuste de assentos volta ao preço velho)
+      ...(renovacao.valor !== undefined
+        ? { valorMensal: renovacao.valor, pagamento: pagamentoComTotal(license.pagamento, renovacao.valor, license.assentosTotais) }
+        : {}),
       ...(renovacao.obs.trim()
         ? { observacoes: [license.observacoes, `Renovação em ${formatDate(isoLocal(new Date()))}: ${renovacao.obs.trim()}`].filter(Boolean).join('\n') }
         : {}),
@@ -1099,9 +1103,14 @@ export const Software360Modal: React.FC<Software360ModalProps> = ({ softwareId, 
             </div>
             <div>
               <label htmlFor="ren-lic-valor" className="rotulo">
-                Valor mensal
+                Valor do plano ({license.tipoCobranca === 'anual' ? 'por ano' : 'por mês'})
               </label>
               <CampoMoeda id="ren-lic-valor" valor={renovacao.valor} onMudar={(valor) => setRenovacao({ ...renovacao, valor })} className="campo w-full" />
+              {license.pagamento?.precoPorAssento && renovacao.valor !== undefined && license.assentosTotais > 0 && (
+                <p className="ajuda">
+                  = {(valorDoAssentoNoTotal(renovacao.valor, license.assentosTotais) ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} por assento × {license.assentosTotais}
+                </p>
+              )}
             </div>
             <div>
               <label htmlFor="ren-lic-obs" className="rotulo">
