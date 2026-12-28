@@ -46,7 +46,7 @@ begin
        or (new.tipo_cobranca::text = 'anual' and new.data_renovacao is distinct from old.data_renovacao) then
       new.valor_anterior := null;
       new.valor_novo_desde := null;
-    else
+    elsif old.valor_anterior is not null then
       new.valor_anterior := greatest(round((old.valor_anterior + (new.valor_mensal - old.valor_mensal))::numeric, 2), 0);
     end if;
   end if;

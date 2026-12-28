@@ -189,10 +189,15 @@ select harness.rodar('valor_assento', 'V9 valor mudado fora do recebimento: o an
     values ('lic-va-1', 'Segue valendo', 'MS', 10, 1500, 'propria', 'mensal', false, current_date + 400, 1, 1000, v_prox),
            ('lic-va-2', 'Total caiu',   'MS', 10, 1500, 'propria', 'mensal', false, current_date + 400, 1, 1000, v_prox),
            ('lic-va-3', 'Meses passaram', 'MS', 10, 1500, 'propria', 'mensal', false, current_date + 400, 1, 1000, '2020-01-01'),
-           ('lic-va-4', 'Anual renovada', 'MS', 10, 1500, 'propria', 'anual', false, current_date + 30, 1, 1000, v_prox);
+           ('lic-va-4', 'Anual renovada', 'MS', 10, 1500, 'propria', 'anual', false, current_date + 30, 1, 1000, v_prox),
+           ('lic-va-5', 'Sem anterior', 'MS', 10, 1500, 'propria', 'mensal', false, current_date + 400, 1, null, v_prox);
     perform pg_temp.como_admin();
     set local role authenticated;
-    update public.licencas_software set valor_mensal = 1600 where id in ('lic-va-1', 'lic-va-3');
+    perform public.gerar_faturas_previstas((date_trunc('month', now() at time zone 'America/Sao_Paulo') + interval '1 month')::date);
+    update public.licencas_software set valor_mensal = 1600 where id in ('lic-va-1', 'lic-va-3', 'lic-va-5');
+    -- Sem valor anterior: continua sem, e a fatura do mês coberto não é zerada
+    perform harness.espera($s$select 1 from public.licencas_software where id = 'lic-va-5' and valor_anterior is null$s$, 1);
+    perform harness.espera($s$select 1 from public.faturas where licenca_id = 'lic-va-5' and competencia = (date_trunc('month', now() at time zone 'America/Sao_Paulo') + interval '1 month')::date and valor = 1600$s$, 1);
     update public.licencas_software set valor_mensal = 900 where id = 'lic-va-2';
     update public.licencas_software set valor_mensal = 1600, data_renovacao = current_date + 395 where id = 'lic-va-4';
     perform harness.espera($s$select 1 from public.licencas_software where id = 'lic-va-1' and valor_anterior = 1100 and valor_novo_desde is not null$s$, 1);
