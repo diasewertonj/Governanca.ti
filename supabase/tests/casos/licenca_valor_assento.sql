@@ -37,8 +37,8 @@ create function pg_temp.como_admin() returns void language sql as $f$
          set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","email":"admin@x.test","role":"authenticated"}', true);
 $f$;
 
--- Licença por assento ou fechada + pedido de +3 assentos já comprado, com vencimento em p_dias
-create function pg_temp.compra(p_id text, p_por_assento boolean, p_moeda text, p_dias integer) returns void language plpgsql as $f$
+-- Licença por assento ou fechada + pedido de +p_qtd assentos já comprado, com vencimento em p_dias
+create function pg_temp.compra(p_id text, p_por_assento boolean, p_moeda text, p_dias integer, p_qtd integer default 3) returns void language plpgsql as $f$
 begin
   perform set_config('app.empresa', 'emp-0001', true);
   insert into public.fornecedores (id, nome) values ('va-forn-' || p_id, 'Revenda ' || p_id);
@@ -47,7 +47,7 @@ begin
             p_moeda, case when p_moeda <> 'BRL' then 200 end, current_date + 400, 1);
   insert into public.pedidos_compra (id, titulo, categoria, area, solicitante_id) values ('pc-' || p_id, 'Mais 3 assentos', 'software', 'TI', 'emp-sup');
   insert into public.pedido_itens (id, pedido_id, tipo, descricao, quantidade, valor_unitario, ordem, licenca_id)
-    values ('pi-' || p_id, 'pc-' || p_id, 'licenca', 'Mais 3 assentos', 3, 100, 1, 'lic-' || p_id);
+    values ('pi-' || p_id, 'pc-' || p_id, 'licenca', 'Mais assentos', p_qtd, 100, 1, 'lic-' || p_id);
   perform set_config('app.operacao_pedido', 'sim', true);
   update public.pedidos_compra set status = 'comprado', fornecedor_id = 'va-forn-' || p_id, data_compra = current_date, vencimento = current_date + p_dias, numero_nf = 'NF-' || p_id where id = 'pc-' || p_id;
   if p_moeda <> 'BRL' then
@@ -119,14 +119,75 @@ select harness.rodar('valor_assento', 'V6 dólar valor fechado: o valor na moeda
     perform harness.espera($s$select 1 from public.licencas_software where id = 'lic-va-uf' and assentos_totais = 15 and valor_mensal = 1300 and valor_moeda = 200$s$, 1);
   end $d$$q$);
 
-select harness.rodar('valor_assento', 'V7 valor mudado fora do recebimento: o anterior só sai quando já não vale', 'ok', '', null,
+-- Fatura do mês coberto: valor, valor na moeda e o valor anterior da licença
+create function pg_temp.coberta(p_lic text, p_anterior numeric, p_valor numeric, p_moeda numeric) returns void language plpgsql as $f$
+declare
+  v_comp date := (date_trunc('month', now() at time zone 'America/Sao_Paulo') + interval '1 month')::date;
+  a numeric; v numeric; m numeric;
+begin
+  select valor_anterior into a from public.licencas_software where id = p_lic;
+  select valor, valor_moeda into v, m from public.faturas where licenca_id = p_lic and competencia = v_comp;
+  if a is distinct from p_anterior or v is distinct from p_valor or m is distinct from p_moeda then
+    raise exception '%: anterior %, fatura % / % (esperado %, % / %)', p_lic, a, v, m, p_anterior, p_valor, p_moeda;
+  end if;
+end $f$;
+
+select harness.rodar('valor_assento', 'V7 ajuste depois da compra: a fatura coberta anda pela diferença, para mais e para menos (reais)', 'ok', '', null,
+  $q$do $d$
+  begin
+    perform pg_temp.compra('va-7', true, 'BRL', 40, 5);
+    perform pg_temp.como_admin();
+    set local role authenticated;
+    perform public.receber_pedido('pc-va-7');
+    perform public.gerar_faturas_previstas((date_trunc('month', now() at time zone 'America/Sao_Paulo') + interval '1 month')::date);
+    perform pg_temp.coberta('lic-va-7', 1000, 1000, null);
+    perform public.ajustar_assentos_licenca('lic-va-7', 16, 1600, 'Mais um assento');
+    perform pg_temp.coberta('lic-va-7', 1100, 1100, null);
+    perform public.ajustar_assentos_licenca('lic-va-7', 8, 800, 'Menos assentos');
+    perform pg_temp.coberta('lic-va-7', 300, 300, null);
+  end $d$$q$);
+
+select harness.rodar('valor_assento', 'V7b o mesmo em dólar por assento', 'ok', '', null,
+  $q$do $d$
+  begin
+    perform pg_temp.compra('va-7u', true, 'USD', 40, 5);
+    perform pg_temp.como_admin();
+    set local role authenticated;
+    perform public.receber_pedido('pc-va-7u');
+    perform public.gerar_faturas_previstas((date_trunc('month', now() at time zone 'America/Sao_Paulo') + interval '1 month')::date);
+    perform pg_temp.coberta('lic-va-7u', 1000, 1200, 200);
+    perform public.ajustar_assentos_licenca('lic-va-7u', 16, 1600, 'Mais um assento');
+    perform pg_temp.coberta('lic-va-7u', 1100, 1320, 220);
+    perform public.ajustar_assentos_licenca('lic-va-7u', 8, 800, 'Menos assentos');
+    perform pg_temp.coberta('lic-va-7u', 300, 360, 60);
+  end $d$$q$);
+
+select harness.rodar('valor_assento', 'V8 entrega em 2 vezes da mesma compra: o valor anterior não muda (reais e dólar)', 'ok', '', null,
+  $q$do $d$
+  declare x record;
+  begin
+    perform pg_temp.compra('va-8', true, 'BRL', 40, 5);
+    perform pg_temp.compra('va-8u', true, 'USD', 40, 5);
+    perform pg_temp.como_admin();
+    set local role authenticated;
+    for x in select * from (values ('va-8', 1000::numeric, null::numeric), ('va-8u', 1200, 200)) as c(id, valor, moeda) loop
+      perform public.receber_pedido('pc-' || x.id, jsonb_build_object('itens_recebimento', jsonb_build_array(jsonb_build_object('item_id', 'pi-' || x.id, 'quantidade', 2))));
+      perform public.gerar_faturas_previstas((date_trunc('month', now() at time zone 'America/Sao_Paulo') + interval '1 month')::date);
+      perform pg_temp.coberta('lic-' || x.id, 1000, x.valor, x.moeda);
+      perform public.receber_pedido('pc-' || x.id, jsonb_build_object('itens_recebimento', jsonb_build_array(jsonb_build_object('item_id', 'pi-' || x.id, 'quantidade', 3))));
+      perform harness.espera(format('select 1 from public.licencas_software where id = %L and assentos_totais = 15 and valor_mensal = 1500', 'lic-' || x.id), 1);
+      perform pg_temp.coberta('lic-' || x.id, 1000, x.valor, x.moeda);
+    end loop;
+  end $d$$q$);
+
+select harness.rodar('valor_assento', 'V9 valor mudado fora do recebimento: o anterior anda junto e só sai quando já não vale', 'ok', '', null,
   $q$do $d$
   declare v_prox date := (date_trunc('month', now() at time zone 'America/Sao_Paulo') + interval '2 month')::date;
   begin
     perform set_config('app.empresa', 'emp-0001', true);
     insert into public.licencas_software (id, nome, fornecedor, assentos_totais, valor_mensal, forma_cobranca, tipo_cobranca, preco_por_assento, data_renovacao, dia_vencimento, valor_anterior, valor_novo_desde)
     values ('lic-va-1', 'Segue valendo', 'MS', 10, 1500, 'propria', 'mensal', false, current_date + 400, 1, 1000, v_prox),
-           ('lic-va-2', 'Total caiu', 'MS', 10, 1500, 'propria', 'mensal', false, current_date + 400, 1, 1000, v_prox),
+           ('lic-va-2', 'Total caiu',   'MS', 10, 1500, 'propria', 'mensal', false, current_date + 400, 1, 1000, v_prox),
            ('lic-va-3', 'Meses passaram', 'MS', 10, 1500, 'propria', 'mensal', false, current_date + 400, 1, 1000, '2020-01-01'),
            ('lic-va-4', 'Anual renovada', 'MS', 10, 1500, 'propria', 'anual', false, current_date + 30, 1, 1000, v_prox);
     perform pg_temp.como_admin();
@@ -134,6 +195,7 @@ select harness.rodar('valor_assento', 'V7 valor mudado fora do recebimento: o an
     update public.licencas_software set valor_mensal = 1600 where id in ('lic-va-1', 'lic-va-3');
     update public.licencas_software set valor_mensal = 900 where id = 'lic-va-2';
     update public.licencas_software set valor_mensal = 1600, data_renovacao = current_date + 395 where id = 'lic-va-4';
-    perform harness.espera($s$select 1 from public.licencas_software where id = 'lic-va-1' and valor_anterior = 1000 and valor_novo_desde is not null$s$, 1);
-    perform harness.espera($s$select 1 from public.licencas_software where id in ('lic-va-2', 'lic-va-3', 'lic-va-4') and valor_anterior is null and valor_novo_desde is null$s$, 3);
+    perform harness.espera($s$select 1 from public.licencas_software where id = 'lic-va-1' and valor_anterior = 1100 and valor_novo_desde is not null$s$, 1);
+    perform harness.espera($s$select 1 from public.licencas_software where id = 'lic-va-2' and valor_anterior = 400 and valor_novo_desde is not null$s$, 1);
+    perform harness.espera($s$select 1 from public.licencas_software where id in ('lic-va-3', 'lic-va-4') and valor_anterior is null and valor_novo_desde is null$s$, 2);
   end $d$$q$);
