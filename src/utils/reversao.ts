@@ -21,6 +21,9 @@ export function saidaDoImpasse(erro: string): 'inativar' | 'ajustado' | null {
   return null;
 }
 
+/** Cadastro e acesso de quem já existia não se revertem: o banco os deixa "Mantido" ao cancelar */
+export const notaMantido = (tipo: string) => (tipo === 'cadastro' || tipo === 'acesso_nexus' ? ' (pode ficar Mantido se a pessoa já existia)' : '');
+
 export function acaoDeReversao(item: Item, pessoa?: string, acessorio = false): string {
   const quem = pessoa || 'outra pessoa';
   const d = item.destino;

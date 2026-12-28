@@ -407,3 +407,27 @@ select harness.rodar('cancelar-desligamento', 'D25 inativar com conta ainda feit
     perform public.cancelar_processo('tkt-cd-adm', 'engano', 'Desistiu', true);
     perform public.desfazer_item_processo('i-cd-log', 'Cedo demais', '{"inativar":"true"}');
   end $x$$q$);
+
+-- 3ª revisão do PR #230 ---------------------------------------------------------------------------
+select harness.rodar('cancelar-desligamento', 'D26 quem já existia e ganhou login agora: manda remover o acesso (sem "Inativar")',
+  'erro: Esta pessoa já existia: remova o acesso dela em Pessoas e acessos e depois reverta.', :'sup', null,
+  $q$do $x$ begin
+    perform harness.cd_ja_existia();
+    update public.vinculos set criado_em = now() + interval '2 hours' where colaborador_id = 'emp-cd-novo';
+    set local role authenticated;
+    perform public.cancelar_processo('tkt-cd-adm', 'engano', 'Desistiu', true);
+    perform public.desfazer_item_processo('i-cd-log', 'Declarar bloqueado');
+  end $x$$q$);
+
+select harness.rodar('cancelar-desligamento', 'D27 "já ajustei" não fecha licença que a pessoa ainda ocupa',
+  'erro: A pessoa ainda ocupa o assento: use "Reverter".', :'sup', null,
+  $q$do $x$ begin
+    perform harness.cd_admissao();
+    insert into public.licencas_software (id, nome, fornecedor, assentos_totais, colaboradores_ids, data_renovacao, empresa_id) values
+      ('lic-cd-adm', 'Licença CD', 'X', 5, '["emp-cd-novo"]', '2027-12-31', 'emp-0001');
+    insert into public.processo_itens (id, chamado_id, tipo, titulo, licenca_id, status, ordem, empresa_id)
+      values ('i-cd-lica', 'tkt-cd-adm', 'licenca', 'Licença CD', 'lic-cd-adm', 'feito', 3, 'emp-0001');
+    set local role authenticated;
+    perform public.cancelar_processo('tkt-cd-adm', 'engano', 'Desistiu', true);
+    perform public.desfazer_item_processo('i-cd-lica', 'Sem liberar', '{"ja_ajustado":"true"}');
+  end $x$$q$);

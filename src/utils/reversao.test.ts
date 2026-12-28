@@ -14,6 +14,7 @@ describe('A1-02: reversão do processo cancelado', () => {
     for (const m of ['Há outro processo desta pessoa depois deste: ajuste pela ficha.', 'A pessoa já está desligada: não há o que devolver a ela.', 'A licença não existe mais.'])
       expect(saidaDoImpasse(m)).toBe('ajustado');
     expect(saidaDoImpasse('Sem conexão')).toBeNull();
+    expect(saidaDoImpasse('Esta pessoa já existia: remova o acesso dela em Pessoas e acessos e depois reverta.')).toBeNull();
     expect(saidaDoImpasse('Esta pessoa já existia antes desta admissão: o cadastro não é inativado por aqui.')).toBeNull();
   });
 

@@ -18,7 +18,7 @@ import {
   ROTULO_MOTIVO_CANCELAMENTO,
   ROTULO_TIPO_SOLUCAO,
 } from '../../utils/atendimento.ts';
-import { acaoDeReversao } from '../../utils/reversao.ts';
+import { acaoDeReversao, notaMantido } from '../../utils/reversao.ts';
 import { CLASSE_CAMPO, CLASSE_ROTULO } from '../comum/campos.ts';
 import { NomePessoa } from './NomeFicha.tsx';
 
@@ -400,6 +400,7 @@ export const FormCancelamento: React.FC<{ ticket: Ticket; onClose: () => void }>
               {aReverter.map((i) => (
                 <li key={i.id}>
                   {i.titulo}: {acaoDeReversao(i, employees.find((e) => e.id === i.destinoColaboradorId)?.nome, recursos.find((r) => r.id === i.recursoId)?.tipo === 'acessorio')}
+                  {notaMantido(i.tipo)}
                 </li>
               ))}
             </ul>

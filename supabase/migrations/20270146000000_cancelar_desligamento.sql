@@ -250,7 +250,9 @@ begin
            join auth.users u on u.id = x.auth_user_id
           where x.colaborador_id = v_colab and x.empresa_id = v_chamado.empresa_id
             and c.status <> 'desligado' and (u.banned_until is null or u.banned_until <= now())) then
-      raise exception 'O login no Nexus ainda está ativo: use "Inativar cadastro" (ou remova o acesso em Pessoas e acessos) e depois reverta.'
+      raise exception '%', case when v_chamado.tipo = 'onboarding' and v_criada_aqui
+          then 'O login no Nexus ainda está ativo: use "Inativar cadastro" (ou remova o acesso em Pessoas e acessos) e depois reverta.'
+          else 'Esta pessoa já existia: remova o acesso dela em Pessoas e acessos e depois reverta.' end
         using errcode = '23514';
     end if;
     if v_item.tipo = 'cadastro' and v_criada_aqui
@@ -502,7 +504,10 @@ begin
 
   update public.processo_itens
      set status = 'pendente',
-         observacao = 'Desfeito: ' || v_motivo,
+         observacao = case when v_chamado.status = 'cancelado'
+                             and ((tipo = 'cadastro' and not v_criada_aqui) or (tipo = 'acesso_nexus' and v_login_antes))
+                           then 'Mantido: a pessoa já existia antes deste processo'
+                           else 'Desfeito: ' || v_motivo end,
          identificador = case when tipo in ('conta', 'grupo_email', 'acessorio', 'equipamento', 'entregar_linha') then null else identificador end,
          ativo_id = case when tipo = 'equipamento' then null else ativo_id end,
          ativos_extras = case when tipo = 'equipamento' then '[]'::jsonb else ativos_extras end,
