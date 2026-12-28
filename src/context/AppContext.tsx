@@ -174,6 +174,7 @@ import {
   podeCancelar,
   podeEditarMeuChamado,
 } from '../utils/atendimento.ts';
+import { acaoDeReversao } from '../utils/reversao.ts';
 import { rhPodeCancelar } from '../utils/pedidoRh.ts';
 import { editarPedidoProcessoDb } from '../services/pedidoRhDb.ts';
 import { prazosEfetivos, type PrazosSla } from '../utils/sla.ts';
@@ -2560,17 +2561,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
         local,
         'Cancelar processo'
       );
-      if (!erro && feitos.length) {
+      if (!erro) {
         if (isProduction) {
+          // o banco cria o lembrete da reversão e cancela os agendamentos dos passos
           const lidos = await fetchLembretesFromDb();
           if (lidos) setLembretes(lidos);
-        } else {
+        } else if (feitos.length) {
           setLembretes((prev) => [
             {
               id: novoId('lem'),
               titulo: `Reverter passos do processo cancelado — ${chamado.codigo}`,
-              descricao: `Processo cancelado com passos já feitos. Reverter: ${feitos.map((i) => i.titulo).join('; ')}. Motivo: ${(detalhe || '').trim()}`,
-              venceEm: isoLocal(new Date(Date.now() + 2 * 86400000)),
+              descricao: `Processo cancelado com passos já feitos. Reverter: ${feitos.map((i) => ` (${acaoDeReversao(i, employees.find((e) => e.id === i.destinoColaboradorId)?.nome)})`).join('; ')}. Motivo: ${(detalhe || '').trim()}`,
+              venceEm: isoLocal(new Date()),
               status: 'aberto',
               chamadoId: ticketId,
               colaboradorId: chamado.colaboradorId,

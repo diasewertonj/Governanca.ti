@@ -18,6 +18,7 @@ import {
   ROTULO_MOTIVO_CANCELAMENTO,
   ROTULO_TIPO_SOLUCAO,
 } from '../../utils/atendimento.ts';
+import { acaoDeReversao } from '../../utils/reversao.ts';
 import { CLASSE_CAMPO, CLASSE_ROTULO } from '../comum/campos.ts';
 import { NomePessoa } from './NomeFicha.tsx';
 
@@ -349,7 +350,7 @@ export const FormResolucao: React.FC<{ ticket: Ticket; onClose: () => void }> = 
 
 /** Fase 10: cancelar exige motivo */
 export const FormCancelamento: React.FC<{ ticket: Ticket; onClose: () => void }> = ({ ticket, onClose }) => {
-  const { cancelarChamado, processoItens } = useApp();
+  const { cancelarChamado, processoItens, employees, recursos } = useApp();
   const id = useId();
   const [motivo, setMotivo] = useState<MotivoCancelamento | ''>('');
   const [detalhe, setDetalhe] = useState('');
@@ -394,17 +395,18 @@ export const FormCancelamento: React.FC<{ ticket: Ticket; onClose: () => void }>
         {processo && <p className="ajuda">O processo fica registrado como cancelado, com o motivo, e não é reaberto.</p>}
         {aReverter.length > 0 && (
           <div className="space-y-2 text-slate-700">
-            <p className="font-semibold text-slate-900">Estes passos já foram feitos e não se desfazem sozinhos:</p>
+            <p className="font-semibold text-slate-900">Estes passos já foram feitos e precisam ser revertidos:</p>
             <ul className="list-disc pl-4">
               {aReverter.map((i) => (
-                <li key={i.id}>{i.titulo}</li>
+                <li key={i.id}>
+                  {i.titulo}: {acaoDeReversao(i, employees.find((e) => e.id === i.destinoColaboradorId)?.nome, recursos.find((r) => r.id === i.recursoId)?.tipo === 'acessorio')}
+                </li>
               ))}
             </ul>
             <label className="flex items-start gap-2 cursor-pointer">
               <input type="checkbox" checked={ciente} onChange={(e) => setCiente(e.target.checked)} className="mt-0.5" />
               <span>
-                Vou reverter esses itens (devolver equipamento, suspender conta, liberar licença, inativar cadastro/login).
-                Fica um lembrete com a lista.
+                Vou reverter esses itens. Fica um lembrete para hoje, e o processo cancelado mostra o botão Reverter em cada passo.
               </span>
             </label>
           </div>

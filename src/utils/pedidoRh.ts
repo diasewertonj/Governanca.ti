@@ -1,7 +1,7 @@
 // 22/12 · Achados do teste "como usuário" (RH): editar/cancelar o pedido, tipo do
 // desligamento, cartão "Pedido do RH" depois do recolhimento e conclusão antecipada.
 // As regras de editar/cancelar são as mesmas do banco (editar_pedido_processo e
-// cancelar_processo, migration 20270135000000_achados_usuario_rh.sql).
+// cancelar_processo, migration 20270146000000_cancelar_desligamento.sql).
 import type {
   Asset,
   ColaboradorRecurso,
@@ -35,7 +35,7 @@ type ItemMin = Pick<ProcessoItem, 'tipo' | 'status' | 'titulo'>;
 export const podeEditarPedido = (t: Pick<Ticket, 'tipo' | 'status'>, papel: UserRole) =>
   ehProcessoRh(t) && aberto(t) && (papel === 'rh' || papel === 'ti_admin');
 
-/** RH cancela enquanto a T.I. não fez passo que mude cadastro/acesso/inventário */
+/** RH cancela enquanto a T.I. não fez nenhum passo */
 export const rhPodeCancelar = (t: Pick<Ticket, 'tipo' | 'status'>, papel: UserRole, itens: ItemMin[]) =>
   papel === 'rh' && ehProcessoRh(t) && aberto(t) && passosAReverter(itens).length === 0;
 

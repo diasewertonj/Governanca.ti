@@ -27,7 +27,10 @@ describe('achado 12/42: editar e cancelar o pedido do RH', () => {
   it('RH cancela só sem passo com efeito feito (igual ao banco)', () => {
     const t = { tipo: 'onboarding' as const, status: 'aberto' as const };
     expect(rhPodeCancelar(t, 'rh', [])).toBe(true);
-    expect(rhPodeCancelar(t, 'rh', [item({ tipo: 'tarefa', status: 'feito' })])).toBe(true);
+    // A1-02: tarefa ("Bloquear acessos"), e-mail e arquivos também travam o RH
+    for (const tipo of ['tarefa', 'email', 'dados_drive'] as const) expect(rhPodeCancelar(t, 'rh', [item({ tipo, status: 'feito' })])).toBe(false);
+    expect(rhPodeCancelar(t, 'rh', [item({ tipo: 'termo', status: 'feito' })])).toBe(true);
+    expect(rhPodeCancelar(t, 'rh', [item({ tipo: 'tarefa', status: 'nao_se_aplica' })])).toBe(true);
     expect(rhPodeCancelar(t, 'rh', [item({ tipo: 'conta', status: 'feito' })])).toBe(false);
     expect(rhPodeCancelar(t, 'colaborador', [])).toBe(false);
   });

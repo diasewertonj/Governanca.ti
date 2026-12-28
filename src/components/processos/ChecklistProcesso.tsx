@@ -7,6 +7,7 @@ import { fetchEventosProcessoDb, mensagemDeErro } from '../../services/supabaseD
 import type { ProcessoEvento, ProcessoItemRascunho, Ticket, TipoItemProcesso } from '../../types/index.ts';
 import { formatDateTime, isoLocal, plural } from '../../utils/formatters.ts';
 import { avisoConclusaoAntecipada } from '../../utils/pedidoRh.ts';
+import { passosAReverter } from '../../utils/atendimento.ts';
 import {
   ACAO_DO_TIPO,
   ORDEM_ETAPAS,
@@ -275,6 +276,15 @@ export const ChecklistProcesso: React.FC<{ ticket: Ticket }> = ({ ticket }) => {
               : 'Processo sem checklist guiado.'}
           </p>
         )
+      )}
+
+      {/* A1-02: cancelado com passos feitos — a T.I. reverte um a um */}
+      {isTI && ticket.status === 'cancelado' && itens.length > 0 && (
+        <p className={passosAReverter(itens).length ? 'selo selo-atencao whitespace-normal' : 'selo selo-ok whitespace-normal'}>
+          {passosAReverter(itens).length
+            ? `Processo cancelado: falta reverter ${plural(passosAReverter(itens).length, 'passo')}. Use "Reverter" em cada um.`
+            : 'Processo cancelado: nada pendente de reversão.'}
+        </p>
       )}
 
       {/* Etapas empilhadas; cada passo com a ação na própria linha */}
