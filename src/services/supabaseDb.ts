@@ -145,7 +145,7 @@ export function camposAlterados(antes: Linha, depois: Linha): Linha {
 
 const SEM_PERMISSAO = 'Sem permissão para alterar este registro, ou ele não existe mais.';
 
-/** Quantos chamados recentes são carregados no login (os mais antigos ficam no banco) */
+/** Quantos chamados ENCERRADOS recentes são carregados (os abertos vêm todos; os mais antigos ficam no banco) */
 export const LIMITE_CHAMADOS = 500;
 
 async function atualizar(tabela: string, id: string, campos: Linha, chave = 'id') {
@@ -1670,28 +1670,49 @@ export async function gravarArquivoDb(
 // ---------------------------------------------------------------------------
 export async function fetchTicketsFromDb(): Promise<Ticket[] | null> {
   if (!supabase) return null;
-  // Fase 4 (MED-07): janela dos chamados mais recentes, e só as mensagens dessa
-  // janela (antes: todos os chamados e TODAS as mensagens a cada login).
-  const { data, error } = await supabase
+  // A4-10: TODOS os chamados não encerrados (um chamado antigo aberto não sai da fila)
+  // mais os encerrados mais recentes (Fase 4, MED-07: não carregar o histórico inteiro).
+  const sb = supabase;
+  const abertos = await lerTudo(() =>
+    sb.from('chamados').select('*').not('status', 'in', '(resolvido,cancelado)').order('data_criacao', { ascending: false }).order('id')
+  );
+  const encerrados = await sb
     .from('chamados')
     .select('*')
+    .in('status', ['resolvido', 'cancelado'])
     .order('data_criacao', { ascending: false })
     .limit(LIMITE_CHAMADOS);
+  const error = abertos.error || encerrados.error;
   if (error) {
     console.error('Erro ao buscar chamados do Supabase:', error);
     return null;
   }
+  // Um chamado encerrado entre as duas leituras viria repetido: vale a leitura mais nova
+  const data = [...new Map([...(abertos.data || []), ...(encerrados.data || [])].map((c) => [c.id, c])).values()].sort(
+    (a, b) => Date.parse(b.data_criacao) - Date.parse(a.data_criacao)
+  );
 
-  const maisAntigo = data && data.length > 0 ? data[data.length - 1].data_criacao : null;
-  const sb = supabase;
-  const { data: msgsData, error: msgsError } = await lerTudo(() => {
-    const q = sb.from('chamado_mensagens').select('*');
-    return (maisAntigo ? q.gte('data_envio', maisAntigo) : q).order('data_envio', { ascending: true }).order('id');
-  });
+  // Mensagens: as da janela dos encerrados (todas, se a janela não encheu) e, fora
+  // dela, só as dos chamados abertos mais antigos
+  const fechados = encerrados.data || [];
+  const corte = fechados.length >= LIMITE_CHAMADOS ? fechados[fechados.length - 1].data_criacao : null;
+  const lerMensagens = (ids?: string[]) =>
+    lerTudo(() => {
+      let q = sb.from('chamado_mensagens').select('*');
+      if (corte) q = ids ? q.in('chamado_id', ids).lt('data_envio', corte) : q.gte('data_envio', corte);
+      return q.order('data_envio', { ascending: true }).order('id');
+    });
+  const antigos = corte ? (abertos.data || []).filter((c) => Date.parse(c.data_criacao) < Date.parse(corte)).map((c) => c.id) : [];
+  const leituras = [];
+  // Os antigos vêm antes (mensagens anteriores ao corte): a ordem da conversa se mantém
+  for (let i = 0; i < antigos.length; i += 100) leituras.push(await lerMensagens(antigos.slice(i, i + 100)));
+  leituras.push(await lerMensagens());
+  const msgsError = leituras.find((l) => l.error)?.error;
   if (msgsError) console.error('Erro ao buscar mensagens dos chamados:', msgsError);
+  const msgsData = leituras.flatMap((l) => l.data || []);
 
   const messagesByTicketId: Record<string, TicketMessage[]> = {};
-  (msgsData || []).forEach((m) => {
+  msgsData.forEach((m) => {
     if (!messagesByTicketId[m.chamado_id]) messagesByTicketId[m.chamado_id] = [];
     messagesByTicketId[m.chamado_id].push({
       id: m.id,
@@ -1705,7 +1726,7 @@ export async function fetchTicketsFromDb(): Promise<Ticket[] | null> {
     });
   });
 
-  return data ? data.map((t) => ({
+  return data.map((t) => ({
     id: t.id,
     codigo: t.codigo,
     titulo: t.titulo,
@@ -1734,7 +1755,7 @@ export async function fetchTicketsFromDb(): Promise<Ticket[] | null> {
     colaboradorId: t.colaborador_id || undefined,
     anotacoesProcesso: t.anotacoes_processo || undefined,
     ...camposAtendimento(t),
-  })) : [];
+  }));
 }
 
 /** 21/12: a solução que falhou, guardada por reabrir_chamado() (jsonb) */
