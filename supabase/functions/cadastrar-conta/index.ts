@@ -6,8 +6,9 @@
 // 1) Cadastro pelo site (sem login) — "Começar teste grátis" da landing:
 //    corpo { nome, email, empresa, cnpj?, telefone?, site? }
 //    - "site" é o campo isca: preenchido = robô (responde ok e não cria nada);
-//    - limite por endereço: o banco recusa o 4º cadastro do mesmo IP em 24 h (o IP é
-//      guardado só como resumo SHA-256, nunca em texto);
+//    - limites (o IP é guardado só como resumo SHA-256, nunca em texto): toda tentativa conta
+//      (registrar_tentativa_cadastro) e o 4º cadastro criado do mesmo IP em 24 h é recusado;
+//    - se o convite ou o acesso falhar, o cadastro é cancelado e o e-mail fica livre;
 //    - cria a conta em teste (14 dias), a empresa e o administrador (cadastrar_conta_site)
 //      e manda o convite por e-mail: a pessoa define a senha pelo link e entra.
 //
@@ -24,6 +25,7 @@
 // CADASTRO_SAL (sal do resumo do IP).
 // =============================================================================
 import { createClient } from 'npm:@supabase/supabase-js@2.119.0';
+import { ipDe, respostaDoErro } from './regras.ts';
 
 const ORIGENS = (Deno.env.get('ORIGENS_PERMITIDAS') ||
   'https://governanca-ti-psi.vercel.app,http://localhost:3000,http://localhost:3010')
@@ -180,9 +182,16 @@ Deno.serve(async (req) => {
   }
   if (!termos) return responder(400, { erro: 'Aceite os Termos de uso e a Política de privacidade para continuar.' });
 
-  const ip =
-    (req.headers.get('x-forwarded-for') || '').split(',')[0].trim() || req.headers.get('cf-connecting-ip') || req.headers.get('x-real-ip') || 'desconhecido';
+  const ip = ipDe(req.headers);
   const ipHash = await resumo(`${Deno.env.get('CADASTRO_SAL') || url}|${ip}`);
+
+  // Chamada à parte: a tentativa fica contada mesmo que o cadastro falhe
+  const { error: erroTentativa } = await admin.rpc('registrar_tentativa_cadastro', { p_ip_hash: ipHash, p_email: email });
+  if (erroTentativa) {
+    const r = respostaDoErro(erroTentativa);
+    if (r.interno) console.error('registrar_tentativa_cadastro', erroTentativa);
+    return responder(r.status, { erro: r.erro });
+  }
 
   const { data: criado, error: erroCadastro } = await admin.rpc('cadastrar_conta_site', {
     p_nome: nome,
@@ -194,25 +203,25 @@ Deno.serve(async (req) => {
     p_termos: termos,
   });
   if (erroCadastro) {
-    const limite = erroCadastro.code === '54000';
-    // Só repassa mensagens escritas por nós no RPC (22023/54000); erro interno do banco fica no log.
-    const nossa = limite || erroCadastro.code === '22023';
-    if (!nossa) console.error('cadastrar_conta_site', erroCadastro);
-    return responder(limite ? 429 : 400, {
-      erro: nossa ? erroCadastro.message : 'Não foi possível concluir o cadastro agora. Tente de novo em instantes.',
-    });
+    const r = respostaDoErro(erroCadastro);
+    if (r.interno) console.error('cadastrar_conta_site', erroCadastro);
+    return responder(r.status, { erro: r.erro });
   }
   const { conta_id: contaId, colaborador_id: colaboradorId } = criado as { conta_id: string; colaborador_id: string };
 
   // Convite: o link leva ao sistema, onde a pessoa define a senha
-  const { error: erroConvite } = await admin.auth.admin.inviteUserByEmail(email, { redirectTo: URL_APP, data: { full_name: nome } });
+  const { data: convite, error: erroConvite } = await admin.auth.admin.inviteUserByEmail(email, { redirectTo: URL_APP, data: { full_name: nome } });
   if (erroConvite) {
     await admin.rpc('cancelar_cadastro_site', { p_conta: contaId, p_motivo: `Convite não enviado: ${erroConvite.message}` });
     return responder(500, { erro: 'Não foi possível enviar o e-mail de acesso agora. Tente de novo em instantes.' });
   }
   const { error: erroAdmin } = await admin.rpc('registrar_admin_conta', { p_colaborador: colaboradorId });
   if (erroAdmin) {
-    return responder(500, { erro: 'Conta criada, mas o acesso ficou incompleto. Nossa equipe vai falar com você.' });
+    console.error('registrar_admin_conta', erroAdmin);
+    // Acesso incompleto: sai o login recém-convidado e o e-mail fica livre para tentar de novo
+    if (convite.user?.id) await admin.auth.admin.deleteUser(convite.user.id);
+    await admin.rpc('cancelar_cadastro_site', { p_conta: contaId, p_motivo: `Acesso não concluído: ${erroAdmin.message}` });
+    return responder(500, { erro: 'Não foi possível concluir o cadastro agora. Tente de novo em instantes.' });
   }
   return responder(200, { ok: true, email });
 });
