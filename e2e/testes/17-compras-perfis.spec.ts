@@ -319,9 +319,12 @@ test('acessório novo no estoque é cotado sem ligar a um item', async ({ browse
   await sup.page.getByLabel('Loja/fornecedor').selectOption({ label: 'Dell Computadores do Brasil' });
   await sup.page.getByLabel('Preço unitário').fill('80');
   await salvarCotacao(sup.page);
-  const { data: opcoes } = await banco.from('pedido_cotacoes').select('valor').eq('pedido_id', pedido!.id);
-  expect(opcoes).toHaveLength(1);
-  const { data: itens } = await banco.from('pedido_itens').select('tipo, estoque_item_id').eq('pedido_id', pedido!.id);
-  expect(itens).toEqual([{ tipo: 'acessorio', estoque_item_id: null }]);
+  // a tela fecha a edição antes de a gravação terminar: espera o banco
+  await expect
+    .poll(async () => (await banco.from('pedido_cotacoes').select('valor').eq('pedido_id', pedido!.id)).data)
+    .toHaveLength(1);
+  await expect
+    .poll(async () => (await banco.from('pedido_itens').select('tipo, estoque_item_id').eq('pedido_id', pedido!.id)).data)
+    .toEqual([{ tipo: 'acessorio', estoque_item_id: null }]);
   await sup.ctx.close();
 });
