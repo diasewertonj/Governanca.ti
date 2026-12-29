@@ -119,7 +119,8 @@ test('repasse com manutenção aberta: "Com" atual, linha do tempo em ordem com 
 async function gerarTermoPeloSuporte(browser: Browser, banco: Awaited<ReturnType<typeof clienteDe>>, id: string) {
   const sup = await sessao(browser, 'suporte');
   await abrirMenu(sup.page, 'Colaboradores', 'Pessoas');
-  await sup.page.getByText('Gustavo Gestor').filter({ visible: true }).first().click();
+  // pelo botão da lista: o nome solto também aparece nos cartões do Início enquanto a tela troca
+  await sup.page.getByRole('button', { name: 'Abrir a ficha de Gustavo Gestor', exact: true }).filter({ visible: true }).first().click();
   await sup.page.getByRole('button', { name: /^Gerar termo (de entrega|atualizado)$/ }).click();
   const condicoes = sup.page.getByRole('combobox', { name: /^Condição de/ });
   await expect(condicoes.first()).toBeVisible();
@@ -267,9 +268,14 @@ test('material de apoio: o autor exclui pela tela e a imagem sai do Storage', as
   const bSup = await clienteDe('suporte');
   const { data: eu } = await bSup.auth.getUser();
   const titulo = `Material para excluir ${marca}`;
-  const caminho = `emp-0001/materiais/e2e-excluir-${marca}.png`;
+  // padrão do Storage: <empresa>/materiais/<login de quem envia>/<arquivo>
+  const pasta = `emp-0001/materiais/${eu.user!.id}`;
+  const caminho = `${pasta}/e2e-excluir-${marca}.png`;
+  // lista como quem enviou: imagem fora de material só aparece para o próprio autor
+  const imagens = async () => (await bSup.storage.from('documentos').list(pasta, { search: `e2e-excluir-${marca}` })).data?.length ?? -1;
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64');
   expect((await bSup.storage.from('documentos').upload(caminho, png, { contentType: 'image/png' })).error, 'imagem sobe').toBeNull();
+  expect(await imagens(), 'imagem está no Storage antes de excluir').toBe(1);
   const { error } = await bSup.from('materiais_apoio').insert({
     id: `mat-e2e-excluir-${marca}`, empresa_id: 'emp-0001', titulo, categoria: 'Procedimentos', autor_id: eu.user!.id, publicado: true, audiencia: 'empresa',
     conteudo: { type: 'doc', content: [
@@ -291,7 +297,7 @@ test('material de apoio: o autor exclui pela tela e a imagem sai do Storage', as
   const { data: resto } = await banco.from('materiais_apoio').select('id').eq('id', `mat-e2e-excluir-${marca}`);
   expect(resto, 'material apagado no banco').toEqual([]);
   await expect
-    .poll(async () => (await banco.storage.from('documentos').list('emp-0001/materiais', { search: `e2e-excluir-${marca}` })).data?.length ?? -1, { message: 'imagem apagada do Storage' })
+    .poll(imagens, { message: 'imagem apagada do Storage' })
     .toBe(0);
   await sup.ctx.close();
 });
