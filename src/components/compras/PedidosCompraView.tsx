@@ -78,7 +78,7 @@ export const PedidosCompraView: React.FC<{ abas?: React.ReactNode; abaInicial?: 
         }
         acoes={
           <>
-            <button type="button" onClick={exportar} className="btn btn-secundario">
+            <button type="button" onClick={exportar} disabled={!lista.length} className="btn btn-secundario">
               <Download /> Exportar CSV
             </button>
             {podePedirCompra && (

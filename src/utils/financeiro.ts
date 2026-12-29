@@ -761,9 +761,7 @@ export function paraCsv(cabecalho: string[], linhas: (string | number | undefine
   return [cabecalho, ...linhas].map((l) => l.map(esc).join(';')).join('\n');
 }
 
-/** Baixa o arquivo; devolve true para a tela mostrar o feedback de sucesso */
-export function baixarCsv(nome: string, conteudo: string): boolean {
-  const blob = new Blob(['﻿' + conteudo], { type: 'text/csv;charset=utf-8' });
+function baixarBlob(nome: string, blob: Blob): boolean {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -771,8 +769,15 @@ export function baixarCsv(nome: string, conteudo: string): boolean {
   document.body.appendChild(a);
   a.click();
   a.remove();
-  URL.revokeObjectURL(url);
+  // Só solta depois: na hora, o navegador pode cancelar o download
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
   return true;
+}
+
+/** Baixa o arquivo; devolve true para a tela mostrar o feedback de sucesso */
+export function baixarCsv(nome: string, conteudo: string): boolean {
+  const blob = new Blob(['﻿' + conteudo], { type: 'text/csv;charset=utf-8' });
+  return baixarBlob(nome, blob);
 }
 
 /**
@@ -802,15 +807,7 @@ export function paraExcelAbas(abas: { nome: string; cabecalho: string[]; linhas:
 
 export function baixarExcel(nome: string, conteudo: string): boolean {
   const blob = new Blob([conteudo], { type: 'application/vnd.ms-excel;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = nome;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
-  return true;
+  return baixarBlob(nome, blob);
 }
 
 /**

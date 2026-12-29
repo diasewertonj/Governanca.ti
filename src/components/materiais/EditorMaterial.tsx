@@ -332,7 +332,7 @@ export const EditorMaterial: React.FC<Props> = ({ inicial, onVoltar, onSalvo }) 
         </span>
         <div className="flex gap-2">
           <button type="button" disabled={ocupado} onClick={() => salvar(false)} className={botao}>Salvar rascunho</button>
-          <button type="button" disabled={ocupado} onClick={() => salvar(true)} className="rounded-md bg-blue-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-800 disabled:opacity-60">
+          <button type="button" disabled={ocupado} onClick={() => salvar(true)} className="btn btn-primario">
             Publicar
           </button>
         </div>
@@ -405,7 +405,7 @@ export const EditorMaterial: React.FC<Props> = ({ inicial, onVoltar, onSalvo }) 
           <div className="flex justify-end gap-2">
             {linkEditando && <button type="button" onClick={removerLink} className={botao}>Remover link</button>}
             <button type="button" onClick={() => { setPainel(null); setLinkEditando(false); }} className={botao}>Cancelar</button>
-            <button type="button" onClick={confirmarLink} className="rounded-md bg-blue-700 px-3 py-1.5 text-sm text-white">{linkEditando ? 'Aplicar' : 'Inserir'}</button>
+            <button type="button" onClick={confirmarLink} className="btn btn-primario">{linkEditando ? 'Aplicar' : 'Inserir'}</button>
           </div>
         </div>
       )}

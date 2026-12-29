@@ -33,33 +33,39 @@ export const PLANOS_PADRAO: PlanoSite[] = [
 ];
 
 /** `compacto`: versão menor para dentro do sistema (Minha assinatura); a landing usa a grande */
-export const CartaoPlano: React.FC<{ plano: PlanoSite; atual?: boolean; acao?: React.ReactNode; compacto?: boolean }> = ({ plano, atual, acao, compacto }) => (
+/** O sistema já troca a escala de cinzas no escuro (index.css); a landing não. Dentro do sistema, dark: inverteria duas vezes. */
+const CORES_SITE = { fundo: 'dark:bg-slate-900', borda: 'dark:border-slate-700', titulo: 'dark:text-white', texto: 'dark:text-slate-300', apoio: 'dark:text-slate-400', item: 'dark:text-slate-200' };
+const CORES_SISTEMA: typeof CORES_SITE = { fundo: '', borda: '', titulo: '', texto: '', apoio: '', item: '' };
+
+export const CartaoPlano: React.FC<{ plano: PlanoSite; atual?: boolean; acao?: React.ReactNode; compacto?: boolean }> = ({ plano, atual, acao, compacto }) => {
+  const cor = compacto ? CORES_SISTEMA : CORES_SITE;
+  return (
   <div
-    className={`relative flex h-full flex-col border bg-white dark:bg-slate-900 ${compacto ? 'rounded-xl p-4' : 'rounded-3xl p-7'} ${
+    className={`relative flex h-full flex-col border bg-white ${cor.fundo} ${compacto ? 'rounded-xl p-4' : 'rounded-3xl p-7'} ${
       atual && compacto
         ? 'border-emerald-500 ring-1 ring-emerald-500'
         : plano.destaque
           ? `border-blue-500 ring-1 ring-blue-500 dark:border-blue-500 ${compacto ? '' : 'shadow-xl shadow-blue-600/15'}`
-          : 'border-slate-200 dark:border-slate-700'
+          : `border-slate-200 ${cor.borda}`
     }`}
   >
     {(plano.destaque || atual) && (
       <span
-        className={`absolute -top-3 rounded-full px-3 text-xs font-semibold text-white ${compacto ? 'left-4 py-0.5' : 'left-7 py-1'} ${atual ? 'bg-emerald-600' : 'bg-gradient-to-r from-blue-600 to-teal-500'}`}
+        className={`absolute -top-3 rounded-full px-3 text-xs font-semibold text-white ${compacto ? 'left-4 py-0.5' : 'left-7 py-1'} ${atual ? 'bg-[#047857]' : 'bg-gradient-to-r from-blue-600 to-teal-500'}`}
       >
         {atual ? 'Seu plano' : plano.limite_empresas == null ? 'Para várias empresas' : 'Plano em destaque'}
       </span>
     )}
-    <h3 className={`${compacto ? 'text-lg' : 'text-2xl'} font-bold text-slate-900 dark:text-white`}>{plano.nome}</h3>
-    {plano.descricao && <p className={`mt-1 text-slate-600 dark:text-slate-300 ${compacto ? 'text-sm' : ''}`}>{plano.descricao}</p>}
+    <h3 className={`${compacto ? 'text-lg' : 'text-2xl'} font-bold text-slate-900 ${cor.titulo}`}>{plano.nome}</h3>
+    {plano.descricao && <p className={`mt-1 text-slate-600 ${cor.texto} ${compacto ? 'text-sm' : ''}`}>{plano.descricao}</p>}
     <div className={compacto ? 'mt-3' : 'mt-5'}>
       {plano.preco_assento != null ? (
         <>
-          <p className={`${compacto ? 'text-2xl' : 'text-4xl'} font-bold tracking-tight text-slate-900 dark:text-white`}>
+          <p className={`${compacto ? 'text-2xl' : 'text-4xl'} font-bold tracking-tight text-slate-900 ${cor.titulo}`}>
             {precoTexto(plano.preco_assento)}
-            <span className={`${compacto ? 'text-sm' : 'text-base'} font-medium text-slate-500 dark:text-slate-400`}> por pessoa/mês</span>
+            <span className={`${compacto ? 'text-sm' : 'text-base'} font-medium text-slate-500 ${cor.apoio}`}> por pessoa/mês</span>
           </p>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          <p className={`mt-1 text-sm text-slate-500 ${cor.apoio}`}>
             {plano.minimo_assentos > 1 ? `A partir de ${plano.minimo_assentos} pessoas` : 'Sem mínimo de pessoas'}
           </p>
           {!compacto && (
@@ -71,8 +77,8 @@ export const CartaoPlano: React.FC<{ plano: PlanoSite; atual?: boolean; acao?: R
         </>
       ) : (
         <>
-          <p className={`${compacto ? 'text-2xl' : 'text-4xl'} font-bold tracking-tight text-slate-900 dark:text-white`}>Sob consulta</p>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          <p className={`${compacto ? 'text-2xl' : 'text-4xl'} font-bold tracking-tight text-slate-900 ${cor.titulo}`}>Sob consulta</p>
+          <p className={`mt-1 text-sm text-slate-500 ${cor.apoio}`}>
             {plano.minimo_assentos > 1 ? `A partir de ${plano.minimo_assentos} pessoas · ` : ''}preço por pessoa gerenciada
           </p>
         </>
@@ -80,14 +86,15 @@ export const CartaoPlano: React.FC<{ plano: PlanoSite; atual?: boolean; acao?: R
     </div>
     <ul className={`flex-1 ${compacto ? 'mt-3 space-y-1.5 text-sm' : 'mt-6 space-y-2.5'}`}>
       {plano.inclui.map((x) => (
-        <li key={x} className="flex items-start gap-2 text-slate-700 dark:text-slate-200">
+        <li key={x} className={`flex items-start gap-2 text-slate-700 ${cor.item}`}>
           <CheckCircle2 className={`mt-0.5 shrink-0 text-teal-500 ${compacto ? 'h-4 w-4' : 'h-5 w-5'}`} /> {x}
         </li>
       ))}
     </ul>
     {acao && <div className={compacto ? 'mt-4' : 'mt-7'}>{acao}</div>}
   </div>
-);
+  );
+};
 
 export const Planos: React.FC = () => {
   const [planos, setPlanos] = useState<PlanoSite[]>(PLANOS_PADRAO);

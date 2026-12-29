@@ -6,9 +6,23 @@ import { abrirMenu, entrar, usuarios } from '../apoio/comum';
 const MOJIBAKE = /Ã[§£¡©³ª­µ]|Â[ºª°]|ï»¿/;
 
 test('exportar pedidos de compra (CSV): abre no Excel com acentos corretos', async ({ page }) => {
+  const titulo = `Café e canção para a recepção ${Date.now()}`;
   await entrar(page, 'admin');
   await abrirMenu(page, /^Pedidos de compra/, 'Compras');
-  // Espera a lista carregar (o botão só aparece com os pedidos na tela) antes de exportar
+  // Sem pedido na lista o botão fica desabilitado: faz um pedido antes
+  await page.getByRole('button', { name: 'Novo pedido de compra' }).click();
+  const form = page.getByRole('dialog', { name: 'Novo pedido de compra' });
+  await form.getByLabel('O que precisa ser comprado').fill(titulo);
+  await form.getByLabel(/Para que é/).fill('Conferir a exportação em CSV.');
+  await form.getByLabel(/^Setor/).selectOption({ label: 'Comercial' });
+  await form.getByLabel('Descrição', { exact: true }).first().fill('Cafeteira');
+  await form.getByRole('button', { name: 'Salvar e enviar para cotação' }).click();
+  await expect(form).toBeHidden();
+  // Ao enviar, a ficha do pedido abre por cima da lista
+  const ficha = page.getByRole('dialog').filter({ hasText: titulo });
+  await expect(ficha).toBeVisible();
+  await ficha.getByRole('button', { name: 'Fechar', exact: true }).first().click();
+  await expect(ficha).toBeHidden();
   const exportar = page.getByRole('button', { name: 'Exportar CSV' });
   await expect(exportar).toBeEnabled({ timeout: 30_000 });
   const [baixa] = await Promise.all([page.waitForEvent('download', { timeout: 20_000 }), exportar.click()]);
@@ -17,6 +31,7 @@ test('exportar pedidos de compra (CSV): abre no Excel com acentos corretos', asy
   expect([...bytes.subarray(0, 3)], 'BOM UTF-8 no início').toEqual([0xef, 0xbb, 0xbf]);
   const texto = bytes.toString('utf8');
   expect(texto).not.toMatch(MOJIBAKE);
+  expect(texto, 'o pedido está no arquivo').toContain(titulo);
   expect(texto.split(/\r?\n/)[0], 'cabeçalho com colunas').toMatch(/;|,/);
   expect(baixa.suggestedFilename()).toMatch(/\.csv$/);
 });
