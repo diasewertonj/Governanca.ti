@@ -280,7 +280,7 @@ export const FaturasSecao: React.FC<FaturasSecaoProps> = ({ alvo, periodicidade 
                     )}
                     <td data-label="Nota fiscal">
                       <span className="inline-flex items-center gap-1">
-                        <span className="font-mono break-all">{f.numeroDocumento || 'Sem número'}</span>
+                        <span className={f.numeroDocumento ? 'font-mono break-all' : 'whitespace-nowrap'}>{f.numeroDocumento || 'Sem número'}</span>
                         {f.arquivoCaminho ? (
                           <BotaoArquivo caminho={f.arquivoCaminho} rotulo={`Abrir a nota do gasto de ${comp}`} onErro={setErro} />
                         ) : (

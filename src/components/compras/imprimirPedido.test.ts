@@ -34,6 +34,12 @@ describe('imprimir pedido de compra (Lote 1, decisão 11)', () => {
     expect(String(t.linhas[1][4])).toContain('9.000');
   });
 
+  it('uma opção só, sem marcar a escolhida, sai na coluna; com duas sem escolha fica vazia', () => {
+    const uma = { id: 'c1', itemId: 'i1', fornecedorId: 'f-1', valor: 4500, vencedora: false };
+    expect(tabelaPedido(pedido({ cotacoes: [uma] }), () => 'Dell').linhas[0][5]).toBe('Dell');
+    expect(tabelaPedido(pedido({ cotacoes: [uma, { ...uma, id: 'c2' }] }), () => 'Dell').linhas[0][5]).toBe('');
+  });
+
   it('quem não vê valores imprime sem valores', () => {
     const t = tabelaPedido(pedido({ semValores: true, cotacoes: [] }), () => '');
     expect(t.cabecalho).toEqual(['Item', 'Detalhe', 'Qtd.', 'Opção escolhida']);

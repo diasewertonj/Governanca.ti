@@ -19,9 +19,11 @@ test('desligamento: devolução do equipamento e o login deixa de entrar', async
   await confirmar.click();
   await expect(confirmar).toBeHidden({ timeout: 10_000 });
 
-  const { data: comDiego } = await (await clienteDe('admin')).from('ativos').select('id').eq('custodiante_id', 'e2e-desligar');
-  expect(comDiego, 'o notebook ficou com o Diego').toHaveLength(1);
-  const idDoNotebook = comDiego![0].id as string;
+  // A janela fecha antes de o banco terminar de gravar: espera o registro aparecer
+  const banco05 = await clienteDe('admin');
+  const comDiego = async () => ((await banco05.from('ativos').select('id').eq('custodiante_id', 'e2e-desligar')).data ?? []).map((a) => a.id as string);
+  await expect.poll(comDiego, { message: 'o notebook ficou com o Diego' }).toHaveLength(1);
+  const [idDoNotebook] = await comDiego();
 
   // O RH pede o desligamento
   const rh = await browser.newContext();

@@ -730,6 +730,29 @@
     text-align: right;
     white-space: nowrap;
   }
+  /* 29/12: tabela que não cabe (utils/tabelasLargas.ts): rola para o lado, com os botões sempre à vista */
+  .cartao-tabela[data-rola] {
+    overflow-x: auto;
+  }
+  .cartao-tabela[data-rola] .tabela th {
+    position: static;
+  }
+  .cartao-tabela[data-rola] .tabela .col-acoes {
+    position: sticky;
+    right: 0;
+    z-index: 1;
+    box-shadow: inset 1px 0 0 var(--cor-borda-suave);
+  }
+  /* Menu "⋯" aberto fica por cima das linhas seguintes */
+  .cartao-tabela[data-rola] .tabela td.col-acoes:has([aria-expanded='true']) {
+    z-index: 30;
+  }
+  .cartao-tabela[data-rola] .tabela td.col-acoes {
+    background-color: var(--cor-superficie);
+  }
+  .cartao-tabela[data-rola] .tabela tr:hover td.col-acoes {
+    background-color: var(--cor-superficie-suave);
+  }
   .acoes-linha {
     @apply inline-flex flex-nowrap items-center justify-end gap-1;
   }

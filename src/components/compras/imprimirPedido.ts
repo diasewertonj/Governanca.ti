@@ -3,7 +3,7 @@
 // (semValores) imprime sem valores também — a impressão não vaza o que a
 // tela esconde.
 import type { PedidoCompra } from '../../types/index.ts';
-import { opcaoEscolhida, unitarioDoItem, valorDoPedido } from '../../utils/compras.ts';
+import { opcaoEscolhida, opcoesDoItem, unitarioDoItem, valorDoPedido } from '../../utils/compras.ts';
 import { brl } from '../../utils/financeiro.ts';
 import { totalCompradoDoItem } from '../../utils/licencaPedido.ts';
 
@@ -15,7 +15,9 @@ export function tabelaPedido(
   const cabecalho = ['Item', 'Detalhe', 'Qtd.', ...(comValores ? ['Unitário', 'Total do item'] : []), 'Opção escolhida'];
   const linhas: (string | number)[][] = p.itens.map((i) => {
     const unit = p.valorFinal != null ? i.valorUnitario : unitarioDoItem(p, i);
-    const escolhida = opcaoEscolhida(p, i.id);
+    // 29/12: uma opção só vale como a escolhida, igual à ficha (antes a coluna saía vazia)
+    const opcoes = opcoesDoItem(p, i.id);
+    const escolhida = opcaoEscolhida(p, i.id) || (opcoes.length === 1 ? opcoes[0] : undefined);
     const onde = escolhida ? nomeFornecedor(escolhida.fornecedorId) || escolhida.loja || '' : '';
     return [
       i.descricao,

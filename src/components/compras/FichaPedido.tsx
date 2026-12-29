@@ -356,7 +356,8 @@ export const FichaPedido: React.FC<{ pedidoId: string; onClose: () => void }> = 
                   `Pedido de compra ${p.codigo} · ${p.titulo}`,
                   `${settings.nomeFantasia || settings.razaoSocial || 'Nexus'} · ${rotuloStatusPedido(p)} · solicitado por ${nome(p.solicitanteId, p.solicitanteNome)} em ${formatDate(p.criadoEm)} · setor ${p.area || '—'}`,
                   t.cabecalho,
-                  t.linhas
+                  t.linhas,
+                  p.itens.length
                 );
               }}
             >

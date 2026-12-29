@@ -5,11 +5,13 @@ import { ouvirErrosGlobais } from './utils/registrarErro.ts';
 import './index.css';
 import { traduzirValidacaoNativa } from './utils/validacaoPt.ts';
 import { acompanharSistema, aplicarTema, lerTema } from './utils/tema.ts';
+import { acompanharTabelasLargas } from './utils/tabelasLargas.ts';
 
 traduzirValidacaoNativa();
 // Seção 22: tema claro, escuro ou automático (no automático acompanha o sistema)
 aplicarTema(lerTema());
 acompanharSistema();
+acompanharTabelasLargas();
 
 // Versão nova publicada com a aba aberta: as partes da versão antiga deixam de existir e a
 // tela quebra (ex.: "Refused to apply style… MIME type text/plain"). Recarrega uma vez sozinho.

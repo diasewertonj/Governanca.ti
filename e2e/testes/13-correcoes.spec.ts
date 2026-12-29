@@ -111,7 +111,8 @@ test('pedido de compra: ficha aberta atualiza sozinha, Compras vê quem aprovou,
     // Sem o Realtime local: reabre a ficha (no CI a ficha muda sozinha)
     await ti.page.reload();
     await abrirMenu(ti.page, /^Pedidos de compra/, 'Compras');
-    await ti.page.getByText(titulo).filter({ visible: true }).first().click();
+    // Na linha da tabela: o Início, que está saindo da tela, também mostra o título do pedido
+    await ti.page.getByRole('row').filter({ hasText: titulo }).getByRole('button', { name: titulo }).click();
   }
   await expect(ti.page.getByText(/^Comprado · /).first()).toBeVisible({ timeout: 20_000 });
 
