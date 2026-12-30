@@ -464,8 +464,15 @@ const FormMovimento: React.FC<{
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
           <label htmlFor="mov-qtd" className={CLASSE_ROTULO}>{tipo === 'ajuste' ? 'Diferença (+ ou −) *' : 'Quantidade *'}</label>
-          <input id="mov-qtd" type="number" step={1} min={tipo === 'ajuste' ? undefined : 1} required value={quantidade} onChange={(e) => setQuantidade(e.target.value)} className={CLASSE_CAMPO} />
+          <input id="mov-qtd" type="number" step={1} min={tipo === 'ajuste' ? undefined : 1} required value={quantidade} onChange={(e) => setQuantidade(e.target.value)} className={CLASSE_CAMPO} aria-describedby={tipo === 'ajuste' ? 'mov-qtd-ajuda' : undefined} />
         </div>
+        {tipo === 'ajuste' && (
+          <p id="mov-qtd-ajuda" className="ajuda self-end" aria-live="polite">
+            {Number.isInteger(Number(quantidade)) && Number(quantidade) !== 0
+              ? `O saldo vai de ${item.quantidade} para ${item.quantidade + Number(quantidade)}.`
+              : 'Digite só a diferença, não o saldo final. Ex.: −2 se faltam 2, 3 se sobram 3.'}
+          </p>
+        )}
         {comPessoa && (
           <div>
             <label htmlFor="mov-pessoa" className={CLASSE_ROTULO}>{tipo === 'saida' ? 'Entregue para' : 'Devolvido por'}</label>
