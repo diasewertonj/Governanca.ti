@@ -1,6 +1,7 @@
 // Seção 30 · Landing page pública (/). O sistema fica em /app/.
 import { createRoot } from 'react-dom/client';
 import './landing.css';
+import './visual.css';
 import { Landing, temaInicialLanding } from './Landing.tsx';
 import { destinoNoSistema } from './redirecionar.ts';
 import { PaginaLegal, ROTAS_LEGAIS } from './legal/PaginaLegal.tsx';

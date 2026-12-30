@@ -318,7 +318,6 @@ const AbaAssinatura: React.FC<{ abas: React.ReactNode }> = ({ abas }) => {
                 {m.planos.map((p) => (
                   <CartaoPlano
                     key={p.id}
-                    compacto
                     plano={p}
                     atual={p.id === m.plano}
                     acao={

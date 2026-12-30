@@ -3,7 +3,7 @@
  * teste, do atraso e do cancelamento seguem a seção 44 (assinatura por assento).
  */
 import React from 'react';
-import { ChevronDown } from 'lucide-react';
+import { Ic } from './desenhos.tsx';
 
 const link = 'font-semibold text-blue-700 hover:underline dark:text-blue-400';
 
@@ -81,14 +81,13 @@ export const PERGUNTAS: { p: string; r: React.ReactNode }[] = [
 ];
 
 export const Faq: React.FC = () => (
-  <div className="divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900">
+  <div className="perguntas">
     {PERGUNTAS.map((q) => (
-      <details key={q.p} className="group px-5 py-1 sm:px-6">
-        <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 font-semibold text-slate-900 dark:text-white [&::-webkit-details-marker]:hidden">
-          {q.p}
-          <ChevronDown className="h-5 w-5 shrink-0 text-slate-400 transition group-open:rotate-180" />
+      <details key={q.p}>
+        <summary>
+          <Ic n="duvida" pequeno /> {q.p}?
         </summary>
-        <div className="pb-5 leading-relaxed text-slate-600 dark:text-slate-300">{q.r}</div>
+        <div className="resposta">{q.r}</div>
       </details>
     ))}
   </div>
