@@ -690,6 +690,7 @@ const FichaImobilizado: React.FC<{
   };
 
   return (
+    <>
     <Janela
       titulo={`${i.tag} · ${i.descricao}`}
       subtitulo={
@@ -820,7 +821,9 @@ const FichaImobilizado: React.FC<{
         </dl>
         {i.loteId && <p className="texto-aux">Cadastrado em lote, junto com outros itens da mesma nota.</p>}
       </div>
+    </Janela>
       {etiqueta && <EtiquetaImobilizadoModal item={i} onClose={() => setEtiqueta(false)} />}
+      {/* 29/12: fora da ficha — dentro dela, a baixa sumia junto quando a ficha se escondia */}
       {baixando && (
         <FormBaixaImobilizado
           item={i}
@@ -831,7 +834,7 @@ const FichaImobilizado: React.FC<{
           }}
         />
       )}
-    </Janela>
+    </>
   );
 };
 
@@ -876,7 +879,7 @@ const FormBaixaImobilizado: React.FC<{ item: Imobilizado; onFechar: () => void; 
   const naBaixa = depreciacaoImobilizado(item, b.data || new Date()).valorAtual;
   return (
     <Janela
-      titulo={`Baixa de ${item.tag}`}
+      titulo={`Baixa de ${item.tag}`} idTitulo="janela-baixa-imobilizado"
       subtitulo={item.descricao}
       tamanho="m"
       onFechar={onFechar}

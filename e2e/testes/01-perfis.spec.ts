@@ -58,6 +58,8 @@ test.describe('Menu de cada perfil', () => {
     await page.getByRole('button', { name: 'Abrir menu da conta' }).click();
     await page.getByRole('menuitem', { name: 'Sair' }).click();
     await expect(menu(page)).toHaveCount(0);
+    // Ao sair, o próprio app abre a tela de entrada: espera, para não navegar por cima
+    await page.waitForURL(/#entrar/);
     await entrar(page, 'admin');
     await expect(titulo('Pessoas')).toHaveAttribute('aria-expanded', 'false');
   });

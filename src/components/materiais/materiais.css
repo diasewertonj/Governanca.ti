@@ -24,9 +24,9 @@
   display: inline-block;
   box-sizing: border-box;
   max-width: 100%;
-  border: 1px solid #bfdbfe;
-  background: #eff6ff;
-  color: #1e40af;
+  border: 1px solid var(--info-borda);
+  background: var(--cor-primaria-suave);
+  color: var(--cor-primaria-texto);
   border-radius: 999px;
   padding: 1px 10px;
   text-decoration: none;
@@ -43,13 +43,13 @@
 /* Link simples: vínculo interno pedido assim e todo link comum (cara de link) */
 .material-texto a.material-link[data-exibicao='simples'],
 .material-texto a.material-link:not([href^='nexus:']) {
-  color: #1d4ed8;
+  color: var(--cor-primaria-texto);
   text-decoration: underline;
   text-underline-offset: 2px;
   overflow-wrap: anywhere;
   cursor: pointer;
 }
-.material-texto a.material-link:not([href^='nexus:']):hover { color: #1e40af; }
+.material-texto a.material-link:not([href^='nexus:']):hover { text-decoration-thickness: 2px; }
 /* Sublinhado do grupo B/I/U/S (Lote 3) */
 .material-texto u { text-decoration: underline; text-underline-offset: 2px; }
 
@@ -57,7 +57,7 @@
 .material-texto h3 { font-size: 17px; margin: 18px 0 6px; font-weight: 700; color: var(--color-slate-900); }
 .material-texto blockquote {
   margin: 0 0 12px; padding: 10px 14px; border-left: 4px solid #f59e0b;
-  background: #fffbeb; border-radius: 0 8px 8px 0; color: var(--color-slate-700);
+  background: var(--atencao-fundo); border-radius: 0 8px 8px 0; color: var(--color-slate-700);
 }
 .material-texto blockquote p { margin: 0; }
 .material-texto pre {
@@ -80,7 +80,7 @@
 }
 .material-texto th { background: var(--color-slate-100, #f1f5f9); font-weight: 700; color: var(--color-slate-900); }
 .material-texto td > p, .material-texto th > p { margin: 0; }
-.material-texto .selectedCell { background: #dbeafe; }
+.material-texto .selectedCell { background: var(--color-blue-100, #dbeafe); }
 .material-texto ul[data-type='taskList'] { list-style: none; padding-left: 2px; }
 .material-texto ul[data-type='taskList'] li { display: flex; gap: 8px; align-items: flex-start; margin: 4px 0; }
 .material-texto ul[data-type='taskList'] li > label { margin-top: 3px; }

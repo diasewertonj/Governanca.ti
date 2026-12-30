@@ -133,7 +133,7 @@ export const MateriaisView: React.FC<{ materialInicial?: string }> = ({ material
           <h1 className="text-2xl font-bold text-slate-900">Material de apoio</h1>
           <p className="text-sm text-slate-500">Passo a passo e documentação. Rascunho só o autor e a T.I. veem; publicado conforme a audiência.</p>
         </div>
-        <button type="button" onClick={() => abrirEdicao(null)} className="inline-flex items-center gap-2 rounded-md bg-blue-700 px-3 py-2 text-sm font-medium text-white hover:bg-blue-800">
+        <button type="button" onClick={() => abrirEdicao(null)} className="btn btn-primario">
           <Plus size={16} /> Novo material
         </button>
       </div>
@@ -238,7 +238,7 @@ const VisualizarMaterial: React.FC<VisualizarProps> = ({ material, podeEditar: e
             </button>
           )}
           {editavel && (
-            <button type="button" onClick={onEditar} className="inline-flex items-center gap-1 rounded-md bg-blue-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-800">
+            <button type="button" onClick={onEditar} className="btn btn-primario">
               <Pencil size={15} /> Editar
             </button>
           )}
