@@ -16,6 +16,8 @@ export interface MaterialResumo {
   audiencia: AudienciaMaterial;
   autorId: string;
   atualizadoEm: string;
+  /** Arquivado: fora da lista, das fichas e das sugestões; dá para restaurar */
+  arquivado: boolean;
   /** Texto corrido do conteúdo, para busca na lista e sugestão no chamado */
   textoBusca: string;
 }
@@ -47,6 +49,7 @@ interface Consulta extends PromiseLike<Resposta<Linha[]>> {
   eq(coluna: string, valor: unknown): Consulta;
   in(coluna: string, valores: unknown[]): Consulta;
   is(coluna: string, valor: null): Consulta;
+  not(coluna: string, operador: string, valor: null): Consulta;
   order(coluna: string, opcoes: { ascending: boolean }): Consulta;
   limit(n: number): Consulta;
   single(): Promise<Resposta<Linha>>;
@@ -81,6 +84,7 @@ const paraResumo = (l: Linha, audiencia?: unknown): MaterialResumo => ({
   audiencia: (audiencia ?? l.audiencia) === 'ti' ? 'ti' : 'empresa',
   autorId: String(l.autor_id),
   atualizadoEm: String(l.atualizado_em),
+  arquivado: Boolean(l.arquivado_em),
   textoBusca: textoDoConteudo(l.conteudo as NoDoc | undefined),
 });
 
@@ -121,11 +125,38 @@ export async function listarMateriais(): Promise<MaterialResumo[]> {
   return (linhas ?? []).map((l) => paraResumo(l, mapa.get(String(l.id))));
 }
 
+/** Arquivados que este login pode restaurar: a T.I. vê todos; os demais, só os próprios */
+export async function listarArquivados(ehTI: boolean): Promise<MaterialResumo[]> {
+  const db = cliente();
+  let consulta = db.from('materiais_apoio').select('id,titulo,categoria,publicado,autor_id,atualizado_em,arquivado_em,conteudo').not('arquivado_em', 'is', null);
+  if (!ehTI) {
+    const user = (await db.auth.getUser()).data.user;
+    if (!user) return [];
+    consulta = consulta.eq('autor_id', user.id);
+  }
+  const [linhas, mapa] = await Promise.all([
+    (async () => semErro(await (consulta.order('arquivado_em', { ascending: false }) as unknown as PromiseLike<Resposta<Linha[]>>)))(),
+    audiencias(db),
+  ]);
+  return (linhas ?? []).map((l) => paraResumo(l, mapa.get(String(l.id))));
+}
+
+/** Arquiva ou restaura (autor ou T.I.; a RLS decide). Nada é apagado. */
+export async function arquivarMaterial(id: string, arquivar: boolean): Promise<void> {
+  const db = cliente();
+  const linhas = semErro(
+    await (db.from('materiais_apoio').update({ arquivado_em: arquivar ? new Date().toISOString() : null }).eq('id', id).select('id') as unknown as PromiseLike<Resposta<Linha[]>>)
+  );
+  // Sem permissão a RLS não dá erro: só não altera nada
+  if (!linhas?.length) throw new Error('Só quem escreveu o material ou a T.I. pode fazer isso.');
+  avisarMateriais();
+}
+
 export async function lerMaterial(id: string): Promise<MaterialCompleto> {
   const db = cliente();
   const [linha, mapa] = await Promise.all([
     (async () =>
-      semErro(await (db.from('materiais_apoio').select('id,titulo,categoria,publicado,autor_id,atualizado_em,conteudo').eq('id', id).single() as unknown as Promise<Resposta<Linha>>)))(),
+      semErro(await (db.from('materiais_apoio').select('id,titulo,categoria,publicado,autor_id,atualizado_em,arquivado_em,conteudo').eq('id', id).single() as unknown as Promise<Resposta<Linha>>)))(),
     audiencias(db),
   ]);
   return { ...paraResumo(linha, mapa.get(id)), conteudo: (linha.conteudo as NoDoc) ?? { type: 'doc', content: [] } };

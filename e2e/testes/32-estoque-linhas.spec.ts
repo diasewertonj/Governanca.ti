@@ -107,7 +107,9 @@ test.describe('Estoque de acessórios · T.I. admin, do cadastro ao saldo confer
     await linhaDoItem(page, hub).getByRole('button', { name: `Mais ações de ${hub}`, exact: true }).click();
     await page.getByRole('menuitem', { name: 'Ajuste de saldo', exact: true }).click();
     const ajuste = page.getByRole('dialog', { name: /^Ajuste · / });
-    await ajuste.getByLabel(/^Diferença/).fill('-6');
+    await expect(ajuste.getByText(/Digite só a diferença/)).toBeVisible();
+  await ajuste.getByLabel(/^Diferença/).fill('-6');
+  await expect(ajuste.getByText(/O saldo vai de 9 para 3/)).toBeVisible();
     await ajuste.getByLabel('Motivo *').fill('contagem do inventário E2E');
     await ajuste.getByRole('button', { name: 'Confirmar', exact: true }).click();
     await expect(ajuste).toBeHidden();

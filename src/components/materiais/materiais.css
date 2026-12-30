@@ -17,10 +17,8 @@
   pointer-events: none;
 }
 
-/* Vínculo interno em forma de pílula (padrão). Lote 3: pílula só para
-   vínculo interno — o href nexus: faz parte do seletor, então link comum
-   nunca ganha cara de pílula, mesmo com data-exibicao antigo. */
-.material-texto a.material-link[data-exibicao='pilula'][href^='nexus:'] {
+/* Pílula: vínculo interno (padrão) e link externo quando quem escreve escolhe */
+.material-texto a.material-link[data-exibicao='pilula'] {
   display: inline-block;
   box-sizing: border-box;
   max-width: 100%;
@@ -40,16 +38,17 @@
   overflow-wrap: anywhere;
   cursor: pointer;
 }
-/* Link simples: vínculo interno pedido assim e todo link comum (cara de link) */
-.material-texto a.material-link[data-exibicao='simples'],
-.material-texto a.material-link:not([href^='nexus:']) {
+/* Seta diz que a pílula abre um site fora do Nexus */
+.material-texto a.material-link[data-exibicao='pilula']:not([href^='nexus:'])::after { content: ' ↗' / ''; }
+/* Link simples (cara de link) */
+.material-texto a.material-link[data-exibicao='simples'] {
   color: var(--cor-primaria-texto);
   text-decoration: underline;
   text-underline-offset: 2px;
   overflow-wrap: anywhere;
   cursor: pointer;
 }
-.material-texto a.material-link:not([href^='nexus:']):hover { text-decoration-thickness: 2px; }
+.material-texto a.material-link[data-exibicao='simples']:hover { text-decoration-thickness: 2px; }
 /* Sublinhado do grupo B/I/U/S (Lote 3) */
 .material-texto u { text-decoration: underline; text-underline-offset: 2px; }
 

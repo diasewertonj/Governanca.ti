@@ -158,7 +158,7 @@ export const EditorMaterial: React.FC<Props> = ({ inicial, onVoltar, onSalvo }) 
           setLinkEditando(false);
           setLinkUrl(url);
           setLinkTitulo(dominioDe(url));
-          setLinkExibicao('simples');
+          setLinkExibicao('pilula');
           setPainel('link');
           return true;
         }
@@ -271,7 +271,7 @@ export const EditorMaterial: React.FC<Props> = ({ inicial, onVoltar, onSalvo }) 
     }
     const url = urlSegura(linkUrl);
     if (!url) return setErro('Esse endereço não é um link web válido.');
-    inserirTexto(linkTitulo.trim() || dominioDe(url), { href: url, exibicao: 'simples' });
+    inserirTexto(linkTitulo.trim() || dominioDe(url), { href: url, exibicao: linkExibicao });
     setLinkUrl('');
   };
 
@@ -368,7 +368,7 @@ export const EditorMaterial: React.FC<Props> = ({ inicial, onVoltar, onSalvo }) 
         )}
         <button type="button" title="Divisor" aria-label="Divisor" onClick={() => editor?.chain().focus().setHorizontalRule().run()} className={botao}><Minus size={15} /></button>
         {separador}
-        <button type="button" title="Link comum (aparece como link no texto)" onClick={() => { setPainel(painel === 'link' ? null : 'link'); setLinkEditando(false); setLinkExibicao('simples'); setLinkTitulo(''); setLinkUrl(''); }} className={botao}><Link2 size={15} /> Link</button>
+        <button type="button" title="Link para um site (pílula ou link simples)" onClick={() => { setPainel(painel === 'link' ? null : 'link'); setLinkEditando(false); setLinkExibicao('pilula'); setLinkTitulo(''); setLinkUrl(''); }} className={botao}><Link2 size={15} /> Link</button>
         <button type="button" title="Imagem (ou cole/arraste)" disabled={ocupado} onClick={() => arquivoRef.current?.click()} className={botao}><ImageIcon size={15} /> Imagem</button>
         <input ref={arquivoRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => void enviarArquivos([...(e.target.files ?? [])])} />
         <button type="button" title="Vincular equipamento, colaborador ou licença (aparece como pílula)" onClick={() => setPainel(painel === 'vincular' ? null : 'vincular')} className={`${botao} border-blue-600 text-blue-700`}><Users size={15} /> Vincular</button>
@@ -377,7 +377,7 @@ export const EditorMaterial: React.FC<Props> = ({ inicial, onVoltar, onSalvo }) 
 
       {selecao.link && painel !== 'link' && (
         <div className="mx-3 mt-3 sm:mx-5 flex flex-wrap items-center gap-2 text-sm text-slate-600">
-          <span>{selecao.link.interno ? `Vínculo interno (${selecao.link.exibicao === 'pilula' ? 'pílula' : 'link simples'})` : 'Link comum'} selecionado:</span>
+          <span>{selecao.link.interno ? 'Vínculo interno' : 'Link externo'} ({selecao.link.exibicao === 'pilula' ? 'pílula' : 'link simples'}) selecionado:</span>
           <button type="button" onClick={abrirEditarLink} className={botao}>Editar link</button>
           <button type="button" onClick={removerLink} className={botao}>Remover link</button>
         </div>
@@ -391,17 +391,11 @@ export const EditorMaterial: React.FC<Props> = ({ inicial, onVoltar, onSalvo }) 
             <input value={linkTitulo} onChange={(e) => setLinkTitulo(e.target.value)} placeholder="Texto que aparece" className="mb-3 w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm" />
           )}
           {internoEditando && <p className="mb-3 text-xs text-slate-500">Vínculo interno: o texto acompanha o nome do alvo. Aqui só muda a exibição.</p>}
-          {internoEditando ? (
-            <>
-              <div className="mb-3 text-xs text-slate-500">Como exibir?</div>
-              <div className="mb-3 flex gap-2 text-sm">
-                <button type="button" onClick={() => setLinkExibicao('pilula')} className={`flex-1 rounded-md border px-2 py-1.5 ${linkExibicao === 'pilula' ? 'border-blue-600 bg-blue-50 font-semibold text-blue-800' : 'border-slate-300'}`}>Pílula</button>
-                <button type="button" onClick={() => setLinkExibicao('simples')} className={`flex-1 rounded-md border px-2 py-1.5 ${linkExibicao === 'simples' ? 'border-blue-600 bg-blue-50 font-semibold text-blue-800' : 'border-slate-300'}`}>Link simples</button>
-              </div>
-            </>
-          ) : (
-            <p className="mb-3 text-xs text-slate-500">Link comum aparece como link no texto. Pílula é só para vínculo interno, pelo botão Vincular.</p>
-          )}
+          <div className="mb-2 text-xs text-slate-500">Como exibir?</div>
+          <div className="mb-3 flex gap-2 text-sm">
+            <button type="button" aria-pressed={linkExibicao === 'pilula'} onClick={() => setLinkExibicao('pilula')} className={`flex-1 rounded-md border px-2 py-1.5 ${linkExibicao === 'pilula' ? 'border-blue-600 bg-blue-50 font-semibold text-blue-800' : 'border-slate-300'}`}>Pílula</button>
+            <button type="button" aria-pressed={linkExibicao === 'simples'} onClick={() => setLinkExibicao('simples')} className={`flex-1 rounded-md border px-2 py-1.5 ${linkExibicao === 'simples' ? 'border-blue-600 bg-blue-50 font-semibold text-blue-800' : 'border-slate-300'}`}>Link simples</button>
+          </div>
           <div className="flex justify-end gap-2">
             {linkEditando && <button type="button" onClick={removerLink} className={botao}>Remover link</button>}
             <button type="button" onClick={() => { setPainel(null); setLinkEditando(false); }} className={botao}>Cancelar</button>

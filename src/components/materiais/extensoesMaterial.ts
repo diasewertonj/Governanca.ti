@@ -15,10 +15,8 @@ const LINK_INTERNO = /^nexus:(equipamento|colaborador|licenca):.+/;
 
 /**
  * Link com a forma de exibição (pílula ou simples); aceita só web e vínculos
- * internos. Lote 3: a exibição desenhada sai da regra (pílula só para vínculo
- * interno, link comum com cara de link), não só do valor guardado — artigo
- * antigo com link externo em pílula passa a aparecer como link, no editor e
- * no publicado, sem precisar regravar o conteúdo.
+ * internos. A exibição desenhada sai da regra única (exibicaoEfetivaLink), no
+ * editor e no publicado.
  */
 export const LinkMaterial = Link.extend({
   addAttributes() {

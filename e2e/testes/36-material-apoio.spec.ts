@@ -85,17 +85,18 @@ test.describe.serial('material de apoio: criar, publicar, quem lê, quem edita, 
     // Categoria: a primeira opção diferente da padrão
     await p.locator('#mat-categoria').selectOption({ index: 1 });
     categoria = await p.locator('#mat-categoria').inputValue();
-    // Links externos: o painel não oferece pílula para link comum (pílula é só do vínculo interno)
+    // Links externos: pílula já vem marcada; dá para escolher link simples
     await p.getByRole('button', { name: 'Link', exact: true }).click();
     await p.getByPlaceholder('https://…').fill(linkExterno);
     await p.getByPlaceholder('Texto que aparece').fill('Manual externo');
-    await expect(p.getByRole('button', { name: 'Pílula', exact: true })).toHaveCount(0);
+    await expect(p.getByRole('button', { name: 'Pílula', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await p.getByRole('button', { name: 'Inserir', exact: true }).click();
     await p.keyboard.press('End');
     await p.keyboard.press('Enter');
     await p.getByRole('button', { name: 'Link', exact: true }).click();
     await p.getByPlaceholder('https://…').fill(`https://exemplo.com/simples-${marca}`);
     await p.getByPlaceholder('Texto que aparece').fill('Link simples externo');
+    await p.getByRole('button', { name: 'Link simples', exact: true }).click();
     await p.getByRole('button', { name: 'Inserir', exact: true }).click();
     // Vínculo com o equipamento (vira pílula)
     await p.keyboard.press('End');
@@ -221,14 +222,49 @@ test.describe.serial('material de apoio: criar, publicar, quem lê, quem edita, 
     await expect(titulo(p, tituloGuia)).toBeVisible();
     const links = p.locator('article').getByRole('link', { name: 'Manual externo' });
     await expect(links).toHaveAttribute('href', linkExterno);
-    await expect(p.locator('article').getByRole('link', { name: 'Link simples externo' })).toBeVisible();
+    await expect(links).toHaveAttribute('data-exibicao', 'pilula');
+    await expect(p.locator('article').getByRole('link', { name: 'Link simples externo' })).toHaveAttribute('data-exibicao', 'simples');
     // Clicar no vínculo do equipamento abre a ficha dele
     await p.locator('aside').getByRole('button', { name: new RegExp(tag) }).click();
     await expect(p.getByRole('dialog').filter({ hasText: tag }).last()).toBeVisible({ timeout: 20_000 });
     await sup.ctx.close();
   });
 
-  test('6. T.I. exclui um material sem imagem (some da lista e do banco)', async ({ browser }) => {
+  test('6. arquivar tira da lista de todos sem apagar; restaurar devolve; quem só lê não arquiva', async ({ browser }) => {
+    test.setTimeout(180_000);
+    const { data: semPermissao } = await (await clienteDe('gestor')).from('materiais_apoio').update({ arquivado_em: new Date().toISOString() }).eq('id', idGuia).select('id');
+    expect(semPermissao ?? [], 'quem só lê não arquiva no banco').toHaveLength(0);
+    const sup = await sessao(browser, 'suporte');
+    const p = sup.page;
+    await abrirMaterial(p);
+    await busca(p).fill(tituloGuia);
+    await card(p, tituloGuia).click();
+    await p.getByRole('button', { name: 'Arquivar', exact: true }).click();
+    await p.getByRole('alertdialog').getByRole('button', { name: 'Arquivar', exact: true }).click();
+    await expect(p.getByRole('heading', { name: 'Material de apoio', exact: true })).toBeVisible({ timeout: 20_000 });
+    await busca(p).fill(tituloGuia);
+    await expect(p.getByText(/Nenhum material combina/)).toBeVisible();
+    expect(await lerPorTitulo('suporte', tituloGuia), 'continua no banco').toHaveLength(1);
+
+    const colab = await sessao(browser, 'colaborador');
+    await abrirMaterial(colab.page);
+    await busca(colab.page).fill(tituloGuia);
+    await expect(colab.page.getByText(/Nenhum material combina/)).toBeVisible();
+    await expect(colab.page.getByRole('button', { name: /^Arquivados/ })).toHaveCount(0);
+    await colab.ctx.close();
+
+    await p.getByRole('button', { name: /^Arquivados \(/ }).click();
+    await card(p, tituloGuia).click();
+    await expect(p.getByRole('button', { name: 'Editar', exact: true })).toHaveCount(0);
+    await p.getByRole('button', { name: 'Restaurar', exact: true }).click();
+    await expect(p.getByRole('button', { name: 'Arquivar', exact: true })).toBeVisible({ timeout: 20_000 });
+    await p.getByRole('button', { name: '← Materiais de apoio', exact: true }).click();
+    await busca(p).fill(tituloGuia);
+    await expect(card(p, tituloGuia)).toBeVisible();
+    await sup.ctx.close();
+  });
+
+  test('7. T.I. exclui um material sem imagem (some da lista e do banco)', async ({ browser }) => {
     test.setTimeout(150_000);
     const sup = await sessao(browser, 'suporte');
     const p = sup.page;

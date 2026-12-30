@@ -51,12 +51,12 @@ export function lerHrefInterno(href: string): { tipo: TipoVinculo; alvoId: strin
 }
 
 /**
- * Lote 3 (item 5, opção A): pílula é só para vínculo interno. Link comum tem
- * cara de link, mesmo que o conteúdo antigo tenha guardado "pilula" para ele.
- * Vínculo interno mantém a escolha guardada (padrão pílula, simples se pedido).
+ * Quem escreve escolhe: pílula ou link simples (30/12: a escolha voltou a valer
+ * também para link externo). Sem escolha guardada, vínculo interno é pílula e
+ * link externo é link simples.
  */
 export function exibicaoEfetivaLink(href: string, exibicao?: unknown): ExibicaoLink {
-  if (!lerHrefInterno(href)) return 'simples';
+  if (!lerHrefInterno(href)) return exibicao === 'pilula' ? 'pilula' : 'simples';
   return exibicao === 'simples' ? 'simples' : 'pilula';
 }
 

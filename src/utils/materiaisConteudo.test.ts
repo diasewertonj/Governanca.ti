@@ -34,8 +34,9 @@ describe('vínculos do material', () => {
     expect(vinculos[0].exibicao).toBe('pilula');
   });
 
-  it('pílula só para vínculo interno; link comum é simples mesmo guardado como pílula (Lote 3)', () => {
-    expect(exibicaoEfetivaLink('https://exemplo.com/guia', 'pilula')).toBe('simples');
+  it('a escolha guardada vale para vínculo interno e link externo; sem escolha, externo é simples', () => {
+    expect(exibicaoEfetivaLink('https://exemplo.com/guia', 'pilula')).toBe('pilula');
+    expect(exibicaoEfetivaLink('https://exemplo.com/guia', 'simples')).toBe('simples');
     expect(exibicaoEfetivaLink('https://exemplo.com/guia', undefined)).toBe('simples');
     expect(exibicaoEfetivaLink(hrefInterno('colaborador', 'emp-9'), 'pilula')).toBe('pilula');
     expect(exibicaoEfetivaLink(hrefInterno('colaborador', 'emp-9'), undefined)).toBe('pilula');
@@ -46,7 +47,7 @@ describe('vínculos do material', () => {
         { type: 'text', text: 'guia', marks: [{ type: 'link', attrs: { href: 'https://exemplo.com/guia', exibicao: 'pilula' } }] },
       ] }],
     };
-    expect(extrairVinculos(antigo)[0].exibicao).toBe('simples');
+    expect(extrairVinculos(antigo)[0].exibicao).toBe('pilula');
   });
 
   it('lista "Vinculado a" usa a mesma regra: interno simples não vira pílula e rótulo longo fica íntegro', () => {
@@ -61,7 +62,7 @@ describe('vínculos do material', () => {
     };
     const vinculos = extrairVinculos(docLista);
     expect(vinculos.map((v) => exibicaoEfetivaLink(v.tipo === 'link' ? (v.url ?? '') : hrefInterno(v.tipo, v.alvoId ?? ''), v.exibicao)))
-      .toEqual(['pilula', 'simples', 'simples']);
+      .toEqual(['pilula', 'simples', 'pilula']);
     expect(vinculos[0].rotulo).toBe(rotuloLongo);
   });
 
