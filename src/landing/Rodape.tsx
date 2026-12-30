@@ -3,41 +3,52 @@
  * armazenamento no navegador (sem banner: só itens necessários, sem rastreamento).
  */
 import React from 'react';
-import { LogIn } from 'lucide-react';
-import { LogoNexus } from './Landing.tsx';
+import { Marca } from './desenhos.tsx';
 
-const LINKS: [string, string][] = [
+const SECOES: [string, string][] = [
+  ['/#modulos', 'Módulos'],
+  ['/#funcionalidades', 'Por dentro'],
+  ['/#planos', 'Planos'],
+  ['/#perguntas', 'Perguntas frequentes'],
+  ['/#contato', 'Contato'],
+];
+const DOCUMENTOS: [string, string][] = [
   ['/guia', 'Guia rápido'],
   ['/termos', 'Termos de uso'],
   ['/privacidade', 'Política de privacidade'],
   ['/dpa', 'Acordo de tratamento de dados'],
-  ['/#contato', 'Contato'],
 ];
 
-export const Rodape: React.FC = () => (
-  <footer className="border-t border-slate-200 dark:border-slate-800">
-    <div className="mx-auto grid max-w-6xl grid-cols-1 gap-6 px-4 py-10 text-sm text-slate-500 sm:grid-cols-[1fr_auto] dark:text-slate-400">
-      <div>
-        <LogoNexus className="h-7 w-auto" />
-        <p className="mt-2">Cada pessoa, equipamento e licença no lugar certo.</p>
-        <nav aria-label="Documentos e contato" className="mt-4 flex flex-wrap gap-x-5 gap-y-2">
-          {LINKS.map(([href, rotulo]) => (
-            <a key={href} href={href} className="font-medium text-slate-700 hover:text-blue-700 hover:underline dark:text-slate-300 dark:hover:text-blue-400">
-              {rotulo}
-            </a>
-          ))}
-        </nav>
-        <p id="privacidade" className="mt-4 max-w-2xl">
-          Este site não usa cookies de publicidade nem de rastreamento: o navegador guarda só a sessão de login e as escolhas de tela, como o tema.{' '}
-          <a href="/privacidade" className="underline hover:text-slate-800 dark:hover:text-white">
-            Detalhes na Política de privacidade
-          </a>
-          .
-        </p>
-      </div>
-      <a href="/app/" className="inline-flex items-center gap-1.5 self-start font-semibold text-blue-700 hover:underline dark:text-blue-400">
-        <LogIn className="h-4 w-4" /> Entrar no sistema
+const Coluna: React.FC<{ titulo: string; links: [string, string][] }> = ({ titulo, links }) => (
+  <nav aria-label={titulo}>
+    <h2>{titulo}</h2>
+    {links.map(([href, rotulo]) => (
+      <a key={href} href={href}>
+        {rotulo}
       </a>
+    ))}
+  </nav>
+);
+
+export const Rodape: React.FC = () => (
+  <footer className="lp rodape">
+    <div className="miolo">
+      <div className="colunas">
+        <div>
+          <Marca />
+          <p className="lema">Cada pessoa, equipamento e licença no lugar certo.</p>
+          <p id="privacidade" className="cookies">
+            Este site não usa cookies de publicidade nem de rastreamento: o navegador guarda só a sessão de login e as escolhas de tela, como o tema.{' '}
+            <a href="/privacidade">Detalhes na Política de privacidade</a>.
+          </p>
+        </div>
+        <Coluna titulo="Navegação" links={SECOES} />
+        <Coluna titulo="Documentos" links={DOCUMENTOS} />
+      </div>
+      <div className="fim">
+        <span>© {new Date().getFullYear()} Nexus</span>
+        <a href="/app/">Entrar no sistema</a>
+      </div>
     </div>
   </footer>
 );
