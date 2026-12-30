@@ -9,24 +9,24 @@ import { CheckCircle2 } from 'lucide-react';
 import { Ic } from './desenhos.tsx';
 import { planosSite, precoTexto, type PlanoSite } from './publico.ts';
 
-/** Enquanto o banco não responde (ou sem banco): o modelo aprovado, sem preço */
+/** Enquanto o banco não responde (ou sem banco): os mesmos nomes do banco, sem preço nem mínimo */
 export const PLANOS_PADRAO: PlanoSite[] = [
   {
     id: 'essencial',
-    nome: 'Empresa',
+    nome: 'Essencial',
     descricao: 'Para a empresa que cuida da própria T.I.',
     preco_assento: null,
-    minimo_assentos: 30,
+    minimo_assentos: 1,
     limite_empresas: 1,
     inclui: ['1 empresa', 'Todo o sistema: inventário, licenças, contratos, chamados, admissão e desligamento', 'Custos da T.I. e relatórios', 'Suporte por e-mail em horário comercial'],
     destaque: false,
   },
   {
     id: 'profissional',
-    nome: 'Multiempresa',
+    nome: 'Profissional',
     descricao: 'Para grupos, holdings e prestadoras que cuidam da T.I. de várias empresas ou clientes.',
     preco_assento: null,
-    minimo_assentos: 100,
+    minimo_assentos: 1,
     limite_empresas: null,
     inclui: ['Várias empresas na mesma conta', 'Todo o sistema: inventário, licenças, contratos, chamados, admissão e desligamento', 'Custos da T.I. e relatórios', 'Suporte por e-mail em horário comercial'],
     destaque: true,

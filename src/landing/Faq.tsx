@@ -76,7 +76,7 @@ export const PERGUNTAS: { p: string; r: React.ReactNode }[] = [
   },
   {
     p: 'Posso ter várias empresas na mesma conta',
-    r: 'Sim, no plano Multiempresa: grupos, holdings e prestadoras cuidam de várias empresas ou clientes com um só login, trocando de empresa no topo da tela. O plano Empresa é para uma empresa.',
+    r: 'Sim, no plano para várias empresas: grupos, holdings e prestadoras cuidam de várias empresas ou clientes com um só login, trocando de empresa no topo da tela. O outro plano é para uma empresa só.',
   },
 ];
 
