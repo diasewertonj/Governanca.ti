@@ -120,6 +120,8 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
     topoCorpo.current?.closest('.janela-corpo')?.scrollTo({ top: 0 });
   }, [aba]);
   const [termSuccess, setTermSuccess] = useState<string | null>(null);
+  // Falha ao substituir o termo anterior: fica na tela (o sucesso some sozinho)
+  const [termAviso, setTermAviso] = useState<{ id: string; texto: string } | null>(null);
   const [conferencia, setConferencia] = useState<ItemTermo[] | null>(null);
   const [conferenciaDev, setConferenciaDev] = useState<ItemTermo[] | null>(null);
   const [gerandoTermo, setGerandoTermo] = useState(false);
@@ -411,6 +413,8 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
   const handleGenerateTerm = async (itens: ItemTermo[], motivoSubstituicao = '', tipo: 'entrega' | 'devolucao' = 'entrega'): Promise<string | null> => {
     const doc = tipo === 'entrega' ? settings.docEntrega || DOC_ENTREGA_PADRAO : settings.docDevolucao || DOC_DEVOLUCAO_PADRAO;
     setGerandoTermo(true);
+    setTermAviso(null);
+    setTermSuccess(null);
     const newTerm = await createTerm({
       tipo,
       colaboradorId: employee.id,
@@ -436,6 +440,7 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
       return 'O termo não foi gerado. Os itens conferidos continuam aqui; tente de novo.';
     }
     // Entrega nova substitui a vigente; recibo que devolve tudo encerra a vigente
+    let substituiu = true;
     const devolveuTudo = tipo === 'devolucao' && currentAssets.length === 0;
     if (vigente && (tipo === 'entrega' || devolveuTudo)) {
       const falha = await cancelarTermo(
@@ -443,13 +448,18 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
         tipo === 'entrega' ? motivoSubstituicao || 'Termo atualizado: itens entregues ou devolvidos' : `Itens devolvidos (recibo ${newTerm.codigo})`,
         newTerm.id
       );
-      if (falha) setTermSuccess(`Termo ${newTerm.codigo} gerado, mas o anterior (${vigente.codigo}) não foi substituído: ${falha}. Cancele-o na tela do termo.`);
+      if (falha) {
+        substituiu = false;
+        setTermAviso({ id: employee.id, texto: `Termo ${newTerm.codigo} gerado, mas o anterior (${vigente.codigo}) não foi substituído: ${falha}. Cancele-o na tela do termo.` });
+      }
     }
     setGerandoTermo(false);
     setConferencia(null);
     setConferenciaDev(null);
-    setTermSuccess(`${tipo === 'entrega' ? 'Termo' : 'Recibo'} ${newTerm.codigo} gerado com sucesso!`);
-    setTimeout(() => setTermSuccess(null), 3000);
+    if (substituiu) {
+      setTermSuccess(`${tipo === 'entrega' ? 'Termo' : 'Recibo'} ${newTerm.codigo} gerado com sucesso!`);
+      setTimeout(() => setTermSuccess(null), 3000);
+    }
     setSelectedTermForPrint(newTerm);
     return null;
   };
@@ -524,7 +534,7 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
                 vazio: 'Nenhum acessório com a pessoa.',
                 linhas: acessoriosComPessoa.map((a) => {
                   const item = estoque.find((i) => i.id === a.itemId);
-                  return { item: item?.nome || 'Acessório', detalhe: `${a.qtd} un.`, data: a.ultimo ? a.ultimo.slice(0, 10) : undefined };
+                  return { item: item?.nome || 'Acessório', detalhe: `${a.qtd} un.`, data: a.ultimo || undefined };
                 }),
               },
             ]
@@ -556,7 +566,7 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
           linhas: employeeTerms.map((t) => ({
             item: `${t.codigo} · ${t.tipo === 'entrega' ? 'entrega' : 'devolução'}`,
             detalhe: situacaoTermo(t, false, terms.find((x) => x.id === t.substituidoPor)?.codigo).rotulo,
-            data: t.dataEmissao?.slice(0, 10),
+            data: t.dataEmissao,
           })),
         },
         {
@@ -566,7 +576,7 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
           linhas: returnedHistory.map(({ asset, entry }) => ({
             item: `${asset.tag} · ${asset.nome}`,
             detalhe: [`desde ${formatDate(entry.dataEntrega)}`, entry.motivoDevolucao].filter(Boolean).join(' · '),
-            data: entry.dataDevolucao?.slice(0, 10),
+            data: entry.dataDevolucao,
           })),
         },
         {
@@ -575,7 +585,7 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
           vazio: 'Nenhum em aberto.',
           linhas: chamados
             .filter((t) => t.status !== 'resolvido' && t.status !== 'cancelado')
-            .map((t) => ({ item: `${t.codigo} · ${t.titulo}`, detalhe: ROTULO_PROCESSO[t.tipo] || t.categoria, data: t.dataCriacao?.slice(0, 10) })),
+            .map((t) => ({ item: `${t.codigo} · ${t.titulo}`, detalhe: ROTULO_PROCESSO[t.tipo] || t.categoria, data: t.dataCriacao })),
         },
       ],
     };
@@ -701,6 +711,12 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
           <p role="status" className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-emerald-800">
             <CheckCircle2 className="ico" />
             {termSuccess}
+          </p>
+        )}
+        {termAviso?.id === employee.id && (
+          <p role="alert" className="flex items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-amber-900">
+            <AlertCircle className="ico shrink-0" />
+            {termAviso.texto}
           </p>
         )}
 
@@ -846,7 +862,7 @@ export const Employee360Modal: React.FC<Employee360ModalProps> = ({ employeeId, 
                     <li key={r.itemId}>
                       {r.texto}
                       {de && <> de {nomePessoa(de.id, de.nome)}</>}
-                      {r.em && <span className="texto-aux">, em {formatDate(r.em.slice(0, 10))}</span>}
+                      {r.em && <span className="texto-aux">, em {formatDate(r.em)}</span>}
                     </li>
                   );
                 })}

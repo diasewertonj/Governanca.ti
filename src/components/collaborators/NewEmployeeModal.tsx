@@ -3,11 +3,14 @@ import { createPortal } from 'react-dom';
 import { IconeDado } from '../ui/iconesDado.ts';
 import { COR_ASSUNTO, TituloSecao } from '../ui/CartaoInfo.tsx';
 import { useApp } from '../../context/AppContext.tsx';
+import { useRegistrarPendencias } from '../../hooks/usePendencias.ts';
+import { confirmarDescarte } from '../comum/BarraAlteracoes.tsx';
 import type { Employee, EmployeeStatus, TipoVinculo, UserRole } from '../../types/index.ts';
 import { ehColaboradorDaEmpresa } from '../../types/index.ts';
 import { emailDaEmpresa, sugerirEmail } from '../../utils/emailEmpresa.ts';
 import { UserPlus, UserCog, User, Briefcase } from 'lucide-react';
 import { Janela } from '../ui/Janela.tsx';
+import { CampoPessoa } from '../ui/CampoPessoa.tsx';
 import { confirmar, confirmarComVolta } from '../ui/dialogo.tsx';
 import { CampoMascara } from '../ui/Campos.tsx';
 import { isoLocal } from '../../utils/formatters.ts';
@@ -82,7 +85,8 @@ export const NewEmployeeModal: React.FC<NewEmployeeModalProps> = ({ onClose, ini
   const emailSugeridoRepetido = !emailTocado && !!email && usados.some((u) => u.toLowerCase() === email.replace(/\d+@/, '@').toLowerCase());
   const emailMudou = editando && email.trim().toLowerCase() !== colaborador.email;
 
-  const activeEmployees = employees.filter((e) => e.status === 'ativo' && e.id !== colaborador?.id && ehColaboradorDaEmpresa(e));
+  // Gestor de férias continua escolhível (e visível, se já é o gestor)
+  const gestores = employees.filter((e) => e.status !== 'desligado' && e.id !== colaborador?.id && ehColaboradorDaEmpresa(e));
   // Lote 2 · criar sem sair: cargo sugere os que já existem (fonte única é o
   // cargo das pessoas); setor novo só quem já pode criar setor (ti_admin, RLS)
   const cargos = cargosExistentes(employees);
@@ -104,6 +108,15 @@ export const NewEmployeeModal: React.FC<NewEmployeeModalProps> = ({ onClose, ini
     if (!item) return setErroSetor(falha || 'Não foi possível cadastrar o setor.');
     setSetorId(item.id);
     setNovoSetor(null);
+  };
+
+  // Esc, X ou Cancelar com o formulário mexido perguntam antes
+  const atual = JSON.stringify([nome, email, matricula, cargo, setorId, gestorId, status, dataAdmissao, telefone, tipo, novoSetor?.nome.trim() || '']);
+  const [valoresIniciais] = useState(atual);
+  const rascunho = atual !== valoresIniciais ? [colaborador ? `Edição de ${colaborador.nome} não salva` : 'Colaborador novo não cadastrado'] : [];
+  useRegistrarPendencias(`colaborador:${colaborador?.id ?? 'novo'}`, rascunho);
+  const fechar = () => {
+    if (!salvando) void confirmarDescarte(rascunho).then((ok) => ok && onClose());
   };
 
   // Edição: grava só o que mudou e só fecha depois do banco confirmar
@@ -210,10 +223,10 @@ export const NewEmployeeModal: React.FC<NewEmployeeModalProps> = ({ onClose, ini
       tamanho="m"
       icone={<UserPlus className="ico" />}
       titulo={editando ? `Editar dados de ${colaborador.nome}` : 'Novo colaborador'}
-      onFechar={onClose}
+      onFechar={fechar}
       rodape={
         <>
-          <button type="button" onClick={onClose} className="btn btn-secundario">
+          <button type="button" onClick={fechar} className="btn btn-secundario">
             Cancelar
           </button>
           <button type="submit" form="form-colaborador" disabled={salvando} className="btn btn-primario">
@@ -378,14 +391,7 @@ export const NewEmployeeModal: React.FC<NewEmployeeModalProps> = ({ onClose, ini
               {/* Cadastro novo sem o status (entra ativo): o líder ocupa a linha com a admissão */}
               <div className={editando ? '' : 'md:col-span-2'}>
                 <label htmlFor="colab-gestor" className="rotulo"><IconeDado rotulo="Gestor" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Gestor</label>
-                <select id="colab-gestor" value={gestorId} onChange={(e) => setGestorId(e.target.value)} className="campo">
-                  <option value="">Sem gestor (diretoria)</option>
-                  {activeEmployees.map((emp) => (
-                    <option key={emp.id} value={emp.id}>
-                      {emp.nome} ({emp.cargo})
-                    </option>
-                  ))}
-                </select>
+                <CampoPessoa id="colab-gestor" value={gestorId} onChange={setGestorId} pessoas={gestores} vazio="Sem gestor (diretoria)" />
               </div>
               {editando && <div>{campoStatus}</div>}
               <div>

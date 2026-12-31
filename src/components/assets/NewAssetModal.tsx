@@ -6,6 +6,7 @@ import type { Asset } from '../../types/index.ts';
 import { Building2, Copy, Package, Plus, Laptop, Cpu, User, Receipt, Link2 } from 'lucide-react';
 import { useRecursos } from '../../context/RecursosContext.tsx';
 import { Janela } from '../ui/Janela.tsx';
+import { CampoPessoa } from '../ui/CampoPessoa.tsx';
 import { Abas } from '../ui/Abas.tsx';
 import { RodapeEtapas } from '../ui/RodapeEtapas.tsx';
 import { CampoMascara, CampoMoeda, CampoSugestoes } from '../ui/Campos.tsx';
@@ -1286,18 +1287,13 @@ export const NewAssetModal: React.FC<NewAssetModalProps> = ({ onClose, ativo, in
                 {!ativo && !usoGeral && !entregaNoPasso && (
                   <div className="sm:col-span-2">
                     <label htmlFor="ativo-alocacao" className="rotulo"><IconeDado rotulo="Entregar para (opcional)" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Entregar para (opcional)</label>
-                    <select id="ativo-alocacao" value={custodianteId} onChange={(e) => setCustodianteId(e.target.value)} className="campo">
-                      <option value="">Manter disponível no estoque de T.I.</option>
-                      <optgroup label="Entregar a um colaborador">
-                        {employees
-                          .filter((emp) => emp.status === 'ativo')
-                          .map((emp) => (
-                            <option key={emp.id} value={emp.id}>
-                              {emp.nome} ({emp.cargo})
-                            </option>
-                          ))}
-                      </optgroup>
-                    </select>
+                    <CampoPessoa
+                    id="ativo-alocacao"
+                    value={custodianteId}
+                    onChange={setCustodianteId}
+                    pessoas={employees.filter((emp) => emp.status === 'ativo')}
+                    vazio="Manter disponível no estoque de T.I."
+                  />
                     {custodianteId && <p className="ajuda">Ao cadastrar, você confirma a entrega (de → para, termo e o que falta fazer).</p>}
                   </div>
                 )}

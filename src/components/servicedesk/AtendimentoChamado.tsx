@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom';
 import { Ban, CheckCircle2, RotateCcw, Star } from 'lucide-react';
 import { Janela } from '../ui/Janela.tsx';
 import { useApp } from '../../context/AppContext.tsx';
+import { useRegistrarPendencias } from '../../hooks/usePendencias.ts';
+import { confirmarDescarte } from '../comum/BarraAlteracoes.tsx';
 import type { CausaChamado, EventoChamado, MotivoCancelamento, Ticket, TipoSolucao } from '../../types/index.ts';
 import { formatDateTime } from '../../utils/formatters.ts';
 import {
@@ -254,9 +256,15 @@ export const FormResolucao: React.FC<{ ticket: Ticket; onClose: () => void }> = 
   const [tempo, setTempo] = useState('');
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
+  const rascunho = causa || solucao.trim() || proximoPasso.trim() || tempo.trim() ? [`Solução do chamado ${ticket.codigo} não registrada`] : [];
+  useRegistrarPendencias(`solucao:${ticket.id}`, rascunho);
+  const fechar = () => {
+    if (!salvando) void confirmarDescarte(rascunho).then((ok) => ok && onClose());
+  };
 
   const enviar = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (salvando) return;
     const dados = {
       causa: causa || undefined,
       solucao,
@@ -276,13 +284,13 @@ export const FormResolucao: React.FC<{ ticket: Ticket; onClose: () => void }> = 
   return (
     <JanelaAcao
       titulo={`Registrar solução · ${ticket.codigo}`}
-      onClose={onClose}
+      onClose={fechar}
       idForm={`${id}-form`}
       rodape={
         <>
           <span />
           <span className="flex gap-2">
-            <button type="button" onClick={onClose} className="btn btn-secundario">Cancelar</button>
+            <button type="button" onClick={fechar} className="btn btn-secundario">Cancelar</button>
             <button type="submit" form={`${id}-form`} disabled={salvando} className="btn btn-primario">
               {salvando ? 'Registrando…' : 'Registrar e encerrar'}
             </button>

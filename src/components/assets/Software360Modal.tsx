@@ -206,7 +206,7 @@ export const Software360Modal: React.FC<Software360ModalProps> = ({ softwareId, 
       titulo: `Inativar ${license.nome}?`,
       mensagem: `${explicacao}\n\nEx.: contrato encerrado; trocado pelo Google Workspace.`,
       rotulo: 'Motivo da inativação',
-      minimo: 3,
+      minimo: 5,
       confirmar: 'Inativar',
       perigo: true,
     });
@@ -611,8 +611,12 @@ export const Software360Modal: React.FC<Software360ModalProps> = ({ softwareId, 
                     type="button"
                     className="link inline-flex items-center gap-1"
                     onClick={async () => {
-                      const { linkTemporarioDb } = await import('../../services/supabaseDb.ts');
-                      window.open(await linkTemporarioDb(license.anexoCaminho as string), '_blank', 'noopener');
+                      try {
+                        const { linkTemporarioDb } = await import('../../services/supabaseDb.ts');
+                        window.open(await linkTemporarioDb(license.anexoCaminho as string), '_blank', 'noopener');
+                      } catch (err) {
+                        setFeedbackMsg({ text: `Não foi possível abrir o anexo: ${err instanceof Error ? err.message : 'tente de novo'}`, type: 'error' });
+                      }
                     }}
                   >
                     <Paperclip className="ico-sm" aria-hidden="true" /> {license.anexoNome || 'Abrir anexo'}

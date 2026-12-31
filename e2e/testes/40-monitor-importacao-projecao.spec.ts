@@ -225,6 +225,8 @@ test.describe('importação, monitoramento e projeção', () => {
 
   // ================================================================ 3. monitoramento
   test.beforeAll(() => {
+    // No uso real a configuração nasce na primeira leitura do conector; sem ela a reavaliação não roda
+    psql("insert into public.monitor_config (empresa_id) values ('emp-0001') on conflict (empresa_id) do nothing;");
     psql(`insert into public.monitor_dispositivos (id, empresa_id, node_id, nome, hostname, online, offline_desde, ultimo_contato, vigilancia) values
           ('disp-e40-a-${SUFIXO}', 'emp-0001', 'node//e40a${SUFIXO}', '${pcLigado}', 'pc-on-${SUFIXO}', true, null, now(), 'sempre_ligado'),
           ('disp-e40-b-${SUFIXO}', 'emp-0001', 'node//e40b${SUFIXO}', '${pcDesligado}', 'pc-off-${SUFIXO}', false, now() - interval '1 day', now() - interval '1 day', 'sempre_ligado');
@@ -233,6 +235,8 @@ test.describe('importação, monitoramento e projeção', () => {
   });
   test.afterAll(() => {
     psql(limparMonitor);
+    // Sem a configuração, a carga volta ao estado em que o 35 a espera (ele cria alertas à mão)
+    psql("delete from public.monitor_config where empresa_id = 'emp-0001';");
   });
 
   test('3a. monitoramento (lista de máquinas): PDF abre o relatório; filtros mostram só o esperado', async ({ browser }) => {

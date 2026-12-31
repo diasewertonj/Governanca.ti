@@ -116,6 +116,13 @@ describe('livro único', () => {
 
   const base = { licencas: [], contratos: [], pedidos: [], ativos: [], departamentos: [] };
 
+  it('pedido aprovado à noite em 31/12 fica no ano do dia local, não no do carimbo UTC', () => {
+    const competencia = new Date(2025, 11, 31, 22, 0).toISOString();
+    const dados = { ...base, faturas: [], pedidos: [{ id: 'p1', status: 'aprovado', categoria: 'hardware' as const, valor: 100, competencia }] };
+    expect(lancamentosDoLivro(dados, 2025)).toMatchObject([{ situacao: 'comprometido', mes: 11 }]);
+    expect(lancamentosDoLivro(dados, 2026)).toHaveLength(0);
+  });
+
   it('pedido com fatura cancelada volta a contar como comprometido', () => {
     const l = lancamentosDoLivro(
       {

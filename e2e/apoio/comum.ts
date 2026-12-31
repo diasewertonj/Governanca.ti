@@ -180,3 +180,15 @@ export async function ultimoEmail(para: string): Promise<{ assunto: string; html
   }
   throw new Error(`Nenhum e-mail para ${para} na caixa falsa`);
 }
+
+/** Campo de pessoa com busca: abre a lista e escolhe a primeira opção que bate; devolve o texto. */
+export async function escolherPessoa(campo: Locator, padrao: RegExp | string): Promise<string> {
+  await campo.click();
+  const lista = campo.page().locator(`[id="${await campo.getAttribute('aria-controls')}"]`);
+  const opcao = lista.getByRole('option').filter({ hasText: padrao }).first();
+  await expect(opcao).toBeVisible();
+  const texto = await opcao.innerText();
+  await opcao.click();
+  await expect(lista).toBeHidden();
+  return texto;
+}

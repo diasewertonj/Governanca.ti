@@ -246,7 +246,9 @@ select harness.rodar('plataforma', 'PL29 o cliente não vê as contas nem os pla
     perform harness.cliente();
     perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000091","role":"authenticated"}', true);
     set local role authenticated;
-    perform harness.espera($s$select 1 from public.contas$s$, 1);
+    -- 31/12: nem a própria (tinha anotações internas e preço); ele recebe o que pode ver por minha_conta()
+    perform harness.espera($s$select 1 from public.contas$s$, 0);
+    if public.minha_conta() is null then raise exception 'minha_conta parou de responder'; end if;
     perform harness.espera($s$select 1 from public.empresas$s$, 1);
     perform harness.espera($s$select 1 from public.contatos_site$s$, 0);
   end $x$$q$);

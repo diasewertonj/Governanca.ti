@@ -7,6 +7,7 @@
  * em utils/custosTi, delega para cá; não há segundo motor invisível).
  */
 import type { Asset, CategoriaDespesa, GrupoDepreciacao, ItemPedido, VidaUtil } from '../types/index.ts';
+import { diaLocal } from './formatters.ts';
 import { totalCompradoDoItem } from './licencaPedido.ts';
 import { anosDeVida, depreciacao, grupoDoAtivo, somarMeses } from './patrimonio.ts';
 
@@ -913,7 +914,11 @@ export function lancamentosDoLivro(
     });
   });
 
-  const anoCorrenteMes = (iso?: string) => (iso && iso.startsWith(prefixo) ? Number(iso.slice(5, 7)) - 1 : null);
+  // Carimbo vem em UTC: depois das 21h o corte direto caía no dia (ou ano) seguinte
+  const anoCorrenteMes = (iso?: string) => {
+    const dia = diaLocal(iso);
+    return dia.startsWith(prefixo) ? Number(dia.slice(5, 7)) - 1 : null;
+  };
   dados.pedidos
     .filter((p) => (p.status === 'aprovado' || p.status === 'comprado' || p.status === 'recebido') && !comFatura.has(p.id))
     .forEach((p) => {

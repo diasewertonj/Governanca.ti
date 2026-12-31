@@ -46,7 +46,8 @@ import { AbasMaquina } from './AbasMaquina.tsx';
 import { baixarCsv, baixarExcel, paraCsv, paraExcelAbas } from '../../utils/financeiro.ts';
 import { celulasCsv, htmlRelatorioLista, imprimirHtml, nomeArquivo, resumoLista, tabelaLista, usuarioCurto, type InfoMaquina } from '../../utils/exportarMonitor.ts';
 import { JanelaSilenciar } from './JanelaSilenciar.tsx';
-import { MonitoramentoSettings } from './MonitoramentoSettings.tsx';
+import { MonitoramentoSettings, PENDENCIA_MONITORAMENTO } from './MonitoramentoSettings.tsx';
+import { confirmarDescarte } from '../comum/BarraAlteracoes.tsx';
 import {
   alertasVisiveis,
   atualizacaoAtrasada,
@@ -157,6 +158,7 @@ export const MonitoramentoView: React.FC<{ abaInicial?: string }> = ({ abaInicia
   const [selDisp, setSelDisp] = useState<string | null>(null);
   const [selAlerta, setSelAlerta] = useState<string | null>(null);
   const [configurando, setConfigurando] = useState(inicio.configurar && currentRole === 'ti_admin');
+  const [configAlterada, setConfigAlterada] = useState(false);
   const [criando, setCriando] = useState<DispositivoMonitor | null>(null);
   const [silenciando, setSilenciando] = useState<{ alvo: string; f: (ate: Date, motivo: string) => Promise<unknown> } | null>(null);
   const [escolha, setEscolha] = useState<Record<string, string>>({});
@@ -1045,8 +1047,8 @@ export const MonitoramentoView: React.FC<{ abaInicial?: string }> = ({ abaInicia
 
       {disp && janelaMaquina(disp)}
       {configurando && (
-        <Janela tamanho="g" icone={<Settings className="ico" />} titulo="Configurar o monitoramento" subtitulo="Conector do MeshCentral e regras dos alertas" onFechar={() => setConfigurando(false)}>
-          <MonitoramentoSettings />
+        <Janela tamanho="g" icone={<Settings className="ico" />} titulo="Configurar o monitoramento" subtitulo="Conector do MeshCentral e regras dos alertas" onFechar={() => void confirmarDescarte(configAlterada ? [PENDENCIA_MONITORAMENTO] : []).then((ok) => ok && setConfigurando(false))}>
+          <MonitoramentoSettings onAlterado={setConfigAlterada} />
         </Janela>
       )}
       {criando && (

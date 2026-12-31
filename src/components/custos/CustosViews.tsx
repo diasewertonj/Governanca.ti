@@ -10,7 +10,7 @@ import { useApp } from '../../context/AppContext.tsx';
 import { CampoMoeda } from '../ui/Campos.tsx';
 import { useCompras } from '../../context/ComprasContext.tsx';
 import type { Orcamento } from '../../types/index.ts';
-import { baixarExcel, brl, brlOuTraco, paraExcelAbas } from '../../utils/financeiro.ts';
+import { baixarExcel, brl, brlOuTraco, paraExcelAbas, ROTULO_CATEGORIA } from '../../utils/financeiro.ts';
 import { formatDate, plural } from '../../utils/formatters.ts';
 import { ROTULO_AQUISICOES_RECENTES, ROTULO_GRUPO_DEPRECIACAO, textoForaDoValorAtual } from '../../utils/patrimonio.ts';
 import { ROTULO_MOTIVO_BAIXA } from '../../utils/cicloVida.ts';
@@ -82,9 +82,12 @@ export const ProjecaoCustosView: React.FC<{ abas?: React.ReactNode }> = ({ abas 
       avulsos: seguinte.avulsos,
     });
     const existentes = orcamentos.filter((o) => o.ano === proximo && !o.area.trim());
+    // Categoria que a projeção não gera continua no orçamento e soma ao total
+    const substituidas = existentes.filter((o) => geradas.some((l) => l.categoria === o.categoria));
+    const mantidas = existentes.filter((o) => !substituidas.includes(o));
     const ok = await confirmar({
       titulo: `Gerar o orçamento de ${proximo} a partir da projeção`,
-      mensagem: `Cria as linhas gerais (sem setor), uma por categoria, somando ${brl(seguinte.total)} — o total simulado, com os meses de cada linha.${existentes.length === 1 ? ` A linha geral que ${proximo} já tem nessa categoria é substituída.` : existentes.length ? ` As ${existentes.length} linhas gerais que ${proximo} já tem nessas categorias são substituídas.` : ''}`,
+      mensagem: `Cria as linhas gerais (sem setor), uma por categoria, somando ${brl(seguinte.total)} — o total simulado, com os meses de cada linha.${substituidas.length === 1 ? ` A linha geral que ${proximo} já tem nessa categoria é substituída.` : substituidas.length ? ` As ${substituidas.length} linhas gerais que ${proximo} já tem nessas categorias são substituídas.` : ''}${mantidas.length ? ` Continuam como estão, somando ao orçamento: ${mantidas.map((o) => `${ROTULO_CATEGORIA[o.categoria]} (${brl(o.valorAnual)})`).join(', ')}.` : ''}`,
       confirmar: 'Gerar orçamento',
       cancelar: 'Voltar',
     });

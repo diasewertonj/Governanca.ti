@@ -13,7 +13,7 @@ import { SELO_STATUS_PEDIDO, rotuloStatusPedido, cotacaoPronta, esperaPorMim, pe
 
 const emCotacao = (p: PedidoCompra) => p.status === 'em_cotacao' || p.status === 'aguardando';
 import { normalizar } from '../../utils/processos.ts';
-import { formatDate, plural } from '../../utils/formatters.ts';
+import { diaLocal, formatDate, plural } from '../../utils/formatters.ts';
 import { Busca, CabecalhoTela, Vazio } from '../ui/Tela.tsx';
 import { ATALHOS_PASSADO, dentroDoPeriodo, usePeriodo } from '../ui/FiltroPeriodo.tsx';
 import { FormPedido, pedidoVazio } from './FormPedido.tsx';
@@ -38,7 +38,7 @@ export const PedidosCompraView: React.FC<{ abas?: React.ReactNode; abaInicial?: 
   // Revisão de usabilidade: o RH vê na lista só os pedidos que ele mesmo fez
   const base = currentRole === 'rh' ? pedidos.filter((p) => p.solicitanteId === currentUser?.id) : pedidos;
   const lista = base
-    .filter((p) => dentroDoPeriodo(dataBase === 'pedido' ? p.criadoEm : p.aprovadoEm, periodo))
+    .filter((p) => dentroDoPeriodo(diaLocal(dataBase === 'pedido' ? p.criadoEm : p.aprovadoEm), periodo))
     .filter((p) =>
       filtro === 'meus'
         ? esperaPorMim(p, currentRole, currentUser?.id)
@@ -63,7 +63,7 @@ export const PedidosCompraView: React.FC<{ abas?: React.ReactNode; abaInicial?: 
       'pedidos-de-compra.csv',
       paraCsv(
         ['Código', 'Pedido', 'Situação', 'Categoria', 'Setor', 'Pedido por', 'Criado em', 'Aprovado em', ...(isTI ? ['Valor (R$)'] : [])],
-        lista.map((p) => [p.codigo, p.titulo, rotuloStatusPedido(p), ROTULO_CATEGORIA[p.categoria], p.area, nome(p.solicitanteId, p.solicitanteNome), p.criadoEm.slice(0, 10), p.aprovadoEm?.slice(0, 10) || '', ...(isTI ? [valorDoPedido(p)] : [])])
+        lista.map((p) => [p.codigo, p.titulo, rotuloStatusPedido(p), ROTULO_CATEGORIA[p.categoria], p.area, nome(p.solicitanteId, p.solicitanteNome), diaLocal(p.criadoEm), diaLocal(p.aprovadoEm), ...(isTI ? [valorDoPedido(p)] : [])])
       )
     );
 

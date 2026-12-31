@@ -200,7 +200,7 @@ export async function salvarPadraoTagImobilizadoDb(r: RegraTag): Promise<void> {
 // -----------------------------------------------------------------------------
 export async function listarAtivosContabeisDb(): Promise<AtivoContabil[]> {
   if (!supabase) return [];
-  const data = (await checar(bd().rpc('ativos_contabeis'))) as Linha[] | null;
+  const data = (await checar(lerTudo<Linha>(() => bd().rpc('ativos_contabeis').order('id')))) as Linha[] | null;
   return (data || []).map((r) => {
     const f = (r.fiscal || {}) as Linha;
     const fiscal: FiscalData = {

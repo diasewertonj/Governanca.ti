@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import { useRegistrarPendencias } from '../../hooks/usePendencias.ts';
+import { arquivosColados } from '../../utils/arquivosColados.ts';
 import { extensoesMaterial } from './extensoesMaterial.ts';
 import { ligarBotoesCopiar, useResolverVinculos } from './resolverVinculos.ts';
 import {
@@ -144,7 +145,8 @@ export const EditorMaterial: React.FC<Props> = ({ inicial, onVoltar, onSalvo }) 
     editorProps: {
       attributes: { class: 'material-texto min-h-[320px] outline-none px-1 py-2' },
       handlePaste: (view, event) => {
-        const arquivos = [...(event.clipboardData?.files ?? [])];
+        // Word/Excel mandam uma imagem junto do texto: havendo texto, vale o texto
+        const arquivos = arquivosColados(event.clipboardData);
         if (arquivos.some((f) => f.type.startsWith('image/'))) {
           event.preventDefault();
           void enviarArquivosRef.current(arquivos);
@@ -289,6 +291,8 @@ export const EditorMaterial: React.FC<Props> = ({ inicial, onVoltar, onSalvo }) 
     if (problema) return setErro(problema);
     setOcupado(true);
     setErro(null);
+    // O autosave já agendado não pode gravar por cima (duplicaria ou despublicaria)
+    salvandoRef.current = true;
     try {
       const id = await salvarMaterial({ id: idRef.current, titulo, categoria, conteudo, publicado, audiencia });
       idRef.current = id;
@@ -298,6 +302,7 @@ export const EditorMaterial: React.FC<Props> = ({ inicial, onVoltar, onSalvo }) 
     } catch (e) {
       setErro(e instanceof Error ? e.message : 'Não foi possível salvar.');
     } finally {
+      salvandoRef.current = false;
       setOcupado(false);
     }
   };

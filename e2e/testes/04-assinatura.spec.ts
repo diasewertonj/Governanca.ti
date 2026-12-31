@@ -89,6 +89,8 @@ test('assinatura: fim do teste deixa só leitura e o pagamento registrado pelo d
   const form = p2.getByRole('dialog', { name: /Registrar pagamento/ });
   await form.getByLabel('Forma *').selectOption('pix');
   await form.getByRole('button', { name: 'Registrar pagamento' }).click();
+  // 31/12: não há estorno no painel, então confere conta, valor e período antes
+  await p2.getByRole('alertdialog').getByRole('button', { name: 'Confirmar pagamento' }).click();
   await expect(ficha.getByText(/Pagamento registrado\. A conta fica ativa até/)).toBeVisible();
   await expect(ficha.getByText('Ativa', { exact: true }).first()).toBeVisible();
   await ctx.close();

@@ -239,6 +239,8 @@ interface AppContextType {
   refreshSupabaseData: () => Promise<void>;
   authLoading: boolean;
   authError: string | null;
+  /** Entrou, mas os dados não carregaram (rede): a tela oferece tentar de novo */
+  semConexao: boolean;
   // Último erro de gravação no banco (a alteração na tela já foi desfeita)
   dbErro: string | null;
   limparDbErro: () => void;
@@ -264,14 +266,14 @@ interface AppContextType {
   salvarColaborador: (id: string, updates: Partial<Employee>) => Promise<string | null>;
   /** Meu perfil: a pessoa grava o próprio telefone/ramal e a foto; devolve o erro ou null */
   salvarMeuContato: (telefone: string, foto: string) => Promise<string | null>;
-  updateEmployeeRole: (employeeId: string, role: UserRole) => void;
+  updateEmployeeRole: (employeeId: string, role: UserRole) => Promise<boolean>;
   deleteEmployee: (id: string) => { success: boolean; message?: string };
 
   // Ações de Setores
   addDepartment: (department: Omit<Department, 'id'>) => Department;
   /** Lote 2: setor novo esperando o banco (formulário do colaborador e configurações) */
   cadastrarSetor: (department: Omit<Department, 'id'>) => Promise<Resultado<Department>>;
-  updateDepartment: (id: string, updates: Partial<Department>) => void;
+  updateDepartment: (id: string, updates: Partial<Department>) => Promise<boolean>;
   deleteDepartment: (id: string) => { success: boolean; message?: string };
 
   // Ações de Ativos
@@ -464,7 +466,7 @@ interface AppContextType {
   definirNovaSenha: (senha: string) => Promise<{ success: boolean; error?: string }>;
 
   // Configurações e Reset
-  updateSettings: (updates: Partial<CompanySettings>, opcoes?: { silencioso?: boolean }) => void;
+  updateSettings: (updates: Partial<CompanySettings>, opcoes?: { silencioso?: boolean }) => Promise<boolean>;
   resetToInitialData: () => void;
   clearAllDataToProduction: () => Promise<void>;
 
@@ -610,6 +612,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
   // Em produção, a tela fica em "carregando" até o Supabase dizer se há sessão
   const [authLoading, setAuthLoading] = useState<boolean>(isSupabaseConfigured);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [semConexao, setSemConexao] = useState(false);
+  // Login já aberto nesta tela (o supabase-js repete SIGNED_IN a cada volta para a aba)
+  const loginAberto = useRef<string | null>(null);
+  // Configurações da empresa lidas do banco: antes disso a tela só tem as de exemplo, que não podem ser gravadas
+  const configLida = useRef(false);
   // Fase 3: aberto por link de convite/recuperação -> pedir nova senha antes de tudo
   const [precisaDefinirSenha, setPrecisaDefinirSenha] = useState<boolean>(Boolean(tipoLinkAuth));
   const [tipoLinkSenha, setTipoLinkSenha] = useState<TipoLinkSenha | null>(tipoLinkAuth as TipoLinkSenha | null);
@@ -703,6 +710,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
 
   // Limpa todo o estado de negócio (logout, sessão expirada)
   const limparEstado = () => {
+    loginAberto.current = null;
+    configLida.current = false;
+    setSemConexao(false);
     // Demonstração: sair só encerra a sessão. Os dados de exemplo são a única cópia (ficam no
     // localStorage), então limpá-los deixaria "Meus equipamentos" e Hardware vazios ao entrar de novo.
     if (!isProduction) {
@@ -766,9 +776,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
           fetchAtribuicoesLicencaFromDb(),
         ]);
         // Sincronizar departamentos
+        // null = não leu: fica o que está na tela
         if (dbDepts && dbDepts.length > 0) {
           setDepartments(dbDepts);
-        } else {
+        } else if (dbDepts) {
           // Banco sem setores: semeia os padrões (só ti_admin tem permissão; os demais ignoram)
           try {
             for (const d of INITIAL_DEPARTMENTS) {
@@ -819,20 +830,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
         if (dbFaturas) setFaturas(dbFaturas);
         // Lote 1: histórico de assentos (T.I. vê tudo; a pessoa, só o dela)
         if (dbAtribuicoes) setAtribuicoesLicenca(dbAtribuicoes);
-        // Configurações
+        // Configurações. Não leu = fica como está: gravar o padrão aqui trocava os dados da empresa
+        // pelos de exemplo (a empresa já nasce com a linha de configuração)
         if (dbSettings) {
+          configLida.current = true;
           // Premissas e vida útil chegam à parte (fetchPremissasFromDb): não apaga o que já foi lido
           setSettings((s) => ({
             ...dbSettings,
             vidaUtil: dbSettings.vidaUtil ?? s.vidaUtil,
             premissasFinanceiras: dbSettings.premissasFinanceiras ?? s.premissasFinanceiras,
           }));
-        } else {
-          try {
-            await saveSettingsDb(INITIAL_COMPANY_SETTINGS);
-          } catch (err) {
-            console.warn('Configuração padrão não gravada:', mensagemDeErro(err));
-          }
         }
       }
     } catch (err) {
@@ -926,6 +933,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
       }
 
       const u = session.user;
+      // Mesma pessoa, tela já aberta: recarregar tudo aqui podia derrubar para o login numa falha de rede.
+      // Sessão encerrada é conferida em conferirAoVoltar; dados novos, em NotificacoesContext.
+      if (event === 'SIGNED_IN' && loginAberto.current === u.id) return;
 
       // Fase 6: login criado pela T.I. com senha provisória -> trocar antes de entrar
       if (barrarProvisoria(u)) return;
@@ -959,6 +969,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
           const [dono, deLogin] = await Promise.all([souPlataformaDb(), minhasEmpresas()]);
           if (dono && deLogin.length === 0) {
             if (!ativo) return;
+            loginAberto.current = u.id;
             setAuthError(null);
             setSouPlataforma(true);
             setModoPlataforma(true);
@@ -968,13 +979,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
         } catch {
           /* segue o caminho normal */
         }
-        const lista = await loadDataFromSupabase();
+        let lista = await loadDataFromSupabase();
+        if (!lista && ativo) {
+          // Rede instável (ex.: notebook acordando): espera um pouco e tenta mais uma vez
+          await new Promise((r) => setTimeout(r, 2000));
+          if (ativo) lista = await loadDataFromSupabase();
+        }
         if (!ativo) return;
-        const perfil = vincularUsuarioComColaborador(authUser, lista || []);
-        if (perfil) void recarregarEmpresas();
+        // Não leu não é "sem perfil": mantém a sessão e oferece tentar de novo
+        if (!lista) {
+          const { data } = await supabase!.auth.getSession();
+          if (!ativo) return;
+          setSemConexao(Boolean(data.session));
+          return setAuthLoading(false);
+        }
+        setSemConexao(false);
+        const perfil = vincularUsuarioComColaborador(authUser, lista);
+        if (perfil) {
+          loginAberto.current = u.id;
+          void recarregarEmpresas();
+        }
         if (!perfil && (await souPlataformaDb())) {
           // 13.4b: login só da plataforma (sem empresa) entra direto no painel
           if (!ativo) return;
+          loginAberto.current = u.id;
           setAuthError(null);
           setSouPlataforma(true);
           setModoPlataforma(true);
@@ -987,7 +1015,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
           // 22/12: pergunta ao banco ANTES de sair (depois do signOut a resposta era sempre "não")
           const encerrado =
             !!supabase && (await supabase.rpc('meu_acesso_encerrado').then(({ data }) => data === true, () => false));
-          const cadastroDesligado = (lista || []).some(
+          const cadastroDesligado = lista.some(
             (e) => e.email.toLowerCase() === (authUser.email || '').toLowerCase() && e.status === 'desligado'
           );
           const motivo = aviso?.tom === 'problema' ? aviso.texto : encerrado || cadastroDesligado ? ACESSO_ENCERRADO : SEM_PERFIL;
@@ -1254,13 +1282,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
     return () => window.removeEventListener('beforeunload', avisar);
   }, [itensPendentes.length]);
 
-  const persistir = (op: Promise<unknown>, desfazer: () => void, contexto: string) => {
-    op.catch((err) => {
-      console.error(contexto, err);
-      desfazer();
-      setDbErro(`${contexto}: ${mensagemDeErro(err).replace(/\.$/, '')}. A alteração foi desfeita.`);
-    });
-  };
+  // Devolve se gravou, para a tela só dizer "salvo" quando for verdade
+  const persistir = (op: Promise<unknown>, desfazer: () => void, contexto: string): Promise<boolean> =>
+    op.then(
+      () => true,
+      (err) => {
+        console.error(contexto, err);
+        desfazer();
+        setDbErro(`${contexto}: ${mensagemDeErro(err).replace(/\.$/, '')}. A alteração foi desfeita.`);
+        return false;
+      }
+    );
 
   // IDs aleatórios (ALTO-05: Date.now().slice(-6) repetia a cada ~17 minutos)
   const novoId = (prefixo: string) => `${prefixo}-${crypto.randomUUID()}`;
@@ -1294,12 +1326,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
     }
   };
 
-  const updateEmployee = (id: string, updates: Partial<Employee>, contexto = 'Não foi possível salvar o colaborador') => {
+  const updateEmployee = (id: string, updates: Partial<Employee>, contexto = 'Não foi possível salvar o colaborador'): Promise<boolean> => {
     const antes = employees.find((e) => e.id === id);
-    if (!antes) return;
+    if (!antes) return Promise.resolve(false);
     const depois: Employee = { ...antes, ...updates };
     setEmployees((prev) => trocar(prev, depois));
-    persistir(updateEmployeeDb(antes, depois), () => setEmployees((prev) => trocar(prev, antes)), contexto);
+    return persistir(updateEmployeeDb(antes, depois), () => setEmployees((prev) => trocar(prev, antes)), contexto);
   };
 
   /** Meu perfil: só telefone/ramal e foto da própria pessoa (função do banco atualizar_meu_contato) */
@@ -1337,9 +1369,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
     }
   };
 
-  const updateEmployeeRole = (id: string, role: UserRole) => {
+  const updateEmployeeRole = (id: string, role: UserRole) =>
     updateEmployee(id, { role }, 'Não foi possível alterar o perfil de acesso');
-  };
 
   const deleteEmployee = (id: string): { success: boolean; message?: string } => {
     const assetsWithUser = assets.filter((a) => a.custodianteId === id);
@@ -1372,12 +1403,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
     return novo;
   };
 
-  const updateDepartment = (id: string, updates: Partial<Department>) => {
+  const updateDepartment = (id: string, updates: Partial<Department>): Promise<boolean> => {
     const antes = departments.find((d) => d.id === id);
-    if (!antes) return;
+    if (!antes) return Promise.resolve(false);
     const depois: Department = { ...antes, ...updates };
     setDepartments((prev) => trocar(prev, depois));
-    persistir(
+    return persistir(
       updateDepartmentDb(antes, depois),
       () => setDepartments((prev) => trocar(prev, antes)),
       'Não foi possível salvar o setor'
@@ -3425,17 +3456,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
     return null;
   };
 
-  const updateSettings = (updates: Partial<CompanySettings>, opcoes?: { silencioso?: boolean }) => {
+  const updateSettings = (updates: Partial<CompanySettings>, opcoes?: { silencioso?: boolean }): Promise<boolean> => {
+    // A gravação leva a configuração inteira: sem ter lido a do banco, gravaria a de exemplo por cima
+    if (isProduction && !configLida.current) {
+      if (!opcoes?.silencioso) setDbErro('As configurações da empresa ainda não foram carregadas. Atualize a página e tente de novo.');
+      return Promise.resolve(false);
+    }
     const antes = settings;
     const depois = { ...settings, ...updates };
     setSettings(depois);
     // 22/12: marca de fundo (ex.: boas-vindas vistas) não mostra erro nem desfaz — numa conta
     // só leitura o banco recusa e tudo bem: a janela já fechou nesta sessão
     if (opcoes?.silencioso) {
-      void saveSettingsDb(depois).catch(() => undefined);
-      return;
+      return saveSettingsDb(depois).then(
+        () => true,
+        () => false
+      );
     }
-    persistir(saveSettingsDb(depois), () => setSettings(antes), 'Não foi possível salvar as configurações');
+    return persistir(saveSettingsDb(depois), () => setSettings(antes), 'Não foi possível salvar as configurações');
   };
 
   const resetToInitialData = () => {
@@ -3524,6 +3562,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
         },
         authLoading: authLoading || !demoPronto,
         authError,
+        semConexao,
         dbErro,
         limparDbErro: () => setDbErro(null),
         concluirOffboarding,

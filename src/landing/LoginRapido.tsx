@@ -40,7 +40,7 @@ export const LoginRapido: React.FC<{ onFechar: () => void }> = ({ onFechar }) =>
   useEffect(() => {
     const tituloAnterior = document.title;
     document.title = 'Entrar · Nexus';
-    import('../services/supabase.ts').then(setServico);
+    import('../services/supabase.ts').then(setServico, () => setErro('Não foi possível carregar o login. Atualize a página e tente de novo.'));
     campoEmail.current?.focus();
     return () => {
       document.title = tituloAnterior === 'Entrar · Nexus' ? 'Nexus · Cada pessoa, equipamento e licença no lugar certo' : tituloAnterior;

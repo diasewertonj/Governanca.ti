@@ -74,6 +74,8 @@ import {
 import { SISTEMAS_OPERACIONAIS, ehSmartphone, fabricantesDaCategoria, garantiaSugerida, serieOpcional, soSugerido } from '../../utils/especificacoes.ts';
 import { normalizarCategoria } from '../../utils/categoriasAtivo.ts';
 import { formatChaveNFe, formatDate, plural } from '../../utils/formatters.ts';
+import { useRegistrarPendencias } from '../../hooks/usePendencias.ts';
+import { confirmarDescarte } from '../comum/BarraAlteracoes.tsx';
 import { DadoLinha, Janela } from '../ui/Janela.tsx';
 import { CartaoInfo, GradeInfo } from '../ui/CartaoInfo.tsx';
 import { CampoMoeda, CampoSugestoes } from '../ui/Campos.tsx';
@@ -853,6 +855,15 @@ export const FichaPedido: React.FC<{ pedidoId: string; onClose: () => void }> = 
   );
 };
 
+/** Fechar sem salvar: avisa só quando algum campo difere de como o formulário abriu */
+function useDescarte(origem: string, valores: unknown[], aviso: string, fechar: () => void) {
+  const atual = JSON.stringify(valores);
+  const [inicial] = useState(atual);
+  const pendencias = atual !== inicial ? [aviso] : [];
+  useRegistrarPendencias(origem, pendencias);
+  return () => void confirmarDescarte(pendencias).then((ok) => ok && fechar());
+}
+
 /** A3-06: compra registrada errada ou que não vai acontecer (antes do recebimento) */
 const FormEstorno: React.FC<{ pedido: PedidoCompra; onClose: (sucesso?: string) => void }> = ({ pedido: p, onClose }) => {
   const { estornarCompra } = useCompras();
@@ -863,6 +874,7 @@ const FormEstorno: React.FC<{ pedido: PedidoCompra; onClose: (sucesso?: string) 
   const [motivo, setMotivo] = useState('');
   const [erro, setErro] = useState('');
   const [salvando, setSalvando] = useState(false);
+  const cancelar = useDescarte(`estorno:${p.id}`, [destino, motivo], 'Compra não desfeita', onClose);
   const salvar = async () => {
     if (motivo.trim().length < 5) return setErro('Explique por que a compra está sendo desfeita.');
     setSalvando(true);
@@ -876,10 +888,10 @@ const FormEstorno: React.FC<{ pedido: PedidoCompra; onClose: (sucesso?: string) 
       titulo="Desfazer compra"
       subtitulo={`${p.codigo} · ${p.titulo}`}
       tamanho="m"
-      onFechar={() => onClose()}
+      onFechar={cancelar}
       rodape={
         <>
-          <button type="button" onClick={() => onClose()} className="btn btn-secundario">
+          <button type="button" onClick={cancelar} className="btn btn-secundario">
             <X /> Voltar
           </button>
           <button type="button" disabled={salvando || temPaga} onClick={salvar} className={`btn ${destino === 'cancelado' ? 'btn-perigo-cheio' : 'btn-primario'}`}>
@@ -1002,6 +1014,13 @@ const FormCompra: React.FC<{ pedido: PedidoCompra; onClose: () => void }> = ({ p
   const soDigital = p.itens.length > 0 && p.itens.every((i) => i.tipo === 'licenca' || i.tipo === 'servico');
   const perguntaCobranca = p.itens.filter((i) => i.tipo === 'licenca' && !i.licencaCobranca);
 
+  const cancelar = useDescarte(
+    `compra:${p.id}`,
+    [fornecedorId, numeroNf, dataCompra, vencimento, formaPagamento, nfChave, nfArquivo, motivoTroca, loja, linkCompra, cobLic, valores, totais, frete, desconto, parcelas],
+    'Compra não registrada',
+    onClose
+  );
+
   // O erro fica no fim da janela: rola até ele
   const avisoErro = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
@@ -1064,10 +1083,10 @@ const FormCompra: React.FC<{ pedido: PedidoCompra; onClose: () => void }> = ({ p
       titulo="Registrar compra"
       subtitulo={`${p.codigo} · ${p.titulo}`}
       tamanho="m"
-      onFechar={onClose}
+      onFechar={cancelar}
       rodape={
         <>
-          <button type="button" onClick={onClose} className="btn btn-secundario">
+          <button type="button" onClick={cancelar} className="btn btn-secundario">
             <X /> Cancelar
           </button>
           <button type="button" disabled={salvando} onClick={salvar} className="btn btn-primario">
@@ -1301,6 +1320,7 @@ const FormNf: React.FC<{ pedido: PedidoCompra; onClose: (sucesso?: string) => vo
   const [enviando, setEnviando] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState('');
+  const cancelar = useDescarte(`nf:${p.id}`, [numeroNf, nfChave, nfArquivo], 'NF não salva', onClose);
   const anexar = async (arquivo?: File) => {
     if (!arquivo) return;
     setErro('');
@@ -1326,10 +1346,10 @@ const FormNf: React.FC<{ pedido: PedidoCompra; onClose: (sucesso?: string) => vo
       titulo={p.nfArquivo || p.numeroNf || p.nfChave ? 'Corrigir NF' : 'Anexar NF'}
       subtitulo={`${p.codigo} · ${p.titulo}`}
       tamanho="m"
-      onFechar={() => onClose()}
+      onFechar={cancelar}
       rodape={
         <>
-          <button type="button" onClick={() => onClose()} className="btn btn-secundario">
+          <button type="button" onClick={cancelar} className="btn btn-secundario">
             <X /> Cancelar
           </button>
           <button type="button" disabled={salvando || enviando} onClick={salvar} className="btn btn-primario">
@@ -1693,6 +1713,13 @@ const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: (sucesso?: stri
     ),
   ];
 
+  const cancelar = useDescarte(
+    `recebimento:${p.id}`,
+    [linhas, numeroNf, nfChave, dataCompra, fornecedor, localizacao, qtdEntrega, divergencias, dataRecebimento, obsRecebimento, anexoRecebimento, config, garantiaManual, soManual, valores, criarEstoque, dadosLic],
+    'Recebimento não registrado',
+    onClose
+  );
+
   const salvar = async () => {
     setTentou(true);
     setErro('');
@@ -1833,7 +1860,7 @@ const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: (sucesso?: stri
       titulo="Registrar recebimento"
       subtitulo={`${p.codigo} · ${p.titulo}`}
       tamanho={totalUnidades ? 'g' : 'm'}
-      onFechar={onClose}
+      onFechar={cancelar}
       rodape={
         // Achado 6: o erro fica junto do botão (antes ficava no fim do conteúdo, fora da vista)
         <div className="flex w-full flex-wrap items-center justify-end gap-2">
@@ -1842,7 +1869,7 @@ const FormRecebimento: React.FC<{ pedido: PedidoCompra; onClose: (sucesso?: stri
               {erro}
             </p>
           )}
-          <button type="button" onClick={() => onClose()} className="btn btn-secundario">
+          <button type="button" onClick={cancelar} className="btn btn-secundario">
             <X /> Cancelar
           </button>
           <button type="button" disabled={salvando} onClick={salvar} className="btn btn-primario">
@@ -2324,6 +2351,7 @@ const FormAprovacao: React.FC<{ pedido: PedidoCompra; impacto: ReturnType<typeof
     return soma + totalDoItem(i, o?.valor || i.valorUnitario || 0);
   }, 0);
   const periodosMistos = new Set(p.itens.map((i) => (i.tipo === 'licenca' ? i.licencaCobranca || 'mensal' : 'unico'))).size > 1;
+  const cancelar = useDescarte(`aprovacao:${p.id}`, [aprovador, forma, obs, escolhidas], 'Aprovação não registrada', onClose);
   const salvar = async () => {
     setTentou(true);
     if (!aprovador) return setErro('Escolha quem aprovou.');
@@ -2340,10 +2368,10 @@ const FormAprovacao: React.FC<{ pedido: PedidoCompra; impacto: ReturnType<typeof
       titulo="Registrar aprovação"
       subtitulo={`${p.codigo} · ${p.titulo}`}
       tamanho="m"
-      onFechar={onClose}
+      onFechar={cancelar}
       rodape={
         <>
-          <button type="button" onClick={onClose} className="btn btn-secundario">
+          <button type="button" onClick={cancelar} className="btn btn-secundario">
             <X /> Cancelar
           </button>
           <button type="button" disabled={salvando} onClick={salvar} className="btn btn-primario">

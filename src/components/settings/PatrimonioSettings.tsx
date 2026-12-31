@@ -60,15 +60,14 @@ export const PatrimonioSettings: React.FC = () => {
   };
   const usados = new Set(rascunho.porTipo.map((l) => l.tipo));
 
-  const salvar = () => {
+  const salvar = async () => {
     const tipos = rascunho.porTipo.filter((l) => l.tipo).map((l) => l.tipo);
     if (new Set(tipos).size !== tipos.length) return setErro('Cada tipo pode ter só uma série.');
     if (rascunho.porTipo.some((l) => l.tipo && !l.prefixo.trim())) return setErro('Informe o prefixo de cada tipo (ou remova a linha).');
     if (!rascunho.prefixo.trim() && rascunho.porTipo.length) return setErro('Informe também o padrão geral (vale para os demais tipos).');
     setErro(null);
     // Sem prefixo geral = volta à regra antiga (maior tag + 1)
-    updateSettings({ padraoTag: montar() });
-    setSalvo(true);
+    if (await updateSettings({ padraoTag: montar() })) setSalvo(true);
   };
 
   // Próxima tag de cada série, pelo inventário atual (o número continua do maior já usado)

@@ -3,7 +3,7 @@
  * O dono vê números e o cadastro das contas, nunca os dados internos dos clientes. Tudo passa por
  * funções do banco que conferem plataforma_admins.
  */
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   AtSign,
@@ -48,6 +48,10 @@ import { confirmar, pedirTexto } from '../ui/dialogo.tsx';
 import { ContatosSite, type ContatoSite } from '../settings/ContatosSite.tsx';
 import { MenuAcoes } from '../ui/MenuAcoes.tsx';
 import { EscolherQuemAssume } from './EscolherQuemAssume.tsx';
+import { umMesDepois } from './periodo.ts';
+import { confirmarDescarte } from '../comum/BarraAlteracoes.tsx';
+import { useRegistrarPendencias } from '../../hooks/usePendencias.ts';
+import { useApp } from '../../context/AppContext.tsx';
 import { arvoreEmpresas } from '../../utils/empresas.ts';
 import { mensagemDeErro } from '../../services/supabaseDb.ts';
 import type { Fornecedor } from '../../landing/publico.ts';
@@ -255,6 +259,14 @@ const FormNovaConta: React.FC<{
   const [senhas, setSenhas] = useState<{ email: string; senha: string }[]>([]);
   const [extras, setExtras] = useState<{ nome: string; email: string }[]>([]);
   const [parecidas, setParecidas] = useState<ContaParecida[]>([]);
+  // o que veio preenchido (contato do site) não conta como alteração
+  const [inicial] = useState(() => JSON.stringify(d));
+  const alterado = !senha && (JSON.stringify(d) !== inicial || extras.some((x) => x.nome || x.email));
+  const pendencias = alterado ? ['Nova conta ainda não criada'] : [];
+  useRegistrarPendencias('plataforma-nova-conta', pendencias);
+  const fechar = () => {
+    if (!salvando) void confirmarDescarte(pendencias).then((ok) => ok && onFechar());
+  };
   const mudar = (p: Partial<NovaConta>) => setD((v) => ({ ...v, ...p }));
   const conferirParecidas = () => {
     if (!dominioSugerido(d.email) && (d.cnpj || '').replace(/\D/g, '').length !== 14) return setParecidas([]);
@@ -267,6 +279,7 @@ const FormNovaConta: React.FC<{
     if ((d.cnpj || '').trim() && !cnpjValido(d.cnpj || '')) return setErro('CNPJ inválido: confira os 14 números.');
     if (!d.plano) return setErro('Escolha o plano.');
     if (!!d.email?.trim() !== !!d.responsavel?.trim()) return setErro('Para criar o administrador, informe o nome e o e-mail dele.');
+    if (extras.some((x) => !!x.nome.trim() !== !!x.email.trim())) return setErro('Em cada administrador extra, informe o nome e o e-mail, ou clique em "Tirar".');
     setSalvando(true);
     setErro('');
     try {
@@ -309,7 +322,7 @@ const FormNovaConta: React.FC<{
       titulo={contato ? `Converter ${contato.nome} em conta` : 'Nova conta'}
       subtitulo="Cria a conta, a primeira empresa (com setores e catálogo padrão) e o administrador do cliente"
       icone={<Building2 />}
-      onFechar={() => (senha ? onCriada(senha.conta) : onFechar())}
+      onFechar={() => (senha ? onCriada(senha.conta) : fechar())}
       rodape={
         <div className="ml-auto flex gap-2">
           {senha ? (
@@ -318,7 +331,7 @@ const FormNovaConta: React.FC<{
             </button>
           ) : (
             <>
-              <button type="button" onClick={onFechar} className="btn btn-secundario">
+              <button type="button" onClick={fechar} disabled={salvando} className="btn btn-secundario">
                 Cancelar
               </button>
               <button type="submit" form="form-nova-conta" disabled={salvando} className="btn btn-primario">
@@ -513,12 +526,28 @@ const somarDias = (iso: string, dias: number) => {
   d.setDate(d.getDate() + dias);
   return d.toISOString().slice(0, 10);
 };
-const umMesDepois = (iso: string) => {
-  const d = new Date(`${iso}T12:00:00`);
-  d.setMonth(d.getMonth() + 1);
-  d.setDate(d.getDate() - 1);
-  return d.toISOString().slice(0, 10);
-};
+
+/** Campos do "Editar cadastro" a partir da ficha */
+const cadastroDe = (x: Ficha) => ({
+  nome: x.nome,
+  responsavel: x.responsavel || '',
+  email: x.email || '',
+  telefone: x.telefone || '',
+  cnpj: x.cnpj || '',
+  anotacoes: x.anotacoes || '',
+  dominio: x.dominio || '',
+  financeiroNome: x.financeiro_nome || '',
+  financeiroEmail: x.financeiro_email || '',
+  financeiroTelefone: x.financeiro_telefone || '',
+  origemComercial: x.origem_comercial || '',
+  cep: x.cep || '',
+  endereco: x.endereco || '',
+  numero: x.numero || '',
+  complemento: x.complemento || '',
+  bairro: x.bairro || '',
+  cidade: x.cidade || '',
+  uf: x.uf || '',
+});
 
 /** 13.5: Registrar pagamento (o mesmo caminho que o webhook do Asaas vai usar) */
 const FormPagamento: React.FC<{
@@ -537,10 +566,25 @@ const FormPagamento: React.FC<{
   });
   const [erro, setErro] = useState('');
   const [salvando, setSalvando] = useState(false);
+  const fechar = () => {
+    if (!salvando) onFechar();
+  };
   const salvar = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (salvando) return;
     setSalvando(true);
     setErro('');
+    // o painel ainda não estorna: confere antes de gravar
+    const ok = await confirmar({
+      titulo: 'Conferir o pagamento',
+      mensagem:
+        `Conta: ${ficha.nome}\nValor: ${formatCurrency(p.valor)}\nPeríodo: ${formatDate(p.de)} a ${formatDate(p.ate)}\n\n` +
+        (ficha.situacao === 'suspensa' ? 'A conta está suspensa e será reativada. ' : '') +
+        'Não dá para desfazer pelo painel.',
+      confirmar: 'Confirmar pagamento',
+      cancelar: 'Voltar',
+    });
+    if (!ok) return setSalvando(false);
     try {
       await registrarPagamento(ficha.id, p);
       onSalvo(`Pagamento registrado. A conta fica ativa até ${formatDate(p.ate)}.`);
@@ -555,10 +599,10 @@ const FormPagamento: React.FC<{
       idTitulo="janela-pagamento-titulo"
       subtitulo="Ao registrar, a conta fica ativa até o fim do período pago."
       icone={<CreditCard />}
-      onFechar={onFechar}
+      onFechar={fechar}
       rodape={
         <div className="ml-auto flex gap-2">
-          <button type="button" onClick={onFechar} className="btn btn-secundario">
+          <button type="button" onClick={fechar} disabled={salvando} className="btn btn-secundario">
             Cancelar
           </button>
           <button type="submit" form="form-pagamento" disabled={salvando} className="btn btn-primario">
@@ -670,26 +714,7 @@ const FichaDaConta: React.FC<{
 
   const aplicar = (x: Ficha) => {
     setF(x);
-    setCad({
-      nome: x.nome,
-      responsavel: x.responsavel || '',
-      email: x.email || '',
-      telefone: x.telefone || '',
-      cnpj: x.cnpj || '',
-      anotacoes: x.anotacoes || '',
-      dominio: x.dominio || '',
-      financeiroNome: x.financeiro_nome || '',
-      financeiroEmail: x.financeiro_email || '',
-      financeiroTelefone: x.financeiro_telefone || '',
-      origemComercial: x.origem_comercial || '',
-      cep: x.cep || '',
-      endereco: x.endereco || '',
-      numero: x.numero || '',
-      complemento: x.complemento || '',
-      bairro: x.bairro || '',
-      cidade: x.cidade || '',
-      uf: x.uf || '',
-    });
+    setCad(cadastroDe(x));
     setPlano(x.plano);
   };
   const ler = async () => aplicar(await fichaConta(contaId));
@@ -704,20 +729,27 @@ const FichaDaConta: React.FC<{
     };
   }, [contaId]);
 
+  /** true = gravou (mesmo que a releitura da ficha falhe) */
   const fazer = async (fn: () => Promise<unknown>, texto: string) => {
     setOcupado(true);
     setErro('');
     setAviso('');
     try {
       await fn();
-      await ler();
-      onMudou();
-      setAviso(texto);
     } catch (err) {
       setErro(mensagemDeErro(err));
-    } finally {
       setOcupado(false);
+      return false;
     }
+    onMudou();
+    try {
+      await ler();
+      setAviso(texto);
+    } catch {
+      setErro(`${texto} Não foi possível atualizar a ficha: feche e abra de novo.`);
+    }
+    setOcupado(false);
+    return true;
   };
 
   const suspenderOuCancelar = async (situacao: 'suspensa' | 'cancelada') => {
@@ -808,13 +840,56 @@ const FichaDaConta: React.FC<{
     if (nome) void fazer(() => criarEmpresaConta(contaId, nome), `${nome} criada.`);
   };
 
-  const gerarLogin = (colaboradorId: string) =>
-    void fazer(async () => {
-      const r = await criarLoginAdmin(colaboradorId);
+  type Admin = AdminDaEmpresa;
+  const gerarLogin = async (a: Admin) => {
+    // quem já entra perde a senha atual e as sessões abertas
+    if (a.tem_login) {
+      const ok = await confirmar({
+        titulo: `Nova senha provisória para ${a.nome}`,
+        mensagem: 'A senha atual deixa de valer na hora e as sessões abertas caem. A pessoa só volta a entrar com a senha nova, que aparece uma vez para você repassar.',
+        confirmar: 'Gerar nova senha',
+        cancelar: 'Voltar',
+        perigo: true,
+      });
+      if (!ok) return;
+    }
+    await fazer(async () => {
+      const r = await criarLoginAdmin(a.colaborador_id);
       if (r.senha) setSenha({ email: r.email, senha: r.senha });
     }, 'Login do administrador pronto.');
+  };
 
-  type Admin = AdminDaEmpresa;
+  const trocarPlano = async () => {
+    if (!f) return;
+    const novo = planos.find((p) => p.id === plano);
+    if (f.valor.preco_travado) {
+      const depois =
+        novo && novo.preco_assento > 0
+          ? `${formatCurrency(novo.preco_assento)} por pessoa, mínimo ${novo.minimo_assentos}`
+          : 'sem preço travado, segue o plano novo (hoje sem preço definido)';
+      const ok = await confirmar({
+        titulo: `Mudar ${f.nome} para o plano ${novo?.nome || plano}`,
+        mensagem: `Preço de hoje (travado): ${formatCurrency(f.valor.preco_assento)} por pessoa, mínimo ${f.valor.minimo}.\nPassa a valer: ${depois}.\n\nVoltar ao plano anterior não recupera o preço de hoje.`,
+        confirmar: 'Mudar o plano',
+        cancelar: 'Voltar',
+      });
+      if (!ok) return;
+    }
+    await fazer(() => mudarPlano(contaId, plano), 'Plano alterado.');
+  };
+
+  const cadAlterado = editandoCad && !!f && JSON.stringify(cad) !== JSON.stringify(cadastroDe(f));
+  const pendenciasCad = cadAlterado ? ['Cadastro da conta não salvo'] : [];
+  useRegistrarPendencias('plataforma-cadastro', pendenciasCad);
+  const fecharCadastro = () => {
+    if (ocupado) return;
+    void confirmarDescarte(pendenciasCad).then((ok) => {
+      if (!ok) return;
+      setEditandoCad(false);
+      setErro('');
+      if (f) setCad(cadastroDe(f));
+    });
+  };
   const enviarLink = async (a: Admin) => {
     const ok = await confirmar({
       titulo: `Enviar link de senha para ${a.email}`,
@@ -859,6 +934,8 @@ const FichaDaConta: React.FC<{
   }
   const empresaDoAssinante = arvore.principal || empresasOrdem.find((e) => e.situacao === 'ativa') || empresasOrdem[0];
   const semAssinante = !!f && !interna && assinantes.length === 0 && !!empresaDoAssinante;
+  // Administrador cujo login falhou na criação: não é assinante nem candidato, só dá para resolver aqui
+  const semLogin = (!interna && empresaDoAssinante?.administradores.filter((a) => !a.tem_login && !a.perfil_acesso && !assinantes.some((x) => x.colaborador_id === a.colaborador_id))) || [];
   const diasTeste = f?.situacao === 'teste' && f.teste_ate ? diasAte(f.teste_ate) : undefined;
   return (
     <>
@@ -957,7 +1034,7 @@ const FichaDaConta: React.FC<{
                   <CreditCard /> Registrar pagamento
                 </button>
               )}
-              <button type="button" disabled={ocupado} onClick={() => setEditandoCad(true)} className="btn btn-secundario">
+              <button type="button" disabled={ocupado} onClick={() => { setErro(''); setEditandoCad(true); }} className="btn btn-secundario">
                 <Pencil /> Editar cadastro
               </button>
               {!interna && (
@@ -1040,7 +1117,7 @@ const FichaDaConta: React.FC<{
                       </span>
                       <span className="flex items-center gap-1">
                         {!a.perfil_acesso && (
-                          <button type="button" disabled={ocupado} onClick={() => gerarLogin(a.colaborador_id)} className="btn btn-sm btn-secundario">
+                          <button type="button" disabled={ocupado} onClick={() => void gerarLogin(a)} className="btn btn-sm btn-secundario">
                             <KeyRound /> {a.tem_login ? 'Nova senha provisória' : 'Criar acesso'}
                           </button>
                         )}
@@ -1059,6 +1136,24 @@ const FichaDaConta: React.FC<{
                           ]}
                         />
                       </span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
+            {semLogin.length > 0 && (
+              <section className="cartao space-y-2 p-4">
+                <h3 className="secao-titulo">Administradores sem login</h3>
+                <ul className="divide-y divide-slate-100">
+                  {semLogin.map((a) => (
+                    <li key={a.colaborador_id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                      <span className="min-w-0">
+                        <span className="font-semibold text-slate-900">{a.nome}</span> <span className="texto-aux">{a.email}</span>
+                      </span>
+                      <button type="button" disabled={ocupado} onClick={() => void gerarLogin(a)} className="btn btn-sm btn-secundario">
+                        <KeyRound /> Criar acesso
+                      </button>
                     </li>
                   ))}
                 </ul>
@@ -1097,7 +1192,7 @@ const FichaDaConta: React.FC<{
                     </select>
                   </div>
                   {plano !== f.plano && (
-                    <button type="button" disabled={ocupado} onClick={() => void fazer(() => mudarPlano(contaId, plano), 'Plano alterado.')} className="btn btn-primario">
+                    <button type="button" disabled={ocupado} onClick={() => void trocarPlano()} className="btn btn-primario">
                       Mudar plano
                     </button>
                   )}
@@ -1120,7 +1215,7 @@ const FichaDaConta: React.FC<{
                     <button
                       type="button"
                       disabled={ocupado}
-                      onClick={() => void fazer(() => definirDesconto(contaId, desconto), `Desconto de ${desconto}% salvo.`).then(() => setDesconto(null))}
+                      onClick={() => void fazer(() => definirDesconto(contaId, desconto), `Desconto de ${desconto}% salvo.`).then((ok) => ok && setDesconto(null))}
                       className="btn btn-secundario"
                     >
                       <Percent /> Salvar desconto
@@ -1153,7 +1248,7 @@ const FichaDaConta: React.FC<{
                       <button
                         type="button"
                         disabled={ocupado}
-                        onClick={() => void fazer(() => definirPrecoConta(contaId, precoConta.preco, precoConta.minimo), 'Preço da conta salvo.').then(() => setPrecoConta(null))}
+                        onClick={() => void fazer(() => definirPrecoConta(contaId, precoConta.preco, precoConta.minimo), 'Preço da conta salvo.').then((ok) => ok && setPrecoConta(null))}
                         className="btn btn-secundario"
                       >
                         Salvar preço da conta
@@ -1279,12 +1374,13 @@ const FichaDaConta: React.FC<{
       </Janela>
       {/* Cadastro em janela própria (modelo B), fora da ficha pelo mesmo motivo das outras janelas */}
       {editandoCad && f && (
-        <Janela titulo={`Cadastro de ${f.nome}`} icone={<Pencil />} tamanho="g" onFechar={() => setEditandoCad(false)}>
+        <Janela titulo={`Cadastro de ${f.nome}`} icone={<Pencil />} tamanho="g" onFechar={fecharCadastro}>
             <form
               className="space-y-3"
               onSubmit={(e) => {
                 e.preventDefault();
-                void fazer(() => salvarConta(contaId, cad), 'Cadastro salvo.').then(() => setEditandoCad(false));
+                if (ocupado) return;
+                void fazer(() => salvarConta(contaId, cad), 'Cadastro salvo.').then((ok) => ok && setEditandoCad(false));
               }}
             >
               {linhaEndereco(f) && (
@@ -1345,6 +1441,8 @@ const FichaDaConta: React.FC<{
               <p className="texto-aux">
                 Criada em {formatDate(f.criada_em)} · origem: {f.origem === 'site' ? 'cadastro pelo site' : f.origem === 'interno' ? 'conta da plataforma' : 'painel'}
               </p>
+              {/* a ficha fica escondida atrás desta janela: o erro precisa aparecer aqui */}
+              {erro && <p className="erro">{erro}</p>}
               <button type="submit" disabled={ocupado} className="btn btn-primario">
                 <Pencil /> Salvar cadastro
               </button>
@@ -1374,10 +1472,12 @@ const FichaDaConta: React.FC<{
           onFechar={() => setPagando(false)}
           onSalvo={(texto) => {
             setPagando(false);
-            void ler().then(() => {
-              onMudou();
-              setAviso(texto);
-            });
+            setErro('');
+            onMudou();
+            void ler().then(
+              () => setAviso(texto),
+              () => setErro(`${texto} Não foi possível atualizar a ficha: reabra-a antes de registrar outro pagamento.`)
+            );
           }}
         />
       )}
@@ -1392,7 +1492,9 @@ const FormPlano: React.FC<{
   plano: Plano | null;
   onFechar: () => void;
   onSalvo: () => void;
-}> = ({ plano, onFechar, onSalvo }) => {
+  /** plano gravado, mas a parte do site falhou: a lista precisa reler */
+  onParcial: () => void;
+}> = ({ plano, onFechar, onSalvo, onParcial }) => {
   const [p, setP] = useState({
     nome: plano?.nome || '',
     preco_assento: plano?.preco_assento ?? 0,
@@ -1412,17 +1514,38 @@ const FormPlano: React.FC<{
   const [erro, setErro] = useState('');
   const [salvando, setSalvando] = useState(false);
   const exemplo = valorEstimado(Math.max(p.minimo_assentos, 20), p);
+  const [inicial] = useState(() => JSON.stringify([p, site]));
+  const pendencias = JSON.stringify([p, site]) !== inicial ? ['Plano não salvo'] : [];
+  useRegistrarPendencias('plataforma-plano', pendencias);
+  const fechar = () => {
+    if (!salvando) void confirmarDescarte(pendencias).then((ok) => ok && onFechar());
+  };
+  // plano novo já gravado: um segundo "Salvar" edita esse, em vez de criar outro
+  const idGravado = useRef(plano?.id);
   const salvar = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (salvando) return;
     setSalvando(true);
     setErro('');
+    // o teste grátis do site cria a conta nesse plano
+    if (plano?.id === 'profissional' && plano.ativo && !p.ativo) {
+      const ok = await confirmar({
+        titulo: `Tirar o plano ${plano.nome} de venda`,
+        mensagem: 'O teste grátis do site usa este plano. Fora de venda, todo pedido de teste passa a ser recusado.',
+        confirmar: 'Tirar de venda',
+        cancelar: 'Voltar',
+        perigo: true,
+      });
+      if (!ok) return setSalvando(false);
+    }
     try {
-      const id = await salvarPlano({ ...p, id: plano?.id });
-      await salvarPlanoSite(id, { ...site, inclui: site.inclui.split('\n') });
+      idGravado.current = await salvarPlano({ ...p, id: idGravado.current });
+      await salvarPlanoSite(idGravado.current, { ...site, inclui: site.inclui.split('\n') });
       onSalvo();
     } catch (err) {
       setErro(mensagemDeErro(err));
       setSalvando(false);
+      if (idGravado.current) onParcial();
     }
   };
   return (
@@ -1430,10 +1553,10 @@ const FormPlano: React.FC<{
       titulo={plano ? `Plano ${plano.nome}` : 'Novo plano'}
       subtitulo="Cobrança por assento: pessoa gerenciada (colaborador não desligado, sem contar externos), somando todas as empresas da conta."
       icone={<Globe />}
-      onFechar={onFechar}
+      onFechar={fechar}
       rodape={
         <div className="ml-auto flex gap-2">
-          <button type="button" onClick={onFechar} className="btn btn-secundario">
+          <button type="button" onClick={fechar} disabled={salvando} className="btn btn-secundario">
             Cancelar
           </button>
           <button type="submit" form="form-plano" disabled={salvando} className="btn btn-primario">
@@ -1591,9 +1714,15 @@ const DadosFornecedor: React.FC = () => {
   const [salvando, setSalvando] = useState(false);
   // CEP só ajuda a achar o endereço: não tem coluna própria, entra no texto do endereço
   const [cep, setCep] = useState('');
+  const [salvo, setSalvo] = useState<Fornecedor | null>(null);
+  useRegistrarPendencias('plataforma-fornecedor', f && salvo && JSON.stringify(f) !== JSON.stringify(salvo) ? ['Dados do fornecedor não salvos'] : []);
   useEffect(() => {
     lerFornecedor().then(
-      (x) => setF({ ...FORNECEDOR_VAZIO, ...(x || {}) }),
+      (x) => {
+        const lido = { ...FORNECEDOR_VAZIO, ...(x || {}) };
+        setF(lido);
+        setSalvo(lido);
+      },
       (err: unknown) => setErro(/PGRST202|fornecedor_publico/i.test(mensagemDeErro(err)) ? 'Rode o SQL da seção 47 (planos no site e textos legais) para editar estes dados.' : mensagemDeErro(err))
     );
   }, []);
@@ -1606,6 +1735,7 @@ const DadosFornecedor: React.FC = () => {
     setAviso('');
     try {
       await salvarFornecedor(f);
+      setSalvo(f);
       setAviso('Dados salvos. As páginas Termos de uso, Política de privacidade e Acordo de tratamento já mostram os dados novos.');
     } catch (err) {
       setErro(mensagemDeErro(err));
@@ -1707,6 +1837,13 @@ export const PlataformaView: React.FC = () => {
   const [erro, setErro] = useState('');
   const [filtro, setFiltro] = useState<Filtro>('todas');
   const [busca, setBusca] = useState('');
+  const [filtroPlano, setFiltroPlano] = useState('');
+  const [falhaCarga, setFalhaCarga] = useState(false);
+  const { podeDescartarPendencias } = useApp();
+  const mudarAba = async (a: Aba) => {
+    if (aba === 'fornecedor' && a !== aba && !(await podeDescartarPendencias())) return;
+    setAba(a);
+  };
   const [aberta, setAberta] = useState<string | null>(null);
   const [nova, setNova] = useState<{ contato?: ContatoSite | null } | null>(null);
   const [editandoPlano, setEditandoPlano] = useState<Plano | 'novo' | null>(null);
@@ -1743,10 +1880,11 @@ export const PlataformaView: React.FC = () => {
     setContas(c);
     setPlanos(p);
     setErro('');
+    setFalhaCarga(false);
   };
   const falhou = (err: unknown) => {
     setErro(/PGRST202|plataforma_resumo|planos/i.test(mensagemDeErro(err)) ? 'Rode o SQL da 13.4 (painel da plataforma) para ver o painel.' : mensagemDeErro(err));
-    setContas((c) => c || []);
+    setFalhaCarga(true);
   };
   const carregar = () => buscar().then(aplicar, falhou);
   useEffect(() => {
@@ -1763,13 +1901,14 @@ export const PlataformaView: React.FC = () => {
 
   const verContas = (f: Filtro) => {
     setFiltro(f);
+    setFiltroPlano('');
     setAba('contas');
   };
 
   const visiveis = useMemo(() => {
     const t = busca.trim().toLowerCase();
-    return (contas || []).filter((c) => (filtro === 'todas' || c.situacao === filtro) && (!t || [c.nome, c.responsavel, c.email, c.id].some((x) => x?.toLowerCase().includes(t))));
-  }, [contas, filtro, busca]);
+    return (contas || []).filter((c) => (filtro === 'todas' || c.situacao === filtro) && (!filtroPlano || c.plano === filtroPlano) && (!t || [c.nome, c.responsavel, c.email, c.id].some((x) => x?.toLowerCase().includes(t))));
+  }, [contas, filtro, filtroPlano, busca]);
 
   // Teto de cadastros pelo site: sem o aviso (ou sem o SQL), o painel segue normal
   const [tetoEm, setTetoEm] = useState<string | null>(null);
@@ -1798,7 +1937,7 @@ export const PlataformaView: React.FC = () => {
       <Abas
         rotulo="Plataforma"
         ativa={aba}
-        onMudar={setAba}
+        onMudar={(a) => void mudarAba(a)}
         itens={[
           { id: 'geral', rotulo: 'Visão geral' },
           { id: 'contas', rotulo: 'Contas', contador: clientes },
@@ -1811,7 +1950,16 @@ export const PlataformaView: React.FC = () => {
           { id: 'fornecedor', rotulo: 'Fornecedor e termos' },
         ]}
       />
-      {erro && <p className="erro">{erro}</p>}
+      {erro && (
+        <p className="erro">
+          {erro}{' '}
+          {falhaCarga && (
+            <button type="button" className="link" onClick={() => void carregar()}>
+              Tentar de novo
+            </button>
+          )}
+        </p>
+      )}
       {tetoEm && (
         <div role="alert" className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900">
           <AlertTriangle className="ico-sm shrink-0" />
@@ -1823,7 +1971,8 @@ export const PlataformaView: React.FC = () => {
           <AlertTriangle className="ico-sm shrink-0" />
           <span className="flex-1">
             Este login também opera {e.empresa_nome}. O login da plataforma deve ficar só no painel.
-            {!e.outro_admin && ' Antes de tirá-lo, abra a conta e use "Escolher quem assume" nesta empresa.'}
+            {!e.outro_admin &&
+              ' Antes de tirá-lo, a empresa precisa de outro Administrador da T.I.: se for a principal, abra a conta e use "Escolher o assinante" ou "Trocar o assinante"; numa gerenciada, quem inclui é o assinante, em Pessoas e acessos.'}
           </span>
           {!e.outro_admin && (
             <button type="button" onClick={() => setAberta(e.conta_id)} className="btn btn-sm btn-primario">
@@ -2005,12 +2154,20 @@ export const PlataformaView: React.FC = () => {
                 </option>
               ))}
             </select>
+            <select aria-label="Filtrar por plano" value={filtroPlano} onChange={(e) => setFiltroPlano(e.target.value)} className="campo w-auto">
+              <option value="">Todos os planos</option>
+              {planos.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.nome}
+                </option>
+              ))}
+            </select>
           </div>
           {!contas ? (
-            <Carregando linhas={4} />
+            !falhaCarga && <Carregando linhas={4} />
           ) : visiveis.length === 0 ? (
             <Vazio titulo="Nenhuma conta" icone={<Building2 className="ico-lg" />}>
-              {filtro === 'todas' && !busca ? 'Crie a primeira conta com "Nova conta".' : 'Nenhuma conta com este filtro.'}
+              {filtro === 'todas' && !filtroPlano && !busca ? 'Crie a primeira conta com "Nova conta".' : 'Nenhuma conta com este filtro.'}
             </Vazio>
           ) : (
             <div className="cartao-tabela">
@@ -2104,6 +2261,7 @@ export const PlataformaView: React.FC = () => {
                         onClick={() => {
                           setBusca('');
                           setFiltro('todas');
+                          setFiltroPlano(p.id);
                           setAba('contas');
                         }}
                       >
@@ -2125,7 +2283,7 @@ export const PlataformaView: React.FC = () => {
 
       {aba === 'fornecedor' && <DadosFornecedor />}
 
-      {aba === 'contatos' && <ContatosSite versao={versaoContatos} onConverter={(c) => setNova({ contato: c })} />}
+      {aba === 'contatos' && <ContatosSite versao={versaoContatos} onConverter={(c) => setNova({ contato: c })} onMudou={() => void carregar()} />}
 
       {nova && (
         <FormNovaConta
@@ -2145,6 +2303,7 @@ export const PlataformaView: React.FC = () => {
         <FormPlano
           plano={editandoPlano === 'novo' ? null : editandoPlano}
           onFechar={() => setEditandoPlano(null)}
+          onParcial={() => void carregar()}
           onSalvo={() => {
             setEditandoPlano(null);
             void carregar();

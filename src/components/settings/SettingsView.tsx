@@ -244,7 +244,7 @@ export const SettingsView: React.FC<{ abaInicial?: string }> = ({ abaInicial }) 
     }
     setErrorMsg(null);
     if (camposEmpresaAlterados.length > 0 || docsAlterados || logoAlterado || emailEmpresaAlterado) {
-      updateSettings({
+      const gravou = await updateSettings({
         ...empresaRascunho,
         docEntrega,
         docDevolucao,
@@ -255,6 +255,7 @@ export const SettingsView: React.FC<{ abaInicial?: string }> = ({ abaInicial }) 
         // 13.4b: salvar as Configurações confirma o domínio sugerido pelo e-mail de quem assinou
         ...(settings.dominiosConfirmados === false ? { dominiosConfirmados: true } : {}),
       });
+      if (!gravou) return;
     }
     setSuccessMsg('Alterações salvas.');
     setTimeout(() => setSuccessMsg(null), 3000);

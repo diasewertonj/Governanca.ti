@@ -173,7 +173,8 @@ export const ImportarCadastros: React.FC<{
       icone={<Upload className="ico" />}
       tamanho="g"
       noCaminho={false}
-      onFechar={onFechar}
+      // Gravando: fechar não interrompe, só esconderia o resultado
+      onFechar={() => !gravando && onFechar()}
       rodape={
         resultado ? (
           <>
@@ -192,7 +193,7 @@ export const ImportarCadastros: React.FC<{
           </>
         ) : (
           <>
-            <button type="button" onClick={onFechar} className="btn btn-secundario">
+            <button type="button" onClick={onFechar} disabled={gravando} className="btn btn-secundario">
               Cancelar
             </button>
             <button

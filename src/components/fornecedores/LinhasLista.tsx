@@ -3,6 +3,8 @@ import { ContratoFormModal } from './ContratoFormModal.tsx';
 import { History, Pencil, Plus, Trash2, Phone } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import { useRecursos } from '../../context/RecursosContext.tsx';
+import { useRegistrarPendencias } from '../../hooks/usePendencias.ts';
+import { confirmarDescarte } from '../comum/BarraAlteracoes.tsx';
 import type { LinhaTelefonica } from '../../types/index.ts';
 import { CLASSE_CAMPO, CLASSE_ROTULO } from '../comum/campos.ts';
 import { formatCurrency, formatDate } from '../../utils/formatters.ts';
@@ -11,8 +13,9 @@ import { TIPOS_COM_LINHAS } from '../../utils/financeiro.ts';
 import { normalizar } from '../../utils/processos.ts';
 import { confirmar, confirmarMovimento } from '../ui/dialogo.tsx';
 import { Janela } from '../ui/Janela.tsx';
+import { CampoPessoa } from '../ui/CampoPessoa.tsx';
 import { Vazio } from '../ui/Tela.tsx';
-import { CampoMascara, CampoMoeda } from '../ui/Campos.tsx';
+import { CampoMascara, CampoMoeda, CampoSugestoes } from '../ui/Campos.tsx';
 
 const SEM_PESSOA = 'Sem pessoa (estoque)';
 
@@ -254,7 +257,7 @@ export const FormLinha: React.FC<{
   onSalvar: (d: Omit<LinhaTelefonica, 'id' | 'criadoEm'> & { id?: string }) => Promise<string | null>;
   onCancelar: () => void;
 }> = ({ linha, contratoFixo, colaboradorInicial, onSalvar, onCancelar }) => {
-  const { employees, assets, contratos } = useApp();
+  const { employees, departments, assets, contratos } = useApp();
   const { linhas } = useRecursos();
   const [d, setD] = useState({
     numero: linha?.numero || '',
@@ -273,6 +276,12 @@ export const FormLinha: React.FC<{
   });
   const [erro, setErro] = useState('');
   const set = (k: keyof typeof d, v: string) => setD((p) => ({ ...p, [k]: v }));
+  // Fechar sem salvar: avisa só quando algum campo difere de como o formulário abriu
+  const atual = JSON.stringify(d);
+  const [inicial] = useState(atual);
+  const pendencias = atual !== inicial ? [linha ? 'Edição da linha não salva' : 'Linha nova não salva'] : [];
+  useRegistrarPendencias(`linha:${linha?.id || 'nova'}`, pendencias);
+  const cancelar = () => void confirmarDescarte(pendencias).then((ok) => ok && onCancelar());
   const contratosTel = contratos.filter((c) => TIPOS_COM_LINHAS.includes(c.tipo) && c.status !== 'encerrado');
   const [novoContrato, setNovoContrato] = useState(false);
   const [antesDoNovo, setAntesDoNovo] = useState<Set<string> | null>(null);
@@ -378,11 +387,11 @@ export const FormLinha: React.FC<{
       titulo={linha ? `Editar linha ${linha.numero}` : 'Nova linha'}
       subtitulo="Número, plano, aparelho e pessoa"
       icone={<Phone className="ico" />}
-      onFechar={onCancelar}
+      onFechar={cancelar}
       idTitulo="janela-linha"
       rodape={
         <div className="ml-auto flex gap-2">
-          <button type="button" onClick={onCancelar} className="btn btn-secundario">Cancelar</button>
+          <button type="button" onClick={cancelar} className="btn btn-secundario">Cancelar</button>
           <button type="submit" form="form-linha" className="btn btn-primario">Salvar</button>
         </div>
       }
@@ -471,18 +480,19 @@ export const FormLinha: React.FC<{
         </div>
         <div>
           <label htmlFor="ln-pessoa" className={CLASSE_ROTULO}>Pessoa</label>
-          <select id="ln-pessoa" value={d.colaboradorId} onChange={(e) => set('colaboradorId', e.target.value)} className={CLASSE_CAMPO} disabled={d.status === 'cancelada'}>
-            <option value="">Em estoque (sem pessoa)</option>
-            {employees
-              .filter((e) => e.status !== 'desligado' || e.id === d.colaboradorId)
-              .map((e) => (
-                <option key={e.id} value={e.id}>{e.nome}</option>
-              ))}
-          </select>
+          <CampoPessoa
+            id="ln-pessoa"
+            value={d.colaboradorId}
+            onChange={(v) => set('colaboradorId', v)}
+            pessoas={employees.filter((e) => e.status !== 'desligado' || e.id === d.colaboradorId)}
+            vazio="Em estoque (sem pessoa)"
+            className={CLASSE_CAMPO}
+            disabled={d.status === 'cancelada'}
+          />
         </div>
         <div>
           <label htmlFor="ln-cc" className={CLASSE_ROTULO}>Setor</label>
-          <input id="ln-cc" value={d.centroCusto} onChange={(e) => set('centroCusto', e.target.value)} className={CLASSE_CAMPO} />
+          <CampoSugestoes id="ln-cc" value={d.centroCusto} onChange={(v) => set('centroCusto', v)} sugestoes={departments.filter((x) => x.ativo).map((x) => x.nome)} placeholder="Escolha ou digite" className={CLASSE_CAMPO} />
         </div>
         <div className="sm:col-span-2">
           <label htmlFor="ln-obs" className={CLASSE_ROTULO}>Observações</label>

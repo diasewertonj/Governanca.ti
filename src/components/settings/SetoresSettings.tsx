@@ -67,10 +67,11 @@ export const SetoresSettings: React.FC = () => {
     });
   };
 
-  const salvar = () => {
-    Object.entries(pendentes).forEach(([id, ativo]) => updateDepartment(id, { ativo }));
+  const salvar = async () => {
+    const gravou = await Promise.all(Object.entries(pendentes).map(([id, ativo]) => updateDepartment(id, { ativo })));
     setPendentes({});
-    avisar('Situação dos setores salva.');
+    if (gravou.every(Boolean)) avisar('Situação dos setores salva.');
+    else avisar('Nem todos os setores foram salvos. Confira a lista e tente de novo.', true);
   };
 
   // Lote 1: contadores na base oficial (desligada é histórico e não entra na soma dos setores)

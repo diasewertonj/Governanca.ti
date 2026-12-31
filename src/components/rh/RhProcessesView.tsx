@@ -3,7 +3,12 @@ import { formularioRhPedido, limparFormularioRh } from './formularioRh.ts';
 import { HistoricoProcessos, type FiltroSituacaoProcesso, type FiltroTipoProcesso } from './HistoricoProcessos.tsx';
 import { Busca, CabecalhoTela } from '../ui/Tela.tsx';
 import { CampoData } from '../ui/CampoData.tsx';
+import { CampoPessoa } from '../ui/CampoPessoa.tsx';
+import { CampoSugestoes } from '../ui/Campos.tsx';
+import { cargosExistentes } from '../../utils/cargos.ts';
+import { sugerirEmail } from '../../utils/emailEmpresa.ts';
 import { useApp } from '../../context/AppContext.tsx';
+import { useRegistrarPendencias } from '../../hooks/usePendencias.ts';
 import { formatDate, isoLocal, plural, rotuloPrioridade } from '../../utils/formatters.ts';
 import {
   assentosLivres,
@@ -50,6 +55,7 @@ export const RhProcessesView: React.FC = () => {
     tickets,
     currentUser,
     currentRole,
+    settings,
     createTicket,
     setSelectedTicketIdForDetail,
     abrirProcesso,
@@ -103,6 +109,13 @@ export const RhProcessesView: React.FC = () => {
   const [onbNome, setOnbNome] = useState('');
   const [onbEmail, setOnbEmail] = useState('');
   const [onbCargo, setOnbCargo] = useState('');
+  // 31/12: e-mail sugerido pelo nome (igual ao cadastro de pessoa), até o RH mexer nele
+  const [onbEmailTocado, setOnbEmailTocado] = useState(false);
+  const mudarNomeAdmissao = (v: string) => {
+    setOnbNome(v);
+    if (!onbEmailTocado && settings.padraoEmail !== 'nenhum')
+      setOnbEmail(sugerirEmail(v, settings.padraoEmail, settings.dominiosEmail?.[0], employees.map((e) => e.email)));
+  };
   // Sem setor pré-escolhido: antes vinha o primeiro da lista e a pessoa entrava no setor errado sem perceber
   const [onbSetorId, setOnbSetorId] = useState('');
   const [onbGestorId, setOnbGestorId] = useState('');
@@ -123,6 +136,13 @@ export const RhProcessesView: React.FC = () => {
   const [licencasNovas, setLicencasNovas] = useState<SoftwareLicense[]>([]);
   const [novaLicenca, setNovaLicenca] = useState(false);
   const [onbObservacoes, setOnbObservacoes] = useState('');
+  // Trava o clique duplo / Enter repetido enquanto o pedido grava
+  const [enviando, setEnviando] = useState(false);
+  // Trocar de tela ou fechar a aba não pode apagar o pedido sem perguntar
+  useRegistrarPendencias('rh-formulario', [
+    ...(onbNome.trim() ? ['Pedido de admissão não enviado'] : []),
+    ...(selectedColabId ? ['Pedido de desligamento não enviado'] : []),
+  ]);
 
   const separarLista = (texto: string) =>
     texto
@@ -169,6 +189,8 @@ export const RhProcessesView: React.FC = () => {
   };
 
   const activeEmployees = employees.filter((e) => e.status === 'ativo' && ehColaboradorDaEmpresa(e));
+  // Gestor e destinatário podem estar de férias; desligado não
+  const gestores = employees.filter((e) => e.status !== 'desligado' && ehColaboradorDaEmpresa(e));
   const selectedColaborador = employees.find((e) => e.id === selectedColabId);
   // Lote 1: um desligamento aberto por pessoa (o banco também recusa)
   const desligamentoAberto = (colabId: string) =>
@@ -179,6 +201,8 @@ export const RhProcessesView: React.FC = () => {
         (t.colaboradorId || t.offboarding?.colaboradorId) === colabId
     );
   const desligamentoJaAberto = selectedColabId ? desligamentoAberto(selectedColabId) : undefined;
+  const destinatarios = gestores.filter((e) => e.id !== selectedColabId && !desligamentoAberto(e.id));
+  const ehGestorSugerido = (id: string) => id === selectedColaborador?.gestorId && destinatarios.some((e) => e.id === id);
 
   // O botão desabilitado diz o que falta (achado 14)
   const ultimoDiaAntesDaAdmissao =
@@ -201,7 +225,8 @@ export const RhProcessesView: React.FC = () => {
   // Submissão do Offboarding Inteligente
   const handleOffboardingSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedColaborador || desligamentoJaAberto || ultimoDiaAntesDaAdmissao || !tipoDesligamento) return;
+    if (!selectedColaborador || desligamentoJaAberto || ultimoDiaAntesDaAdmissao || !tipoDesligamento || enviando) return;
+    setEnviando(true);
 
     // Fase 6: o checklist é montado pela T.I. no chamado, a partir do inventário
     // real da pessoa (contas, grupos, equipamentos, acessórios e licenças).
@@ -229,6 +254,7 @@ export const RhProcessesView: React.FC = () => {
         checklist: [],
       },
     });
+    setEnviando(false);
     if (!ticket) return; // o erro já aparece no aviso global
 
     setSuccessMessage(`Requisição de Offboarding aberta com sucesso (${ticket.codigo})!`);
@@ -252,7 +278,8 @@ export const RhProcessesView: React.FC = () => {
   // Submissão do Onboarding
   const handleOnboardingSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!onbNome.trim() || !onbEmail.trim()) return;
+    if (!onbNome.trim() || !onbEmail.trim() || enviando) return;
+    setEnviando(true);
 
     const setor = departments.find((d) => d.id === onbSetorId);
     const gestor = employees.find((e) => e.id === onbGestorId);
@@ -291,15 +318,23 @@ export const RhProcessesView: React.FC = () => {
         observacoes: onbObservacoes,
       },
     });
+    setEnviando(false);
     if (!ticket) return; // o erro já aparece no aviso global
 
     setSuccessMessage(`Requisição de Onboarding ${ticket.codigo} enviada para a equipe de T.I.!`);
     setOnbNome('');
     setOnbEmail('');
+    setOnbEmailTocado(false);
     setOnbCargo('');
     setKitEscolha({});
     setOnbGruposEmail('');
     setLicencasEscolhidas({});
+    setOnbSetorId('');
+    setOnbGestorId('');
+    setOnbDataInicio(daquiA(7));
+    setOnbPapelAcesso('colaborador');
+    setOnbTipoComputador('');
+    setOnbObservacoes('');
     setTimeout(() => {
       setSuccessMessage(null);
       setActiveTab('lista');
@@ -376,11 +411,12 @@ export const RhProcessesView: React.FC = () => {
                 <label htmlFor="rh-campo-1" className="rotulo">
                   Quem sai<span aria-hidden="true"> *</span>
                 </label>
-                <select id="rh-campo-1"
+                <CampoPessoa
+                id="rh-campo-1"
                   value={selectedColabId}
-                  onChange={(e) => {
-                    setSelectedColabId(e.target.value);
-                    const colab = employees.find((emp) => emp.id === e.target.value);
+                  onChange={(novoId) => {
+                    setSelectedColabId(novoId);
+                    const colab = employees.find((emp) => emp.id === novoId);
                     // Último dia padrão nunca antes da admissão (admissão futura
                     // fazia o formulário nascer com erro)
                     if (colab?.dataAdmissao) {
@@ -388,23 +424,19 @@ export const RhProcessesView: React.FC = () => {
                         atual < colab.dataAdmissao! ? ultimoDiaPadrao(colab.dataAdmissao, isoLocal(new Date())) : atual
                       );
                     }
-                    // Sugerir o gestor como destinatário se existir; a própria pessoa nunca recebe
-                    const novoId = e.target.value;
-                    setDestinatarioEmailId((atual) => (colab?.gestorId && colab.gestorId !== novoId ? colab.gestorId : atual === novoId ? '' : atual));
-                    setDestinatarioDriveId((atual) => (colab?.gestorId && colab.gestorId !== novoId ? colab.gestorId : atual === novoId ? '' : atual));
+                    // Sugerir o gestor como destinatário; sem gestor válido, zera
+                    // (antes ficava o da pessoa escolhida antes)
+                    const gestorValido =
+                      colab?.gestorId !== novoId && gestores.some((g) => g.id === colab?.gestorId && !desligamentoAberto(g.id));
+                    const sugerido = gestorValido ? colab!.gestorId! : '';
+                    setDestinatarioEmailId(sugerido);
+                    setDestinatarioDriveId(sugerido);
                   }}
                   required
                   className="campo w-full"
-                >
-                  <option value="">Selecione um colaborador ativo...</option>
-                  {activeEmployees.map((emp) => (
-                    <option key={emp.id} value={emp.id}>
-                      {/* Curto para caber em 1024 px: nome inteiro + cargo; a matrícula vai na linha de baixo */}
-                      {emp.nome} ({emp.cargo || 'sem cargo'})
-                      {desligamentoAberto(emp.id) ? ' — desligamento em andamento' : ''}
-                    </option>
-                  ))}
-                </select>
+                pessoas={activeEmployees}
+                apoio={(p) => [p.cargo || 'sem cargo', desligamentoAberto(p.id) ? 'desligamento em andamento' : ''].filter(Boolean).join(' · ')}
+              />
                 {(() => {
                   const sel = activeEmployees.find((emp) => emp.id === selectedColabId);
                   return sel ? (
@@ -597,23 +629,18 @@ export const RhProcessesView: React.FC = () => {
                     <label htmlFor="rh-campo-3" className="rotulo">
                       Quem recebe os e-mails
                     </label>
-                    <select id="rh-campo-3"
+                    <CampoPessoa
+                      id="rh-campo-3"
                       value={destinatarioEmailId}
-                      onChange={(e) => setDestinatarioEmailId(e.target.value)}
+                      onChange={setDestinatarioEmailId}
                       required={redirecionarEmail}
                       disabled={!selectedColabId}
                       className="campo campo-sm w-full"
-                    >
-                      <option value="">{selectedColabId ? 'Selecione o destinatário...' : 'Escolha primeiro quem sai...'}</option>
-                      {activeEmployees
-                        .filter((e) => e.id !== selectedColabId && !desligamentoAberto(e.id))
-                        .map((emp) => (
-                          <option key={emp.id} value={emp.id}>
-                            {emp.nome} ({emp.cargo}){emp.id === selectedColaborador?.gestorId ? ' · gestor direto' : ''}
-                          </option>
-                        ))}
-                    </select>
-                    {destinatarioEmailId && destinatarioEmailId === selectedColaborador?.gestorId && (
+                      placeholder={selectedColabId ? 'Digite o nome…' : 'Escolha primeiro quem sai...'}
+                      pessoas={destinatarios}
+                      apoio={(p) => [p.cargo, p.id === selectedColaborador?.gestorId ? 'gestor direto' : ''].filter(Boolean).join(' · ')}
+                    />
+                    {ehGestorSugerido(destinatarioEmailId) && (
                       <p className="ajuda">Sugerido: o gestor direto de quem sai. Troque se for outra pessoa.</p>
                     )}
                   </div>
@@ -642,23 +669,18 @@ export const RhProcessesView: React.FC = () => {
                     <label htmlFor="rh-campo-4" className="rotulo">
                       Quem recebe os arquivos
                     </label>
-                    <select id="rh-campo-4"
+                    <CampoPessoa
+                      id="rh-campo-4"
                       value={destinatarioDriveId}
-                      onChange={(e) => setDestinatarioDriveId(e.target.value)}
+                      onChange={setDestinatarioDriveId}
                       required={transferirDrive}
                       disabled={!selectedColabId}
                       className="campo campo-sm w-full"
-                    >
-                      <option value="">{selectedColabId ? 'Selecione o destinatário...' : 'Escolha primeiro quem sai...'}</option>
-                      {activeEmployees
-                        .filter((e) => e.id !== selectedColabId && !desligamentoAberto(e.id))
-                        .map((emp) => (
-                          <option key={emp.id} value={emp.id}>
-                            {emp.nome} ({emp.cargo}){emp.id === selectedColaborador?.gestorId ? ' · gestor direto' : ''}
-                          </option>
-                        ))}
-                    </select>
-                    {destinatarioDriveId && destinatarioDriveId === selectedColaborador?.gestorId && (
+                      placeholder={selectedColabId ? 'Digite o nome…' : 'Escolha primeiro quem sai...'}
+                      pessoas={destinatarios}
+                      apoio={(p) => [p.cargo, p.id === selectedColaborador?.gestorId ? 'gestor direto' : ''].filter(Boolean).join(' · ')}
+                    />
+                    {ehGestorSugerido(destinatarioDriveId) && (
                       <p className="ajuda">Sugerido: o gestor direto de quem sai. Troque se for outra pessoa.</p>
                     )}
                   </div>
@@ -710,13 +732,13 @@ export const RhProcessesView: React.FC = () => {
               )}
               <button
                 type="submit"
-                disabled={faltasDesligamento.length > 0}
+                disabled={faltasDesligamento.length > 0 || enviando}
                 aria-describedby={faltasDesligamento.length > 0 ? 'desligamento-faltas' : undefined}
                 title={faltasDesligamento.length > 0 ? `Falta: ${faltasDesligamento.join(', ')}` : undefined}
                 className="btn btn-primario"
               >
                 <Send />
-                <span>Enviar pedido de desligamento</span>
+                <span>{enviando ? 'Enviando…' : 'Enviar pedido de desligamento'}</span>
               </button>
             </div>
           </div>
@@ -751,7 +773,7 @@ export const RhProcessesView: React.FC = () => {
                   type="text"
                   required
                   value={onbNome}
-                  onChange={(e) => setOnbNome(e.target.value)}
+                  onChange={(e) => mudarNomeAdmissao(e.target.value)}
                   placeholder="Ex: Gustavo Henrique Ribeiro"
                   className="campo w-full"
                 />
@@ -765,21 +787,26 @@ export const RhProcessesView: React.FC = () => {
                   type="email"
                   required
                   value={onbEmail}
-                  onChange={(e) => setOnbEmail(e.target.value)}
+                  onChange={(e) => {
+                    setOnbEmail(e.target.value);
+                    setOnbEmailTocado(e.target.value.trim() !== '');
+                  }}
                   placeholder="nome@empresa.com.br"
                   className="campo w-full"
                 />
+                {!onbEmailTocado && onbEmail && <p className="ajuda">Sugerido pelo nome. Troque se for outro.</p>}
               </div>
 
               <div>
                 <label htmlFor="rh-campo-8" className="rotulo">
                   Cargo / função<span aria-hidden="true"> *</span>
                 </label>
-                <input id="rh-campo-8"
-                  type="text"
+                <CampoSugestoes
+                  id="rh-campo-8"
                   required
                   value={onbCargo}
-                  onChange={(e) => setOnbCargo(e.target.value)}
+                  onChange={setOnbCargo}
+                  sugestoes={cargosExistentes(employees)}
                   placeholder="Ex: Desenvolvedor Front-end"
                   className="campo w-full"
                 />
@@ -810,19 +837,16 @@ export const RhProcessesView: React.FC = () => {
                 <label htmlFor="rh-campo-10" className="rotulo">
                   Gestor(a) direto(a)
                 </label>
-                <select id="rh-campo-10"
+                <CampoPessoa
+                  id="rh-campo-10"
                   value={onbGestorId}
-                  onChange={(e) => setOnbGestorId(e.target.value)}
+                  onChange={setOnbGestorId}
                   className="campo w-full"
-                >
-                  <option value="">Sem gestor definido</option>
-                  {activeEmployees.map((emp) => (
-                    <option key={emp.id} value={emp.id}>
-                      {/* 22/12: nome + cargo + setor, para não confundir homônimos/cargos iguais */}
-                      {emp.nome} ({[emp.cargo, departments.find((d) => d.id === emp.setorId)?.nome].filter(Boolean).join(' · ')})
-                    </option>
-                  ))}
-                </select>
+                  pessoas={gestores}
+                  // 22/12: cargo + setor, para não confundir homônimos/cargos iguais
+                  apoio={(p) => [p.cargo, departments.find((d) => d.id === gestores.find((e) => e.id === p.id)?.setorId)?.nome].filter(Boolean).join(' · ')}
+                  vazio="Sem gestor definido"
+                />
               </div>
 
               <div>
@@ -1025,10 +1049,11 @@ export const RhProcessesView: React.FC = () => {
               </button>
               <button
                 type="submit"
+                disabled={enviando}
                 className="btn btn-primario"
               >
                 <Send />
-                <span>Enviar pedido de admissão</span>
+                <span>{enviando ? 'Enviando…' : 'Enviar pedido de admissão'}</span>
               </button>
             </div>
           </div>

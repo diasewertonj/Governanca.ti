@@ -6,7 +6,7 @@
 // suspende, cancela e confere o histórico de atribuições. Quem não é T.I. não vê as telas.
 // Tudo o que o teste usa é criado nele (sufixo Date.now()); não depende da ordem das outras specs.
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { abrirMenu, clienteDe, entrar, expandirMenu, fecharBoasVindas, menu, type Perfil } from '../apoio/comum';
+import { abrirMenu, clienteDe, entrar, expandirMenu, fecharBoasVindas, menu, type Perfil, escolherPessoa } from '../apoio/comum';
 
 const ts = Date.now();
 
@@ -75,7 +75,7 @@ test.describe('Estoque de acessórios · T.I. admin, do cadastro ao saldo confer
     await linhaDoItem(page, hub).getByRole('button', { name: 'Entregar', exact: true }).click();
     const saida = page.getByRole('dialog', { name: /^Saída · / });
     await saida.getByLabel('Quantidade *').fill('2');
-    await saida.getByLabel('Entregue para', { exact: true }).selectOption({ label: 'Clara Colaboradora' });
+    await escolherPessoa(saida.getByLabel('Entregue para', { exact: true }), 'Clara Colaboradora');
     await saida.getByRole('button', { name: 'Confirmar', exact: true }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Entregar', exact: true }).click();
     await expect(saida).toBeHidden();
@@ -85,7 +85,7 @@ test.describe('Estoque de acessórios · T.I. admin, do cadastro ao saldo confer
     await linhaDoItem(page, hub).getByRole('button', { name: 'Entregar', exact: true }).click();
     const grande = page.getByRole('dialog', { name: /^Saída · / });
     await grande.getByLabel('Quantidade *').fill('20');
-    await grande.getByLabel('Entregue para', { exact: true }).selectOption({ label: 'Clara Colaboradora' });
+    await escolherPessoa(grande.getByLabel('Entregue para', { exact: true }), 'Clara Colaboradora');
     await grande.getByRole('button', { name: 'Confirmar', exact: true }).click();
     await expect(grande.getByRole('alert')).toHaveText(`Estoque insuficiente: há 8 de ${hub}.`);
     await grande.getByRole('button', { name: 'Cancelar', exact: true }).click();
@@ -97,7 +97,7 @@ test.describe('Estoque de acessórios · T.I. admin, do cadastro ao saldo confer
     await page.getByRole('menuitem', { name: 'Devolução', exact: true }).click();
     const devolucao = page.getByRole('dialog', { name: /^Devolução · / });
     await devolucao.getByLabel('Quantidade *').fill('1');
-    await devolucao.getByLabel('Devolvido por', { exact: true }).selectOption({ label: 'Clara Colaboradora' });
+    await escolherPessoa(devolucao.getByLabel('Devolvido por', { exact: true }), 'Clara Colaboradora');
     await devolucao.getByRole('button', { name: 'Confirmar', exact: true }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Devolver', exact: true }).click();
     await expect(devolucao).toBeHidden();
@@ -209,7 +209,7 @@ test.describe('Linhas telefônicas · T.I. suporte, do cadastro ao histórico', 
     await nova.getByLabel('Número *').pressSequentially(digitos);
     const numero = await nova.getByLabel('Número *').inputValue();
     await nova.getByLabel('Plano', { exact: true }).fill(`Plano E2E ${ts}`);
-    await nova.getByLabel('Pessoa', { exact: true }).selectOption({ label: 'Clara Colaboradora' });
+    await escolherPessoa(nova.getByLabel('Pessoa', { exact: true }), 'Clara Colaboradora');
     await nova.getByRole('button', { name: 'Salvar', exact: true }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Entregar', exact: true }).click();
     await expect(nova).toBeHidden();
@@ -224,12 +224,14 @@ test.describe('Linhas telefônicas · T.I. suporte, do cadastro ao histórico', 
     await repetida.getByRole('button', { name: 'Salvar', exact: true }).click();
     await expect(repetida.getByRole('alert')).toContainText('já está cadastrado');
     await repetida.getByRole('button', { name: 'Cancelar', exact: true }).click();
+    // 31/12: com dados digitados, fechar pergunta antes de descartar
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Descartar e continuar' }).click();
     await expect(repetida).toBeHidden();
 
     // Troca de pessoa: Clara → Gustavo
     await linha.getByRole('button', { name: `Editar ${numero}`, exact: true }).click();
     const edita = page.getByRole('dialog', { name: /^Editar linha/ });
-    await edita.getByLabel('Pessoa', { exact: true }).selectOption({ label: 'Gustavo Gestor' });
+    await escolherPessoa(edita.getByLabel('Pessoa', { exact: true }), 'Gustavo Gestor');
     await edita.getByRole('button', { name: 'Salvar', exact: true }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Trocar', exact: true }).click();
     await expect(edita).toBeHidden();
@@ -244,7 +246,7 @@ test.describe('Linhas telefônicas · T.I. suporte, do cadastro ao histórico', 
     // Liberar: Gustavo devolve, a linha fica em estoque
     await linha.getByRole('button', { name: `Editar ${numero}`, exact: true }).click();
     const libera = page.getByRole('dialog', { name: /^Editar linha/ });
-    await libera.getByLabel('Pessoa', { exact: true }).selectOption({ label: 'Em estoque (sem pessoa)' });
+    await escolherPessoa(libera.getByLabel('Pessoa', { exact: true }), 'Em estoque (sem pessoa)');
     await libera.getByRole('button', { name: 'Salvar', exact: true }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Devolver', exact: true }).click();
     await expect(libera).toBeHidden();

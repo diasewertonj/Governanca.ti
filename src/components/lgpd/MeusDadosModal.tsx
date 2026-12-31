@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext.tsx';
+import { useRegistrarPendencias } from '../../hooks/usePendencias.ts';
+import { confirmarDescarte } from '../comum/BarraAlteracoes.tsx';
 import { Download, FileText, ShieldCheck, Send, CheckCircle2 } from 'lucide-react';
 import { Janela } from '../ui/Janela.tsx';
 import { PoliticaPrivacidadeModal } from './PoliticaPrivacidadeModal.tsx';
@@ -18,6 +20,11 @@ export const MeusDadosModal: React.FC<Props> = ({ onClose }) => {
   const [detalhe, setDetalhe] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [protocolo, setProtocolo] = useState<string | null>(null);
+  const rascunho = detalhe.trim() ? ['Pedido LGPD escrito e não registrado'] : [];
+  useRegistrarPendencias('lgpd-pedido', rascunho);
+  const fechar = () => {
+    if (!enviando) void confirmarDescarte(rascunho).then((ok) => ok && onClose());
+  };
 
   if (!currentUser) return null;
   const meuId = currentUser.id;
@@ -107,7 +114,7 @@ export const MeusDadosModal: React.FC<Props> = ({ onClose }) => {
         icone={<ShieldCheck className="ico" />}
         titulo="Meus dados (LGPD)"
         subtitulo="Cópia dos seus dados e pedidos do titular"
-        onFechar={onClose}
+        onFechar={fechar}
       >
         <div className="space-y-4 text-slate-700">
           <div>

@@ -591,6 +591,7 @@ export const FormFatura: React.FC<{
   const nomeAlvo = (() => {
     if (avulsa) return 'Gasto avulso (sem contrato, licença ou pedido)';
     if (pedidoEscolhido) return `Pedido ${pedidoEscolhido.codigo} · ${pedidoEscolhido.titulo}`;
+    if (editando?.linhaId) return 'Linha telefônica';
     if (!alvo) return 'Escolha a origem do gasto';
     if (alvo.contratoId) {
       const c = contratos.find((x) => x.id === alvo.contratoId);
@@ -617,7 +618,8 @@ export const FormFatura: React.FC<{
     // A janela fica em portal, mas o React ainda propaga o "submit" pela árvore: não deixa chegar a um formulário de fora
     e.stopPropagation();
     if (salvando) return;
-    if (!alvo && !avulsa && !pedidoId) return setErro('Escolha a origem do gasto (contrato, licença, pedido ou avulso).');
+    // Na edição a origem já está gravada (a da linha não tem seletor)
+    if (!editando && !alvo && !avulsa && !pedidoId) return setErro('Escolha a origem do gasto (contrato, licença, pedido ou avulso).');
     if (avulsa && !fornecedorId) return setErro('Gasto avulso: escolha o fornecedor.');
     if (avulsa && descricao.trim().length < 3) return setErro('Gasto avulso: descreva o que foi comprado ou contratado.');
     if (naturezaManual && naturezaManual !== naturezaAuto && naturezaMotivo.trim().length < 3)
@@ -650,8 +652,9 @@ export const FormFatura: React.FC<{
       numeroDocumento: numeroDocumento.trim() || undefined,
       observacoes: observacoes.trim() || undefined,
     };
-    // Adicional não disputa a competência; a do mês, só com as outras "do mês"
-    const problema = validarFatura({ id: editando?.id || '', ...dados }, adicional ? [] : regulares.filter((f) => f.id !== editando?.id));
+    // Adicional (novo ou em edição) não disputa a competência; a do mês, só com as outras "do mês"
+    const semDisputa = adicional || editando?.origemGeracao === 'adicional';
+    const problema = validarFatura({ id: editando?.id || '', ...dados }, semDisputa ? [] : regulares.filter((f) => f.id !== editando?.id));
     if (problema) return setErro(problema);
     // Mesmo mês já lançado do outro lado (na licença e no contrato que a paga): seria contado em dobro
     if (!editando && alvo && !adicional) {

@@ -160,7 +160,8 @@ export const ImportarLicencas: React.FC<{ onFechar: () => void }> = ({ onFechar 
       icone={<Upload className="ico" />}
       tamanho="g"
       noCaminho={false}
-      onFechar={onFechar}
+      // Gravando: fechar não interrompe, só esconderia o resultado
+      onFechar={() => !gravando && onFechar()}
       rodape={
         resumo ? (
           <button type="button" onClick={onFechar} className="btn btn-primario">
@@ -168,7 +169,7 @@ export const ImportarLicencas: React.FC<{ onFechar: () => void }> = ({ onFechar 
           </button>
         ) : (
           <>
-            <button type="button" onClick={onFechar} className="btn btn-secundario">
+            <button type="button" onClick={onFechar} disabled={gravando} className="btn btn-secundario">
               Cancelar
             </button>
             <button type="button" disabled={!escolhidas.length || faltaData.length > 0 || faltaValor.length > 0 || gravando} onClick={importar} className="btn btn-primario">
