@@ -17,10 +17,13 @@ export function elementosFocaveis(raiz: HTMLElement): HTMLElement[] {
   return [...raiz.querySelectorAll<HTMLElement>(FOCAVEL)].filter((el) => visivel(el) && !el.closest('[inert]'));
 }
 
+/** Busca já preenchida (ex.: quem pediu o chamado): focar abriria a lista por cima do resto */
+const buscaPreenchida = (el: HTMLElement) => el.getAttribute('role') === 'combobox' && !!(el as HTMLInputElement).value;
+
 /** Primeiro campo para digitar; sem campo, a própria janela recebe o foco */
 function focarPrimeiro(raiz: HTMLElement) {
   const corpo = raiz.querySelector<HTMLElement>('.janela-corpo') || raiz;
-  const campo = [...corpo.querySelectorAll<HTMLElement>(CAMPO)].find(visivel);
+  const campo = [...corpo.querySelectorAll<HTMLElement>(CAMPO)].find((el) => visivel(el) && !buscaPreenchida(el));
   (campo || raiz).focus({ preventScroll: true });
 }
 

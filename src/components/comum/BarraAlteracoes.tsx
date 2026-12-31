@@ -82,7 +82,7 @@ export async function confirmarDescarte(itens: string[]): Promise<boolean> {
   if (itens.length === 0 || pularConfirmacao) return true;
   return confirmar({
     titulo: itens.length === 1 ? 'Há 1 alteração não salva' : `Há ${itens.length} alterações não salvas`,
-    mensagem: itens.map((i) => `• ${i}`).join('\n') + '\n\nSe continuar, elas serão descartadas.',
+    mensagem: itens.map((i) => `• ${i}`).join('\n') + '\n\nSe continuar, o que não foi salvo será descartado.',
     confirmar: 'Descartar e continuar',
     cancelar: 'Continuar editando',
     perigo: true,

@@ -168,3 +168,15 @@ test('celular: a página não rola de lado no Monitoramento', async ({ page }) =
   await page.setViewportSize({ width: 375, height: 812 });
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(376);
 });
+
+test('abrir chamado: cursor no título, sem lista aberta por cima', async ({ page }) => {
+  test.setTimeout(90_000);
+  await entrar(page, 'admin');
+  await fecharBoasVindas(page);
+  await abrirMenu(page, /^Chamados\b/, 'Atendimento');
+  await page.getByRole('main').getByRole('button', { name: /Abrir chamado|Novo chamado/ }).first().click();
+  await expect(page.locator('#novo-chamado-titulo-campo')).toBeFocused();
+  await expect(page.getByRole('listbox')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});

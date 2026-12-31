@@ -255,6 +255,9 @@ test('compra: pedido devolvido para ajuste não pode ser aprovado antes da nova 
   const sup = await sessao(browser, 'suporte');
   await abrirPedido(sup.page, titulo);
   await cotarPedido(sup.page, '300');
+  // O formulário fecha antes de a gravação terminar: sem esperar, a devolução cruza com ela
+  await expect.poll(async () => (await banco.from('pedido_cotacoes').select('id').eq('pedido_id', pedidoId)).data?.length).toBe(1);
+  await sup.page.waitForLoadState('networkidle');
   await sup.ctx.close();
 
   const bancoCompras = await clienteDe('compras');

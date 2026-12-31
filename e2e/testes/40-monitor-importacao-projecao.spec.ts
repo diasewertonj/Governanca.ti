@@ -62,7 +62,7 @@ const COLUNAS_ESPERADAS_EQUIPAMENTO = [
 
 const abrirTelaMonitor = async (p: Page) => {
   await abrirMenu(p, /^Monitoramento\b/, 'Atendimento');
-  await expect(p.getByRole('heading', { name: 'Monitoramento', exact: true })).toBeVisible({ timeout: 20_000 });
+  await expect(p.getByRole('heading', { name: 'Monitoramento', exact: true }).first()).toBeVisible({ timeout: 20_000 });
 };
 const filtroMaquina = (p: Page, rotulo: RegExp) => p.getByRole('group', { name: 'Filtrar máquinas' }).getByRole('button', { name: rotulo });
 

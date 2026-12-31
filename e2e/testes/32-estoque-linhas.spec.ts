@@ -69,6 +69,7 @@ test.describe('Estoque de acessórios · T.I. admin, do cadastro ao saldo confer
     await repetido.getByRole('button', { name: 'Salvar', exact: true }).click();
     await expect(repetido.getByRole('alert')).toContainText('use a entrada nele');
     await repetido.getByRole('button', { name: 'Cancelar', exact: true }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Descartar e continuar' }).click();
     await expect(repetido).toBeHidden();
 
     // Entrega de 2 hubs para a Clara (confirmação "de → para") → saldo 8
@@ -89,6 +90,7 @@ test.describe('Estoque de acessórios · T.I. admin, do cadastro ao saldo confer
     await grande.getByRole('button', { name: 'Confirmar', exact: true }).click();
     await expect(grande.getByRole('alert')).toHaveText(`Estoque insuficiente: há 8 de ${hub}.`);
     await grande.getByRole('button', { name: 'Cancelar', exact: true }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Descartar e continuar' }).click();
     await expect(grande).toBeHidden();
     expect(await saldoNaLinha(linhaDoItem(page, hub))).toBe(8);
 

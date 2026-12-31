@@ -292,7 +292,7 @@ function MainApp() {
       {dbErro && (
         <div
           role="alert"
-          className="selo-problema fixed inset-x-4 top-16 z-[60] sm:inset-x-auto sm:top-auto sm:bottom-4 sm:left-4 sm:max-w-md flex items-start gap-3 p-3 rounded-xl border shadow-lg"
+          className="selo-problema fixed inset-x-4 top-16 z-[61] sm:inset-x-auto sm:top-auto sm:bottom-4 sm:left-4 sm:max-w-md flex items-start gap-3 p-3 rounded-xl border shadow-lg"
         >
           <span className="leading-relaxed flex-1">
             {dbErro}
