@@ -606,7 +606,7 @@ export const Landing: React.FC = () => {
           {/* Seção 47: planos */}
           <section id="planos" className="secao planos">
             <div className="miolo">
-              <Titulo etiqueta="Planos" apoio="Sem divisão por funcionalidade, com preço por pessoa gerenciada. O plano Empresa é para uma empresa; o Multiempresa reúne várias empresas ou clientes na mesma conta.">
+              <Titulo etiqueta="Planos" apoio="Sem divisão por funcionalidade, com preço por pessoa gerenciada. Um plano é para quem cuida de uma empresa só; o outro reúne várias empresas ou clientes na mesma conta.">
                 Sistema completo <em>nos dois planos.</em>
               </Titulo>
               <Planos />
