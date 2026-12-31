@@ -199,7 +199,8 @@ export const NotificacoesProvider: React.FC<{ children: React.ReactNode }> = ({ 
         criadaEm: new Date().toISOString(),
         acao: { tipo: 'vista', vista: 'collaborators' },
       });
-    }, 0);
+      // A tela muda antes de o banco confirmar: espera para não avisar de uma entrega que foi recusada e desfeita
+    }, 4000);
     return () => window.clearTimeout(t);
   }, [semTermoGerado, currentUser?.id]);
 

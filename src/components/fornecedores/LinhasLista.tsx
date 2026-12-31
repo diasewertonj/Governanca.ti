@@ -281,6 +281,7 @@ export const FormLinha: React.FC<{
   const [inicial] = useState(atual);
   const pendencias = atual !== inicial ? [linha ? 'Edição da linha não salva' : 'Linha nova não salva'] : [];
   useRegistrarPendencias(`linha:${linha?.id || 'nova'}`, pendencias);
+  const [salvando, setSalvando] = useState(false);
   const cancelar = () => void confirmarDescarte(pendencias).then((ok) => ok && onCancelar());
   const contratosTel = contratos.filter((c) => TIPOS_COM_LINHAS.includes(c.tipo) && c.status !== 'encerrado');
   const [novoContrato, setNovoContrato] = useState(false);
@@ -355,6 +356,7 @@ export const FormLinha: React.FC<{
 
   const salvar = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (salvando) return;
     // Confere o número antes de perguntar (o mesmo que o salvar confere)
     const digitos = d.numero.replace(/\D/g, '');
     if (digitos.length < 8) return setErro('Informe o número completo da linha (com DDD).');
@@ -362,6 +364,7 @@ export const FormLinha: React.FC<{
     if (repetida) return setErro(`O número ${repetida.numero} já está cadastrado.`);
     setErro('');
     if (!(await confirmarMudanca())) return;
+    setSalvando(true);
     const falha = await onSalvar({
       id: linha?.id,
       numero: d.numero,
@@ -378,6 +381,7 @@ export const FormLinha: React.FC<{
       observacoes: d.observacoes || undefined,
       diaVencimento: Math.min(31, Math.max(1, Number(d.diaVencimento) || 10)),
     });
+    setSalvando(false);
     if (falha) setErro(falha);
   };
 
@@ -392,7 +396,7 @@ export const FormLinha: React.FC<{
       rodape={
         <div className="ml-auto flex gap-2">
           <button type="button" onClick={cancelar} className="btn btn-secundario">Cancelar</button>
-          <button type="submit" form="form-linha" className="btn btn-primario">Salvar</button>
+          <button type="submit" form="form-linha" disabled={salvando} className="btn btn-primario">{salvando ? 'Salvando…' : 'Salvar'}</button>
         </div>
       }
     >

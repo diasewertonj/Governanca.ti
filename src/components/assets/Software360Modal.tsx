@@ -133,6 +133,7 @@ export const Software360Modal: React.FC<Software360ModalProps> = ({ softwareId, 
   const [contratoAberto, setContratoAberto] = useState<string | null>(null);
 
   const [selectedColabToAssign, setSelectedColabToAssign] = useState(entregarPara || '');
+  const [alocando, setAlocando] = useState(false);
   const [colabFilterSearch, setColabFilterSearch] = useState('');
   const [feedbackMsg, setFeedbackMsg] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
   const [isEditingSeats, setIsEditingSeats] = useState(false);
@@ -285,7 +286,7 @@ export const Software360Modal: React.FC<Software360ModalProps> = ({ softwareId, 
 
   const handleAllocate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedColabToAssign) return;
+    if (!selectedColabToAssign || alocando) return;
 
     if (freeSeats <= 0) {
       setFeedbackMsg({
@@ -297,7 +298,9 @@ export const Software360Modal: React.FC<Software360ModalProps> = ({ softwareId, 
     }
 
     const colab = employees.find((emp) => emp.id === selectedColabToAssign);
+    setAlocando(true);
     const erroAlocar = await allocateLicense(license.id, selectedColabToAssign);
+    setAlocando(false);
     if (erroAlocar) {
       setFeedbackMsg({ text: erroAlocar, type: 'error' });
       setTimeout(() => setFeedbackMsg(null), 5000);
@@ -867,7 +870,7 @@ export const Software360Modal: React.FC<Software360ModalProps> = ({ softwareId, 
                     ))}
                   </select>
                 </div>
-                <button type="submit" disabled={!selectedColabToAssign || freeSeats <= 0} className="btn btn-primario">
+                <button type="submit" disabled={!selectedColabToAssign || freeSeats <= 0 || alocando} className="btn btn-primario">
                   <UserPlus />
                   Alocar assento
                 </button>

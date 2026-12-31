@@ -43,7 +43,7 @@ import { COR_ALERTA, COR_ASSUNTO } from '../ui/CartaoInfo.tsx';
 import { CabecalhoTela, Busca, Carregando, Vazio } from '../ui/Tela.tsx';
 import { Abas } from '../ui/Abas.tsx';
 import { Janela } from '../ui/Janela.tsx';
-import { CampoCep, CampoCnpj, CampoMascara, CampoMoeda } from '../ui/Campos.tsx';
+import { CampoCep, CampoCnpj, CampoInteiro, CampoMascara, CampoMoeda } from '../ui/Campos.tsx';
 import { confirmar, pedirTexto } from '../ui/dialogo.tsx';
 import { ContatosSite, type ContatoSite } from '../settings/ContatosSite.tsx';
 import { MenuAcoes } from '../ui/MenuAcoes.tsx';
@@ -404,7 +404,7 @@ const FormNovaConta: React.FC<{
               </label>
               {d.teste && (
                 <label className="inline-flex items-center gap-2">
-                  <input type="number" min={1} max={365} value={d.dias} onChange={(e) => mudar({ dias: Number(e.target.value) || 14 })} className="campo w-20" /> dias
+                  <CampoInteiro max={365} valor={d.dias} onMudar={(v) => mudar({ dias: v })} className="campo w-20" /> dias
                 </label>
               )}
             </div>
@@ -1240,12 +1240,10 @@ const FichaDaConta: React.FC<{
                       <label htmlFor="fc-minimo" className="rotulo">
                         Mínimo de pessoas
                       </label>
-                      <input
+                      <CampoInteiro
                         id="fc-minimo"
-                        type="number"
-                        min={1}
-                        value={precoConta?.minimo ?? f.valor.minimo}
-                        onChange={(e) => setPrecoConta({ preco: precoConta?.preco ?? f.valor.preco_assento, minimo: Math.max(1, Number(e.target.value) || 1) })}
+                        valor={precoConta?.minimo ?? f.valor.minimo}
+                        onMudar={(v) => setPrecoConta({ preco: precoConta?.preco ?? f.valor.preco_assento, minimo: v })}
                         className="campo w-28"
                       />
                     </div>
@@ -1589,20 +1587,7 @@ const FormPlano: React.FC<{
           <label htmlFor="pl-minimo" className="rotulo">
             Mínimo de assentos cobrados
           </label>
-          <input
-            id="pl-minimo"
-            type="number"
-            min={1}
-            required
-            value={p.minimo_assentos}
-            onChange={(e) =>
-              setP({
-                ...p,
-                minimo_assentos: Math.max(1, Number(e.target.value) || 1),
-              })
-            }
-            className="campo"
-          />
+          <CampoInteiro id="pl-minimo" valor={p.minimo_assentos} onMudar={(v) => setP({ ...p, minimo_assentos: v })} className="campo" />
         </div>
         <fieldset className="grid grid-cols-2 gap-2 md:col-span-2">
           <legend className="rotulo">Desconto por volume (opcional)</legend>

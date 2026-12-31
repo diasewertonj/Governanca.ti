@@ -125,3 +125,46 @@ test('plataforma no celular: menu da conta dentro da tela, plano legível e paga
   await page.getByRole('alertdialog').getByRole('button', { name: 'Descartar e continuar' }).click();
   await expect(pg).toHaveCount(0);
 });
+
+test('quantidade do pedido: dá para apagar e digitar outra', async ({ page }) => {
+  test.setTimeout(120_000);
+  await entrar(page, 'colaborador');
+  await fecharBoasVindas(page);
+  await abrirMenu(page, /^Pedidos de compra\b/);
+  await page.getByRole('button', { name: /^(Novo pedido|Pedir compra)/ }).first().click();
+  const qtd = page.getByRole('dialog').last().getByLabel('Quantidade', { exact: true }).first();
+  await qtd.click();
+  await page.keyboard.press('Control+A');
+  await page.keyboard.press('Backspace');
+  await page.keyboard.type('5');
+  await expect(qtd).toHaveValue('5');
+  await page.keyboard.press('Control+A');
+  await page.keyboard.press('Backspace');
+  await page.keyboard.press('Tab');
+  await expect(qtd, 'vazio volta ao último valor').toHaveValue('5');
+});
+
+test('novo acessório: Esc pergunta antes de descartar', async ({ page }) => {
+  test.setTimeout(120_000);
+  await entrar(page, 'admin');
+  await fecharBoasVindas(page);
+  await abrirMenu(page, 'Equipamentos', 'Inventário');
+  await page.getByRole('tab', { name: /^Acessórios/ }).or(page.getByRole('button', { name: /^Acessórios/ })).first().click();
+  await page.getByRole('button', { name: /^Novo acessório/ }).first().click();
+  const nome = page.locator('#est-nome');
+  await nome.fill('Acessório digitado');
+  await page.keyboard.press('Escape');
+  const aviso = page.getByRole('alertdialog');
+  await aviso.getByRole('button', { name: 'Continuar editando' }).click();
+  await expect(nome).toHaveValue('Acessório digitado');
+});
+
+test('celular: a página não rola de lado no Monitoramento', async ({ page }) => {
+  test.setTimeout(120_000);
+  await entrar(page, 'admin');
+  await fecharBoasVindas(page);
+  await abrirMenu(page, /^Monitoramento\b/, 'Atendimento');
+  await expect(titulo(page, 'Monitoramento')).toBeVisible();
+  await page.setViewportSize({ width: 375, height: 812 });
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(376);
+});

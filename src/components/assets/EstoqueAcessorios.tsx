@@ -10,6 +10,8 @@ import { formatCurrency, formatDate } from '../../utils/formatters.ts';
 import { confirmar, confirmarMovimento } from '../ui/dialogo.tsx';
 import { Janela } from '../ui/Janela.tsx';
 import { CampoPessoa } from '../ui/CampoPessoa.tsx';
+import { confirmarDescarte } from '../comum/BarraAlteracoes.tsx';
+import { useRegistrarPendencias } from '../../hooks/usePendencias.ts';
 import { Vazio } from '../ui/Tela.tsx';
 import { CampoMoeda, CampoSugestoes } from '../ui/Campos.tsx';
 import { FABRICANTES } from '../../utils/especificacoes.ts';
@@ -265,6 +267,12 @@ const FormItem: React.FC<{
   const [erro, setErro] = useState('');
   const [salvando, setSalvando] = useState(false);
   const set = (k: keyof typeof d, v: string | boolean) => setD((p) => ({ ...p, [k]: v }));
+  const [inicial] = useState(() => JSON.stringify(d));
+  const pendencias = JSON.stringify(d) !== inicial ? [item ? `Alterações em ${item.nome} não salvas` : 'Acessório não cadastrado'] : [];
+  useRegistrarPendencias(`acessorio:${item?.id || 'novo'}`, pendencias);
+  const cancelar = () => {
+    if (!salvando) void confirmarDescarte(pendencias).then((ok) => ok && onCancelar());
+  };
 
   const salvar = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -279,6 +287,8 @@ const FormItem: React.FC<{
       });
       if (!ok) return;
     }
+    if (salvando) return;
+    setErro('');
     setSalvando(true);
     const falha = await onSalvar({
       id: item?.id,
@@ -304,11 +314,11 @@ const FormItem: React.FC<{
       titulo={item ? `Editar ${item.nome}` : 'Novo acessório'}
       subtitulo="Item de estoque por quantidade, sem patrimônio — item com tag/série própria vai em Equipamentos"
       icone={<Package className="ico" />}
-      onFechar={onCancelar}
+      onFechar={cancelar}
       idTitulo="janela-acessorio"
       rodape={
         <div className="ml-auto flex gap-2">
-          <button type="button" onClick={onCancelar} className="btn btn-secundario">Cancelar</button>
+          <button type="button" onClick={cancelar} className="btn btn-secundario">Cancelar</button>
           <button type="submit" form="form-acessorio" disabled={salvando} className="btn btn-primario">
             {salvando ? 'Salvando…' : 'Salvar'}
           </button>
@@ -393,6 +403,12 @@ const FormMovimento: React.FC<{
   const [salvando, setSalvando] = useState(false);
   const [motivo, setMotivo] = useState('');
   const [erro, setErro] = useState('');
+  const [inicial] = useState(quantidade);
+  const pendencias = quantidade !== inicial || !!pessoa || semDestino || !!motivo.trim() ? [`Movimento de ${item.nome} não registrado`] : [];
+  useRegistrarPendencias(`movimento:${item.id}`, pendencias);
+  const cancelar = () => {
+    if (!salvando) void confirmarDescarte(pendencias).then((ok) => ok && onCancelar());
+  };
   const { movimentos, estoque } = useRecursos();
   const comPessoa = tipo === 'saida' || tipo === 'devolucao';
 
@@ -470,11 +486,11 @@ const FormMovimento: React.FC<{
       titulo={`${ROTULO_MOV[tipo]} · ${item.nome}`}
       subtitulo={`Em estoque: ${item.quantidade}`}
       icone={<ArrowLeftRight className="ico" />}
-      onFechar={onCancelar}
+      onFechar={cancelar}
       idTitulo="janela-movimento"
       rodape={
         <div className="ml-auto flex gap-2">
-          <button type="button" onClick={onCancelar} className="btn btn-secundario">Cancelar</button>
+          <button type="button" onClick={cancelar} className="btn btn-secundario">Cancelar</button>
           <button type="submit" form="form-movimento" disabled={salvando} className="btn btn-primario">{salvando ? 'Gravando…' : 'Confirmar'}</button>
         </div>
       }

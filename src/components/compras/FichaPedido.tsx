@@ -78,7 +78,7 @@ import { useRegistrarPendencias } from '../../hooks/usePendencias.ts';
 import { confirmarDescarte } from '../comum/BarraAlteracoes.tsx';
 import { DadoLinha, Janela } from '../ui/Janela.tsx';
 import { CartaoInfo, GradeInfo } from '../ui/CartaoInfo.tsx';
-import { CampoMoeda, CampoSugestoes } from '../ui/Campos.tsx';
+import { CampoInteiro, CampoMoeda, CampoSugestoes } from '../ui/Campos.tsx';
 import { confirmar, pedirTexto } from '../ui/dialogo.tsx';
 import { AbrirArquivo } from '../comum/AbrirArquivo.tsx';
 import { FormPedido } from './FormPedido.tsx';
@@ -1206,7 +1206,7 @@ const FormCompra: React.FC<{ pedido: PedidoCompra; onClose: () => void }> = ({ p
           </div>
           <div>
             <label htmlFor="compra-parcelas" className="rotulo">Parcelas</label>
-            <input id="compra-parcelas" type="number" min={1} max={60} step={1} value={parcelas} onChange={(e) => setParcelas(Math.min(60, Math.max(1, Math.floor(Number(e.target.value) || 1))))} className="campo" />
+            <CampoInteiro id="compra-parcelas" max={60} valor={parcelas} onMudar={setParcelas} className="campo" />
             <p className="ajuda">Gera uma fatura por parcela, vencendo mês a mês.</p>
           </div>
         </div>
