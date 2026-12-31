@@ -2947,6 +2947,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode; aoTrocarEmpresa?
       try {
         const novos = await inserirProcessoItensDb(chamadoId, rascunhos, ordemInicial);
         if (novos) setProcessoItens((prev) => [...prev, ...novos]);
+        // Deu certo na nova tentativa: o aviso da anterior sai
+        if (dbErro?.startsWith('Não foi possível salvar o checklist')) setDbErro(null);
         return true;
       } catch (err) {
         setDbErro(`Não foi possível salvar o checklist: ${mensagemDeErro(err)}.`);

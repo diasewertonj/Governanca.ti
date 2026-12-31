@@ -27,6 +27,11 @@ describe('camposAlterados (UPDATE só do que mudou · ALTO-04)', () => {
 });
 
 describe('mensagemDeErro (CRIT-04: erro do banco chega ao usuário)', () => {
+  it('vínculo inexistente ao gravar não fala em remover', () => {
+    const msg = 'insert or update on table "processo_itens" violates foreign key constraint "processo_itens_licenca_id_fkey"';
+    expect(mensagemDeErro({ code: '23503', message: msg })).toMatch(/não existe mais; atualize a página/);
+    expect(mensagemDeErro({ code: '23503', message: 'update or delete on table "x" violates foreign key constraint "y"' })).toMatch(/não pode ser removido/);
+  });
   it('esconde mensagens técnicas de RLS', () => {
     expect(mensagemDeErro({ code: '42501', message: 'new row violates row-level security policy for table "chamados"' })).toBe(
       'sem permissão para esta ação'
@@ -109,7 +114,7 @@ describe('mensagemDeErro · regras da Fase 8 (fornecedores, contratos e faturas)
     expect(
       mensagemDeErro({
         code: '23503',
-        message: 'insert or update on table "contratos" violates foreign key constraint "contratos_fornecedor_id_fkey"',
+        message: 'update or delete on table "ativos" violates foreign key constraint "historico_custodia_ativo_id_fkey" on table "historico_custodia"',
       })
     ).toMatch(/vinculado a outros dados/);
   });

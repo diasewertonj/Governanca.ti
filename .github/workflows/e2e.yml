@@ -5,7 +5,7 @@ name: E2E
 
 # Roda toda madrugada na main (03:00 de Brasília = 06:00 UTC; o GitHub pode
 # atrasar alguns minutos) e também manual (Actions › E2E › Run workflow).
-# Nos PRs fica só o CI rápido (ci.yml), para o merge não esperar ~20 min.
+# Nos PRs fica só o CI rápido (ci.yml), para o merge não esperar cerca de uma hora.
 on:
   schedule:
     - cron: '0 6 * * *'
@@ -22,7 +22,7 @@ jobs:
   e2e:
     name: Banco e fluxos de ponta a ponta
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 90 # mais de 150 testes, um de cada vez; em 30/12 os 40 min cortaram no 106
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

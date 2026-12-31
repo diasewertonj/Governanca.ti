@@ -231,6 +231,18 @@ export const SettingsView: React.FC<{ abaInicial?: string }> = ({ abaInicial }) 
       setErrorMsg('O logo precisa ser um link que começa com https://');
       return;
     }
+    // Campo obrigatório que já estava preenchido não pode ser gravado vazio (a barra não passa pelo formulário)
+    const apagados = camposEmpresaAlterados.filter(
+      (k) => k !== 'textoTermoEntrega' && k !== 'textoTermoDevolucao' && !!settings[k]?.trim() && !empresaRascunho[k].trim()
+    );
+    if (apagados.length > 0) {
+      setActiveTab('empresa');
+      setErrorMsg(`Preencha antes de salvar: ${apagados.map((k) => ROTULO_CAMPO_EMPRESA[k]).join(', ')}.`);
+      // O aviso fica no topo; a barra de salvar, no fim da tela
+      setTimeout(() => document.getElementById('config-erro')?.scrollIntoView({ block: 'center' }));
+      return;
+    }
+    setErrorMsg(null);
     if (camposEmpresaAlterados.length > 0 || docsAlterados || logoAlterado || emailEmpresaAlterado) {
       updateSettings({
         ...empresaRascunho,
@@ -274,7 +286,7 @@ export const SettingsView: React.FC<{ abaInicial?: string }> = ({ abaInicial }) 
       )}
 
       {errorMsg && (
-        <div role="alert" className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-red-800">
+        <div id="config-erro" role="alert" className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-red-800">
           <AlertTriangle className="ico text-red-600" />
           <span>{errorMsg}</span>
         </div>
