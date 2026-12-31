@@ -235,6 +235,10 @@ export function mensagemDeErro(err: unknown): string {
     case '23505':
       return deNegocio ? msg : 'já existe um registro com esses dados (e-mail, matrícula, tag, série ou código repetido)';
     case '23503': {
+      // Gravando (não apagando): algo escolhido na tela foi removido por outra pessoa nesse meio-tempo
+      if (/^insert or update on table/.test(msg)) {
+        return 'um dos itens escolhidos não existe mais; atualize a página e tente de novo';
+      }
       const tabela = msg.match(/^update or delete on table "(\w+)"/)?.[1];
       return (
         (tabela && MENSAGEM_DO_VINCULO[tabela]) ||

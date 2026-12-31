@@ -533,7 +533,7 @@ export const ContratoFormModal: React.FC<ContratoFormModalProps> = ({ contrato: 
                   </div>
                   {moeda !== 'BRL' && (
                     <div>
-                      <label htmlFor="ctr-vmoeda" className={CLASSE_ROTULO}><IconeDado rotulo="Valor em" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Valor em{moeda}</label>
+                      <label htmlFor="ctr-vmoeda" className={CLASSE_ROTULO}><IconeDado rotulo="Valor em" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Valor em {moeda}</label>
                       <input
                         id="ctr-vmoeda"
                         type="number"
