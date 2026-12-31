@@ -65,7 +65,8 @@ export const LoginRapido: React.FC<{ onFechar: () => void }> = ({ onFechar }) =>
       setEnviando(false);
       return setErro(erroDeLogin(r.error));
     }
-    window.location.href = '/app/';
+    // replace: Voltar na primeira tela não reabre a janela de login de quem já entrou
+    window.location.replace('/app/');
   };
   const google = async () => {
     if (!servico) return;

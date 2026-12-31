@@ -153,7 +153,8 @@ export const NewTicketModal: React.FC<NewTicketModalProps> = ({ onClose, ativoIn
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!titulo.trim() || !descricao.trim()) return;
+    if (!titulo.trim() || !descricao.trim()) return setErroAnexo('Escreva o título e a descrição do chamado.');
+    setErroAnexo(null);
 
     const ativoId = ativoSel || undefined;
     const softwareId = softwareSel || undefined;

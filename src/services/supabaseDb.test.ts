@@ -44,6 +44,10 @@ describe('mensagemDeErro (CRIT-04: erro do banco chega ao usuário)', () => {
     expect(mensagemDeErro({ code: '23503', message: msg })).toMatch(/não existe mais; atualize a página/);
     expect(mensagemDeErro({ code: '23503', message: 'update or delete on table "x" violates foreign key constraint "y"' })).toMatch(/não pode ser removido/);
   });
+  it('sem internet: diz isso em vez do texto do navegador', () => {
+    for (const message of ['TypeError: Failed to fetch', 'NetworkError when attempting to fetch resource.', 'Load failed'])
+      expect(mensagemDeErro({ message })).toMatch(/^Sem conexão com o servidor/);
+  });
   it('esconde mensagens técnicas de RLS', () => {
     expect(mensagemDeErro({ code: '42501', message: 'new row violates row-level security policy for table "chamados"' })).toBe(
       'sem permissão para esta ação'

@@ -368,6 +368,11 @@ export const FormCancelamento: React.FC<{ ticket: Ticket; onClose: () => void }>
   const aReverter = ticket.tipo === 'suporte' ? [] : passosAReverter(processoItens.filter((i) => i.chamadoId === ticket.id));
   const [ciente, setCiente] = useState(false);
 
+  const rascunho = motivo || detalhe.trim() ? [`Cancelamento de ${ticket.codigo} não registrado`] : [];
+  useRegistrarPendencias(`cancelamento:${ticket.id}`, rascunho);
+  const fechar = () => {
+    if (!salvando) void confirmarDescarte(rascunho).then((ok) => ok && onClose());
+  };
   const enviar = async (e: React.FormEvent) => {
     e.preventDefault();
     const problema = erroCancelamento(motivo, detalhe, ticket.tipo);
@@ -385,13 +390,13 @@ export const FormCancelamento: React.FC<{ ticket: Ticket; onClose: () => void }>
   return (
     <JanelaAcao
       titulo={`Cancelar ${ticket.tipo === 'onboarding' ? 'admissão' : ticket.tipo === 'offboarding' ? 'desligamento' : 'chamado'} · ${ticket.codigo}`}
-      onClose={onClose}
+      onClose={fechar}
       idForm={`${id}-form`}
       rodape={
         <>
           <span />
           <span className="flex gap-2">
-            <button type="button" onClick={onClose} className="btn btn-secundario">Voltar</button>
+            <button type="button" onClick={fechar} className="btn btn-secundario">Voltar</button>
             <button type="submit" form={`${id}-form`} disabled={salvando} className="btn btn-perigo-cheio">
               {salvando ? 'Cancelando…' : processo ? 'Cancelar processo' : 'Cancelar chamado'}
             </button>
@@ -449,6 +454,11 @@ export const FormEditarChamado: React.FC<{ ticket: Ticket; onClose: () => void }
   const [salvando, setSalvando] = useState(false);
   const mudou = titulo.trim() !== ticket.titulo || descricao.trim() !== ticket.descricao.trim();
 
+  const rascunho = mudou ? [`Edição do chamado ${ticket.codigo} não salva`] : [];
+  useRegistrarPendencias(`edicao:${ticket.id}`, rascunho);
+  const fechar = () => {
+    if (!salvando) void confirmarDescarte(rascunho).then((ok) => ok && onClose());
+  };
   const enviar = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!mudou) return onClose();
@@ -462,13 +472,13 @@ export const FormEditarChamado: React.FC<{ ticket: Ticket; onClose: () => void }
   return (
     <JanelaAcao
       titulo={`Editar chamado · ${ticket.codigo}`}
-      onClose={onClose}
+      onClose={fechar}
       idForm={`${id}-form`}
       rodape={
         <>
           <span />
           <span className="flex gap-2">
-            <button type="button" onClick={onClose} className="btn btn-secundario">Cancelar</button>
+            <button type="button" onClick={fechar} className="btn btn-secundario">Cancelar</button>
             <button type="submit" form={`${id}-form`} disabled={salvando || !mudou} className="btn btn-primario">
               {salvando ? 'Salvando…' : 'Salvar alterações'}
             </button>
@@ -499,6 +509,11 @@ const FormReabrir: React.FC<{ ticket: Ticket; onClose: () => void }> = ({ ticket
   const [motivo, setMotivo] = useState('');
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
+  const rascunho = motivo.trim() ? [`Reabertura do chamado ${ticket.codigo} não enviada`] : [];
+  useRegistrarPendencias(`reabertura:${ticket.id}`, rascunho);
+  const fechar = () => {
+    if (!salvando) void confirmarDescarte(rascunho).then((ok) => ok && onClose());
+  };
 
   const enviar = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -512,13 +527,13 @@ const FormReabrir: React.FC<{ ticket: Ticket; onClose: () => void }> = ({ ticket
   return (
     <JanelaAcao
       titulo={`Reabrir chamado · ${ticket.codigo}`}
-      onClose={onClose}
+      onClose={fechar}
       idForm={`${id}-form`}
       rodape={
         <>
           <span />
           <span className="flex gap-2">
-            <button type="button" onClick={onClose} className="btn btn-secundario">Cancelar</button>
+            <button type="button" onClick={fechar} className="btn btn-secundario">Cancelar</button>
             <button type="submit" form={`${id}-form`} disabled={salvando} className="btn btn-primario">
               {salvando ? 'Reabrindo…' : 'Reabrir'}
             </button>

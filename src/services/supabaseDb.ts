@@ -228,9 +228,13 @@ const MENSAGEM_DO_VINCULO: Record<string, string> = {
 export const MSG_SESSAO_VENCIDA = 'Sua sessão venceu. Entre de novo; o que você digitou continua aqui.';
 export const ehSessaoVencida = (texto: string | null | undefined) => !!texto && texto.includes('Sua sessão venceu');
 
+export const MSG_SEM_CONEXAO = 'Sem conexão com o servidor. Confira sua internet e tente de novo.';
+
 export function mensagemDeErro(err: unknown): string {
   const e = err as { code?: string; message?: string; status?: number };
   const msg = e?.message || '';
+  // Texto do navegador quando o pedido nem sai (Chrome/Edge, Firefox, Safari)
+  if (/failed to fetch|networkerror when attempting|^(typeerror: )?load failed$/i.test(msg)) return MSG_SEM_CONEXAO;
   if (/jwt expired|invalid jwt|refresh token/i.test(msg) || e?.code === 'PGRST301' || e?.status === 401) return MSG_SESSAO_VENCIDA;
   const deNegocio = msg !== '' && !MENSAGEM_TECNICA.test(msg);
   const regra = Object.keys(MENSAGEM_DA_REGRA).find((nome) => msg.includes(`"${nome}"`));

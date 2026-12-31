@@ -566,12 +566,17 @@ const FormPagamento: React.FC<{
   });
   const [erro, setErro] = useState('');
   const [salvando, setSalvando] = useState(false);
+  // o que veio sugerido não conta como alteração
+  const [inicial] = useState(() => JSON.stringify(p));
+  const pendencias = JSON.stringify(p) !== inicial ? ['Pagamento não registrado'] : [];
+  useRegistrarPendencias('plataforma-pagamento', pendencias);
   const fechar = () => {
-    if (!salvando) onFechar();
+    if (!salvando) void confirmarDescarte(pendencias).then((ok) => ok && onFechar());
   };
   const salvar = async (e: React.FormEvent) => {
     e.preventDefault();
     if (salvando) return;
+    if (!(p.valor > 0)) return setErro('Informe o valor pago.');
     setSalvando(true);
     setErro('');
     // o painel ainda não estorna: confere antes de gravar
@@ -1380,6 +1385,8 @@ const FichaDaConta: React.FC<{
               onSubmit={(e) => {
                 e.preventDefault();
                 if (ocupado) return;
+                // só o CNPJ mudado agora: um antigo inválido não trava a edição do resto
+                if (cad.cnpj.trim() && cad.cnpj !== (f.cnpj || '') && !cnpjValido(cad.cnpj)) return setErro('CNPJ inválido: confira os 14 números.');
                 void fazer(() => salvarConta(contaId, cad), 'Cadastro salvo.').then((ok) => ok && setEditandoCad(false));
               }}
             >

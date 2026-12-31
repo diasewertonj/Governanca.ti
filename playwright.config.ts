@@ -2,7 +2,8 @@
 // Antes: npm run e2e:preparar  (sobe o Supabase no Docker e grava a carga fictícia)
 import { defineConfig, devices } from '@playwright/test';
 
-const PORTA = 3100;
+// E2E_PORTA: outra versão do app no ar ao mesmo tempo, com o mesmo banco
+const PORTA = Number(process.env.E2E_PORTA || 3100);
 
 export default defineConfig({
   testDir: './e2e/testes',

@@ -4,6 +4,7 @@ import { HistoricoProcessos, type FiltroSituacaoProcesso, type FiltroTipoProcess
 import { Busca, CabecalhoTela } from '../ui/Tela.tsx';
 import { CampoData } from '../ui/CampoData.tsx';
 import { CampoPessoa } from '../ui/CampoPessoa.tsx';
+import { avisar } from '../ui/dialogo.tsx';
 import { CampoSugestoes } from '../ui/Campos.tsx';
 import { cargosExistentes } from '../../utils/cargos.ts';
 import { sugerirEmail } from '../../utils/emailEmpresa.ts';
@@ -278,7 +279,8 @@ export const RhProcessesView: React.FC = () => {
   // Submissão do Onboarding
   const handleOnboardingSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!onbNome.trim() || !onbEmail.trim() || enviando) return;
+    if (enviando) return;
+    if (!onbNome.trim() || !onbEmail.trim()) return void avisar({ titulo: 'Falta preencher', mensagem: 'Informe o nome e o e-mail de quem vai entrar.' });
     setEnviando(true);
 
     const setor = departments.find((d) => d.id === onbSetorId);
