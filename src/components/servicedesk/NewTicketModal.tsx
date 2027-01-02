@@ -15,6 +15,8 @@ import {
 import { confirmarDescarte } from '../comum/BarraAlteracoes.tsx';
 import { useRegistrarPendencias } from '../../hooks/usePendencias.ts';
 import { Janela } from '../ui/Janela.tsx';
+import { CampoPessoa } from '../ui/CampoPessoa.tsx';
+import { arquivosColados, arrastandoArquivo } from '../../utils/arquivosColados.ts';
 import { CATEGORIAS_CHAMADO } from '../../utils/atendimento.ts';
 import { useRecursos } from '../../context/RecursosContext.tsx';
 import { ondeFica } from '../../utils/usoGeral.ts';
@@ -113,7 +115,12 @@ export const NewTicketModal: React.FC<NewTicketModalProps> = ({ onClose, ativoIn
   const handleSelecionarArquivos = (e: React.ChangeEvent<HTMLInputElement>) => {
     const arquivos = Array.from(e.target.files || []);
     e.target.value = '';
-    if (arquivos.length === 0) return;
+    juntarArquivos(arquivos);
+  };
+
+  /** Mesmo caminho para arquivo escolhido, print colado (Ctrl+V) ou arrastado */
+  const juntarArquivos = (arquivos: File[]) => {
+    if (arquivos.length === 0 || enviandoChamado) return;
     const validos: AnexoPendente[] = [];
     const erros: string[] = [];
     for (const arquivo of arquivos) {
@@ -146,7 +153,8 @@ export const NewTicketModal: React.FC<NewTicketModalProps> = ({ onClose, ativoIn
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!titulo.trim() || !descricao.trim()) return;
+    if (!titulo.trim() || !descricao.trim()) return setErroAnexo('Escreva o título e a descrição do chamado.');
+    setErroAnexo(null);
 
     const ativoId = ativoSel || undefined;
     const softwareId = softwareSel || undefined;
@@ -213,7 +221,23 @@ export const NewTicketModal: React.FC<NewTicketModalProps> = ({ onClose, ativoIn
         </>
       }
     >
-      <form id={idForm} onSubmit={handleSubmit} className="space-y-4">
+      <form
+        id={idForm}
+        onSubmit={handleSubmit}
+        onPaste={(e) => {
+          const colados = arquivosColados(e.clipboardData);
+          if (colados.length === 0) return;
+          e.preventDefault();
+          juntarArquivos(colados);
+        }}
+        onDragOver={(e) => arrastandoArquivo(e.dataTransfer) && e.preventDefault()}
+        onDrop={(e) => {
+          if (!arrastandoArquivo(e.dataTransfer)) return;
+          e.preventDefault();
+          juntarArquivos(Array.from(e.dataTransfer.files));
+        }}
+        className="space-y-4"
+      >
         {/* Preenchimento automático do solicitante */}
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 px-3 py-2.5">
           <div className="flex min-w-0 items-center gap-3">
@@ -235,18 +259,14 @@ export const NewTicketModal: React.FC<NewTicketModalProps> = ({ onClose, ativoIn
               <label htmlFor="novo-chamado-solicitante" className="sr-only">
                 Solicitante
               </label>
-              <select
+              <CampoPessoa
                 id="novo-chamado-solicitante"
                 value={solicitante.id}
-                onChange={(e) => trocarSolicitante(e.target.value)}
+                onChange={trocarSolicitante}
+                pessoas={pessoasAtivas}
+                apoio={(p) => [p.id === currentUser.id ? 'eu' : '', p.cargo].filter(Boolean).join(' · ')}
                 className="campo campo-sm"
-              >
-                {pessoasAtivas.map((e) => (
-                  <option key={e.id} value={e.id}>
-                    {e.id === currentUser.id ? `${e.nome} (eu)` : e.nome}
-                  </option>
-                ))}
-              </select>
+              />
             </div>
           )}
         </div>
@@ -359,7 +379,7 @@ export const NewTicketModal: React.FC<NewTicketModalProps> = ({ onClose, ativoIn
             >
               <option value="">— nenhum —</option>
               {myLicenses.length > 0 && (
-                <optgroup label="Minhas licenças">
+                <optgroup label={emNomeDeOutro ? 'Licenças desta pessoa' : 'Minhas licenças'}>
                   {myLicenses.map((lic) => (
                     <option key={lic.id} value={lic.id}>
                       {lic.nome} ({lic.fornecedor})
@@ -412,7 +432,7 @@ export const NewTicketModal: React.FC<NewTicketModalProps> = ({ onClose, ativoIn
           <TituloSecao icone={Paperclip} className="!mt-6">Anexos</TituloSecao>
           <div className="flex flex-wrap items-center gap-3 rounded-xl border border-dashed border-slate-300 bg-slate-50/60 px-4 py-3">
             <Upload className="h-5 w-5 shrink-0 text-slate-400" aria-hidden="true" />
-            <span className="min-w-0 flex-1 text-sm text-slate-600">Prints de erro, fotos do estado físico ou logs</span>
+            <span className="min-w-0 flex-1 text-sm text-slate-600">Cole o print com Ctrl+V, arraste os arquivos para cá ou escolha no computador</span>
             <label className={`btn btn-sm btn-secundario cursor-pointer ${enviandoAnexo ? 'pointer-events-none opacity-50' : ''}`}>
               <Paperclip aria-hidden="true" />
               Escolher arquivos

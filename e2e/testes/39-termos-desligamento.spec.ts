@@ -7,7 +7,7 @@
 //  5. Acessório do estoque: desativar e reativar pela edição; o que o sistema diz com saldo.
 //  6. Linha telefônica: sem histórico, exclui; com histórico, o sistema recusa a exclusão.
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { abrirMenu, clienteDe, criarAcessoPelaFicha, entrar, fecharBoasVindas, type Login } from '../apoio/comum';
+import { abrirMenu, clienteDe, criarAcessoPelaFicha, entrar, fecharBoasVindas, type Login, escolherPessoa } from '../apoio/comum';
 import { abrirProcessoDe, pedirDesligamento } from '../apoio/processo';
 
 const ts = Date.now();
@@ -340,19 +340,10 @@ test('acessório do estoque: desativa e reativa pela edição; com saldo, o que 
   const edita = ti.page.getByRole('dialog', { name: /Editar|Acessório/ }).last();
   await edita.getByRole('checkbox', { name: /Ativo \(aparece nas listas de entrega\)/ }).uncheck();
   await edita.getByRole('button', { name: 'Salvar', exact: true }).click();
-  const aviso = await Promise.race([
-    edita.getByRole('alert').first().textContent().then((t) => ({ tipo: 'erro' as const, t })),
-    expect(edita).toBeHidden({ timeout: 15_000 }).then(() => ({ tipo: 'salvou' as const, t: '' })),
-  ]);
-  console.log(`[t39] desativar com saldo 3: ${JSON.stringify(aviso)}`);
-  if (aviso.tipo === 'erro') {
-    // O sistema recusou: fecha a janela sem gravar e confere o saldo e o banco
-    await edita.getByRole('button', { name: 'Cancelar', exact: true }).click();
-    const cli = await clienteDe('admin');
-    expect((await cli.from('estoque_itens').select('ativo').eq('nome', nome).single()).data?.ativo).toBe(true);
-    test.info().annotations.push({ type: 'observacao', description: `desativar com saldo recusado: ${aviso.t}` });
-    return;
-  }
+  // 31/12: com saldo, avisa quantos ainda restam e pede confirmação
+  const aviso = ti.page.getByRole('alertdialog');
+  await expect(aviso).toContainText('3');
+  await aviso.getByRole('button', { name: /desativar/i }).click();
   await expect(edita).toBeHidden();
   // Some da lista (sem "Mostrar inativos") e reaparece com a caixa marcada
   await expect(linha).toHaveCount(0);
@@ -391,7 +382,7 @@ test('linha telefônica: sem histórico exclui; com histórico o sistema recusa 
     await nova.getByLabel('Número *').pressSequentially(digitos);
     const numero = await nova.getByLabel('Número *').inputValue();
     await nova.getByLabel('Plano', { exact: true }).fill(`Plano T39 ${sufixo}`);
-    if (pessoa) await nova.getByLabel('Pessoa', { exact: true }).selectOption({ label: pessoa });
+    if (pessoa) await escolherPessoa(nova.getByLabel('Pessoa', { exact: true }), pessoa);
     await nova.getByRole('button', { name: 'Salvar', exact: true }).click();
     if (pessoa) await ti.page.getByRole('alertdialog').getByRole('button', { name: 'Entregar', exact: true }).click();
     await expect(nova).toBeHidden();

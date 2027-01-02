@@ -570,7 +570,9 @@ export async function operarLoginAdmin(colaboradorId: string, operacao: Operacao
     } catch {
       // sem corpo legível: fica a mensagem padrão
     }
-    if (/Failed to send|not found|404/i.test(msg)) msg = 'A função de servidor cadastrar-conta ainda não foi publicada.';
+    // "Failed to send": o pedido nem chegou (rede), não é sinal de função ausente
+    if (/Failed to send/i.test(msg)) msg = 'Não foi possível falar com o servidor. Confira a conexão e tente de novo.';
+    else if (/not found|404/i.test(msg)) msg = 'A função de servidor cadastrar-conta ainda não foi publicada.';
     throw new DbError(msg, 'validacao');
   }
   return data as { email: string; senha?: string; acao: string };

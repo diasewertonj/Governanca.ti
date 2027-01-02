@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   camposAlterados,
+  camposLimpos,
   DbError,
   formatarTamanho,
   mensagemDeErro,
@@ -8,6 +9,17 @@ import {
   TAMANHO_MAXIMO_ARQUIVO,
   validarArquivo,
 } from './supabaseDb.ts';
+
+describe('camposLimpos (31/12: apagar PIX ou setor não chegava ao banco)', () => {
+  const vazio = { chave_pix: null, natureza_manual: false };
+  it('manda o valor vazio só do que existia e foi limpo', () => {
+    expect(camposLimpos({ id: '1', chave_pix: 'a@b.c', natureza_manual: true }, { id: '1' }, vazio)).toEqual(vazio);
+  });
+  it('não mexe no que continua preenchido nem no que nunca existiu', () => {
+    expect(camposLimpos({ chave_pix: 'a' }, { chave_pix: 'b' }, vazio)).toEqual({});
+    expect(camposLimpos({}, {}, vazio)).toEqual({});
+  });
+});
 
 describe('camposAlterados (UPDATE só do que mudou · ALTO-04)', () => {
   it('devolve só as colunas com valor diferente', () => {
@@ -31,6 +43,10 @@ describe('mensagemDeErro (CRIT-04: erro do banco chega ao usuário)', () => {
     const msg = 'insert or update on table "processo_itens" violates foreign key constraint "processo_itens_licenca_id_fkey"';
     expect(mensagemDeErro({ code: '23503', message: msg })).toMatch(/não existe mais; atualize a página/);
     expect(mensagemDeErro({ code: '23503', message: 'update or delete on table "x" violates foreign key constraint "y"' })).toMatch(/não pode ser removido/);
+  });
+  it('sem internet: diz isso em vez do texto do navegador', () => {
+    for (const message of ['TypeError: Failed to fetch', 'NetworkError when attempting to fetch resource.', 'Load failed'])
+      expect(mensagemDeErro({ message })).toMatch(/^Sem conexão com o servidor/);
   });
   it('esconde mensagens técnicas de RLS', () => {
     expect(mensagemDeErro({ code: '42501', message: 'new row violates row-level security policy for table "chamados"' })).toBe(

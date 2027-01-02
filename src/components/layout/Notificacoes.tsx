@@ -1,5 +1,5 @@
 /**
- * Sino de notificações no topo (lista das últimas, não lidas em destaque) e popups no canto
+ * Sino de notificações no topo (lista das últimas, não lidas em destaque) e popups no canto esquerdo (à direita cobriam o botão principal das janelas)
  * inferior direito, que somem sozinhos. "Abrir" leva ao chamado, ao processo ou à tela.
  */
 import React, { useEffect, useRef, useState } from 'react';
@@ -107,7 +107,7 @@ export const PopupsNotificacoes: React.FC<{ onNavigate?: (v: string) => void }> 
   const abrir = useAbrir(onNavigate);
   if (!popups.length) return null;
   return (
-    <div className="pointer-events-none fixed bottom-4 right-4 z-[60] flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-2" role="status" aria-live="polite">
+    <div className="pointer-events-none fixed left-4 top-16 z-[60] flex w-80 max-w-[calc(100vw-2rem)] sm:bottom-4 sm:top-auto flex-col gap-2" role="status" aria-live="polite">
       {popups.map((n) => (
         <div key={n.id} className="surgir pointer-events-auto rounded-lg border border-slate-200 bg-white p-3 shadow-lg">
           <div className="flex items-start gap-2">

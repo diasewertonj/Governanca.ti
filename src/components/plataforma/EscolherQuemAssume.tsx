@@ -74,6 +74,10 @@ export const EscolherQuemAssume: React.FC<{
     }
   };
 
+  const fechar = () => {
+    if (!salvando) onFechar();
+  };
+
   return (
     <Janela
       titulo={assinante ? 'Assinante da conta' : `Quem assume ${empresa.nome}`}
@@ -83,10 +87,10 @@ export const EscolherQuemAssume: React.FC<{
           : 'A pessoa vira Administrador da T.I. desta empresa, recebe o login se ainda não tiver e, se a conta ficaria sem, vira responsável por ela'
       }
       icone={<UserPlus />}
-      onFechar={onFechar}
+      onFechar={fechar}
       rodape={
         <div className="ml-auto flex gap-2">
-          <button type="button" onClick={onFechar} className="btn btn-secundario">
+          <button type="button" onClick={fechar} disabled={salvando} className="btn btn-secundario">
             Cancelar
           </button>
           <button type="submit" form="form-assumir" disabled={salvando || !candidatos} className="btn btn-primario">

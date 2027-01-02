@@ -62,7 +62,7 @@ test.describe.serial('monitoramento: máquina nova, vínculo, silêncio, alertas
 
   const abrirTela = async (p: Page) => {
     await abrirMenu(p, /^Monitoramento\b/, 'Atendimento');
-    await expect(p.getByRole('heading', { name: 'Monitoramento', exact: true })).toBeVisible({ timeout: 20_000 });
+    await expect(p.getByRole('heading', { name: 'Monitoramento', exact: true }).first()).toBeVisible({ timeout: 20_000 });
   };
   const filtro = (p: Page, rotulo: RegExp) => p.getByRole('group', { name: 'Filtrar máquinas' }).getByRole('button', { name: rotulo });
   const linha = (p: Page, nome: string) => p.getByRole('row').filter({ hasText: nome });

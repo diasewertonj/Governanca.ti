@@ -7,9 +7,12 @@
 import React, { useId, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useApp } from '../../context/AppContext.tsx';
+import { useRegistrarPendencias } from '../../hooks/usePendencias.ts';
+import { confirmarDescarte } from '../comum/BarraAlteracoes.tsx';
 import type { OffboardingData, OnboardingData, Ticket, TipoDesligamento, UserRole } from '../../types/index.ts';
 import { ehColaboradorDaEmpresa } from '../../types/index.ts';
 import { Janela } from '../ui/Janela.tsx';
+import { CampoPessoa } from '../ui/CampoPessoa.tsx';
 import { CampoData } from '../ui/CampoData.tsx';
 import { ROTULO_PAPEL } from '../../utils/papeis.ts';
 import { ROTULO_TIPO_DESLIGAMENTO, TIPOS_DESLIGAMENTO, camposTravados, diferencasPedido } from '../../utils/pedidoRh.ts';
@@ -33,7 +36,16 @@ export const EditarPedidoProcesso: React.FC<{ ticket: Ticket; onClose: () => voi
   const [off, setOff] = useState<OffboardingData | undefined>(off0 ? { ...off0 } : undefined);
   const [grupos, setGrupos] = useState((ob0?.gruposEmail || []).join(', '));
 
-  const ativos = employees.filter((e) => e.status === 'ativo' && ehColaboradorDaEmpresa(e));
+  const atual = JSON.stringify([ob, off, grupos, motivo]);
+  const [inicial] = useState(atual);
+  const rascunho = atual !== inicial ? [`Alterações no pedido ${ticket.codigo} não salvas`] : [];
+  useRegistrarPendencias(`pedido:${ticket.id}`, rascunho);
+  const fechar = () => {
+    if (!salvando) void confirmarDescarte(rascunho).then((ok) => ok && onClose());
+  };
+
+  // Gestor e destinatário podem estar de férias; desligado não
+  const ativos = employees.filter((e) => e.status !== 'desligado' && ehColaboradorDaEmpresa(e));
   const quemSai = ticket.colaboradorId || off0?.colaboradorId;
   const pessoaSai = employees.find((e) => e.id === quemSai);
   const catalogoAtivo = catalogo.filter((c) => c.ativo).sort((a, b) => a.ordem - b.ordem);
@@ -104,13 +116,13 @@ export const EditarPedidoProcesso: React.FC<{ ticket: Ticket; onClose: () => voi
     <Janela
       tamanho="m"
       titulo={`Editar pedido de ${ehOnb ? 'admissão' : 'desligamento'} · ${ticket.codigo}`}
-      onFechar={onClose}
+      onFechar={fechar}
       idTitulo={`${id}-titulo`}
       rodape={
         <>
           <span />
           <span className="flex gap-2">
-            <button type="button" onClick={onClose} className="btn btn-secundario">
+            <button type="button" onClick={fechar} className="btn btn-secundario">
               Voltar
             </button>
             <button type="submit" form={`${id}-form`} disabled={salvando} className="btn btn-primario">
@@ -153,15 +165,15 @@ export const EditarPedidoProcesso: React.FC<{ ticket: Ticket; onClose: () => voi
             </div>
             <div>
               {rotulo('Gestor(a) direto(a)', `${id}-gestor`)}
-              <select id={`${id}-gestor`} className="campo" value={ob.gestorId || ''} disabled={trava('gestorId')} onChange={(e) => setOb({ ...ob, gestorId: e.target.value || undefined })}>
-                <option value="">Sem gestor definido</option>
-                {ativos.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.nome} ({p.cargo}
-                    {departments.find((d) => d.id === p.setorId) ? ` · ${departments.find((d) => d.id === p.setorId)?.nome}` : ''})
-                  </option>
-                ))}
-              </select>
+              <CampoPessoa
+                id={`${id}-gestor`}
+                value={ob.gestorId || ''}
+                disabled={trava('gestorId')}
+                onChange={(v) => setOb({ ...ob, gestorId: v || undefined })}
+                pessoas={ativos}
+                apoio={(p) => [p.cargo, departments.find((d) => d.id === ativos.find((a) => a.id === p.id)?.setorId)?.nome].filter(Boolean).join(' · ')}
+                vazio="Sem gestor definido"
+              />
             </div>
             <div>
               {rotulo('Data de início', `${id}-inicio`)}
@@ -257,16 +269,12 @@ export const EditarPedidoProcesso: React.FC<{ ticket: Ticket; onClose: () => voi
               {off.redirecionarEmail && (
                 <>
                   {rotulo('Quem recebe os e-mails', `${id}-mail`)}
-                  <select id={`${id}-mail`} className="campo" value={off.redirecionarEmailParaId || ''} onChange={(e) => setOff({ ...off, redirecionarEmailParaId: e.target.value || undefined })}>
-                    <option value="">Escolha…</option>
-                    {ativos
-                      .filter((p) => p.id !== quemSai)
-                      .map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.nome} ({p.cargo})
-                        </option>
-                      ))}
-                  </select>
+                  <CampoPessoa
+                    id={`${id}-mail`}
+                    value={off.redirecionarEmailParaId || ''}
+                    onChange={(v) => setOff({ ...off, redirecionarEmailParaId: v || undefined })}
+                    pessoas={ativos.filter((p) => p.id !== quemSai)}
+                  />
                 </>
               )}
             </div>
@@ -279,16 +287,12 @@ export const EditarPedidoProcesso: React.FC<{ ticket: Ticket; onClose: () => voi
               {off.transferirDrive && (
                 <>
                   {rotulo('Quem recebe os arquivos', `${id}-drive`)}
-                  <select id={`${id}-drive`} className="campo" value={off.transferirDriveParaId || ''} onChange={(e) => setOff({ ...off, transferirDriveParaId: e.target.value || undefined })}>
-                    <option value="">Escolha…</option>
-                    {ativos
-                      .filter((p) => p.id !== quemSai)
-                      .map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.nome} ({p.cargo})
-                        </option>
-                      ))}
-                  </select>
+                  <CampoPessoa
+                    id={`${id}-drive`}
+                    value={off.transferirDriveParaId || ''}
+                    onChange={(v) => setOff({ ...off, transferirDriveParaId: v || undefined })}
+                    pessoas={ativos.filter((p) => p.id !== quemSai)}
+                  />
                 </>
               )}
             </div>

@@ -21,9 +21,12 @@ export interface ContatoSite {
   conta_id?: string | null;
 }
 
-export const ContatosSite: React.FC<{ onConverter?: (c: ContatoSite) => void; versao?: number }> = ({ onConverter, versao = 0 }) => {
+export const ContatosSite: React.FC<{ onConverter?: (c: ContatoSite) => void; versao?: number; onMudou?: () => void }> = ({ onConverter, versao = 0, onMudou }) => {
   const [lista, setLista] = useState<ContatoSite[] | null>(null);
   const [erro, setErro] = useState('');
+  // falha de uma ação não esconde a lista; ocupado = id do contato em gravação
+  const [erroAcao, setErroAcao] = useState('');
+  const [ocupado, setOcupado] = useState<string | null>(null);
   const [verAtendidos, setVerAtendidos] = useState(false);
 
   useEffect(() => {
@@ -46,15 +49,25 @@ export const ContatosSite: React.FC<{ onConverter?: (c: ContatoSite) => void; ve
   if (!lista) return <p className="texto-aux">Carregando…</p>;
 
   const atender = async (c: ContatoSite) => {
-    const { error } = await supabase!.from('contatos_site').update({ atendido: !c.atendido }).eq('id', c.id);
-    if (error) return setErro(error.message);
-    setLista((l) => (l || []).map((x) => (x.id === c.id ? { ...x, atendido: !x.atendido } : x)));
+    if (ocupado) return;
+    setOcupado(c.id);
+    setErroAcao('');
+    const atendido = !c.atendido;
+    const { error } = await supabase!.from('contatos_site').update({ atendido }).eq('id', c.id);
+    setOcupado(null);
+    if (error) return setErroAcao(error.message);
+    setLista((l) => (l || []).map((x) => (x.id === c.id ? { ...x, atendido } : x)));
+    onMudou?.();
   };
   const apagar = async (c: ContatoSite) => {
     if (!(await confirmar({ titulo: `Apagar o contato de ${c.nome}?`, mensagem: 'Não dá para desfazer.', confirmar: 'Apagar', cancelar: 'Voltar', perigo: true }))) return;
+    setOcupado(c.id);
+    setErroAcao('');
     const { error } = await supabase!.from('contatos_site').delete().eq('id', c.id);
-    if (error) return setErro(error.message);
+    setOcupado(null);
+    if (error) return setErroAcao(error.message);
     setLista((l) => (l || []).filter((x) => x.id !== c.id));
+    onMudou?.();
   };
 
   const visiveis = lista.filter((c) => verAtendidos || !c.atendido);
@@ -66,6 +79,7 @@ export const ContatosSite: React.FC<{ onConverter?: (c: ContatoSite) => void; ve
           <input type="checkbox" checked={verAtendidos} onChange={(e) => setVerAtendidos(e.target.checked)} /> Mostrar também os já atendidos
         </label>
       </div>
+      {erroAcao && <p role="alert" className="erro">{erroAcao}</p>}
       {visiveis.length === 0 ? (
         <Vazio>Nenhum contato {verAtendidos ? '' : 'sem atendimento '}por enquanto.</Vazio>
       ) : (
@@ -100,10 +114,10 @@ export const ContatosSite: React.FC<{ onConverter?: (c: ContatoSite) => void; ve
                         </button>
                       )}
                       {c.conta_id && <span className="selo selo-ok">Virou conta</span>}
-                      <button type="button" onClick={() => atender(c)} className="btn btn-sm btn-secundario">
+                      <button type="button" onClick={() => atender(c)} disabled={ocupado === c.id} className="btn btn-sm btn-secundario">
                         <Check /> {c.atendido ? 'Reabrir' : 'Atendido'}
                       </button>
-                      <button type="button" onClick={() => apagar(c)} aria-label={`Apagar o contato de ${c.nome}`} title="Apagar" className="btn-icone btn-icone-perigo">
+                      <button type="button" onClick={() => apagar(c)} disabled={ocupado === c.id} aria-label={`Apagar o contato de ${c.nome}`} title="Apagar" className="btn-icone btn-icone-perigo">
                         <Trash2 />
                       </button>
                     </span>

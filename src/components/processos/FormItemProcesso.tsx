@@ -13,6 +13,7 @@ import { licencaAtiva } from '../../utils/licencas.ts';
 import { ehKit, pecasDoPasso } from '../../utils/perifericos.ts';
 import { EscolhaEquipamento } from './EscolhaEquipamento.tsx';
 import { AvisoSemDominio } from '../ui/AvisoSemDominio.tsx';
+import { CampoPessoa } from '../ui/CampoPessoa.tsx';
 import { ROTULO_DESTINO, destinoPedePessoa, destinosDoPasso } from '../../utils/processos.ts';
 import { plural } from '../../utils/formatters.ts';
 
@@ -67,7 +68,8 @@ export const FormItemProcesso: React.FC<Props> = ({ item, ticket, onFechar, onLo
   );
   const [ativoIds, setAtivoIds] = useState<string[]>([]);
   const [licencaId, setLicencaId] = useState(item.licencaId || '');
-  const [destino, setDestino] = useState<DestinoRecurso | ''>(sugestaoDestino ? 'transferir' : '');
+  // Igual ao PassoProcesso: a sugestão para o e-mail é redirecionar, não transferir
+  const [destino, setDestino] = useState<DestinoRecurso | ''>(sugestaoDestino ? (item.tipo === 'email' ? 'redirecionar' : 'transferir') : '');
   const [destinoColab, setDestinoColab] = useState(sugestaoDestino || '');
   const [condicao, setCondicao] = useState<CondicaoItem | ''>('');
   const [lembrete, setLembrete] = useState('');
@@ -461,12 +463,7 @@ export const FormItemProcesso: React.FC<Props> = ({ item, ticket, onFechar, onLo
           {destinoLinha === 'transferir' && (
             <div>
               <label className={rotulo}><IconeDado rotulo="Quem fica com a linha" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Quem fica com a linha</label>
-              <select className={campo} value={destinoColab} onChange={(e) => setDestinoColab(e.target.value)}>
-                <option value="">Escolha...</option>
-                {pessoas.map((p) => (
-                  <option key={p.id} value={p.id}>{p.nome}</option>
-                ))}
-              </select>
+              <CampoPessoa aria-label="Quem fica com a linha" className={campo} value={destinoColab} onChange={setDestinoColab} pessoas={pessoas} />
             </div>
           )}
         </div>
@@ -531,14 +528,7 @@ export const FormItemProcesso: React.FC<Props> = ({ item, ticket, onFechar, onLo
           {destinoPedePessoa(destino) && (
             <div>
               <label className={rotulo}><IconeDado rotulo="Quem recebe" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Quem recebe</label>
-              <select className={campo} value={destinoColab} onChange={(e) => setDestinoColab(e.target.value)}>
-                <option value="">Escolha...</option>
-                {pessoas.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.nome}
-                  </option>
-                ))}
-              </select>
+              <CampoPessoa aria-label="Quem recebe" className={campo} value={destinoColab} onChange={setDestinoColab} pessoas={pessoas} />
             </div>
           )}
         </div>

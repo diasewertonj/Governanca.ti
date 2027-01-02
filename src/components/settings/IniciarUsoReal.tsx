@@ -74,7 +74,11 @@ export const IniciarUsoReal: React.FC = () => {
           titulo="Iniciar uso real"
           subtitulo="Confira o que sai e o que fica antes de confirmar"
           tamanho="m"
-          onFechar={() => (feito ? window.location.reload() : setAberta(false))}
+          onFechar={() => {
+            // no meio da virada não fecha: a operação segue e a tela não recarregaria
+            if (feito) window.location.reload();
+            else if (!rodando) setAberta(false);
+          }}
           rodape={
             feito ? (
               <button type="button" onClick={() => window.location.reload()} className="btn btn-primario">
@@ -82,7 +86,7 @@ export const IniciarUsoReal: React.FC = () => {
               </button>
             ) : (
               <>
-                <button type="button" onClick={() => setAberta(false)} className="btn btn-secundario">
+                <button type="button" onClick={() => setAberta(false)} disabled={rodando} className="btn btn-secundario">
                   Cancelar
                 </button>
                 <button type="button" disabled={!confere || rodando || !previa} onClick={iniciar} className="btn btn-perigo">

@@ -1,7 +1,7 @@
 // Correções dos achados da segunda rodada (seção 41, achados 9 a 16): cada item tem a sua prova aqui.
 // (Achados 4, 9, 10 e 15 também estão nos testes 02, 09, 11 e 04, que passaram a exigir o comportamento novo.)
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { abrirMenu, clienteDe, cotarPedido, entrar, semRealtime, usuarios, type Perfil } from '../apoio/comum';
+import { abrirMenu, clienteDe, cotarPedido, entrar, escolherPessoa, semRealtime, usuarios, type Perfil } from '../apoio/comum';
 
 async function sessao(browser: Browser, perfil: Perfil, viewport?: { width: number; height: number }) {
   const ctx = await browser.newContext(viewport ? { viewport, hasTouch: true } : {});
@@ -51,17 +51,16 @@ test('desligamento: a própria pessoa não recebe e-mails nem Drive e o botão d
   await expect(page.getByText(/Falta: escolher quem sai/)).toBeVisible();
 
   const quemSai = page.getByLabel(/^Quem sai( \*)?$/);
-  const opcoes = await quemSai.locator('option').allInnerTexts();
-  const alvo = opcoes.find((t, i) => i > 0 && !/em andamento/.test(t))!;
-  await quemSai.selectOption({ label: alvo });
-  const nome = alvo.split(' (')[0];
+  // Quem não tem gestor não ganha destinatário sugerido: o que falta fica à vista
+  const nome = 'Gustavo Gestor';
+  await escolherPessoa(quemSai, nome);
   for (const rotulo of [/Quem recebe os e-mails/, /Quem recebe os arquivos/]) {
-    const lista = await page.getByLabel(rotulo).locator('option').allInnerTexts();
-    expect(lista.length, 'há quem possa receber').toBeGreaterThan(1);
-    expect(lista.some((t) => t.startsWith(`${nome} (`)), `${nome} não aparece como destinatário`).toBe(false);
+    await page.getByLabel(rotulo).click();
+    const lista = await page.getByRole('listbox').getByRole('option').allInnerTexts();
+    expect(lista.length, 'há quem possa receber').toBeGreaterThan(0);
+    expect(lista.some((t) => t.split('\n')[0] === nome), `${nome} não aparece como destinatário`).toBe(false);
+    await page.keyboard.press('Escape');
   }
-  // Sem destinatário, o botão fica desabilitado e explica
-  await page.getByLabel(/Quem recebe os e-mails/).selectOption('');
   await expect(enviar).toBeDisabled();
   await expect(page.getByText(/Falta: escolher quem recebe os e-mails/)).toBeVisible();
   await ctx.close();

@@ -9,6 +9,9 @@ import { CLASSE_CAMPO, CLASSE_ROTULO } from '../comum/campos.ts';
 import { formatCurrency, formatDate } from '../../utils/formatters.ts';
 import { confirmar, confirmarMovimento } from '../ui/dialogo.tsx';
 import { Janela } from '../ui/Janela.tsx';
+import { CampoPessoa } from '../ui/CampoPessoa.tsx';
+import { confirmarDescarte } from '../comum/BarraAlteracoes.tsx';
+import { useRegistrarPendencias } from '../../hooks/usePendencias.ts';
 import { Vazio } from '../ui/Tela.tsx';
 import { CampoMoeda, CampoSugestoes } from '../ui/Campos.tsx';
 import { FABRICANTES } from '../../utils/especificacoes.ts';
@@ -264,9 +267,28 @@ const FormItem: React.FC<{
   const [erro, setErro] = useState('');
   const [salvando, setSalvando] = useState(false);
   const set = (k: keyof typeof d, v: string | boolean) => setD((p) => ({ ...p, [k]: v }));
+  const [inicial] = useState(() => JSON.stringify(d));
+  const pendencias = JSON.stringify(d) !== inicial ? [item ? `Alterações em ${item.nome} não salvas` : 'Acessório não cadastrado'] : [];
+  useRegistrarPendencias(`acessorio:${item?.id || 'novo'}`, pendencias);
+  const cancelar = () => {
+    if (!salvando) void confirmarDescarte(pendencias).then((ok) => ok && onCancelar());
+  };
 
   const salvar = async (e: React.FormEvent) => {
     e.preventDefault();
+    // 31/12: desativado some das listas de entrega; com saldo, as unidades ficariam esquecidas
+    if (item?.ativo && !d.ativo && item.quantidade > 0) {
+      const ok = await confirmar({
+        titulo: `Desativar ${item.nome} com saldo?`,
+        mensagem: `Ainda há ${item.quantidade} em estoque. O acessório some das listas de entrega, mas o saldo continua registrado. Se as unidades não existem mais, faça antes um ajuste de saldo.`,
+        confirmar: 'Desativar assim mesmo',
+        cancelar: 'Voltar',
+        perigo: true,
+      });
+      if (!ok) return;
+    }
+    if (salvando) return;
+    setErro('');
     setSalvando(true);
     const falha = await onSalvar({
       id: item?.id,
@@ -292,11 +314,11 @@ const FormItem: React.FC<{
       titulo={item ? `Editar ${item.nome}` : 'Novo acessório'}
       subtitulo="Item de estoque por quantidade, sem patrimônio — item com tag/série própria vai em Equipamentos"
       icone={<Package className="ico" />}
-      onFechar={onCancelar}
+      onFechar={cancelar}
       idTitulo="janela-acessorio"
       rodape={
         <div className="ml-auto flex gap-2">
-          <button type="button" onClick={onCancelar} className="btn btn-secundario">Cancelar</button>
+          <button type="button" onClick={cancelar} className="btn btn-secundario">Cancelar</button>
           <button type="submit" form="form-acessorio" disabled={salvando} className="btn btn-primario">
             {salvando ? 'Salvando…' : 'Salvar'}
           </button>
@@ -377,8 +399,16 @@ const FormMovimento: React.FC<{
 }> = ({ item, tipo, pessoas, onSalvar, onCancelar }) => {
   const [quantidade, setQuantidade] = useState(tipo === 'ajuste' ? '' : '1');
   const [pessoa, setPessoa] = useState('');
+  const [semDestino, setSemDestino] = useState(false);
+  const [salvando, setSalvando] = useState(false);
   const [motivo, setMotivo] = useState('');
   const [erro, setErro] = useState('');
+  const [inicial] = useState(quantidade);
+  const pendencias = quantidade !== inicial || !!pessoa || semDestino || !!motivo.trim() ? [`Movimento de ${item.nome} não registrado`] : [];
+  useRegistrarPendencias(`movimento:${item.id}`, pendencias);
+  const cancelar = () => {
+    if (!salvando) void confirmarDescarte(pendencias).then((ok) => ok && onCancelar());
+  };
   const { movimentos, estoque } = useRecursos();
   const comPessoa = tipo === 'saida' || tipo === 'devolucao';
 
@@ -430,8 +460,10 @@ const FormMovimento: React.FC<{
 
   const salvar = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (salvando) return;
     const q = Number(quantidade);
     let obs = motivo.trim();
+    if (tipo === 'saida' && !pessoa && !semDestino) return setErro('Escolha quem recebe ou marque "Saída sem pessoa".');
     if (tipo === 'devolucao' || (tipo === 'saida' && pessoa)) {
       // Confere antes de perguntar (o mesmo que o estoque confere ao gravar)
       if (!Number.isInteger(q) || q <= 0) return setErro('Informe uma quantidade inteira maior que zero.');
@@ -441,7 +473,10 @@ const FormMovimento: React.FC<{
       if (!r) return;
       if (r.justificativa) obs = [obs, `justificativa: ${r.justificativa}`].filter(Boolean).join(' — ');
     }
+    // Movimento não se apaga: clique duplo gravava dois
+    setSalvando(true);
     const falha = await onSalvar({ quantidade: q, colaboradorId: pessoa || undefined, motivo: obs || undefined });
+    setSalvando(false);
     if (falha) setErro(falha);
   };
 
@@ -451,12 +486,12 @@ const FormMovimento: React.FC<{
       titulo={`${ROTULO_MOV[tipo]} · ${item.nome}`}
       subtitulo={`Em estoque: ${item.quantidade}`}
       icone={<ArrowLeftRight className="ico" />}
-      onFechar={onCancelar}
+      onFechar={cancelar}
       idTitulo="janela-movimento"
       rodape={
         <div className="ml-auto flex gap-2">
-          <button type="button" onClick={onCancelar} className="btn btn-secundario">Cancelar</button>
-          <button type="submit" form="form-movimento" className="btn btn-primario">Confirmar</button>
+          <button type="button" onClick={cancelar} className="btn btn-secundario">Cancelar</button>
+          <button type="submit" form="form-movimento" disabled={salvando} className="btn btn-primario">{salvando ? 'Gravando…' : 'Confirmar'}</button>
         </div>
       }
     >
@@ -476,12 +511,29 @@ const FormMovimento: React.FC<{
         {comPessoa && (
           <div>
             <label htmlFor="mov-pessoa" className={CLASSE_ROTULO}>{tipo === 'saida' ? 'Entregue para' : 'Devolvido por'}</label>
-            <select id="mov-pessoa" value={pessoa} onChange={(e) => setPessoa(e.target.value)} className={CLASSE_CAMPO}>
-              <option value="">Ninguém (só estoque)</option>
-              {pessoas.map((p) => (
-                <option key={p.id} value={p.id}>{p.nome}</option>
-              ))}
-            </select>
+            <CampoPessoa
+              id="mov-pessoa"
+              value={pessoa}
+              onChange={setPessoa}
+              pessoas={pessoas}
+              vazio={tipo === 'devolucao' ? 'Ninguém (só estoque)' : undefined}
+              placeholder={semDestino ? 'Sem pessoa' : undefined}
+              disabled={semDestino}
+              className={CLASSE_CAMPO}
+            />
+            {tipo === 'saida' && (
+              <label className="mt-1.5 flex items-center gap-2 text-sm text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={semDestino}
+                  onChange={(e) => {
+                    setSemDestino(e.target.checked);
+                    if (e.target.checked) setPessoa('');
+                  }}
+                />
+                Saída sem pessoa (uso da T.I., perda…)
+              </label>
+            )}
           </div>
         )}
         <div className={comPessoa ? 'sm:col-span-2' : 'sm:col-span-2'}>

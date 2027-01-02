@@ -17,6 +17,7 @@ import { setorDeQuemPede, unitarioDoItem } from '../../utils/compras.ts';
 import { sufixoCobranca, totalDoItem } from '../../utils/licencaPedido.ts';
 import { validarArquivo } from '../../services/supabaseDb.ts';
 import { Janela } from '../ui/Janela.tsx';
+import { CampoPessoa } from '../ui/CampoPessoa.tsx';
 import { CampoMoeda } from '../ui/Campos.tsx';
 import { confirmar } from '../ui/dialogo.tsx';
 import { AbrirArquivo } from '../comum/AbrirArquivo.tsx';
@@ -227,14 +228,14 @@ export const FormPedido: React.FC<{
             </div>
             <div>
               <label htmlFor={id('pessoa')} className="rotulo"><IconeDado rotulo="Para quem" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Para quem</label>
-              <select id={id('pessoa')} value={p.colaboradorDestinoId || ''} disabled={pessoas.length <= 1 && !escolheQualquer} onChange={(e) => setP({ ...p, colaboradorDestinoId: e.target.value || undefined })} className="campo">
-                {escolheQualquer && <option value="">{soLicencas ? 'Ninguém (assentos livres)' : 'Ninguém (vai para o estoque)'}</option>}
-                {pessoas.map((e) => (
-                  <option key={e.id} value={e.id}>
-                    {e.nome}
-                  </option>
-                ))}
-              </select>
+              <CampoPessoa
+                id={id('pessoa')}
+                value={p.colaboradorDestinoId || ''}
+                disabled={pessoas.length <= 1 && !escolheQualquer}
+                onChange={(v) => setP({ ...p, colaboradorDestinoId: v || undefined })}
+                pessoas={pessoas}
+                vazio={escolheQualquer ? (soLicencas ? 'Ninguém (assentos livres)' : 'Ninguém (vai para o estoque)') : undefined}
+              />
             </div>
             <div className="min-w-0">
               <label htmlFor={id('quando')} className="rotulo"><IconeDado rotulo="Precisa até (opcional)" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Precisa até (opcional)</label>

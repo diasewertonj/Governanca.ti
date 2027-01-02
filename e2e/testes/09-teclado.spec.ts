@@ -33,11 +33,11 @@ test('teclado: abrir chamado, preencher e enviar sem o mouse', async ({ page }) 
   // Tab fica preso dentro da janela
   for (let i = 0; i < 40; i++) await page.keyboard.press('Tab');
   expect(await page.evaluate(() => !!document.activeElement?.closest('[role=dialog]')), 'o Tab não sai da janela').toBe(true);
-  // Esc pede confirmação (há texto digitado); "Voltar e salvar" mantém a janela e o texto
+  // Esc pede confirmação (há texto digitado); "Continuar editando" mantém a janela e o texto
   await page.keyboard.press('Escape');
   const aviso = page.getByRole('alertdialog');
   await expect(aviso).toBeVisible();
-  await aviso.getByRole('button', { name: 'Voltar e salvar' }).click();
+  await aviso.getByRole('button', { name: 'Continuar editando' }).click();
   await expect(novo).toBeVisible();
   await expect(novo.getByPlaceholder(/Teclado falhando/)).toHaveValue(titulo);
   // Esc de novo e "Descartar e continuar" fecha; o foco volta ao botão que abriu a janela

@@ -73,8 +73,7 @@ export const PrazosSettings: React.FC = () => {
     setErro(null);
     // 22/12: os feriados da empresa ficam junto dos prazos (não se perdem ao salvar os prazos)
     const feriados = normalizarFeriados(settings.sla?.feriados);
-    updateSettings({ sla: feriados.length ? { ...sla, feriados } : sla });
-    setSalvo(true);
+    void updateSettings({ sla: feriados.length ? { ...sla, feriados } : sla }).then((gravou) => gravou && setSalvo(true));
   };
 
   // 22/12 · Feriados: os nacionais já contam; a empresa cadastra os dela (municipais, emendas…)

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { ItemTermo, ResponsibilityTerm } from '../../types/index.ts';
 import { useApp } from '../../context/AppContext.tsx';
 import { formatDate, formatDateTime } from '../../utils/formatters.ts';
@@ -130,6 +130,7 @@ export const PrintableTermModal: React.FC<PrintableTermModalProps> = ({ term, on
     }
   };
 
+  const naoEnviado = useRef('');
   const assinar = async () => {
     const quem = souColaborador ? 'Declaro que li e concordo com este termo.' : 'Assinar este termo como responsável da T.I.?';
     if (!(await confirmar(`${quem}\n\nO aceite fica registrado com data, hora, usuário e um código de verificação do conteúdo.`)))
@@ -137,8 +138,8 @@ export const PrintableTermModal: React.FC<PrintableTermModalProps> = ({ term, on
     setGravando(true);
     const falha = await aceitarTermo(t.id);
     setGravando(false);
-    if (falha) setErro(falha);
-    else setAviso('Aceite registrado.');
+    setErro(falha);
+    if (!falha) setAviso('Aceite registrado.');
   };
 
   const confirmarDispensa = async () => {
@@ -146,7 +147,8 @@ export const PrintableTermModal: React.FC<PrintableTermModalProps> = ({ term, on
     setGravando(true);
     const falha = await dispensarAssinaturaTermo(t.id, dispensando.trim());
     setGravando(false);
-    if (falha) return setErro(falha);
+    setErro(falha);
+    if (falha) return;
     setDispensando(null);
     setAviso('Dispensa registrada.');
   };
@@ -174,24 +176,28 @@ export const PrintableTermModal: React.FC<PrintableTermModalProps> = ({ term, on
   // Entrega A: em vez de aceitar, o colaborador pode contestar (com motivo); a T.I. responde
   const podeContestar = colaboradorPodeAgir && !contestacaoAberta;
 
+  const PERGUNTA = { rotulo: 'Motivo', minimo: 5, confirmar: 'Confirmar' };
   const contestar = async () => {
-    const motivo = await pedirTexto('Contestar o termo?\n\nExplique o que está errado (item que não recebeu, número de série diferente, dado pessoal incorreto...). A T.I. recebe o aviso e responde; você assina depois de corrigido.');
+    const motivo = await pedirTexto({ ...PERGUNTA, titulo: 'Contestar o termo?', inicial: naoEnviado.current, mensagem: 'Explique o que está errado (item que não recebeu, número de série diferente, dado pessoal incorreto...). A T.I. recebe o aviso e responde; você assina depois de corrigido.' });
     if (!motivo) return;
     setGravando(true);
     const falha = await contestarTermo(t.id, motivo);
     setGravando(false);
-    if (falha) return setErro(falha);
-    setAviso('Contestação enviada à T.I.');
+    // Falhou (ex.: sem internet): o texto volta preenchido na próxima tentativa
+    naoEnviado.current = falha ? motivo : '';
+    setErro(falha);
+    if (!falha) setAviso('Contestação enviada à T.I.');
   };
 
   const responder = async () => {
-    const resposta = await pedirTexto('Responder a contestação?\n\nSe o termo estava errado, cancele-o e gere o correto (ficha da pessoa ou passo do processo); depois responda aqui o que foi feito.');
+    const resposta = await pedirTexto({ ...PERGUNTA, titulo: 'Responder a contestação?', inicial: naoEnviado.current, mensagem: 'Se o termo estava errado, cancele-o e gere o correto (ficha da pessoa ou passo do processo); depois responda aqui o que foi feito.' });
     if (!resposta) return;
     setGravando(true);
     const falha = await responderContestacao(t.id, resposta);
     setGravando(false);
-    if (falha) return setErro(falha);
-    setAviso('Resposta registrada.');
+    naoEnviado.current = falha ? resposta : '';
+    setErro(falha);
+    if (!falha) setAviso('Resposta registrada.');
   };
   const podeAceitarTI = !encerrado && isTI && !souColaborador && !t.aceiteTiEm && !contestacaoAberta;
 

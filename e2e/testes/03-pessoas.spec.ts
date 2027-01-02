@@ -10,6 +10,7 @@ test('admissão: o RH pede (setor escolhido de propósito) e a T.I. recebe o pro
   await page.getByLabel('Nome completo').fill(nome);
   await page.getByLabel(/E-mail corporativo/).fill(`bruna${Date.now()}@demo.e2e.test`);
   await page.getByLabel(/Cargo/).first().fill('Analista comercial');
+  await page.keyboard.press('Tab'); // fecha a lista de cargos, que cobre os campos de baixo
   const setor = page.getByLabel('Setor *');
   await expect(setor, 'o setor não pode vir escolhido sozinho').toHaveValue('');
   await setor.selectOption({ label: 'Comercial' });

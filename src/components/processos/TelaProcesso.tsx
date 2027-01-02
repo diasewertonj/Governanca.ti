@@ -460,6 +460,7 @@ const Conversa: React.FC<{
   }, [pedirCancelamento]);
   const [interna, setInterna] = useState(false);
   const [enviando, setEnviando] = useState(false);
+  useRegistrarPendencias(`processo:${ticket.id}:mensagem`, !encerrado && texto.trim() ? ['Mensagem do processo não enviada'] : []);
   return (
     <div className="space-y-3">
       <ConversaChamado ticket={ticket} podeVerNotas={isTI} meuId={meuId} abaInicial="conversa" />

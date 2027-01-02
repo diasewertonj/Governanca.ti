@@ -2,7 +2,7 @@
  * Menu "⋯" padrão (seção 8.6): quando uma linha teria mais de 3 ícones de ação,
  * as ações secundárias ficam aqui. Fecha ao escolher, ao clicar fora e com Esc.
  */
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { MoreHorizontal } from 'lucide-react';
 
 export interface AcaoMenu {
@@ -30,6 +30,7 @@ export const MenuAcoes: React.FC<{ acoes: AcaoMenu[]; rotulo?: string }> = ({ ac
   const [posicao, setPosicao] = useState<React.CSSProperties>({});
   const ref = useRef<HTMLDivElement>(null);
   const botaoRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const visiveis = acoes.filter((a) => !a.oculto);
 
   const quantas = visiveis.length;
@@ -37,6 +38,11 @@ export const MenuAcoes: React.FC<{ acoes: AcaoMenu[]; rotulo?: string }> = ({ ac
     setPosicao(posicaoDoMenu(botaoRef.current, quantas));
     setAberto(true);
   };
+
+  // Botão perto da borda esquerda (celular): alinhado à direita, o menu sairia da tela
+  useLayoutEffect(() => {
+    if (aberto && menuRef.current && menuRef.current.getBoundingClientRect().left < 8) setPosicao((p) => ({ ...p, right: undefined, left: 8 }));
+  }, [aberto, posicao]);
 
   useEffect(() => {
     if (!aberto) return;
@@ -82,7 +88,7 @@ export const MenuAcoes: React.FC<{ acoes: AcaoMenu[]; rotulo?: string }> = ({ ac
         <MoreHorizontal />
       </button>
       {aberto && (
-        <div role="menu" style={posicao} className="z-[70] min-w-44 rounded-lg border border-slate-200 bg-white py-1 text-left shadow-lg">
+        <div ref={menuRef} role="menu" style={posicao} className="z-[70] max-w-[calc(100vw-16px)] min-w-44 rounded-lg border border-slate-200 bg-white py-1 text-left shadow-lg">
           {visiveis.map((a) => (
             <button
               key={a.rotulo}

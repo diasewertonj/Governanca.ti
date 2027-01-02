@@ -230,7 +230,8 @@ export async function fetchPedidosDb(): Promise<PedidoCompra[] | null> {
     ler(lerTudo(() => bd().from('pedido_cotacoes').select('*').order('criado_em').order('id'))),
     ler(lerTudo(() => bd().from('pedido_eventos').select('*').order('id'))),
   ]);
-  if (!p) return null;
+  // Leitura pela metade pareceria pedido sem itens ou cotações, e salvar apagaria os do banco
+  if (!p || !i || !c || !e) return null;
   const itens = ((i || []) as Linha[]).map((r) => ({ pedido: String(r.pedido_id), v: deItem(r) }));
   const cots = ((c || []) as Linha[]).map((r) => ({ pedido: String(r.pedido_id), v: deCotacao(r) }));
   const evs = ((e || []) as Linha[]).map((r) => ({ pedido: String(r.pedido_id), v: deEvento(r) }));
@@ -358,8 +359,16 @@ export async function salvarPedidoDb(p: PedidoCompra, novo: boolean): Promise<st
   let codigo: string | undefined;
   const gravarCabecalho = async (comReaberta: boolean) => {
     if (novo) {
-      const data = await checar(bd().from('pedidos_compra').insert({ id: p.id, ...linhaPedido(p, comReaberta) }).select('codigo'));
-      codigo = (data as Linha[])?.[0]?.codigo as string | undefined;
+      try {
+        const data = await checar(bd().from('pedidos_compra').insert({ id: p.id, ...linhaPedido(p, comReaberta) }).select('codigo'));
+        codigo = (data as Linha[])?.[0]?.codigo as string | undefined;
+      } catch (e) {
+        // Nova tentativa depois de falhar nos itens: o cabeçalho já existe, continua nele
+        if ((e as { code?: string }).code !== '23505') throw e;
+        await atualizar('pedidos_compra', p.id, linhaPedido(p, comReaberta));
+        const data = await checar(bd().from('pedidos_compra').select('codigo').eq('id', p.id));
+        codigo = (data as Linha[])?.[0]?.codigo as string | undefined;
+      }
     } else {
       await atualizar('pedidos_compra', p.id, linhaPedido(p, comReaberta));
     }

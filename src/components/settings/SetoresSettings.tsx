@@ -18,6 +18,7 @@ export const SetoresSettings: React.FC = () => {
   const podeEditar = currentRole === 'ti_admin';
   const [novo, setNovo] = useState({ nome: '', codigo: '', descricao: '' });
   const [pendentes, setPendentes] = useState<Record<string, boolean>>({});
+  const [gravando, setGravando] = useState(false);
   const [aviso, setAviso] = useState<{ texto: string; erro?: boolean } | null>(null);
 
   const itensPendentes = Object.entries(pendentes).flatMap(([id, ativo]) => {
@@ -35,9 +36,12 @@ export const SetoresSettings: React.FC = () => {
   // (código é a identidade; homônimo não duplica) e grava esperando o banco.
   const adicionar = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (gravando) return;
     const v = validarNovoSetor(departments, novo.nome, novo.codigo);
     if (!v.ok) return avisar(v.erro, true);
+    setGravando(true);
     const { item, erro } = await cadastrarSetor({ nome: v.nome, codigo: v.codigo, descricao: novo.descricao.trim(), ativo: true });
+    setGravando(false);
     if (!item) return avisar(erro || 'Não foi possível cadastrar o setor.', true);
     setNovo({ nome: '', codigo: '', descricao: '' });
     avisar('Setor cadastrado.');
@@ -67,10 +71,11 @@ export const SetoresSettings: React.FC = () => {
     });
   };
 
-  const salvar = () => {
-    Object.entries(pendentes).forEach(([id, ativo]) => updateDepartment(id, { ativo }));
+  const salvar = async () => {
+    const gravou = await Promise.all(Object.entries(pendentes).map(([id, ativo]) => updateDepartment(id, { ativo })));
     setPendentes({});
-    avisar('Situação dos setores salva.');
+    if (gravou.every(Boolean)) avisar('Situação dos setores salva.');
+    else avisar('Nem todos os setores foram salvos. Confira a lista e tente de novo.', true);
   };
 
   // Lote 1: contadores na base oficial (desligada é histórico e não entra na soma dos setores)
@@ -100,8 +105,8 @@ export const SetoresSettings: React.FC = () => {
       {podeEditar && (
         <form onSubmit={(e) => void adicionar(e)} className="cartao p-4">
           <h3 className="secao-titulo mb-3">Novo setor</h3>
-          <div className="grid grid-cols-1 items-end gap-4 md:grid-cols-4 xl:grid-cols-6">
-            <div className="md:col-span-2">
+          <div className="grid grid-cols-1 items-end gap-4 md:grid-cols-[2fr_7rem_2fr_auto]">
+            <div>
               <label htmlFor="setor-nome" className="rotulo">Nome do setor *</label>
               <input id="setor-nome" required value={novo.nome} onChange={(e) => setNovo({ ...novo, nome: e.target.value })} placeholder="Ex: Operações e logística" className="campo" />
             </div>
@@ -109,13 +114,13 @@ export const SetoresSettings: React.FC = () => {
               <label htmlFor="setor-codigo" className="rotulo">Sigla *</label>
               <input id="setor-codigo" required maxLength={5} value={novo.codigo} onChange={(e) => setNovo({ ...novo, codigo: e.target.value })} placeholder="Ex: OPR" className="campo font-mono" />
             </div>
-            <div className="md:col-span-2">
+            <div>
               <label htmlFor="setor-desc" className="rotulo">Finalidade</label>
               <input id="setor-desc" value={novo.descricao} onChange={(e) => setNovo({ ...novo, descricao: e.target.value })} placeholder="Ex: Centro de distribuição e fretes" className="campo" />
             </div>
-            <button type="submit" className="btn btn-primario">
+            <button type="submit" disabled={gravando} className="btn btn-primario">
               <Plus />
-              Adicionar setor
+              {gravando ? 'Adicionando…' : 'Adicionar setor'}
             </button>
           </div>
         </form>

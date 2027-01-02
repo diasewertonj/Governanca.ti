@@ -133,6 +133,7 @@ export const Software360Modal: React.FC<Software360ModalProps> = ({ softwareId, 
   const [contratoAberto, setContratoAberto] = useState<string | null>(null);
 
   const [selectedColabToAssign, setSelectedColabToAssign] = useState(entregarPara || '');
+  const [alocando, setAlocando] = useState(false);
   const [colabFilterSearch, setColabFilterSearch] = useState('');
   const [feedbackMsg, setFeedbackMsg] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
   const [isEditingSeats, setIsEditingSeats] = useState(false);
@@ -206,7 +207,7 @@ export const Software360Modal: React.FC<Software360ModalProps> = ({ softwareId, 
       titulo: `Inativar ${license.nome}?`,
       mensagem: `${explicacao}\n\nEx.: contrato encerrado; trocado pelo Google Workspace.`,
       rotulo: 'Motivo da inativação',
-      minimo: 3,
+      minimo: 5,
       confirmar: 'Inativar',
       perigo: true,
     });
@@ -285,7 +286,7 @@ export const Software360Modal: React.FC<Software360ModalProps> = ({ softwareId, 
 
   const handleAllocate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedColabToAssign) return;
+    if (!selectedColabToAssign || alocando) return;
 
     if (freeSeats <= 0) {
       setFeedbackMsg({
@@ -297,7 +298,9 @@ export const Software360Modal: React.FC<Software360ModalProps> = ({ softwareId, 
     }
 
     const colab = employees.find((emp) => emp.id === selectedColabToAssign);
+    setAlocando(true);
     const erroAlocar = await allocateLicense(license.id, selectedColabToAssign);
+    setAlocando(false);
     if (erroAlocar) {
       setFeedbackMsg({ text: erroAlocar, type: 'error' });
       setTimeout(() => setFeedbackMsg(null), 5000);
@@ -611,8 +614,12 @@ export const Software360Modal: React.FC<Software360ModalProps> = ({ softwareId, 
                     type="button"
                     className="link inline-flex items-center gap-1"
                     onClick={async () => {
-                      const { linkTemporarioDb } = await import('../../services/supabaseDb.ts');
-                      window.open(await linkTemporarioDb(license.anexoCaminho as string), '_blank', 'noopener');
+                      try {
+                        const { linkTemporarioDb } = await import('../../services/supabaseDb.ts');
+                        window.open(await linkTemporarioDb(license.anexoCaminho as string), '_blank', 'noopener');
+                      } catch (err) {
+                        setFeedbackMsg({ text: `Não foi possível abrir o anexo: ${err instanceof Error ? err.message : 'tente de novo'}`, type: 'error' });
+                      }
                     }}
                   >
                     <Paperclip className="ico-sm" aria-hidden="true" /> {license.anexoNome || 'Abrir anexo'}
@@ -863,7 +870,7 @@ export const Software360Modal: React.FC<Software360ModalProps> = ({ softwareId, 
                     ))}
                   </select>
                 </div>
-                <button type="submit" disabled={!selectedColabToAssign || freeSeats <= 0} className="btn btn-primario">
+                <button type="submit" disabled={!selectedColabToAssign || freeSeats <= 0 || alocando} className="btn btn-primario">
                   <UserPlus />
                   Alocar assento
                 </button>

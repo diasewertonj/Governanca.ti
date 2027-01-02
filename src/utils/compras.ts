@@ -20,6 +20,12 @@ export function distribuirMensal(anual: number): number[] {
   return meses;
 }
 
+/** Meses vazios ou todos iguais: ninguém ajustou à mão, então o valor anual pode dividir sozinho */
+export const mesesSemAjuste = (meses: number[]) => {
+  const iguais = distribuirMensal(somaMeses(meses));
+  return iguais.every((v, i) => centavos(Number(meses[i]) || 0) === v);
+};
+
 export const somaMeses = (meses: number[]) => centavos(meses.reduce((s, v) => s + (Number(v) || 0), 0));
 
 /** "Copiar do ano anterior" com reajuste (%): mantém a proporção de cada mês */

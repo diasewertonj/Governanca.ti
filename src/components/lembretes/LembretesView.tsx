@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { CheckCircle2, Plus, XCircle, Bell } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
+import { useRegistrarPendencias } from '../../hooks/usePendencias.ts';
+import { confirmarDescarte } from '../comum/BarraAlteracoes.tsx';
 import type { Lembrete } from '../../types/index.ts';
 import { formatDate, formatDateTime, isoLocal } from '../../utils/formatters.ts';
 import { lembreteFantasma, totalLembretesAbertos, totalLembretesParaHoje } from '../../utils/lembretes.ts';
@@ -44,18 +46,36 @@ export const LembretesView: React.FC = () => {
   const chamado = (id?: string) => tickets.find((t) => t.id === id);
   const lembreteEncerrando = encerrando ? lembretes.find((l) => l.id === encerrando.id) : undefined;
 
+  // Trava o clique duplo enquanto grava
+  const [gravando, setGravando] = useState(false);
+  const rascunho = novo && (novo.titulo.trim() || novo.descricao.trim()) ? ['Lembrete novo não salvo'] : [];
+  useRegistrarPendencias('lembrete-novo', rascunho);
+  const fecharNovo = () => {
+    if (gravando) return;
+    void confirmarDescarte(rascunho).then((ok) => {
+      if (!ok) return;
+      setNovo(null);
+      setErro(null);
+    });
+  };
+
   const salvarNovo = async () => {
+    if (gravando) return;
     if (!novo || !novo.titulo.trim() || !novo.venceEm) return setErro('Informe o título e a data.');
+    setGravando(true);
     const falha = await criarLembrete({ titulo: novo.titulo.trim(), descricao: novo.descricao.trim() || undefined, venceEm: novo.venceEm });
+    setGravando(false);
     if (falha) return setErro(falha);
     setErro(null);
     setNovo(null);
   };
 
   const confirmarEncerramento = async () => {
-    if (!encerrando) return;
+    if (!encerrando || gravando) return;
     if (encerrando.status === 'cancelado' && !encerrando.obs.trim()) return setErro('Informe o motivo do cancelamento.');
+    setGravando(true);
     const falha = await encerrarLembrete(encerrando.id, encerrando.status, encerrando.obs.trim() || undefined);
+    setGravando(false);
     if (falha) return setErro(falha);
     setErro(null);
     setEncerrando(null);
@@ -198,25 +218,15 @@ export const LembretesView: React.FC = () => {
           titulo="Novo lembrete"
           subtitulo="Lembrete com data para a equipe de T.I."
           icone={<Bell className="ico" />}
-          onFechar={() => {
-            setNovo(null);
-            setErro(null);
-          }}
+          onFechar={fecharNovo}
           idTitulo="janela-novo-lembrete"
           rodape={
             <div className="ml-auto flex gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setNovo(null);
-                  setErro(null);
-                }}
-                className="btn btn-secundario"
-              >
+              <button type="button" onClick={fecharNovo} className="btn btn-secundario">
                 Cancelar
               </button>
-              <button type="submit" form="form-lembrete" className="btn btn-primario">
-                Salvar
+              <button type="submit" form="form-lembrete" disabled={gravando} className="btn btn-primario">
+                {gravando ? 'Salvando…' : 'Salvar'}
               </button>
             </div>
           }
@@ -279,7 +289,7 @@ export const LembretesView: React.FC = () => {
               >
                 Voltar
               </button>
-              <button type="button" onClick={confirmarEncerramento} className={encerrando.status === 'feito' ? 'btn btn-primario' : 'btn btn-perigo'}>
+              <button type="button" onClick={confirmarEncerramento} disabled={gravando} className={encerrando.status === 'feito' ? 'btn btn-primario' : 'btn btn-perigo'}>
                 {encerrando.status === 'feito' ? 'Confirmar conclusão' : 'Confirmar cancelamento'}
               </button>
             </div>

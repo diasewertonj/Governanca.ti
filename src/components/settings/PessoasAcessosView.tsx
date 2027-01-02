@@ -164,9 +164,10 @@ export const PessoasAcessosView: React.FC = () => {
       }))
     )
       return;
-    Object.entries(papeisPendentes).forEach(([id, papel]) => updateEmployeeRole(id, papel));
+    const gravou = await Promise.all(Object.entries(papeisPendentes).map(([id, papel]) => updateEmployeeRole(id, papel)));
     descartar();
-    avisar('Alterações salvas.');
+    if (gravou.every(Boolean)) avisar('Alterações salvas.');
+    else avisar('Nem todas as alterações foram salvas. Confira os perfis e tente de novo.', true);
   };
 
   const alterarPapel = (emp: Employee, novo: UserRole) =>

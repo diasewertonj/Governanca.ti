@@ -1,6 +1,7 @@
 // Apoio aos testes de admissão/desligamento: tela do processo (abre em janela própria).
 import { expect, type Locator, type Page } from '@playwright/test';
-import { abrirMenu, entrar, escolherData } from './comum';
+import { abrirMenu, entrar, escolherData, escolherPessoa } from './comum';
+
 
 /** Linha de um passo do checklist (pelo título exato). */
 export const passo = (p: Page, titulo: string) =>
@@ -9,6 +10,7 @@ export const passo = (p: Page, titulo: string) =>
 /** Escolhe no select a primeira opção cujo texto bate com o padrão; devolve o texto. */
 export async function escolherOpcao(select: Locator, padrao: RegExp): Promise<string> {
   await expect(select).toBeVisible();
+  if ((await select.evaluate((e) => e.tagName)) === 'INPUT') return escolherPessoa(select, padrao);
   const textos = await select.locator('option').allInnerTexts();
   const alvo = textos.find((t) => padrao.test(t));
   expect(alvo, `opção ${padrao} no select`).toBeTruthy();
@@ -29,6 +31,7 @@ export async function pedirAdmissao(
   await page.getByLabel('Nome completo').fill(nome);
   await page.getByLabel(/E-mail corporativo/).fill(email);
   await page.getByLabel(/Cargo/).first().fill('Analista comercial');
+  await page.keyboard.press('Tab'); // fecha a lista de cargos, que cobre os campos de baixo
   await page.getByLabel('Setor *').selectOption({ label: 'Comercial' });
   if (opcoes.gestor) await escolherOpcao(page.locator('#rh-campo-10'), opcoes.gestor);
   // Seletor de data próprio (botão + calendário), não é mais input type=date

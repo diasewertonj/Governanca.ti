@@ -6,7 +6,7 @@
 import React, { useState } from 'react';
 import type { CategoriaDespesa, Orcamento } from '../../types/index.ts';
 import { ROTULO_CATEGORIA, brl } from '../../utils/financeiro.ts';
-import { MESES_CURTOS, distribuirMensal, somaMeses } from '../../utils/compras.ts';
+import { MESES_CURTOS, distribuirMensal, mesesSemAjuste, somaMeses } from '../../utils/compras.ts';
 import { Janela } from '../ui/Janela.tsx';
 import { CampoMoeda, CampoSugestoes } from '../ui/Campos.tsx';
 import { confirmar } from '../ui/dialogo.tsx';
@@ -46,6 +46,7 @@ export const FormOrcamento: React.FC<{
       onFechar={fechar}
       rodape={
         <>
+          {soma <= 0 && <span className="texto-aux mr-auto">Falta o valor anual ou o valor de algum mês.</span>}
           <button type="button" onClick={fechar} className="btn btn-secundario">
             Cancelar
           </button>
@@ -75,12 +76,24 @@ export const FormOrcamento: React.FC<{
           <div>
             <label htmlFor={id('anual')} className="rotulo">Valor anual</label>
             <div className="flex gap-2">
-              <CampoMoeda id={id('anual')} valor={anual} onMudar={setAnual} />
+              <CampoMoeda
+                id={id('anual')}
+                valor={anual}
+                onMudar={(v) => {
+                  setAnual(v);
+                  // 31/12: divide sozinho enquanto ninguém ajustou os meses à mão
+                  setO((atual) => (mesesSemAjuste(atual.meses) ? { ...atual, meses: distribuirMensal(v || 0) } : atual));
+                }}
+              />
               <button type="button" disabled={!anual} onClick={() => setO({ ...o, meses: distribuirMensal(anual || 0) })} className="btn btn-secundario shrink-0">
                 Distribuir igual
               </button>
             </div>
-            <p className="ajuda">Divide em 12 meses iguais; depois ajuste mês a mês, se precisar.</p>
+            <p className="ajuda">
+              {mesesSemAjuste(o.meses)
+                ? 'Já divide em 12 meses iguais; depois ajuste mês a mês, se precisar.'
+                : 'Os meses foram ajustados à mão e não mudam sozinhos. "Distribuir igual" refaz a divisão.'}
+            </p>
           </div>
           <div className="self-end">
             <p className="texto-aux">Soma dos meses (o que vale)</p>

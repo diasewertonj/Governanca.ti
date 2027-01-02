@@ -29,7 +29,7 @@ import {
 } from '../../utils/licencaPedido.ts';
 import { fabricantesDaCategoria } from '../../utils/especificacoes.ts';
 import { camposEspec, descricaoSugerida, lerEspecItem, montarEspecItem, opcoesTipoItem, tipoEquipDoItem, valorTipoItem } from '../../utils/itemPedido.ts';
-import { CampoMoeda, CampoSugestoes } from '../ui/Campos.tsx';
+import { CampoInteiro, CampoMoeda, CampoSugestoes } from '../ui/Campos.tsx';
 import { CampoPreco } from './CampoPreco.tsx';
 import { AbrirArquivo } from '../comum/AbrirArquivo.tsx';
 import { FornecedorFormModal } from '../fornecedores/FornecedorFormModal.tsx';
@@ -263,15 +263,7 @@ const CamposDoItem: React.FC<{
         )}
         <div>
           <label htmlFor={id(`qtd-${n}`)} className="texto-aux">{licenca ? 'Assentos (usuários)' : 'Quantidade'}</label>
-          <input
-            id={id(`qtd-${n}`)}
-            type="number"
-            min={1}
-            step={1}
-            value={i.quantidade}
-            onChange={(e) => mudarItem(i.id, { quantidade: Math.max(1, Math.floor(Number(e.target.value) || 1)) })}
-            className="campo campo-sm"
-          />
+          <CampoInteiro id={id(`qtd-${n}`)} valor={i.quantidade} onMudar={(v) => mudarItem(i.id, { quantidade: v })} className="campo campo-sm" />
         </div>
         {!simples && (
           <div>

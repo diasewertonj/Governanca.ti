@@ -199,7 +199,8 @@ export const NotificacoesProvider: React.FC<{ children: React.ReactNode }> = ({ 
         criadaEm: new Date().toISOString(),
         acao: { tipo: 'vista', vista: 'collaborators' },
       });
-    }, 0);
+      // A tela muda antes de o banco confirmar: espera para não avisar de uma entrega que foi recusada e desfeita
+    }, 4000);
     return () => window.clearTimeout(t);
   }, [semTermoGerado, currentUser?.id]);
 
@@ -238,8 +239,16 @@ export const NotificacoesProvider: React.FC<{ children: React.ReactNode }> = ({ 
         acao: { tipo: 'pedido', id: m.pedido_id },
       });
     });
+    let caiu = false;
     canal.subscribe((status: string) => {
-      if (status !== 'SUBSCRIBED') console.warn('[Nexus] notificações em tempo real:', status);
+      if (status === 'SUBSCRIBED') {
+        // Voltou depois de cair: o que chegou no intervalo não veio pelo canal
+        if (caiu) reler(0);
+        caiu = false;
+        return;
+      }
+      caiu = true;
+      console.warn('[Nexus] notificações em tempo real:', status);
     });
     // Segurança extra: ao voltar para a aba depois de 1 min, confere se há novidades
     const aoVoltar = () => {

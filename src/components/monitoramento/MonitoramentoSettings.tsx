@@ -2,9 +2,10 @@
  * 14/12 · Monitoramento › Configurar (só ti_admin): endereço do MeshCentral, chave do conector
  * (aparece uma vez) e regras dos alertas. As máquinas sem ficha ficam na lista do Monitoramento.
  */
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Copy, KeyRound, Save } from 'lucide-react';
 import { useMonitoramento } from '../../hooks/useMonitoramento.ts';
+import { useRegistrarPendencias } from '../../hooks/usePendencias.ts';
 import { mensagemDeErro } from '../../services/supabaseDb.ts';
 import { confirmar } from '../ui/dialogo.tsx';
 import { REGRAS_PADRAO, tempoRelativo, type RegrasMonitor } from '../../utils/monitoramento.ts';
@@ -48,7 +49,9 @@ const DIAS: [number, string][] = [
   [7, 'Dom'],
 ];
 
-export const MonitoramentoSettings: React.FC = () => {
+export const PENDENCIA_MONITORAMENTO = 'Configuração do monitoramento não salva';
+
+export const MonitoramentoSettings: React.FC<{ onAlterado?: (alterado: boolean) => void }> = ({ onAlterado }) => {
   const { painel, erro, salvarConfig, gerarChave } = useMonitoramento();
   const [url, setUrl] = useState('');
   const [agenteLink, setAgenteLink] = useState('');
@@ -87,6 +90,14 @@ export const MonitoramentoSettings: React.FC = () => {
     });
   }
 
+  // O que está no banco x o que está na tela: avisa antes de fechar ou recarregar
+  const naTela = JSON.stringify([url.trim(), agenteLink.trim(), regras]);
+  const [gravado, setGravado] = useState<string | null>(null);
+  if (preenchido && gravado === null) setGravado(naTela);
+  const alterado = gravado !== null && gravado !== naTela;
+  useRegistrarPendencias('monitoramento-config', alterado ? [PENDENCIA_MONITORAMENTO] : []);
+  useEffect(() => onAlterado?.(alterado), [alterado, onAlterado]);
+
   if (!painel || !config) return erro ? <p className="erro cartao p-4">{erro}</p> : <div className="cartao p-6 texto-aux">Carregando…</div>;
 
   const salvar = async (e: React.FormEvent) => {
@@ -100,6 +111,7 @@ export const MonitoramentoSettings: React.FC = () => {
     setSalvando(true);
     try {
       await salvarConfig(url, regras, agenteLink);
+      setGravado(naTela);
       setMsg({ ok: true, texto: 'Salvo.' });
     } catch (x) {
       setMsg({ ok: false, texto: mensagemDeErro(x) });

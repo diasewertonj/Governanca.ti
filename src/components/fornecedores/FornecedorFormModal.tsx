@@ -10,10 +10,10 @@ import { resumoVinculos, temVinculos, vinculosDoFornecedor } from '../../utils/c
 import { nomesParecidos } from '../../utils/financeiro.ts';
 import { confirmar } from '../ui/dialogo.tsx';
 import { Janela } from '../ui/Janela.tsx';
-import { CampoCnpj, CampoMascara } from '../ui/Campos.tsx';
+import { CampoCep, CampoCnpj, CampoMascara } from '../ui/Campos.tsx';
 import { formatarTelefone } from '../../utils/mascaras.ts';
 import { validarFornecedor } from '../../utils/fornecedores.ts';
-import type { DadosCnpj } from '../../services/consultas.ts';
+import type { DadosCep, DadosCnpj } from '../../services/consultas.ts';
 
 interface FornecedorFormModalProps {
   /** Quando informado, edita este fornecedor */
@@ -69,6 +69,13 @@ export const FornecedorFormModal: React.FC<FornecedorFormModalProps> = ({ fornec
     setCidade((v) => (v.trim() ? v : d.cidade || ''));
     setUf((v) => (v.trim() ? v : d.uf || ''));
     setCep((v) => (v.trim() ? v : d.cep || ''));
+  };
+
+  // 31/12: o CEP também preenche só o que está vazio (o número a pessoa acrescenta)
+  const preencherDoCep = (d: DadosCep) => {
+    setEndereco((v) => (v.trim() ? v : [d.endereco, d.bairro].filter(Boolean).join(', ')));
+    setCidade((v) => (v.trim() ? v : d.cidade || ''));
+    setUf((v) => (v.trim() ? v : d.uf || ''));
   };
 
   const vinculos = fornecedor ? vinculosDoFornecedor(fornecedor.id, { contratos, ativos: assets, licencas: licenses }) : null;
@@ -248,24 +255,25 @@ export const FornecedorFormModal: React.FC<FornecedorFormModalProps> = ({ fornec
               className={CLASSE_CAMPO}
             />
           </div>
-          <div className="sm:col-span-2">
-            <label htmlFor="forn-endereco" className={CLASSE_ROTULO}>Endereço</label>
-            <input id="forn-endereco" type="text" value={endereco} onChange={(e) => setEndereco(e.target.value)} placeholder="Rua, número, bairro" className={CLASSE_CAMPO} />
-          </div>
           <div>
-            <label htmlFor="forn-cidade" className={CLASSE_ROTULO}>Cidade</label>
-            <input id="forn-cidade" type="text" value={cidade} onChange={(e) => setCidade(e.target.value)} className={CLASSE_CAMPO} />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label htmlFor="forn-uf" className={CLASSE_ROTULO}>UF</label>
-              <input id="forn-uf" type="text" maxLength={2} value={uf} onChange={(e) => setUf(e.target.value.toUpperCase())} placeholder="SP" className={CLASSE_CAMPO} />
-            </div>
-            <div>
               <label htmlFor="forn-cep" className={CLASSE_ROTULO}>CEP</label>
-              <CampoMascara id="forn-cep" tipo="cep" value={cep} onChange={setCep} className={CLASSE_CAMPO} />
+              <CampoCep id="forn-cep" value={cep} onChange={setCep} onAchado={preencherDoCep} className={CLASSE_CAMPO} />
             </div>
-          </div>
+            <div className="grid grid-cols-[1fr_5rem] gap-3">
+              <div>
+                <label htmlFor="forn-cidade" className={CLASSE_ROTULO}>Cidade</label>
+                <input id="forn-cidade" type="text" value={cidade} onChange={(e) => setCidade(e.target.value)} className={CLASSE_CAMPO} />
+              </div>
+              <div>
+                <label htmlFor="forn-uf" className={CLASSE_ROTULO}>UF</label>
+                <input id="forn-uf" type="text" maxLength={2} value={uf} onChange={(e) => setUf(e.target.value.toUpperCase())} placeholder="SP" className={CLASSE_CAMPO} />
+              </div>
+            </div>
+            <div className="sm:col-span-2">
+              <label htmlFor="forn-endereco" className={CLASSE_ROTULO}>Endereço</label>
+              <input id="forn-endereco" type="text" value={endereco} onChange={(e) => setEndereco(e.target.value)} placeholder="Rua, número, bairro" className={CLASSE_CAMPO} />
+              <p className="ajuda">O CEP traz a rua e o bairro; acrescente o número.</p>
+            </div>
           <div>
             <label htmlFor="forn-tipo" className={CLASSE_ROTULO}>Tipo de fornecedor</label>
             <select id="forn-tipo" value={tipo} onChange={(e) => setTipo(e.target.value)} className={CLASSE_CAMPO}>

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext.tsx';
 import { ROTULO_PAPEL } from '../../utils/papeis.ts';
+import { arquivosColados, arrastandoArquivo } from '../../utils/arquivosColados.ts';
 import { TicketStatus, type TicketPriority } from '../../types/index.ts';
 import { useRecursos } from '../../context/RecursosContext.tsx';
 import { formatDateTime, formatDate, plural, rotuloStatus, rotuloPrioridade } from '../../utils/formatters.ts';
@@ -174,8 +175,14 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
     }
   }
   useRegistrarPendencias(`chamado:${ticketId}`, itensPendentes);
+  // O que está escrito nas caixas também pergunta antes de sumir (fora da barra "Salvar alterações")
+  const naoEnviado = [
+    ...(textos.passo.trim() || anexosNovos.passo.length ? ['Passo escrito e não anotado'] : []),
+    ...(textos.resposta.trim() || anexosNovos.resposta.length ? ['Resposta escrita e não enviada'] : []),
+  ];
+  useRegistrarPendencias(`chamado:${ticketId}:escrita`, naoEnviado);
   // Caminho (seção 8.8): o chamado é um nível como as fichas
-  const fecharChamado = () => void confirmarDescarte(itensPendentes).then((ok) => ok && onClose());
+  const fecharChamado = () => void confirmarDescarte([...itensPendentes, ...naoEnviado]).then((ok) => ok && onClose());
   const nav = useNivelNavegacao(ticket ? `Chamado ${ticket.codigo}` : 'Chamado', fecharChamado);
   const foco = useFocoJanela(nav.topo);
   // 22/12: a aba do navegador mostra o chamado aberto (volta ao título da tela ao fechar)
@@ -225,10 +232,6 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
     salvarAlteracoesChamado(ticket.id, mudancas);
     descartarRascunho();
     setSalvamentos((n) => n + 1);
-  };
-
-  const fechar = () => {
-    void confirmarDescarte(itensPendentes).then((ok) => ok && onClose());
   };
 
   // Fase 3: anexos privados abrem por link temporário (5 min).
@@ -287,7 +290,7 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
   const usaChecklistLegado =
     ticket.tipo === 'offboarding' && !temChecklistGuiado && (ticket.offboarding?.checklist.length || 0) > 0;
 
-  const escolherArquivos = (caixa: Caixa, lista: FileList | null) => {
+  const escolherArquivos = (caixa: Caixa, lista: FileList | File[] | null) => {
     if (!lista) return;
     const validos: File[] = [];
     const erros: string[] = [];
@@ -550,12 +553,28 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
 
   const podeFecharAqui = isTI && !encerrado && ticket.tipo === 'suporte';
   const rotuloResposta = !isTI ? 'Responder' : ticket.tipo !== 'suporte' ? 'Responder ao RH' : 'Responder ao solicitante';
+  const telefoneDoSolicitante = employees.find((e) => e.id === ticket.solicitanteId)?.telefone?.trim();
   const caixa = (tipo: Caixa) => {
     const interna = tipo === 'passo';
     const id = `${tipo}-${ticket.id}`;
     const lista = anexosNovos[tipo];
     return (
-      <form onSubmit={(e) => void enviarMensagem(tipo, e)} className="space-y-2 rounded-xl border border-slate-200 p-3">
+      <form
+        onSubmit={(e) => void enviarMensagem(tipo, e)}
+        onPaste={(e) => {
+          const colados = arquivosColados(e.clipboardData);
+          if (colados.length === 0) return;
+          e.preventDefault();
+          if (enviando !== tipo) escolherArquivos(tipo, colados);
+        }}
+        onDragOver={(e) => arrastandoArquivo(e.dataTransfer) && e.preventDefault()}
+        onDrop={(e) => {
+          if (!arrastandoArquivo(e.dataTransfer)) return;
+          e.preventDefault();
+          if (enviando !== tipo) escolherArquivos(tipo, e.dataTransfer.files);
+        }}
+        className="space-y-2 rounded-xl border border-slate-200 p-3"
+      >
         <label htmlFor={id} className="rotulo !mb-0 flex items-center gap-1.5">
           {interna ? (
             <>
@@ -605,7 +624,7 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
               }}
             />
           </label>
-          <span className="flex-1" />
+          <span className="texto-aux min-w-0 flex-1">ou cole o print (Ctrl+V) / arraste o arquivo</span>
           <button type="submit" disabled={(!textos[tipo].trim() && lista.length === 0) || enviando !== null} className="btn btn-sm btn-secundario">
             <Send aria-hidden="true" />
             {enviando === tipo ? 'Enviando…' : interna ? 'Anotar passo' : 'Enviar'}
@@ -711,7 +730,7 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
                 <X className="ico-lg" />
               </button>
             ) : (
-              <button type="button" onClick={fechar} aria-label="Fechar chamado" title="Fechar" className="btn-icone">
+              <button type="button" onClick={fecharChamado} aria-label="Fechar chamado" title="Fechar" className="btn-icone">
                 <X className="ico-lg" />
               </button>
             )}
@@ -733,6 +752,11 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticketId, 
                   .filter(Boolean)
                   .join(' · ')}
               </span>
+              {isTI && telefoneDoSolicitante && (
+                <span className="block text-xs text-slate-500">
+                  Telefone/ramal: <a href={`tel:${telefoneDoSolicitante.replace(/[^\d+]/g, '')}`} className="font-medium text-blue-800 hover:underline">{telefoneDoSolicitante}</a>
+                </span>
+              )}
             </CartaoInfo>
           )}
           {/* Faixa de campos: cada informação num lugar só; o alerta pinta o campo */}

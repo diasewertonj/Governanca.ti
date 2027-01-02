@@ -38,6 +38,7 @@ import { diasAte, formatDate, formatDateTime, isoLocal, plural } from '../../uti
 import { avisar, confirmar, confirmarMovimento, pedirTexto } from '../ui/dialogo.tsx';
 import { MenuAcoes } from '../ui/MenuAcoes.tsx';
 import { Janela } from '../ui/Janela.tsx';
+import { CampoPessoa } from '../ui/CampoPessoa.tsx';
 import { CampoMoeda, CampoSugestoes } from '../ui/Campos.tsx';
 import { CampoData } from '../ui/CampoData.tsx';
 import { NewEmployeeModal } from '../collaborators/NewEmployeeModal.tsx';
@@ -649,14 +650,9 @@ export const PassoProcesso: React.FC<Props> = ({ item, itensProcesso = [], ticke
     </button>
   );
   const selectPessoa = (valor: string, mudar: (v: string) => void, rotulo: string) => (
-    <select aria-label={rotulo} value={valor} onChange={(e) => mudar(e.target.value)} className={`${campoSm} w-full sm:w-56`}>
-      <option value="">{rotulo}…</option>
-      {pessoas.map((p) => (
-        <option key={p.id} value={p.id}>
-          {p.nome}
-        </option>
-      ))}
-    </select>
+    <div className="w-full sm:w-56">
+      <CampoPessoa aria-label={rotulo} value={valor} onChange={mudar} pessoas={pessoas} placeholder={`${rotulo}…`} className={campoSm} />
+    </div>
   );
 
   /** Destino de conta, Drive ou caixa de e-mail (+ quem recebe) */

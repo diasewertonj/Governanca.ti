@@ -145,6 +145,36 @@ export const CampoCep: React.FC<PropsInput & { value: string; onChange: (v: stri
 };
 
 /** R$ com milhar e centavos; vazio = undefined */
+/**
+ * Número inteiro com mínimo. Deixa apagar para digitar outro (antes o mínimo voltava na hora e "5" virava "15");
+ * vazio ou fora do limite, ao sair do campo volta o último valor aceito.
+ */
+export const CampoInteiro: React.FC<Omit<PropsInput, 'value' | 'onChange' | 'type'> & { valor: number; min?: number; max?: number; onMudar: (v: number) => void }> = ({
+  valor,
+  min = 1,
+  max,
+  onMudar,
+  ...props
+}) => {
+  const [digitando, setDigitando] = useState<string | null>(null);
+  return (
+    <input
+      {...props}
+      type="number"
+      min={min}
+      max={max}
+      step={1}
+      value={digitando ?? valor}
+      onChange={(e) => {
+        setDigitando(e.target.value);
+        const n = Math.floor(Number(e.target.value));
+        if (e.target.value !== '' && n >= min) onMudar(max ? Math.min(max, n) : n);
+      }}
+      onBlur={() => setDigitando(null)}
+    />
+  );
+};
+
 export const CampoMoeda: React.FC<
   Omit<PropsInput, 'min' | 'step'> & { valor?: number; onMudar: (v: number | undefined) => void; /** "R$" (padrão), "US$", "€" */ simbolo?: string }
 > = ({ valor, onMudar, simbolo = 'R$', className = 'campo', onBlur, ...resto }) => {

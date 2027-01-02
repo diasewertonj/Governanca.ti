@@ -31,7 +31,12 @@ export const CampoData: React.FC<{
     const fechar = (e: MouseEvent) => {
       if (raiz.current && !raiz.current.contains(e.target as Node)) setAberto(false);
     };
-    const tecla = (e: KeyboardEvent) => e.key === 'Escape' && setAberto(false);
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      // Esc fecha só o calendário; sem isto a janela de baixo fechava junto (App.tsx)
+      e.preventDefault();
+      setAberto(false);
+    };
     document.addEventListener('mousedown', fechar);
     document.addEventListener('keydown', tecla);
     return () => {

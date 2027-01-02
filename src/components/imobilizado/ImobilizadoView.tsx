@@ -36,7 +36,7 @@ import { baixarExcel, brl, paraExcelAbas } from '../../utils/financeiro.ts';
 import { formatDate, isoLocal } from '../../utils/formatters.ts';
 import { CabecalhoTela, Busca, Vazio, Carregando } from '../ui/Tela.tsx';
 import { Janela } from '../ui/Janela.tsx';
-import { CampoMoeda, CampoSugestoes } from '../ui/Campos.tsx';
+import { CampoInteiro, CampoMoeda, CampoSugestoes } from '../ui/Campos.tsx';
 import { confirmar } from '../ui/dialogo.tsx';
 import { confirmarDescarte } from '../comum/BarraAlteracoes.tsx';
 import { useRegistrarPendencias } from '../../hooks/usePendencias.ts';
@@ -960,7 +960,7 @@ const PadraoTag: React.FC<{ atual: RegraTag; onFechar: () => void; onSalvo: (p: 
           </div>
           <div>
             <label htmlFor="tag-digitos" className="rotulo"><IconeDado rotulo="Dígitos" className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-slate-400" />Dígitos</label>
-            <input id="tag-digitos" type="number" min={1} max={8} value={p.digitos} onChange={(e) => setP({ ...p, digitos: Math.min(8, Math.max(1, Number(e.target.value) || 4)) })} className="campo" />
+            <CampoInteiro id="tag-digitos" max={8} valor={p.digitos} onMudar={(v) => setP({ ...p, digitos: v })} className="campo" />
           </div>
         </div>
         <p className="ajuda">Exemplo: {exemploTag(p)}</p>

@@ -18,6 +18,7 @@ import { useTemMaterial } from './hooks/useTemMaterial.ts';
 import { EVENTO_NAVEGAR, normalizarPedido, separarAba } from './utils/navegacao.ts';
 import { avisoDaConta } from './services/plataformaDb.ts';
 import { ehSessaoVencida } from './services/supabaseDb.ts';
+import { fecharJanelaDeCima, telaDoHistorico, useVoltarNavegador } from './hooks/useVoltarNavegador.ts';
 import { avisarAlteracaoProcesso, ouvirAlteracoesProcesso, processoDestaJanela } from './utils/janelaProcesso.ts';
 
 // Seção 19: esta aba é a janela própria de um processo (aberta pelo sistema)
@@ -89,6 +90,8 @@ function MainApp() {
     currentUser,
     currentRole,
     authLoading,
+    semConexao,
+    logout,
     pilhaFichas,
     fecharFicha,
     softwareModalOpen,
@@ -115,7 +118,7 @@ function MainApp() {
   } = useApp();
   const { podePedirCompra, ehGestor } = useCompras();
 
-  const [viewSolicitada, setCurrentView] = useState<string>(() => vistaAposTroca || 'dashboard');
+  const [viewSolicitada, setCurrentView] = useState<string>(() => vistaAposTroca || (!JANELA_DO_PROCESSO && telaDoHistorico()) || 'dashboard');
   const [showNewTicketModal, setShowNewTicketModal] = useState(false);
   // Fase 10: chamado aberto pelo painel do equipamento já vem com ele escolhido
   const [ativoNovoChamado, setAtivoNovoChamado] = useState<string | undefined>();
@@ -155,16 +158,7 @@ function MainApp() {
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
-      const janelas = [...document.querySelectorAll<HTMLElement>('.modal-tela')].filter((j) => j.offsetParent !== null || j.getClientRects().length);
-      const topo = janelas[janelas.length - 1];
-      // No caminho, Esc volta um nível (botão Voltar); sem caminho, fecha a janela
-      const fechar =
-        topo?.querySelector<HTMLButtonElement>('button[aria-label="Voltar"]') ||
-        topo?.querySelector<HTMLButtonElement>('button[aria-label^="Fechar"]:not([aria-label="Fechar tudo"]), button[aria-label^="fechar"]');
-      if (fechar) {
-        e.preventDefault();
-        fechar.click();
-      }
+      if (fecharJanelaDeCima()) e.preventDefault();
     };
     window.addEventListener('keydown', tecla);
     return () => window.removeEventListener('keydown', tecla);
@@ -227,6 +221,19 @@ function MainApp() {
   // Processo só para quem vê processos (T.I. e RH); o colaborador nunca chega aqui
   const mostrarProcesso = processoAberto && currentRole !== 'colaborador';
 
+  useVoltarNavegador({
+    ativo: !JANELA_DO_PROCESSO,
+    tela: viewSolicitada,
+    telaPorCima: !!mostrarProcesso,
+    fecharTelaPorCima: fecharProcesso,
+    podeSair: podeDescartarPendencias,
+    irPara: (tela) => {
+      fecharFicha(0);
+      fecharProcesso();
+      setCurrentView(tela);
+    },
+  });
+
   if (authLoading) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center">
@@ -252,6 +259,23 @@ function MainApp() {
     );
   }
 
+  // Entrou, mas os dados não vieram: não é problema de senha nem de perfil
+  if (semConexao && !currentUser) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+        <div role="alert" className="flex max-w-sm flex-col items-center gap-3 text-center">
+          <LogoNexus className="h-10 w-auto" />
+          <h1 className="text-lg font-semibold text-slate-900">Não foi possível carregar os dados</h1>
+          <p className="texto-aux">Confira sua internet e tente de novo. Você continua conectado.</p>
+          <div className="flex gap-2">
+            <button type="button" onClick={() => void logout()} className="btn btn-secundario">Sair</button>
+            <button type="button" onClick={() => window.location.reload()} className="btn btn-primario">Tentar de novo</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   // Se não estiver logado, exibe tela de login corporativo
   if (!currentUser) {
     return <LoginView />;
@@ -268,7 +292,7 @@ function MainApp() {
       {dbErro && (
         <div
           role="alert"
-          className="selo-problema fixed bottom-4 right-4 z-[60] max-w-md flex items-start gap-3 p-3 rounded-xl border shadow-lg"
+          className="selo-problema fixed inset-x-4 top-16 z-[61] sm:inset-x-auto sm:top-auto sm:bottom-4 sm:left-4 sm:max-w-md flex items-start gap-3 p-3 rounded-xl border shadow-lg"
         >
           <span className="leading-relaxed flex-1">
             {dbErro}

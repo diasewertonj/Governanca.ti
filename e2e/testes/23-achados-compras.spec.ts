@@ -49,7 +49,9 @@ test('compras: quem pediu edita antes da cotação e anexa arquivo na conversa',
   const pedidoId = await pedirCompra(colab.page, titulo);
 
   // Edita (ninguém cotou ainda): muda a quantidade para 2
-  const ficha = await abrirPedido(colab.page, titulo);
+  // Depois de enviar, o próprio sistema abre o pedido
+  const ficha = colab.page.getByRole('dialog').filter({ hasText: titulo }).last();
+  await expect(ficha).toBeVisible();
   await ficha.getByRole('button', { name: 'Editar pedido' }).click();
   const form = colab.page.getByRole('dialog').filter({ has: colab.page.getByRole('button', { name: 'Salvar alterações' }) });
   await form.getByLabel('Quantidade', { exact: true }).first().fill('2');

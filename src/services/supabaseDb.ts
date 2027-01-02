@@ -149,6 +149,14 @@ const SEM_PERMISSAO = 'Sem permissão para alterar este registro, ou ele não ex
 /** Quantos chamados ENCERRADOS recentes são carregados (os abertos vêm todos; os mais antigos ficam no banco) */
 export const LIMITE_CHAMADOS = 500;
 
+/**
+ * Coluna que só vai na linha quando preenchida: se existia antes e a pessoa limpou,
+ * manda o valor vazio. Sem isto a tela mostrava apagado e o banco guardava o antigo.
+ */
+export function camposLimpos(antes: Linha, depois: Linha, vazio: Linha): Linha {
+  return Object.fromEntries(Object.entries(vazio).filter(([k]) => k in antes && !(k in depois)));
+}
+
 async function atualizar(tabela: string, id: string, campos: Linha, chave = 'id') {
   if (!supabase || Object.keys(campos).length === 0) return;
   const data = await checar(bd().from(tabela).update(campos).eq(chave, id).select(chave));
@@ -220,9 +228,13 @@ const MENSAGEM_DO_VINCULO: Record<string, string> = {
 export const MSG_SESSAO_VENCIDA = 'Sua sessão venceu. Entre de novo; o que você digitou continua aqui.';
 export const ehSessaoVencida = (texto: string | null | undefined) => !!texto && texto.includes('Sua sessão venceu');
 
+export const MSG_SEM_CONEXAO = 'Sem conexão com o servidor. Confira sua internet e tente de novo.';
+
 export function mensagemDeErro(err: unknown): string {
   const e = err as { code?: string; message?: string; status?: number };
   const msg = e?.message || '';
+  // Texto do navegador quando o pedido nem sai (Chrome/Edge, Firefox, Safari)
+  if (/failed to fetch|networkerror when attempting|^(typeerror: )?load failed$/i.test(msg)) return MSG_SEM_CONEXAO;
   if (/jwt expired|invalid jwt|refresh token/i.test(msg) || e?.code === 'PGRST301' || e?.status === 401) return MSG_SESSAO_VENCIDA;
   const deNegocio = msg !== '' && !MENSAGEM_TECNICA.test(msg);
   const regra = Object.keys(MENSAGEM_DA_REGRA).find((nome) => msg.includes(`"${nome}"`));
@@ -1143,7 +1155,7 @@ export async function fetchFornecedoresFromDb(): Promise<Fornecedor[] | null> {
   if (!supabase) return null;
   const sb = supabase;
   const { data, error } = await lerTudo(() => sb.from('fornecedores').select('*').order('nome').order('id'));
-  return error ? [] : (data || []).map(fornecedorDeLinha);
+  return error ? erroDeLeitura(error) : (data || []).map(fornecedorDeLinha);
 }
 
 export async function insertFornecedorDb(f: Fornecedor) {
@@ -1152,7 +1164,9 @@ export async function insertFornecedorDb(f: Fornecedor) {
 }
 
 export async function updateFornecedorDb(antes: Fornecedor, depois: Fornecedor) {
-  await atualizar('fornecedores', depois.id, camposAlterados(linhaFornecedor(antes), linhaFornecedor(depois)));
+  const [a, d] = [linhaFornecedor(antes), linhaFornecedor(depois)];
+  const vazio = { endereco: null, cidade: null, uf: null, cep: null, tipo: null, banco: null, agencia: null, conta: null, chave_pix: null };
+  await atualizar('fornecedores', depois.id, { ...camposAlterados(a, d), ...camposLimpos(a, d, vazio) });
 }
 
 export async function deleteFornecedorDb(id: string) {
@@ -1193,7 +1207,7 @@ export async function fetchContratosFromDb(): Promise<Contrato[] | null> {
     order(c: string, o?: { ascending: boolean }): ConsultaContratos;
     range(de: number, ate: number): PromiseLike<{ data: Tables<'contratos'>[] | null; error: { code?: string; message: string } | null }>;
   };
-  const [contratosRes, { data: itensData }] = await Promise.all([
+  const [contratosRes, { data: itensData, error: erroItens }] = await Promise.all([
     // A função do banco entrega o pagamento só ao administrador (suporte recebe nulo)
     lerTudo(() => (sb.rpc('contratos_visiveis' as never) as unknown as ConsultaContratos).order('inicio', { ascending: false }).order('id')),
     lerTudo(() => sb.from('contrato_itens').select('contrato_id, ativo_id, licenca_id, quantidade_contratada').order('id')),
@@ -1203,7 +1217,8 @@ export async function fetchContratosFromDb(): Promise<Contrato[] | null> {
     // Antes da migration: lê a tabela direto
     ({ data, error } = await lerTudo(() => sb.from('contratos').select('*').order('inicio', { ascending: false }).order('id')));
   }
-  if (error) return erroDeLeitura(error);
+  // Sem os itens o contrato pareceria vazio, e salvar apagaria os vínculos
+  if (error || erroItens) return erroDeLeitura((error || erroItens)!);
   const itensPorContrato: Record<string, ItemContrato[]> = {};
   (itensData || []).forEach((i) => {
     const item: ItemContrato | null = i.ativo_id
@@ -1662,7 +1677,9 @@ export async function cancelarFaturasAutomaticasDb(licencaId: string, manter: st
 }
 
 export async function updateFaturaDb(antes: Fatura, depois: Fatura) {
-  await atualizar('faturas', depois.id, camposAlterados(linhaFatura(antes), linhaFatura(depois)));
+  const [a, d] = [linhaFatura(antes), linhaFatura(depois)];
+  const vazio = { departamento_id: null, natureza_manual: false, natureza_motivo: null };
+  await atualizar('faturas', depois.id, { ...camposAlterados(a, d), ...camposLimpos(a, d, vazio) });
 }
 
 export async function deleteFaturaDb(f: Fatura) {
@@ -2586,10 +2603,7 @@ export async function fetchLembretesFromDb(): Promise<Lembrete[] | null> {
   if (!supabase) return null;
   const sb = supabase;
   const { data, error } = await lerTudo(() => sb.from('lembretes').select('*').order('vence_em').order('id'));
-  if (error) {
-    // RH e colaborador não têm acesso aos lembretes (são tarefas da TI)
-    return [];
-  }
+  if (error) return erroDeLeitura(error);
   return (data || []).map((l) => ({
     id: l.id,
     titulo: l.titulo,

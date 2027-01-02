@@ -128,6 +128,7 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
   );
   const avisoDias = avisoManual ?? (renovacaoAutomatica ? '30' : '');
   const [centroCusto, setCentroCusto] = useState(softwareToEdit?.centroCusto || '');
+  const [jaCriada, setJaCriada] = useState('');
   // Responsável interno: quem recebe o aviso de renovação
   const [responsavelId, setResponsavelId] = useState(softwareToEdit?.responsavelId || '');
   const [tipoLicenciamento, setTipoLicenciamento] = useState<NonNullable<SoftwareLicense['tipoLicenciamento']>>(softwareToEdit?.tipoLicenciamento || 'assento');
@@ -337,9 +338,10 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
         return setErrorMsg(`Não foi possível salvar: ${mensagemDeErro(err)}`);
       }
     }
-    let licencaId = softwareToEdit?.id || '';
-    if (isEditing && softwareToEdit) {
-      const falha = await editarLicenca(softwareToEdit.id, dados);
+    // Já cadastrado numa tentativa que falhou depois (contrato ou anexo): continua no mesmo, sem criar outro
+    let licencaId = softwareToEdit?.id || jaCriada;
+    if (licencaId) {
+      const falha = await editarLicenca(licencaId, dados);
       if (falha) {
         setSalvando(false);
         return setErrorMsg(`Não foi possível salvar: ${falha}`);
@@ -351,11 +353,16 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
         return setErrorMsg(`Não foi possível cadastrar: ${erro || 'erro desconhecido'}`);
       }
       licencaId = item.id;
+      setJaCriada(item.id);
     }
 
     // Liga ao contrato escolhido / tira dos antigos
     for (const c of sairDeContratos) {
-      await editarContrato(c.id, { itens: c.itens.filter((i) => i.licencaId !== licencaId) });
+      const falha = await editarContrato(c.id, { itens: c.itens.filter((i) => i.licencaId !== licencaId) });
+      if (falha) {
+        setSalvando(false);
+        return setErrorMsg(`Software salvo, mas não saiu do contrato anterior: ${falha}`);
+      }
     }
     if (escolha === 'contrato' && contratoEscolhido && !contratoEscolhido.itens.some((i) => i.licencaId === licencaId)) {
       const falha = await editarContrato(contratoEscolhido.id, { itens: [...contratoEscolhido.itens, { licencaId }] });
@@ -368,7 +375,8 @@ export const SoftwareFormModal: React.FC<SoftwareFormModalProps> = ({ onClose, s
     if (arquivoAnexo) {
       try {
         const caminho = await enviarAnexoLicencaDb(licencaId, arquivoAnexo);
-        await editarRef.current(licencaId, { anexoCaminho: caminho, anexoNome: arquivoAnexo.name });
+        const falha = await editarRef.current(licencaId, { anexoCaminho: caminho, anexoNome: arquivoAnexo.name });
+        if (falha) throw new Error(falha);
       } catch (err) {
         setSalvando(false);
         return setErrorMsg(`Software salvo, mas o anexo não subiu: ${mensagemDeErro(err)}`);
