@@ -86,10 +86,13 @@ select harness.rodar('faturas_auto', 'FA10 automática cancelada de propósito n
   end $x$$q$);
 
 select harness.rodar('faturas_auto', 'FA11 linha cancelada cancela as automáticas futuras', 'ok', :'admin', 'authenticated',
-  $q$do $x$ begin
-    perform public.gerar_faturas_previstas('2026-12-30');   -- dezembro e janeiro (vence 05/01)
+  -- "Futura" é em relação a hoje de verdade: gera no fim do mês atual (o próximo vence dia 05)
+  $q$do $x$
+  declare v_prox date := (date_trunc('month', now() at time zone 'America/Sao_Paulo') + interval '1 month')::date;
+  begin
+    perform public.gerar_faturas_previstas(v_prox - 1);
     update public.linhas_telefonicas set status = 'cancelada' where id = 'lin-fa1';
-    perform harness.espera($s$select 1 from public.faturas where linha_id = 'lin-fa1' and competencia = '2027-01-01' and status = 'cancelada'$s$, 1);
+    perform harness.espera(format($s$select 1 from public.faturas where linha_id = 'lin-fa1' and competencia = %L and status = 'cancelada'$s$, v_prox), 1);
   end $x$$q$);
 
 -- limpeza

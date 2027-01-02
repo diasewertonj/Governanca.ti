@@ -36,6 +36,11 @@ select set_config('app.operacao_pedido', 'sim', false);
 update public.pedidos_compra
    set status = 'comprado', fornecedor_id = 'cl-forn', data_compra = '2026-12-01', vencimento = '2026-12-10', numero_nf = 'NF-55'
  where id in ('cl-pa', 'cl-pf', 'cl-pn', 'cl-po', 'cl-px');
+-- CL3 olha o mês atual e o seguinte: a compra vence neste mês, seja qual for
+update public.pedidos_compra
+   set data_compra = date_trunc('month', now() at time zone 'America/Sao_Paulo')::date,
+       vencimento = date_trunc('month', now() at time zone 'America/Sao_Paulo')::date + 9
+ where id = 'cl-pf';
 update public.pedidos_compra
    set status = 'comprado', fornecedor_id = 'cl-forn', data_compra = '2026-12-15', vencimento = '2027-01-10'
  where id = 'cl-p9';
@@ -69,18 +74,20 @@ select harness.rodar('compra_licenca', 'CL2 existente valor fechado: sem o novo 
   $q$select public.receber_pedido('cl-pf')$q$);
 select harness.rodar('compra_licenca', 'CL3 existente valor fechado: grava o novo valor; até o mês do vencimento da compra fica o valor antigo', 'ok', :'sup', 'authenticated',
   $q$do $x$
-  declare v_mes date := date_trunc('month', (now() at time zone 'America/Sao_Paulo'))::date;
+  declare
+    v_mes  date := date_trunc('month', (now() at time zone 'America/Sao_Paulo'))::date;
+    v_prox date := (v_mes + interval '1 month')::date;
   begin
     perform public.receber_pedido('cl-pf', '{"licencas":[{"item_id":"cl-if","valor_total":60}]}');
-    -- compra vence 10/12/2026: o valor novo vale a partir de janeiro
-    perform harness.espera($s$select 1 from public.licencas_software where id = 'cl-fechada' and assentos_totais = 6 and valor_mensal = 60
-                               and valor_anterior = 40 and valor_novo_desde = '2027-01-01'$s$, 1);
-    if v_mes < '2027-01-01' and not exists (select 1 from public.faturas where licenca_id = 'cl-fechada' and competencia = v_mes and valor = 40 and origem_geracao = 'automatica') then
+    -- a compra vence no dia 10 deste mês: o valor novo vale a partir do mês que vem
+    perform harness.espera(format($s$select 1 from public.licencas_software where id = 'cl-fechada' and assentos_totais = 6 and valor_mensal = 60
+                               and valor_anterior = 40 and valor_novo_desde = %L$s$, v_prox), 1);
+    if not exists (select 1 from public.faturas where licenca_id = 'cl-fechada' and competencia = v_mes and valor = 40 and origem_geracao = 'automatica') then
       raise exception 'a fatura do mês corrente devia ficar com o valor antigo (40)';
     end if;
-    if exists (select 1 from public.faturas where licenca_id = 'cl-fechada' and competencia < '2027-01-01' and valor <> 40)
-       or exists (select 1 from public.faturas where licenca_id = 'cl-fechada' and competencia >= '2027-01-01' and valor <> 60) then
-      raise exception 'antes de janeiro 40, a partir de janeiro 60';
+    if exists (select 1 from public.faturas where licenca_id = 'cl-fechada' and competencia < v_prox and valor <> 40)
+       or exists (select 1 from public.faturas where licenca_id = 'cl-fechada' and competencia >= v_prox and valor <> 60) then
+      raise exception 'até este mês 40, a partir do próximo 60';
     end if;
   end $x$$q$);
 select harness.rodar('compra_licenca', 'CL14 sem cobrar 2 vezes: compra de 2 assentos que vence 10/01 + fatura de janeiro da licença fica com o valor antigo', 'ok', :'admin', 'authenticated',
