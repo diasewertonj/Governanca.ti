@@ -17,7 +17,7 @@ import { areaDoOrcamento, useGestao } from './useGestao.ts';
 import { AvisoFeedback, AvisosAnuais, LinkFicha, Numero, pct, useFeedbackExportacao } from './pecas.tsx';
 import { imprimirTabela } from '../../utils/imprimirTabela.ts';
 import { CopiarOrcamento, FormOrcamento } from '../compras/OrcamentoView.tsx';
-import { copiarOrcamentos } from '../../utils/compras.ts';
+import { copiarOrcamentos, naturezaDoOrcamento } from '../../utils/compras.ts';
 import { ABAS_ANALISE, AnalisesView } from './AnalisesView.tsx';
 import { RelatoriosHub } from './RelatoriosHub.tsx';
 import { ABAS_RELATORIOS, resolverAbaRelatorios, type AbaRelatorios } from '../../utils/navegacao.ts';
@@ -71,7 +71,6 @@ export const OrcamentoGestaoView: React.FC<{ abaInicial?: AbaOrcamento }> = ({ a
   return <AcompanhamentoOrcamento abas={abas} />;
 };
 
-const naturezaDoOrcamento = (o: Pick<Orcamento, 'natureza' | 'categoria'>) => o.natureza || (o.categoria === 'hardware' ? 'capex' : 'opex');
 
 const AcompanhamentoOrcamento: React.FC<{ abas: React.ReactNode }> = ({ abas }) => {
   const { currentRole, departments, settings, contratos, licenses } = useApp();

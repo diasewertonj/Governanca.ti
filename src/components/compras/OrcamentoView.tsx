@@ -6,7 +6,7 @@
 import React, { useState } from 'react';
 import type { CategoriaDespesa, Orcamento } from '../../types/index.ts';
 import { ROTULO_CATEGORIA, brl } from '../../utils/financeiro.ts';
-import { MESES_CURTOS, distribuirMensal, mesesSemAjuste, somaMeses } from '../../utils/compras.ts';
+import { MESES_CURTOS, distribuirMensal, mesesSemAjuste, naturezaDoOrcamento, somaMeses } from '../../utils/compras.ts';
 import { Janela } from '../ui/Janela.tsx';
 import { CampoMoeda, CampoSugestoes } from '../ui/Campos.tsx';
 import { confirmar } from '../ui/dialogo.tsx';
@@ -33,7 +33,7 @@ export const FormOrcamento: React.FC<{
   };
   const salvar = async () => {
     setSalvando(true);
-    const r = await onSalvar({ ...o, valorAnual: soma });
+    const r = await onSalvar({ ...o, natureza: naturezaDoOrcamento(o), valorAnual: soma });
     setSalvando(false);
     setErro(r || '');
   };
@@ -67,6 +67,14 @@ export const FormOrcamento: React.FC<{
                 </option>
               ))}
             </select>
+          </div>
+          <div>
+            <label htmlFor={id('natureza')} className="rotulo">Tipo de gasto</label>
+            <select id={id('natureza')} value={naturezaDoOrcamento(o)} onChange={(e) => setO({ ...o, natureza: e.target.value as Orcamento['natureza'] })} className="campo">
+              <option value="opex">Custo do dia a dia</option>
+              <option value="capex">Investimento (equipamentos)</option>
+            </select>
+            <p className="ajuda">A mesma categoria e setor pode ter uma linha de cada tipo.</p>
           </div>
           <div>
             <label htmlFor={id('area')} className="rotulo">Setor</label>

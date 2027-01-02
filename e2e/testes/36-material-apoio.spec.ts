@@ -163,21 +163,39 @@ test.describe.serial('material de apoio: criar, publicar, quem lê, quem edita, 
     await abrirMaterial(p);
     await novoMaterial(p, tituloColab);
     await p.keyboard.type('Passo a passo feito pela colaboradora.');
-    await p.getByRole('button', { name: 'Publicar', exact: true }).click();
+    // Só T.I. e RH publicam para todos: a colaboradora envia para a T.I.
+    await expect(p.locator('#mat-audiencia')).toHaveCount(0);
+    await expect(p.getByRole('button', { name: 'Publicar', exact: true })).toHaveCount(0);
+    await p.getByRole('button', { name: 'Enviar para a T.I.', exact: true }).click();
     await expect(titulo(p, tituloColab)).toBeVisible({ timeout: 20_000 });
+    await expect.poll(async () => (await lerPorTitulo('colaborador', tituloColab))[0]?.audiencia, 'fica só com a T.I.').toBe('ti');
+    expect(await lerPorTitulo('gestor', tituloColab), 'outra pessoa ainda não vê').toHaveLength(0);
     // Autor: vê Editar e altera o texto
     await p.getByRole('button', { name: 'Editar', exact: true }).click();
     await editor(p).click();
     await p.keyboard.press('End');
     await p.keyboard.type(' Texto editado pela autora.');
-    await p.getByRole('button', { name: 'Publicar', exact: true }).click();
+    await p.getByRole('button', { name: 'Enviar para a T.I.', exact: true }).click();
     await expect(p.getByText('Texto editado pela autora.')).toBeVisible({ timeout: 20_000 });
     await expect
       .poll(async () => JSON.stringify((await lerPorTitulo('colaborador', tituloColab))[0]?.conteudo ?? ''), 'texto editado gravado no banco')
       .toContain('Texto editado pela autora.');
     const [mat] = await lerPorTitulo('colaborador', tituloColab);
     expect(mat.autor_id, 'autor é a própria colaboradora').toBe(usuarios.colaborador.uid);
+    const { error: recusa } = await (await clienteDe('colaborador')).from('materiais_apoio').update({ audiencia: 'empresa' } as never).eq('id', mat.id);
+    expect(recusa?.message, 'o banco também recusa').toContain('Só a T.I. e o RH publicam');
     await colab.ctx.close();
+
+    // A T.I. revisa e libera para toda a empresa
+    const sup = await sessao(browser, 'suporte');
+    await abrirMaterial(sup.page);
+    await busca(sup.page).fill(tituloColab);
+    await card(sup.page, tituloColab).click();
+    await sup.page.getByRole('button', { name: 'Editar', exact: true }).click();
+    await sup.page.locator('#mat-audiencia').selectOption('empresa');
+    await sup.page.getByRole('button', { name: 'Publicar', exact: true }).click();
+    await expect.poll(async () => (await lerPorTitulo('gestor', tituloColab)).length, 'liberado para a empresa').toBe(1);
+    await sup.ctx.close();
 
     // Outro colaborador lê, mas não vê Editar e não altera no banco
     const gestor = await sessao(browser, 'gestor');
