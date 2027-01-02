@@ -46,14 +46,17 @@ interface Selecao {
 const SELECAO_VAZIA: Selecao = { podeDesfazer: false, podeRefazer: false, tabela: false, link: null, imagem: null, ativos: {} };
 
 export const EditorMaterial: React.FC<Props> = ({ inicial, onVoltar, onSalvo }) => {
-  const { assets, employees, licenses } = useApp();
+  const { assets, employees, licenses, currentRole } = useApp();
+  // 01/01/2027: só T.I. e RH publicam para toda a empresa (o banco confere); os demais enviam para a T.I.
+  const publicaParaEmpresa = currentRole === 'ti_admin' || currentRole === 'ti_suporte' || currentRole === 'rh';
+  const [audienciaInicial] = useState<AudienciaMaterial>(publicaParaEmpresa ? inicial?.audiencia ?? 'empresa' : 'ti');
   const resolver = useResolverVinculos();
   // Rótulo do vínculo já entra atualizado (alvo renomeado) e sem pílula se o
   // alvo não for encontrado; salvar grava o rótulo novo e refaz os vínculos.
   const [conteudoInicial] = useState<NoDoc>(() => atualizarRotulosVinculos(inicial?.conteudo ?? DOC_VAZIO, resolver));
   const [titulo, setTitulo] = useState(inicial?.titulo ?? '');
   const [categoria, setCategoria] = useState(inicial?.categoria ?? CATEGORIAS_MATERIAL[0]);
-  const [audiencia, setAudiencia] = useState<AudienciaMaterial>(inicial?.audiencia ?? 'empresa');
+  const [audiencia, setAudiencia] = useState<AudienciaMaterial>(audienciaInicial);
   const [publicadoAtual] = useState(inicial?.publicado ?? false);
   const [vinculos, setVinculos] = useState<VinculoExtraido[]>(() => extrairVinculos(conteudoInicial));
   const [painel, setPainel] = useState<null | 'link' | 'vincular'>(null);
@@ -77,7 +80,7 @@ export const EditorMaterial: React.FC<Props> = ({ inicial, onVoltar, onSalvo }) 
 
   const snapshotDe = (t: string, c: string, a: AudienciaMaterial, conteudo: NoDoc) =>
     JSON.stringify({ t: t.trim(), c, a, conteudo });
-  const snapshotSalvoRef = useRef(snapshotDe(inicial?.titulo ?? '', inicial?.categoria ?? CATEGORIAS_MATERIAL[0], inicial?.audiencia ?? 'empresa', conteudoInicial));
+  const snapshotSalvoRef = useRef(snapshotDe(inicial?.titulo ?? '', inicial?.categoria ?? CATEGORIAS_MATERIAL[0], audienciaInicial, conteudoInicial));
 
   const atualizarSelecao = (e: Editor) => {
     const linkAttrs = e.getAttributes('link') as { href?: string; exibicao?: string };
@@ -338,7 +341,7 @@ export const EditorMaterial: React.FC<Props> = ({ inicial, onVoltar, onSalvo }) 
         <div className="flex gap-2">
           <button type="button" disabled={ocupado} onClick={() => salvar(false)} className={botao}>Salvar rascunho</button>
           <button type="button" disabled={ocupado} onClick={() => salvar(true)} className="btn btn-primario">
-            Publicar
+            {publicaParaEmpresa ? 'Publicar' : 'Enviar para a T.I.'}
           </button>
         </div>
       </header>
@@ -453,6 +456,8 @@ export const EditorMaterial: React.FC<Props> = ({ inicial, onVoltar, onSalvo }) 
 
         <aside className="w-full shrink-0 space-y-4 overflow-x-hidden rounded-lg lg:w-72 lg:overflow-y-auto border border-slate-200 bg-white p-4">
           <div>
+            {publicaParaEmpresa ? (
+              <>
             <label htmlFor="mat-audiencia" className="mb-1 block text-xs uppercase tracking-wide text-slate-500">Quem pode ver ao publicar</label>
             <select id="mat-audiencia" value={audiencia} onChange={(e) => setAudiencia(e.target.value as AudienciaMaterial)} className="w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm">
               <option value="empresa">Toda a empresa</option>
@@ -461,6 +466,16 @@ export const EditorMaterial: React.FC<Props> = ({ inicial, onVoltar, onSalvo }) 
             <p className="mt-1 text-xs text-slate-500">
               Rascunho só o autor e a T.I. veem. Publicado para a empresa alcança colaborador, RH e Compras; “só a T.I.” restringe aos demais (o autor mantém acesso ao próprio material).
             </p>
+              </>
+            ) : (
+              <>
+                <div className="mb-1 text-xs uppercase tracking-wide text-slate-500">Quem pode ver</div>
+                <p className="text-sm text-slate-700">Você e a T.I. Depois de enviado, a T.I. revisa e libera para toda a empresa.</p>
+                {inicial?.publicado && inicial.audiencia === 'empresa' && (
+                  <p className="mt-1 text-xs text-amber-800">Este material está liberado para toda a empresa. Ao salvar uma alteração, ele volta para a T.I. revisar antes de aparecer de novo para todos.</p>
+                )}
+              </>
+            )}
           </div>
           <div>
             <label htmlFor="mat-categoria" className="mb-1 block text-xs uppercase tracking-wide text-slate-500">Categoria</label>

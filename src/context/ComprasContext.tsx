@@ -40,7 +40,7 @@ import {
   type DadosRecebimento,
 } from '../services/comprasDb.ts';
 import type { Employee, EventoPedido, FormaAprovacao, MensagemPedido, Orcamento, PedidoCompra, StatusPedido } from '../types/index.ts';
-import { distribuirMensal, opcaoEscolhida, vezDoPedido } from '../utils/compras.ts';
+import { chaveOrcamento, distribuirMensal, opcaoEscolhida, vezDoPedido } from '../utils/compras.ts';
 import { patrimoniosDoItem } from '../utils/itemPedido.ts';
 import { valorMoedaNoAjuste } from '../utils/licencaValores.ts';
 
@@ -420,8 +420,8 @@ export const ComprasProvider: React.FC<{ children: React.ReactNode }> = ({ child
     if (!isAdmin) return 'Só o administrador edita o orçamento.';
     const chaves = new Set<string>();
     for (const l of linhas) {
-      const chave = `${l.ano}|${l.categoria}|${l.area.trim().toLowerCase()}`;
-      if (chaves.has(chave)) return 'Há duas linhas com a mesma categoria e setor no mesmo ano.';
+      const chave = chaveOrcamento(l);
+      if (chaves.has(chave)) return 'Há duas linhas com a mesma categoria, tipo de gasto e setor no mesmo ano.';
       chaves.add(chave);
       if (l.meses.some((v) => !(v >= 0))) return 'Os valores mensais não podem ser negativos.';
     }

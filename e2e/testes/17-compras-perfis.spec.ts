@@ -98,6 +98,7 @@ test('compra: colaboradora pede, suporte cota, gestor aprova, Compras compra e a
   await c.locator('#compra-data').fill('2026-12-15');
   await c.locator('#compra-venc').fill('2027-01-15');
   await c.getByLabel('Forma de pagamento').selectOption({ label: 'PIX' });
+  await c.locator('#compra-frete').fill('50');
   await c.getByRole('button', { name: /^Registrar compra \(/ }).click();
   const confirmaCompra = c.getByRole('alertdialog');
   if (await confirmaCompra.isVisible().catch(() => false)) await confirmaCompra.getByRole('button', { name: 'Registrar compra', exact: true }).click();
@@ -109,7 +110,16 @@ test('compra: colaboradora pede, suporte cota, gestor aprova, Compras compra e a
   await c.getByRole('alertdialog').getByRole('button', { name: 'Registrar compra', exact: true }).click();
   await expect
     .poll(async () => (await banco.from('pedidos_compra').select('status, nf_chave, valor_final').eq('id', pedidoId).single()).data)
-    .toMatchObject({ status: 'comprado', nf_chave: chaveOk, valor_final: 9000 });
+    .toMatchObject({ status: 'comprado', nf_chave: chaveOk, valor_final: 9050 });
+  // O gestor do pedido vê o total da compra, já com o frete; quem só pediu continua sem valores
+  await gestor.page.reload();
+  await abrirMenu(gestor.page, /^Pedidos de compra/);
+  await gestor.page.getByLabel('Situação').selectOption('todos');
+  const fichaPaga = await abrirPedido(gestor.page, titulo);
+  await expect(fichaPaga.getByText(/R\$\s?9\.050,00/).first(), 'total com frete para o gestor').toBeVisible();
+  await expect(fichaPaga.getByText(/frete R\$\s?50,00/).first()).toBeVisible();
+  const vistos = (await bancoColab.rpc('pedidos_visiveis')).data as { id: string; valor_final: number | null }[] | null;
+  expect(vistos?.find((x) => x.id === pedidoId)?.valor_final ?? null, 'quem pediu não recebe o total').toBeNull();
   // Compras não registra o recebimento de pedido de T.I. (é a T.I. que confere)
   await c.reload();
   await abrirMenu(c, /^Pedidos de compra/);
@@ -179,7 +189,7 @@ test('compra: colaboradora pede, suporte cota, gestor aprova, Compras compra e a
 
   // 7) Financeiro: a compra gerou a fatura com o valor total
   const { data: faturas } = await banco.from('faturas').select('valor, vencimento, status').eq('pedido_id', pedidoId);
-  expect(faturas, 'fatura da compra com o valor total').toEqual([expect.objectContaining({ valor: 9000, vencimento: '2027-01-15' })]);
+  expect(faturas, 'fatura da compra com o valor total').toEqual([expect.objectContaining({ valor: 9050, vencimento: '2027-01-15' })]);
 
   // A colaboradora vê o notebook novo em Meu perfil
   await colab.page.reload();

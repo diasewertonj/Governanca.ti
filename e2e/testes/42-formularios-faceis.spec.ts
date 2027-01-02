@@ -121,6 +121,29 @@ test('fornecedor: o CEP preenche só o que está vazio', async ({ page }) => {
   await expect(janela.locator('#forn-cidade'), 'o que já estava escrito fica').toHaveValue('Osasco');
 });
 
+test('orçamento: investimento e dia a dia na mesma categoria e setor', async ({ page }) => {
+  await entrar(page, 'admin');
+  await fecharBoasVindas(page);
+  await abrirMenu(page, 'Visão financeira', 'Custos da T.I.');
+  await page.getByRole('button', { name: 'Orçamento detalhado', exact: true }).click({ timeout: 30_000 });
+  const setor = `Dois tipos ${Date.now()}`;
+  const lancar = async (tipo: string, valor: string) => {
+    await page.getByRole('button', { name: 'Nova linha', exact: true }).first().click();
+    const nova = page.getByRole('dialog', { name: 'Nova linha do orçamento' });
+    await expect(nova.getByLabel('Tipo de gasto', { exact: true }), 'equipamento já vem como investimento').toHaveValue('capex');
+    await nova.getByLabel('Tipo de gasto', { exact: true }).selectOption(tipo);
+    await nova.getByLabel('Setor', { exact: true }).fill(setor);
+    await nova.getByLabel('Valor anual', { exact: true }).fill(valor);
+    await nova.getByRole('button', { name: 'Salvar', exact: true }).click();
+    return nova;
+  };
+  await expect(await lancar('capex', '12000')).toBeHidden({ timeout: 20_000 });
+  await expect(await lancar('opex', '2400')).toBeHidden({ timeout: 20_000 });
+  await expect(page.getByRole('row').filter({ hasText: setor })).toHaveCount(2);
+  const repetida = await lancar('opex', '100');
+  await expect(repetida.getByRole('alert')).toContainText('Já existe orçamento para esta categoria, tipo de gasto e setor');
+});
+
 test('orçamento: o valor anual se divide sozinho até alguém ajustar um mês', async ({ page }) => {
   await entrar(page, 'admin');
   await fecharBoasVindas(page);

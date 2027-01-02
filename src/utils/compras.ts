@@ -28,6 +28,13 @@ export const mesesSemAjuste = (meses: number[]) => {
 
 export const somaMeses = (meses: number[]) => centavos(meses.reduce((s, v) => s + (Number(v) || 0), 0));
 
+/** Investimento ou dia a dia: o escolhido; sem escolha (linha antiga), equipamento é investimento */
+export const naturezaDoOrcamento = (o: Pick<Orcamento, 'natureza' | 'categoria'>) => o.natureza || (o.categoria === 'hardware' ? 'capex' : 'opex');
+
+/** O que não se repete no orçamento (mesma regra do índice uq_orcamento) */
+export const chaveOrcamento = (o: Pick<Orcamento, 'ano' | 'categoria' | 'area' | 'natureza'>) =>
+  `${o.ano}|${o.categoria}|${naturezaDoOrcamento(o)}|${o.area.trim().toLowerCase()}`;
+
 /** "Copiar do ano anterior" com reajuste (%): mantém a proporção de cada mês */
 export function copiarOrcamentos(origem: Orcamento[], anoOrigem: number, anoDestino: number, reajustePct: number): Omit<Orcamento, 'id'>[] {
   const fator = 1 + (Number(reajustePct) || 0) / 100;

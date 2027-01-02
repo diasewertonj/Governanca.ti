@@ -10,6 +10,7 @@ import { useApp } from '../../context/AppContext.tsx';
 import { CampoMoeda } from '../ui/Campos.tsx';
 import { useCompras } from '../../context/ComprasContext.tsx';
 import type { Orcamento } from '../../types/index.ts';
+import { naturezaDoOrcamento } from '../../utils/compras.ts';
 import { baixarExcel, brl, brlOuTraco, paraExcelAbas, ROTULO_CATEGORIA } from '../../utils/financeiro.ts';
 import { formatDate, plural } from '../../utils/formatters.ts';
 import { ROTULO_AQUISICOES_RECENTES, ROTULO_GRUPO_DEPRECIACAO, textoForaDoValorAtual } from '../../utils/patrimonio.ts';
@@ -82,8 +83,9 @@ export const ProjecaoCustosView: React.FC<{ abas?: React.ReactNode }> = ({ abas 
       avulsos: seguinte.avulsos,
     });
     const existentes = orcamentos.filter((o) => o.ano === proximo && !o.area.trim());
-    // Categoria que a projeção não gera continua no orçamento e soma ao total
-    const substituidas = existentes.filter((o) => geradas.some((l) => l.categoria === o.categoria));
+    // Linha que a projeção não gera (categoria e tipo de gasto) continua no orçamento e soma ao total
+    const mesmaLinha = (o: Orcamento, l: (typeof geradas)[number]) => o.categoria === l.categoria && naturezaDoOrcamento(o) === naturezaDoOrcamento(l);
+    const substituidas = existentes.filter((o) => geradas.some((l) => mesmaLinha(o, l)));
     const mantidas = existentes.filter((o) => !substituidas.includes(o));
     const ok = await confirmar({
       titulo: `Gerar o orçamento de ${proximo} a partir da projeção`,
@@ -93,7 +95,7 @@ export const ProjecaoCustosView: React.FC<{ abas?: React.ReactNode }> = ({ abas 
     });
     if (!ok) return;
     const validas: Orcamento[] = geradas.map((l) => ({
-      id: existentes.find((o) => o.categoria === l.categoria)?.id || `orc-${crypto.randomUUID()}`,
+      id: existentes.find((o) => mesmaLinha(o, l))?.id || `orc-${crypto.randomUUID()}`,
       ano: proximo,
       categoria: l.categoria,
       area: '',
